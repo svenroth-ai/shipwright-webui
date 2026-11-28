@@ -1,0 +1,124 @@
+/* Mockup-only layer on top of app.css (the real compiled client CSS, built from this branch's client/src).
+   Two kinds of rules:
+   1. Markers: [data-new] = a NEW element (dashed violet outline + numbered tag the legend explains).
+   2. ax-* = the NEW pieces these mockups propose. They use only the product's own tokens and the sizes of
+      the type scale (type-scale.css: 20 / 16 / 14 / 13 / 12), never the 10.5-11px of the old Org page.
+   Plus the terminal stand-in: xterm draws on a canvas, so a <pre> with the same font, size and palette
+   (xterm-theme-options.ts:86-88, terminal-theme.ts:60-73) stands in for it. */
+
+[data-new] { outline: 2px dashed #6E4FD8; outline-offset: 3px; position: relative; }
+.mk-tag {
+  position: absolute; top: -11px; right: -11px; z-index: 6; min-width: 20px; height: 20px; padding: 0 5px;
+  border-radius: 999px; background: #5B3FC4; color: #fff; font: 700 11px/20px var(--sans, Inter, sans-serif);
+  text-align: center; pointer-events: none; box-shadow: 0 1px 3px rgba(0,0,0,.3);
+}
+
+/* terminal stand-in */
+.mk-term { margin: 0; padding: 6px 4px; height: 100%; overflow: auto; color: #f5f0eb; background: #1a1a1a;
+  font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  white-space: pre-wrap; word-break: break-word; }
+.mk-term .t-dim { color: #9ca3af; }
+.mk-term .t-g { color: #34D399; }
+.mk-term .t-y { color: #FBBF24; }
+.mk-term .t-c { color: #22D3EE; }
+.mk-term .t-b { color: #f5f0eb; }
+.mk-term .t-you { color: #f5f0eb; background: #2b2b2b; display: inline-block; padding: 0 4px; border-radius: 3px; }
+.mk-term .t-cursor { background: #f5f0eb; }
+.mk-key { min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 8px; background: #333; color: #fff;
+  border: 1px solid rgba(255,255,255,.15); font: 600 13px var(--sans, Inter, sans-serif); flex: 0 0 auto; }
+
+/* NEW: who the session belongs to (title row of .mc-top, taupe ground → white text) */
+.ax-who { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px;
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.28); color: #fff;
+  font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+/* NEW: Inbox row hint (dark glass row) */
+.ax-suggest { display: inline-flex; align-items: center; gap: 5px; flex-basis: 100%; width: fit-content;
+  font-size: 12px; font-weight: 600; color: #a7f3e6; }
+
+/* NEW: suggestion block on the light detail sheet */
+.ax-sug { border: 1px solid #9fd3ca; background: #E6F3F0; border-radius: 10px; padding: 14px 16px; color: #1C1917; }
+.ax-sug-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; color: #0b5c50; }
+.ax-sug-head b { color: #0b5c50; }
+.ax-sug-meta { font-size: 12px; color: #44403C; margin-left: auto; }
+.ax-sug-answer { margin: 10px 0 0; font-size: 14px; line-height: 1.5; font-weight: 600; }
+.ax-sug-why { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: #44403C; }
+.ax-sug-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.ax-sug-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: #44403C; }
+
+/* NEW: suggestion line inside the dark Mission feed card */
+.ax-feed-sug { display: flex; align-items: flex-start; gap: 7px; margin-top: 10px; padding: 8px 10px; border-radius: 8px;
+  background: rgba(53,184,164,.14); border: 1px solid rgba(53,184,164,.5); color: #e7f7f3; font-size: 13px; line-height: 1.45; }
+.ax-feed-sug a { color: #7fe0cf; text-decoration: underline; }
+.ax-link { color: #0E7A6B; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.mc-side .ax-link, .env-sec .ax-link { color: inherit; }
+
+/* NEW: Recorded list in the Info panel */
+.ax-rec { list-style: none; margin: 4px 0 6px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ax-rec li { display: grid; grid-template-columns: 72px 1fr; gap: 2px 8px; font-size: 13px; line-height: 1.4; }
+.ax-rec-k { font-weight: 700; }
+.ax-rec-w { grid-column: 2; font-size: 12px; opacity: .8; font-family: var(--mono); }
+
+/* NEW: Org page cards and the assistant page (white cards, org.css palette) */
+.org-page .ax-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 16px; }
+.org-page .ax-card { display: block; margin: 0; padding-bottom: 14px; color: inherit; text-decoration: none; }
+.org-page .ax-card:hover { border-color: #9fd3ca; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+.org-page .ax-card .rh { padding: 14px 16px 0; }
+.org-page .ax-card .ro2 { font-size: 13px; color: #57534E; }
+.ax-facts { margin: 12px 16px 0; display: flex; flex-direction: column; gap: 8px; }
+.ax-facts > div { display: grid; grid-template-columns: 128px 1fr; gap: 10px; font-size: 14px; line-height: 1.45; }
+.ax-facts dt { color: #57534E; font-size: 13px; }
+.ax-facts dd { margin: 0; color: #1C1917; }
+.ax-wait { font-weight: 600; color: #93370d !important; }
+.org-page .ax-card .nowline { margin: 12px 16px 0; font-size: 13px; color: #93370d; }
+.ax-shared { margin-top: 28px; padding: 16px 18px; border-radius: 12px; background: #FAFAF9; border: 1px solid #E7E5E4; }
+.ax-h { margin: 0 0 12px; font-size: 16px; line-height: 24px; font-weight: 600; color: #1C1917; }
+.org-page .ax-dm { font-size: 12px; color: #57534E; }
+.org-page .dtile .da { font-size: 13px; color: #0b5c50; }
+.ax-hbtn { display: inline-flex; align-items: center; gap: 6px; border-radius: var(--radius-button, 8px); border: 1px solid rgba(255,255,255,.35);
+  padding: 6px 12px; font-size: 13px; font-weight: 500; color: #fff; background: transparent; cursor: pointer; }
+.ax-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.ax-col { display: flex; flex-direction: column; gap: 16px; }
+.org-page .ax-sec { margin: 0; padding: 16px 18px; }
+.ax-h3 { margin: 16px 0 6px; font-size: 14px; font-weight: 600; color: #1C1917; }
+.ax-h3:first-of-type { margin-top: 0; }
+.ax-p { margin: 0; font-size: 14px; line-height: 1.55; color: #44403C; }
+.ax-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5; color: #1C1917; }
+.ax-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding-bottom: 10px; border-bottom: 1px solid #F5F5F4; }
+.ax-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.ax-muted { color: #57534E; font-size: 13px; }
+.ax-btns { display: inline-flex; gap: 6px; margin-left: auto; }
+.ax-sbtn { border-radius: 6px; border: 1px solid #D6D3D1; background: #fff; padding: 4px 10px; font-size: 13px; font-weight: 500; color: #1C1917; cursor: pointer; min-height: 32px; }
+.ax-tl { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; color: #1C1917; }
+.ax-tl time { display: inline-block; min-width: 86px; color: #57534E; font-size: 13px; font-variant-numeric: tabular-nums; }
+
+/* NEW: "What this session recorded" sheet (InboxDetailDialog sheet, readable sizes) */
+.ax-ris { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.ax-ri { background: #fff; border: 1px solid #D6D3D1; border-radius: 10px; padding: 14px 16px; }
+.ax-ri-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; line-height: 1.4; color: #1C1917; }
+.ax-ri-dl { margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.ax-ri-dl > div { display: grid; grid-template-columns: 110px 1fr; gap: 10px; font-size: 14px; line-height: 1.45; }
+.ax-ri-dl dt { color: #57534E; }
+.ax-ri-dl dd { margin: 0; color: #1C1917; }
+
+/* NEW-free helper: the Viewer pane showing plan.md (SmartViewer look approximated) */
+.ax-viewer { height: 100%; display: flex; flex-direction: column; background: #fff; }
+.ax-viewer-tab { padding: 8px 12px; font: 600 12px var(--mono); border-bottom: 1px solid #E7E5E4; color: #1C1917; }
+.ax-md { padding: 14px 18px; overflow: auto; font-size: 14px; color: #1C1917; }
+
+@media (max-width: 767px) {
+  .org-page .ax-grid { grid-template-columns: 1fr; }
+  .ax-facts > div { grid-template-columns: 1fr; gap: 0; }
+  .ax-btns { margin-left: 0; }
+  .ax-ri-dl > div { grid-template-columns: 1fr; gap: 0; }
+  .ax-sbtn { min-height: 44px; }
+}
+
+/* the whole card opens the assistant page; the name is the one real link (no nested links) */
+.org-page .ax-card { position: relative; }
+.org-page .ax-open { text-decoration: none; color: #1C1917; }
+.org-page .ax-open::after { content: ""; position: absolute; inset: 0; z-index: 0; }
+.org-page .ax-card .ax-link { position: relative; z-index: 1; }
+.org-page .ax-open:focus-visible { outline: none; }
+.org-page .ax-card:focus-within { box-shadow: 0 0 0 3px #0E7A6B; }
+.org-page .rcard2[data-new] { overflow: visible; }
