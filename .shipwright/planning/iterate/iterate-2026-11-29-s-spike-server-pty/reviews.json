@@ -36,7 +36,7 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 4,
+      "findings_count": 5,
       "findings": [
         {
           "severity": "medium",
@@ -73,10 +73,19 @@
           "finding": "claudeAnywhereWithResume scans every claude.exe on the machine, not only the PTY tree.",
           "suggestion": "Restrict to inTree or rename. Follow-up.",
           "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "scripts/ci/tests/semgrep_scan_surface.py",
+          "line": 30,
+          "finding": "The new .mts rationale names scripts/spike-* and asserts it is analysed as TypeScript without checking the Semgrep language map; the classification is right and fail-safe either way.",
+          "suggestion": "Reword as a statement about the extension. Follow-up.",
+          "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-11-29T23:15:34.177495+00:00",
+      "completed_at": "2026-11-29T23:27:29.661136+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
@@ -153,8 +162,8 @@
         }
       ],
       "provider": null,
-      "completed_at": "2026-11-29T23:15:34.320191+00:00",
-      "disposition": "Stage 3 ran at 3f-bis on b952c377; the reviewed probes and findings are byte-identical at the rebased head fe29e5ec (verified with git diff), so its 7 doubts carry over; all addressed in the downstream unit briefs (PRs webui #643, leadwright #156).",
+      "completed_at": "2026-11-29T23:27:29.988051+00:00",
+      "disposition": "Stage 3 ran at 3f-bis on b952c377; probes and findings are byte-identical at 9d285811 (only a two-line CI ratchet classification and review records changed since, both re-reviewed at Stages 1-2); its 7 doubts carry over and are addressed in the downstream unit briefs (webui 643, leadwright 156).",
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
@@ -222,7 +231,7 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-11-29T23:15:34.022062+00:00",
+      "completed_at": "2026-11-29T23:27:29.446971+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,

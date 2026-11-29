@@ -1,6 +1,45 @@
-{"section":"unit-S","review":[
-{"finding":"Questions 2-5 rest on fixtures not committed (guard.cjs, settings-guard.json, SessionStart env-dump hook, spike-echo/spikeplug skill fixtures, m0/m1/m2 settings, the stream-json driver); the findings describe guard.cjs only in prose, so the 4a-4c and 5a verdicts cannot be re-run from the repo.","severity":"medium","category":"correctness","file":".shipwright/planning/campaigns/assistant-sessions/spike-findings.md","line":213,"suggestion":"Commit the fixtures as scripts/spike-fixtures/* or put their source in the findings; LW 4C's live test can reuse them. Accepted as a follow-up by the orchestrator: LW 4C rebuilds them in its gated live test."},
-{"finding":"Default logDir is <repo>/.spike-logs with raw PTY output and no .gitignore entry.","severity":"low","category":"security","file":"scripts/spike-server-pty.mts","line":56,"suggestion":"Default to os.tmpdir() or ignore .spike-logs/. Follow-up."},
-{"finding":"Probe server has no SIGINT/SIGTERM handler; killAll runs only from POST /spike/shutdown.","severity":"low","category":"correctness","file":"scripts/spike-server-pty.mts","line":176,"suggestion":"Add a signal handler calling ptyManager.killAll(). Follow-up."},
-{"finding":"claudeAnywhereWithResume scans every claude.exe on the machine, not only the PTY tree.","severity":"low","category":"readability","file":"scripts/spike-server-pty.mts","line":111,"suggestion":"Restrict to inTree or rename. Follow-up."}
-]}
+{
+ "section": "unit-S",
+ "review": [
+  {
+   "finding": "Questions 2-5 rest on fixtures not committed (guard.cjs, settings-guard.json, SessionStart env-dump hook, spike-echo/spikeplug skill fixtures, m0/m1/m2 settings, the stream-json driver); the findings describe guard.cjs only in prose, so the 4a-4c and 5a verdicts cannot be re-run from the repo.",
+   "severity": "medium",
+   "category": "correctness",
+   "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
+   "line": 213,
+   "suggestion": "Commit the fixtures as scripts/spike-fixtures/* or put their source in the findings; LW 4C's live test can reuse them. Accepted as a follow-up by the orchestrator: LW 4C rebuilds them in its gated live test."
+  },
+  {
+   "finding": "Default logDir is <repo>/.spike-logs with raw PTY output and no .gitignore entry.",
+   "severity": "low",
+   "category": "security",
+   "file": "scripts/spike-server-pty.mts",
+   "line": 56,
+   "suggestion": "Default to os.tmpdir() or ignore .spike-logs/. Follow-up."
+  },
+  {
+   "finding": "Probe server has no SIGINT/SIGTERM handler; killAll runs only from POST /spike/shutdown.",
+   "severity": "low",
+   "category": "correctness",
+   "file": "scripts/spike-server-pty.mts",
+   "line": 176,
+   "suggestion": "Add a signal handler calling ptyManager.killAll(). Follow-up."
+  },
+  {
+   "finding": "claudeAnywhereWithResume scans every claude.exe on the machine, not only the PTY tree.",
+   "severity": "low",
+   "category": "readability",
+   "file": "scripts/spike-server-pty.mts",
+   "line": 111,
+   "suggestion": "Restrict to inTree or rename. Follow-up."
+  },
+  {
+   "finding": "The new .mts rationale names scripts/spike-* and asserts it is analysed as TypeScript without checking the Semgrep language map; the classification is right and fail-safe either way.",
+   "severity": "low",
+   "category": "readability",
+   "file": "scripts/ci/tests/semgrep_scan_surface.py",
+   "line": 30,
+   "suggestion": "Reword as a statement about the extension. Follow-up."
+  }
+ ]
+}
