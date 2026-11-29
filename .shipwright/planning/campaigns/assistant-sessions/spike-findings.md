@@ -41,17 +41,29 @@ was no longer listening. The probe server's `/spike/*` routes need a per-run tok
 All under `scripts/`, run from `server/` with `node node_modules/tsx/dist/cli.mjs ../scripts/<file>`. Nothing imports
 them; no npm script or CI job runs them.
 
-- `spike-server-pty.mts <port> <logDir>`: boots the **real** terminal stack of this repo on a temp port (3971):
+- `spike-server-pty.ts <port> <logDir>`: boots the **real** terminal stack of this repo on a temp port (3971):
   `PtyManager`, `createNodePtySpawnFn` (node-pty + `buildSpawnEnv`), `createTerminalRoutes` (the real
   `/api/terminal/:taskId/ws` upgrade and `ws-upgrade-handler`), served by `@hono/node-server` + `@hono/node-ws` as in
   `server/src/index.ts`, with an in-memory task store stub instead of `sdk-sessions.json`. A `/spike/*` control surface
   spawns a PTY and **types the shipped launch command server-side** (built by `buildExternalLaunchCommand` from
   `server/src/config/default-actions.json`), renders the screen through `@xterm/headless`, sends keys, lists the
   process tree and kills the PTY.
-- `spike-ws-attach.mts <port> <taskId> <ms> [origin|none] [data]`: a plain `ws` client (not a browser) that attaches,
+- `spike-ws-attach.ts <port> <taskId> <ms> [origin|none] [data]`: a plain `ws` client (not a browser) that attaches,
   prints every control envelope, and never types a launch command.
-- `spike-cli-cold-start.mts timing|window <leadwrightCheckout>`: question 6 timings and the console-window probe.
+- `spike-cli-cold-start.ts timing|window <leadwrightCheckout>`: question 6 timings and the console-window probe.
 - `spike-visible-windows.ps1`: lists visible top-level windows (user32 `EnumWindows`) for the window probe.
+
+**Probe revision after the PR review (2026-11-30).** The runs below were made with an earlier revision of
+`spike-server-pty` whose `/spike/start` also took a free `rawCommand` and `extraFlags` and whose `/spike/write` took
+raw bytes; every PTY run whose command is not the shipped template (for example the 5a/5b command forms) was typed
+through those fields. The committed probe
+no longer has them: `/spike/start` types only the shipped template of an `actionId`, `shell` is one of
+`pwsh.exe|powershell.exe|cmd.exe|bash.exe`, `env` accepts only the `LEADWRIGHT_*` keys of brief 3b with plain values,
+`/spike/write` takes a named key (`enter|esc|tab|space|backspace|up|down|right|left`), one digit, or up to 200
+printable ASCII characters, and the raw logs default to a fresh folder under `os.tmpdir()` (an optional second argument
+still overrides it). Re-running a flag or command-form variant means editing the probe locally; the recorded
+observations stand as measured. The probes are `.ts` (not `.mts`): `scripts/` has no `package.json`, so tsx loads them
+as CommonJS, which is why they avoid top-level await and load the server modules with a dynamic `import()`.
 
 ## 1. Server-side start, then WebSocket attach — confirmed
 
@@ -74,7 +86,7 @@ First screen in a never-used folder (rendered by the headless mirror):
 The default choice is **"No, exit"**; a digit does nothing here (`2` left the screen unchanged); `ESC[B` sent over
 the WebSocket client and `\r` from the server selected "Yes". Then `● READY`.
 
-WebSocket attach (`spike-ws-attach.mts 3971 q1 2500`), repeated four times, two of them concurrent:
+WebSocket attach (`spike-ws-attach.ts 3971 q1 2500`), repeated four times, two of them concurrent:
 
 ```
 envelope {"type":"ready","role":"writer","shellKind":"pwsh",...,"terminalReset":false,"ptyReused":true,...}
@@ -295,7 +307,7 @@ The variable is also visible to every child of `claude` (Bash tool, hooks), as e
 ### 6a. Leadwright CLI cold start — confirmed (pending states are needed)
 
 The brief's `leadwright` CLI does not exist yet. Command (from `server/`):
-`node node_modules/tsx/dist/cli.mjs ../scripts/spike-cli-cold-start.mts timing C:/01_Development/leadwright 5`; the
+`node node_modules/tsx/dist/cli.mjs ../scripts/spike-cli-cold-start.ts timing C:/01_Development/leadwright 5`; the
 empty-cache run set `TEMP` and `TMP` to a fresh scratch directory on the same command line. The block below is
 condensed (the script also prints min and max). Measured instead: `scripts/check-setup.ts --stdin --json` of the
 Leadwright checkout (read-only, the only Leadwright script the WebUI calls today) with a minimal proposal.

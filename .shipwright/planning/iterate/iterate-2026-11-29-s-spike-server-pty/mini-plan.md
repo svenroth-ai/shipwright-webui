@@ -5,14 +5,14 @@ Answer brief section 8 (campaign assistant-sessions) with real runs on the opera
 and WU 4A1 are built, and name the smallest plan change for every disproved or partial assumption.
 
 ## Approach
-1. Probe harness `scripts/spike-server-pty.mts`: boots the repo's real terminal stack (PtyManager, node-pty spawn
+1. Probe harness `scripts/spike-server-pty.ts`: boots the repo's real terminal stack (PtyManager, node-pty spawn
    with buildSpawnEnv, createTerminalRoutes WS upgrade) on temp port 3971 with an in-memory task-store stub, and
    types the shipped `new-plain` command template into the PTY server-side. A `ws` client
-   (`scripts/spike-ws-attach.mts`) attaches without a browser.
+   (`scripts/spike-ws-attach.ts`) attaches without a browser.
 2. Live `claude` probes (haiku, scratch folder, temp `--settings`) for AskUserQuestion keys, dontAsk behaviour,
    skill-first prompts, a PreToolUse guard (top level, Task subagent, settings.local.json disableAllHooks), and env
    scoping per shell (pwsh, cmd, Git Bash) through a SessionStart env-dump hook.
-3. `scripts/spike-cli-cold-start.mts`: times the WebUI's Leadwright transport (check-setup.ts --stdin --json) and
+3. `scripts/spike-cli-cold-start.ts`: times the WebUI's Leadwright transport (check-setup.ts --stdin --json) and
    checks for a visible console window from a detached (console-less) parent, with and without windowsHide.
 4. Write `.shipwright/planning/campaigns/assistant-sessions/spike-findings.md` (verdict, commands, raw excerpts,
    plan-change table); ADR as an F3 decision drop.

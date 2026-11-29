@@ -1,5 +1,5 @@
 /*
- * spike-cli-cold-start.mts — campaign assistant-sessions, unit S, question 6.
+ * spike-cli-cold-start.ts — campaign assistant-sessions, unit S, question 6.
  *
  * SPIKE PROBE, NOT SHIPPED: nothing imports this file and no npm script or CI
  * job runs it. It measures, on the machine it runs on:
@@ -15,8 +15,8 @@
  *       scripts/deploy-swap.mjs) makes that call, with and without windowsHide.
  *
  * Usage (from the server/ directory so tsx resolves):
- *   node node_modules/tsx/dist/cli.mjs ../scripts/spike-cli-cold-start.mts timing <leadwrightCheckout> [runs]
- *   node node_modules/tsx/dist/cli.mjs ../scripts/spike-cli-cold-start.mts window <leadwrightCheckout> <outDir>
+ *   node node_modules/tsx/dist/cli.mjs ../scripts/spike-cli-cold-start.ts timing <leadwrightCheckout> [runs]
+ *   node node_modules/tsx/dist/cli.mjs ../scripts/spike-cli-cold-start.ts window <leadwrightCheckout> <outDir>
  */
 import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { writeFileSync, readFileSync, existsSync, renameSync } from "node:fs";
@@ -127,8 +127,12 @@ async function windowParent(checkout: string, outDir: string): Promise<void> {
   }
 }
 
-const [mode, checkout, a, b] = process.argv.slice(2);
-if (mode === "timing") await timing(checkout, Number(a ?? 5));
-else if (mode === "window") await windowParent(checkout, a);
-else if (mode === "window-child") await windowChild(checkout, a, b === "1");
-else { console.error("usage: timing|window <leadwrightCheckout> ..."); process.exit(2); }
+// No top-level await: scripts/ has no package.json, so tsx loads this .ts file as CommonJS.
+async function main(): Promise<void> {
+  const [mode, checkout, a, b] = process.argv.slice(2);
+  if (mode === "timing") await timing(checkout, Number(a ?? 5));
+  else if (mode === "window") await windowParent(checkout, a);
+  else if (mode === "window-child") await windowChild(checkout, a, b === "1");
+  else { console.error("usage: timing|window <leadwrightCheckout> ..."); process.exit(2); }
+}
+void main();

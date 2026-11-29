@@ -1,3 +1,5 @@
 Goal: Answer the six open questions of the assistant-sessions brief (section 8) with real runs and record the findings and the plan changes for later units.
 Reason: The assistant start route, the write guard and the watcher answer route are about to be built on assumptions about the Claude Code CLI, the embedded terminal and the Leadwright CLI on Windows that nobody had checked.
 Reference: .shipwright/planning/campaigns/assistant-sessions/spike-findings.md
+AC item: {"confirmed": false, "decided_by": "code", "files": ["scripts/spike-cli-cold-start.ts", "scripts/spike-server-pty.ts", "scripts/spike-visible-windows.ps1", "scripts/spike-ws-attach.ts"], "kind": "add", "new_text": "Given the terminal spike probes kept in the repository, when the product or CI runs, then none of them runs, the live probe server starts only after an explicit operator opt-in, and it types only the shipped launch command into a terminal, never a command or flags sent by a caller.", "owner_fr": "FR-01.28"}
+AC decisions: [{"ac": "FR-01.28.new", "mode": "auto", "answer": "auto", "kind": "add", "answered_via": "none", "decided_by": "code", "confirmed": false}]

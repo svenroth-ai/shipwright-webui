@@ -27,8 +27,6 @@ SCANNED_EXTENSIONS: dict[str, str] = {
     ".tsx": "TypeScript + JSX — client components.",
     ".js": "JavaScript — plain-ESM helpers and config.",
     ".mjs": "ES modules — bootstrapper and build scripts.",
-    ".mts": "TypeScript ES modules (scripts/spike-* probes). Analysed as TypeScript, "
-            "so a directive would be honoured.",
     ".py": "Python — scripts/ci. Read line by line, exactly as Semgrep does.",
     ".yml": "YAML — GitHub workflows. Semgrep analyses these and honours `#` directives.",
     ".yaml": "YAML — same as .yml.",

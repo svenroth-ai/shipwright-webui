@@ -1,24 +1,59 @@
 {
   "unattended": true,
-  "status": "invalid",
-  "errors": [
-    "item 0: the diff changes observable behaviour (scripts/spike-cli-cold-start.mts, scripts/spike-server-pty.mts, scripts/spike-visible-windows.ps1, scripts/spike-ws-attach.mts) - an exemption does not apply; name the AC it restores or add one"
+  "resolved_items": [
+    {
+      "kind": "add",
+      "new_text": "Given the terminal spike probes kept in the repository, when the product or CI runs, then none of them runs, the live probe server starts only after an explicit operator opt-in, and it types only the shipped launch command into a terminal, never a command or flags sent by a caller.",
+      "files": [
+        "scripts/spike-server-pty.ts",
+        "scripts/spike-ws-attach.ts",
+        "scripts/spike-cli-cold-start.ts",
+        "scripts/spike-visible-windows.ps1"
+      ],
+      "owner_fr": "FR-01.28",
+      "decided_by": "code",
+      "confirmed": false
+    }
   ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.28.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 1,
+    "auto": 1,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
   "ac_mode": {
     "mode": "auto",
     "source": "--ac-mode"
   },
   "run_id": "iterate-2026-11-29-s-spike-server-pty",
   "bind_id": "assistant-sessions--S@2026-11-29T22:13:55.999704+00:00",
-  "exemption_check": "tested against the current diff (5 file(s), 1 not observable)",
+  "exemption_check": "tested against the current diff (33 file(s), 29 not observable)",
   "surface": {
     "observable": true,
     "files": [
-      "scripts/spike-cli-cold-start.mts",
-      "scripts/spike-server-pty.mts",
+      "scripts/spike-cli-cold-start.ts",
+      "scripts/spike-server-pty.ts",
       "scripts/spike-visible-windows.ps1",
-      "scripts/spike-ws-attach.mts"
+      "scripts/spike-ws-attach.ts"
     ],
-    "ignored": 1
+    "ignored": 29
   }
 }

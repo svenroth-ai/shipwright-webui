@@ -1,15 +1,15 @@
 /*
- * spike-ws-attach.mts — campaign assistant-sessions, unit S, question 1.
+ * spike-ws-attach.ts — campaign assistant-sessions, unit S, question 1.
  *
  * SPIKE PROBE, NOT SHIPPED. A plain `ws` client (not a browser) attaches to
- * `/api/terminal/:taskId/ws` of a running spike-server-pty.mts, prints every
+ * `/api/terminal/:taskId/ws` of a running spike-server-pty.ts, prints every
  * control envelope it receives (ready / second-attach / writer-promoted …),
  * counts data bytes, optionally sends one data frame, and closes after N ms.
  * It deliberately does NOT do what the browser's useAutoLaunch does (type a
  * launch command on `ready`): the question is what the SERVER does on attach.
  *
  * Usage (from server/):
- *   node node_modules/tsx/dist/cli.mjs ../scripts/spike-ws-attach.mts <port> <taskId> <ms> [origin] [sendData]
+ *   node node_modules/tsx/dist/cli.mjs ../scripts/spike-ws-attach.ts <port> <taskId> <ms> [origin] [sendData]
  */
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -20,6 +20,7 @@ const req = createRequire(path.join(here, "..", "server", "package.json"));
 const WebSocket = req("ws");
 
 const [port, taskId, msArg, originArg, sendData] = process.argv.slice(2);
+if (!port || !taskId) { console.error("usage: <port> <taskId> [ms] [origin|none|-] [sendData]"); process.exit(2); }
 const origin = originArg && originArg !== "-" ? originArg : `http://localhost:${port}`;
 const url = `ws://127.0.0.1:${port}/api/terminal/${taskId}/ws`;
 const ws = new WebSocket(url, { headers: originArg === "none" ? {} : { Origin: origin } });

@@ -45,6 +45,17 @@ Verdicts: glm unavailable (openai package not installed), openai approve ("No fi
 | 3 | Guard fixture and subagent Edit control missing | accepted-and-fixed: fixture documented; subagent Edit block/allow control run under the proposed launch |
 | 4 | Stale window-probe results | accepted-and-fixed: unique file per run, tmp+rename, fail and kill the child on timeout |
 
+## PR review repair (2026-11-30)
+The required `PR Review` check blocked PR #642 on three points; each is fixed in the diff, none by sign-off:
+- A CI scanner file (`scripts/ci/tests/semgrep_scan_surface.py`) had been edited only to classify `.mts`. The probes
+  are now `.ts` (already a scanned extension), and the scanner edit is reverted, so no sensitive path is in the diff.
+- `/spike/start` took a raw command and unchecked `extraFlags` that were typed into a shell. Both are removed; the
+  typed command is always the shipped template of an `actionId`, `shell` and `env` keys come from fixed allowlists, and
+  `/spike/write` accepts a named key, a digit or printable text only.
+- Raw PTY logs defaulted to `.spike-logs/` inside the repo; they now default to a fresh folder under `os.tmpdir()`.
+- The AC record was `invalid` (an exemption claimed while `scripts/spike-*` count as observable); it now records an
+  added AC for the probes' gated, unwired contract.
+
 ## Internal cascade (opus)
 Spec review: reject then pass after four fixes (claim-executor follow-up mapped, third spawn site, 6a verdict, 6b to
 LW 8). Code review: pass, ten low/medium findings fixed. Doubt review: six doubts, all addressed in the plan-change
