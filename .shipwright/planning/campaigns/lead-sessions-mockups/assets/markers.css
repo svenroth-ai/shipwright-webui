@@ -1,15 +1,15 @@
 /* Mockup-only layer on top of app.css (the real compiled client CSS, built from this branch's client/src).
    Two kinds of rules:
-   1. Markers: [data-new] = a NEW element (dashed violet outline + numbered tag the legend explains).
+   1. Markers: [data-new] = a NEW element (dashed grey outline + numbered tag the legend explains).
    2. ax-* = the NEW pieces these mockups propose. They use only the product's own tokens and the sizes of
       the type scale (type-scale.css: 20 / 16 / 14 / 13 / 12), never the 10.5-11px of the old Org page.
    Plus the terminal stand-in: xterm draws on a canvas, so a <pre> with the same font, size and palette
    (xterm-theme-options.ts:86-88, terminal-theme.ts:60-73) stands in for it. */
 
-[data-new] { outline: 2px dashed #6E4FD8; outline-offset: 3px; position: relative; }
+[data-new] { outline: 2px dashed #A8A29E; outline-offset: 3px; position: relative; }
 .mk-tag {
   position: absolute; top: -11px; right: -11px; z-index: 6; min-width: 20px; height: 20px; padding: 0 5px;
-  border-radius: 999px; background: #5B3FC4; color: #fff; font: 700 11px/20px var(--sans, Inter, sans-serif);
+  border-radius: 999px; background: #292524; color: #fff; border: 1px solid #fff; font: 700 11px/20px var(--sans, Inter, sans-serif);
   text-align: center; pointer-events: none; box-shadow: 0 1px 3px rgba(0,0,0,.3);
 }
 
@@ -32,24 +32,6 @@
   background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.28); color: #fff;
   font-size: 12px; font-weight: 600; white-space: nowrap; }
 
-/* NEW: Inbox row hint (dark glass row) */
-.ax-suggest { display: inline-flex; align-items: center; gap: 5px; flex-basis: 100%; width: fit-content;
-  font-size: 12px; font-weight: 600; color: #a7f3e6; }
-
-/* NEW: suggestion block on the light detail sheet */
-.ax-sug { border: 1px solid #9fd3ca; background: #E6F3F0; border-radius: 10px; padding: 14px 16px; color: #1C1917; }
-.ax-sug-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; color: #0b5c50; }
-.ax-sug-head b { color: #0b5c50; }
-.ax-sug-meta { font-size: 12px; color: #44403C; margin-left: auto; }
-.ax-sug-answer { margin: 10px 0 0; font-size: 14px; line-height: 1.5; font-weight: 600; }
-.ax-sug-why { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: #44403C; }
-.ax-sug-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-.ax-sug-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: #44403C; }
-
-/* NEW: suggestion line inside the dark Mission feed card */
-.ax-feed-sug { display: flex; align-items: flex-start; gap: 7px; margin-top: 10px; padding: 8px 10px; border-radius: 8px;
-  background: rgba(53,184,164,.14); border: 1px solid rgba(53,184,164,.5); color: #e7f7f3; font-size: 13px; line-height: 1.45; }
-.ax-feed-sug a { color: #7fe0cf; text-decoration: underline; }
 .ax-link { color: #0E7A6B; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .mc-side .ax-link, .env-sec .ax-link { color: inherit; }
 
@@ -122,3 +104,42 @@
 .org-page .ax-open:focus-visible { outline: none; }
 .org-page .ax-card:focus-within { box-shadow: 0 0 0 3px #0E7A6B; }
 .org-page .rcard2[data-new] { overflow: visible; }
+
+/* ── Round 3 ── */
+/* Inbox: the proposal row sits under the question it answers */
+.ax-pair { margin-left: 28px; }
+.ax-pair-hook { display: inline-flex; color: rgba(255,255,255,.7); }
+.ax-link-d { color: #0B5C50; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; position: relative; display: inline-block; }
+.ax-panel { position: relative; }
+/* Mission info panel: "Watched by" line */
+.ax-watch { position: relative; }
+.ax-link-e { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+/* Triage: who pressed Fix now; merged-here box; merge note */
+.ax-by { position: relative; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: rgba(255,255,255,.85); }
+.ax-merge { position: relative; margin-top: 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,.15); background: rgba(0,0,0,.3); padding: 8px 10px; font-size: 13px; color: rgba(255,255,255,.92); }
+.ax-merge-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ax-merge-l { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.ax-merge-l li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ax-src { margin-left: auto; font: 12px var(--mono); color: rgba(255,255,255,.75); }
+.ax-note { position: relative; display: inline-block; font-size: 13px; color: rgba(255,255,255,.85); }
+/* Org: indented tree rows */
+.ax-org.d1 { margin-left: 30px; }
+.ax-branch { position: absolute; left: -18px; top: -8px; width: 14px; height: 30px; border-left: 1.5px solid rgba(255,255,255,.35); border-bottom: 1.5px solid rgba(255,255,255,.35); border-bottom-left-radius: 6px; }
+.ax-av { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; flex-shrink: 0; }
+.ax-org .triage-row-meta { gap: 10px; }
+/* Assistant page */
+.ax-job { list-style: none; padding: 6px 10px 8px; color: rgba(255,255,255,.95); }
+.ax-lines { margin: 0 0 10px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; }
+.ax-kv { position: relative; display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.1); font-size: 14px; line-height: 1.45; }
+.ax-k { color: rgba(255,255,255,.75); font-size: 13px; }
+.ax-v code, .ax-rule code, .triage-row code { font: 12px var(--mono); background: rgba(255,255,255,.1); padding: 1px 5px; border-radius: 4px; }
+.ax-rules .ax-rule { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.055); color: rgba(255,255,255,.95); }
+.ax-rule-s { margin: 0; flex: 1 1 320px; font-size: 14px; line-height: 1.5; }
+.ax-rule-s b { color: #fff; }
+.ax-rule-add { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 4px 2px; }
+@media (max-width: 767px) {
+  .ax-pair { margin-left: 14px; }
+  .ax-org.d1 { margin-left: 18px; }
+  .ax-branch { left: -12px; width: 9px; }
+  .ax-kv { grid-template-columns: 1fr; gap: 2px; }
+}
