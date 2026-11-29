@@ -311,3 +311,18 @@ a.ax-wl { color: #fff; text-decoration: underline; text-underline-offset: 2px; m
 .ax-fs .ax-seg.on { color: #fff; }
 .ax-settings > .mk-tag, .ax-hist .relative > .mk-tag { top: 6px; right: 6px; }
 .ax-int .ax-int-h, .ax-int .ax-int-p, .ax-int-i span { color: #1c1917; }
+
+/* ── Round 8 ── */
+/* Assistant items: actions always visible, like reminder rows (.inbox-row.is-rem). Proposed rule. */
+.inbox-row.is-ax .triage-row-actions { visibility: visible; }
+.ax-acts { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ax-acts .btn-primary, .ax-acts .ax-btn2 { display: inline-flex; align-items: center; gap: 5px; }
+.ax-wait { flex-wrap: wrap; }
+.ax-wait .ax-acts { flex-basis: 100%; justify-content: flex-start; padding-top: 2px; }
+/* Org chart on a light grey area (--g100) so the white nodes stand out. */
+.ax-tree { background: var(--g100); border-radius: 0 0 12px 12px; }
+.ax-node.is-off { background: var(--g200); }
+/* One header line: skill name is the link, one Edit. */
+.ax-jobh { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ax-skillname { font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; text-transform: none; letter-spacing: 0; color: #0b5e53; text-decoration: underline; text-underline-offset: 2px; }
+@media (min-width: 768px) { .inbox-row .ax-acts { flex-wrap: nowrap; } }
