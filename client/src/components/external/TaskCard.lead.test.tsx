@@ -3,7 +3,7 @@
  * New test file rather than extending TaskCard.test.tsx (already at its
  * bloat-baseline current with zero headroom — internal plan review).
  *
- * Covers: the bot glyph gate, the expander's render-gate, and — the actual
+ * Covers: the whose-session pill's placement (AS-3), the expander's render-gate, and — the actual
  * risk this feature carries — that the expander never breaks the card's
  * pre-existing whole-card-click/Enter navigates-to-detail behavior, via
  * mouse AND keyboard, and never leaks a keydown to an ancestor the way
@@ -53,19 +53,29 @@ function renderCard(task: ExternalTask) {
 
 beforeEach(() => navigate.mockClear());
 
-describe("TaskCard — bot glyph (FR-04.11 (c))", () => {
-  // The vocabulary-gating matrix (renders for lead:, not for lead-wait:-only
-  // /lead-dedup:-only/no-tags) is TaskCardLeadExpander.test.tsx's job — a
-  // unit test doesn't need a full TaskCard mount to prove it, and duplicating
-  // it here added no coverage (code review finding). What ONLY an in-context
-  // mount can prove is AC (c)'s actual wording — "next to the ProjectPill" —
-  // so that's the one thing this file asserts.
+describe("TaskCard — whose-session pill (AS-3)", () => {
+  // The owner/name matrix is TaskCardAssistantPill.test.tsx's job. What ONLY
+  // an in-context mount can prove is that the card carries exactly ONE pill
+  // in its meta row, after the state pill, and that the nameless bot glyph
+  // and the grey claim chip it replaces are gone.
   // @covers FR-01.01
-  it("renders immediately before the project pill in the meta row (AC (c): 'next to')", () => {
-    renderCard(baseTask({ tags: ["lead:helper-01"] }));
-    const glyph = screen.getByTestId("task-card-lead-glyph-task-1");
-    const pill = screen.getByTestId("task-card-project-task-1");
-    expect(glyph.nextElementSibling).toBe(pill);
+  it("an assistant task carries one purple pill in the meta row, right after the state pill", () => {
+    renderCard(baseTask({ tags: ["lead:helper-01"], claimedBy: "helper-01" }));
+    const meta = screen.getByTestId("task-card-meta-task-1");
+    const pills = meta.querySelectorAll('[data-testid="task-card-assistant-task-1"]');
+    expect(pills).toHaveLength(1);
+    // Meta row order: project pill, state pill, assistant pill (mockup 03-board).
+    const statePill = pills[0].previousElementSibling;
+    expect(statePill).toHaveTextContent("draft");
+    expect(statePill?.previousElementSibling).toBe(screen.getByTestId("task-card-project-task-1"));
+    expect(screen.queryByTestId("task-card-lead-glyph-task-1")).toBeNull();
+    expect(screen.queryByTestId("task-card-claim-task-1")).toBeNull();
+  });
+
+  // @covers FR-01.01
+  it("an operator task has no pill", () => {
+    renderCard(baseTask());
+    expect(screen.queryByTestId("task-card-assistant-task-1")).toBeNull();
   });
 });
 

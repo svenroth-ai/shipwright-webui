@@ -1,0 +1,96 @@
+/*
+ * The purple assistant pill (AS-3, campaign assistant-sessions unit 1).
+ *
+ * `AssistantPill` is the one shared look for "an assistant produced this":
+ * robot glyph + the assistant's name on a solid purple ground. Two tones —
+ * `light` for white cards, `dark` for dark glass surfaces (the Inbox) — both
+ * AA-checked in tokens.contrast.test.ts.
+ *
+ * `TaskCardAssistantPill` is the board card's "whose session" chip. It replaces
+ * the nameless bot glyph (LeadOriginGlyph, FR-04.11) and the grey claim chip
+ * (ClaimChip, FR-04.22) with ONE chip, as the approved mockup 03-board shows;
+ * the claim's "since when" stays visible while an assistant holds the task, so
+ * FR-04.22's who-and-since promise is kept. No chip = the operator's own task.
+ *
+ * Never gated on org-chart presence: it reports data the task already carries.
+ * The org chart only upgrades the id to a display name when it is loaded.
+ */
+import { Bot } from "lucide-react";
+
+import { useOrgChart } from "../../hooks/useOrgChart";
+import type { ExternalTask } from "../../lib/externalApi";
+import { assistantDisplayName, assistantOwner, type AssistantOwner } from "../../lib/assistantOwner";
+import { formatRelativeTime } from "../../lib/formatTime";
+
+const TONE_CLASS = {
+  light: "border-[var(--assistant-line)] bg-[var(--assistant-tint)] text-[var(--assistant)]",
+  dark: "border-[var(--assistant-dark-line)] bg-[var(--assistant-dark)] text-[var(--assistant-on-dark)]",
+} as const;
+
+interface PillProps {
+  name: string;
+  /** Full accessible name; the visible text is only the name (+ `suffix`). */
+  label: string;
+  tone?: keyof typeof TONE_CLASS;
+  suffix?: string | null;
+  testId?: string;
+  suffixTestId?: string;
+}
+
+/** `role="img"` + `aria-label` (as the glyph it replaces had, code-review
+ *  finding of FR-04.11): the pill is the SOLE signal of whose task this is, so
+ *  it must reach assistive tech as one named thing, never as a bare name. */
+export function AssistantPill({ name, label, tone = "light", suffix, testId, suffixTestId }: PillProps) {
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      data-testid={testId}
+      data-tone={tone}
+      className={
+        "inline-flex max-w-full items-center gap-1 rounded-[10px] border px-2 py-[1px] text-[11px] font-semibold " +
+        TONE_CLASS[tone]
+      }
+    >
+      <Bot size={11} aria-hidden="true" className="shrink-0" />
+      <span className="max-w-[130px] truncate">{name}</span>
+      {suffix && (
+        <span data-testid={suffixTestId} className="whitespace-nowrap font-medium">
+          · {suffix}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function sinceText(claimedAt: string | null): string | null {
+  if (!claimedAt || !Number.isFinite(Date.parse(claimedAt))) return null;
+  return formatRelativeTime(claimedAt);
+}
+
+function OwnedTaskPill({ taskId, owner }: { taskId: string; owner: AssistantOwner }) {
+  // Shared cached query (the board's org-presence gate reads the same key) —
+  // no extra request per card. Loading or a missing chart: the id is shown.
+  const leads = useOrgChart().data?.leads;
+  const name = assistantDisplayName(owner.id, leads);
+  const since = sinceText(owner.claimedAt);
+  let label = `Assistant: ${name}`;
+  if (since) label += `, claimed ${since}`;
+  if (owner.createdBy) label += `, created by ${assistantDisplayName(owner.createdBy, leads)}`;
+  return (
+    <AssistantPill
+      name={name}
+      label={label}
+      suffix={since}
+      testId={`task-card-assistant-${taskId}`}
+      suffixTestId={`task-card-assistant-since-${taskId}`}
+    />
+  );
+}
+
+export function TaskCardAssistantPill({ task }: { task: ExternalTask }) {
+  const owner = assistantOwner(task);
+  if (!owner) return null;
+  return <OwnedTaskPill taskId={task.taskId} owner={owner} />;
+}

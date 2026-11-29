@@ -24,7 +24,21 @@ function writeChart() {
   mkdirSync(LEADS_ROOT, { recursive: true });
   writeFileSync(
     CHART_PATH,
-    JSON.stringify({ version: 1, po: "sven", leads: {} }),
+    // One named assistant so the board's purple pill can prove it resolves
+    // an id to the org chart's display name (AS-3); src-123 stays unnamed.
+    JSON.stringify({
+      version: 1,
+      po: "sven",
+      leads: {
+        "src-456": {
+          domain: "src-456",
+          name: "Source scout",
+          reports_to: null,
+          manages: [],
+          charter_path: "src-456/charter.md",
+        },
+      },
+    }),
     "utf8",
   );
 }
@@ -42,8 +56,8 @@ function removeChart() {
  *   (a) Bot menu + BellDot filter by the three closed-vocabulary prefixes.
  *   (b) the on-card expander opens in place AND the card's own navigation
  *       to TaskDetail still fires on a plain click.
- *   (c) the bot glyph renders next to the project pill for a lead task and
- *       not for an ordinary one.
+ *   (c) the purple assistant pill (AS-3; formerly the bot glyph) renders on
+ *       a lead task with the assistant's org-chart name.
  */
 test.describe("Lead board surface", () => {
   let project: SeededProject;
@@ -145,8 +159,15 @@ test.describe("Lead board surface", () => {
     await page.goto("/");
     await expect(page.getByTestId(`task-card-${leadTask.taskId}`)).toBeVisible();
 
-    // (c) bot glyph present for the lead task.
-    await expect(page.getByTestId(`task-card-lead-glyph-${leadTask.taskId}`)).toBeVisible();
+    // (c) AS-3: the purple assistant pill replaces the bot glyph and names the
+    // assistant from the org chart (id src-456 -> "Source scout").
+    const pill = page.getByTestId(`task-card-assistant-${leadTask.taskId}`);
+    await expect(pill).toBeVisible();
+    // Real purple, not just a class name: the light tone's computed colours.
+    await expect(pill).toHaveCSS("background-color", "rgb(243, 239, 254)");
+    await expect(pill).toHaveCSS("color", "rgb(91, 33, 182)");
+    await expect(pill).toHaveText("Source scout");
+    await expect(pill).toHaveAttribute("aria-label", "Assistant: Source scout");
 
     // (b) expander opens IN PLACE — no navigation on the toggle click.
     const toggle = page.getByTestId(`task-card-lead-expander-toggle-${leadTask.taskId}`);
@@ -203,7 +224,7 @@ test.describe("Lead board surface", () => {
     await expect(page.getByTestId(`task-list-row-${ordinary.taskId}`)).toBeVisible();
   });
 
-  test("the bot glyph does not render for an ordinary (non-lead) task", async ({
+  test("an ordinary (operator) task shows no assistant pill (AS-3)", async ({
     page,
     request,
   }) => {
@@ -216,7 +237,7 @@ test.describe("Lead board surface", () => {
     await setActiveProject(page, project.projectId);
     await page.goto("/");
     await expect(page.getByTestId(`task-card-${ordinary.taskId}`)).toBeVisible();
-    await expect(page.getByTestId(`task-card-lead-glyph-${ordinary.taskId}`)).toHaveCount(0);
+    await expect(page.getByTestId(`task-card-assistant-${ordinary.taskId}`)).toHaveCount(0);
     await expect(
       page.getByTestId(`task-card-lead-expander-toggle-${ordinary.taskId}`),
     ).toHaveCount(0);

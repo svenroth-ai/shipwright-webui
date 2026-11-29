@@ -75,9 +75,9 @@ import { TerminalLaunchButton } from "./TerminalLaunchButton";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 import { EditTaskModal } from "./EditTaskModal";
 import { TaskCardMenu } from "./TaskCardMenu";
-import { LeadOriginGlyph, TaskCardLeadExpander } from "./TaskCardLeadExpander";
+import { TaskCardLeadExpander } from "./TaskCardLeadExpander";
 import { ProjectPill } from "./TaskCardProjectPill";
-import { ClaimChip } from "./TaskCardClaimChip";
+import { TaskCardAssistantPill } from "./TaskCardAssistantPill";
 
 const NONTERMINAL_STATES: ExternalTaskState[] = ["active", "idle", "awaiting_external_start"];
 
@@ -251,7 +251,6 @@ export function TaskCard({ task }: Props) {
               StatePill. The faint 3 px left-edge strip washed out on a
               multi-project board; this names the project explicitly and
               anchors it with a solid accent-color dot. */}
-          <LeadOriginGlyph taskId={task.taskId} tags={task.tags} />
           <ProjectPill
             taskId={task.taskId}
             projectId={task.projectId}
@@ -259,7 +258,8 @@ export function TaskCard({ task }: Props) {
             color={projectColor}
           />
           <StatePill state={task.state} />
-          <ClaimChip task={task} />
+          {/* Whose session (AS-3): the assistant's purple pill; none = yours. */}
+          <TaskCardAssistantPill task={task} />
           {(() => {
             // Policy shared with TaskDetailHeader via resolveTaskPhase.
             const resolved = resolveTaskPhase(task);
