@@ -42,40 +42,37 @@
           "severity": "low",
           "category": "correctness",
           "file": "client/src/components/external/TaskCardLeadExpander.tsx",
-          "line": 135,
-          "finding": "Panel says 'Assistant: <origin id>' while the pill names the claim holder as the assistant; two different 'Assistant' answers on one card.",
-          "suggestion": "Label the panel line 'Created by: {id}'.",
+          "line": 91,
+          "finding": "Expander toggle reads 'Assistant details' for any lead tag (hasAnyLeadTag), incl. lead-wait:/lead-dedup:-only tasks that show no pill; the comment at line 90 is wrong for that case.",
+          "suggestion": "Gate the label on assistantOwner(task) !== null; add a test. Collected as a follow-up.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/lib/assistantOwner.ts",
+          "line": 48,
+          "finding": "assistantOwner applies nonBlank after leadOriginId's first-match lookup, so a blank first lead: tag hides a valid later one.",
+          "suggestion": "Take the first non-blank lead: tag; add a unit test. Collected as a follow-up.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "readability",
-          "file": "client/src/components/external/TaskCardLeadExpander.tsx",
-          "line": 90,
-          "finding": "An operator task with only domain/priority/complexityHint shows an 'Assistant details' toggle though it has no pill.",
-          "suggestion": "Use a neutral 'Details' label when there is no lead tag.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "architecture",
-          "file": "client/src/test/doc-sync.test.ts",
-          "line": 205,
-          "finding": "REQUIRED_TOKENS still lists the deleted LeadOriginGlyph and not the new modules.",
-          "suggestion": "Replace with TaskCardAssistantPill and add assistantOwner.",
+          "file": "client/e2e/flows/leadwright-gate-org-presence.spec.ts",
+          "line": 21,
+          "finding": "Stale wording: leadwright-gate-org-presence.spec.ts AC (c) header and TaskCardProjectPill.tsx line 4 still mention the removed glyph/chip.",
+          "suggestion": "Reword. Collected as a follow-up.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-11-29T22:41:28.488563+00:00",
+      "completed_at": "2026-11-29T23:02:23.762571+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "798f8a61b5559b5b3ca603728d5def6722694253",
-      "reviewer_notes": "Owner precedence, untrusted-id handling, accessibility, shared query cache, tokens, tests and bloat checked and sound."
+      "model_tier": "opus"
     },
     "doubt": {
       "review_type": "doubt",
@@ -83,8 +80,8 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-11-29T22:42:02.075847+00:00",
-      "disposition": "Stage 3 applies only to migrations, async or concurrency, cross-plugin imports or irreversible operations; this read-only client display change touches none of them",
+      "completed_at": "2026-11-29T23:02:23.903764+00:00",
+      "disposition": "Stage 3 is conditional and did not trigger for this diff (read-only display change: no migrations, async/concurrency, cross-plugin imports or irreversible ops); Stage 2 passed at 3f-bis",
       "recorded_by": "none",
       "parse_status": null,
       "raw_excerpt": null,
@@ -115,44 +112,12 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-11-29T22:40:03.232548+00:00",
+      "completed_at": "2026-11-29T23:02:23.609561+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "798f8a61b5559b5b3ca603728d5def6722694253",
-      "ac_verdicts": [
-        {
-          "ac": "item-1",
-          "verdict": "matches",
-          "diff_location": "client/src/components/external/TaskCardAssistantPill.tsx:72-91",
-          "reason": "owner = claimedBy else lead: tag; org-chart name else id; purple tokens; since suffix when claimedAt valid",
-          "weakens": false
-        },
-        {
-          "ac": "item-2",
-          "verdict": "matches",
-          "diff_location": "client/src/components/external/TaskCardAssistantPill.tsx:93-97",
-          "reason": "no claim and no lead: tag -> no pill",
-          "weakens": false
-        },
-        {
-          "ac": "item-3",
-          "verdict": "matches",
-          "diff_location": "client/src/styles/tokens.contrast.test.ts:174-176",
-          "reason": "AA rungs for both tones; role=img aria-label 'Assistant: <name>'",
-          "weakens": false
-        },
-        {
-          "ac": "FR-01.01.AC07",
-          "verdict": "matches",
-          "diff_location": ".shipwright/planning/01-adopted/spec.md:226",
-          "reason": "filters and expander unchanged; glyph clause moved into the AS-3 pill criterion",
-          "weakens": true
-        }
-      ]
+      "model_tier": "opus"
     },
     "plan_internal": {
       "review_type": "plan_internal",
