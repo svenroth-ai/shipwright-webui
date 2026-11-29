@@ -177,6 +177,11 @@ Source: shipwright-webui `.shipwright/planning/campaigns/assistant-sessions/spik
 - Added AC: Given an assistant task, a WebSocket attach or prewarm for it before the start route ran creates no PTY.
 - Added AC: Given an untrusted working folder or an unresolved skill, the route refuses and starts nothing.
 
+Doubt-review additions (3f-bis, Stage 3 on the spike):
+
+- **No free text through a shell parser.** The spike's `cmd /d /c "set LEADWRIGHT_ASSISTANT=<id>&& claude ..."` form would run the `--name` title and the flattened task text through cmd (percent expansion, `& | ^ < >`, quotes). Do not ship it. Prefer a PTY whose program is `claude` itself with an argv array for an assistant task (then `LEADWRIGHT_ASSISTANT` sits in the claude env and no shell exists), or another form where no free text is parsed by a shell. Test with a task text containing `% & | ^ " < >` and compare the transcript's first user message byte for byte; under the chosen form repeat the one-process / kill-tree check and one digit-answer check.
+- Added AC: Given a task text with `% & | ^ " < >`, the first user message in the transcript equals it byte for byte.
+
 ## Sub-Iterate: 4A2 — Launch once across browser attach; liveness, interrupted, reaper grace
 
 Complexity: medium
@@ -268,6 +273,10 @@ Source: shipwright-webui `.shipwright/planning/campaigns/assistant-sessions/spik
 - Free text with no menu open (the session at its prompt) keeps the planned shape: sanitised bracketed paste plus exactly one trailing `\r` (confirmed to submit as a normal prompt).
 - Added AC: Given an open single-question AskUserQuestion menu and an answer equal to option n, exactly the one byte `n` is written and `writtenHash` covers that byte.
 - Added AC: Given a CLI permission prompt, the trust dialog, or a multi-question or multiSelect menu, the route answers 409 and writes nothing.
+
+Doubt-review additions (3f-bis, Stage 3 on the spike):
+
+- **Timing**: write the digit only once the menu is confirmed on screen, and afterwards confirm in the transcript that the answer landed (the `tool_result` for that AskUserQuestion `tool_use`); if it did not within a timeout, report it in the response and audit, never retry blindly. Repeat the digit probe in the gated live test on the CLI default model at the production PTY size.
 
 ## Sub-Iterate: 14A — Org page incl. inactive and archived; restore confirmation
 

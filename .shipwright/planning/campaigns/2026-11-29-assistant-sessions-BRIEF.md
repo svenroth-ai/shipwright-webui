@@ -399,6 +399,8 @@ older text in that unit):
   `windowsHide: true`. Unit: WU B2.
 - **`control.py check` duration** could not be timed (no skill under control). Unit: LW 8.
 
+Stage 3 on the spike added: dontAsk itself works with allow rules (LW beats already pass `--allowed-tools`, `lib/lead-spawn.ts:253`; only AskUserQuestion forces default mode); the operator's user-level permission rules stay part of the perimeter under `--setting-sources user`; the `cmd /c` form for a `claude`-only variable must not carry free task text through a shell parser (WU 4A1); a menu answer is confirmed in the transcript after it is written (WU 11).
+
 No change for LW 4B, LW 5 and WU 4A3.
 
 ## 9. Units
