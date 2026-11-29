@@ -302,8 +302,12 @@ propose for that session.
   (Read/Write/Edit, through the guards) and against the CLI (default deny without the secret). Two bypasses remain for
   a process running as the same OS user: (1) reading the secret or token file through Bash; (2) calling the WU routes
   directly (e.g. `curl` to localhost). Cheap mitigation in this campaign: every WU route that acts with the operator
-  secret requires `Sec-Fetch-Site: same-origin` **and** a trusted `Origin` (the WebUI's own origin) and refuses when
-  either is absent or different; every such call audits the `User-Agent` (WU B2 ships the guard, WU 6 tests it). The
+  secret requires `Sec-Fetch-Site: same-origin` **and** a trusted `Origin` and refuses when either is absent or not
+  trusted; "trusted" is **the existing policy** of WU `server/src/lib/resolveTrustedOrigins.ts` (explicit
+  `WEBUI_TRUSTED_ORIGINS`; the `tailscale` profile allows `*.ts.net` and the Tailscale IP; loopback by default), never
+  a new list, so approving from the phone through the Tailscale MagicDNS origin keeps working. Every such call audits
+  the `User-Agent` (WU B2 ships the guard, WU 6 tests it). Both headers can be forged by a deliberate same-user caller
+  (curl can send them); the guard stops naive and scripted calls, not a determined same-user process. The
   real fix (a separate OS user for the WU server, or a peer-process check) is a **later item**, not in this campaign.
   The remaining caller-identity spoof (5b) is recorded in the same ADR.
 
