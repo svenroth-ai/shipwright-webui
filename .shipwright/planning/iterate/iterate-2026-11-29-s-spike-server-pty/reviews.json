@@ -36,178 +36,129 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 10,
+      "findings_count": 4,
       "findings": [
         {
           "severity": "medium",
           "category": "correctness",
           "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 272,
-          "finding": "5b claude-only scope for pwsh was by construction, not measured while claude runs",
-          "suggestion": "label measured vs by construction; map rows to forms (fixed)",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 300,
-          "finding": "6a block condensed, not literal output; empty-cache override undocumented",
-          "suggestion": "label as condensed, state command (fixed)",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 107,
-          "finding": "pty-manager spawn cited at 499, is 497",
-          "suggestion": "fix citation (fixed)",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "scripts/spike-server-pty.mts",
-          "line": 60,
-          "finding": "ptyPids keyed by cwd, lastCwd can misreport",
-          "suggestion": "key by taskId (fixed)",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "scripts/spike-server-pty.mts",
-          "line": 75,
-          "finding": "watchScreen double subscription on reuse; kill keeps screens entry",
-          "suggestion": "unsub first, delete on kill (fixed)",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "scripts/spike-server-pty.mts",
-          "line": 120,
-          "finding": "unknown actionId throws after PTY spawned",
-          "suggestion": "400 before spawn; document body fields (fixed)",
+          "line": 213,
+          "finding": "Questions 2-5 rest on fixtures not committed (guard.cjs, settings-guard.json, SessionStart env-dump hook, spike-echo/spikeplug skill fixtures, m0/m1/m2 settings, the stream-json driver); the findings describe guard.cjs only in prose, so the 4a-4c and 5a verdicts cannot be re-run from the repo.",
+          "suggestion": "Commit the fixtures as scripts/spike-fixtures/* or put their source in the findings; LW 4C's live test can reuse them. Accepted as a follow-up by the orchestrator: LW 4C rebuilds them in its gated live test.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "security",
           "file": "scripts/spike-server-pty.mts",
-          "line": 115,
-          "finding": "WS route on probe port keeps only production Origin gate",
-          "suggestion": "state it in findings (done)",
+          "line": 56,
+          "finding": "Default logDir is <repo>/.spike-logs with raw PTY output and no .gitignore entry.",
+          "suggestion": "Default to os.tmpdir() or ignore .spike-logs/. Follow-up.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "scripts/spike-server-pty.mts",
+          "line": 176,
+          "finding": "Probe server has no SIGINT/SIGTERM handler; killAll runs only from POST /spike/shutdown.",
+          "suggestion": "Add a signal handler calling ptyManager.killAll(). Follow-up.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "readability",
-          "file": "scripts/spike-cli-cold-start.mts",
-          "line": 100,
-          "finding": "header filename and hasConsole naming",
-          "suggestion": "rename (fixed)",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "scripts/spike-cli-cold-start.mts",
-          "line": 120,
-          "finding": "timeout exit leaves detached child running",
-          "suggestion": "taskkill /T /F before exit (fixed)",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": ".shipwright/agent_docs/decision_log.md",
-          "line": null,
-          "finding": "ADR entry not in diff",
-          "suggestion": "written as F3 decision drop at finalization",
+          "file": "scripts/spike-server-pty.mts",
+          "line": 111,
+          "finding": "claudeAnywhereWithResume scans every claude.exe on the machine, not only the PTY tree.",
+          "suggestion": "Restrict to inTree or rename. Follow-up.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-11-29T22:52:08.216342+00:00",
+      "completed_at": "2026-11-29T23:04:32.451154+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "873e5e4d089f236c7b1d431657cadce9b01a236d"
+      "model_tier": "opus"
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 6,
+      "findings_count": 7,
       "findings": [
         {
-          "severity": "high",
+          "severity": "medium",
           "category": "boundary & contract",
           "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
           "line": 131,
-          "finding": "Claim under doubt: default mode + allowedTools replaces dontAsk — default mode reopens CLI permission prompts that one digit approves",
-          "suggestion": "addressed: cost stated in LW 4C row; WU 11/LW 12 refuse permission prompts and answer only a positively identified AskUserQuestion menu",
+          "finding": "Claim under doubt: (a) default mode + --allowedTools is a verified replacement; Write ran with no prompt — The operator's ~/.claude/settings.json allow/deny/ask rules were loaded and merge with --allowedTools; --setting-sources user keeps them loaded in production.",
+          "suggestion": "Addressed in the plan: the LW 4C brief now states that user-level rules are part of the effective perimeter, and its gated live test runs the full launch (optionally with an empty CLAUDE_CONFIG_DIR).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius",
+          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
+          "line": 357,
+          "finding": "Claim under doubt: Leadwright beat spawn has the same dontAsk + --tools-only construct — lib/lead-spawn.ts:248-256 already passes --allowed-tools; the sentence is wrong, and only AskUserQuestion forces the switch to default mode.",
+          "suggestion": "Addressed: verified at lead-spawn.ts:253; brief section 8a and the LW 4C block correct it; the follow-up applies to the WebUI claim executor only.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
+          "line": 342,
+          "finding": "Claim under doubt: (c) disableAllHooks:false + --setting-sources user narrow the switch-off and are safe to add — Never combined, never interactive, never with a project or plugin skill; --setting-sources user may suppress project skills; Bash writes bypass the Write/Edit guard path rules.",
+          "suggestion": "Addressed: LW 4C must run one interactive session with the complete launch (skill dispatch, guard fires, mid-session settings.local.json write) and list the Bash bypass among the open items.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
+          "line": 350,
+          "finding": "Claim under doubt: (b) one raw digit answers an AskUserQuestion menu — Single observations on haiku with one menu shape; no timing condition; a digit written before the menu renders lands in the prompt input.",
+          "suggestion": "Addressed: the WU 11 brief requires a post-write transcript check that the answer landed and a repeat probe in its gated live test.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "high",
+          "category": "boundary & contract",
+          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
+          "line": 345,
+          "finding": "Claim under doubt: (d) the cmd /d /c set-and-run wrapper is the claude-only env form to ship — Wrapping the launch line in cmd /c sends --name and the flattened task text through the cmd parser (percent expansion, & | ^ < > and quotes); TUI, kill-tree and menu keys were not checked under the wrapper.",
+          "suggestion": "Addressed in the plan: the WU 4A1 brief forbids any form where free text passes a shell parser, prefers a PTY whose program is claude itself with an argv array, and requires a byte-for-byte test with special characters plus the one-process/kill and digit checks under the chosen form.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
+          "line": 353,
+          "finding": "Claim under doubt: (e) without windowsHide each call opens a visible cmd window in production — One sample from a console-less parent; other start paths may have a console.",
+          "suggestion": "Accepted: windowsHide:true is harmless either way; WU B2 keeps the confirm-with-a-live-child step.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
           "category": "reversibility",
           "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 336,
-          "finding": "Claim under doubt: disableAllHooks false + setting-sources user closes the switch-off — user settings and guard files remain Bash-writable; only session start verified",
-          "suggestion": "addressed: row reworded to narrow, open gaps listed, guard files outside writable paths, mid-session live test required of LW 4C",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "boundary & contract",
-          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 344,
-          "finding": "Claim under doubt: one raw digit answers a menu — multiSelect not probed; digit before render goes to prompt",
-          "suggestion": "addressed: WU 11 refuses multiSelect and requires the rendered menu plus pending tool_use",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "blast radius",
-          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 340,
-          "finding": "Claim under doubt: env branch at three spawn sites is enough — resume/reopen after a reaped PTY types a plain template claude",
-          "suggestion": "addressed: every launch path from the guarded spec or refused; refuse at three sites preferred",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "boundary & contract",
-          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 327,
-          "finding": "Claim under doubt: windowsHide removes the window — single sample may postdate the call",
-          "suggestion": "addressed: caveat with elapsed values; WU B2 confirms with a live child",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "boundary & contract",
-          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 335,
-          "finding": "Claim under doubt: Task rule covers interactive Agent calls — not probed interactively in default mode",
-          "suggestion": "addressed: allow list names both Task and Agent",
+          "line": 128,
+          "finding": "Claim under doubt: (a) AskUserQuestion cannot coexist with dontAsk; --tools alone no longer suffices — Single run on haiku; a --settings permissions.allow rule was not tried; 'no longer' implies an untested regression.",
+          "suggestion": "Addressed: LW 4C may probe a --settings permissions.allow rule for AskUserQuestion under dontAsk once and prefer dontAsk if it works, recording why.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-11-29T22:54:19.415240+00:00",
+      "completed_at": "2026-11-29T23:04:32.579234+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "873e5e4d089f236c7b1d431657cadce9b01a236d"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -271,14 +222,12 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-11-29T22:49:54.845466+00:00",
+      "completed_at": "2026-11-29T23:04:32.301455+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "873e5e4d089f236c7b1d431657cadce9b01a236d"
+      "model_tier": "opus"
     },
     "plan_internal": {
       "review_type": "plan_internal",
