@@ -87,7 +87,8 @@ export function TaskCardLeadExpander({ task }: ExpanderProps) {
         ) : (
           <ChevronRight size={12} aria-hidden="true" />
         )}
-        <span>Assistant details</span>
+        {/* Neutral when no lead tag: an operator task has no pill (AS-3). */}
+        <span>{hasLeadTag ? "Assistant details" : "Details"}</span>
       </button>
       {expanded && (
         <div
@@ -132,7 +133,7 @@ export function TaskCardLeadExpander({ task }: ExpanderProps) {
               data-testid={`task-card-lead-origin-${task.taskId}`}
               className="max-w-full break-all text-[10px] text-[var(--color-muted)]"
             >
-              Assistant: {leadOriginId(task.tags)}
+              Created by: {leadOriginId(task.tags)}
             </span>
           )}
           {isWaitingOnPo(task.tags) && (

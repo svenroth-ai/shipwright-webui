@@ -51,7 +51,7 @@ released (the claim chip disappears, so a finished assistant task reads as the o
 The approved frame `lead-sessions-mockups/frames/03-board.board.desktop.html` draws the whose chip grey
 (`--color-muted-bg` / `--g700`), while the unit spec (scope line and AC1, "shows the assistant's name with the
 purple pill") and the brief, section 0 ("Everything an assistant produced carries a purple pill"), ask for
-purple. The brief's header ranks it above unit files and mockups, and the unit AC is the frozen promise, so the
+purple. The frozen, operator-approved unit AC and brief section 0 both say purple (the brief header ranks the brief above unit files; it says nothing about mockups), so the
 chip is purple; its dark tone reuses the mockup's own purple (`markers.css` `.inbox-chip.is-assistant`). The
 frame's layout (one chip, bot glyph + name, after the state pill, replacing glyph and claim chip) is followed.
 Raised by the Stage-1 spec review (round 1 REJECT); listed for the operator in result.json.

@@ -59,6 +59,8 @@ describe("TaskCardLeadExpander", () => {
   // @covers FR-01.01
   it("renders the toggle when only metadata (priority/domain/complexityHint) is present, no lead tag", () => {
     render(<TaskCardLeadExpander task={baseTask({ priority: "P0" })} />);
+    // No lead tag = no assistant: the toggle stays neutral (AS-3).
+    expect(screen.getByTestId("task-card-lead-expander-toggle-task-1")).toHaveTextContent(/^Details$/);
     expect(screen.getByTestId("task-card-lead-expander-toggle-task-1")).toBeInTheDocument();
   });
 
@@ -81,7 +83,7 @@ describe("TaskCardLeadExpander", () => {
     expect(screen.getByTestId("task-card-lead-priority-task-1")).toHaveTextContent("P0");
     expect(screen.getByTestId("task-card-lead-domain-task-1")).toHaveTextContent("billing");
     expect(screen.getByTestId("task-card-lead-complexity-task-1")).toHaveTextContent("large");
-    expect(screen.getByTestId("task-card-lead-origin-task-1")).toHaveTextContent("Assistant: helper-07");
+    expect(screen.getByTestId("task-card-lead-origin-task-1")).toHaveTextContent("Created by: helper-07");
     expect(screen.getByTestId("task-card-lead-wait-task-1")).toHaveTextContent("Waiting on PO");
     expect(screen.getByTestId("task-card-lead-dedup-task-1")).toHaveTextContent("card-9f3");
   });
