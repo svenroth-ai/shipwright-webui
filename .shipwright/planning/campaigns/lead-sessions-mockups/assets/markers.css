@@ -143,3 +143,16 @@
   .ax-branch { left: -12px; width: 9px; }
   .ax-kv { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* ── Round 4 ── */
+.ax-org { position: relative; }
+.ax-org .ax-rowlink::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.ax-org .ax-rowlink:focus-visible::after { outline: 2px solid #fff; outline-offset: -2px; }
+.ax-org .ax-wl, .ax-org .triage-row-meta { position: relative; z-index: 1; }
+.ax-nl { display: inline-block; margin-right: 14px; font-size: 13px; color: rgba(255,255,255,.82); }
+.ax-nl b { font-weight: 600; color: #fff; margin-right: 4px; }
+a.ax-wl { color: #fff; text-decoration: underline; text-underline-offset: 2px; min-height: 24px; display: inline-flex; align-items: center; }
+.ax-undo { margin-left: auto; min-height: 24px; padding: 0 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,.45); background: transparent; color: #fff; font-size: 12px; }
+.ax-evs { display: flex; flex-wrap: wrap; gap: 8px; }
+.ax-feed-ans { position: relative; display: flex; gap: 6px; align-items: flex-start; margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: rgba(14,122,107,.10); color: var(--body, #44403c); font-size: 13px; }
+.ax-feed-ans a { text-decoration: underline; }
