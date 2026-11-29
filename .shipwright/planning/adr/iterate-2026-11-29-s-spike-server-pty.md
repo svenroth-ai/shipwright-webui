@@ -46,15 +46,23 @@ Verdicts: glm unavailable (openai package not installed), openai approve ("No fi
 | 4 | Stale window-probe results | accepted-and-fixed: unique file per run, tmp+rename, fail and kill the child on timeout |
 
 ## PR review repair (2026-11-30)
-The required `PR Review` check blocked PR #642 on three points; each is fixed in the diff, none by sign-off:
+The required `PR Review` check blocked PR #642 on three points, and the record itself had a fourth problem; each is
+fixed in the diff, none by sign-off:
 - A CI scanner file (`scripts/ci/tests/semgrep_scan_surface.py`) had been edited only to classify `.mts`. The probes
   are now `.ts` (already a scanned extension), and the scanner edit is reverted, so no sensitive path is in the diff.
 - `/spike/start` took a raw command and unchecked `extraFlags` that were typed into a shell. Both are removed; the
-  typed command is always the shipped template of an `actionId`, `shell` and `env` keys come from fixed allowlists, and
-  `/spike/write` accepts a named key, a digit or printable text only.
+  typed command is always the shipped template of an `actionId`, `shell` and `env` keys come from fixed allowlists,
+  `cwd`, `title` and `description` from quote-free sets, and `/spike/write` takes free text only while `claude.exe`
+  runs in a spike PTY. These narrow the inputs; the boundary is loopback plus the per-run token for `/spike/*` and
+  loopback plus the Origin check for `/ws`.
 - Raw PTY logs defaulted to `.spike-logs/` inside the repo; they now default to a fresh folder under `os.tmpdir()`.
-- The AC record was `invalid` (an exemption claimed while `scripts/spike-*` count as observable); it now records an
-  added AC for the probes' gated, unwired contract.
+- (Not raised by the check) the AC record was `invalid` (an exemption claimed while `scripts/spike-*` count as
+  observable); it now records an added AC for the probes' gated, unwired contract.
+
+Production follow-up found by the 3f-bis code review (outside this unit): the shared launch escapers
+(`server/src/core/shell-quote.ts`) do not cover the PowerShell Unicode single quotes (`qPs`) or cmd.exe
+metacharacters (`qCmd`); WU 4A1's start route will build commands from server-side input and must not rely on them
+as they are.
 
 ## Internal cascade (opus)
 Spec review: reject then pass after four fixes (claim-executor follow-up mapped, third spawn site, 6a verdict, 6b to

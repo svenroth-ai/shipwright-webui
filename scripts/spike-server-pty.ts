@@ -21,15 +21,17 @@
  *   POST /spike/start   {taskId, cwd, shell?, env?, actionId?, title?, description?, typeDelayMs?}
  *     The typed command is ALWAYS the shipped template of `actionId`, built by
  *     buildExternalLaunchCommand; no caller-supplied command text or flags.
- *     shell: one of SHELLS below; env: only the keys in ENV_KEYS below.
+ *     shell: one of SHELLS below; env: only the keys in ENV_KEYS below; cwd an
+ *     existing absolute directory and title/description from a quote-free set.
+ *   Boundary: loopback + the per-run token (/spike/*), loopback + Origin (/ws).
  *   GET  /spike/screen/:taskId          rendered screen text
- *   POST /spike/write   {taskId, key} | {taskId, text}   a named key (KEYS below), a digit, or printable text
+ *   POST /spike/write   {taskId, key} | {taskId, text}   a named key (KEYS below), a digit, or printable text (text only while claude runs)
  *   GET  /spike/procs                    claude.exe processes (pid, ppid, command line)
  *   POST /spike/kill    {taskId}
  *   POST /spike/shutdown
  */
 import { createRequire } from "node:module";
-import { readFileSync, appendFileSync, mkdirSync, mkdtempSync } from "node:fs";
+import { readFileSync, appendFileSync, mkdirSync, mkdtempSync, existsSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import os from "node:os";
@@ -68,8 +70,11 @@ async function main(): Promise<void> {
   const logDir = process.argv[3] ?? mkdtempSync(path.join(os.tmpdir(), "spike-server-pty-"));
   mkdirSync(logDir, { recursive: true });
 
-  // The control surface accepts only fixed choices: no caller-supplied command
-  // text or CLI flags is ever typed into the shell (PR #642 review).
+  // Security boundary: loopback + the per-run token for /spike/*, loopback + the
+  // production Origin check for the /ws route (which, like the product, writes
+  // its data frames into the PTY). The allowlists below only narrow the inputs:
+  // /spike/start types the shipped template of an actionId with quote-free
+  // values, and /spike/write takes free text only while claude runs in the PTY.
   const SHELLS = new Set(["pwsh.exe", "powershell.exe", "cmd.exe", "bash.exe"]);
   const ENV_KEYS = new Set([
     "LEADWRIGHT_NO_SESSION_HOOK", "LEADWRIGHT_ASSISTANT", "LEADWRIGHT_TASK_ID",
@@ -82,6 +87,9 @@ async function main(): Promise<void> {
   };
   const PRINTABLE = /^[\x20-\x7e]{1,200}$/;
   const ID = /^[\w-]{1,64}$/;
+  const SAFE_TEXT = /^[A-Za-z0-9 .,:_-]{0,200}$/;
+  // An absolute Windows path without quotes or shell metacharacters.
+  const SAFE_CWD = /^[A-Za-z]:[\\/][A-Za-z0-9 ._\\/-]{0,240}$/;
 
   function pickEnv(raw: unknown): Record<string, string> | string {
     if (raw === undefined) return {};
@@ -163,7 +171,11 @@ async function main(): Promise<void> {
     const b = await c.req.json();
     const taskId = String(b.taskId);
     if (!ID.test(taskId)) return c.json({ error: "taskId must match [A-Za-z0-9_-]{1,64}" }, 400);
-    const cwd = String(b.cwd);
+    const cwd = typeof b.cwd === "string" ? b.cwd : "";
+    if (!SAFE_CWD.test(cwd) || !existsSync(cwd) || !statSync(cwd).isDirectory()) return c.json({ error: "cwd must be an existing absolute directory without quotes or shell metacharacters" }, 400);
+    const title = b.title === undefined ? "spike probe" : String(b.title);
+    const description = b.description === undefined ? undefined : String(b.description);
+    if (!SAFE_TEXT.test(title) || (description !== undefined && !SAFE_TEXT.test(description))) return c.json({ error: "title and description must match [A-Za-z0-9 .,:_-]{0,200}" }, 400);
     const shell = String(b.shell ?? "pwsh.exe");
     if (!SHELLS.has(shell)) return c.json({ error: `shell must be one of ${[...SHELLS].join(", ")}` }, 400);
     const env = pickEnv(b.env);
@@ -173,17 +185,18 @@ async function main(): Promise<void> {
     const actionId = String(b.actionId ?? "new-plain");
     const action = actions.actions.find((a: { id: string }) => a.id === actionId);
     if (!action) return c.json({ error: `unknown actionId ${actionId}` }, 400);
-    spawningTaskId = taskId;
-    const meta = ptyManager.spawn(taskId, { cwd, shell, env });
-    watchScreen(taskId);
+    // Build every shell form BEFORE spawning, so a template error leaves no PTY behind.
     const forms = buildExternalLaunchCommand({
       template: action.command_template,
       ctx: {
         project: { id: "spike", path: cwd },
-        task: { uuid: sessionUuid, title: String(b.title ?? "spike probe"), description: b.description as string | undefined, phase: "build", phase_label: "Build" },
+        task: { uuid: sessionUuid, title, description, phase: "build", phase_label: "Build" },
         pluginDirs: [], allowedPhaseIds: new Set(actions.phases.map((p: { id: string }) => p.id)), actionId,
       },
     });
+    spawningTaskId = taskId;
+    const meta = ptyManager.spawn(taskId, { cwd, shell, env });
+    watchScreen(taskId);
     const command = forms[shellForm(meta.shellKind)];
     tasks.set(taskId, { taskId, cwd, state: "active", actionId, sessionUuid, launchCommand: command });
     // Give the shell a moment to print its prompt, then type the command
@@ -197,7 +210,12 @@ async function main(): Promise<void> {
     let data: string;
     if (typeof b.key === "string" && Object.hasOwn(KEYS, b.key)) data = KEYS[b.key];
     else if (typeof b.key === "string" && /^[0-9]$/.test(b.key)) data = b.key;
-    else if (typeof b.text === "string" && PRINTABLE.test(b.text)) data = b.text;
+    else if (typeof b.text === "string" && PRINTABLE.test(b.text)) {
+      // Free text only into a running claude (menus, prompts), never into the bare shell.
+      const tree = (claudeProcs() as { tree: Array<{ name: string }> }).tree;
+      if (!tree.some((p) => p.name === "claude.exe")) return c.json({ error: "text is accepted only while claude.exe runs in a spike PTY" }, 409);
+      data = b.text;
+    }
     else return c.json({ error: `send {key: ${Object.keys(KEYS).join("|")}|0-9} or {text: printable ASCII, max 200}` }, 400);
     ptyManager.write(String(b.taskId), data);
     return c.json({ ok: true });

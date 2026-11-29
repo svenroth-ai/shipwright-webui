@@ -56,14 +56,20 @@ them; no npm script or CI job runs them.
 **Probe revision after the PR review (2026-11-30).** The runs below were made with an earlier revision of
 `spike-server-pty` whose `/spike/start` also took a free `rawCommand` and `extraFlags` and whose `/spike/write` took
 raw bytes; every PTY run whose command is not the shipped template (for example the 5a/5b command forms) was typed
-through those fields. The committed probe
-no longer has them: `/spike/start` types only the shipped template of an `actionId`, `shell` is one of
-`pwsh.exe|powershell.exe|cmd.exe|bash.exe`, `env` accepts only the `LEADWRIGHT_*` keys of brief 3b with plain values,
-`/spike/write` takes a named key (`enter|esc|tab|space|backspace|up|down|right|left`), one digit, or up to 200
-printable ASCII characters, and the raw logs default to a fresh folder under `os.tmpdir()` (an optional second argument
-still overrides it). Re-running a flag or command-form variant means editing the probe locally; the recorded
-observations stand as measured. The probes are `.ts` (not `.mts`): `scripts/` has no `package.json`, so tsx loads them
-as CommonJS, which is why they avoid top-level await and load the server modules with a dynamic `import()`.
+through those fields. The committed probe no longer has them: `/spike/start` types only the shipped template of an
+`actionId`; `shell` is one of `pwsh.exe|powershell.exe|cmd.exe|bash.exe`; `env` accepts only the `LEADWRIGHT_*` keys
+of brief 3b with plain values; `cwd` must be an existing absolute directory without quotes or shell metacharacters and
+`title`/`description` come from `[A-Za-z0-9 .,:_-]`; `/spike/write` takes a named key
+(`enter|esc|tab|space|backspace|up|down|right|left`), one digit, or up to 200 printable ASCII characters, and free text
+only while a `claude.exe` runs in a spike PTY; raw logs default to a fresh folder under `os.tmpdir()` (an optional
+second argument overrides it). These allowlists narrow the inputs; the security boundary itself is loopback plus the
+per-run token for `/spike/*`, and loopback plus the production Origin check for the `/ws` route, which (as in the
+product) writes its data frames into the PTY. Re-running a flag or command-form variant means editing the probe
+locally; the recorded observations stand as measured. The probes are `.ts` (not `.mts`): `scripts/` has no
+`package.json`, so tsx loads them as CommonJS; none uses top-level await, and `spike-server-pty` loads the server
+modules with a dynamic `import()` (as CommonJS they fail to load), while `spike-cli-cold-start` keeps its static
+import, which loads. After the rename the server probe was started once (it reached "listening" and refused each
+disallowed input with 400/409); the timing and window modes were not re-run.
 
 ## 1. Server-side start, then WebSocket attach — confirmed
 
