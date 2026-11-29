@@ -76,7 +76,7 @@
         }
       ],
       "provider": null,
-      "completed_at": "2026-11-29T23:04:32.451154+00:00",
+      "completed_at": "2026-11-29T23:15:34.177495+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
@@ -153,8 +153,8 @@
         }
       ],
       "provider": null,
-      "completed_at": "2026-11-29T23:04:32.579234+00:00",
-      "disposition": null,
+      "completed_at": "2026-11-29T23:15:34.320191+00:00",
+      "disposition": "Stage 3 ran at 3f-bis on b952c377; the reviewed probes and findings are byte-identical at the rebased head fe29e5ec (verified with git diff), so its 7 doubts carry over; all addressed in the downstream unit briefs (PRs webui #643, leadwright #156).",
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
@@ -222,7 +222,7 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-11-29T23:04:32.301455+00:00",
+      "completed_at": "2026-11-29T23:15:34.022062+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
