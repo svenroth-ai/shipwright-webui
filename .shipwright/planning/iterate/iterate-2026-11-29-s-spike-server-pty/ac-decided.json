@@ -3,7 +3,7 @@
   "resolved_items": [
     {
       "kind": "add",
-      "new_text": "Given the terminal spike probes kept in the repository, when the product or CI runs, then none of them runs, the live probe server starts only after an explicit operator opt-in, and it types only the shipped launch command into a terminal, never a command or flags sent by a caller.",
+      "new_text": "Given the terminal spike probes kept in the repository, when the product or CI runs, then none of them runs; the live probe server starts only after an explicit operator opt-in, and its start request types only the shipped launch command, never a command or flags sent by the caller.",
       "files": [
         "scripts/spike-server-pty.ts",
         "scripts/spike-ws-attach.ts",
