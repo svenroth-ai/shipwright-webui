@@ -1,0 +1,40 @@
+/* Explainer pages around the frames. The frames themselves use assets/app.css (the real client CSS). */
+@font-face { font-family: "Inter Variable"; font-weight: 100 900; font-display: swap; src: url(assets/fonts/inter-latin-wght-normal-Dx4kXJAl.woff2) format("woff2"); }
+:root { --ink: #1C1917; --body: #44403C; --muted: #57534E; --line: #E7E5E4; --accent: #0E7A6B; --new: #6E4FD8; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #F5F5F4; color: var(--ink); font: 15px/1.6 "Inter Variable", Inter, system-ui, sans-serif; }
+a { color: var(--accent); font-weight: 600; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; background: #E7E5E4; padding: 1px 5px; border-radius: 4px; }
+.top { background: #23262C; color: #F5F5F4; padding: 12px 32px; font-size: 14px; }
+.top a { color: #7fe0cf; }
+.wrap { max-width: 1860px; margin: 0 auto; padding: 28px 32px 64px; }
+h1 { font-size: 28px; line-height: 1.25; margin: 0 0 10px; }
+h2 { font-size: 18px; margin: 28px 0 10px; }
+h3 { font-size: 16px; margin: 24px 0 8px; }
+.lead { max-width: 900px; font-size: 16px; color: var(--body); margin: 0 0 12px; }
+.legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 16px; margin: 18px 0; }
+.legend > div { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
+.legend h2 { display: flex; align-items: center; gap: 10px; font-size: 15px; margin: 0 0 8px; }
+.legend ul, .legend ol { margin: 0; padding-left: 20px; color: var(--body); font-size: 14px; }
+.legend li { margin: 4px 0; }
+.news { list-style: none; padding-left: 0 !important; }
+.news li { display: block; padding-left: 32px; position: relative; }
+.num { position: absolute; left: 0; top: 2px; min-width: 22px; height: 22px; border-radius: 999px; background: #5B3FC4; color: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.sw-new { width: 22px; height: 14px; border: 2px dashed var(--new); border-radius: 3px; display: inline-block; }
+.sw-old { width: 22px; height: 14px; background: #23262C; border-radius: 3px; display: inline-block; }
+.note { max-width: 1000px; background: #FFFAEB; border: 1px solid #FEDF89; border-radius: 10px; padding: 12px 16px; color: #93370d; }
+.pair { margin: 28px 0 0; }
+.pair figcaption { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.dev { display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
+.devl { font-size: 13px; color: var(--muted); }
+iframe { border: 1px solid #D6D3D1; border-radius: 10px; background: #23262C; box-shadow: 0 8px 28px rgba(0,0,0,.15); max-width: 100%; }
+.screens li, .flow li { margin: 6px 0; color: var(--body); }
+.flows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 16px; }
+.flow { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 4px 20px 14px; }
+.flow h2 { font-size: 17px; }
+.flow ol { padding-left: 20px; margin: 0; }
+.kd { border-collapse: collapse; width: 100%; max-width: 1200px; background: #fff; font-size: 14px; }
+.kd th, .kd td { text-align: left; vertical-align: top; border: 1px solid var(--line); padding: 8px 12px; }
+.kd th { background: #FAFAF9; }
+@media (max-width: 767px) { .wrap { padding: 20px 16px 48px; } .top { padding: 12px 16px; } }
