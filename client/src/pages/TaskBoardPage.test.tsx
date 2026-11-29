@@ -10,6 +10,9 @@ import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 
 vi.mock("../hooks/useOrgChartPresence");
 const mockedOrgChartPresence = vi.mocked(useOrgChartPresence);
+// A claimed card's assistant pill reads the cached org-chart query (AS-3);
+// keep the board hermetic instead of passing an unhandled request through.
+vi.mock("../hooks/useOrgChart", () => ({ useOrgChart: () => ({ data: undefined }) }));
 
 /*
  * TaskBoardPage — first test file for this page (FR-01.01 triage

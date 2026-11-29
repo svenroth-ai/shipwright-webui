@@ -200,9 +200,11 @@ const REQUIRED_TOKENS = [
   'TriageDetailMeta',
   // iterate-2026-09-01-lead-board-surface (FR-04.11) — the board surface for
   // lead work: Bot/BellDot toolbar filters over the closed lead-tag
-  // vocabulary, the on-card expander, and the project-pill bot glyph.
+  // vocabulary and the on-card expander. AS-3 replaced the bot glyph with
+  // the purple assistant pill (iterate-2026-11-29-1-board-whose-session).
   'TaskCardLeadExpander',
-  'LeadOriginGlyph',
+  'TaskCardAssistantPill',
+  'assistantOwner',
   'TaskCardProjectPill',
   'LeadTagFilter',
   'LeadTagFilterMenu',

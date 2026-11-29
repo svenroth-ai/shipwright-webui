@@ -88,9 +88,9 @@ test.describe("Leadwright board affordances — org-chart presence gate", () => 
       await expect(page.getByTestId("board-lead-wait-toggle")).toHaveCount(0);
       await expect(page.getByTestId("board-claim-filter-toggle")).toHaveCount(0);
 
-      // AC (c): the report-only glyph/chip still renders — a task already
+      // AC (c): the report-only assistant pill (AS-3) still renders — a task already
       // carries this tag whether or not an org chart exists.
-      await expect(page.getByTestId(`task-card-lead-glyph-${leadTask.taskId}`)).toBeVisible();
+      await expect(page.getByTestId(`task-card-assistant-${leadTask.taskId}`)).toBeVisible();
       await page.getByTestId(`task-card-lead-expander-toggle-${leadTask.taskId}`).click();
       await expect(page.getByTestId(`task-card-lead-wait-${leadTask.taskId}`)).toBeVisible();
     });

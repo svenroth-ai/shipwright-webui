@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-11-29-1-board-whose-session",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-29T22:31:38.321626+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-11-29T22:27:47.710965+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] <no review returned: openai package not installed>\n\n[openai] 1. **Category** approach · **Severity** medium  \n   **Finding.** The plan adds `leadHandoff.leadId` as an ownership source without defining what a handoff means for attribution. A stale handoff could give a reopened operator task a pill. An origin tag could also mask the assistant who completed the work when the creator and claimant differ.  \n   **Suggestion.** Verify the handoff lifecycle and specify who appears before, during, and after a claim by a different assistant. If handoff metadata persists after reopening or reassignment, use it only in states where it still represents the session. Cover those transitions in the board tests.\n\n2. **Category** edge-case · **Severity** medium  \n   **Finding.** Falling back to the raw ID keeps the pill visible, but an assistant missing from the org chart will never display a name. The proposed named-assistant test only covers a successful lookup.  \n   **Suggestion.** Check whether the existing org chart resolves every assistant ID that can appear on a card, including IDs on historical tasks. Define and test the expected display for loading, failed lookup, and missing entries. Record any known name-coverage gap in the iterate spec and preserve the `leads[id].name` projection through WU B1.\n\n3. **Category** risk · **Severity** medium  \n   **Finding.** If `role=\"img\"` wraps the entire pill, its `aria-label` can hide the visible claim time from assistive technology. The plan also specifies the accessible name `Assistant: <name>` in one place and adds creator attribution to it elsewhere.  \n   **Suggestion.** Hide the decorative robot from assistive technology, keep `Assistant: <name>` as the accessible name, and expose the claim time and any creator attribution as separate accessible text or a description. Verify the claimed state by accessible name and description.\n\nA single read-only pill is a sound approach. Shell access was blocked, so this review is based on the supplied change specification and plan. The handoff […truncated]",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/external/TaskCardLeadExpander.tsx",
+          "line": 91,
+          "finding": "Expander toggle reads 'Assistant details' for any lead tag (hasAnyLeadTag), incl. lead-wait:/lead-dedup:-only tasks that show no pill; the comment at line 90 is wrong for that case.",
+          "suggestion": "Gate the label on assistantOwner(task) !== null; add a test. Collected as a follow-up.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/lib/assistantOwner.ts",
+          "line": 48,
+          "finding": "assistantOwner applies nonBlank after leadOriginId's first-match lookup, so a blank first lead: tag hides a valid later one.",
+          "suggestion": "Take the first non-blank lead: tag; add a unit test. Collected as a follow-up.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/e2e/flows/leadwright-gate-org-presence.spec.ts",
+          "line": 21,
+          "finding": "Stale wording: leadwright-gate-org-presence.spec.ts AC (c) header and TaskCardProjectPill.tsx line 4 still mention the removed glyph/chip.",
+          "suggestion": "Reword. Collected as a follow-up.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-11-29T23:02:23.762571+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-29T23:02:23.903764+00:00",
+      "disposition": "Stage 3 is conditional and did not trigger for this diff (read-only display change: no migrations, async/concurrency, cross-plugin imports or irreversible ops); Stage 2 passed at 3f-bis",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "diff-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "codex",
+      "completed_at": "2026-11-29T22:32:58.864275+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] <no review returned: openai package not installed>\n\n[openai] - **Category** regression\n- **Severity** low\n- **File** `client/src/components/external/TaskCardAssistantPill.tsx:81`\n- **Finding** A task with `claimedBy` set and a missing or invalid `claimedAt` loses the explicit claim status the old chip exposed in its tooltip. If the same assistant also created the task, the pill looks and reads exactly the same before and after claim release. The new test for missing or invalid timestamps locks in that behavior.\n- **Suggestion** Use `owner.source` to announce “claimed” in the tooltip and accessible name even when the timestamp is unavailable. Append the relative time only when it can be parsed, and update the test to cover both cases.\n\n**Ship-with-fixes.** The supplied diff covers the core board-pill criteria, with the claim-status regression above. Workspace execution was blocked, so I could not verify the referenced brief and mockup or run the tests.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-29T23:02:23.609561+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-29T22:28:01.842660+00:00",
+      "disposition": "effective complexity is small (Step 3.4 diff_risk_recheck); the internal plan-review arms run at medium and above only",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-29T22:28:02.015231+00:00",
+      "disposition": "effective complexity is small (Step 3.4 diff_risk_recheck); the internal plan-review arms run at medium and above only",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

@@ -18,7 +18,9 @@ import { patchStoreRow } from "../helpers/isolated-store";
  * Claim chip + filter (FR-04.22, section 5.2, iterate-2026-09-02-claim-chip-
  * filter). Medium+ web-surface E2E required by the Phase Matrix on top of the
  * component-level Vitest coverage authored during Build (TaskCardClaimChip,
- * ClaimFilterToggle, useBoardFilters).
+ * ClaimFilterToggle, useBoardFilters). Since AS-3 (campaign assistant-sessions
+ * unit 1) the claim is shown by the purple assistant pill
+ * (TaskCardAssistantPill), which keeps the who-and-since promise.
  *
  * `claimedBy`/`claimedAt` are daemon-owned — NOT webui-writable (CLAUDE.md
  * rule 12) — so the ordinary `seedTask` HTTP fixture cannot produce a claimed
@@ -80,6 +82,7 @@ test.describe("Claim chip + filter (FR-04.22)", () => {
     await cleanupProject(request, project);
   });
 
+  // @covers FR-01.01
   test("a claimed card shows who holds it and since when; an unclaimed one shows neither", async ({
     page,
     request,
@@ -95,14 +98,15 @@ test.describe("Claim chip + filter (FR-04.22)", () => {
     await expect(page.getByTestId(`task-card-${claimed.taskId}`)).toBeVisible();
     await expect(page.getByTestId(`task-card-${unclaimed.taskId}`)).toBeVisible();
 
-    const chip = page.getByTestId(`task-card-claim-${claimed.taskId}`);
+    const chip = page.getByTestId(`task-card-assistant-${claimed.taskId}`);
     await expect(chip).toBeVisible();
     await expect(chip).toContainText("po-agent");
-    await expect(page.getByTestId(`task-card-claim-since-${claimed.taskId}`)).toContainText("m ago");
+    await expect(page.getByTestId(`task-card-assistant-since-${claimed.taskId}`)).toContainText("m ago");
 
-    await expect(page.getByTestId(`task-card-claim-${unclaimed.taskId}`)).toHaveCount(0);
+    await expect(page.getByTestId(`task-card-assistant-${unclaimed.taskId}`)).toHaveCount(0);
   });
 
+  // @covers FR-01.01
   test("the chip reads claimedBy, NOT state — a done task still shows it", async ({ page, request }) => {
     const claimedDone = await seedTask(request, {
       title: "Claimed but done",
@@ -124,7 +128,7 @@ test.describe("Claim chip + filter (FR-04.22)", () => {
       "data-task-state",
       "done",
     );
-    await expect(page.getByTestId(`task-card-claim-${claimedDone.taskId}`)).toContainText("po-agent");
+    await expect(page.getByTestId(`task-card-assistant-${claimedDone.taskId}`)).toContainText("po-agent");
   });
 
   test("the claim toggle is its own filter axis; a claim never moves the board column", async ({

@@ -96,6 +96,13 @@ const OK_TINT = token(WD, 'ok-tint');
 const INFO_TINT = token(WD, 'info-tint');
 const ACCENT_TINT = token(WD, 'accent-tint');
 
+// ── AS-3 the purple assistant pill (campaign assistant-sessions unit 1). Each
+//    tone is a SOLID pill ground, so the pair below is the rendered ratio. ──
+const ASSISTANT = token(WD, 'assistant');
+const ASSISTANT_TINT = token(WD, 'assistant-tint');
+const ASSISTANT_DARK = token(WD, 'assistant-dark');
+const ASSISTANT_ON_DARK = token(WD, 'assistant-on-dark');
+
 // ── on-photo light chrome — PARSED from the .on-photo flip block so a bad edit
 //    to the on-dark accent bites here (not a stale hard-coded copy). ──
 const ON_PHOTO = block(OP, /\.on-photo/);
@@ -163,6 +170,10 @@ const LADDER: Rung[] = [
   // (never --color-muted, which the rung above already proves fails here)
   // for its label text — locks that choice in against a future edit.
   { name: 'iterate-2026-08-09 --ink-fixed on --inset (triage chip excluded)', fg: INK_FIXED, bg: INSET, min: BODY_MIN },
+  // AS-3 assistant pill: light tone on white cards, dark tone on dark glass.
+  { name: 'AS-3 --assistant on --assistant-tint (light pill)', fg: ASSISTANT, bg: ASSISTANT_TINT, min: BODY_MIN },
+  { name: 'AS-3 --assistant on card (pill edge, no tint)', fg: ASSISTANT, bg: CARD, min: BODY_MIN },
+  { name: 'AS-3 --assistant-on-dark on --assistant-dark (dark pill)', fg: ASSISTANT_ON_DARK, bg: ASSISTANT_DARK, min: BODY_MIN },
 ];
 
 describe('AA contrast ladder (AC1) — every declared token×ground pair clears its role', () => {
