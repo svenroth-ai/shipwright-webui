@@ -156,3 +156,73 @@ a.ax-wl { color: #fff; text-decoration: underline; text-underline-offset: 2px; m
 .ax-evs { display: flex; flex-wrap: wrap; gap: 8px; }
 .ax-feed-ans { position: relative; display: flex; gap: 6px; align-items: flex-start; margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: rgba(14,122,107,.10); color: var(--body, #44403c); font-size: 13px; }
 .ax-feed-ans a { text-decoration: underline; }
+
+/* ── Round 5 ── */
+.inbox-chip.is-assistant, .inbox-dchip.is-assistant { color: #ece6ff; background: #3d2a85; border: 1px solid #9b80f5; }
+.ax-sent { display: inline-block; position: relative; }
+.ax-amend { display: block; position: relative; margin-top: 4px; }
+
+/* Ship's Log grid, in a page that scrolls as a whole (mockup only) */
+.ships-log.ax-sl { height: auto; grid-template-rows: none; align-items: start; }
+.ships-log.ax-sl .sl-docs { height: auto; overflow: visible; }
+.ax-sl > .ax-chart, .ax-sl > .ax-job5 { grid-column: 1 / -1; }
+.ships-log.ax-sl:not(.ax-sl-org) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 900px) { .ships-log.ax-sl, .ships-log.ax-sl:not(.ax-sl-org) { grid-template-columns: minmax(0, 1fr); } }
+
+/* Org chart: a real tree, connectors in CSS */
+.ax-chart { position: relative; }
+.ax-tree { padding: 18px 16px 20px; overflow-x: auto; }
+.ax-you { display: flex; align-items: center; gap: 11px; max-width: 300px; margin: 0 auto; padding: 10px 15px; border-radius: 12px; background: #1c1917; color: #fff; box-shadow: 0 6px 20px #0000002e; }
+.ax-you-av { display: flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: #35b8a4; color: #12211f; font-size: 12.5px; font-weight: 800; }
+.ax-you b { display: block; font-size: 14px; }
+.ax-you-r { display: block; font-size: 11.5px; color: #ffffffc2; }
+.ax-tree ul { position: relative; display: flex; justify-content: center; margin: 0; padding: 20px 0 0; list-style: none; }
+.ax-tree li { position: relative; display: flex; flex-direction: column; align-items: center; padding: 20px 6px 0; }
+.ax-tree li::before, .ax-tree li::after { content: ""; position: absolute; top: 0; right: 50%; width: 50%; height: 20px; border-top: 2px solid #d6d3d1; }
+.ax-tree li::after { right: auto; left: 50%; border-left: 2px solid #d6d3d1; }
+.ax-tree li:only-child::before, .ax-tree li:only-child::after { display: none; }
+.ax-tree li:only-child { padding-top: 0; }
+.ax-tree li:first-child::before, .ax-tree li:last-child::after { border: 0 none; }
+.ax-tree li:last-child::before { border-right: 2px solid #d6d3d1; border-radius: 0 6px 0 0; }
+.ax-tree li:first-child::after { border-radius: 6px 0 0 0; }
+.ax-tree ul::before { content: ""; position: absolute; top: 0; left: 50%; width: 0; height: 20px; border-left: 2px solid #d6d3d1; }
+.ax-node { display: flex; flex-direction: column; gap: 5px; width: 186px; padding: 10px 12px; border: 1px solid #e7e5e4; border-radius: 12px; background: #fff; color: #1c1917; text-decoration: none; box-shadow: 0 2px 8px #0000000d; }
+.ax-node:hover, .ax-node:focus-visible { border-color: #0e7a6b; outline: none; box-shadow: 0 0 0 3px #0e7a6b2e; }
+.ax-node-h { display: flex; align-items: center; gap: 6px; font-size: 13.5px; }
+.ax-node-m { display: flex; flex-wrap: wrap; gap: 5px; }
+.ax-node-l { font-size: 12px; color: #57534e; }
+.ax-stage, .ax-state { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; border: 1px solid; font-size: 11px; font-weight: 600; }
+.ax-stage.is-acts { color: #0b5e53; background: #e6f3f0; border-color: #9fd3ca; }
+.ax-stage.is-proposes { color: #4c2fb0; background: #efeafd; border-color: #c9b9f7; }
+.ax-stage.is-watches { color: #57534e; background: #f5f5f4; border-color: #d6d3d1; }
+.ax-state.is-warn { color: #93370d; background: #fffaeb; border-color: #fedf89; }
+.ax-state.is-ok { color: #067647; background: #ecfdf3; border-color: #abefc6; }
+.ax-state.is-idle { color: #57534e; background: #fff; border-color: #e7e5e4; }
+@media (max-width: 767px) {
+  .ax-tree ul { display: block; margin-left: 12px; padding: 4px 0 0 12px; border-left: 2px solid #d6d3d1; }
+  .ax-tree ul::before, .ax-tree li::before, .ax-tree li::after { display: none; }
+  .ax-tree li { display: block; padding: 8px 0 0; }
+  .ax-node { width: auto; }
+}
+
+/* One assistant */
+.ax-job5 { position: relative; align-items: flex-start; }
+.ax-lines5 { margin: 4px 0 0; padding-left: 18px; color: var(--ink); font-size: 14px; line-height: 1.55; }
+.ax-kv5 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; margin-top: 6px; font-size: 13px; color: var(--body); }
+.ax-kv5 code { font-size: 12px; padding: 1px 6px; border-radius: 4px; background: #f5f5f4; color: var(--ink); }
+.ax-stagepick { position: relative; display: inline-flex; align-items: center; gap: 8px; }
+.ax-segs { display: inline-flex; padding: 2px; border: 1px solid var(--line-strong); border-radius: 999px; background: #fff; }
+.ax-seg { min-height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--body); font-size: 12.5px; font-weight: 600; }
+.ax-seg.on { background: #0e7a6b; color: #fff; }
+.ships-log .ax-le { flex-wrap: wrap; }
+.ships-log .ax-le .le-title, .ships-log .ax-wrap { white-space: normal; overflow: visible; }
+.ax-quote { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
+.ax-btns { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.ax-btn2 { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 500; }
+.ax-why { padding: 0 16px 12px; font-size: 12px; color: var(--muted); }
+.ax-hist { position: relative; }
+.ax-hist .sheet-h ~ .sheet-h { border-top: 1px solid var(--line); }
+.ax-evs5 { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px 14px; }
+.ax-ev { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: #fff; color: var(--ink); font-size: 12.5px; }
+.ax-ev[aria-pressed="true"] { color: #0b5e53; background: #e6f3f0; border-color: #9fd3ca; }
+.ships-log .ax-le .le-title { flex: 1 1 240px; }
