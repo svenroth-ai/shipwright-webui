@@ -19,6 +19,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { TaskCard } from "./TaskCard";
 import type { ExternalTask } from "../../lib/externalApi";
 
+// The assistant pill reads the cached org-chart query; keep this file
+// hermetic (no request to a server that does not exist under jsdom).
+vi.mock("../../hooks/useOrgChart", () => ({ useOrgChart: () => ({ data: undefined }) }));
+
 const navigate = vi.fn();
 vi.mock("react-router-dom", async (orig) => {
   const actual = await orig<typeof import("react-router-dom")>();

@@ -46,3 +46,18 @@ released (the claim chip disappears, so a finished assistant task reads as the o
 ## Risks
 - Name lookup reads the org chart endpoint, which WU B1 will move to `leadwright.json`; the pill only consumes
   `leads[id].name` and falls back to the id, so B1 must keep that projection.
+
+## Design decision: purple wins over the grey board frame
+The approved frame `lead-sessions-mockups/frames/03-board.board.desktop.html` draws the whose chip grey
+(`--color-muted-bg` / `--g700`), while the unit spec (scope line and AC1, "shows the assistant's name with the
+purple pill") and the brief, section 0 ("Everything an assistant produced carries a purple pill"), ask for
+purple. The brief's header ranks it above unit files and mockups, and the unit AC is the frozen promise, so the
+chip is purple; its dark tone reuses the mockup's own purple (`markers.css` `.inbox-chip.is-assistant`). The
+frame's layout (one chip, bot glyph + name, after the state pill, replacing glyph and claim chip) is followed.
+Raised by the Stage-1 spec review (round 1 REJECT); listed for the operator in result.json.
+
+## Review follow-through
+- External code review (low): a claim with a missing or unparseable time was not announced; the accessible name
+  now says "claimed" whenever the owner comes from a claim. Fixed with tests.
+- Stage-1 review: stale glyph test id in `leadwright-gate-org-presence.spec.ts` fixed; the FR-01.01 row text
+  (glyph and claim chip) refreshed in plain words.

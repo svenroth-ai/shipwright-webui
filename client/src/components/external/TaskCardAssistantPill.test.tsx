@@ -89,13 +89,23 @@ describe("TaskCardAssistantPill — whose session (AS-3)", () => {
   });
 
   // @covers FR-01.01
-  it("no 'since' part when claimedAt is missing or unparseable", () => {
+  it("no 'since' part when claimedAt is missing or unparseable, but the claim is still announced", () => {
     const { unmount } = render(<TaskCardAssistantPill task={baseTask({ claimedBy: "po-agent" })} />);
     expect(screen.queryByTestId(SINCE)).toBeNull();
+    expect(screen.getByRole("img", { name: "Assistant: po-agent, claimed" })).toBeInTheDocument();
     unmount();
     render(<TaskCardAssistantPill task={baseTask({ claimedBy: "po-agent", claimedAt: "not-a-date" })} />);
     expect(screen.queryByTestId(SINCE)).toBeNull();
-    expect(screen.getByRole("img", { name: "Assistant: po-agent" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Assistant: po-agent, claimed" })).toBeInTheDocument();
+  });
+
+  // @covers FR-01.01
+  it("the same assistant created and claims the task: the claim is what changes the accessible name", () => {
+    const { unmount } = render(<TaskCardAssistantPill task={baseTask({ tags: ["lead:a1"] })} />);
+    expect(screen.getByRole("img", { name: "Assistant: a1" })).toBeInTheDocument();
+    unmount();
+    render(<TaskCardAssistantPill task={baseTask({ tags: ["lead:a1"], claimedBy: "a1" })} />);
+    expect(screen.getByRole("img", { name: "Assistant: a1, claimed" })).toBeInTheDocument();
   });
 
   // @covers FR-01.01
@@ -103,7 +113,7 @@ describe("TaskCardAssistantPill — whose session (AS-3)", () => {
     chart({ writer: { name: "Content writer" }, planner: { name: "Content planner" } });
     render(<TaskCardAssistantPill task={baseTask({ claimedBy: "writer", tags: ["lead:planner"] })} />);
     expect(
-      screen.getByRole("img", { name: "Assistant: Content writer, created by Content planner" }),
+      screen.getByRole("img", { name: "Assistant: Content writer, claimed, created by Content planner" }),
     ).toBeInTheDocument();
   });
 

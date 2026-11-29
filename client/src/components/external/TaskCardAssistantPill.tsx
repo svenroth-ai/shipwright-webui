@@ -76,7 +76,8 @@ function OwnedTaskPill({ taskId, owner }: { taskId: string; owner: AssistantOwne
   const name = assistantDisplayName(owner.id, leads);
   const since = sinceText(owner.claimedAt);
   let label = `Assistant: ${name}`;
-  if (since) label += `, claimed ${since}`;
+  // A live claim is announced even when its time is missing or unparseable.
+  if (owner.source === "claim") label += since ? `, claimed ${since}` : ", claimed";
   if (owner.createdBy) label += `, created by ${assistantDisplayName(owner.createdBy, leads)}`;
   return (
     <AssistantPill
