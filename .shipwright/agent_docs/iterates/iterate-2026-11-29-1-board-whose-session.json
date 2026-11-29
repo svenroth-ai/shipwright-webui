@@ -1,0 +1,80 @@
+{
+  "run_id": "iterate-2026-11-29-1-board-whose-session",
+  "date": "2026-11-29T22:44:08.155976Z",
+  "event_at": "2026-11-28T13:56:48.713045+00:00",
+  "type": "feature",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/campaign-1-board-whose-session",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-11-29-1-board-whose-session",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "Owner of a card is the claim holder, else the assistant in the lead: origin tag; blank/malformed values never make an owner; leadHandoff is not a source",
+        "disposition": "tested",
+        "evidence": "assistantOwner.test.ts (7 cases) PASSED"
+      },
+      {
+        "behavior": "An operator task (no claim, no lead: tag; lead-wait:/lead-dedup: alone) shows no pill",
+        "disposition": "tested",
+        "evidence": "TaskCardAssistantPill.test.tsx 'an operator task shows no pill' + 'lead-wait: or lead-dedup: alone' PASSED; lead-board-surface.spec.ts 'an ordinary (operator) task shows no assistant pill' PASSED"
+      },
+      {
+        "behavior": "The pill shows the org-chart display name, falling back to the id; untrusted ids never resolve to prototype members and render as text",
+        "disposition": "tested",
+        "evidence": "assistantOwner.test.ts assistantDisplayName (3 cases) + TaskCardAssistantPill.test.tsx name/fallback/XSS cases PASSED"
+      },
+      {
+        "behavior": "While claimed the pill shows since when; a claim without a valid time is still announced as claimed; keyed off the claim, not the task state",
+        "disposition": "tested",
+        "evidence": "TaskCardAssistantPill.test.tsx claim cases (4) PASSED; claim-chip-filter.spec.ts tests 1-2 PASSED"
+      },
+      {
+        "behavior": "One pill in the card meta row after the state pill; the bot glyph and the claim chip are gone",
+        "disposition": "tested",
+        "evidence": "TaskCard.lead.test.tsx 'whose-session pill' (2 cases) PASSED"
+      },
+      {
+        "behavior": "Both pill tones meet WCAG AA (light on tint and on card, dark pair)",
+        "disposition": "tested",
+        "evidence": "tokens.contrast.test.ts AS-3 rungs (3) PASSED"
+      },
+      {
+        "behavior": "The pill is role=img with the accessible name 'Assistant: <name>' and a decorative glyph",
+        "disposition": "tested",
+        "evidence": "TaskCardAssistantPill.test.tsx getByRole('img',{name}) cases PASSED; lead-board-surface.spec.ts aria-label assertion PASSED"
+      },
+      {
+        "behavior": "In a real browser the pill renders the seeded org-chart name in the purple light tone, also with no org chart installed",
+        "disposition": "tested",
+        "evidence": "lead-board-surface.spec.ts expander test (name, aria-label, computed colours) PASSED; leadwright-gate-org-presence.spec.ts AC (c) PASSED"
+      },
+      {
+        "behavior": "Details panel labels the origin 'Created by'; the toggle is neutral 'Details' when the task has no lead tag",
+        "disposition": "tested",
+        "evidence": "TaskCardLeadExpander.test.tsx updated cases PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 9,
+      "tested": 9,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 4,
+      "covered_acs": 4
+    }
+  },
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_auth",
+    "touches_billing"
+  ]
+}

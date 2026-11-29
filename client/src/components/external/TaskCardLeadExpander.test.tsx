@@ -1,13 +1,13 @@
 /*
- * TaskCardLeadExpander — bot glyph gating (lead: only, not the broader
- * three-prefix match) and the in-place expander (render-gate, open/close,
- * click isolation from a parent's whole-card navigation handler).
+ * TaskCardLeadExpander — the in-place expander (render-gate, open/close,
+ * click isolation from a parent's whole-card navigation handler). The bot
+ * glyph's gating moved with it into TaskCardAssistantPill.test.tsx (AS-3).
  */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi } from "vitest";
 
-import { LeadOriginGlyph, TaskCardLeadExpander } from "./TaskCardLeadExpander";
+import { TaskCardLeadExpander } from "./TaskCardLeadExpander";
 import type { ExternalTask } from "../../lib/externalApi";
 import { useOrgChartPresence } from "../../hooks/useOrgChartPresence";
 
@@ -33,34 +33,6 @@ function baseTask(overrides: Partial<ExternalTask> = {}): ExternalTask {
   };
 }
 
-describe("LeadOriginGlyph", () => {
-  // @covers FR-01.01
-  it("renders for a task with a lead: origin tag", () => {
-    render(<LeadOriginGlyph taskId="task-1" tags={["lead:helper-01"]} />);
-    expect(screen.getByTestId("task-card-lead-glyph-task-1")).toBeInTheDocument();
-  });
-
-  // @covers FR-01.01
-  it("is exposed to assistive tech via role=img + aria-label — the glyph is the SOLE signal, so it must not be aria-hidden", () => {
-    render(<LeadOriginGlyph taskId="task-1" tags={["lead:helper-01"]} />);
-    expect(screen.getByRole("img", { name: "Lead-originated task" })).toBeInTheDocument();
-  });
-
-  // @covers FR-01.01
-  it("does NOT render for an ordinary task with no tags", () => {
-    render(<LeadOriginGlyph taskId="task-1" tags={undefined} />);
-    expect(screen.queryByTestId("task-card-lead-glyph-task-1")).toBeNull();
-  });
-
-  // @covers FR-01.01
-  it("does NOT render for a task carrying only lead-wait: or lead-dedup: (no origin tag)", () => {
-    render(<LeadOriginGlyph taskId="task-1" tags={["lead-wait:po"]} />);
-    expect(screen.queryByTestId("task-card-lead-glyph-task-1")).toBeNull();
-    render(<LeadOriginGlyph taskId="task-2" tags={["lead-dedup:abc"]} />);
-    expect(screen.queryByTestId("task-card-lead-glyph-task-2")).toBeNull();
-  });
-});
-
 describe("TaskCardLeadExpander", () => {
   // @covers FR-01.01
   it("renders nothing for an ordinary task (no lead tags, no metadata)", () => {
@@ -78,6 +50,8 @@ describe("TaskCardLeadExpander", () => {
   it("renders the toggle (collapsed) when a lead tag is present", () => {
     render(<TaskCardLeadExpander task={baseTask({ tags: ["lead:helper-01"] })} />);
     const toggle = screen.getByTestId("task-card-lead-expander-toggle-task-1");
+    // The UI word is "assistant" (campaign assistant-sessions); code keeps "lead".
+    expect(toggle).toHaveTextContent("Assistant details");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByTestId("task-card-lead-expander-body-task-1")).toBeNull();
   });
@@ -85,6 +59,8 @@ describe("TaskCardLeadExpander", () => {
   // @covers FR-01.01
   it("renders the toggle when only metadata (priority/domain/complexityHint) is present, no lead tag", () => {
     render(<TaskCardLeadExpander task={baseTask({ priority: "P0" })} />);
+    // No lead tag = no assistant: the toggle stays neutral (AS-3).
+    expect(screen.getByTestId("task-card-lead-expander-toggle-task-1")).toHaveTextContent(/^Details$/);
     expect(screen.getByTestId("task-card-lead-expander-toggle-task-1")).toBeInTheDocument();
   });
 
@@ -107,7 +83,7 @@ describe("TaskCardLeadExpander", () => {
     expect(screen.getByTestId("task-card-lead-priority-task-1")).toHaveTextContent("P0");
     expect(screen.getByTestId("task-card-lead-domain-task-1")).toHaveTextContent("billing");
     expect(screen.getByTestId("task-card-lead-complexity-task-1")).toHaveTextContent("large");
-    expect(screen.getByTestId("task-card-lead-origin-task-1")).toHaveTextContent("helper-07");
+    expect(screen.getByTestId("task-card-lead-origin-task-1")).toHaveTextContent("Created by: helper-07");
     expect(screen.getByTestId("task-card-lead-wait-task-1")).toHaveTextContent("Waiting on PO");
     expect(screen.getByTestId("task-card-lead-dedup-task-1")).toHaveTextContent("card-9f3");
   });
@@ -190,15 +166,6 @@ describe("TaskCardLeadExpander", () => {
 
 // @covers FR-01.01
 describe("Lead chips REPORT existing data — never gated on org-chart presence (iterate-2026-09-09-leadwright-gate-org-presence)", () => {
-  it.each(["absent", "loading", "broken", "present"] as const)(
-    "LeadOriginGlyph still renders when presence is %s — a task already carries this tag whether or not an org chart exists",
-    (presence) => {
-      mockedPresence.mockReturnValue(presence);
-      render(<LeadOriginGlyph taskId="task-1" tags={["lead:helper-01"]} />);
-      expect(screen.getByTestId("task-card-lead-glyph-task-1")).toBeInTheDocument();
-    },
-  );
-
   it.each(["absent", "loading", "broken", "present"] as const)(
     "TaskCardLeadExpander's lead-wait/dedup/origin chips still render when presence is %s",
     async (presence) => {

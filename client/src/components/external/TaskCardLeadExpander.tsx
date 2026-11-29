@@ -1,12 +1,10 @@
 /*
- * TaskCard lead metadata — the bot glyph (next to the ProjectPill) and the
- * in-place expander showing already-persisted-but-hidden fields (`domain`,
- * `priority`, `complexityHint`, the three lead tags). FR-04.11 / plan V3.
- *
- * `LeadOriginGlyph` is gated ONLY on a `lead:` origin tag — never the
- * broader `hasAnyLeadTag` — so a task carrying only `lead-wait:` or
- * `lead-dedup:` (no origin tag) does not get a false-positive glyph
- * (external plan review finding, both reviewers).
+ * TaskCard lead metadata — the in-place expander showing already-persisted-
+ * but-hidden fields (`domain`, `priority`, `complexityHint`, the three lead
+ * tags). FR-04.11 / plan V3. The UI word is "assistant" (campaign
+ * assistant-sessions); identifiers keep `lead`. The bot glyph that used to sit
+ * next to the ProjectPill is now the named purple assistant pill
+ * (TaskCardAssistantPill.tsx, AS-3).
  *
  * `TaskCardLeadExpander` renders nothing when the task has none of
  * domain/priority/complexityHint set AND no lead tag — a task with only
@@ -20,7 +18,7 @@
  * `navigateToDetail` handler either.
  */
 import { useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
-import { Bot, ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 
 import type { ExternalTask } from "../../lib/externalApi";
 import {
@@ -31,31 +29,6 @@ import {
   hasDedupTag,
   leadOriginId,
 } from "../../lib/leadTags";
-
-interface GlyphProps {
-  taskId: string;
-  tags?: string[] | null;
-}
-
-/** Small bot glyph rendered immediately before ProjectPill in the card's
- *  meta row — a lead-originated task only. Renders nothing otherwise.
- *  `role="img"` + `aria-label` (not `aria-hidden` + `title`) because this
- *  glyph is the SOLE signal a card is lead-originated — `aria-hidden`
- *  removes the whole subtree, including `title`, from assistive tech
- *  (code review finding). */
-export function LeadOriginGlyph({ taskId, tags }: GlyphProps) {
-  if (!isLeadOriginated(tags)) return null;
-  return (
-    <span
-      role="img"
-      aria-label="Lead-originated task"
-      data-testid={`task-card-lead-glyph-${taskId}`}
-      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-muted-bg)] text-[var(--color-muted)]"
-    >
-      <Bot size={12} aria-hidden="true" />
-    </span>
-  );
-}
 
 interface ExpanderProps {
   task: ExternalTask;
@@ -114,7 +87,8 @@ export function TaskCardLeadExpander({ task }: ExpanderProps) {
         ) : (
           <ChevronRight size={12} aria-hidden="true" />
         )}
-        <span>Lead details</span>
+        {/* Neutral when no lead tag: an operator task has no pill (AS-3). */}
+        <span>{hasLeadTag ? "Assistant details" : "Details"}</span>
       </button>
       {expanded && (
         <div
@@ -159,7 +133,7 @@ export function TaskCardLeadExpander({ task }: ExpanderProps) {
               data-testid={`task-card-lead-origin-${task.taskId}`}
               className="max-w-full break-all text-[10px] text-[var(--color-muted)]"
             >
-              Lead: {leadOriginId(task.tags)}
+              Created by: {leadOriginId(task.tags)}
             </span>
           )}
           {isWaitingOnPo(task.tags) && (

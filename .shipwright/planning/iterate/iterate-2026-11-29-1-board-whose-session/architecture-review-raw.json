@@ -1,0 +1,49 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 1,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "status": "error",
+      "reason": "openai package not installed"
+    },
+    "openai": {
+      "feedback": "Approve option A. A single shared purple pill gives the operator a named assistant at a glance and can serve the Inbox later.\n\nUse the board\u2019s existing attribution fields and cached assistant names to render one accessible pill per assistant-attributed card, including after handoff, and omit it on operator cards.\n\nThe ongoing obligation is to keep the shared pill accessible and its color tokens AA-compliant in both themes.\n\nWhat it forecloses \u2014 none identified.\n\nNo findings.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "partially_degraded": true,
+  "partially_degraded_legs": [
+    "glm"
+  ],
+  "missing_legs": [
+    "glm"
+  ],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-11-29-1-board-whose-session",
+    "at": "2026-11-29T22:26:19.100705+00:00"
+  },
+  "verdicts": {
+    "glm": "unavailable",
+    "openai": "approve"
+  },
+  "statuses": {
+    "glm": "error",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": false,
+    "requires_resolution": true,
+    "reason": "only one reviewer answered \u2014 glm did not (glm=unavailable, openai=approve)"
+  }
+}

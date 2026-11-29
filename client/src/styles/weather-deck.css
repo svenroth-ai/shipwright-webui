@@ -104,6 +104,16 @@
   --warn: #B54708; --warn-tint: #FFFAEB; --warn-line: #FEDF89; --warn-solid: #F79009;
   --err: #B42318; --err-tint: #FEF3F2; --err-line: #FECDCA; --err-solid: #F04438;
   --info: #175CD3; --info-tint: #EFF8FF; --info-line: #B2DDFF; --info-solid: #2E90FA;
+  /* ASSISTANT — the purple pill on everything an assistant produced (AS-3,
+     campaign assistant-sessions). Two tones, each a SOLID pill ground so the
+     text ratio does not depend on what sits behind it (both rungs are in
+     tokens.contrast.test.ts):
+       light (white card, inset)   --assistant #5B21B6 on --assistant-tint #F3EFFE
+       dark  (dark glass, inbox)   --assistant-on-dark #ECE6FF on --assistant-dark #3D2A85
+     The dark values are the approved mockup's (lead-sessions-mockups markers.css
+     .inbox-chip.is-assistant). Never theme-flipped by .on-photo. */
+  --assistant: #5B21B6; --assistant-tint: #F3EFFE; --assistant-line: #C4B5FD;
+  --assistant-dark: #3D2A85; --assistant-on-dark: #ECE6FF; --assistant-dark-line: #9B80F5;
   /* type — self-hosted variable faces (A05). The 'Variable' family names are what
      @fontsource-variable/{inter,geist-mono} register; the bare Inter / 'Geist Mono'
      names stay as the next fallback (a legacy locally-installed face still resolves)

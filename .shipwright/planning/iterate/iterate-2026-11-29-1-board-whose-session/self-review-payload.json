@@ -1,0 +1,10 @@
+{"items": [
+  {"name": "Spec Compliance", "verdict": "pass", "note": "All three unit ACs implemented: named purple pill for created/claimed tasks with since-when while claimed, none for operator tasks, AA light+dark tokens with role=img + aria-label 'Assistant: <name>'. The mockup's 'Run now' label and the by-assistant filter are deliberately out of scope (follow-ups)."},
+  {"name": "Error Handling", "verdict": "pass", "note": "Owner resolution never throws on blank/non-string/null fields; an unparseable claimedAt drops the since part instead of rendering 'NaNw ago'; org chart loading/missing/error falls back to the id."},
+  {"name": "Security Basics", "verdict": "pass", "note": "Ids are untrusted daemon text rendered as React text only; name lookup uses Object.hasOwn so 'constructor'/'__proto__' never resolve to prototype members; no new route or write."},
+  {"name": "Test Quality", "verdict": "pass", "note": "New unit tests for the owner/name resolver (11) and the pill (12) incl. XSS-as-text and prototype-key cases; card placement test; contrast-ladder rungs; e2e asserts org-chart name, aria-label and computed purple colours in a real browser."},
+  {"name": "Performance Basics", "verdict": "pass", "note": "useOrgChart is the board's existing cached query (staleTime 60s, retryOnMount false), mounted only for cards that have an owner; no extra request per card."},
+  {"name": "Naming & Structure", "verdict": "pass", "note": "UI word 'assistant', code keeps 'lead' per brief section 0; new files 96 and 72 LOC; TaskCard.tsx shrinks by net 0 lines of logic; dead ClaimChip and LeadOriginGlyph removed with their tests rather than left unused."},
+  {"name": "Affected Boundaries", "verdict": "n/a", "note": "No serialized format changes: reads existing ExternalTask fields and the existing GET /api/org/org-chart projection (leads[id].name), both unchanged; the e2e round trip org-chart.json -> server -> pill name proves the consumer side."},
+  {"name": "Test Hygiene Probe", "verdict": "pass", "note": "scan_test_hygiene.py --diff: no findings."}
+]}

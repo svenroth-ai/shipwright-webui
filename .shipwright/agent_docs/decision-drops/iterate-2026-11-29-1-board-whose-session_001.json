@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-11-29-1-board-whose-session",
+  "date": "2026-11-29",
+  "section": "Iterate — feature: board card shows whose session (purple assistant pill)",
+  "title": "One purple assistant pill per board card",
+  "context": "AS-3 (campaign assistant-sessions unit 1): a board card showed a nameless bot glyph for lead-created tasks and a separate grey claim chip with a raw id, so the operator could not see which assistant a card belongs to.",
+  "decision": "TaskCard shows one purple pill (shared AssistantPill, light and dark tone on new --assistant tokens, AA-checked) naming the owner: claim holder, else the lead: origin tag, resolved to the org-chart name via the cached useOrgChart query. It replaces LeadOriginGlyph and ClaimChip and keeps the claim's since-when.",
+  "consequences": "Read-only, no new field or route. Later units reuse AssistantPill tone=dark in the Inbox. An operator-created task an assistant claimed loses its pill after release (leadHandoff has no producer). The pill needs the org-chart projection to keep leads[id].name through WU B1.",
+  "rationale": "Unit AC1 and brief section 0 require the purple pill; the board frame drew the chip grey, so purple was recorded as a design decision. Claim holder wins because it runs the session; the creator stays in the accessible name. External plan review led to dropping leadHandoff as a source; architecture review approved option A.",
+  "rejected": "Recolour glyph and claim chip separately (two chips disagree); creator before claim holder; leadHandoff.leadId as a third source (no producer, undefined lifecycle); showing the assistant only on the task detail page.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ""
+}
