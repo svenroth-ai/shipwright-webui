@@ -1,0 +1,45 @@
+{
+  "run_id": "iterate-2026-11-29-s-spike-server-pty",
+  "artifact_sync": { "skip": true },
+  "decision": {
+    "section": "Iterate — change: assistant-sessions spike (server PTY, menu keys, guard, env, CLI cold start)",
+    "title": "Verify the assistant-session launch assumptions by live runs before building",
+    "context": "Brief section 8 of campaign assistant-sessions named six unverified assumptions about the Claude Code CLI, the embedded terminal and the Leadwright CLI on Windows that LW 4C, WU 4A1, 4A2, 11 and LW 12 build on.",
+    "decision": "Run each question live once, keep unwired probe scripts under scripts/spike-*, and record verdicts, commands, raw excerpts and a per-unit plan-change table in spike-findings.md. No production code changes.",
+    "consequences": "dontAsk refuses AskUserQuestion, Write and Edit; a console-less server opens a cmd window per Leadwright CLI call; settings.local disableAllHooks switches the guard off; MCP connectors bypass --tools. Plan changes go to LW 4C, LW 8, LW 12, WU 4A1, 4A2, 11 and B2.",
+    "rationale": "Each surprise would otherwise land in a unit that consumes a launch contract it cannot change; one live run per question is cheaper than a rework.",
+    "rejected": "Building on the brief's assumptions and fixing surprises per unit; running the full WebUI server from the worktree, which starts watchers over the operator's state.",
+    "spec_ref": ".shipwright/planning/adr/iterate-2026-11-29-s-spike-server-pty.md"
+  },
+  "changelog": [
+    { "category": "Added", "bullet": "Spike findings for the assistant-sessions campaign: live-verified answers on starting a Claude session in a server-side terminal, answering its menus, the write guard, session environment and Leadwright CLI start-up time on Windows, with the plan changes for later units (probe scripts under scripts/spike-*, not shipped)" }
+  ],
+  "iterate_entry": {
+    "type": "change",
+    "complexity": "small",
+    "prior_source": "history",
+    "branch": "iterate/campaign-S-spike-server-pty",
+    "spec": "C:/01_Development/shipwright-webui/.worktrees/campaign-assistant-sessions/.shipwright/planning/iterate/campaigns/assistant-sessions/sub-iterates/S-spike-server-pty.md",
+    "tests_passed": true,
+    "adr": "iterate-2026-11-29-s-spike-server-pty",
+    "test_completeness": { "status": "n/a", "justification": "Spike unit: the diff adds only unwired probe scripts under scripts/spike-* and a findings document; no shipped behaviour changes, so there is no testable behaviour to enumerate. The evidence is the recorded live runs in spike-findings.md." },
+    "declared_removals": [],
+    "exemptions": { "count": 0, "items": [] },
+    "risk_flags": ["touches_auth", "touches_billing"]
+  },
+  "finalize": {
+    "reason": "iterate: assistant-sessions spike findings",
+    "event_extras": {
+      "intent": "change",
+      "description": "assistant-sessions spike: server PTY, WebSocket attach, menu keys, guard, env, CLI cold start",
+      "summary": "Checked by real runs how a Claude session can be started, answered and guarded from the WebUI, and wrote down what later work must change.",
+      "spec_impact": "none",
+      "spec_impact_justification": "Spike: adds unwired probe scripts and a findings document; no product behaviour changes.",
+      "spec_impact_reason_code": "tooling-only",
+      "change_type": "tooling",
+      "none_reason": "Spike probes under scripts/spike-* plus planning records; nothing shipped changes.",
+      "campaign": "assistant-sessions",
+      "sub_iterate_id": "S"
+    }
+  }
+}

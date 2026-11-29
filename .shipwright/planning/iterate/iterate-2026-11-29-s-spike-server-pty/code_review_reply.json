@@ -1,0 +1,12 @@
+{"section":"S-spike","review":[
+{"finding":"5b claude-only scope for pwsh was by construction, not measured while claude runs","severity":"medium","category":"correctness","file":".shipwright/planning/campaigns/assistant-sessions/spike-findings.md","line":272,"suggestion":"label measured vs by construction; map rows to forms (fixed)"},
+{"finding":"6a block condensed, not literal output; empty-cache override undocumented","severity":"low","category":"correctness","file":".shipwright/planning/campaigns/assistant-sessions/spike-findings.md","line":300,"suggestion":"label as condensed, state command (fixed)"},
+{"finding":"pty-manager spawn cited at 499, is 497","severity":"low","category":"correctness","file":".shipwright/planning/campaigns/assistant-sessions/spike-findings.md","line":107,"suggestion":"fix citation (fixed)"},
+{"finding":"ptyPids keyed by cwd, lastCwd can misreport","severity":"low","category":"correctness","file":"scripts/spike-server-pty.mts","line":60,"suggestion":"key by taskId (fixed)"},
+{"finding":"watchScreen double subscription on reuse; kill keeps screens entry","severity":"low","category":"correctness","file":"scripts/spike-server-pty.mts","line":75,"suggestion":"unsub first, delete on kill (fixed)"},
+{"finding":"unknown actionId throws after PTY spawned","severity":"low","category":"readability","file":"scripts/spike-server-pty.mts","line":120,"suggestion":"400 before spawn; document body fields (fixed)"},
+{"finding":"WS route on probe port keeps only production Origin gate","severity":"low","category":"security","file":"scripts/spike-server-pty.mts","line":115,"suggestion":"state it in findings (done)"},
+{"finding":"header filename and hasConsole naming","severity":"low","category":"readability","file":"scripts/spike-cli-cold-start.mts","line":100,"suggestion":"rename (fixed)"},
+{"finding":"timeout exit leaves detached child running","severity":"low","category":"correctness","file":"scripts/spike-cli-cold-start.mts","line":120,"suggestion":"taskkill /T /F before exit (fixed)"},
+{"finding":"ADR entry not in diff","severity":"low","category":"correctness","file":".shipwright/agent_docs/decision_log.md","line":0,"suggestion":"written as F3 decision drop at finalization"}
+],"verdict":"pass"}

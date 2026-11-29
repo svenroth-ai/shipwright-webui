@@ -1,0 +1,1 @@
+Spike findings for the assistant-sessions campaign: live-verified answers on starting a Claude session in a server-side terminal, answering its menus, the write guard, session environment and Leadwright CLI start-up time on Windows, with the plan changes for later units (probe scripts under scripts/spike-*, not shipped)

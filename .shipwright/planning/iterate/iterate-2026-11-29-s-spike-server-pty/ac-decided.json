@@ -1,0 +1,24 @@
+{
+  "unattended": true,
+  "status": "invalid",
+  "errors": [
+    "item 0: the diff changes observable behaviour (scripts/spike-cli-cold-start.mts, scripts/spike-server-pty.mts, scripts/spike-visible-windows.ps1, scripts/spike-ws-attach.mts) - an exemption does not apply; name the AC it restores or add one"
+  ],
+  "ac_mode": {
+    "mode": "auto",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-11-29-s-spike-server-pty",
+  "bind_id": "assistant-sessions--S@2026-11-29T22:13:55.999704+00:00",
+  "exemption_check": "tested against the current diff (5 file(s), 1 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      "scripts/spike-cli-cold-start.mts",
+      "scripts/spike-server-pty.mts",
+      "scripts/spike-visible-windows.ps1",
+      "scripts/spike-ws-attach.mts"
+    ],
+    "ignored": 1
+  }
+}

@@ -1,6 +1,6 @@
 {
   "status": "completed",
-  "timestamp": "2026-11-28T13:45:28.797085+00:00",
+  "timestamp": "2026-11-29T22:45:50.523737+00:00",
   "provider": "openrouter",
   "findings_count": 0,
   "self_review_fallback_ran": false,
@@ -8,14 +8,18 @@
   "review_mode": "iterate",
   "marker_schema": 4,
   "verdicts": {
-    "glm": "approve",
+    "glm": "unavailable",
     "openai": "revise"
   },
   "contradiction": {
     "detected": false,
-    "comparable": true,
-    "requires_resolution": false,
-    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+    "comparable": false,
+    "requires_resolution": true,
+    "reason": "only one reviewer answered \u2014 glm did not (glm=unavailable, openai=revise)"
   },
-  "contradiction_resolution": null
+  "contradiction_resolution": null,
+  "partial": true,
+  "missing_legs": [
+    "glm"
+  ]
 }
