@@ -82,6 +82,7 @@ test.describe("Claim chip + filter (FR-04.22)", () => {
     await cleanupProject(request, project);
   });
 
+  // @covers FR-01.01
   test("a claimed card shows who holds it and since when; an unclaimed one shows neither", async ({
     page,
     request,
@@ -105,6 +106,7 @@ test.describe("Claim chip + filter (FR-04.22)", () => {
     await expect(page.getByTestId(`task-card-assistant-${unclaimed.taskId}`)).toHaveCount(0);
   });
 
+  // @covers FR-01.01
   test("the chip reads claimedBy, NOT state — a done task still shows it", async ({ page, request }) => {
     const claimedDone = await seedTask(request, {
       title: "Claimed but done",

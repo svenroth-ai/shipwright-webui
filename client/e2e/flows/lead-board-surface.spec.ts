@@ -144,6 +144,7 @@ test.describe("Lead board surface", () => {
     await expect(page.getByTestId(`task-card-${waiting.taskId}`)).toHaveCount(0);
   });
 
+  // @covers FR-01.01
   test("the card expander opens in place; plain card click still navigates to TaskDetail", async ({
     page,
     request,
@@ -224,6 +225,7 @@ test.describe("Lead board surface", () => {
     await expect(page.getByTestId(`task-list-row-${ordinary.taskId}`)).toBeVisible();
   });
 
+  // @covers FR-01.01
   test("an ordinary (operator) task shows no assistant pill (AS-3)", async ({
     page,
     request,

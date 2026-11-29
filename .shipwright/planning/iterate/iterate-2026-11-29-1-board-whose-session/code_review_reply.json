@@ -1,0 +1,5 @@
+{"section": "1-board-whose-session", "verdict": "PASS", "review": [
+{"severity": "low", "category": "correctness", "file": "client/src/components/external/TaskCardLeadExpander.tsx", "line": 135, "finding": "Panel says 'Assistant: <origin id>' while the pill names the claim holder as the assistant; two different 'Assistant' answers on one card.", "suggestion": "Label the panel line 'Created by: {id}'."},
+{"severity": "low", "category": "readability", "file": "client/src/components/external/TaskCardLeadExpander.tsx", "line": 90, "finding": "An operator task with only domain/priority/complexityHint shows an 'Assistant details' toggle though it has no pill.", "suggestion": "Use a neutral 'Details' label when there is no lead tag."},
+{"severity": "low", "category": "architecture", "file": "client/src/test/doc-sync.test.ts", "line": 205, "finding": "REQUIRED_TOKENS still lists the deleted LeadOriginGlyph and not the new modules.", "suggestion": "Replace with TaskCardAssistantPill and add assistantOwner."}
+], "notes": "Owner precedence, untrusted-id handling, accessibility, shared query cache, tokens, tests and bloat checked and sound."}
