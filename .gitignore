@@ -115,6 +115,13 @@ client/e2e/.poc-screenshots/
 /.shipwright/planning/iterate/**/ac-claims.json
 !/.shipwright/events/
 /.shipwright/reminders.jsonl
+!/.shipwright/config/
+/.shipwright/config/*
+!/.shipwright/config/shipwright_*.json
+!/.shipwright/config/shipwright_*.yaml
+!/.shipwright/config/audit_config.json
+/.shipwright/config/*.lock
+/.shipwright/config/*.tmp
 # === END Shipwright canonical .shipwright artifact-ignore (managed) ===
 
 # Triage Inbox (shipwright)
