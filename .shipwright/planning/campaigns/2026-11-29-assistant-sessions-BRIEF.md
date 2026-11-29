@@ -1,7 +1,7 @@
 # Campaign brief: assistant sessions (`assistant-sessions`, repos `leadwright` + `shipwright-webui`)
 
-Date: 2026-11-29 · Status: **rev 2** (rev 1 revised after three Opus plan reviews and the operator's decisions of
-2026-11-29, section 2b), campaign definition only, nothing built · Branch strategy: `serial` in both repos.
+Date: 2026-11-29 · Status: **rev 3** (rev 1 revised after three Opus plan reviews and the operator's decisions of
+2026-11-29, section 2b; rev 3 applies the Opus validation pass of rev 2), campaign definition only, nothing built · Branch strategy: `serial` in both repos.
 This file is identical in both repos (`.shipwright/planning/campaigns/2026-11-29-assistant-sessions-BRIEF.md`).
 It is the English translation of the operator-approved private spec (leadwright `spec/lead-sessions-spec.md`, round 8,
 gitignored) plus the binding operator decisions. Where this brief and a unit file disagree, this brief wins; where
@@ -39,10 +39,14 @@ assistant produced carries a **purple pill**.
    (`reports_to`). An assistant's approval reaches the operator first as an item; per pair the operator can switch on
    "trust its approvals".
 5. Wake: a schedule, or one event from a picker: the declared outputs of all other assistants ("Content plan approved
-   — Content planner") plus fixed events (triage entry arrives, campaign stops, watched session stops, task done).
-6. Assistants write to each other (AS-17): **store and wake only**. The message is stored in `leadwright.json`, the
-   recipient is woken and reads its messages through the CLI at the start of its beat or task. A message is never
-   typed into a running session.
+   — Content planner") plus fixed events (triage entry arrives, campaign stops, watched session stops, task done,
+   **a watched file or folder changed** — `file_changed` with the paths on the record, the content-lead sync wake of
+   today's `leadWatchPaths`).
+6. Assistants write to each other (AS-17): **store and wake only**. The message is stored in `leadwright.json` and
+   the recipient is woken. A message is never typed into a running session. Two paths, because a **beat cannot call
+   the CLI** (`claude --restricted`, no Bash: LW `lib/lead-spawn-tool-allowlist.ts`): in a **beat** the daemon puts
+   the unread messages into the context packet and marks them read after the beat; in a **task** the session reads
+   them with `"$LEADWRIGHT_CLI" message list --unread`. See 5b for how beats act.
 7. Status: `inactive` = no wakes, grey in the org chart; `archived` = gone from the org chart, history kept,
    restorable (AS-18).
 8. **All Leadwright data belongs to Leadwright** (section 5): one JSON file with assistants, outputs, messages, items,
@@ -70,8 +74,8 @@ Later, orientation only, **do not build**: a PO assistant, a determinism campaig
 | Pending triggers (event → beat) | LW `lib/pending-triggers.ts`, `daemon/tick-cause.ts` | carries `output_approved` with a durable consumed marker (LW 2) |
 | Lead wizard (builds a default charter) | WU `client/src/components/wizard/LeadSetupWizard/LeadSetupWizard.tsx:20-57`, route `org/new-lead` `client/src/router.tsx:53-55` | new wizard (AS-13) |
 | Daemon starts tasks headless (`spawn` detached, `stdio:"ignore"`, env `LEADWRIGHT_NO_SESSION_HOOK=1`) | LW `lib/lead-task-launch.ts:120-123` | AS-1 (LW 4B) |
-| Claim starts: fixed tool list, `dontAsk`, no `--restricted`; claim gate allows a task with no claim on record | WU `server/src/external/launch/claim-executor-permissions.ts:1-111`, `external/launch/claim-holder-gate.ts:77-79` | section 3b; the assistant start route refuses unclaimed tasks (WU 4A) |
-| PTY is a shell, the browser types `claude` into it; prompt-quiet rule and `launchInjectedThisPtyLifetimeRef` live in the client; reaper after 12 h; no last-input time | WU `server/src/terminal/routes.ts:199`, `terminal/idle-reaper.ts:42`, `terminal/pty-manager.ts:260,920-938`, `client/src/components/terminal/useAutoLaunch.ts:86,106` | AS-1, 4a (WU 4A, 11) |
+| Claim starts: fixed tool list, `dontAsk`, no `--restricted`; claim gate allows a task with no claim on record | WU `server/src/external/launch/claim-executor-permissions.ts:1-111`, `external/launch/claim-holder-gate.ts:77-79` | section 3b; the assistant start route refuses unclaimed tasks (WU 4A1) |
+| PTY is a shell, the browser types `claude` into it; prompt-quiet rule and `launchInjectedThisPtyLifetimeRef` live in the client; reaper after 12 h; no last-input time | WU `server/src/terminal/routes.ts:199`, `terminal/idle-reaper.ts:42`, `terminal/pty-manager.ts:260,920-938`, `client/src/components/terminal/useAutoLaunch.ts:86,106` | AS-1, 4a (WU 4A1/4A2, 11) |
 | Inbox `lead_question`, answered by PATCH `poFeedback` | WU `server/src/external/inbox/_lead.ts:1-50` | stays for legacy lead questions only; everything new comes from the items list (section 5a) |
 | Codex watcher writes into a session via `ptyManager.write` | WU `server/src/core/codex-task-watcher.ts:272-283` | mechanism for 4a (watcher answers only) |
 | WU reads LW files directly in ~16 server modules: `external/org/{_helpers,beat-register-health,charter-authority-read,commit,daemon-config-read,domains,file-read,lead-question-threads,leadwright-proposal-merge,org-chart-full-read,org-chart-lookup,org-chart,routes}.ts`, `routes/{org,org-inventory-composite,org-leads-composite}.ts`; vendored schemas `server/src/vendor/leadwright/{org-chart,preflight-input}.schema.json`, drift test `server/src/types/leadwright-schema-drift.test.ts` | WU | readers move to `leadwright.json` (WU B1) |
@@ -122,7 +126,7 @@ Later, orientation only, **do not build**: a PO assistant, a determinism campaig
    status change, restore) require it; the CLI default is **deny**. The WU approve / start / answer routes require
    the operator secret (browser path, server-side) or the daemon token (daemon path).
 4. **Web tools (WebFetch, WebSearch) stay always on** for assistant tasks. Prompt injection and exfiltration through
-   web content in a session with Bash is recorded as an **accepted residual risk** in an ADR (WU 4A writes it; LW 4C
+   web content in a session with Bash is recorded as an **accepted residual risk** in an ADR (WU 4A1 writes it; LW 4C
    cites it).
 5. **Assistant-to-assistant messages: store + wake only.** The recipient reads them through the CLI at the start of
    its beat or task. No injection into a running session through the answer route; that route serves the watcher
@@ -155,7 +159,7 @@ Tool list of an assistant task: Bash, Read, Write, Edit, Glob, Grep, AskUserQues
 WebSearch, `--permission-mode dontAsk`, without `--restricted` (WU `claim-executor-permissions.ts:35-47,82-89` today
 lists only the first six). Web tools are always on (2b.4).
 
-Session environment (WU 4A sets it on the PTY spawn, never by typing): `LEADWRIGHT_CLI` (absolute `tsx` plus the CLI
+Session environment (WU 4A1 sets it on the PTY spawn, never by typing): `LEADWRIGHT_CLI` (absolute `tsx` plus the CLI
 script path, so prompts and the closing step call `"$LEADWRIGHT_CLI"`), `LEADWRIGHT_LEADS_ROOT`, `LEADWRIGHT_CONFIG`,
 `LEADWRIGHT_TASK_ID`, and `LEADWRIGHT_NO_SESSION_HOOK=1` (as `lib/lead-task-launch.ts:120-123` does today) **except**
 for a task the operator explicitly put under a watcher. `LEADWRIGHT_ASSISTANT=<id>` is set **only in the `claude`
@@ -186,8 +190,8 @@ evidence quote; AS-5 creating tasks only in acts; AS-6 observer via 4a; AS-7 tri
 | AS-12 | **Model.** Assistant record: `skill`, `reports_to` (`manages` derived), `stage` (default watches), `wake` (exactly one of `schedule`/`event`), `output: {name, check?}`, `approver` (`"you"` or the id in `reports_to`; never its own id), `readRoots`, `writeRoots`, `budget`, `status`. Dropped: `charter_path`, `projects`, `allowed_skills`, `escalation_target`, `paused`. Cross-record rules: no `reports_to` cycle; an approver, `reports_to` target or wake source must exist and not be archived. Packet and drift hash carry the SKILL.md. | Given `approver` is the assistant's own id, or an assistant that is not its superior, validation rejects the record and names it. Given a `reports_to` cycle or a wake on an archived assistant, validation rejects it and names both ends. |
 | AS-13 | **Wizard** (mockup 9). (1) what should it do; (2) pick a skill or a new one; (3) skill check: the deterministic steps (`check_skills`, `skill_score`, the existing `skill_intent`, the control check) run **synchronously** through the CLI adapter; only the LLM intent/upgrade step runs as a task; the result shows purpose (max 80 words), CAP-n (1-5), SCN-n (1-5), NG-n (up to 5, the operator ticks which stay) (SC `scripts/skill_intent.py:1-20,185`) plus what it changed; (4) wake (schedule or event from the picker in 1.5), output, stage (default watches), approver (greyed in watches, default you); (5) name, place, roots, budget. Result: assistant + skill commit in the skills repo. | Given the operator picks proposes and wake "Content plan approved — Content planner", the assistant is in proposes with `wake.event = {type: output_approved, from: content-planner}` and `approver = "you"`. |
 | AS-14 | **Edit on the assistant page**: every wizard setting has an Edit opening the same wizard step as a dialog. A skill change always goes through the skill check. Writes go through the CLI with If-Match. | Given the operator changes the wake in the dialog and a second writer was faster, the operator gets 412 and the new state. |
-| AS-15 | **Output and approval.** Output status `draft → proposed → approved \| rejected`, with `approvedBy`, time, reason. The creator sets at most `proposed`; only the approver sets `approved`; the operator acts only with the operator secret. If the approver is an assistant: it is woken, its Approve becomes an item for the operator; only the operator's confirm sets `approved` (unless "trust its approvals" is on). Approval appends an `output_approved` journal event; the subscribers are woken from it exactly once. | Given the writer sets its own draft to `approved`, the CLI refuses and the audit names it. Given the planner approves and the operator confirms, the next tick wakes the publisher exactly once, also across a daemon restart between approval and tick. |
-| AS-17 | **Messages between assistants.** `leadwright message send --to <assistant> --text … [--about <output-id>]` from a task; stored in `leadwright.json`; the recipient is woken (internal wake reason) and reads it with `leadwright message list --unread` at the start of its beat or task. Reply with `message reply`. A sender in proposes: the message first sits as an item for the operator. Brake: at most 3 rounds per pair and topic, then an item. Never typed into a running session. Shown on both assistant pages under "Doing now". | Given the planner (acts) asks the PO assistant "can we publish like this?", the PO assistant is woken on the next tick, reads the message through the CLI, its reply is stored for the planner, both are in the audit. Given round 4, it lands in the inbox. |
+| AS-15 | **Output and approval.** Output status `draft → proposed → approved \| rejected`, with `approvedBy`, time, reason. The creator sets at most `proposed`; only the approver sets `approved`; the operator acts only with the operator secret. An assistant approves from a task (CLI) or from a beat (a beat-output effect the daemon applies, identity = the beat's lead, 5b). If the approver is an assistant: it is woken, its Approve becomes an item for the operator; only the operator's confirm sets `approved` (unless "trust its approvals" is on). Approval appends an `output_approved` journal event; the subscribers are woken from it exactly once. | Given the writer sets its own draft to `approved`, the CLI refuses and the audit names it. Given the planner approves and the operator confirms, the next tick wakes the publisher exactly once, also across a daemon restart between approval and tick. |
+| AS-17 | **Messages between assistants.** From a task: `leadwright message send --to <assistant> --text … [--about <output-id>]` / `message reply`; from a beat: a `send_message` / `reply_message` beat-output effect the daemon applies through the same lib functions (identity = the beat's lead). Stored in `leadwright.json`; the recipient is woken (internal wake reason); a beat gets its unread messages in the packet (marked read after the beat), a task reads them with `"$LEADWRIGHT_CLI" message list --unread`. A sender in proposes: the message first sits as an item for the operator. Brake: at most 3 rounds per pair and topic, then an item. Never typed into a running session. Shown on both assistant pages under "Doing now". | Given the planner (acts) asks the PO assistant "can we publish like this?", the PO assistant is woken on the next tick, gets the message (packet in a beat, CLI in a task), its reply is stored for the planner, both are in the audit. Given round 4, it lands in the inbox. |
 | AS-18 | **Status.** `active` / `inactive` (no beat, no wake, grey) / `archived` (not in the org chart, list "n archived assistants", history, outputs and audit stay; "Restore" sets inactive with the old stage; operator only). Subscribers of an inactive assistant show "wakes on an inactive assistant". | Given the operator archives an assistant, it is missing from the org chart, its audit is readable, and Restore brings it back grey. |
 | AS-19 | **Approve, Decline, Discuss.** Every item has the same three actions, always visible (like reminders today: `.inbox-row.is-rem .triage-row-actions{visibility:visible}` in the compiled `app.css`), also on a phone. Approve and Decline (with reason) go through the CLI (`leadwright item approve|decline`) with the operator secret; the assistant is woken and acts. Discuss opens the session the item came from (terminal). Inbox and page never write into a session; `inbox-no-writepath` stays. One shared component `AssistantItemActions`, light and dark tone. Ordinary session questions keep "Answer in the terminal" (WU `client/src/pages/inbox/InboxResumeButton.tsx:1-15`). | Given a content plan waits, inbox and planner page show the same three buttons; Approve sets `approved` and wakes the planner without anything typed into its session; Discuss opens exactly its session. Given an ordinary session question, only "Answer in the terminal" shows. |
 | AS-8 | **Org page** (mockup 6): chart on `--g100`; the operator as a node at the top; node: name, stage, state, one line; inactive grey dashed; link to the archived ones. | Given an inactive assistant, it is grey dashed in the tree. |
@@ -204,8 +208,10 @@ against the current JSONL → 409 if anything moved; `lastInputAt` per PTY: inpu
 (AskUserQuestion) answered by option number only when the answer equals an option, otherwise 409 (stay in propose);
 origin prefix "(from <assistant>) "; text sanitised (strip ESC, `\x03`, interior `\r`), bracketed paste,
 length-capped, exactly one trailing `\r`; every 409 carries a reason; every send is audited on both sides (WU route
-audit with `turnRef` and a text hash; LW `answer_sent` audit entry) and shown as one line in the target task's
-Mission activity.
+audit and LW `answer_sent` audit entry, both with `turnRef`, time and `writtenHash` = sha256 over the bytes actually
+written after prefix and sanitising, without the bracketed-paste markers and the trailing `\r`; the route returns it)
+and shown as one line in the target task's Mission activity. LW 5 uses `writtenHash` (fallback: `turnRef` + time) to
+reject injected turns as evidence.
 
 Brakes (counters live in the `runtime` section of `leadwright.json`, section 5a, never in the beat): one answer per
 `turnRef`; 3 answers per target session per hour; 3 rounds per assistant pair and topic (messages and approval
@@ -235,7 +241,8 @@ propose for that session.
 { "schemaVersion": 1,
   "assistants": { "<id>": { "rev": 7, "name", "skill", "reports_to", "stage", "wake", "output", "approver",
                             "readRoots", "writeRoots", "budget", "status", "statusBeforeArchive", "trustApprovals": { "<id>": true },
-                            "learnings_path", "max_concurrent_tasks", "allowed_tools", "model" } },
+                            "learnings_path", "max_concurrent_tasks", "allowed_tools", "model",
+                            "actionId", "watchPaths", "pluginDirs", "beatTimeoutMs" } },
   "outputs":    { "<output-id>": { "rev", "assistant", "name", "ref", "status": "draft|proposed|approved|rejected",
                                    "approvedBy", "proposedBy", "at", "reason", "taskId" } },
   "messages":   { "<msg-id>": { "rev", "from", "to", "about", "text", "at", "round",
@@ -270,8 +277,15 @@ propose for that session.
   `--if-match <rev>`.
 - Skills set output status only via `leadwright output propose`; a publishing skill asks `leadwright output status
   <id>` before publishing and publishes only `approved`.
-- Identity: `LEADWRIGHT_ASSISTANT=<id>` names an assistant caller; the CLI refuses `approve` when the caller created
-  the output. Operator-only actions require the operator secret (section 5c); without it the CLI denies.
+- **Beats cannot call the CLI** (`--restricted`, no Bash, LW `lib/lead-spawn-tool-allowlist.ts`). A beat acts through
+  **beat-output effects** (`propose_output`, `approve_output`, `send_message`, `reply_message`, next to the existing
+  card/claim effects) that the daemon applies **through the same lib functions the CLI uses** (same validation, same
+  audit), with identity = the beat's lead; the beat's stage gates which effects apply (LW 3). Unread messages reach a
+  beat through the packet (LW 7). **Tasks** use `"$LEADWRIGHT_CLI"`.
+- Identity of a task caller: the CLI derives it from `LEADWRIGHT_TASK_ID` → that task's `claimedBy` in
+  `sdk-sessions.json`, and **refuses** when `LEADWRIGHT_ASSISTANT` is set and disagrees (LW D2). The CLI refuses
+  `approve` when the caller created the output. Operator-only actions require the operator secret (section 5c);
+  without it the CLI denies. Remaining spoof (a session's Bash can set another task's id): documented in LW T's ADR.
 
 ### 5c. Operator secret and daemon token (owned by LW T)
 
@@ -281,19 +295,29 @@ propose for that session.
   timing-safe comparison, rotation invalidates the old value immediately.
 - **Operator secret**: read only by the WebUI server process; passed to the CLI on stdin (never argv, never env of a
   PTY); the CLI's operator-only commands verify it and deny by default.
-- **Daemon token**: read by the daemon; sent in a header to the WU start route (4A) and answer route (11); the WU
+- **Daemon token**: read by the daemon; sent in a header to the WU start route (4A1) and answer route (11); the WU
   server verifies it against the same file.
-- Both are blocked for Read in the beat and task read guards. Residual risk (documented in T's ADR): a same-user Bash
-  process can read any file the user can read; the boundary is hard against the Read/Write tools and the CLI, not
-  against arbitrary Bash.
+- Both are blocked for Read in the beat and task read guards.
+- **What "hard" means, stated honestly (T's ADR):** the boundary is hard against the assistant's file tools
+  (Read/Write/Edit, through the guards) and against the CLI (default deny without the secret). Two bypasses remain for
+  a process running as the same OS user: (1) reading the secret or token file through Bash; (2) calling the WU routes
+  directly (e.g. `curl` to localhost). Cheap mitigation in this campaign: every WU route that acts with the operator
+  secret requires `Sec-Fetch-Site: same-origin` **and** a trusted `Origin` (the WebUI's own origin) and refuses when
+  either is absent or different; every such call audits the `User-Agent` (WU B2 ships the guard, WU 6 tests it). The
+  real fix (a separate OS user for the WU server, or a peer-process check) is a **later item**, not in this campaign.
+  The remaining caller-identity spoof (5b) is recorded in the same ADR.
 
 ### 5d. Per-lead legacy keys (no mapping)
 
 LW 0A1 and 0A2 remove each per-lead key from the daemon-config schema and record its fate in an ADR: `shadowLeads` /
 `draftLeads` → the record's `stage`; `leadReadRoots` / `leadSyncReadRoots` / `leadReadableProjects` → `readRoots`;
 `leadWriteRoots` → `writeRoots`; `leadProjectRoots` → dropped (cwd = working folder); `leadEventBeatMinGapMs` →
-dropped (one global 1 min gap, LW 2); `leadBeatTimeoutMs`, `leadPluginDirs`, `leadActionIds`, `leadWatchPaths` → the
-unit decides between a record field and dropping, and records why. A legacy key present in a config is ignored and
+dropped (one global 1 min gap, LW 2); `leadActionIds` → decided in **LW 0A1** (record field `actionId`, or an action
+derived from the assistant; recorded in its ADR; touches `lib/host-requirements.ts`, `lib/lead-card-create.ts`);
+`leadWatchPaths` → record field `watchPaths`, **kept** as the `file_changed` wake event of 1.5 (LW 0A2 moves its
+readers, LW 2 makes it a wake event); `leadPluginDirs` → record field `pluginDirs` (`daemon/config.ts:211`
+`resolvePluginDirsForLead`); `leadBeatTimeoutMs` → record field `beatTimeoutMs`. LW 0A1/0A2 may extend D1's schema
+for these fields and then regenerate `schemas/leadwright-state.schema.json`. A legacy key present in a config is ignored and
 reported as a **warning** finding ("<key>: moved to leadwright.json") for the whole campaign, so the WU side keeps
 working until WU B2 has merged; turning the warning into an error is a follow-up after the campaign, not part of it.
 
@@ -366,10 +390,10 @@ later unit's runner.
 | 0A2 | Guards, hook configs and pre-flight read `leadwright.json`; legacy-key findings | 1a, 5d | medium | 0A1 | - |
 | 0B | Skill instead of charter (packet, drift hash, FR-04.13 superseded) | AS-12 | medium | 0A1 | - |
 | 2 | Tick 60 s, wake, wake-reason list, `output_approved` consumption, brakes | AS-2, 4a | medium | 0B, 0A2 | - |
-| 3 | Acts-only task creation, 5 tasks per beat, proposes semantics | 3a, AS-5 | medium | 2 | - |
+| 3 | Acts-only task creation, 5 tasks per beat, proposes semantics; beat-output effect envelope | 3a, AS-5, 5b | medium | 2, D3 | - |
 | 8 | Skill-check adapter: synchronous checks, intent, control status | 6 | medium | 0B | - |
 | 4C | Write/read guard for assistant tasks; `task-launch-spec` | 3b | medium | 0A2, T | WU S |
-| 4B | Launch path through the WebUI PTY route; liveness; degraded paths | AS-1, 4b | medium | 4C | WU 4A |
+| 4B | Launch path through the WebUI PTY route; liveness; degraded paths | AS-1, 4b | medium | 4C | WU 4A3 |
 | 5 | Closing step: record, evidence turn pointer, `output propose` | AS-4 | medium | 2, 4B, D3 | - |
 | 6 | Output approval, `item approve\|decline`, trust, `output_approved` journal event | AS-15, AS-19 | medium | D3, 3 | - |
 | 9 | CLI for wizard and edit (create, update, wake options, skill-check task) | AS-13, AS-14 | medium | 8, D3 | - |
@@ -382,7 +406,8 @@ Deviations from the spec's dependency table, each the smallest honest change: D 
 the credentials (2b.3). LW 6 no longer waits for 5 and LW 10 no longer for 9 (review). LW 9 no longer waits for 4B:
 creating the skill-check task on the board does not need the launch path; launching it does, and that is 4B's job at
 run time. LW 7 no longer waits for WU 11 or LW 12 (store + wake only, 2b.5). `task-launch-spec` lives in LW 4C so
-that WU 4A can derive the launch from Leadwright before LW 4B builds on WU 4A.
+that WU 4A1 can derive the launch from Leadwright before LW 4B builds on WU 4A1-4A3. LW 3 also waits for D3, because
+the beat-output `propose_output` effect applies D3's lib functions.
 
 ### 9b. WebUI (`shipwright-webui`, campaign `assistant-sessions`)
 
@@ -392,8 +417,10 @@ that WU 4A can derive the launch from Leadwright before LW 4B builds on WU 4A.
 | S | Spike: server PTY, WebSocket attach, menu keys, guard (incl. Task subagent, settings.local), env, CLI cold start | AS-1, 3b, 8 | small | - | - |
 | B1 | Bridge, read side: every org reader reads `leadwright.json` (vendored schema, mtime cache) | 1a, 5b | medium | - | LW 0A2 |
 | B2 | Bridge, write side: freeze legacy org writes; CLI transport with exit codes and contract pin; countersign/reject/audit/release writes decided | 1a, 5b, 2b.2 | medium | B1 | LW D3, LW 0A2 |
-| 4A | Server-side start of an assistant task in a PTY from `task-launch-spec`; env; tool list; reaper; live gate | AS-1, 3b, 4b | medium | S | LW 4C, LW T |
-| 11 | Route `POST /api/external/tasks/:id/answer` (watcher only), `lastInputAt`, brakes | 4a | medium | 4A | LW D2, LW T |
+| 4A1 | Start route: auth, `task-launch-spec` derivation, refusals, PTY spawn with env and tool list | AS-1, 3b | medium | S, B2 | LW 4C, LW T |
+| 4A2 | Launch once across browser attach; liveness, interrupted, reaper grace | AS-1, 4b | medium | 4A1 | - |
+| 4A3 | Start contract file; WebUI live-test gate and manifest; gated live start | AS-1 | small | 4A2 | - |
+| 11 | Route `POST /api/external/tasks/:id/answer` (watcher only), `lastInputAt`, brakes | 4a | medium | 4A2, B1 | LW D2, LW T |
 | 14A | Org page incl. inactive and archived; restore confirmation | AS-8, AS-18 | medium | B2 | - |
 | 14B | Assistant page (read), control hint, More dialog, skill link | AS-9 | medium | B1 | LW 0B, LW 8 |
 | 6 | Approval route through the CLI with the operator secret; inbox items aggregator; trust switch | AS-15, AS-19 | medium | 14B, B2 | LW 6 |
@@ -412,9 +439,15 @@ that WU 4A can derive the launch from Leadwright before LW 4B builds on WU 4A.
 - **15** (live run with real assistants through the wizard): done together with the operator later.
 - Former skill units **K1-K5**: removed from scope (section 7). Former `state migrate`: removed (2b.2).
 
+WU 4A is pre-split into 4A1/4A2/4A3 (validation pass): the route was too large for one medium unit. WU 4A1 waits for
+WU B2 because B2 ships the exit-code-aware CLI client and the operator-route header guard that 4A1 uses (4A1 does not
+ship its own client). WU 11 waits for WU B1 (it reads `watchedBy` through B1's reader). Between WU B2 (legacy
+creation frozen) and WU 9A (new wizard) no assistant can be created in the UI; harmless, since there are no live leads
+(2b.2).
+
 Hard rules for every unit: never start the Leadwright daemon or any real lead/assistant; never install the
 `session_waiting` hook; live CLI tests are allowed only behind their repo's gate (LW `LEADWRIGHT_LIVE_CLAUDE_TESTS=1`,
-new files added to `scripts/live-test-manifest.ts`; WU the gate WU 4A defines, with its manifest) and are excluded
+new files added to `scripts/live-test-manifest.ts`; WU the gate WU 4A3 defines, with its manifest) and are excluded
 from CI; the spike is allowed. Everything written into a repo is English. Commits carry no `Claude-Session:` trailer.
 
 ## 10. Cross-repo ordering — explicit override of campaign-mode step 3a / step 4
@@ -424,8 +457,9 @@ from CI; the spike is allowed. Everything written into a repo is English. Commit
 `held` is dangerous on its own: `held` is TERMINAL (`loop_state.py` `TERMINAL = {merged, failed, held}`), so a
 `next-batch` exit 2/4 would lead campaign-mode 3a straight to sweep and Finalize (`finalized: true`, after which
 every later `next-batch` exits 1) while the other repo is still building. **For this campaign the following protocol
-overrides campaign-mode.md step 3a and step 4.** One campaign loop per session and per campaign-worktree lock; each
-repo runs its own loop.
+overrides campaign-mode.md step 3a and step 4.** One campaign loop per campaign worktree (each repo runs its own
+loop); the two loops may share one session id. A loop that waits in the background waits with a Monitor until-loop
+of at most 30 minutes per round and then runs `check_campaign_session_lock.py touch` before the next round.
 
 ### 10a. Machine-readable wait table
 
@@ -442,11 +476,11 @@ in `needs` is satisfied.
   },
   "waits": [
     { "repo": "leadwright",       "unit": "4C",  "needs": [ { "repo": "shipwright-webui", "unit": "S" } ] },
-    { "repo": "leadwright",       "unit": "4B",  "needs": [ { "repo": "shipwright-webui", "unit": "4A" } ] },
+    { "repo": "leadwright",       "unit": "4B",  "needs": [ { "repo": "shipwright-webui", "unit": "4A3" } ] },
     { "repo": "leadwright",       "unit": "12",  "needs": [ { "repo": "shipwright-webui", "unit": "11" } ] },
     { "repo": "shipwright-webui", "unit": "B1",  "needs": [ { "repo": "leadwright", "unit": "0A2" } ] },
     { "repo": "shipwright-webui", "unit": "B2",  "needs": [ { "repo": "leadwright", "unit": "D3" }, { "repo": "leadwright", "unit": "0A2" } ] },
-    { "repo": "shipwright-webui", "unit": "4A",  "needs": [ { "repo": "leadwright", "unit": "4C" }, { "repo": "leadwright", "unit": "T" } ] },
+    { "repo": "shipwright-webui", "unit": "4A1", "needs": [ { "repo": "leadwright", "unit": "4C" }, { "repo": "leadwright", "unit": "T" } ] },
     { "repo": "shipwright-webui", "unit": "11",  "needs": [ { "repo": "leadwright", "unit": "D2" }, { "repo": "leadwright", "unit": "T" } ] },
     { "repo": "shipwright-webui", "unit": "14B", "needs": [ { "repo": "leadwright", "unit": "0B" }, { "repo": "leadwright", "unit": "8" } ] },
     { "repo": "shipwright-webui", "unit": "6",   "needs": [ { "repo": "leadwright", "unit": "6" } ] },
@@ -458,8 +492,8 @@ in `needs` is satisfied.
 }
 ```
 
-Human view of the same table: LW 4C ← WU S; LW 4B ← WU 4A; LW 12 ← WU 11; WU B1 ← LW 0A2; WU B2 ← LW D3 + LW 0A2;
-WU 4A ← LW 4C + LW T; WU 11 ← LW D2 + LW T; WU 14B ← LW 0B + LW 8; WU 6 ← LW 6; WU 9A ← LW 9; WU 10 ← LW 10;
+Human view of the same table: LW 4C ← WU S; LW 4B ← WU 4A3; LW 12 ← WU 11; WU B1 ← LW 0A2; WU B2 ← LW D3 + LW 0A2;
+WU 4A1 ← LW 4C + LW T; WU 11 ← LW D2 + LW T; WU 14B ← LW 0B + LW 8; WU 6 ← LW 6; WU 9A ← LW 9; WU 10 ← LW 10;
 WU 12 ← LW 12; WU 7 ← LW 7. The graph over both repos is acyclic (checked: no unit transitively waits on itself).
 
 ### 10b. When is a need satisfied
@@ -468,8 +502,13 @@ A need `{repo, unit}` is satisfied iff, read-only and freshly: the other repo's 
 worktree (`<campaignWorktree>/.shipwright/loop_state.json`) has that unit at status `merged` with a non-empty
 `merged_commit`, **and** `git -C <path> fetch origin main` followed by `git -C <path> merge-base --is-ancestor
 <merged_commit> origin/main` exits 0. Anything else (file missing or unparsable, unit not merged, ancestry check
-fails) = not satisfied (fail closed). If the needed unit is `failed`, the waiting unit is marked `held` with
-`reason_code: cross_repo_prereq_failed` and reported to the operator; from then on it is no longer an open wait.
+fails) = not satisfied (fail closed).
+
+A need is **failed** (waiting will not satisfy it) when the needed unit is `failed`, **or** `held` with any
+`reason_code` other than `cross_repo_wait`, **or** the other repo's `loop_state.json` has `finalized: true` while the
+unit is not `merged`. Then the waiting unit is marked `held` with `reason_code: cross_repo_prereq_failed` (reason
+naming the repo, the unit and the observed state) and reported to the operator; from then on it is no longer an open
+wait. The operator resumes it later with `held -> pending` once the prerequisite is fixed.
 
 An **open wait** = a unit of this campaign that is `pending` (or `held` with `reason_code: cross_repo_wait`) and has at
 least one unsatisfied need.
@@ -484,8 +523,9 @@ At the start of every wave, after the session-lock `touch` of step 3a:
 3. **If R \ W is empty** → WAIT, do not call `next-batch`:
    - if there is no open wait at all, continue with the normal step 3a call (its exit 2/4 handling then applies as
      written);
-   - otherwise poll: every 5 minutes re-evaluate 10b for all open waits; run `check_campaign_session_lock.py touch`
-     at least every 30 minutes (well inside the 7200 s lease; a non-zero touch is LOCK-LOST as in 3a); as soon as one
+   - otherwise poll: every 5 minutes re-evaluate 10b for all open waits (in the background: a Monitor until-loop of
+     at most 30 minutes per round); run `check_campaign_session_lock.py touch` at least every 30 minutes (well inside
+     the 7200 s lease; a non-zero touch is LOCK-LOST as in 3a); as soon as one
      need is satisfied, start the next wave at step 1. If both repos' loops are in WAIT with every open wait pointing
      at the other repo's open waits, that is a plan bug: report it to the operator and keep waiting.
 4. **Else** hold W only around the claim call: for each unit in W run `loop_claim.py mark --state
@@ -506,5 +546,5 @@ file and schema), read from the other repo's merged `origin/main`, never from th
 
 ### 10d. Critical path
 
-WU S → LW 4C → WU 4A → LW 4B → LW 5. LW T, D1 → D2 → 0A1 → 0A2 / 0B → 2 → 3 → 6 → 12 / 7 runs in parallel; WU B1 →
+WU S → LW 4C → WU 4A1 → 4A2 → 4A3 → LW 4B → LW 5 (WU 4A1 also needs WU B2). LW T, D1 → D2 → 0A1 → 0A2 / 0B → 2 → 3 → 6 → 12 / 7 runs in parallel; WU B1 →
 B2 start as soon as LW 0A2 and D3 have merged; WU 6 → 14D → WU 12 / 7 close the run.
