@@ -87,7 +87,8 @@ async function main(): Promise<void> {
   };
   const PRINTABLE = /^[\x20-\x7e]{1,200}$/;
   const ID = /^[\w-]{1,64}$/;
-  const SAFE_TEXT = /^[A-Za-z0-9 .,:_-]{0,200}$/;
+  // Starts with a letter or digit, so a value can never be read as a CLI flag.
+  const SAFE_TEXT = /^(?:[A-Za-z0-9][A-Za-z0-9 .,:_-]{0,199})?$/;
   // An absolute Windows path without quotes or shell metacharacters.
   const SAFE_CWD = /^[A-Za-z]:[\\/][A-Za-z0-9 ._\\/-]{0,240}$/;
 
@@ -144,11 +145,12 @@ async function main(): Promise<void> {
     return kind === "pwsh" ? "powershell" : kind;
   }
 
-  function claudeProcs(): unknown {
+  function claudeProcs(onlyTaskId?: string): unknown {
     const ps = "Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('claude.exe','node.exe','pwsh.exe','cmd.exe','bash.exe') } | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress";
     const out = execFileSync("powershell.exe", ["-NoProfile", "-Command", ps], { encoding: "utf-8", windowsHide: true, maxBuffer: 32 * 1024 * 1024 });
     const all = JSON.parse(out || "[]") as Array<{ ProcessId: number; ParentProcessId: number; Name: string; CommandLine: string | null }>;
-    const roots = new Set(ptyPids.values());
+    const rootPid = onlyTaskId === undefined ? undefined : ptyPids.get(onlyTaskId);
+    const roots = new Set(onlyTaskId === undefined ? ptyPids.values() : rootPid === undefined ? [] : [rootPid]);
     const inTree = new Set<number>(roots);
     let grew = true;
     while (grew) { grew = false; for (const p of all) if (inTree.has(p.ParentProcessId) && !inTree.has(p.ProcessId)) { inTree.add(p.ProcessId); grew = true; } }
@@ -175,7 +177,7 @@ async function main(): Promise<void> {
     if (!SAFE_CWD.test(cwd) || !existsSync(cwd) || !statSync(cwd).isDirectory()) return c.json({ error: "cwd must be an existing absolute directory without quotes or shell metacharacters" }, 400);
     const title = b.title === undefined ? "spike probe" : String(b.title);
     const description = b.description === undefined ? undefined : String(b.description);
-    if (!SAFE_TEXT.test(title) || (description !== undefined && !SAFE_TEXT.test(description))) return c.json({ error: "title and description must match [A-Za-z0-9 .,:_-]{0,200}" }, 400);
+    if (!SAFE_TEXT.test(title) || (description !== undefined && !SAFE_TEXT.test(description))) return c.json({ error: "title and description must start with a letter or digit and match [A-Za-z0-9 .,:_-]{0,200}" }, 400);
     const shell = String(b.shell ?? "pwsh.exe");
     if (!SHELLS.has(shell)) return c.json({ error: `shell must be one of ${[...SHELLS].join(", ")}` }, 400);
     const env = pickEnv(b.env);
@@ -198,26 +200,32 @@ async function main(): Promise<void> {
     const meta = ptyManager.spawn(taskId, { cwd, shell, env });
     watchScreen(taskId);
     const command = forms[shellForm(meta.shellKind)];
+    const delay = b.typeDelayMs === undefined ? 1500 : Number(b.typeDelayMs);
+    if (!Number.isInteger(delay) || delay < 0 || delay > 10000) { await ptyManager.kill(taskId); return c.json({ error: "typeDelayMs must be an integer 0-10000" }, 400); }
+    const spawnedPid = ptyPids.get(taskId);
     tasks.set(taskId, { taskId, cwd, state: "active", actionId, sessionUuid, launchCommand: command });
     // Give the shell a moment to print its prompt, then type the command
     // server-side - no browser, no WebSocket.
-    setTimeout(() => ptyManager.write(taskId, `${command}\r`), Number(b.typeDelayMs ?? 1500));
+    setTimeout(() => { if (ptyPids.get(taskId) === spawnedPid) ptyManager.write(taskId, `${command}\r`); }, delay);
     return c.json({ taskId, sessionUuid, shellKind: meta.shellKind, command, ptyPid: ptyPids.get(taskId) });
   });
   app.get("/spike/screen/:taskId", (c: { req: { param(k: string): string }; text(t: string): unknown }) => c.text(screenText(c.req.param("taskId"))));
   app.post("/spike/write", async (c: { req: { json(): Promise<Record<string, unknown>> }; json(v: unknown, s?: number): unknown }) => {
     const b = await c.req.json();
+    const taskId = String(b.taskId);
+    if (!ID.test(taskId)) return c.json({ error: "taskId must match [A-Za-z0-9_-]{1,64}" }, 400);
     let data: string;
     if (typeof b.key === "string" && Object.hasOwn(KEYS, b.key)) data = KEYS[b.key];
     else if (typeof b.key === "string" && /^[0-9]$/.test(b.key)) data = b.key;
     else if (typeof b.text === "string" && PRINTABLE.test(b.text)) {
-      // Free text only into a running claude (menus, prompts), never into the bare shell.
-      const tree = (claudeProcs() as { tree: Array<{ name: string }> }).tree;
-      if (!tree.some((p) => p.name === "claude.exe")) return c.json({ error: "text is accepted only while claude.exe runs in a spike PTY" }, 409);
+      // Free text only while claude runs in THIS task's PTY (menus, prompts). A
+      // narrowing, not a boundary: claude can exit between this check and the write.
+      const tree = (claudeProcs(taskId) as { tree: Array<{ name: string }> }).tree;
+      if (!tree.some((p) => p.name === "claude.exe")) return c.json({ error: "text is accepted only while claude.exe runs in this task's PTY" }, 409);
       data = b.text;
     }
     else return c.json({ error: `send {key: ${Object.keys(KEYS).join("|")}|0-9} or {text: printable ASCII, max 200}` }, 400);
-    ptyManager.write(String(b.taskId), data);
+    ptyManager.write(taskId, data);
     return c.json({ ok: true });
   });
   app.get("/spike/procs", (c: { json(v: unknown): unknown }) => c.json(claudeProcs()));
@@ -227,6 +235,7 @@ async function main(): Promise<void> {
     screens.get(taskId)?.unsub();
     screens.delete(taskId);
     await ptyManager.kill(taskId);
+    ptyPids.delete(taskId);
     return c.json({ killed: taskId });
   });
   app.post("/spike/shutdown", (c: { json(v: unknown): unknown }) => {

@@ -59,17 +59,19 @@ raw bytes; every PTY run whose command is not the shipped template (for example 
 through those fields. The committed probe no longer has them: `/spike/start` types only the shipped template of an
 `actionId`; `shell` is one of `pwsh.exe|powershell.exe|cmd.exe|bash.exe`; `env` accepts only the `LEADWRIGHT_*` keys
 of brief 3b with plain values; `cwd` must be an existing absolute directory without quotes or shell metacharacters and
-`title`/`description` come from `[A-Za-z0-9 .,:_-]`; `/spike/write` takes a named key
+`title`/`description` come from `[A-Za-z0-9 .,:_-]` and start with a letter or digit (never a flag); `/spike/write` takes a named key
 (`enter|esc|tab|space|backspace|up|down|right|left`), one digit, or up to 200 printable ASCII characters, and free text
-only while a `claude.exe` runs in a spike PTY; raw logs default to a fresh folder under `os.tmpdir()` (an optional
+only while a `claude.exe` runs in that task's own PTY; raw logs default to a fresh folder under `os.tmpdir()` (an optional
 second argument overrides it). These allowlists narrow the inputs; the security boundary itself is loopback plus the
 per-run token for `/spike/*`, and loopback plus the production Origin check for the `/ws` route, which (as in the
 product) writes its data frames into the PTY. Re-running a flag or command-form variant means editing the probe
 locally; the recorded observations stand as measured. The probes are `.ts` (not `.mts`): `scripts/` has no
 `package.json`, so tsx loads them as CommonJS; none uses top-level await, and `spike-server-pty` loads the server
 modules with a dynamic `import()` (as CommonJS they fail to load), while `spike-cli-cold-start` keeps its static
-import, which loads. After the rename the server probe was started once (it reached "listening" and refused each
-disallowed input with 400/409); the timing and window modes were not re-run.
+import, which loads. The final probe revision was started once (it reached "listening") and
+refused, with 400 or 409: a disallowed shell, an env key outside the list, an unknown `actionId` sent with a
+`rawCommand`, a missing `cwd`, a `cwd` with `&`, a title with a Unicode quote, a title starting with `--`, and free
+text with no `claude` running; the timing and window modes were not re-run.
 
 ## 1. Server-side start, then WebSocket attach — confirmed
 
@@ -359,6 +361,7 @@ child kept alive while sampling.
 | LW 4C | leadwright | `task-launch-spec`: replace `--permission-mode dontAsk` by `--permission-mode default` plus `--allowedTools "Bash,Read,Write,Edit,Glob,Grep,Skill,Task,Agent,WebFetch,WebSearch"` (AskUserQuestion is refused under dontAsk even with a rule, so dontAsk and AskUserQuestion cannot coexist; `Task` and `Agent` both listed because the session calls the tool Agent and an interactive default-mode subagent call was not probed). Cost, stated plainly: default mode brings back the CLI's own permission prompts, which dontAsk refused; such a prompt is a numbered menu that one digit approves (see WU 11). |
 | LW 4C | leadwright | Narrow (not close) the `disableAllHooks` switch-off: put `"disableAllHooks": false` in the guard's `--settings` file **and** add `--setting-sources user` to the launch; add a live test that writes `.claude/settings.local.json` mid-session (only session start was verified). Keep the `.claude/` Write rule. Still open, to be covered by the same live test: a Bash write of `disableAllHooks: true` into `~/.claude/settings.json` (user source stays loaded) and a Bash overwrite of the guard script or the `--settings` file themselves; keep both guard files outside every path the session can write, or check them by hash. |
 | LW 4C | leadwright | Add `--strict-mcp-config` to the launch (claude.ai connectors such as Gmail and Drive bypass `--tools`); record that WebFetch is absent in CLI 2.1.332 (only WebSearch is effective). |
+| WU 4A1 | shipwright-webui | Do not rely on the shared escapers of `server/src/core/shell-quote.ts` for server-side input: `qPs` misses the PowerShell Unicode single quotes (U+2018, U+2019, U+201A, U+201B) and `qCmd` does not handle cmd.exe metacharacters (`% ^ & \| < > !`). Fix them, or avoid a shell parser for any value the route did not fix itself (the `cmd /d /c` form below included). Found by the 3f-bis code review of this unit. |
 | WU 4A1 | shipwright-webui | Derive the launch from LW 4C's spec as changed above (default mode + allow list + strict MCP + guard settings), not from today's claim-executor perimeter. |
 | WU 4A1 | shipwright-webui | Set `LEADWRIGHT_ASSISTANT` claude-only per shell kind: POSIX `VAR=<id> claude …`; cmd and pwsh `cmd /d /c "set VAR=<id>&& claude …"` (or pwsh 7.4+ `Start-Process … -Environment … -NoNewWindow -Wait`); accept only `[a-z0-9-]` ids. Put the other env (`LEADWRIGHT_NO_SESSION_HOOK`, `LEADWRIGHT_CLI`, …) on `ptyManager.spawn`'s `env` as planned. |
 | WU 4A1 | shipwright-webui | The start route must own the PTY spawn of an assistant task: the WS upgrade, prewarm and paste-image routes spawn without env for non-Codex tasks, and `spawn` is idempotent, so give them the same env branch as Codex at all three ensure-or-create call sites (`routes.ts:219`, `routes.ts:354-361`, `ws-upgrade-handler.ts:352`) or refuse to create the PTY for an assistant task at all three (preferred). Either way, every launch path of an assistant task (start, resume, reopen, retry, after an idle-reaped or restart-reset PTY) must build its command from LW 4C's guarded spec or be refused; the action-template Resume/Reopen must not type a plain `claude` into it. |
