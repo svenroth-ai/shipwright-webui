@@ -132,6 +132,14 @@ Hard rules: never start the Leadwright daemon or a real lead/assistant; never in
 - [ ] Given an operator route called without Origin or without Sec-Fetch-Site: same-origin, or with an Origin resolveTrustedOrigins does not trust, it answers 403 and the CLI is not called.
 - [ ] Given the tailscale profile and a request with Sec-Fetch-Site: same-origin and Origin http(s)://<host>.ts.net:<port>, the operator route accepts it.
 
+### Spike verdicts (WU S, shipwright-webui PR #642, binding; where this conflicts with the text above, this wins)
+
+Source: shipwright-webui `.shipwright/planning/campaigns/assistant-sessions/spike-findings.md` (Claude Code CLI 2.1.332, Windows). Read it before planning.
+
+- **Shell window**: the production server has no console (started detached), so every CLI call through today's transport opens a visible cmd window (measured). The CLI client adds `windowsHide: true` to its spawn options (missing today at `server/src/core/leadwright-preflight-transport.ts:91`); a test asserts the option, and the iterate confirms it live with a child kept alive while sampling.
+- **Cold start**: about 1.1 s for the first call, 0.25-0.33 s warm (tsx from the checkout). Every UI call through the client shows a pending state.
+- Added AC: Given any CLI call through the client, the child is spawned with `windowsHide: true`.
+
 ## Sub-Iterate: 4A1 — Start route: auth, task-launch-spec derivation, refusals, PTY spawn with env and tool list
 
 Complexity: medium
@@ -157,6 +165,18 @@ Hard rules: never start the Leadwright daemon or a real lead/assistant; never in
 - [ ] Given an unclaimed task, a claimedBy mismatch, or a missing or wrong token, the route refuses (403/409) and starts nothing.
 - [ ] Given an assistant task, the launched command carries the 11 tools, dontAsk, the --settings path and no --restricted; the PTY env has LEADWRIGHT_CLI and LEADWRIGHT_NO_SESSION_HOOK and neither secret; LEADWRIGHT_ASSISTANT is not in the shell env.
 
+### Spike verdicts (WU S, shipwright-webui PR #642, binding; where this conflicts with the text above, this wins)
+
+Source: shipwright-webui `.shipwright/planning/campaigns/assistant-sessions/spike-findings.md` (Claude Code CLI 2.1.332, Windows). Read it before planning.
+
+- **No dontAsk.** Derive the command from LW 4C's `task-launch-spec` as changed by the spike: `--permission-mode default` plus `--allowedTools <the allow list>`, `--tools <the tool list>`, `--strict-mcp-config`, `--setting-sources user`, `--settings <path>`, `--plugin-dir` for the skill, no `--restricted`. The last AC of this unit reads accordingly: the launched command carries the tool list and allow list from the spec, `--permission-mode default` (never dontAsk), `--strict-mcp-config`, the `--settings` path and no `--restricted`. The residual-risk ADR also records that CLI permission prompts can now appear in an assistant session.
+- **`LEADWRIGHT_ASSISTANT` for `claude` only**, per shell kind (measured): POSIX `LEADWRIGHT_ASSISTANT=<id> claude ...`; cmd and pwsh `cmd /d /c "set LEADWRIGHT_ASSISTANT=<id>&& claude ..."` (or pwsh 7.4+ `Start-Process ... -Environment ... -NoNewWindow -Wait`); accept only ids matching `[a-z0-9-]+`. The other variables go on `ptyManager.spawn`'s `env`.
+- **The start route owns the PTY of an assistant task.** Today three ensure-or-create sites spawn a PTY without env for non-Codex tasks (`server/src/terminal/routes.ts:219`, `routes.ts:354-361`, `server/src/terminal/ws-upgrade-handler.ts:352`) and `spawn` is idempotent: refuse to create a PTY for an assistant task at all three (preferred). Every launch path of an assistant task (start, resume, reopen, retry, after an idle-reaped or restart-reset PTY) builds from the guarded spec or is refused; the action-template Resume/Reopen never types a plain `claude` into it.
+- **Skill prompt**: `/<plugin>:<skill> <task text>` on one line (the template already flattens multi-line text); refuse the start when the skill does not resolve (an unknown skill gives no turn and the session idles).
+- **Folder trust**: a fresh working folder opens the trust dialog with "No, exit" preselected. Refuse the start with a clear message unless the working folder or an ancestor such as `<leadsRoot>` is trusted; the message tells the operator to trust `<leadsRoot>` once.
+- Added AC: Given an assistant task, a WebSocket attach or prewarm for it before the start route ran creates no PTY.
+- Added AC: Given an untrusted working folder or an unresolved skill, the route refuses and starts nothing.
+
 ## Sub-Iterate: 4A2 — Launch once across browser attach; liveness, interrupted, reaper grace
 
 Complexity: medium
@@ -181,6 +201,13 @@ Hard rules: never start the Leadwright daemon or a real lead/assistant; never in
 - [ ] Given a browser-launched operator task, it launches exactly once with unchanged command and tool list.
 - [ ] Given the PTY of a started assistant task vanishes before done, liveness reports interrupted and the board shows the session interrupted.
 - [ ] Given an assistant PTY idle past 12 h, it is not reaped before its longer grace and a hint item appears first.
+
+### Spike verdicts (WU S, shipwright-webui PR #642, binding; where this conflicts with the text above, this wins)
+
+Source: shipwright-webui `.shipwright/planning/campaigns/assistant-sessions/spike-findings.md` (Claude Code CLI 2.1.332, Windows). Read it before planning.
+
+- Liveness gains two states (measured that both happen): **waiting for you** when the session sits on a CLI permission prompt or the folder-trust dialog (default permission mode brings prompts back), and **did not start** when no first transcript turn arrives within a timeout. Neither is reported as running.
+- Added AC: Given a started assistant task sitting on a permission prompt, liveness reports waiting for you; given no first transcript turn within the timeout, it reports did not start.
 
 ## Sub-Iterate: 4A3 — Start contract file; WebUI live-test gate and manifest; gated live start
 
@@ -231,6 +258,16 @@ Hard rules: never start the Leadwright daemon or a real lead/assistant; never in
 - [ ] Given text with ESC and Ctrl-C bytes, what reaches the PTY is sanitised bracketed paste with exactly one trailing carriage return.
 - [ ] Given a caller without the daemon token, or a task not watched by that assistant, the route refuses and writes nothing.
 - [ ] Given a second answer with the same turnRef, or a fourth to one session within an hour, the route refuses even when the daemon asks.
+
+### Spike verdicts (WU S, shipwright-webui PR #642, binding; where this conflicts with the text above, this wins)
+
+Source: shipwright-webui `.shipwright/planning/campaigns/assistant-sessions/spike-findings.md` (Claude Code CLI 2.1.332, Windows). Read it before planning.
+
+- **Menu answers are one raw digit** (measured): writing `2` selects and submits option 2; `2\r` in a two-question menu also answers the second question; a bracketed-paste `2` fills the "Type something" field instead of choosing; free text typed into an open menu is swallowed and the following Enter submits the highlighted option. So: write into a menu only when it is positively an AskUserQuestion menu (a pending AskUserQuestion `tool_use` in the transcript and the menu rendered on screen), and then exactly one raw digit, no bracketed paste, no trailing `\r`.
+- 409 (with a reason) for: a CLI permission prompt, the folder-trust dialog, a multiSelect question (not probed), a menu with more than one question, and free text while a menu is open.
+- Free text with no menu open (the session at its prompt) keeps the planned shape: sanitised bracketed paste plus exactly one trailing `\r` (confirmed to submit as a normal prompt).
+- Added AC: Given an open single-question AskUserQuestion menu and an answer equal to option n, exactly the one byte `n` is written and `writtenHash` covers that byte.
+- Added AC: Given a CLI permission prompt, the trust dialog, or a multi-question or multiSelect menu, the route answers 409 and writes nothing.
 
 ## Sub-Iterate: 14A — Org page incl. inactive and archived; restore confirmation
 

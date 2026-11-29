@@ -369,6 +369,38 @@ skills archive first.
 they start, and writes the change into both the live campaign dir (`sub-iterates/<id>-<slug>.md`, while the unit is
 `pending`) and the tracked `…-UNITS.md` copy, and records it in this brief.**
 
+### 8a. Spike verdicts (WU S, shipwright-webui PR #642, 2026-11-29)
+
+Full record: shipwright-webui `.shipwright/planning/campaigns/assistant-sessions/spike-findings.md` (Claude Code CLI
+2.1.332, Windows). Confirmed: one process across server-side start and WebSocket attach (8.1); a skill as the first
+prompt line is expanded (8.3; plugin skills as `/<plugin>:<skill>`, an unknown skill gives no turn); the PreToolUse
+guard via `--settings` fires at top level and inside a Task subagent (8.4); env on the PTY spawn reaches `claude`, and
+a `claude`-only variable works per shell kind (8.5); LW CLI cold start about 1.1 s first call, 0.25-0.33 s warm (8.6).
+
+Disproved or partial, and what changes (the affected unit briefs carry a "Spike verdicts" block; the block wins over
+older text in that unit):
+
+- **`--permission-mode dontAsk` is disproved for assistant tasks**: it refuses AskUserQuestion, Write and Edit even
+  with allow rules. Section 3b's launch becomes `--permission-mode default` plus `--allowedTools` (Bash, Read, Write,
+  Edit, Glob, Grep, Skill, Task, Agent, WebFetch, WebSearch), with `--strict-mcp-config` (claude.ai MCP connectors
+  bypass `--tools`) and `--setting-sources user`. Cost: the CLI's own permission prompts come back for anything no
+  rule covers. WebFetch does not exist in this CLI. Units: LW 4C, WU 4A1.
+- **The guard can be switched off** through `.claude/settings.local.json` (`disableAllHooks`). Narrowed, not closed:
+  `"disableAllHooks": false` in the generated settings, `--setting-sources user`, guard files outside writable paths,
+  a gated live test; the remaining Bash paths go into LW 4C's ADR. Unit: LW 4C.
+- **Menu keys**: an AskUserQuestion option is chosen by exactly one raw digit; a digit plus Enter, a bracketed-paste
+  digit and free text into an open menu all select the wrong thing. The answer route writes into a menu only when it
+  is positively an AskUserQuestion menu and refuses permission prompts, the trust dialog, multiSelect and
+  multi-question menus (section 4a narrows accordingly). Units: WU 11, LW 12.
+- **Start ownership and trust**: three WebUI sites create a PTY without env for a task; the start route owns the PTY
+  of an assistant task and those sites refuse it; an untrusted working folder opens the trust dialog, so the start
+  refuses it. Units: WU 4A1, WU 4A2 (new liveness states "waiting for you", "did not start").
+- **Shell window**: CLI calls from the console-less production server open a visible cmd window; the CLI client sets
+  `windowsHide: true`. Unit: WU B2.
+- **`control.py check` duration** could not be timed (no skill under control). Unit: LW 8.
+
+No change for LW 4B, LW 5 and WU 4A3.
+
 ## 9. Units
 
 Each unit is one `/shipwright-iterate`, built by a sub-iterate-runner, done only when merged with green checks.
