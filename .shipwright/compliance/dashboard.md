@@ -1,8 +1,8 @@
 # Compliance Dashboard
 
-Generated: 2026-11-18T13:02:26.133797+00:00
-Source-State: run=iterate-2026-11-18-smartviewer-html-anchor-nav base=fd003cb656a1 release=v0.34.1
-Consistency-audit: last run 2026-09-29 (50 days earlier) — PASS
+Generated: 2026-11-29T22:54:56.001302+00:00
+Source-State: run=iterate-2026-11-29-s-spike-server-pty base=6c4dcb9f0abc release=v0.35.0
+Consistency-audit: last run 2026-09-29 (61 days earlier) — PASS
 Profile: vite-hono
 Scope: full_app
 
@@ -10,27 +10,27 @@ Scope: full_app
 
 > **Under full control. Primarily capped by requirement traceability.**
 
-### Control Grade: **A** (98/100) — Under full control.
+### Control Grade: **A** (97/100) — Under full control.
 
 | | Dimension | Signal | Anchor |
 |---|-----------|--------|--------|
-| ✅ | Requirement traceability | 33/35 FRs covered; 575/599 changes traced (FR-linked or classified no-FR) | requirement-to-work traceability (ISO/IEC/IEEE 29148) |
-| ✅ | Test health | latest full suite 5174/5174 (2026-11-18) | automated tests pass (OpenSSF Scorecard) |
-| ✅ | Change traceability | 599/599 changes linked to a commit, ADR or test run | change provenance (SLSA) |
-| ✅ | Change reconciliation | 0/34 behavior-touched FRs not re-verified | re-verify changed requirements (ISO/IEC/IEEE 12207) |
+| ✅ | Requirement traceability | 34/37 FRs covered; 596/620 changes traced (FR-linked or classified no-FR) | requirement-to-work traceability (ISO/IEC/IEEE 29148) |
+| ✅ | Test health | latest full suite 10893/10909 (2026-11-29) | automated tests pass (OpenSSF Scorecard) |
+| ✅ | Change traceability | 620/620 changes linked to a commit, ADR or test run | change provenance (SLSA) |
+| ✅ | Change reconciliation | 0/37 behavior-touched FRs not re-verified | re-verify changed requirements (ISO/IEC/IEEE 12207) |
 | ✅ | Security | 0 open high/critical | no open high/critical vulns (NIST SSDF) |
-| ✅ | Size / maintainability discipline | ratchet delta -254 lines (net growth) | no unchecked code-size growth (ISO/IEC 25010) |
-| ✅ | Dependency hygiene | 0 unresolved / 77 licenses; 0 copyleft | dependency license & risk (OWASP) |
+| ✅ | Size / maintainability discipline | ratchet delta -251 lines (net shrink) | no unchecked code-size growth (ISO/IEC 25010) |
+| ⚠️ | Dependency hygiene | 9 unresolved / 84 licenses; 0 copyleft | dependency license & risk (OWASP) |
 
 > 📊 **Test-Health · diff-coverage (Control-Grade input · target ≥80%):** not measured this session — per-PR signal; see the CI "Diff coverage" artifact.
 
-Verified from: `shipwright_events.jsonl (599 events, 2026-05-01 → 2026-11-18)`
+Verified from: `shipwright_events.jsonl (620 events, 2026-05-01 → 2026-11-29)`
 
 _Grade = importance-weighted average over the measurable dimensions (n/a excluded from the denominator), modeled on OpenSSF Scorecard. Age is neutral; only unreconciled change and net growth are control failures. Each Anchor names the open standard the dimension follows — see the guide's Control-Grade dimensions table._
 
 ## 🛡️ CI Security (fail-closed gate)
 
-Latest scan: **2026-11-16** · source `security.yml#43888993539` · critical-gate **✅ PASS**
+Latest scan: **2026-11-23** · source `security.yml#45226808988` · critical-gate **✅ PASS**
 
 | Severity | Count |
 |----------|-------|
@@ -67,22 +67,22 @@ _Ingested from CI `findings.json` (public-safe: severity counts + gate verdict o
 | Metric | Value | Status | Why warn? |
 |--------|-------|--------|-----------|
 | Pipeline phases completed | n/a (adopted) | INFO |  |
-| Work events (iterate) | 529 changes | INFO |  |
-| Recent changes traced to an FR | 28/30 (93%) | INFO | feature vs. maintenance mix — informational, does not affect the Control Grade |
-| All unit tests passing | 5174/5174 | PASS |  |
-| Architecture decisions | 439 ADRs | INFO |  |
-| Iterate tests passing | 281/365 testable changes tested | WARN | 84 testable change(s) without tests — see test-evidence.md |
-| Dependencies | 77 packages | INFO |  |
+| Work events (iterate) | 550 changes | INFO |  |
+| Recent changes traced to an FR | 25/30 (83%) | INFO | feature vs. maintenance mix — informational, does not affect the Control Grade |
+| All unit tests passing | 10893/10909 | WARN | 16/10909 not green in last full suite — see test-evidence.md; +1 change(s) since last full suite |
+| Architecture decisions | 460 ADRs | INFO |  |
+| Iterate tests passing | 298/382 testable changes tested | WARN | 84 testable change(s) without tests — see test-evidence.md |
+| Dependencies | 84 packages | INFO |  |
 | Copyleft risk | 0 | PASS |  |
-| Triage open | 3 open | WARN | 3 actionable item(s) — see ../agent_docs/triage_inbox.md |
+| Triage open | 4 open | WARN | 4 actionable item(s) — see ../agent_docs/triage_inbox.md |
 | Bloat over-limit (grandfathered) | 87 | INFO |  |
 | Bloat in allowlist | 107 entries | INFO |  |
-| Bloat ratchet delta | -254 lines | PASS |  |
+| Bloat ratchet delta | -251 lines | PASS |  |
 
 ## Project Velocity
 
-- Iterate: 529 changes (2026-05-01 → 2026-11-18)
-- Last activity: 2026-11-18
+- Iterate: 550 changes (2026-05-01 → 2026-11-29)
+- Last activity: 2026-11-29
 
 ## External LLM Review Evidence
 
@@ -94,7 +94,7 @@ _Ingested from CI `findings.json` (public-safe: severity counts + gate verdict o
 
 ## 🔎 Consistency Audit
 
-**Last run 2026-09-29 (50 days earlier): PASS** · 62 checks — 55 pass, 0 fail, 7 skip.
+**Last run 2026-09-29 (61 days earlier): PASS** · 62 checks — 55 pass, 0 fail, 7 skip.
 
 _On demand by design: the audit has no schedule and no CI trigger, so it never runs on its own, so this date is how far back the last cross-check reaches — anything that drifted after it is unmeasured._
 

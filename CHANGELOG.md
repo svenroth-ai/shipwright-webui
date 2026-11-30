@@ -7,6 +7,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-11-30
+
+### Added
+
+- docs(reminders): static HTML mockups of the reminder alert, due list, create form, mail settings, mail and error states for operator review
+- feat(reminders): server bridge to the Shipwright reminder CLI - due per project and across all projects, plus done, snooze and add; CLI-missing, unreadable answer, unknown contract version, triage read error and damaged store lines are explicit states, never "nothing due"
+- feat(inbox): due reminders and expired parked triage items appear in the Inbox with Done, Snooze and Start task, a + New reminder dialog, error banners that never read as nothing due, and the count in the sidebar Inbox badge
+- feat(reminders): the Command Center can mail due reminders and expired parked triage items (off by default; per item, daily summary or both; one mail per item and day, parks once, remembered across restarts), with a Reminder mail card in Settings, a test-mail button that shows the exact failure, the SMTP password kept only in .env.local in the WebUI user folder, and a red notice in the Inbox when a send fails
+- Campaign brief for reviewing lead proposals in the WebUI: one entry format across repositories, structured view, reject with audit record, edit before approving (no code yet).
+- feat(org): the proposed-decisions window shows each proposal as proposed line, lead, beat, evidence pointer and one element per quote with its source; unreadable pointers show as unknown source
+- Org proposals: the operator can reject a lead's proposed entry; the rejection is recorded in the lead's audit log with the author, lead, decision key and an optional reason (never the quoted text), and a later proposal of the same key is marked as a repeat of a rejected proposal.
+- Proposals window: edit the proposed line before countersigning; only your line goes to the decisions log, the audit record says edited or approved as proposed and points to the observation, and quotes are never copied
+- Org proposals: evidence citing the operator's own reject reason or countersign note (leadwright rejected:/decision: pointers) is checked against decisions-rejected.md / decision_log.md and shown as the operator's words, or with a plain notice when it cannot be confirmed
+- Org proposals: a learning proposal shows its label (this lead or all leads, importance, pinned, replaces) apart from the rule, and the edit field reads an edited label back live with a warning when leads could not read it
+- Rejecting a proposed lead decision now keeps it: the decision, the lead, the date and the optional reason are appended to the org-wide decisions-rejected.md that leads read, and the audit line records the reason.
+- Countersign can carry an optional note, logged below the decision line in decision_log.md.
+- The proposals window now shows a lead's evidence that points to a line of a project file (project · path · line N) or to a journal event, with the lead's quote first, instead of 'unknown source'.
+- Task Board cards show whose session a task is: one purple pill with the assistant's name (the assistant holding the task, else the one that created it, with how long it has held it); your own tasks show none. It replaces the nameless robot glyph and the grey claim chip.
+- Spike findings for the assistant-sessions campaign: live-verified answers on starting a Claude session in a server-side terminal, answering its menus, the write guard, session environment and Leadwright CLI start-up time on Windows, with the plan changes for later units (probe scripts under scripts/spike-*, not shipped)
+
+### Changed
+
+- Inbox: entries are now compact Triage-style rows (kind chip, first line, hover action, filter chips) that open a detail dialog with the full text
+- Org proposals: countersigning a proposal now also records who approved it in the lead's audit log.
+- In the proposals window, a proposal that changed after a refresh is marked as changed and cannot be decided until you confirm you read the new version; an open edit is reset and flagged.
+- Test hardening: the Org/Lead end-to-end specs now refuse to run against a real home folder, and the W1 fixture tests pass on Windows checkouts with CRLF line endings.
+
+### Fixed
+
+- The sidebar Inbox badge now shows an exclamation mark when some reminders could not be read, so an unreadable answer never looks like an empty inbox.
+- Open in Triage on a parked reminder row now opens that entry's detail instead of only the general Triage list.
+- A project without a triage log no longer shows the orange 'parked triage could not be checked' banner for ever.
+- fix(org): proposals the leadwright daemon writes (header '## Proposed <time> - <key>' plus its decisionKey marker) are now listed and can be countersigned, in addition to the existing '## [<time>] <lead>' form; the pinned daemon sample is documented as a cross-repo contract
+- The lead's quote on the evidence line of a proposal is now shown in the proposals window instead of 'unknown source'.
+- Retrying a rejection with a different reason after an interruption no longer adds a second audit record; the window says which reason is on record.
+- Rejecting a proposal that is already logged but whose audit record is missing now says so, instead of saying it was already countersigned.
+- When the lead rewrote a proposal whose older version is already logged, the window names the logged version and Reject removes only the rewritten one.
+- Launching a task with a very long description no longer freezes the whole server on macOS: terminal input chunks are now written off the main thread (async fd write) and the next chunk is sent only after the previous one completes, so a full tty input queue can no longer block every session (#632).
+
+### Security
+
+- Countersigning a proposed line that repeats the evidence-line quote is refused as a copy; the audit record keeps the source but never the quote text.
+- Org proposal decisions: cross-site and non-JSON writes refused, stale-entry check, own audit record, unwritable-audit error, stricter text rules, skipped-entry notice
+- A proposal line that copies a lead's quote with Cyrillic or Greek look-alike letters swapped in is now refused as a copy; ordinary Cyrillic and Greek text is unaffected.
+- Countersigning a proposed line that repeats the quote of a file-line or journal-event evidence pointer is refused as a copy; the audit record keeps the source in structured form but never the quote.
+- Backend: hono 4.13.23, @hono/node-server 2.1.11 (major bump from 1.19) and @hono/node-ws 1.3.2 in the server and the published package close CVE-2026-126355 to -126359, CVE-2026-126210 and CVE-2026-118663; a raw backslash in a request path is now answered 400
+
 ## [0.34.1] - 2026-11-18
 
 ### Changed

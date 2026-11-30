@@ -1,29 +1,31 @@
 # Software Bill of Materials (SBOM)
 
-Generated: 2026-11-18T13:02:26.133797+00:00
-Source-State: run=iterate-2026-11-18-smartviewer-html-anchor-nav base=fd003cb656a1 release=v0.34.1
-Consistency-audit: last run 2026-09-29 (50 days earlier) — PASS
+Generated: 2026-11-29T22:54:56.001302+00:00
+Source-State: run=iterate-2026-11-29-s-spike-server-pty base=6c4dcb9f0abc release=v0.35.0
+Consistency-audit: last run 2026-09-29 (61 days earlier) — PASS
 
 ## Summary
 
 | Metric | Value |
 |--------|-------|
-| Runtime dependencies | 51 (deduplicated) |
-| Dev dependencies | 26 |
-| Total packages | 77 |
-| Licenses resolved | 77 / 77 |
-| Unique licenses | 5 (Apache-2.0, BSD-3-Clause, ISC, MIT, OFL-1.1) |
+| Runtime dependencies | 55 (deduplicated) |
+| Dev dependencies | 29 |
+| Total packages | 84 |
+| Licenses resolved | 75 / 84 |
+| Unique licenses | 6 (Apache-2.0, BSD-3-Clause, ISC, MIT, MIT-0, OFL-1.1) |
 | Copyleft licenses | 0 |
 
 ## License Distribution
 
 ```mermaid
-pie title License Distribution (all 77 packages)
-    "MIT" : 70
+pie title License Distribution (all 84 packages)
+    "MIT" : 67
     "Apache-2.0" : 3
     "OFL-1.1" : 2
+    "MIT-0" : 1
     "BSD-3-Clause" : 1
     "ISC" : 1
+    "unknown" : 9
 ```
 
 ## Runtime Dependencies
@@ -33,8 +35,10 @@ pie title License Distribution (all 77 packages)
 | @dnd-kit/core | ^6.3.1 | MIT |
 | @fontsource-variable/geist-mono | ^5.2.8 | OFL-1.1 |
 | @fontsource-variable/inter | ^5.2.8 | OFL-1.1 |
-| @hono/node-server | ^1.14.0 | MIT |
-| @hono/node-ws | ^1.3.1 | MIT |
+| @hono/node-server | ^2.1.11 | MIT |
+| @hono/node-server | ^1.14.0 | - |
+| @hono/node-ws | ^1.3.2 | MIT |
+| @hono/node-ws | ^1.3.1 | - |
 | @lydell/node-pty | ^1.1.0 | MIT |
 | @radix-ui/react-dialog | ^1.1.0 | MIT |
 | @radix-ui/react-dropdown-menu | ^2.1.0 | MIT |
@@ -60,11 +64,13 @@ pie title License Distribution (all 77 packages)
 | @xterm/xterm | 6.0.0 | MIT |
 | cron-parser | ^5.5.0 | MIT |
 | diff | ^5.2.2 | BSD-3-Clause |
-| hono | ^4.12.34 | MIT |
+| hono | ^4.13.23 | MIT |
+| hono | ^4.12.34 | - |
 | ignore | ^5.3.2 | MIT |
 | lucide-react | ^0.400.0 | ISC |
 | markdown-it | ^14.2.0 | MIT |
 | mermaid | ^11.15.0 | MIT |
+| nodemailer | 10.6.1 | MIT-0 |
 | p-queue | ^9.2.0 | MIT |
 | proper-lockfile | ^4.1.0 | MIT |
 | react | ^19.0.0 | MIT |
@@ -93,27 +99,30 @@ pie title License Distribution (all 77 packages)
 | @testing-library/user-event | ^14.0.0 | MIT |
 | @types/diff | ^7.0.2 | MIT |
 | @types/markdown-it | ^14.1.2 | MIT |
+| @types/node | ^22.0.0 | - |
 | @types/node | ^25.6.2 | MIT |
-| @types/node | ^22.0.0 | MIT |
-| @types/proper-lockfile | ^4.1.4 | MIT |
+| @types/nodemailer | 8.0.2 | MIT |
+| @types/proper-lockfile | ^4.1.4 | - |
 | @types/react | ^19.0.0 | MIT |
 | @types/react-dom | ^19.0.0 | MIT |
-| @types/shell-quote | ^1.7.5 | MIT |
+| @types/shell-quote | ^1.7.5 | - |
 | @vitejs/plugin-react | ^4.0.0 | MIT |
+| @vitest/coverage-v8 | ^4.1.10 | - |
 | @vitest/coverage-v8 | ^4.1.12 | MIT |
 | esbuild | ^0.25.12 | MIT |
 | jsdom | ^25.0.0 | MIT |
 | msw | ^2.0.0 | MIT |
 | oxlint | ^1.66.0 | MIT |
 | tailwindcss | ^4.0.0 | MIT |
+| tsx | ^4.19.0 | - |
 | tsx | ^4.21.0 | MIT |
-| tsx | ^4.19.0 | MIT |
 | typescript | ^5.7.0 | Apache-2.0 |
 | typescript | ^5.6.0 | Apache-2.0 |
 | vite | ^6.0.0 | MIT |
 | vitest | ^4.1.12 | MIT |
+| vitest | ^4.1.8 | - |
 
 ## License Compliance
 
-No license concerns: all 77 packages resolved (0 unknown, 0 copyleft).
+**9 dependency(ies) could not be resolved in this scan** - license unverified; verify before distribution.
 

@@ -6261,3 +6261,283 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 - **Consequences:** Triage always opens on All projects and never reads or writes the Board filter; the 'open in Board' action still sets the Board project on purpose.
 - **Rejected:** A second module-level store with its own localStorage key: persistence was not requested and the user wants the default to be All projects.
 - **Details:** [iterate_2026_11_18_triage_project_filter_independent-triage-filter.md](../planning/adr/iterate_2026_11_18_triage_project_filter_independent-triage-filter.md)
+
+---
+
+### ADR-442: Reminders UI mockups before any build
+- **Date:** 2026-11-22
+- **Section:** Iterate - change: reminders WebUI mockups (W0)
+- **Run-ID:** iterate-2026-11-22-w0-mockups
+- **Context:** Brief reminders-webui requires the operator to see HTML mockups before W1-W3.
+- **Decision:** Six static HTML screens plus open questions under .shipwright/planning/campaigns/reminders-webui-mockups/; no production code.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Cheap to change a page, expensive to change a built bridge and mail timer.
+- **Consequences:** Campaign stops at needs_operator until the operator says go; W1-W3 are re-scoped from the approved mockups.
+- **Rejected:** Building the server bridge first; clickable React prototype.
+
+---
+
+### ADR-443: Reminder data only through reminder_cli.py
+- **Date:** 2026-11-22
+- **Section:** Iterate - feature: reminder CLI bridge
+- **Run-ID:** iterate-2026-11-22-w1-cli-bridge
+- **Context:** The WebUI must show and change reminders, but a Python CLI with its own file lock owns the store and the versioned due contract.
+- **Decision:** Add a runner + contract parser + routes that call reminder_cli.py for every read and write; explicit state per answer; no TypeScript store access.
+- **Commit:** (assigned post-merge)
+- **Rationale:** A native reader would duplicate the due merge of reminders and triage parks and drift from the Python lock and contract.
+- **Consequences:** Two-repo contract to keep pinned; one uv spawn per project per read; refusal text, command text and links are untrusted and inert.
+- **Rejected:** Native TS read of reminders.jsonl; doing nothing server-side.
+- **Details:** [iterate-2026-11-22-w1-cli-bridge-reminder-cli-bridge.md](../planning/adr/iterate-2026-11-22-w1-cli-bridge-reminder-cli-bridge.md)
+
+---
+
+### ADR-444: Inbox entries as compact Triage rows + detail dialog
+- **Date:** 2026-11-22
+- **Section:** Iterate — change: Inbox in the Triage look
+- **Run-ID:** iterate-2026-11-22-w2-inbox-triage-look
+- **Context:** The Inbox showed tall chat-like cards while Triage shows compact rows; reminders (W3) need one row design next to awaiting-reply entries.
+- **Decision:** Replace the four card variants with one InboxRow (Triage row CSS, hover/focus action zone) and one light InboxDetailDialog; add a filter bar; reuse TriageIdCopy.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Brief rev 2 + approved mockups 01/02 make the dialog the home of full text and actions; a compact row has no room for an inline form.
+- **Consequences:** Client-only. A lead question's answer form now lives in the dialog (one extra click); whole-row click opens the dialog, Open task is explicit.
+- **Rejected:** Re-skin the cards shorter (cannot match mockup); make TriageItemRow generic (couples two pages with different actions); do nothing.
+
+---
+
+### ADR-445: Reminders and expired parks live in the Inbox; the sidebar count is the alert
+- **Date:** 2026-11-22
+- **Section:** Iterate - feature: Reminders in the Inbox
+- **Run-ID:** iterate-2026-11-22-w3-reminders-in-inbox
+- **Context:** Reminders need an alert surface. The operator chose the Inbox (no banner, bell or page); W1 gave the server bridge, W2 the Triage-look Inbox.
+- **Decision:** Reminder and parked-triage rows join the project groups; one shared 120 s due query feeds page and sidebar count; Done/Snooze call the W1 routes; Start task pre-fills the New Task dialog; any unreadable answer is a banner, never 'nothing due'.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Smallest option that meets the operator decision: presentation over existing routes, no new storage, stored command stays inert text, hostile text only as React text nodes.
+- **Consequences:** FR-01.76 minted. Reminder inputs live in components/reminders (outside the Inbox no-write fence, pinned by a test). Unreadable projects add 0 to the badge; the Inbox page shows the red banner.
+- **Rejected:** Separate Reminders page or sidebar entry; header banner or bell; badge marker for unreadable projects (left for the operator to decide).
+
+---
+
+### ADR-446: Reminder mail: in-process timer, claim-before-send ledger, pinned SMTP library
+- **Date:** 2026-11-22
+- **Section:** Iterate - feature: Reminder mail
+- **Run-ID:** iterate-2026-11-22-w4-mail-timer
+- **Context:** Reminders and expired parks only reached the operator through the Inbox count while a tab was open. The operator chose mail as the second channel: off by default, one mail per item per day, parks once, password in .env.local.
+- **Decision:** A server check at start and on a schedule reads due for all projects via the W1 bridge, claims each ledger key under a lock BEFORE sending, mails escaped plain text, and records failures (max 3 tries per item and day). nodemailer 10.6.1 is the only new dependency.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Smallest option that meets the operator decisions: in-process timer plus one small file, a maintained SMTP library instead of owning TLS and auth, the secret in the central user folder outside every repo, write-only in the API.
+- **Consequences:** FR-01.77 minted. At-most-once on a crash between claim and SMTP answer (mail stays in the Inbox). STARTTLS is required off loopback. New dependency enters the build graph. A damaged ledger fails closed.
+- **Rejected:** Separate OS scheduled job; browser-only notifications; hand-written SMTP client; at-least-once send-then-record (repeats mails after a crash); plain SMTP override.
+- **Details:** [iterate-2026-11-22-w4-mail-timer-reminder-mail.md](../planning/adr/iterate-2026-11-22-w4-mail-timer-reminder-mail.md)
+
+---
+
+### ADR-447: Inbox reminders follow-ups: unreadable badge, exact Triage deep link, no-triage-log is not an error
+- **Date:** 2026-11-23
+- **Section:** Iterate â€” change: reminders follow-ups (badge, deep link, no triage log)
+- **Run-ID:** iterate-2026-11-23-reminders-followups
+- **Context:** The W3 review found three gaps in FR-01.76: an unreadable reminder answer looked like an empty inbox on every page but the Inbox, Open in Triage only opened the general list, and a project without a triage log showed the orange banner for ever.
+- **Decision:** The sidebar badge shows a '!' when part of the answer could not be read; Open in Triage links /triage?project=<id>&item=<id> and useTriageDeepLink opens that entry once; parseDueAnswer maps a triage message ending '(FileNotFoundError)' to no error.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Smallest change that fixes all three: reuse reminderProblems for the badge, a one-shot query-consuming hook for the link, and a narrow end-anchored match so every other exception name stays a real error.
+- **Consequences:** Unreadable answers are visible everywhere. Known limit: no-triage-log keys on the CLI message text, so a wrong triage root or a rare FileNotFoundError mid-read is hidden too and the reminder mail drops its note. Ask the CLI for a structured code later.
+- **Rejected:** A cross-package CLI change now (out of scope, needs a Shipwright release); a persistent ?item= selection (reopens on reload and Back); an aria-label on the badge span (not reliably announced).
+
+---
+
+### ADR-448: Scope the proposal-review window as a four-unit campaign
+- **Date:** 2026-11-23
+- **Section:** Iterate — change: shadow proposals WebUI campaign brief
+- **Run-ID:** iterate-2026-11-23-shadow-proposals-webui-brief
+- **Context:** Leads in shadow mode will write proposals. The daemon header form differs from the one the WebUI parses, and the window has no reject, edit or audit record.
+- **Decision:** Record a four-unit brief: one entry format in both repos, structured entry view, reject with audit record, edit before approving. No black-out and no parking.
+- **Commit:** (assigned post-merge)
+- **Rationale:** What matters is that quoted chat text does not enter the learnings; editing the line in the operator's own words does that without a redaction feature.
+- **Consequences:** Nothing is built yet. The brief fixes the rollout order across repositories and requires a test that no quote reaches the decisions log.
+- **Rejected:** A black-out feature and a parking state: more states and format changes without a case that needs them yet.
+
+---
+
+### ADR-449: decisions-proposed.md accepts the daemon header form
+- **Date:** 2026-11-23
+- **Section:** Iterate - change: accept both proposal header forms (W1)
+- **Run-ID:** iterate-2026-11-23-w1-entry-format
+- **Context:** The leadwright daemon writes '## Proposed <ts> - <key>' with a decisionKey marker and the lead only in a Lead bullet; the WebUI only read '## [<ts>] <lead>', so no real daemon proposal was listed or countersignable.
+- **Decision:** Parser (server proposed-entry-format.ts + client mirror) accepts both forms; identity stays (timestamp, leadId), lead for daemon form = first Lead bullet after the closing fence; marker travels with its entry; pinned fixture + docs/org-proposed-entry-contract.md.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Operator decision 2026-11-23: WebUI tolerant first, leadwright changes header later; smallest change, no new standing mechanism.
+- **Consequences:** Old entries behave unchanged; countersign moves daemon entries once (marker kept as first log body line). Two parsers (server, client) must stay in step with the pinned sample.
+- **Rejected:** Daemon-only change (leaves existing daemon entries unreadable); shared parser package (rule 7 forbids cross-package imports).
+
+---
+
+### ADR-450: Structured proposal view as a client-only read-only display model
+- **Date:** 2026-11-23
+- **Section:** Iterate — feature: structured proposal view (W2)
+- **Run-ID:** iterate-2026-11-23-w2-entry-view
+- **Context:** The proposed-decisions window showed entries as markdown plus one raw evidence line; operators could not tell quotes from the proposed line or see each quote's source.
+- **Decision:** Derive a read-only display model in the client from the raw entry block and render line, beat, pointer and quotes as plain text; unreadable pointers show as unknown source.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Smallest change meeting the ACs; avoids touching the drift-guarded parser mirror; architecture review (external and internal) approved.
+- **Consequences:** No server or parser change; quote convention is a proposal for leadwright S1-E; W4 must move the line/quote classifier into the mirrored grammar.
+- **Rejected:** Restyling the markdown only (cannot attribute quotes); extending the shared parser on both sides (heavier standing mirror for a display need).
+- **Details:** [iterate-2026-11-23-w2-entry-view-structured-proposal-view.md](../planning/adr/iterate-2026-11-23-w2-entry-view-structured-proposal-view.md)
+
+---
+
+### ADR-451: Reject proposals under the decisions lock, with an audit line
+- **Date:** 2026-11-23
+- **Section:** Iterate - feature: reject a proposed entry with an audit record
+- **Run-ID:** iterate-2026-11-23-w3-reject-audit
+- **Context:** Campaign shadow-proposals-webui W3: a proposal could only be countersigned; nothing recorded who decided, and a rejected key could be proposed again unnoticed.
+- **Decision:** POST /api/org/decisions/reject removes the entry under the FR-04.28 lock and appends one decision_rejected line (author, lead, key, optional reason; no quote) to the lead's audit.jsonl first; countersign appends decision_countersigned. Retries and double clicks record once.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Smallest mechanism: reuses the existing lock, atomic write and audit file; audit-first ordering makes the retry idempotent; cross-action guards stop reject and countersign contradicting each other.
+- **Consequences:** Both kinds show in the audit view; a repeat of a rejected key is badged. Author is the server's OS account; audit.jsonl is lead-writable and not fsynced (accepted, see ADR file).
+- **Rejected:** A WebUI-owned decisions-audit file (second store, dual audit view); client-only hiding (no record); editing the file by hand.
+- **Details:** [iterate-2026-11-23-w3-reject-audit-reject-with-record.md](../planning/adr/iterate-2026-11-23-w3-reject-audit-reject-with-record.md)
+
+---
+
+### ADR-452: Countersign logs only the operator line
+- **Date:** 2026-11-23
+- **Section:** Iterate - feature: edit the proposed line before countersigning
+- **Run-ID:** iterate-2026-11-23-w4-edit-before-approve
+- **Context:** Campaign shadow-proposals-webui W4: countersign moved the whole entry, quotes included, and the operator could not change the wording.
+- **Decision:** Countersign takes an optional line; a fenced entry is logged as its line only (list item, key marker, block fingerprint), edited or not; the server decides edited; the audit gets edit plus a structured evidence pointer.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Reuses the lock, atomic write and audit of W3; one mirrored grammar rule for line vs quote; the fingerprint keeps crash retry safe without storing text.
+- **Consequences:** No quote or original wording reaches the log or audit. A stale-view fingerprint is not built (tracked follow-up); a lead can still pre-plant its own audit line.
+- **Rejected:** Strip quotes after copying (leak window); hand editing outside the lock; trusting a client edited flag.
+- **Details:** [iterate-2026-11-23-w4-edit-before-approve-edit-line.md](../planning/adr/iterate-2026-11-23-w4-edit-before-approve-edit-line.md)
+
+---
+
+### ADR-453: Evidence-line quote grammar
+- **Date:** 2026-11-24
+- **Section:** Iterate — change: read the evidence quote from the Evidence line
+- **Run-ID:** iterate-2026-11-24-evidence-line-quote-grammar
+- **Context:** Leadwright writes the shadow evidence quote on the Evidence bullet as '<pointer> — "<quote>"', not as a '> text — pointer' line in the fence. The webui showed 'unknown source', no quote, did not guard against copying the quote, and wrote null evidence to the audit.
+- **Decision:** Mirrored grammar gets parseEvidence (greedy match, known short pointer required, otherwise unchanged). The view shows the quote first as plain text; proposalFacts folds it into the copy-guard needles; the audit keeps only the structured pointer. The leadwright renderEntry sample is pinned with a sha256 in the contract doc.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Smallest change that matches the producer: one pure function in the mirrored grammar, reused by the view and the server guard; no new write surface.
+- **Consequences:** A quote of 20+ folded characters now blocks an unedited copy (400 line_contains_quote). Producer shapes other than the short pointer with ASCII spaces and a closed quote stay unknown source (documented). The 24-200 length rule is the producer's; the webui does not enforce it.
+- **Rejected:** Adopting the '> text — pointer' fence form for the Evidence line (not what the producer writes); enforcing the 24-200 length in the webui (producer rule, no consumer benefit).
+
+---
+
+### ADR-454: Org proposal decisions: guard, own audit record, stale-entry digest, text rules
+- **Date:** 2026-11-24
+- **Section:** Iterate - change: org proposals hardening
+- **Run-ID:** iterate-2026-11-24-org-proposals-hardening
+- **Context:** Lead-written proposals are decided in the WebUI; a cross-site POST, a forged lead audit line, a rewrite between view and click, and invisible text could all subvert a decision.
+- **Decision:** Guard org writes (JSON only, no cross-site); 409 audit_unwritable; write the operator's OWN audit record; client block digest checked under the lock (409 entry_changed); stricter text rules (U+2800, private use, Zs, VS16 kept); skipped-entry status line.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Smallest changes that close each gap; the digest needs parity not secrecy, so a 35-line sync SHA-256 replaces crypto.subtle (absent on http).
+- **Consequences:** Residual limits: a same-user lead can pre-plant an identical own record; an audit_pending entry stays listed until the file is fixed; Sec-Fetch-Site is absent on plain-http LAN (415 + CORS carry it).
+- **Rejected:** Sending the whole block; server skipped-count endpoint; ignoring a lead reject line in countersign; HMAC provenance for own records.
+
+---
+
+### ADR-455: Close the limits left by org-proposals-hardening
+- **Date:** 2026-11-24
+- **Section:** Iterate — change: close the tracked limits of the org proposal decisions
+- **Run-ID:** iterate-2026-11-24-org-proposals-limits-closeout
+- **Context:** PR 629 left seven tracked limits: look-alike letters in the quote guard, a silent row swap after a refetch, a second reject record on a retry with another reason, reject on an audit_pending entry saying already countersigned, no way out of a duplicate identity after a rewrite, and two environmental limits.
+- **Decision:** Bounded Cyrillic/Greek confusables map in the comparison fold only (mirrored). Window rows keyed by (timestamp, lead, ordinal) with digest-bound statuses, a changed marker and an acknowledgement before any decision. Reject reuses this webui's own record under another reason, answers 409 countersign_audit_pending, and removes a rewritten entry whose older version is logged (fingerprint required, supersededAdr marker, shared residueKind).
+- **Commit:** (assigned post-merge)
+- **Rationale:** Every item is closed with the existing lock, digest check and audit record; nothing is removed unchecked, and the server entry_changed check stays the backstop of the client marker.
+- **Consequences:** Item 5 uses the existing reject route (no new destructive route); unfingerprintable or whitespace-rewritten residue needs a manual fix. The map is a bounded list, not UTS 39. Row keys are now ordinal, and rows appearing after open need an acknowledgement. Accepted: same-OS-user pre-planted records, plain-http LAN without Fetch-Metadata, any-reason pre-emption. The round-3 fix was verified by tests, not by a fourth review round.
+- **Rejected:** A new Remove-the-duplicate route (new destructive surface); a full UTS 39 table (large, still incomplete); disabling only the clicked row on refetch (does not stop a swapped row being decided).
+
+---
+
+### ADR-456: Guard e2e specs against touching a real ~/.claude/leads and normalise fixture EOL in tests
+- **Date:** 2026-11-24
+- **Section:** Iterate - change: test hardening for CRLF fixtures and leads e2e guard
+- **Run-ID:** iterate-2026-11-24-test-hardening-crlf-leads-guard
+- **Context:** 5 W1 server tests failed on Windows autocrlf checkouts (CRLF fixtures), and 15 Org/Lead Playwright specs seeded and deleted ~/.claude/leads with no check that HOME is isolated.
+- **Decision:** Tests LF-normalise fixture reads (no .gitattributes change). One helper e2e/helpers/leads-home-guard.ts (guardedLeadsRoot, removeLeadsPath) requires SHIPWRIGHT_E2E_ISOLATED=1 and a HOME strictly under a non-root temp dir; all specs use it; a vitest source-scan ratchet fails on bare rm of a leads path.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Guard writes as well as deletes (code review high): root is taken at spec load. Doubts answered: tmpdir root and missing marker now refuse; realpath errors propagate; scan covers mjs/js, aliases, shell rm. Rebutted: corpus replace is a harmless no-op kept per brief; guard not merged with temp-dir.ts (stricter strict-child semantics).
+- **Consequences:** Running a leads spec outside isolated-stack now throws at module load. SHIPWRIGHT_LEADS_ROOT overrides must point inside the isolated HOME. The ratchet is lexical (wrapper parameters are not traced); the runtime guard is the real protection.
+- **Rejected:** A .gitattributes eol=lf rule for the fixtures: sensitive path that blocks the PR Review gate.
+
+---
+
+### ADR-457: Resolve the operator's own words as evidence on the server, fail closed
+- **Date:** 2026-11-28
+- **Section:** Iterate — feature: decision-record evidence and learning labels
+- **Run-ID:** iterate-2026-11-28-decision-record-evidence
+- **Context:** Leadwright #153 lets a lead cite the operator's reject reason (rejected:<time>/<lead>) or countersign note (decision:ADR-<n>) when proposing a learning; the proposals window showed both as an unknown source, and the learning label sat unexplained in the line.
+- **Decision:** A read-only POST /api/org/decisions/record-evidence ports leadwright's positional reader, reads the two fixed record files through one no-follow handle and returns the operator's words only when the quote is confirmed; the window shows them or a fail-closed notice. The learning label is read client-side with a port of parseLearningLabel, also live while editing.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Both records are written by this app, so confirming the citation is possible and is what lets the operator see what a learning rests on; words only on confirmed keeps the read no wider than the citation.
+- **Consequences:** A second copy of leadwright's record reader lives here, held in step by ported leadwright test cases and a countersigned decision_log.md fixture written by the real writer and hash-pinned for leadwright. The audit gains two evidence forms; the copy guard is unchanged.
+- **Rejected:** Client-side resolution with decisions-rejected.md added to the org file allowlist (the allowlist is shared with the generic PUT and would expose the whole file); showing the pointer and lead quote unchecked (cannot show the operator's words).
+
+---
+
+### ADR-458: Rejected lead decisions go to an org-wide decisions-rejected.md; countersign takes a note
+- **Date:** 2026-11-28
+- **Section:** Iterate - feature: keep a rejected lead decision and its reason
+- **Run-ID:** iterate-2026-11-28-decision-reject-reason
+- **Context:** A rejected proposal was removed from decisions-proposed.md and only an audit line stayed, without the text; leads could propose the same thing again and never learned why it was refused. Leadwright reads the result, so the grammar is a cross-repo contract.
+- **Decision:** Reject takes an optional one-line reason (600 chars, same quote guard as an edited line) and, under the decisions-proposed.md lock, writes the audit line with data.reason, then appends a block (heading, key marker, line, Rejected time, optional Reason) to <leadsRoot>/decisions-rejected.md atomically, deduped by identity, then removes the entry. Countersign takes an optional note logged as a - Note: item.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Write order audit, block, removal keeps the text recoverable at every crash point; identity dedupe makes retries idempotent; one shared file is what the contract asked for and what leadwright reads.
+- **Consequences:** Leads can read every new rejection and its reason. Rejections before this change have no block. The file grows without bound; the reader trims. A fingerprint-less logged line block now always fails closed on residue. Grammar in docs/org-proposed-entry-contract.md, sample in server/src/external/org/__tests__/fixtures/decisions-rejected-sample.md.
+- **Rejected:** A per-lead rejected file (leadwright wants one org-wide list); reading the reason back from the lead-writable audit file into the shared file (lead could plant operator words); copying fenced quotes or unfenced quote lines (every lead reads the file).
+- **Details:** [2026-11-28-decision-reject-reason.md](../planning/iterate/2026-11-28-decision-reject-reason.md)
+
+---
+
+### ADR-459: File-line and journal-event evidence pointers
+- **Date:** 2026-11-28
+- **Section:** Iterate — change: read the file-line and journal-event evidence pointers
+- **Run-ID:** iterate-2026-11-28-evidence-file-event-pointers
+- **Context:** Leadwright #149 lets a shadow lead cite a project file line (file:<project>/<path>#L<n>) or a journal event (event:<id>), percent-encoded. The webui read only the session pointer, so these showed as unknown source, their quote was dropped and the copy guard did not take it.
+- **Decision:** A new mirrored module (proposed-evidence-pointer.ts / orgProposedEvidencePointer.ts) parses both forms exactly by the producer grammar, stricter for display. parseEvidence licenses quotes for all known kinds; the guard takes any Evidence-line quote; fence-quote file/event suffixes stay unknown. Audit: {form:file,project,path[],line} / {form:event,id}.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Mirror the producer's grammar exactly, refuse only what cannot be shown safely, never let display strictness weaken the copy guard, and keep the audit backward compatible by discriminating only the new forms.
+- **Consequences:** The window shows project · path · line N or event <id> as plain text with the quote first. An unedited copy of such a quote is refused 400. The session audit shape is unchanged. Pre-#149 free text in a pointer shape reads as a citation (documented residual).
+- **Rejected:** Renaming the session kind to 'session' (churn); one joined pointer string in the audit (ambiguous); canonical-uppercase-only reading (the producer accepts lowercase); reading file/event on fence quotes (unchecked text would look like a checked citation).
+
+---
+
+### ADR-460: Move the backend to @hono/node-server 2.x
+- **Date:** 2026-11-28
+- **Section:** Iterate — change: Hono security bump
+- **Run-ID:** iterate-2026-11-28-hono-cve-bump
+- **Context:** Trivy reported five hono advisories (fixed in 4.13.16) and two @hono/node-server advisories against server/ and bootstrapper/; one of them (CVE-2026-118663) is fixed only in node-server 2.1.3, and @hono/node-ws 1.3.1 accepted only node-server 1.x.
+- **Decision:** Bump hono to ^4.13.23, @hono/node-server to ^2.1.11 and @hono/node-ws to ^1.3.2 (the first adapter that accepts 2.x) in both workspaces and guard the floors on declared ranges and resolved lockfile copies. Retiring ar-2026-07-28-hono-node-server-serve-static-windows is left to a maintainer: the PR-review gate requires sign-off on that policy edit.
+- **Commit:** (assigned post-merge)
+- **Rationale:** node-server 2.x keeps the public API, its re-review trigger had fired, and staying on 1.19.18 would leave CVE-2026-118663 open and the acceptance in place.
+- **Consequences:** A raw backslash in a request path is answered 400 and serveStatic no longer serves a path that still holds a percent sign after decoding; consumers of the published package pull node-server 2.x. The serve-static acceptance now suppresses an advisory the installed version is past (its no-1.x-backport claim was also out of date: GHSA-frvp is patched in 1.19.15).
+- **Rejected:** node-server 1.19.18 without the node-ws bump (fixes one of two node-server advisories); recording the remaining alerts as accepted risks (fixable advisories).
+
+---
+
+### ADR-461: One purple assistant pill per board card
+- **Date:** 2026-11-29
+- **Section:** Iterate — feature: board card shows whose session (purple assistant pill)
+- **Run-ID:** iterate-2026-11-29-1-board-whose-session
+- **Context:** AS-3 (campaign assistant-sessions unit 1): a board card showed a nameless bot glyph for lead-created tasks and a separate grey claim chip with a raw id, so the operator could not see which assistant a card belongs to.
+- **Decision:** TaskCard shows one purple pill (shared AssistantPill, light and dark tone on new --assistant tokens, AA-checked) naming the owner: claim holder, else the lead: origin tag, resolved to the org-chart name via the cached useOrgChart query. It replaces LeadOriginGlyph and ClaimChip and keeps the claim's since-when.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Unit AC1 and brief section 0 require the purple pill; the board frame drew the chip grey, so purple was recorded as a design decision. Claim holder wins because it runs the session; the creator stays in the accessible name. External plan review led to dropping leadHandoff as a source; architecture review approved option A.
+- **Consequences:** Read-only, no new field or route. Later units reuse AssistantPill tone=dark in the Inbox. An operator-created task an assistant claimed loses its pill after release (leadHandoff has no producer). The pill needs the org-chart projection to keep leads[id].name through WU B1.
+- **Rejected:** Recolour glyph and claim chip separately (two chips disagree); creator before claim holder; leadHandoff.leadId as a third source (no producer, undefined lifecycle); showing the assistant only on the task detail page.
+
+---
+
+### ADR-462: Verify the assistant-session launch assumptions by live runs before building
+- **Date:** 2026-11-29
+- **Section:** Iterate — change: assistant-sessions spike (server PTY, menu keys, guard, env, CLI cold start)
+- **Run-ID:** iterate-2026-11-29-s-spike-server-pty
+- **Context:** Brief section 8 of campaign assistant-sessions named six unverified assumptions about the Claude Code CLI, the embedded terminal and the Leadwright CLI on Windows that LW 4C, WU 4A1, 4A2, 11 and LW 12 build on.
+- **Decision:** Run each question live once, keep unwired probe scripts under scripts/spike-*, and record verdicts, commands, raw excerpts and a per-unit plan-change table in spike-findings.md. No production code changes.
+- **Commit:** (assigned post-merge)
+- **Rationale:** Each surprise would otherwise land in a unit that consumes a launch contract it cannot change; one live run per question is cheaper than a rework.
+- **Consequences:** dontAsk refuses AskUserQuestion, Write and Edit; a console-less server opens a cmd window per Leadwright CLI call; settings.local disableAllHooks switches the guard off; MCP connectors bypass --tools. Plan changes go to LW 4C, LW 8, LW 12, WU 4A1, 4A2, 11 and B2.
+- **Rejected:** Building on the brief's assumptions and fixing surprises per unit; running the full WebUI server from the worktree, which starts watchers over the operator's state.
+- **Details:** [iterate-2026-11-29-s-spike-server-pty.md](../planning/adr/iterate-2026-11-29-s-spike-server-pty.md)
