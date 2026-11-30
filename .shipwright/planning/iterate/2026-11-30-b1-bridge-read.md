@@ -137,7 +137,22 @@ both changed criteria listed as "assignments made without you").
 
 ## Confidence Calibration
 
-(filled at Step 3.8)
+Boundary: Leadwright's state writer (tmp + rename) -> `leadwright.json` ->
+`readLeadwrightState` -> `toOrgChartView` -> client mirror. Probes ran a real
+producer (tmp + rename into a temp `leadsRoot`) and the real reader, outside vitest.
+
+| Probe | Result |
+|---|---|
+| 1. Round trip (2 assistants), CRLF, non-ASCII + emoji name, empty, whitespace-only, schemaVersion 2, no `assistants`, unknown top-level + `runtime`, archived parent, reserved id `you`, truncated JSON with body text, missing file | **finding:** a UTF-8 BOM read as `invalid` ("not JSON"). Fixed: the reader strips a leading BOM; unit test added (BOM + CRLF). Everything else as designed (truncated JSON reports only the position). |
+| 2. Probe 1 re-run after the fix | no finding (BOM reads ok) |
+| 3. Cache under 200 rapid same-size tmp+rename replacements; invalid replaced by valid at the same size | no finding (0 stale reads; the failure is not sticky) |
+
+Asymptote reached: two consecutive no-finding probes after the last fix.
+
+Not probed (accepted): a FIFO or device at the path on POSIX (Windows host; the open
+uses `O_NONBLOCK` and `fstat` refuses non-regular files, unit-tested via the
+`isFile` branch); a symlink on POSIX with real `O_NOFOLLOW` (unit-tested through the
+ELOOP path; creating symlinks needs elevation on this host).
 
 ## Verification (medium+)
 

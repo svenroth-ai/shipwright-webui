@@ -57,6 +57,20 @@ describe("readLeadwrightState — presence and success", () => {
     });
     expect(readLeadwrightState(leadsRoot).ok).toBe(true);
   });
+
+  it("a UTF-8 BOM (a file hand-saved on Windows) and CRLF line endings still read", () => {
+    const doc = JSON.stringify({ schemaVersion: 1, assistants: { planner: makeAssistant("planner") } }, null, 2);
+    writeFileSync(path.join(leadsRoot, "leadwright.json"), "﻿" + doc.replace(/\n/g, "\r\n"), "utf8");
+    const result = readLeadwrightState(leadsRoot);
+    expect(result.ok && Object.keys(result.state.assistants ?? {})).toEqual(["planner"]);
+  });
+
+  it("a JSON parse failure names only the position, never file content", () => {
+    writeFileSync(path.join(leadsRoot, "leadwright.json"), '{"schemaVersion":1,"assistants":{"secret-body-text', "utf8");
+    const result = readLeadwrightState(leadsRoot);
+    expect(result).toMatchObject({ ok: false, reason: "invalid" });
+    expect(JSON.stringify(result)).not.toContain("secret-body-text");
+  });
 });
 
 describe("readLeadwrightState — mtime cache", () => {

@@ -221,7 +221,9 @@ export function readLeadwrightState(leadsRoot: string, deps: LeadwrightStateRead
     if (st.size === 0) {
       result = { ok: false, reason: "empty" };
     } else {
-      const raw = readFileSync(fd, "utf8");
+      // A hand-saved file from a Windows editor can carry a UTF-8 BOM, which
+      // JSON.parse rejects; it is not content (confidence probe).
+      const raw = readFileSync(fd, "utf8").replace(/^﻿/, "");
       let parsed: unknown;
       try {
         parsed = (deps.parse ?? JSON.parse)(raw);
