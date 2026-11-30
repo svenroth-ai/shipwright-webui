@@ -25,7 +25,10 @@
  *     existing absolute directory and title/description from a quote-free set.
  *   Boundary: loopback + the per-run token on every route, the /ws upgrade included.
  *   GET  /spike/screen/:taskId          rendered screen text
- *   POST /spike/write   {taskId, key} | {taskId, text}   a named key (KEYS below), a digit, or printable text (text only while claude runs)
+ *   POST /spike/write   {taskId, key} | {taskId, text}   a named key (KEYS below), a digit, or printable text;
+ *     every input only while claude.exe runs in that task's PTY tree. This narrows THIS route only:
+ *     the token-guarded /ws upgrade still carries raw data frames straight to the PTY, as in the
+ *     product, so a token holder can reach the shell. The boundary is loopback + token, nothing else.
  *   GET  /spike/procs                    claude.exe processes (pid, ppid, command line)
  *   POST /spike/kill    {taskId}
  *   POST /spike/shutdown
@@ -62,8 +65,9 @@ async function main(): Promise<void> {
     console.error("refusing to start: set WEBUI_SPIKE_LIVE=1 to run the live spike probe server");
     process.exit(2);
   }
-  // Every /spike/* call must carry this per-run token in a custom header: a
-  // custom header forces a CORS preflight, so a web page cannot drive the PTY.
+  // Every route (every /spike/* call and the /ws upgrade) must carry this per-run
+  // token in a custom header: a custom header forces a CORS preflight, so a web
+  // page cannot drive the PTY.
   const spikeToken = randomUUID();
   const port = Number(process.argv[2] ?? 3971);
   // Raw PTY logs hold real session output: keep them out of the repo by default.
