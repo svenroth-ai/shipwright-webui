@@ -79,9 +79,12 @@ hand: it is a false positive. The rule matches any `$X.spawn(..., {shell: $Y})`;
 Node's `child_process` `shell: true` option. The value comes from the probe's fixed `SHELLS` allowlist and
 `PtyManager.spawn` re-checks it against the ADR-067 basename allowlist and throws otherwise; no caller text reaches
 a shell parser through this call. The probe is unwired (no import, no npm script, no CI job) and loopback plus
-per-run token only. Resolution: the same inline `nosemgrep` with a rationale comment that
-`server/src/terminal/routes.ts` already carries for the production call of the same API. An inline suppression
-needs no accepted-risk register entry (`scripts/ci/accepted_risk_scan.py`, module docstring).
+per-run token only. Resolution: the alert is dismissed in GitHub code scanning as `false positive` with this
+reasoning, and the review thread is answered and resolved, the same way earlier `PtyManager.spawn` alerts were
+handled (alerts 352-354, 175-177). An inline `nosemgrep` was tried and rejected: inline suppressions are pinned in
+`scripts/ci/tests/test_semgrep_inline_suppressions.py` (two required checks fail on an unpinned one), and widening
+that pinned set for an unwired probe is a CI-policy change this spike should not carry. Operator-authorized
+2026-11-30 after the check above.
 
 ## Internal cascade (opus)
 Spec review: reject then pass after four fixes (claim-executor follow-up mapped, third spawn site, 6a verdict, 6b to

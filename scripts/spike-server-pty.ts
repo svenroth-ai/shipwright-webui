@@ -204,11 +204,6 @@ async function main(): Promise<void> {
       },
     });
     spawningTaskId = taskId;
-    // ptyManager.spawn() is the in-house pty API; `shell` is a whitelisted shell
-    // binary NAME (SHELLS above, re-checked by PtyManager's ADR-067 basename
-    // allowlist), NOT child_process({shell:true}). Semgrep false positive, same
-    // suppression as server/src/terminal/routes.ts.
-    // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
     const meta = ptyManager.spawn(taskId, { cwd, shell, env });
     spawningTaskId = "";
     watchScreen(taskId);
