@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-11-30
+
+### Changed
+
+- A Command Center without the Shipwright plugins no longer shows a red 'Reminders are unavailable' banner or a '!' on the Inbox: reminders are simply off, '+ New reminder' is disabled with the reason, and Settings says quietly how to install them.
+- A real reminder failure is now one short red line; the affected projects and the tool's own message sit behind a Details toggle.
+
+### Fixed
+
+- A task created through the API without a working folder now runs in its project's folder instead of the Command Center's own server folder; with no project folder to use, the request is refused with a clear error (cwd_required) instead of creating a task in the wrong place.
+
 ## [0.35.0] - 2026-11-30
 
 ### Added

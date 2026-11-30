@@ -470,3 +470,5 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_decision_log_index.py 
 - [ADR-460 — Move the backend to @hono/node-server 2.x](decision_log.md#adr-460-move-the-backend-to-hononode-server-2x)
 - [ADR-461 — One purple assistant pill per board card](decision_log.md#adr-461-one-purple-assistant-pill-per-board-card)
 - [ADR-462 — Verify the assistant-session launch assumptions by live runs before building](decision_log.md#adr-462-verify-the-assistant-session-launch-assumptions-by-live-runs-before-building)
+- [ADR-463 — A missing reminder tool is a quiet setup state, not a fault](decision_log.md#adr-463-a-missing-reminder-tool-is-a-quiet-setup-state-not-a-fault)
+- [ADR-464 — Task create resolves a missing cwd from the project, never from the server's own directory](decision_log.md#adr-464-task-create-resolves-a-missing-cwd-from-the-project-never-from-the-servers-own-directory)
