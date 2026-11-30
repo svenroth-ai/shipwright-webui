@@ -8,11 +8,13 @@
  * The scan is over CODE, not prose: comments are stripped before matching,
  * because headers legitimately explain what the file used to read.
  *
- * Known gap, recorded in the iterate spec: the legacy lead-setup wizard
- * (verdict + commit) still reads and writes both files. WU B2 freezes that
- * path and WU 14C replaces it with a Leadwright CLI call, so its four modules
- * are allowlisted here BY NAME — a fifth module naming either file, or a new
- * importer of the two legacy readers, fails this test.
+ * The legacy lead-setup wizard's verdict and commit routes read the existing
+ * assistants from leadwright.json too. Only its WRITE path is left: WU B2
+ * freezes it and WU 14C replaces it with a Leadwright CLI call. That one
+ * module, `commit-writes.ts`, is the only file allowed to name either legacy
+ * file, and it reads them only inside its own read-modify-write lock. Any
+ * other production module naming either file, the chart-path setting, or a
+ * legacy reader module fails this test.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
@@ -21,21 +23,8 @@ import { describe, expect, it } from "vitest";
 
 const SERVER_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
-/** The legacy wizard write path (frozen by WU B2, replaced by WU 14C). */
-const LEGACY_WIZARD_MODULES = [
-  "external/org/commit-writes.ts",
-  "external/org/commit.ts",
-  "external/org/daemon-config-read.ts",
-  "external/org/org-chart-full-read.ts",
-];
-
-/** Who may import the two legacy readers: the wizard's verdict/commit path. */
-const LEGACY_READER_IMPORTERS = [
-  "external/org/commit.ts",
-  "external/org/routes.ts",
-  "external/org/verdict.ts",
-  "routes/org-lead-setup-wizard.ts",
-];
+/** The legacy wizard WRITE path (frozen by WU B2, replaced by WU 14C). */
+const LEGACY_WRITE_MODULES = ["external/org/commit-writes.ts"];
 
 function isTestFile(rel: string): boolean {
   return (
@@ -75,7 +64,8 @@ function stripComments(source: string): string {
 }
 
 const LEGACY_FILE_RE = /\b(org-chart|daemon-config)\.json\b/;
-const LEGACY_READER_IMPORT_RE = /from\s+["'][^"']*\/(org-chart-full-read|daemon-config-read)\.js["']/;
+const LEGACY_READER_IMPORT_RE =
+  /from\s+["'][^"']*\/(org-chart-full-read|daemon-config-read|existing-charters-read)\.js["']/;
 
 describe("WU B1 — no per-assistant reads of org-chart.json / daemon-config.json", () => {
   const sources = productionSources();
@@ -87,34 +77,30 @@ describe("WU B1 — no per-assistant reads of org-chart.json / daemon-config.jso
   });
 
   // @covers FR-01.71
-  it("only the legacy wizard modules name either file in code", () => {
+  it("only the legacy wizard WRITE module names either file in code", () => {
     const offenders = sources.filter((rel) =>
       LEGACY_FILE_RE.test(stripComments(readFileSync(path.join(SERVER_SRC, rel), "utf8"))),
     );
-    expect(offenders).toEqual(LEGACY_WIZARD_MODULES);
+    expect(offenders).toEqual(LEGACY_WRITE_MODULES);
   });
 
   // @covers FR-01.71
-  it("only the wizard's preflight/commit path names the legacy chart-path setting", () => {
+  it("no production module names the legacy chart-path setting", () => {
     // The scan is lexical: besides the literal filenames it also catches the
     // daemon-config key that carries the chart's path, so a filename built
     // from that setting cannot slip past it.
     const users = sources.filter((rel) =>
       /\borgChartPath\b/.test(stripComments(readFileSync(path.join(SERVER_SRC, rel), "utf8"))),
     );
-    expect(users).toEqual([
-      "external/org/daemon-config-read.ts",
-      "external/org/leadwright-proposal-merge.ts",
-      "types/leadwright-preflight.ts",
-    ]);
+    expect(users).toEqual([]);
   });
 
   // @covers FR-01.71
-  it("only the wizard's verdict/commit path imports the two legacy readers", () => {
+  it("no production module imports a legacy reader module", () => {
     const importers = sources.filter((rel) =>
       LEGACY_READER_IMPORT_RE.test(readFileSync(path.join(SERVER_SRC, rel), "utf8")),
     );
-    expect(importers).toEqual(LEGACY_READER_IMPORTERS);
+    expect(importers).toEqual([]);
   });
 
   // @covers FR-01.71

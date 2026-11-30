@@ -47,7 +47,6 @@ import { registerCountersignRoute } from "./countersign.js";
 import { registerLastRunRoute } from "./last-run.js";
 import { registerBeatRegisterHealthRoute } from "./beat-register-health.js";
 import { registerBeatRegisterReleaseRoute } from "./beat-register-release.js";
-import { registerDaemonConfigReadRoute } from "./daemon-config-read.js";
 import { registerVerdictRoute } from "./verdict.js";
 import { registerCommitRoute } from "./commit.js";
 import { registerDomainsRoute, type TaskDomainLookup } from "./domains.js";
@@ -68,8 +67,8 @@ export interface OrgRouterDeps {
    *  leadwright, for the verdict/commit routes' `check-setup.ts` subprocess.
    *  Unset ⇒ those two routes fail closed with 503 leadwright_not_configured. */
   leadwrightCheckoutRoot: string | undefined;
-  /** The value written into a freshly-templated daemon-config.json's
-   *  `webuiBaseUrl` field when no daemon-config.json exists yet. */
+  /** This server's own base URL, sent as the pre-flight proposal's
+   *  `daemonConfig.webuiBaseUrl` by the verdict/commit routes. */
   webuiBaseUrl: string;
   /** GET /api/external/org/domains task-store aggregation. */
   store?: TaskDomainLookup;
@@ -118,11 +117,6 @@ export function createOrgRouter(deps: OrgRouterDeps): Hono {
   registerLastRunRoute(app, { leadsRoot: deps.leadsRoot, lstatSync: deps.lstatSync });
   registerBeatRegisterHealthRoute(app, { leadsRoot: deps.leadsRoot, lstatSync: deps.lstatSync });
   registerBeatRegisterReleaseRoute(app, { leadsRoot: deps.leadsRoot, lstatSync: deps.lstatSync });
-  registerDaemonConfigReadRoute(app, {
-    leadsRoot: deps.leadsRoot,
-    webuiBaseUrl: deps.webuiBaseUrl,
-    lstatSync: deps.lstatSync,
-  });
   registerVerdictRoute(app, {
     leadsRoot: deps.leadsRoot,
     leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot,

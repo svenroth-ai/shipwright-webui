@@ -21,6 +21,7 @@ describe("commitCore — org-chart.json lock error mapping", () => {
   // across the whole charter+daemon-config+org-chart write sequence, so the
   // org-chart.json lock acquisition must SUCCEED (with a fake ctx) before
   // the inner daemon-config.json write can even be attempted.
+  // @covers FR-01.71
   it("409s daemon_config_locked on ELOCKED from the daemon-config.json write, without touching org-chart.json", async () => {
     const withOrgFileLockFn = vi.fn(async (target: string, _opts: unknown, fn: (ctx: unknown) => unknown) => {
       if (target.includes("daemon-config.json")) {
@@ -31,10 +32,6 @@ describe("commitCore — org-chart.json lock error mapping", () => {
       return fn({ read: () => JSON.stringify(EMPTY_ORG_CHART), write: () => {} });
     });
     const deps = baseDeps({
-      daemonConfigReadFn: () => ({
-        status: 200 as const,
-        body: { found: true as const, config: { orgChartPath: "/leads/org-chart.json", webuiBaseUrl: "http://localhost:5173" } },
-      }),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       withOrgFileLockFn: withOrgFileLockFn as any,
     });
@@ -42,6 +39,7 @@ describe("commitCore — org-chart.json lock error mapping", () => {
     expect(result).toEqual({ status: 409, body: { error: "daemon_config_locked" } });
   });
 
+  // @covers FR-01.71
   it("409s org_chart_locked on ELOCKED from acquiring the org-chart.json lock, before any write is attempted", async () => {
     const withOrgFileLockFn = vi.fn(() => {
       const err = new Error("lock exhausted") as NodeJS.ErrnoException;
@@ -49,10 +47,6 @@ describe("commitCore — org-chart.json lock error mapping", () => {
       throw err;
     });
     const deps = baseDeps({
-      daemonConfigReadFn: () => ({
-        status: 200 as const,
-        body: { found: true as const, config: { orgChartPath: "/leads/org-chart.json", webuiBaseUrl: "http://localhost:5173" } },
-      }),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       withOrgFileLockFn: withOrgFileLockFn as any,
     });
@@ -61,12 +55,9 @@ describe("commitCore — org-chart.json lock error mapping", () => {
     expect(deps.writeCharterFn).not.toHaveBeenCalled();
   });
 
+  // @covers FR-01.71
   it("403s symlink_forbidden when acquiring the org-chart.json lock hits a symlinked target", async () => {
     const deps = baseDeps({
-      daemonConfigReadFn: () => ({
-        status: 200 as const,
-        body: { found: true as const, config: { orgChartPath: "/leads/org-chart.json", webuiBaseUrl: "http://localhost:5173" } },
-      }),
       withOrgFileLockFn: vi.fn(() => {
         throw new OrgFileSymlinkEscapeError("/leads/org-chart.json");
       }),
@@ -75,6 +66,7 @@ describe("commitCore — org-chart.json lock error mapping", () => {
     expect(result).toEqual({ status: 403, body: { error: "symlink_forbidden", detail: "/leads/org-chart.json" } });
   });
 
+  // @covers FR-01.71
   it("403s symlink_forbidden when the charter.md write itself hits a symlinked target, inside the org-chart.json lock", async () => {
     const withOrgFileLockFn = vi.fn(async (_target: string, _opts: unknown, fn: (ctx: unknown) => unknown) =>
       fn({ read: () => JSON.stringify(EMPTY_ORG_CHART), write: () => {} }),

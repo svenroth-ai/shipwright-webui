@@ -2,16 +2,37 @@
  * commit.test-fixtures.ts — shared request/deps builders for commit.ts's
  * test suite, split across commit.test.ts (validation/digest/write-order)
  * and commit-lock.test.ts (lock/symlink error mapping) so neither file
- * ratchets past the bloat ceiling.
+ * ratchets past the bloat ceiling. Also used by verdict.test.ts.
  */
 import { vi } from "vitest";
 
 import type { CommitCoreDeps } from "./commit.js";
 import type { CommitRequestBody } from "./commit-validate.js";
 import { computeProposalDigest } from "./leadwright-proposal-merge.js";
+import type { LeadwrightState } from "../../core/leadwright-state-reader.js";
 import type { PreflightLead, PreflightOrgChart } from "../../types/leadwright-preflight.js";
 
+/** The legacy roster commit-writes.ts writes into (write path only). */
 export const EMPTY_ORG_CHART: PreflightOrgChart = { version: 2, po: "sven", leads: {} };
+
+/** The leadwright.json document the existing assistants are read from. */
+export const STATE: LeadwrightState = {
+  schemaVersion: 1,
+  assistants: {
+    writer: {
+      rev: 1,
+      name: "Writer",
+      skill: "write",
+      reports_to: null,
+      wake: { schedule: "0 9 * * *" },
+      output: { name: "draft" },
+      status: "active",
+      learnings_path: "writer/learnings.md",
+      max_concurrent_tasks: 1,
+      model: "balanced",
+    },
+  },
+};
 
 export const VALID_LEAD = {
   name: "New Lead",
@@ -33,13 +54,15 @@ export const VALID_LEAD = {
 
 export const ADDITIONS = { path: "/abs/p1", actionId: "/x", pluginDirs: ["/abs/plugins"] };
 
-export function correctDigest(): string {
-  const merged: PreflightOrgChart = { ...EMPTY_ORG_CHART, leads: { "new-lead": VALID_LEAD } };
+/** The digest of the proposal spelled out field by field (never via
+ *  mergeLeadProposal), so a change to the proposal's shape fails here. */
+export function correctDigest(leadsRoot = "/leads"): string {
   return computeProposalDigest({
-    orgChart: merged,
+    assistants: STATE,
+    orgChart: { version: 2, po: "you", leads: { "new-lead": VALID_LEAD } },
     charters: [{ leadId: "new-lead", content: "# New Lead" }],
     daemonConfig: {
-      orgChartPath: "/leads/org-chart.json",
+      leadsRoot,
       webuiBaseUrl: "http://localhost:5173",
       leadProjectRoots: { "new-lead": ADDITIONS.path },
       leadActionIds: { "new-lead": ADDITIONS.actionId },
@@ -64,11 +87,7 @@ export function baseDeps(overrides: Partial<CommitCoreDeps> = {}): CommitCoreDep
     leadsRoot: "/leads",
     leadwrightCheckoutRoot: "/leadwright",
     webuiBaseUrl: "http://localhost:5173",
-    readOrgChartFullFn: vi.fn(() => ({ status: 200 as const, body: EMPTY_ORG_CHART })),
-    daemonConfigReadFn: vi.fn(() => ({
-      status: 200 as const,
-      body: { found: false as const, template: { orgChartPath: "/leads/org-chart.json", webuiBaseUrl: "http://localhost:5173" } },
-    })),
+    readLeadwrightStateFn: vi.fn(() => ({ ok: true as const, state: STATE })),
     writeCharterFn: vi.fn(),
     runLeadwrightPreflightFn: vi.fn(async () => ({ ranOk: true as const, result: { ok: true, findings: [] } })),
     ...overrides,

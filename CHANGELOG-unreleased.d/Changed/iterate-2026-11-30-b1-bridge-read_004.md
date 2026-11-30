@@ -1,0 +1,1 @@
+The new-lead check in the lead setup wizard takes the existing assistants from Leadwright's state file instead of the old org chart, daemon configuration and charters; a change to that file between the check and Finish makes the wizard check again before writing.

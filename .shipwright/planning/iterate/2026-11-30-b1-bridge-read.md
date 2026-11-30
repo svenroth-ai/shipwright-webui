@@ -70,11 +70,13 @@ both changed criteria listed as "assignments made without you").
 
 ## Out of Scope
 
-- Any write to Leadwright files. The legacy lead-setup wizard (verdict + commit)
-  still reads `org-chart.json` / `daemon-config.json` and writes them; WU B2 freezes
-  that path and WU 14C replaces it with a Leadwright CLI call. The AC4 scan (lexical:
-  literal filenames, the `orgChartPath` setting, imports of the two legacy readers)
-  allowlists exactly those modules by name.
+- Any write to Leadwright files. The legacy lead-setup wizard's READS moved to
+  `leadwright.json` in this unit (Stage-1 repair, below); only its WRITE path,
+  `external/org/commit-writes.ts` (charter.md, then `daemon-config.json`, then
+  `org-chart.json`, under one lock), is left. WU B2 freezes that path and WU 14C
+  replaces it with a Leadwright CLI call. The AC4 scan (lexical: literal filenames,
+  the `orgChartPath` setting, imports of the removed legacy reader modules) allows
+  exactly that one module to name either file, and nothing else.
   **User-visible consequence until B2 lands (disclosed):** with Leadwright present the
   New lead link and the wizard are reachable, and a finished wizard writes
   `org-chart.json`, which neither Leadwright nor the Org page reads any more: the new
@@ -208,7 +210,7 @@ ELOOP path; creating symlinks needs elevation on this host).
 |---|---|---|---|---|
 | 1 | glm | high | broken vs absent underspecified | accepted-and-fixed: discriminated reader result, 404 only for a missing file, 403/500/502 otherwise, tests at reader, route and hook level |
 | 2 | openai | high | broken vs absent collapsed | accepted-and-fixed (same as 1) |
-| 3 | openai | high | wizard still on org-chart.json | rejected-with-reason: scoped to B2/14C by the brief; disclosed as a user-visible consequence |
+| 3 | openai | high | wizard still on org-chart.json | partly superseded: the wizard's reads moved to `leadwright.json` in the Stage-1 repair; its writes stay scoped to B2/14C by the brief and are disclosed as a user-visible consequence |
 | 4 | glm | medium | migration file list incomplete | rejected-with-reason: the AC4 scan enumerates every module lexically; remaining mentions are comments |
 | 5 | glm, openai | medium | subset validator vs ajv | rejected-with-reason (see Architecture Review) |
 | 6 | openai | medium | change during read / failed replacement | accepted-and-fixed: fd snapshot, failures cached by key so a failed replacement is never masked by the old valid result (test "a changed file is re-read") |
@@ -262,7 +264,7 @@ schemas and e2e fixtures excluded for size).
 | # | Reviewer | Severity | Finding | Disposition |
 |---|---|---|---|---|
 | 1 | openai | high | vendored state schema not in the diff | rejected-with-reason: excluded from the reviewed diff only; `server/src/vendor/leadwright/leadwright-state.schema.json` is committed and the drift test lists it |
-| 2 | openai | high | wizard keeps legacy reads | rejected-with-reason: scoped to B2/14C by the brief, allowlisted by name, disclosed under Out of Scope |
+| 2 | openai | high | wizard keeps legacy reads | superseded by the Stage-1 repair: the reads moved to `leadwright.json` (the first disposition, "scoped to B2/14C", was wrong: brief line 81 puts the read side in B1) |
 | 3 | openai | medium | only the consumed slice is validated | rejected-with-reason: deliberate (internal architecture + plan review); the rest of the file is not this repo's contract and is never returned to a caller by type |
 | 4 | openai | medium | a FIFO at the path blocks `open()` | accepted-and-fixed: `O_NONBLOCK` on the open, `fstat` still refuses a non-regular file |
 | 5 | glm | medium | lookup collapses reader failures into `leadwright_invalid` | rejected-with-reason: the lookup reasons feed staleness labels only ("state unreadable"); the named reason reaches the operator on the Org page's own error, which uses the full mapping |
@@ -270,3 +272,48 @@ schemas and e2e fixtures excluded for size).
 | 7 | glm | low | cached state is mutable and shared | accepted-and-fixed: the validated state is deep-frozen, with a test |
 | 8 | glm | low | walker recurses into `const`/`enum` data | rejected-with-reason: not so — the walker only descends into schema-map keywords, `oneOf`, `items` and `additionalProperties` |
 | 9 | glm | low | guard dropped `lstatSync` | rejected-with-reason: `requireChartLead` only calls `orgChartCore(deps)`, which goes through the reader's own defaults |
+
+## Stage-1 Repair (3f-bis REJECT on AC4)
+
+The orchestrator's Stage-1 spec review rejected the first head on AC4: the
+verdict and commit routes still built the pre-flight proposal from
+`org-chart.json` (`readOrgChartFull`), `daemon-config.json` and every other
+lead's charter, and the AC4 scan allowlisted those modules instead of failing.
+The scope cut ("wizard reads go to B2/14C") was not operator-approved: brief
+line 81 puts the read side (`commit`, `daemon-config-read`, `org-chart-full-read`,
+`leadwright-proposal-merge`) in B1 and only the writes (`commit-writes.ts`) in
+B2/14C.
+
+What changed:
+
+- `leadwright-proposal-merge.ts` builds the proposal from the
+  `readLeadwrightState` document: `assistants` is the leadwright.json state (the
+  re-vendored pre-flight input reads it from there; omitted, it would read the
+  same file itself). `orgChart` and `charters` carry only the new lead's answers
+  (ignored by the pre-flight since LW 0A2, kept so the digest covers them);
+  `daemonConfig` is the server's own `leadsRoot` + `webuiBaseUrl` plus this
+  lead's additions, with no `orgChartPath`.
+- `verdict.ts` / `commit.ts` read leadwright.json through the one reader and map a
+  failure through `stateFailureResponse` (404 `leadwright_absent`, 502
+  `leadwright_state_invalid`, ...). A change to leadwright.json between preview
+  and commit is a 409 `verdict_stale`.
+- The locked write sequence moved from `commit.ts` into `commit-writes.ts`
+  (`writeLegacyLead`), so the write path is the only module naming either file.
+  The pre-lock collision fast path on `org-chart.json` was a legacy read and is
+  gone; the fresh in-lock check still refuses a differing lead before any write
+  (test kept).
+- Removed: `org-chart-full-read.ts`, `daemon-config-read.ts` (and its
+  `GET /api/external/org/daemon-config` route, which had no client or Leadwright
+  caller) and `existing-charters-read.ts`, with their tests.
+- The AC4 scan allows exactly `commit-writes.ts` to name either file, no module
+  to name `orgChartPath`, and no module to import a legacy reader.
+
+Gaps recorded (the code wins over the brief):
+
+- The pre-flight no longer sees the on-disk `daemon-config.json` (its global keys
+  such as `pluginDirs` or `secretsDir`); it checks the assistants and this
+  lead's additions only. Leadwright's own daemon still validates that file at
+  start.
+- The new lead goes to `org-chart.json`, which Leadwright no longer reads, so the
+  pre-flight cannot judge the new lead itself (unchanged from the first head;
+  disclosed above, fixed by B2/14C).

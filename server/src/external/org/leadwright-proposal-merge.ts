@@ -1,30 +1,29 @@
 /*
- * leadwright-proposal-merge.ts — the ONE place that merges a new lead's
- * answers into the current org-chart/daemon-config state to build the full
- * PreflightStdinInput (iterate-2026-09-07-leadwright-setup-wizard, W14).
+ * leadwright-proposal-merge.ts — the ONE place that builds the full
+ * PreflightStdinInput for a new lead's answers
+ * (iterate-2026-09-07-leadwright-setup-wizard, W14; the reads moved to
+ * leadwright.json in assistant-sessions WU B1).
  *
- * Reused by both the verdict route (preview — read-only) and the commit
- * route (write) so they can never see a different merged proposal for "the
- * same" submission — external-review finding, both legs, round 2: the
- * first draft let the client assemble `daemonConfig` from scratch, which
- * drifts from the real on-disk state (missing other leads' entries,
- * missing `orgChartPath`/`webuiBaseUrl`).
+ * Reused by both the verdict route (preview, read-only) and the commit
+ * route (write) so they can never see a different proposal for "the same"
+ * submission.
+ *
+ * Since LW 0A2 the pre-flight takes the assistants from leadwright.json and
+ * ignores `orgChart` and `charters`. The existing assistants therefore come
+ * from the leadwright.json document the server read (`assistants`, so the
+ * digest changes when that file changes between preview and commit). The
+ * legacy roster, every other lead's charter and the on-disk daemon config
+ * are no longer read for the proposal. `orgChart` and `charters` carry only
+ * the NEW lead's answers: the pre-flight ignores them, but the digest must
+ * still cover them so an edited answer is caught as `verdict_stale`.
  */
 import { createHash } from "node:crypto";
 
-import type {
-  PreflightCharter,
-  PreflightDaemonConfig,
-  PreflightLead,
-  PreflightOrgChart,
-  PreflightStdinInput,
-} from "../../types/leadwright-preflight.js";
+import type { LeadwrightState } from "../../core/leadwright-state-reader.js";
+import type { PreflightCharter, PreflightLead, PreflightStdinInput } from "../../types/leadwright-preflight.js";
+import { ORG_ROOT } from "./assistants-view.js";
 
 export type { PreflightCharter };
-
-export type DaemonConfigReadResult =
-  | { found: true; config: PreflightDaemonConfig }
-  | { found: false; template: { orgChartPath: string; webuiBaseUrl: string } };
 
 export interface DaemonConfigAdditions {
   path: string;
@@ -33,35 +32,15 @@ export interface DaemonConfigAdditions {
 }
 
 export interface MergeLeadProposalInput {
-  orgChart: PreflightOrgChart;
-  daemonConfig: DaemonConfigReadResult;
+  /** The current leadwright.json document (readLeadwrightState). */
+  state: LeadwrightState;
+  leadsRoot: string;
+  webuiBaseUrl: string;
   leadId: string;
   lead: PreflightLead;
   daemonConfigAdditions: DaemonConfigAdditions;
-  /** This lead's charter.md content. Defaults to "" (a valid submission per
-   *  the published contract — an empty charter surfaces as its own finding,
-   *  never a submission error). */
+  /** This lead's charter.md content. Defaults to "". */
   charterContent?: string;
-  /** External-review fix (GLM, medium, round 3): leadwright's
-   *  `runSetupPreflight` validates `charter-bands:<leadId>` for EVERY lead
-   *  in `orgChart.leads`, not just the one being proposed — an entry with
-   *  no matching `charters[]` item fails its own unsatisfied MUSS finding
-   *  ("no charter provided for lead '<leadId>'"), which would make ANY
-   *  submission's overall verdict red the moment a second lead exists.
-   *  There is no "path mode" fallback for the inline stdin contract
-   *  (`daemon/setup-preflight-input-contract.ts`) — every lead's content
-   *  must be submitted explicitly. Callers must read every OTHER lead's
-   *  charter.md from disk and pass it here (see `existing-charters-read.ts`);
-   *  never include the lead being proposed (`leadId`) — its content comes
-   *  from `charterContent` above. */
-  existingCharters?: PreflightCharter[];
-}
-
-export interface MergeLeadProposalResult {
-  proposal: PreflightStdinInput;
-  /** Whether daemon-config.json exists on disk today — the commit route's
-   *  "show a fragment instead of writing" branch keys off this. */
-  daemonConfigFileExists: boolean;
 }
 
 /** Canonical (key-sorted, recursive) JSON stringify — stable regardless of
@@ -82,26 +61,18 @@ export function computeProposalDigest(proposal: PreflightStdinInput): string {
   return createHash("sha256").update(canonicalStringify(proposal)).digest("hex");
 }
 
-export function mergeLeadProposal(input: MergeLeadProposalInput): MergeLeadProposalResult {
-  const { orgChart, daemonConfig, leadId, lead, daemonConfigAdditions, charterContent, existingCharters } = input;
-
-  const mergedLeads: Record<string, PreflightLead> = { ...orgChart.leads, [leadId]: lead };
-  const mergedOrgChart: PreflightOrgChart = { ...orgChart, leads: mergedLeads };
-
-  const baseDaemonConfig: PreflightDaemonConfig =
-    daemonConfig.found ? daemonConfig.config : { orgChartPath: daemonConfig.template.orgChartPath, webuiBaseUrl: daemonConfig.template.webuiBaseUrl };
-
-  const mergedDaemonConfig: PreflightDaemonConfig = {
-    ...baseDaemonConfig,
-    leadProjectRoots: { ...(baseDaemonConfig.leadProjectRoots ?? {}), [leadId]: daemonConfigAdditions.path },
-    leadActionIds: { ...(baseDaemonConfig.leadActionIds ?? {}), [leadId]: daemonConfigAdditions.actionId },
-    leadPluginDirs: { ...(baseDaemonConfig.leadPluginDirs ?? {}), [leadId]: daemonConfigAdditions.pluginDirs },
-  };
-
-  const charters: PreflightCharter[] = [...(existingCharters ?? []), { leadId, content: charterContent ?? "" }];
-
+export function mergeLeadProposal(input: MergeLeadProposalInput): PreflightStdinInput {
+  const { state, leadsRoot, webuiBaseUrl, leadId, lead, daemonConfigAdditions, charterContent } = input;
   return {
-    proposal: { orgChart: mergedOrgChart, charters, daemonConfig: mergedDaemonConfig },
-    daemonConfigFileExists: daemonConfig.found,
+    assistants: state,
+    orgChart: { version: 2, po: ORG_ROOT, leads: { [leadId]: lead } },
+    charters: [{ leadId, content: charterContent ?? "" }],
+    daemonConfig: {
+      leadsRoot,
+      webuiBaseUrl,
+      leadProjectRoots: { [leadId]: daemonConfigAdditions.path },
+      leadActionIds: { [leadId]: daemonConfigAdditions.actionId },
+      leadPluginDirs: { [leadId]: daemonConfigAdditions.pluginDirs },
+    },
   };
 }

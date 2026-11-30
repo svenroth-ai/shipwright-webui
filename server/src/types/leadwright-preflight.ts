@@ -80,8 +80,6 @@ export interface PreflightCharter {
 }
 
 export interface PreflightDaemonConfig {
-  /** A legacy key since LW 0A2 (accepted, reported as a warning finding). */
-  orgChartPath: string;
   leadsRoot?: string;
   sdkSessionsPath?: string;
   webuiBaseUrl: string;
@@ -96,6 +94,9 @@ export interface PreflightDaemonConfig {
 /** The full `--stdin` document — what the verdict/commit transport writes
  *  to the child's stdin, JSON-stringified. */
 export interface PreflightStdinInput {
+  /** The leadwright.json document the existing assistants are read from;
+   *  validated by the pre-flight itself (a bad one is its own finding). */
+  assistants?: unknown;
   /** Ignored by the pre-flight since LW 0A2; still sent by the legacy wizard. */
   orgChart: PreflightOrgChart;
   /** Ignored by the pre-flight since LW 0A2; still sent by the legacy wizard. */

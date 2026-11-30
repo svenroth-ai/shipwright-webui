@@ -5,9 +5,9 @@
     "date": "2026-11-30",
     "unit": {
       "status": "passed",
-      "passed": 10943,
-      "skipped": 16,
-      "total": 10959
+      "passed": 10935,
+      "skipped": 15,
+      "total": 10950
     },
     "integration": {
       "status": "not_run",
@@ -35,9 +35,7 @@
     "smoke": {
       "status": "not_run"
     },
-    "degraded": [
-      "24 unit test(s) unrelated to this change timed out at 5s under full-suite load (git-subprocess and race-harness tests); each passes alone or with --testTimeout=30000"
-    ],
+    "degraded": [],
     "test_completeness": {
       "status": "complete",
       "behaviors": [
@@ -57,9 +55,14 @@
           "evidence": "server/src/types/leadwright-schema-drift.test.ts (checkout run against LW origin/main 1eb60d0; mutated copy fails at /required/1) + content pin test PASSED"
         },
         {
-          "behavior": "No server module reads org-chart.json/daemon-config.json outside the named legacy wizard modules (AC4)",
+          "behavior": "No server module names org-chart.json/daemon-config.json except the legacy write path commit-writes.ts; nothing names orgChartPath or imports a legacy reader (AC4)",
           "disposition": "tested",
           "evidence": "server/src/external/org/__tests__/no-legacy-org-reads.test.ts PASSED"
+        },
+        {
+          "behavior": "The wizard's verdict and commit build the proposal from leadwright.json; a changed file is verdict_stale, a missing one leadwright_absent (AC4)",
+          "disposition": "tested",
+          "evidence": "server/src/external/org/verdict.test.ts + commit.test.ts + leadwright-proposal-merge.test.ts PASSED"
         },
         {
           "behavior": "With leadwright.json absent every Leadwright surface is hidden; /org, /org/new-lead, /org/inventory show only not-set-up (AC5/AC6, FR-01.71.AC02)",
@@ -93,8 +96,8 @@
         }
       ],
       "counts": {
-        "testable": 10,
-        "tested": 10,
+        "testable": 11,
+        "tested": 11,
         "untestable": 0,
         "untested_testable": 0
       },
@@ -109,7 +112,7 @@
       "exit_code": 0,
       "tests_run": 29,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-assistant-sessions--B1\\.shipwright\\runs\\iterate-2026-11-30-b1-bridge-read\\surface_verification.log",
-      "timestamp": "2026-11-30T13:49:34.859Z",
+      "timestamp": "2026-11-30T14:31:55.392Z",
       "attempts": 1
     }
   },

@@ -8,13 +8,32 @@
  * step leaves only harmless, retry-safe residue (an orphan charter.md, or
  * a daemon-config.json entry pointing at a lead the roster doesn't list
  * yet) rather than a half-activated lead.
+ *
+ * Since assistant-sessions WU B1 this is the ONLY server module that names
+ * the two legacy files: the verdict/commit READS moved to leadwright.json,
+ * and this WRITE path stays until WU B2 freezes it and WU 14C replaces it
+ * with a Leadwright CLI call. The reads below are read-modify-write inside
+ * the file's own lock, never a source of per-assistant data.
  */
 import { lstatSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { withOrgFileLock, assertNotSymlink, type LstatFn, type OrgFileLockOptions } from "./org-file-lock.js";
+import {
+  withOrgFileLock,
+  assertNotSymlink,
+  OrgFileSymlinkEscapeError,
+  type LstatFn,
+  type OrgFileLockOptions,
+} from "./org-file-lock.js";
 import { canonicalStringify, type DaemonConfigAdditions } from "./leadwright-proposal-merge.js";
 import type { PreflightDaemonConfig, PreflightLead, PreflightOrgChart } from "../../types/leadwright-preflight.js";
+
+/** Not a dismissable toast — the client renders this string prominently and
+ *  blocks the "done" state on it (W14: "restart the daemon" must be
+ *  explicit, because daemon-config.json loads once at boot). Lives with the
+ *  write path it describes. */
+export const RESTART_NOTICE =
+  "leadwright's daemon reads daemon-config.json once at startup. This new lead will not run until you restart the leadwright daemon.";
 
 export type WithOrgFileLockFn = typeof withOrgFileLock;
 export type { LstatFn };
@@ -142,5 +161,72 @@ export async function writeOrgChartLead(
     const result = applyOrgChartLead(current, leadId, lead);
     if (result.status === "written") ctx.write(JSON.stringify(result.next, null, 2));
     return { status: result.status } as const;
+  });
+}
+
+export type LegacyLeadWriteOutcome =
+  | { status: "committed" }
+  | { status: "daemon_config_missing"; fragment: string }
+  | { status: "lead_exists" }
+  | { status: "daemon_config_locked" }
+  | { status: "symlink_forbidden"; path: string };
+
+export interface LegacyLeadWriteDeps {
+  withOrgFileLockFn?: WithOrgFileLockFn;
+  writeCharterFn?: typeof writeNewCharterFile;
+}
+
+/**
+ * The whole legacy write sequence, under ONE lock on org-chart.json held
+ * from a fresh re-read to the final write. Two concurrent commits for the
+ * same new leadId cannot both pass the collision check: the second enters
+ * only after the first's three writes finished, and its own fresh read sees
+ * the collision before writing anything. Lock-acquisition errors (ELOCKED,
+ * ENOENT, a symlink escape) are thrown for the caller to map; failures of
+ * the inner writes come back as named outcomes.
+ */
+export async function writeLegacyLead(
+  leadsRoot: string,
+  leadId: string,
+  lead: PreflightLead,
+  charterContent: string,
+  additions: DaemonConfigAdditions,
+  deps: LegacyLeadWriteDeps = {},
+): Promise<LegacyLeadWriteOutcome> {
+  const withLock = deps.withOrgFileLockFn ?? withOrgFileLock;
+  const target = path.join(leadsRoot, "org-chart.json");
+  return withLock(target, { mustExist: true }, async (ctx): Promise<LegacyLeadWriteOutcome> => {
+    const fresh = JSON.parse(ctx.read()) as PreflightOrgChart;
+    const existing = fresh.leads[leadId];
+    if (existing && canonicalStringify(existing) !== canonicalStringify(lead)) {
+      return { status: "lead_exists" };
+    }
+
+    try {
+      (deps.writeCharterFn ?? writeNewCharterFile)(leadsRoot, leadId, charterContent);
+    } catch (err) {
+      if (err instanceof OrgFileSymlinkEscapeError) return { status: "symlink_forbidden", path: err.path };
+      throw err;
+    }
+
+    // A genuine cross-process lock conflict on daemon-config.json maps to its
+    // own named outcome (CLAUDE.md rule 6), never the generic error handler.
+    let daemonConfigWrite: DaemonConfigWriteResult;
+    try {
+      daemonConfigWrite = await writeDaemonConfigAddition(leadsRoot, leadId, additions, deps.withOrgFileLockFn);
+    } catch (err) {
+      if (err instanceof OrgFileSymlinkEscapeError) return { status: "symlink_forbidden", path: err.path };
+      if ((err as NodeJS.ErrnoException)?.code === "ELOCKED") return { status: "daemon_config_locked" };
+      throw err;
+    }
+    if (daemonConfigWrite.status === "missing") {
+      return { status: "daemon_config_missing", fragment: daemonConfigWrite.fragment };
+    }
+
+    // Applied against the ALREADY-OPEN ctx — never a nested lock on the file.
+    const applied = applyOrgChartLead(fresh, leadId, lead);
+    if (applied.status === "conflict") return { status: "lead_exists" };
+    if (applied.status === "written") ctx.write(JSON.stringify(applied.next, null, 2));
+    return { status: "committed" };
   });
 }
