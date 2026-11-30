@@ -55,12 +55,13 @@ them; no npm script or CI job runs them.
 
 **Probe revision after the PR review (2026-11-30).** The runs below were made with an earlier revision of
 `spike-server-pty`. Its `/spike/start` also took a free `rawCommand` and `extraFlags`, its `/spike/write` took raw
-bytes, and its `/ws` upgrade needed no token. What the recorded runs used: every interactive PTY run except question 1 typed the template plus extra flags through
-`extraFlags`. Those flags are the ones shown with each run below: `--model claude-haiku-4-5` on all of them;
+bytes, and its `/ws` upgrade needed no token. What the recorded runs used: every interactive PTY run except question 1 and the 5a/5b runs typed the template plus
+extra flags through `extraFlags`. Those flags are the ones shown with each run below: `--model claude-haiku-4-5` on all of them;
 `--settings`, `--tools`, `--permission-mode` and `--allowedTools` on the 2a, 2b and 4a-4c runs (see "Common flags of
 the interactive runs" in 4); `--plugin-dir` on the question-3 plugin run. So "launched through the template" in 3
 means template plus those flags, and that run's `/`-led two-line description is a value the committed probe now
-refuses. The 5a/5b command forms were typed through `rawCommand`; the bracketed-paste rows of 2a sent ESC bytes
+refuses. The 5a/5b command forms (whole command lines, each with the temp `--settings` of the env-dump hook and the
+other flags shown in 5a) were typed through `rawCommand` instead; the bracketed-paste rows of 2a sent ESC bytes
 through the raw-byte write. The `-p` runs are recorded as commands of their own below. The committed probe can no longer reproduce those
 runs unchanged; the recorded observations stand as measured, and re-running them means editing the probe locally.
 
