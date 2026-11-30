@@ -1,9 +1,9 @@
 {
   "schema_version": 4,
   "collector_version": "test_links/1.0.0",
-  "generated_at": "2026-11-29T22:54:56.001302+00:00",
-  "source_commit": "6c4dcb9f0abc8a34d1c963d10d3d8db61480f0f8",
-  "spec_hash": "sha256:5f5a9beabf8ba02b6bb0681a1dcd9add4b751b566ed7d183b69c01f8fb9b83a5",
+  "generated_at": "2026-11-30T09:51:10.989960+00:00",
+  "source_commit": "a01f29df49d06d58c0f35dc648ab8401d435c116",
+  "spec_hash": "sha256:7beadc4517dd72f4d3188eb2805516f222254874f2166a8f1c468b6d25114ecf",
   "requirements": {
     "01::FR-01.01": {
       "id": "FR-01.01",
@@ -226,6 +226,70 @@
           {
             "id": "server/src/external/routes.lead-fields-tag-filter-patch.test.ts::AC4: non-string poFeedback -> 400 invalid_po_feedback",
             "path": "server/src/external/routes.lead-fields-tag-filter-patch.test.ts::AC4: non-string poFeedback -> 400 invalid_po_feedback",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::uses the project's path when cwd is omitted and projectId is known",
+            "path": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::uses the project's path when cwd is omitted and projectId is known",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::uses the project's path when cwd is blank or quotes-only",
+            "path": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::uses the project's path when cwd is blank or quotes-only",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::keeps an explicit cwd even when a project is named",
+            "path": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::keeps an explicit cwd even when a project is named",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::refuses 400 cwd_required when neither cwd nor projectId is given",
+            "path": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::refuses 400 cwd_required when neither cwd nor projectId is given",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::refuses 400 cwd_required when the project has no path",
+            "path": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::refuses 400 cwd_required when the project has no path",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::keeps an explicit cwd when no project is named",
+            "path": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::keeps an explicit cwd when no project is named",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::an idempotent phase-task repeat create without cwd still returns the existing task",
+            "path": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::an idempotent phase-task repeat create without cwd still returns the existing task",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::the Unassigned pseudo-project needs an explicit cwd (it has no folder)",
+            "path": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts::the Unassigned pseudo-project needs an explicit cwd (it has no folder)",
             "layer": "unit",
             "status": "enabled",
             "executed": "not_run",
@@ -19603,7 +19667,7 @@
     "01::FR-01.76": {
       "id": "FR-01.76",
       "spec_path": ".shipwright/planning/01-adopted/spec.md",
-      "title": "Things the operator asked Shipwright to remember appear in the Inbox on their day, in the same compact look as every other Inbox entry: a green REMINDER row for a reminder that is due, a grey PARKED TRIAGE row for a triage entry whose revisit day has come (orange AWAITING REPLY stays for a waiting question). Each row opens a light detail sheet with the full text; a very long text scrolls inside its own box and every text is shown as plain text, never interpreted. A reminder can be marked Done, snoozed to a later day (date picker, Tomorrow, Next week), or - when it carries a command - turned into a task card the operator launches themselves (like Fix now in Triage; the stored command is only displayed, never run); a parked triage entry only offers Open in Triage. \"+ New reminder\" creates one in the New Task look (title, due day and why; decided, still open, command and one link under More options; a project picker when the board shows All projects). The sidebar Inbox count includes due reminders and expired parks; that count is the alert. A \"!\" next to it says part of the answer could not be read. When the reminder tool cannot be started or answers in an unknown format, when parked triage items could not be read, or when lines of the reminder file are damaged, the Inbox says so plainly instead of showing an empty list. All reminder data comes from the Shipwright reminder tool; the app never edits the reminder file.",
+      "title": "Things the operator asked Shipwright to remember appear in the Inbox on their day, in the same compact look as every other Inbox entry: a green REMINDER row for a reminder that is due, a grey PARKED TRIAGE row for a triage entry whose revisit day has come (orange AWAITING REPLY stays for a waiting question). Each row opens a light detail sheet with the full text; a very long text scrolls inside its own box and every text is shown as plain text, never interpreted. A reminder can be marked Done, snoozed to a later day (date picker, Tomorrow, Next week), or - when it carries a command - turned into a task card the operator launches themselves (like Fix now in Triage; the stored command is only displayed, never run); a parked triage entry only offers Open in Triage. \"+ New reminder\" creates one in the New Task look (title, due day and why; decided, still open, command and one link under More options; a project picker when the board shows All projects). The sidebar Inbox count includes due reminders and expired parks; that count is the alert. A \"!\" next to it says part of the answer could not be read. A reminder tool that is simply not installed on this machine (a standalone Command Center without the Shipwright plugins) raises no alarm: reminders are quietly off and only Settings says so. When an installed reminder tool cannot be started or answers in an unknown format, when parked triage items could not be read, or when lines of the reminder file are damaged, the Inbox says so plainly instead of showing an empty list. All reminder data comes from the Shipwright reminder tool; the app never edits the reminder file.",
       "priority": "Should",
       "status": "active",
       "required_layers": [
@@ -19614,8 +19678,48 @@
       "tests": {
         "unit": [
           {
+            "id": "server/src/core/readiness-probe-run.test.ts::defaultRun flags notFound only for a missing binary, never for a working or failing one",
+            "path": "server/src/core/readiness-probe-run.test.ts::defaultRun flags notFound only for a missing binary, never for a working or failing one",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "server/src/core/reminder-cli-runner.test.ts::only a missing script or a missing uv is flagged notInstalled; a uv that fails to start is a real fault",
+            "path": "server/src/core/reminder-cli-runner.test.ts::only a missing script or a missing uv is flagged notInstalled; a uv that fails to start is a real fault",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
             "id": "server/src/core/reminder-contract.test.ts::a project with no triage log (FileNotFoundError) is not a triage error; a real read failure still is",
             "path": "server/src/core/reminder-contract.test.ts::a project with no triage log (FileNotFoundError) is not a triage error; a real read failure still is",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "server/src/core/uv-runner.test.ts::missing is true only when uv was not found; a timeout or failing uv is broken, not missing",
+            "path": "server/src/core/uv-runner.test.ts::missing is true only when uv was not found; a timeout or failing uv is broken, not missing",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "client/src/components/settings/ReminderEngineStatus.test.tsx::says quietly that reminders aren't set up, with the install command, and can check again",
+            "path": "client/src/components/settings/ReminderEngineStatus.test.tsx::says quietly that reminders aren't set up, with the install command, and can check again",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "client/src/components/settings/ReminderEngineStatus.test.tsx::renders nothing for %s",
+            "path": "client/src/components/settings/ReminderEngineStatus.test.tsx::renders nothing for %s",
             "layer": "unit",
             "status": "enabled",
             "executed": "not_run",
@@ -19694,8 +19798,56 @@
             "tag_source": "covers_comment"
           },
           {
+            "id": "client/src/layouts/MainLayout.reminders.test.tsx::a reminder tool that is not installed shows no '!' on the Inbox badge (a setup state, not a fault)",
+            "path": "client/src/layouts/MainLayout.reminders.test.tsx::a reminder tool that is not installed shows no '!' on the Inbox badge (a setup state, not a fault)",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "client/src/layouts/MainLayout.reminders.test.tsx::an installed but broken reminder tool still shows the '!'",
+            "path": "client/src/layouts/MainLayout.reminders.test.tsx::an installed but broken reminder tool still shows the '!'",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
             "id": "client/src/layouts/MainLayout.reminders.test.tsx::an unreadable project adds nothing to the number (the Inbox page names the problem)",
             "path": "client/src/layouts/MainLayout.reminders.test.tsx::an unreadable project adds nothing to the number (the Inbox page names the problem)",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "client/src/pages/inbox/ReminderBanners.test.tsx::a real failure is ONE compact line; the affected projects and tool detail sit behind a closed Details",
+            "path": "client/src/pages/inbox/ReminderBanners.test.tsx::a real failure is ONE compact line; the affected projects and tool detail sit behind a closed Details",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "client/src/pages/inbox/ReminderBanners.test.tsx::an unknown answer format without a tool text explains itself in Details",
+            "path": "client/src/pages/inbox/ReminderBanners.test.tsx::an unknown answer format without a tool text explains itself in Details",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "client/src/pages/inbox/ReminderBanners.test.tsx::a failed first request says the list could not be loaded",
+            "path": "client/src/pages/inbox/ReminderBanners.test.tsx::a failed first request says the list could not be loaded",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "client/src/pages/inbox/ReminderBanners.test.tsx::renders nothing when the reminder tool is simply not installed anywhere",
+            "path": "client/src/pages/inbox/ReminderBanners.test.tsx::renders nothing when the reminder tool is simply not installed anywhere",
             "layer": "unit",
             "status": "enabled",
             "executed": "not_run",
@@ -19800,6 +19952,38 @@
           {
             "id": "client/src/pages/inbox/reminderProblems.test.ts::a failed request is a problem too",
             "path": "client/src/pages/inbox/reminderProblems.test.ts::a failed request is a problem too",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "client/src/pages/inbox/reminderProblems.test.ts::is no problem at all: not unavailable, not any, not cannotRead, but notSetUp",
+            "path": "client/src/pages/inbox/reminderProblems.test.ts::is no problem at all: not unavailable, not any, not cannotRead, but notSetUp",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "client/src/pages/inbox/reminderProblems.test.ts::an installed tool that could not start (notInstalled false) stays a real problem",
+            "path": "client/src/pages/inbox/reminderProblems.test.ts::an installed tool that could not start (notInstalled false) stays a real problem",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "client/src/pages/inbox/reminderProblems.test.ts::one not-installed project next to a readable one is a REAL problem (its reminders must not vanish silently)",
+            "path": "client/src/pages/inbox/reminderProblems.test.ts::one not-installed project next to a readable one is a REAL problem (its reminders must not vanish silently)",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "client/src/pages/inbox/reminderProblems.test.ts::notSetUp is false when nothing was answered or the request failed",
+            "path": "client/src/pages/inbox/reminderProblems.test.ts::notSetUp is false when nothing was answered or the request failed",
             "layer": "unit",
             "status": "enabled",
             "executed": "not_run",
@@ -19974,6 +20158,14 @@
             "tag_source": "covers_comment"
           },
           {
+            "id": "client/src/pages/InboxPage.reminders.test.tsx::reminder tool not installed (standalone): no banner, empty state shows, + New reminder off with an announced reason",
+            "path": "client/src/pages/InboxPage.reminders.test.tsx::reminder tool not installed (standalone): no banner, empty state shows, + New reminder off with an announced reason",
+            "layer": "unit",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
             "id": "client/src/pages/InboxPage.reminders.test.tsx::when the request itself failed it is the same unavailable banner",
             "path": "client/src/pages/InboxPage.reminders.test.tsx::when the request itself failed it is the same unavailable banner",
             "layer": "unit",
@@ -20034,6 +20226,14 @@
           {
             "id": "client/e2e/flows/inbox-reminders-real-cli.spec.ts::create, snooze, done and a refused secret, end to end",
             "path": "client/e2e/flows/inbox-reminders-real-cli.spec.ts::create, snooze, done and a refused secret, end to end",
+            "layer": "e2e",
+            "status": "enabled",
+            "executed": "not_run",
+            "tag_source": "covers_comment"
+          },
+          {
+            "id": "client/e2e/flows/inbox-reminders.spec.ts::no reminder tool on this machine (standalone): no banner, no '!', New reminder off, Settings says it quietly",
+            "path": "client/e2e/flows/inbox-reminders.spec.ts::no reminder tool on this machine (standalone): no banner, no '!', New reminder off, Settings says it quietly",
             "layer": "e2e",
             "status": "enabled",
             "executed": "not_run",
@@ -35845,42 +36045,42 @@
     },
     {
       "test": "",
-      "raw": "server/src/core/readiness-probe-run.test.ts:62: // @covers FR-01.51 — the bug fix: a tool present ONLY in ~/.local/bin (off the",
+      "raw": "server/src/core/readiness-probe-run.test.ts:69: // @covers FR-01.51 — the bug fix: a tool present ONLY in ~/.local/bin (off the",
       "reason": "unbound-covers-comment"
     },
     {
       "test": "",
-      "raw": "server/src/core/readiness-probe-run.test.ts:87: // @covers FR-01.51 — the WINDOWS arm of the same fix. On win32 defaultRun does",
+      "raw": "server/src/core/readiness-probe-run.test.ts:94: // @covers FR-01.51 — the WINDOWS arm of the same fix. On win32 defaultRun does",
       "reason": "unbound-covers-comment"
     },
     {
       "test": "",
-      "raw": "server/src/core/readiness-probe-run.test.ts:121: // @covers FR-01.51 — win32-branch coverage that holds on EVERY host (CI runs",
+      "raw": "server/src/core/readiness-probe-run.test.ts:128: // @covers FR-01.51 — win32-branch coverage that holds on EVERY host (CI runs",
       "reason": "unbound-covers-comment"
     },
     {
       "test": "",
-      "raw": "server/src/core/readiness-probe-run.test.ts:139: // @covers FR-01.51 — win32-branch coverage for the execFile call itself",
+      "raw": "server/src/core/readiness-probe-run.test.ts:146: // @covers FR-01.51 — win32-branch coverage for the execFile call itself",
       "reason": "unbound-covers-comment"
     },
     {
       "test": "",
-      "raw": "server/src/core/readiness-probe-run.test.ts:172: // @covers FR-01.51 — the codex_cli_not_found bug: defaultRun cannot spawn a",
+      "raw": "server/src/core/readiness-probe-run.test.ts:179: // @covers FR-01.51 — the codex_cli_not_found bug: defaultRun cannot spawn a",
       "reason": "unbound-covers-comment"
     },
     {
       "test": "",
-      "raw": "server/src/core/readiness-probe-run.test.ts:203: // @covers FR-01.51 — a genuine .exe on PATH still resolves and runs directly",
+      "raw": "server/src/core/readiness-probe-run.test.ts:210: // @covers FR-01.51 — a genuine .exe on PATH still resolves and runs directly",
       "reason": "unbound-covers-comment"
     },
     {
       "test": "",
-      "raw": "server/src/core/readiness-probe-run.test.ts:210: // @covers FR-01.51 — a name absent from PATH entirely reports not-found",
+      "raw": "server/src/core/readiness-probe-run.test.ts:217: // @covers FR-01.51 — a name absent from PATH entirely reports not-found",
       "reason": "unbound-covers-comment"
     },
     {
       "test": "",
-      "raw": "server/src/core/readiness-probe-run.test.ts:221: // @covers FR-01.51 — POSIX has no .cmd/.bat shim concept: defaultRunShim is",
+      "raw": "server/src/core/readiness-probe-run.test.ts:228: // @covers FR-01.51 — POSIX has no .cmd/.bat shim concept: defaultRunShim is",
       "reason": "unbound-covers-comment"
     },
     {

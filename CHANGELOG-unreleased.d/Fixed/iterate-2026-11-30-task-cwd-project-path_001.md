@@ -1,1 +1,0 @@
-A task created through the API without a working folder now runs in its project's folder instead of the Command Center's own server folder; with no project folder to use, the request is refused with a clear error (cwd_required) instead of creating a task in the wrong place.

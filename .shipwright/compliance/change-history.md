@@ -1,21 +1,21 @@
 # Commit Change Log
 
-Generated: 2026-11-29T22:54:56.001302+00:00
-Source-State: run=iterate-2026-11-29-s-spike-server-pty base=6c4dcb9f0abc release=v0.35.0
-Consistency-audit: last run 2026-09-29 (61 days earlier) — PASS
-Total commits: 1061
+Generated: 2026-11-30T09:51:10.989960+00:00
+Source-State: run=iterate-2026-11-30-reminders-not-installed-quiet base=a01f29df49d0 release=v0.36.0
+Consistency-audit: last run 2026-09-29 (62 days earlier) — PASS
+Total commits: 1064
 
 ## Commit Distribution
 
 ```mermaid
 pie title Commit Types
-    "fix" : 410
-    "feat" : 286
+    "fix" : 411
+    "feat" : 287
     "chore" : 173
     "docs" : 88
     "refactor" : 37
     "test" : 36
-    "other" : 16
+    "other" : 17
     "ci" : 8
     "perf" : 5
     "build" : 2
@@ -23,10 +23,11 @@ pie title Commit Types
 
 ## Changes by Type
 
-### Fixes (fix) — 410 commits
+### Fixes (fix) — 411 commits
 
 | Date | Scope | Description | Commit |
 |------|-------|-------------|--------|
+| 2026-11-30 | tasks | resolve a missing task cwd from the project, never the server dir (#645) | 92e140768295 |
 | 2026-11-28 | security | bump hono, @hono/node-server 2.x and @hono/node-ws (#638) | 9a7f77ed1d67 |
 | 2026-11-25 | terminal | write chunked pty input off the event loop (#632) (#633) | e58eb7025cb6 |
 | 2026-11-24 | org | close the six proposal-window limits left by #629 (#630) | ee904d3afefd |
@@ -438,10 +439,11 @@ pie title Commit Types
 | 2026-04-11 | webui | resolve visual mockup deviations and 10 dead-write persistence gaps | 2fb62940177a |
 | 2026-04-11 | server | replace __dirname with ESM-compatible import.meta.url | db137a78054b |
 
-### Features (feat) — 286 commits
+### Features (feat) — 287 commits
 
 | Date | Scope | Description | Commit |
 |------|-------|-------------|--------|
+| 2026-11-30 | reminders | a missing reminder tool is a quiet setup state, not a fault (#646) | 68e55b63995a |
 | 2026-11-30 | board | whose session - one purple assistant pill per card (AS-3) (#641) | 18eb76a75ca7 |
 | 2026-11-28 | org | show the operator's own words a lead cites, and the learning label (#637) | 6b03b3c66995 |
 | 2026-11-28 | org | keep rejected lead decisions and their reason (#636) | 8ccd6bcb9a56 |
@@ -733,7 +735,7 @@ pie title Commit Types
 
 | Date | Scope | Description | Commit |
 |------|-------|-------------|--------|
-| 2026-11-30 | events | fold 3 event files older than 14 days into the archive | 6c4dcb9f0abc |
+| 2026-11-30 | events | fold 1 event files older than 14 days into the archive | a01f29df49d0 |
 | 2026-11-18 | release | v0.34.1 (#614) | 50b61397a034 |
 | 2026-11-15 | compliance | reconcile B7 and H1 audit findings (#607) | ce715dba297b |
 | 2026-11-14 | events | switch to the per-run drops event layout (#606) | 591ed6ddb899 |
@@ -1083,10 +1085,11 @@ pie title Commit Types
 | 2026-04-11 | — | complete test phase — 299 unit tests, 5 E2E tests, smoke PASS | 8741d7487b3d |
 | 2026-04-11 | e2e | set up Playwright with E2E specs and smoke test results | 7aba77a0232f |
 
-### Other (other) — 16 commits
+### Other (other) — 17 commits
 
 | Date | Scope | Description | Commit |
 |------|-------|-------------|--------|
+| 2026-11-30 | — | Release v0.35.0 (#644) | a9c56ef2fdcf |
 | 2026-11-17 | — | Release v0.34.0 (#610) | accf88f4bd87 |
 | 2026-11-12 | — | Release v0.33.1 (#597) | 816e515ad933 |
 | 2026-11-11 | — | Release v0.33.0 (#595) | 189de954ee3f |
@@ -1138,7 +1141,7 @@ pie title Commit Types
 
 | Metric | Value |
 |--------|-------|
-| Total commits | 1061 |
-| AI-assisted commits | 989 |
-| Human-authored commits | 72 |
+| Total commits | 1064 |
+| AI-assisted commits | 991 |
+| Human-authored commits | 73 |
 

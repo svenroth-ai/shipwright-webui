@@ -1,1 +1,0 @@
-A Command Center without the Shipwright plugins no longer shows a red 'Reminders are unavailable' banner or a '!' on the Inbox: reminders are simply off, '+ New reminder' is disabled with the reason, and Settings says quietly how to install them.

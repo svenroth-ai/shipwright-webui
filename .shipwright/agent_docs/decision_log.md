@@ -6541,3 +6541,29 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 - **Consequences:** dontAsk refuses AskUserQuestion, Write and Edit; a console-less server opens a cmd window per Leadwright CLI call; settings.local disableAllHooks switches the guard off; MCP connectors bypass --tools. Plan changes go to LW 4C, LW 8, LW 12, WU 4A1, 4A2, 11 and B2.
 - **Rejected:** Building on the brief's assumptions and fixing surprises per unit; running the full WebUI server from the worktree, which starts watchers over the operator's state.
 - **Details:** [iterate-2026-11-29-s-spike-server-pty.md](../planning/adr/iterate-2026-11-29-s-spike-server-pty.md)
+
+---
+
+### ADR-463: A missing reminder tool is a quiet setup state, not a fault
+- **Date:** 2026-11-30
+- **Section:** FR-01.76 Reminders in the Inbox
+- **Run-ID:** iterate-2026-11-30-reminders-not-installed-quiet
+- **Context:** A standalone WebUI without the Shipwright plugins has no reminder CLI. The server answered engine-unavailable for every project and the Inbox showed a large red 'Reminders are unavailable' banner listing all projects plus a '!' on the sidebar badge on every visit.
+- **Decision:** The reminder bridge flags engine-unavailable with notInstalled: true only when the CLI script is absent or uv is not found (ENOENT, via the new resolveUvDetailed / RunResult.notFound). When EVERY project says not installed the client stays silent (no banner, no '!'), aria-disables + New reminder and shows one muted line in the Settings Reminder mail card. A real fault stays red but is one line with a Details toggle.
+- **Commit:** (assigned post-merge)
+- **Rationale:** No tool means no reminders can exist, so nothing can be missed; an alarm there is noise. Deciding on an explicit flag instead of matching the reason text keeps the distinction robust.
+- **Consequences:** Standalone installs see no reminder alarm. A uv that hangs or fails, a lone not-installed project next to readable ones, and every other failure state still raise the banner and the '!'. The API change is additive (one boolean on the existing state).
+- **Rejected:** Match the reason text on the client (fragile); a Settings switch to turn reminders on/off (redundant: not installed already means off); treat a timed-out uv as not installed (would hide a broken install).
+
+---
+
+### ADR-464: Task create resolves a missing cwd from the project, never from the server's own directory
+- **Date:** 2026-11-30
+- **Section:** FR-01.01 / FR-01.08 task create
+- **Run-ID:** iterate-2026-11-30-task-cwd-project-path
+- **Context:** POST /api/external/tasks used cwd = body.cwd || process.cwd(). The server runs from its own server/ folder, so 25 API-created tasks stored the webui's server folder; launching them started Claude inside the webui repo and its SessionStart hooks wrote a stray server/.shipwright/ there.
+- **Decision:** A blank or missing cwd now resolves to the named project's path (normalized like the body cwd). When no path can be resolved (no projectId, or a project with an empty path such as Unassigned) the create is refused with 400 cwd_required. An explicit cwd still wins.
+- **Commit:** (assigned post-merge)
+- **Rationale:** A silent wrong folder is worse than a clear error: the server's own directory is never a meaningful place to run a task.
+- **Consequences:** API callers that sent neither cwd nor a project with a path now get a 400 instead of a task bound to the server folder; the UI and leadwright always send cwd and are unaffected. The 25 existing tasks keep their stored cwd (write-on-touch, no batch rewrite).
+- **Rejected:** Keep process.cwd() for unassigned tasks (keeps the bug class); fall back to the home folder (still an arbitrary directory, hooks would write there); batch-fix the 25 stored tasks on boot (violates write-on-touch).

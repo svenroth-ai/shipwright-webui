@@ -1,8 +1,8 @@
 # Software Bill of Materials (SBOM)
 
-Generated: 2026-11-29T22:54:56.001302+00:00
-Source-State: run=iterate-2026-11-29-s-spike-server-pty base=6c4dcb9f0abc release=v0.35.0
-Consistency-audit: last run 2026-09-29 (61 days earlier) — PASS
+Generated: 2026-11-30T09:51:10.989960+00:00
+Source-State: run=iterate-2026-11-30-reminders-not-installed-quiet base=a01f29df49d0 release=v0.36.0
+Consistency-audit: last run 2026-09-29 (62 days earlier) — PASS
 
 ## Summary
 
