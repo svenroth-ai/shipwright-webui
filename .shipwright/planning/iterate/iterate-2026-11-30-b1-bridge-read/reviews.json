@@ -151,51 +151,42 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 8,
+      "findings_count": 6,
       "findings": [
         {
           "severity": "medium",
-          "category": "correctness",
-          "file": "server/src/core/leadwright-state-reader.test.ts",
-          "line": 164,
-          "finding": "No test reaches the not-a-regular-file branch although the spec says it is tested.",
-          "suggestion": "Add a test with a directory at the path; correct the spec sentence.",
+          "category": "security",
+          "file": "server/src/external/org/commit.ts",
+          "line": 90,
+          "finding": "Comment claims the commit-time check-setup re-run validates the exact proposal being written; since LW 0A2 the pre-flight ignores orgChart and charters and receives a synthetic daemonConfig, so the legacy lead entry, charter.md and merged daemon config written by writeLegacyLead are only shape-checked (commit-validate.ts).",
+          "suggestion": "Correct the comment; disclose that the legacy write is shape-checked only until B2 freezes it. Carried over to B2's live spec.",
           "source": "code-reviewer"
         },
         {
           "severity": "medium",
           "category": "correctness",
-          "file": "client/src/components/org/OrgSharedDocs.tsx",
-          "line": 35,
-          "finding": "Shared-docs tile still labelled org-chart.json while it shows the leadwright.json projection.",
-          "suggestion": "Rename the tile and update comments and tests.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/external/org/org-chart-lookup.ts",
-          "line": 71,
-          "finding": "Lookups return an archived parent that the chart re-parents to the operator.",
-          "suggestion": "Share one parent resolver.",
+          "file": "server/src/external/org/leadwright-proposal-merge.ts",
+          "line": 67,
+          "finding": "The proposal digest hashes the whole leadwright.json document (runtime, messages, outputs, items), so any daemon write between Preview and Finish makes commit 409 verdict_stale although nothing the operator reviewed changed.",
+          "suggestion": "Digest only schemaVersion + assistants + the new lead's answers; add a runtime-only-change commit test. Carried over to B2's live spec (B2 freezes this legacy write path).",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "readability",
-          "file": "server/src/core/leadwright-state-reader.ts",
-          "line": 226,
-          "finding": "Literal invisible U+FEFF in the BOM regex and its test.",
-          "suggestion": "Use the \\uFEFF escape.",
+          "file": "server/src/external/org/commit-writes.ts",
+          "line": 123,
+          "finding": "Doc comments on applyOrgChartLead/writeOrgChartLead still point at commit.ts; writeOrgChartLead has no production caller.",
+          "suggestion": "Point comments at writeLegacyLead; optionally delete writeOrgChartLead.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
-          "category": "correctness",
-          "file": "server/src/core/json-schema-subset.ts",
-          "line": 69,
-          "finding": "Numeric and string keyword forms are not checked fail-closed.",
-          "suggestion": "Extend badForm for numeric keywords, pattern and required entries.",
+          "category": "architecture",
+          "file": "server/src/external/org/leadwright-proposal-merge.ts",
+          "line": 20,
+          "finding": "Write-path module imports ORG_ROOT from the view module assistants-view.ts.",
+          "suggestion": "Move ORG_ROOT next to the state reader.",
           "source": "code-reviewer"
         },
         {
@@ -203,39 +194,28 @@
           "category": "readability",
           "file": "client/src/components/org/LeadCard.tsx",
           "line": 62,
-          "finding": "Header hard-codes 'reports to you'; charter edit tile remains.",
-          "suggestion": "Render the real parent; note the charter tile for WU 14B.",
+          "finding": "'reports to' prints the parent's raw assistant id while the title uses display names.",
+          "suggestion": "Resolve to display name or comment why the id is kept.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
-          "category": "readability",
-          "file": "client/src/lib/orgApi.fetchers.ts",
-          "line": 65,
-          "finding": "Stale comments name org-chart.json as the source.",
-          "suggestion": "Update to leadwright.json.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "architecture",
-          "file": "client/src/components/wizard/LeadSetupWizard/LeadSetupWizardPage.tsx",
-          "line": 27,
-          "finding": "Not-set-up copy duplicated with OrgPage.",
-          "suggestion": "Extract a shared component.",
+          "category": "performance",
+          "file": "server/src/core/leadwright-state-reader.ts",
+          "line": 179,
+          "finding": "Whole document is deep-frozen, cached and hashed though only the assistants slice is consumed; cost grows with message history.",
+          "suggestion": "Acceptable for B1; consider caching only the validated slice when B2/14C add readers.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-11-30T13:08:50.701832+00:00",
+      "completed_at": "2026-11-30T14:56:11.414839+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "1349dbfdb763045c38e009f142f48350bcdab127",
-      "reviewer_notes": "No high findings. Reader open/fstat/cache flow, error mapping, client gating and the AC4 scan verified sound; disclosed items accepted."
+      "reviewer_notes": "Test isolation OK (mkdtemp leadsRoots, injected seams, guardedLeadsRoot/assertTempPath under isolated HOME). Reader checks OK (O_NOFOLLOW+fstat, Windows lstat fallback, O_NONBLOCK, bigint cache key, ENOENT eviction, read_failed not cached). Presence gating OK. conventions.md rule check not run (no path given)."
     },
     "doubt": {
       "review_type": "doubt",
@@ -244,77 +224,75 @@
       "findings": [
         {
           "severity": "medium",
-          "category": "boundary & contract",
-          "file": "server/src/core/leadwright-state-reader.ts:73-81",
+          "category": "concurrency-ordering",
+          "file": "client/src/hooks/useOrgChart.ts:36",
           "line": null,
-          "finding": "Claim under doubt: Only the consumed slice is validated and no caller reads outside it with an unvalidated type — LeadwrightState types outputs, messages, items, watchedBy and runtime with concrete shapes that validateParsed never checks; a future caller compiles against unchecked data.",
+          "finding": "Claim under doubt: a transient read failure never wipes or misreports Leadwright presence on the client — leadwright.json is now hot (tmp+rename on runtime/beat changes); EPERM/EBUSY/EACCES at open during a Windows replace yields read_failed -> 500, and useOrgChart (retry:false, staleTime 60s) holds every Org surface as broken for 60s+. Addressed: carried over to B2's live spec (bounded retry on the read side, or one client retry for 5xx only).",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary-contract",
+          "file": "server/src/external/org/lead-doc-read.ts:40",
+          "line": null,
+          "finding": "Claim under doubt: no remaining code path reads per-assistant data from the legacy layout — The learnings GET reads <leadsRoot>/<leadId>/learnings.md and ignores the assistant's learnings_path from leadwright.json. Addressed: carried over to B2's live spec (resolve from state or assert LW pins the path; coordinate with 14C).",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "hidden-coupling",
+          "file": "client/src/components/org/LeadCard.tsx:152",
+          "line": null,
+          "finding": "Claim under doubt: every per-assistant surface reflects leadwright.json semantics — LeadCard still offers a charter.md Edit tile and PUT /api/org/leads/:leadId/charter admits every assistant though assistants have skills, not charters (LW 0B). Addressed: carried over to B2's live spec (the legacy-write freeze removes or hides tile and route).",
           "suggestion": null,
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "concurrency & ordering",
-          "file": "server/src/core/leadwright-state-reader.ts:214-218",
+          "category": "boundary-contract",
+          "file": "server/src/core/leadwright-state-reader.ts:213",
           "line": null,
-          "finding": "Claim under doubt: The reader never returns stale data after a tmp+rename replace — Non-bigint fstat rounds the NTFS file id above 2^53 and timestamps are coarse on FAT/SMB; two same-size writes in one tick could share a key.",
+          "finding": "Claim under doubt: error responses leak no file paths — read_failed detail forwards Node's message incl. the absolute path (pre-existing leak carried over). Addressed: carried over to B2 (map to error code only).",
           "suggestion": null,
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "concurrency & ordering",
-          "file": "server/src/core/leadwright-state-reader.ts:166-170, 240",
+          "category": "concurrency-ordering",
+          "file": "server/src/routes/org.ts:99",
           "line": null,
-          "finding": "Claim under doubt: Failures are cached safely by file identity — A transient schema-load failure (read_failed) is cached under the unchanged file's key and pinned until Leadwright rewrites the file.",
-          "suggestion": null,
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "boundary & contract",
-          "file": "server/src/core/json-schema-subset.ts:78, 141-148",
-          "line": null,
-          "finding": "Claim under doubt: The subset validator refuses unimplemented forms at load — Multi-segment $ref and nested $defs pass the form check and fail only per request as unresolved $ref.",
-          "suggestion": null,
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "concurrency & ordering",
-          "file": "server/src/core/leadwright-state-reader.ts:202-210",
-          "line": null,
-          "finding": "Claim under doubt: A transient failure does not wipe a working Org view — On Windows Leadwright's rename can briefly lock the file; an open in that window is a 500 that useOrgChart (retry false) keeps until refocus.",
-          "suggestion": null,
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "hidden coupling & blast radius",
-          "file": "server/src/external/org/__tests__/no-legacy-org-reads.test.ts:57",
-          "line": null,
-          "finding": "Claim under doubt: The AC4 scan catches a new legacy read — Lexical: runtime-built names, dynamic import(), re-exports from allowlisted modules, and /* inside strings bypass it.",
+          "finding": "Claim under doubt: composite responses use one consistent snapshot — Roster route reads the state twice per request; a rename in between mixes snapshots. Addressed: carried over to B2 (read once per request).",
           "suggestion": null,
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
           "category": "reversibility",
-          "file": "server/src/core/leadwright-state-reader.ts:244-246",
+          "file": "server/src/external/org/org-chart-lookup.ts:74",
           "line": null,
-          "finding": "Claim under doubt: readLeadwrightState never throws — closeSync in finally can throw and replace the result.",
+          "finding": "Claim under doubt: audit attribution stays correct after the move — parent_lead_id is recorded null for unreadable state or archived parent, indistinguishable from top-level. Addressed: carried over to B2 (declared reports_to or explicit unresolved marker).",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency-ordering",
+          "file": "server/src/core/leadwright-state-reader.ts:221",
+          "line": null,
+          "finding": "Claim under doubt: the fstat-keyed cache can never serve stale data — Two same-size in-place writes within one timestamp tick produce the same key. Safe for Leadwright's tmp+rename. Addressed: carried over to B2 (racy-git handling).",
           "suggestion": null,
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-11-30T13:15:24.253766+00:00",
+      "completed_at": "2026-11-30T14:56:12.165573+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "aa034dae60026cfb55e9ca20fe3b927f7356acb1"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -416,17 +394,46 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "not_run",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-11-30T14:01:38.639232+00:00",
-      "disposition": "Stage-1 REJECTED at 3f-bis: unit AC4 + Scope L7 + brief L81 -> verdict.ts:81/86/91-104, commit.ts:77 and org-lead-setup-wizard.ts:44/63 still read org-chart.json, daemon-config.json and charters for per-assistant data; no-legacy-org-reads.test.ts allowlists them by name. Brief L82 hands only the WRITES (commit-writes.ts) to B2/14C. PR left open for repair; 3f-bis restarts after the fix.",
+      "completed_at": "2026-11-30T14:56:10.998334+00:00",
+      "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "reason_code": "stage-1-rejected"
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.71.AC02",
+          "verdict": "matches",
+          "diff_location": "client/src/hooks/useOrgChartPresence.ts:36",
+          "reason": "Only 404 leadwright_absent counts as absent; sidebar, palette, board filters, New Issue fields, OrgPage links, inventory page and wizard page gate on it; other failures map to broken (assistants-view.ts:84-98).",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.71.AC07",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-inventory-composite.ts:29",
+          "reason": "Authority panel shows measured:false with the skill-instead-of-charter reason (AuthorityPanel.tsx:26); beats, steps, warning, per-figure degradation and the single roster request unchanged. Dropping the bands follows brief 1a.",
+          "weakens": true
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-leads-composite.ts:149",
+          "reason": "toOrgChartView projects every non-archived assistant with stage and status; LeadCard shows Stage and active/inactive; no org-chart.json read.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/core/leadwright-state-reader.ts:223",
+          "reason": "Cache hit on the fstat key returns without reading or parsing; any key change re-reads; tests cover both with a parse spy.",
+          "weakens": false
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",
