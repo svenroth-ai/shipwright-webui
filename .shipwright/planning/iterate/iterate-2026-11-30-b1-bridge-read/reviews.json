@@ -239,15 +239,82 @@
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "server/src/core/leadwright-state-reader.ts:73-81",
+          "line": null,
+          "finding": "Claim under doubt: Only the consumed slice is validated and no caller reads outside it with an unvalidated type — LeadwrightState types outputs, messages, items, watchedBy and runtime with concrete shapes that validateParsed never checks; a future caller compiles against unchecked data.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/core/leadwright-state-reader.ts:214-218",
+          "line": null,
+          "finding": "Claim under doubt: The reader never returns stale data after a tmp+rename replace — Non-bigint fstat rounds the NTFS file id above 2^53 and timestamps are coarse on FAT/SMB; two same-size writes in one tick could share a key.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/core/leadwright-state-reader.ts:166-170, 240",
+          "line": null,
+          "finding": "Claim under doubt: Failures are cached safely by file identity — A transient schema-load failure (read_failed) is cached under the unchanged file's key and pinned until Leadwright rewrites the file.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/core/json-schema-subset.ts:78, 141-148",
+          "line": null,
+          "finding": "Claim under doubt: The subset validator refuses unimplemented forms at load — Multi-segment $ref and nested $defs pass the form check and fail only per request as unresolved $ref.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/core/leadwright-state-reader.ts:202-210",
+          "line": null,
+          "finding": "Claim under doubt: A transient failure does not wipe a working Org view — On Windows Leadwright's rename can briefly lock the file; an open in that window is a 500 that useOrgChart (retry false) keeps until refocus.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "server/src/external/org/__tests__/no-legacy-org-reads.test.ts:57",
+          "line": null,
+          "finding": "Claim under doubt: The AC4 scan catches a new legacy read — Lexical: runtime-built names, dynamic import(), re-exports from allowlisted modules, and /* inside strings bypass it.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "reversibility",
+          "file": "server/src/core/leadwright-state-reader.ts:244-246",
+          "line": null,
+          "finding": "Claim under doubt: readLeadwrightState never throws — closeSync in finally can throw and replace the result.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-11-30T13:15:24.253766+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "doubt-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "aa034dae60026cfb55e9ca20fe3b927f7356acb1"
     },
     "external_code": {
       "review_type": "external_code",

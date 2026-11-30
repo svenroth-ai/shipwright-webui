@@ -73,11 +73,14 @@ export interface LeadwrightAssistant {
 export interface LeadwrightState {
   schemaVersion: 1;
   assistants?: Record<string, LeadwrightAssistant>;
-  outputs?: Record<string, Record<string, unknown>>;
-  messages?: Record<string, Record<string, unknown>>;
-  items?: Record<string, Record<string, unknown>>;
-  watchedBy?: Record<string, { assistant: string; setBy: "operator"; at: string }>;
-  runtime?: Record<string, unknown>;
+  // Outside the validated slice: typed `unknown` so a caller that wants one of
+  // these must validate it first (doubt review). Extend the slice in
+  // `validateParsed` and narrow the type together.
+  outputs?: unknown;
+  messages?: unknown;
+  items?: unknown;
+  watchedBy?: unknown;
+  runtime?: unknown;
 }
 
 export type LeadwrightStateFailure =
@@ -211,14 +214,16 @@ export function readLeadwrightState(leadsRoot: string, deps: LeadwrightStateRead
   }
 
   try {
-    const st = fstatSync(fd);
+    // bigint: nanosecond times and a full-precision NTFS file id, so two quick
+    // same-size rewrites cannot collide on a rounded key (doubt review).
+    const st = fstatSync(fd, { bigint: true });
     if (!st.isFile()) return { ok: false, reason: "invalid", detail: "/: not a regular file" };
-    const key = `${st.mtimeMs}:${st.ctimeMs}:${st.size}:${st.ino}`;
+    const key = `${st.mtimeNs}:${st.ctimeNs}:${st.size}:${st.ino}`;
     const hit = cache.get(target);
     if (hit && hit.key === key) return hit.result;
 
     let result: LeadwrightStateResult;
-    if (st.size === 0) {
+    if (st.size === 0n) {
       result = { ok: false, reason: "empty" };
     } else {
       // A leading BOM is NOT stripped: leadwright.json is machine-written by
@@ -237,11 +242,17 @@ export function readLeadwrightState(leadsRoot: string, deps: LeadwrightStateRead
         result = { ok: false, reason: "invalid", detail: position ? `not JSON (at ${position})` : "not JSON" };
       }
     }
-    cache.set(target, { key, result });
+    // `read_failed` describes the environment (e.g. the vendored schema did not
+    // load), not this file: never pin it to the file's identity (doubt review).
+    if (result.ok || result.reason !== "read_failed") cache.set(target, { key, result });
     return result;
   } catch (err) {
     return { ok: false, reason: "read_failed", detail: String(err).slice(0, 200) };
   } finally {
-    closeSync(fd);
+    try {
+      closeSync(fd);
+    } catch {
+      // A failed close must not turn a result into a throw ("never throws").
+    }
   }
 }

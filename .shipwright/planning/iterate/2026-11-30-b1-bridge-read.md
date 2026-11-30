@@ -240,6 +240,20 @@ Round 1 (opus, commit 1349dbf): PASS, two medium and six low findings.
 
 The charter edit tile in the card's Docs block stays until WU 14B replaces the authority surface.
 
+## Stage-3 Doubt Review
+
+Opus, commit aa034da: seven advisory doubts (one medium), none blocking.
+
+| Severity | Doubt | Disposition |
+|---|---|---|
+| medium | the state type described fields outside the validated slice | accepted-and-fixed: those fields are `unknown`; widening the slice means widening the type |
+| low | rounded NTFS ids / coarse times could collide in the cache key | accepted-and-fixed: `fstat` with `bigint` (ns times, full ino) |
+| low | a transient `read_failed` was cached by file identity | accepted-and-fixed: `read_failed` is never cached |
+| low | `closeSync` could throw past "never throws" | accepted-and-fixed |
+| low | multi-segment `$ref` / nested `$defs` fail per request, not at load | rejected-with-reason: still fail-closed (a named 500), the drift test pins the vendored schema, and Leadwright's generator emits neither shape |
+| low | Windows rename lock can surface as one 500 | accepted as a known limit: the page shows "broken", never "absent", and the next focus refetch recovers; a retry belongs with WU B2's write path |
+| low | the AC4 scan is lexical and can be bypassed | rejected-with-reason: it is a tripwire against honest regressions, stated as lexical in Out of Scope |
+
 ## External-Code-Review-Findings
 
 Verdicts: openai `revise`, glm `approve`. The review saw a code-only diff (vendored
