@@ -21,9 +21,8 @@
  * write by a CLI of another version would already be applied when its reply
  * arrives. WU 4A1+: run that check before any other write command too.
  *
- * Child env: `leadsRoot` becomes LEADWRIGHT_LEADS_ROOT (the CLI writes the
- * file the Org page reads); an operator call drops the session identity
- * variables, which would make the CLI ignore the operator secret.
+ * Child env: `leadsRoot` becomes LEADWRIGHT_LEADS_ROOT; the session identity
+ * variables are dropped on every spawn (`leadwrightChildEnv`).
  * The browser never sees stderr, a process reason or the secret (scrubbed);
  * a successful reply is returned whole, and the consuming route projects
  * the fields it shows (WU 4A1+, e.g. never `env` of `task-launch-spec`).
@@ -85,16 +84,11 @@ export interface RunLeadwrightCliOptions extends LeadwrightProcessOptions {
 
 const SESSION_IDENTITY_VARS = ["LEADWRIGHT_TASK_ID", "LEADWRIGHT_ASSISTANT", "LEADWRIGHT_CONFIG"] as const;
 
-/** The child's environment, or undefined for the server's own unchanged. */
-export function leadwrightChildEnv(
-  options: { leadsRoot?: string },
-  operator: boolean,
-  base: NodeJS.ProcessEnv = process.env,
-): NodeJS.ProcessEnv | undefined {
-  if (!operator && options.leadsRoot === undefined) return undefined;
+/** The server's env minus the session identity (the WebUI is never an assistant), plus the leads folder. */
+export function leadwrightChildEnv(options: { leadsRoot?: string }, base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...base };
   if (options.leadsRoot !== undefined) env.LEADWRIGHT_LEADS_ROOT = options.leadsRoot;
-  if (operator) for (const name of SESSION_IDENTITY_VARS) delete env[name];
+  for (const name of SESSION_IDENTITY_VARS) delete env[name];
   return env;
 }
 
@@ -137,7 +131,7 @@ async function runCli(
   args: string[],
   stdinObject: Record<string, unknown> | undefined,
   options: RunLeadwrightCliOptions,
-  operator = false,
+  secret?: string,
 ): Promise<LeadwrightCliOutcome> {
   const command = args.join(" ").slice(0, 80);
   const label = `leadwright ${command}`;
@@ -147,7 +141,7 @@ async function runCli(
       args: [leadwrightCliEntry(checkoutRoot), ...args, ...(stdinObject !== undefined ? ["--stdin"] : [])],
       cwd: checkoutRoot,
       stdinText: stdinObject !== undefined ? JSON.stringify(stdinObject) : undefined,
-      env: leadwrightChildEnv(options, operator),
+      env: leadwrightChildEnv(options),
     },
     label,
     options,
@@ -156,7 +150,8 @@ async function runCli(
 
   const reply = parseReply(run.stdout);
   if (reply === null) {
-    const stderr = run.stderr.trim().slice(0, 500);
+    // Scrub before cutting, so no part of the secret survives the cut.
+    const stderr = (secret ? run.stderr.split(secret).join("[operator secret]") : run.stderr).trim().slice(0, 500);
     return {
       kind: "transport_failed",
       reason: `${label} gave no JSON reply (exit ${String(run.exitCode)})${stderr ? `: ${stderr}` : ""}`,
@@ -240,7 +235,7 @@ export async function runLeadwrightOperatorCli(
   }
   const secret = readOperatorSecret(secretDeps);
   if (!secret.ok) return { kind: "secret_unavailable", reason: secret.reason, message: secret.message };
-  const outcome = await runCli(checkoutRoot, args, { ...options.input, operatorSecret: secret.secret }, options, true);
+  const outcome = await runCli(checkoutRoot, args, { ...options.input, operatorSecret: secret.secret }, options, secret.secret);
   return scrubSecret(outcome, secret.secret);
 }
 
@@ -294,7 +289,12 @@ export function leadwrightCliHttp(outcome: LeadwrightCliOutcome): LeadwrightCliH
       return { status: 409, body: { error: "busy", message: msg, retryable: true } };
     case "usage":
       return { status: 500, body: { error: "leadwright_usage", message: msg } };
-    case "failed":
-      return { status: 502, body: { error: "leadwright_failed", message: msg, applied: reply.error?.applied === true } };
+    case "failed": {
+      // Without the CLI's own `applied` the outcome is unknown ("re-read first").
+      const error: unknown = reply.error;
+      const said = typeof error === "object" && error !== null ? (error as { applied?: unknown }).applied : undefined;
+      const applied = typeof said === "boolean" ? said : null;
+      return { status: 502, body: { error: "leadwright_failed", message: msg, applied, outcomeUnknown: applied === null } };
+    }
   }
 }

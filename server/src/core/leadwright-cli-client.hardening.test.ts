@@ -43,8 +43,9 @@ describe("error.code agrees with the exit code", () => {
 
 describe("the child's environment", () => {
   it("passes the WebUI's leads folder as LEADWRIGHT_LEADS_ROOT, and leaves the env alone otherwise", () => {
-    expect(leadwrightChildEnv({}, false)).toBeUndefined();
-    expect(leadwrightChildEnv({ leadsRoot: "/leads" }, false, { PATH: "p" })).toEqual({ PATH: "p", LEADWRIGHT_LEADS_ROOT: "/leads" });
+    expect(leadwrightChildEnv({}, { PATH: "p" })).toEqual({ PATH: "p" });
+    expect(leadwrightChildEnv({ leadsRoot: "/leads" }, { PATH: "p" })).toEqual({ PATH: "p", LEADWRIGHT_LEADS_ROOT: "/leads" });
+    expect(leadwrightChildEnv({}, { LEADWRIGHT_TASK_ID: "t", LEADWRIGHT_ASSISTANT: "a", LEADWRIGHT_CONFIG: "c" })).toEqual({});
   });
 
   // @covers FR-01.71
@@ -150,5 +151,36 @@ describe("operator transport failure", () => {
     leadwrightCliHttp(outcome);
     expect(JSON.stringify(warn.mock.calls)).not.toContain(SECRET);
     warn.mockRestore();
+  });
+});
+
+describe("a generic failed refusal", () => {
+  it.each([
+    ["omits applied", {}, null, true],
+    ["says applied: true", { applied: true }, true, false],
+    ["says applied: false", { applied: false }, false, false],
+  ])("when the reply %s, the browser gets applied %s and outcomeUnknown accordingly", async (_n, extra, applied, unknown) => {
+    const { spawn } = scriptedSpawn([{ stdout: refusal("failed", extra), code: 1 }]);
+    const outcome = await runLeadwrightCli(CHECKOUT, ["state", "create", "p"], { spawn: spawn as never });
+    expect(leadwrightCliHttp(outcome).body).toMatchObject({ error: "leadwright_failed", applied, outcomeUnknown: unknown });
+  });
+
+  it("a code that disagrees with the exit is failed with an unknown outcome", async () => {
+    const { spawn } = scriptedSpawn([{ stdout: refusal("denied"), code: 4 }]);
+    const outcome = await runLeadwrightCli(CHECKOUT, ["state", "create", "p"], { spawn: spawn as never });
+    expect(leadwrightCliHttp(outcome).body).toMatchObject({ applied: null, outcomeUnknown: true });
+  });
+
+  it("scrubs a secret that straddles the 500-character cut of a logged stderr", async () => {
+    const { spawn } = scriptedSpawn([contractReply(), { stdout: "", code: 1 }]);
+    const outcome = await runLeadwrightOperatorCli(CHECKOUT, ["state", "create", "p"], {
+      spawn: ((cmd: string, args: string[], opts: Record<string, unknown>) => {
+        const child = (spawn as unknown as (c: string, a: string[], o: Record<string, unknown>) => ReturnType<typeof fakeChild>)(cmd, args, opts);
+        child.stderr.emit("data", Buffer.from(`${"x".repeat(480)}${SECRET} tail`));
+        return child;
+      }) as never,
+      secretDeps,
+    });
+    expect(outcome.kind === "transport_failed" && outcome.reason).not.toContain(SECRET.slice(0, 10));
   });
 });

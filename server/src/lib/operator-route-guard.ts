@@ -84,7 +84,7 @@ export function createOperatorRouteGuard(deps: OperatorRouteGuardDeps): Middlewa
       deps.audit({
         at: (deps.now ?? (() => new Date()))().toISOString(),
         method: c.req.method,
-        path: c.req.path,
+        path: c.req.path.slice(0, MAX_HEADER_CHARS),
         outcome: reason === undefined ? "passed" : "refused",
         ...(reason !== undefined ? { reason } : {}),
         origin: clip(origin),
