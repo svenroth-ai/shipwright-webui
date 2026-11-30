@@ -1,0 +1,12 @@
+{
+  "stage": "spec-compliance",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "Round 2 PASS at 3237db0e3. Round-1 divergence (AC1 / item-3: Org page did not show stage or active state) fixed: LeadCard header renders lead-stage-status, unit-tested and e2e-tested with two assistants and no org-chart.json. AC2-AC6 hold; the legacy wizard write path is scoped to B2/14C, disclosed in Out of Scope and allowlisted by name in the AC4 scan.",
+  "ac_verdicts": [
+    {"ac": "FR-01.71.AC02", "verdict": "matches", "diff_location": "client/e2e/flows/org-page.spec.ts:57", "reason": "Presence keys on 404 leadwright_absent; absent hides Org entries, links and the wizard on all three routes; broken keeps the entries and names the failure.", "weakens": false},
+    {"ac": "FR-01.71.AC07", "verdict": "matches", "diff_location": "server/src/routes/org-inventory-composite.ts:38", "reason": "The authority panel shows the retired reason through AuthorityPanel's not-measured branch, as the new text requires.", "weakens": true},
+    {"ac": "item-3", "verdict": "matches", "diff_location": "client/src/components/org/LeadCard.tsx:64", "reason": "Each lead card shows 'Stage: <stage> - active|inactive' from leadwright.json; e2e with two assistants proves both.", "weakens": false},
+    {"ac": "item-4", "verdict": "matches", "diff_location": "server/src/core/leadwright-state-reader.ts:216", "reason": "fstat cache key (mtime, ctime, size, inode) returns the cached result without parsing; any change re-reads.", "weakens": false}
+  ]
+}

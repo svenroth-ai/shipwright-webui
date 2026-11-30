@@ -36,9 +36,10 @@ function renderTiles() {
 }
 
 describe("OrgSharedDocs", () => {
+  // @covers FR-01.71
   it("renders all five document tiles", () => {
     renderTiles();
-    expect(screen.getByTestId("org-shared-doc-view-org-chart.json")).toBeInTheDocument();
+    expect(screen.getByTestId("org-shared-doc-view-leadwright.json")).toBeInTheDocument();
     expect(screen.getByTestId("org-shared-doc-view-conventions.md")).toBeInTheDocument();
     expect(screen.getByTestId("org-shared-doc-view-principal.md")).toBeInTheDocument();
     expect(screen.getByTestId("org-shared-doc-view-decision_log.md")).toBeInTheDocument();
@@ -70,11 +71,14 @@ describe("OrgSharedDocs", () => {
     await waitFor(() => expect(screen.getByText("Conventions body")).toBeInTheDocument());
   });
 
-  it("opens the JSON viewer for org-chart.json, stringifying the chart via fetchOrgChart", async () => {
+  // @covers FR-01.71
+  it("opens the JSON viewer for the leadwright.json tile, stringifying the assistants view via fetchOrgChart", async () => {
     mockedFetchOrgChart.mockResolvedValue({ version: 1, po: "sven", leads: {} });
     renderTiles();
 
-    fireEvent.click(screen.getByTestId("org-shared-doc-view-org-chart.json"));
+    expect(screen.getByText("leadwright.json")).toBeInTheDocument();
+    expect(screen.queryByText("org-chart.json")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("org-shared-doc-view-leadwright.json"));
 
     await waitFor(() => expect(screen.getByTestId("org-doc-viewer-json")).toBeInTheDocument());
     expect(mockedFetchOrgChart).toHaveBeenCalled();

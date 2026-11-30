@@ -11,25 +11,10 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 
 import { createOrgApiRouter } from "../org.js";
+import { makeAssistant, writeAssistants } from "../../test/leadwright-state-fixture.js";
 
 function seedChart(leadsRoot: string, leadId: string) {
-  writeFileSync(
-    path.join(leadsRoot, "org-chart.json"),
-    JSON.stringify({
-      version: 1,
-      po: "sven",
-      leads: {
-        [leadId]: {
-          domain: "acme",
-          name: "Acme Lead",
-          reports_to: null,
-          manages: [],
-          charter_path: `${leadId}/charter.md`,
-        },
-      },
-    }),
-    "utf8",
-  );
+  writeAssistants(leadsRoot, { [leadId]: makeAssistant(leadId, { name: "Acme Lead" }) });
 }
 
 describe("createOrgApiRouter — per-lead Docs-block reads", () => {
@@ -40,7 +25,7 @@ describe("createOrgApiRouter — per-lead Docs-block reads", () => {
     // Code-review fix: the two routes covered here now refuse a
     // syntactically-valid but unregistered leadId (same posture as the
     // charter PUT route's `unknown_lead` fix) — every fixture below needs
-    // its leadId registered in org-chart.json to reach the underlying read.
+    // its leadId registered in leadwright.json to reach the underlying read.
     seedChart(leadsRoot, "acme-lead");
   });
 

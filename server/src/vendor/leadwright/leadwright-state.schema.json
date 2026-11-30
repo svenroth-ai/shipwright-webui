@@ -1,0 +1,1144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/svenroth-ai/leadwright/schemas/leadwright-state.schema.json",
+  "title": "LeadwrightState",
+  "description": "Leadwright's own state: assistants, outputs, messages, items, watch assignments and runtime counters. Lives at <leadsRoot>/leadwright.json; a missing file is an empty store, and a zero-length file is damage (a lost write), never an empty store. Leadwright is the only writer (under a lock on the sibling file leadwright.json.lock-target); every other reader validates against this mirror. Not enforced by this mirror, only by Leadwright: readRoots, writeRoots and watchPaths are absolute paths on the host OS (lib/path-fully-qualified.ts); budget.pause_at is below budget.hard_stop_at; and the rules across records (no reporting loop, approver is \"you\" or the assistant's reports_to and never itself, no assistant wakes on its own output, trustApprovals and every referenced assistant exist, a non-archived assistant references no archived one, a message names an existing output in about and an existing message in replyTo and is not to its sender, and an output_approval or message item names an existing output or message) live in lib/leadwright-state-validate.ts. GENERATED from lib/leadwright-state-schema.ts by scripts/generate-leadwright-state-schema.ts; do not hand-edit.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "assistants": {
+      "type": "object",
+      "patternProperties": {
+        "^(?!you$)[a-z0-9][a-z0-9-]*$": {
+          "$ref": "#/$defs/Assistant"
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "outputs": {
+      "type": "object",
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$": {
+          "$ref": "#/$defs/Output"
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "messages": {
+      "type": "object",
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$": {
+          "$ref": "#/$defs/Message"
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "items": {
+      "type": "object",
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$": {
+          "$ref": "#/$defs/Item"
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "watchedBy": {
+      "type": "object",
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$": {
+          "$ref": "#/$defs/WatchedBy"
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "runtime": {
+      "$ref": "#/$defs/Runtime",
+      "default": {
+        "wakesPerDay": {},
+        "consumedEvents": {},
+        "answersPerTurnRef": {},
+        "answersPerSession": {},
+        "roundsPerPairTopic": {}
+      }
+    }
+  },
+  "required": [
+    "schemaVersion"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Assistant": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "rev": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Per-record revision, the If-Match token; Leadwright bumps it on every change of the record"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "skill": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?(\\/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$"
+            },
+            "reports_to": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                }
+              ]
+            },
+            "stage": {
+              "type": "string",
+              "enum": [
+                "watches",
+                "proposes",
+                "acts"
+              ],
+              "default": "watches"
+            },
+            "wake": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "schedule": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "cron expression; unit 2 enforces the one-minute minimum"
+                    }
+                  },
+                  "required": [
+                    "schedule"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "event": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "const": "output_approved"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "from"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "triage_entry",
+                                "campaign_stopped",
+                                "watched_session_stopped",
+                                "task_done",
+                                "file_changed"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "event"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "output": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "check": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "the output's check script, relative to the skill folder"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "approver": {
+              "oneOf": [
+                {
+                  "const": "you"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                }
+              ],
+              "default": "you"
+            },
+            "readRoots": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+              },
+              "default": []
+            },
+            "writeRoots": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+              },
+              "default": []
+            },
+            "budget": {
+              "type": "object",
+              "properties": {
+                "window": {
+                  "const": "rolling-7d"
+                },
+                "usd": {
+                  "oneOf": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "pause_at": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "default": 0.85
+                },
+                "hard_stop_at": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "default": 0.95
+                }
+              },
+              "required": [
+                "window"
+              ],
+              "additionalProperties": false,
+              "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+            },
+            "trustApprovals": {
+              "type": "object",
+              "patternProperties": {
+                "^(?!you$)[a-z0-9][a-z0-9-]*$": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false,
+              "default": {}
+            },
+            "learnings_path": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^(?![A-Za-z]:)(?![\\\\/])(?!.*\\.\\.).+$"
+            },
+            "max_concurrent_tasks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "allowed_tools": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "default": []
+            },
+            "model": {
+              "type": "string",
+              "enum": [
+                "fast",
+                "balanced",
+                "deep"
+              ]
+            },
+            "actionId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "watchPaths": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+              }
+            },
+            "pluginDirs": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+              }
+            },
+            "beatTimeoutMs": {
+              "type": "integer",
+              "minimum": 10000,
+              "maximum": 900000
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "inactive"
+              ]
+            }
+          },
+          "required": [
+            "rev",
+            "name",
+            "skill",
+            "reports_to",
+            "wake",
+            "output",
+            "budget",
+            "learnings_path",
+            "max_concurrent_tasks",
+            "model",
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rev": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Per-record revision, the If-Match token; Leadwright bumps it on every change of the record"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "skill": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?(\\/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$"
+            },
+            "reports_to": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                }
+              ]
+            },
+            "stage": {
+              "type": "string",
+              "enum": [
+                "watches",
+                "proposes",
+                "acts"
+              ],
+              "default": "watches"
+            },
+            "wake": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "schedule": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "cron expression; unit 2 enforces the one-minute minimum"
+                    }
+                  },
+                  "required": [
+                    "schedule"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "event": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "const": "output_approved"
+                            },
+                            "from": {
+                              "type": "string",
+                              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "from"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "triage_entry",
+                                "campaign_stopped",
+                                "watched_session_stopped",
+                                "task_done",
+                                "file_changed"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "event"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "output": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "check": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "the output's check script, relative to the skill folder"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "approver": {
+              "oneOf": [
+                {
+                  "const": "you"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                }
+              ],
+              "default": "you"
+            },
+            "readRoots": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+              },
+              "default": []
+            },
+            "writeRoots": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+              },
+              "default": []
+            },
+            "budget": {
+              "type": "object",
+              "properties": {
+                "window": {
+                  "const": "rolling-7d"
+                },
+                "usd": {
+                  "oneOf": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "pause_at": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "default": 0.85
+                },
+                "hard_stop_at": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "default": 0.95
+                }
+              },
+              "required": [
+                "window"
+              ],
+              "additionalProperties": false,
+              "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+            },
+            "trustApprovals": {
+              "type": "object",
+              "patternProperties": {
+                "^(?!you$)[a-z0-9][a-z0-9-]*$": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false,
+              "default": {}
+            },
+            "learnings_path": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^(?![A-Za-z]:)(?![\\\\/])(?!.*\\.\\.).+$"
+            },
+            "max_concurrent_tasks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "allowed_tools": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "default": []
+            },
+            "model": {
+              "type": "string",
+              "enum": [
+                "fast",
+                "balanced",
+                "deep"
+              ]
+            },
+            "actionId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "watchPaths": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+              }
+            },
+            "pluginDirs": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+              }
+            },
+            "beatTimeoutMs": {
+              "type": "integer",
+              "minimum": 10000,
+              "maximum": 900000
+            },
+            "status": {
+              "const": "archived"
+            },
+            "statusBeforeArchive": {
+              "type": "string",
+              "enum": [
+                "active",
+                "inactive"
+              ]
+            }
+          },
+          "required": [
+            "rev",
+            "name",
+            "skill",
+            "reports_to",
+            "wake",
+            "output",
+            "budget",
+            "learnings_path",
+            "max_concurrent_tasks",
+            "model",
+            "status"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Output": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "rev": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Per-record revision, the If-Match token; Leadwright bumps it on every change of the record"
+            },
+            "assistant": {
+              "type": "string",
+              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ref": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000,
+              "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$",
+              "description": "what the output is (a path, a URL, a document id), set by the assistant that proposes it"
+            },
+            "proposedBy": {
+              "type": "string",
+              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+            },
+            "at": {
+              "type": "string",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "ISO-8601 timestamp with an offset"
+            },
+            "taskId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "proposed"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$"
+            }
+          },
+          "required": [
+            "rev",
+            "assistant",
+            "name",
+            "at",
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rev": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Per-record revision, the If-Match token; Leadwright bumps it on every change of the record"
+            },
+            "assistant": {
+              "type": "string",
+              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ref": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000,
+              "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$",
+              "description": "what the output is (a path, a URL, a document id), set by the assistant that proposes it"
+            },
+            "proposedBy": {
+              "type": "string",
+              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+            },
+            "at": {
+              "type": "string",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "ISO-8601 timestamp with an offset"
+            },
+            "taskId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "status": {
+              "const": "approved"
+            },
+            "approvedBy": {
+              "oneOf": [
+                {
+                  "const": "you"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                }
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$"
+            }
+          },
+          "required": [
+            "rev",
+            "assistant",
+            "name",
+            "at",
+            "status",
+            "approvedBy"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rev": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Per-record revision, the If-Match token; Leadwright bumps it on every change of the record"
+            },
+            "assistant": {
+              "type": "string",
+              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ref": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000,
+              "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$",
+              "description": "what the output is (a path, a URL, a document id), set by the assistant that proposes it"
+            },
+            "proposedBy": {
+              "type": "string",
+              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+            },
+            "at": {
+              "type": "string",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "ISO-8601 timestamp with an offset"
+            },
+            "taskId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "status": {
+              "const": "rejected"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$"
+            }
+          },
+          "required": [
+            "rev",
+            "assistant",
+            "name",
+            "at",
+            "status",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Message": {
+      "type": "object",
+      "properties": {
+        "rev": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Per-record revision, the If-Match token; Leadwright bumps it on every change of the record"
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+        },
+        "about": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+          "description": "the output this message is about (a key of outputs); also its topic for the round count"
+        },
+        "replyTo": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+          "description": "the message this one answers (a key of messages)"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$"
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "ISO-8601 timestamp with an offset"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "this message's number within its pair and topic (runtime.roundsPerPairTopic), counted when it is stored"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "proposed",
+            "sent",
+            "read",
+            "answered",
+            "refused"
+          ]
+        }
+      },
+      "required": [
+        "rev",
+        "from",
+        "to",
+        "text",
+        "at",
+        "round",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "Item": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "rev": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Per-record revision, the If-Match token; Leadwright bumps it on every change of the record"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "output_approval",
+                "assistant_approval",
+                "watcher_answer",
+                "message",
+                "brake",
+                "interrupted",
+                "learning_fold"
+              ]
+            },
+            "assistant": {
+              "type": "string",
+              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+            },
+            "ref": {
+              "type": "string",
+              "minLength": 1,
+              "description": "what the item is about: an output key (output_approval), a message key (message)"
+            },
+            "sessionTaskId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "at": {
+              "type": "string",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "ISO-8601 timestamp with an offset"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "open",
+                "gone"
+              ]
+            }
+          },
+          "required": [
+            "rev",
+            "kind",
+            "assistant",
+            "at",
+            "state"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rev": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Per-record revision, the If-Match token; Leadwright bumps it on every change of the record"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "output_approval",
+                "assistant_approval",
+                "watcher_answer",
+                "message",
+                "brake",
+                "interrupted",
+                "learning_fold"
+              ]
+            },
+            "assistant": {
+              "type": "string",
+              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+            },
+            "ref": {
+              "type": "string",
+              "minLength": 1,
+              "description": "what the item is about: an output key (output_approval), a message key (message)"
+            },
+            "sessionTaskId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "at": {
+              "type": "string",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "ISO-8601 timestamp with an offset"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "approved",
+                "declined"
+              ]
+            },
+            "decidedBy": {
+              "oneOf": [
+                {
+                  "const": "you"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                }
+              ]
+            }
+          },
+          "required": [
+            "rev",
+            "kind",
+            "assistant",
+            "at",
+            "state",
+            "decidedBy"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "WatchedBy": {
+      "type": "object",
+      "properties": {
+        "assistant": {
+          "type": "string",
+          "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+        },
+        "setBy": {
+          "const": "operator"
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "ISO-8601 timestamp with an offset"
+        }
+      },
+      "required": [
+        "assistant",
+        "setBy",
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    "Runtime": {
+      "type": "object",
+      "properties": {
+        "wakesPerDay": {
+          "type": "object",
+          "patternProperties": {
+            "^(?!you$)[a-z0-9][a-z0-9-]*$": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "day",
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "default": {}
+        },
+        "consumedEvents": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "string",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "ISO-8601 timestamp with an offset"
+              },
+              "result": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "at",
+              "result"
+            ],
+            "additionalProperties": false
+          },
+          "default": {}
+        },
+        "answersPerTurnRef": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "string",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "ISO-8601 timestamp with an offset"
+              }
+            },
+            "required": [
+              "at"
+            ],
+            "additionalProperties": false
+          },
+          "default": {}
+        },
+        "answersPerSession": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            }
+          },
+          "default": {}
+        },
+        "roundsPerPairTopic": {
+          "type": "object",
+          "patternProperties": {
+            "^(?!you\\|)[a-z0-9][a-z0-9-]*\\|(?!you\\|)[a-z0-9][a-z0-9-]*\\|(?:[A-Za-z0-9][A-Za-z0-9._:-]{0,127}|\\(general\\))$": {
+              "type": "object",
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "default": {},
+          "description": "messages stored per assistant pair and topic; key '<a>|<b>|<topic>': the two assistant ids in ascending order, then the output key the messages are about, or '(general)' for messages about no output. '|' and '(' lie outside both id charsets, so a key splits one way only"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

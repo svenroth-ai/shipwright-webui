@@ -11,29 +11,23 @@ import { formatRelativeTime } from "../../lib/formatTime";
  * Plain-language gloss for a cadence that couldn't be resolved (FR-04.06) —
  * "unknown" must never render as if it were a measured value.
  *
- * `org_chart_invalid` is overloaded server-side (`org-chart-lookup.ts`):
- * it covers both "the whole org-chart.json is corrupt" AND "this lead has
- * no (or a malformed) `triggers.cron` block". By the time this code path
- * runs — inside the composite roster's per-lead `lastRunCore` call — the
- * chart has ALREADY parsed successfully (a corrupt chart fails the whole
- * `/api/org/leads` read earlier, in `orgChartCore`, before any per-lead
- * builder runs). So here `org_chart_invalid` can only mean the narrower
- * case: this specific lead has no cron trigger configured. Wording it as
- * "org chart invalid" would tell an operator to go check a file that is
- * provably fine (review finding #10) — say what's actually true instead.
+ * Since assistant-sessions WU B1 the cadence comes from the assistant's
+ * `wake` in leadwright.json: `not_scheduled` is the ordinary case of an
+ * assistant woken by an event, which has no cadence at all.
  */
 export function cadenceUnresolvedReasonText(reason: CadenceUnresolvedReason | undefined): string {
   switch (reason) {
     case "invalid_cron":
       return "cadence schedule invalid";
-    case "org_chart_missing":
-      return "org chart missing";
-    case "org_chart_symlink":
-      return "org chart unreadable";
-    case "org_chart_invalid":
-      return "cadence not configured for this lead";
+    case "not_scheduled":
+      return "woken by an event, not a schedule";
+    case "leadwright_absent":
+      return "Leadwright is not set up";
+    case "leadwright_symlink":
+    case "leadwright_invalid":
+      return "Leadwright state unreadable";
     case "lead_not_found":
-      return "lead not found in org chart";
+      return "assistant not found";
     default:
       return "cadence unresolved";
   }

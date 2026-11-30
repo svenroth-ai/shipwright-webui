@@ -10,35 +10,24 @@ import {
   type SeededProject,
 } from "../helpers/fixtures";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
+import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
 
 // iterate-2026-09-09-leadwright-gate-org-presence — the Bot dropdown +
 // BellDot toggle this spec drives now render only when an org chart is
 // present (useOrgChartPresence !== "absent"). Without this, the isolated
-// stack's empty-registry default (no `~/.claude/leads/org-chart.json`)
+// stack's empty-registry default (no `~/.claude/leads/leadwright.json`)
 // reads as "absent" and the toolbar controls wouldn't exist at all — this
 // spec is about the filter behavior, not the presence gate itself, so a
 // chart is seeded to keep it on the "present" path.
 const LEADS_ROOT = guardedLeadsRoot();
-const CHART_PATH = path.join(LEADS_ROOT, "org-chart.json");
+const CHART_PATH = path.join(LEADS_ROOT, LEADWRIGHT_STATE_FILE);
 function writeChart() {
   mkdirSync(LEADS_ROOT, { recursive: true });
   writeFileSync(
     CHART_PATH,
     // One named assistant so the board's purple pill can prove it resolves
     // an id to the org chart's display name (AS-3); src-123 stays unnamed.
-    JSON.stringify({
-      version: 1,
-      po: "sven",
-      leads: {
-        "src-456": {
-          domain: "src-456",
-          name: "Source scout",
-          reports_to: null,
-          manages: [],
-          charter_path: "src-456/charter.md",
-        },
-      },
-    }),
+    leadwrightStateJson({ "src-456": { name: "Source scout" } }),
     "utf8",
   );
 }

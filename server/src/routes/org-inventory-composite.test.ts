@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 
-import { buildLeadInventoryEntry, buildOrgInventory } from "./org-inventory-composite.js";
+import { AUTHORITY_RETIRED, buildLeadInventoryEntry, buildOrgInventory } from "./org-inventory-composite.js";
 import type { AuditLinesGuardedResult } from "../external/org/audit-log.js";
 
 const VALID_BEAT_ID = "9f1c9e2a-2b1e-4a1e-9c1e-1a2b3c4d5e6f";
@@ -32,6 +32,7 @@ describe("buildLeadInventoryEntry", () => {
 
   const noAuditFn = (): AuditLinesGuardedResult => ({ status: 404, body: { error: "not_found" } });
 
+  // @covers FR-01.71
   it("bounds beats to the 48h window but includes an unparseable startedAt value (fail toward showing)", () => {
     writeRegister([
       { sessionId: "s1", beatId: VALID_BEAT_ID, leadId: "lead-a", pid: 1, startedAt: "2026-09-08T02:00:00Z", closedAt: "2026-09-08T03:00:00Z" },
@@ -41,12 +42,12 @@ describe("buildLeadInventoryEntry", () => {
     const entry = buildLeadInventoryEntry(
       { leadsRoot, now: () => NOW, readAuditLinesFn: noAuditFn },
       "lead-a",
-      undefined,
     );
     expect(entry.totalBeatsInRegister).toBe(3);
     expect(entry.beats.map((b) => b.beatId)).toEqual([VALID_BEAT_ID, "cccccccc-cccc-4ccc-9ccc-cccccccccccc"]);
   });
 
+  // @covers FR-01.71
   it("orders bounded beats startedAt-ascending", () => {
     writeRegister([
       { sessionId: "s1", beatId: OTHER_BEAT_ID, leadId: "lead-a", pid: 1, startedAt: "2026-09-08T04:00:00Z", closedAt: null },
@@ -55,11 +56,11 @@ describe("buildLeadInventoryEntry", () => {
     const entry = buildLeadInventoryEntry(
       { leadsRoot, now: () => NOW, readAuditLinesFn: noAuditFn },
       "lead-a",
-      undefined,
     );
     expect(entry.beats.map((b) => b.beatId)).toEqual([VALID_BEAT_ID, OTHER_BEAT_ID]);
   });
 
+  // @covers FR-01.71
   it("a beat with a BEAT_ID_RE-refused beatId degrades ONLY that beat's steps to unreadable, never the whole lead", () => {
     writeRegister([
       { sessionId: "s1", beatId: "not-a-uuid", leadId: "lead-a", pid: 1, startedAt: "2026-09-08T02:00:00Z", closedAt: null },
@@ -67,12 +68,12 @@ describe("buildLeadInventoryEntry", () => {
     const entry = buildLeadInventoryEntry(
       { leadsRoot, now: () => NOW, readAuditLinesFn: noAuditFn },
       "lead-a",
-      undefined,
     );
     expect(entry.beats).toHaveLength(1);
     expect(entry.beats[0].steps).toEqual({ status: "unreadable" });
   });
 
+  // @covers FR-01.71
   it("marks unclaimedEffect found for a beat named in the audit scan", () => {
     writeRegister([
       { sessionId: "s1", beatId: VALID_BEAT_ID, leadId: "lead-a", pid: 1, startedAt: "2026-09-08T02:00:00Z", closedAt: null },
@@ -83,10 +84,11 @@ describe("buildLeadInventoryEntry", () => {
         JSON.stringify({ ts: "2026-09-08T02:30:00Z", kind: "beat_effect_not_claimed", beat_id: VALID_BEAT_ID }),
       ],
     });
-    const entry = buildLeadInventoryEntry({ leadsRoot, now: () => NOW, readAuditLinesFn }, "lead-a", undefined);
+    const entry = buildLeadInventoryEntry({ leadsRoot, now: () => NOW, readAuditLinesFn }, "lead-a");
     expect(entry.beats[0].unclaimedEffect).toEqual({ status: "found" });
   });
 
+  // @covers FR-01.71
   it("degrades every bounded beat's unclaimedEffect to unknown when the audit scan itself degrades", () => {
     writeRegister([
       { sessionId: "s1", beatId: VALID_BEAT_ID, leadId: "lead-a", pid: 1, startedAt: "2026-09-08T02:00:00Z", closedAt: null },
@@ -95,42 +97,41 @@ describe("buildLeadInventoryEntry", () => {
     const entry = buildLeadInventoryEntry(
       { leadsRoot, now: () => NOW, readAuditLinesFn: failingAuditFn },
       "lead-a",
-      undefined,
     );
     expect(entry.beats[0].unclaimedEffect).toEqual({ status: "unknown" });
   });
 
+  // @covers FR-01.71
   it("a lead with no register file at all reads as zero beats, not an error", () => {
     const entry = buildLeadInventoryEntry(
       { leadsRoot, now: () => NOW, readAuditLinesFn: noAuditFn },
       "lead-a",
-      undefined,
     );
     expect(entry).toEqual({
       leadId: "lead-a",
       totalBeatsInRegister: 0,
       beats: [],
       register: { status: "ok" },
-      authority: { measured: false, reason: "not readable at the default charter path" },
+      authority: AUTHORITY_RETIRED,
     });
   });
 
+  // @covers FR-01.71
   it("a corrupt beat-register.json degrades to register:{status:'unreadable'}, never a false 'zero beats'", () => {
     writeFileSync(path.join(leadsRoot, "lead-a", "beat-register.json"), "{not valid json", "utf8");
     const entry = buildLeadInventoryEntry(
       { leadsRoot, now: () => NOW, readAuditLinesFn: noAuditFn },
       "lead-a",
-      undefined,
     );
     expect(entry.register).toEqual({ status: "unreadable" });
     expect(entry.beats).toEqual([]);
   });
 
+  // @covers FR-01.71
   it("an invalid leadId (LEAD_ID_RE-refused) degrades the register to unreadable rather than reading through it", () => {
     const entry = buildLeadInventoryEntry(
       { leadsRoot, now: () => NOW, readAuditLinesFn: noAuditFn },
       "../escape",
-      undefined,
     );
     expect(entry.register).toEqual({ status: "unreadable" });
     expect(entry.beats).toEqual([]);
@@ -138,6 +139,7 @@ describe("buildLeadInventoryEntry", () => {
 });
 
 describe("buildOrgInventory", () => {
+  // @covers FR-01.71
   it("keys the response by leadId, one entry per lead", () => {
     const leadsRoot = mkdtempSync(path.join(tmpdir(), "org-inventory-roster-"));
     try {
@@ -146,10 +148,7 @@ describe("buildOrgInventory", () => {
       const readAuditLinesFn = (): AuditLinesGuardedResult => ({ status: 404, body: { error: "not_found" } });
       const result = buildOrgInventory(
         { leadsRoot, now: () => NOW, readAuditLinesFn },
-        [
-          { leadId: "lead-a", charterPath: undefined },
-          { leadId: "lead-b", charterPath: undefined },
-        ],
+        ["lead-a", "lead-b"],
       );
       expect(Object.keys(result)).toEqual(["lead-a", "lead-b"]);
     } finally {

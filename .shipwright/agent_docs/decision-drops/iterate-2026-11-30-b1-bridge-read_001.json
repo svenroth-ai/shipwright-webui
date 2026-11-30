@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-11-30-b1-bridge-read",
+  "date": "2026-11-30",
+  "section": "Iterate — change: Org readers read leadwright.json",
+  "title": "One cached reader for Leadwright's state file replaces org-chart.json",
+  "context": "Leadwright unit 0A2 keeps every assistant in leadwright.json and no longer writes org-chart.json, so the Org pages read stale or missing data. The operator asked that no Leadwright feature shows when Leadwright is not set up.",
+  "decision": "Every org reader goes through server/src/core/leadwright-state-reader.ts: O_NOFOLLOW+fstat, a bigint stat cache key, and validation of only schemaVersion+assistants against the vendored Leadwright schema with the in-repo subset validator. The client keys presence on a 404 leadwright_absent.",
+  "consequences": "The Org page shows each assistant's stage and active state; with no state file every Leadwright surface is hidden and the direct routes show only the not-set-up state. The legacy wizard still writes org-chart.json until WU B2/14C, so B1 must not ship without B2.",
+  "rationale": "One reader gives one failure mapping (only a missing file is absent, everything else is broken) and one cache. Validating only the consumed slice keeps an additive Leadwright change elsewhere in the file from blanking the pages.",
+  "rejected": "A maintained JSON-schema library (ajv): no runtime dependency today and the subset refuses every keyword or form it does not implement. Whole-document validation: couples the WebUI to parts of the file it never reads.",
+  "commit": "",
+  "architecture_impact": "data-flow",
+  "spec_ref": ""
+}

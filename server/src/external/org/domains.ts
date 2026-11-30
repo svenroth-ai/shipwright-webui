@@ -3,11 +3,12 @@
  * (iterate-2026-09-07-leadwright-setup-wizard, W14).
  *
  * The ONE shared domain vocabulary: the union of every domain already on
- * the org chart (`org-chart.json leads[].domain`) and every domain already
- * used by a backlog card (webui's task store `domain` field) — closing the
- * defect at its source (both the wizard's domain select and
- * `LeadwrightFields.tsx`'s converted select read from this single route,
- * never two independently-drifting lists).
+ * the org chart (since assistant-sessions WU B1: every non-archived
+ * assistant id in `leadwright.json`, an assistant's domain being its id)
+ * and every domain already used by a backlog card (webui's task store
+ * `domain` field) — closing the defect at its source (both the wizard's
+ * domain select and `LeadwrightFields.tsx`'s converted select read from
+ * this single route, never two independently-drifting lists).
  *
  * `unclaimedCounts[domain]` mirrors leadwright's own claim predicate
  * (`isClaimableByLead`, lib/lead-task-extension.ts: `state === "draft" &&
@@ -17,7 +18,7 @@
  */
 import type { Hono } from "hono";
 
-import { readOrgChartFull, type OrgChartFullReadResult } from "./org-chart-full-read.js";
+import { orgChartCore, type OrgChartCoreResult } from "./org-chart.js";
 
 /** Narrowest shape this route needs out of `SdkSessionsStore` — mirrors the
  *  minimal-injection convention `org-threads-composite.ts`'s
@@ -29,7 +30,8 @@ export interface TaskDomainLookup {
 export interface DomainsRouteDeps {
   leadsRoot: string;
   store: TaskDomainLookup;
-  readOrgChartFullFn?: (deps: { leadsRoot: string }) => OrgChartFullReadResult;
+  /** Test seam — defaults to the real `orgChartCore` (leadwright.json). */
+  orgChartFn?: (deps: { leadsRoot: string }) => OrgChartCoreResult;
 }
 
 export type DomainsCoreResult =
@@ -37,12 +39,12 @@ export type DomainsCoreResult =
   | { status: 403 | 404 | 500 | 502; body: { error: string; detail?: string } };
 
 export function domainsCore(deps: DomainsRouteDeps): DomainsCoreResult {
-  const readOrgChartFullFn = deps.readOrgChartFullFn ?? readOrgChartFull;
-  const orgChartResult = readOrgChartFullFn({ leadsRoot: deps.leadsRoot });
-  if (orgChartResult.status !== 200) return orgChartResult;
+  const orgChartFn = deps.orgChartFn ?? orgChartCore;
+  const chart = orgChartFn({ leadsRoot: deps.leadsRoot });
+  if (chart.status !== 200) return chart;
 
   const domains = new Set<string>();
-  for (const lead of Object.values(orgChartResult.body.leads)) {
+  for (const lead of Object.values(chart.body.leads)) {
     if (lead.domain) domains.add(lead.domain);
   }
 

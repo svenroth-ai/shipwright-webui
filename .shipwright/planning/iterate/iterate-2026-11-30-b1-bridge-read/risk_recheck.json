@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-11-30-b1-bridge-read",
+  "risk_recheck": {
+    "changed_file_count": 83,
+    "diff_loc": 5206,
+    "risk_flags": [
+      "touches_auth",
+      "touches_billing",
+      "touches_migrations",
+      "touches_public_api"
+    ],
+    "diff_risk_flags": [],
+    "complexity_floor": "trivial",
+    "stage1_complexity": "medium",
+    "declared_complexity": "medium",
+    "effective_complexity": "medium",
+    "upgraded": false,
+    "plan_review_required": true,
+    "ci_ack_recorded": false,
+    "escalate": {
+      "required": false,
+      "reason_code": null,
+      "paths": []
+    }
+  }
+}

@@ -1,11 +1,11 @@
 /*
  * Org page — real-browser smoke (FR-01.71, iterate-2026-08-26-org-page).
  * Runs through the isolated stack (npm run test:e2e), which points HOME at a
- * fresh temp dir; `~/.claude/leads/org-chart.json` is therefore this file's
+ * fresh temp dir; `~/.claude/leads/leadwright.json` is therefore this file's
  * own fixture, seeded/removed per test — never the operator's real leads.
  *
  * Single-worker, sequential (playwright.config.ts: fullyParallel:false,
- * workers:1), so each test owning the SAME on-disk fixture (org-chart.json)
+ * workers:1), so each test owning the SAME on-disk fixture (leadwright.json)
  * never races another test or spec file.
  *
  *   AC-6a/AC-6b — absent chart: nav entries hidden, /org shows "not
@@ -25,21 +25,18 @@ import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
+import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
 
 const LEADS_ROOT = guardedLeadsRoot();
-const CHART_PATH = path.join(LEADS_ROOT, "org-chart.json");
+const CHART_PATH = path.join(LEADS_ROOT, LEADWRIGHT_STATE_FILE);
 
 function removeChart() {
   removeLeadsPath(LEADS_ROOT);
 }
 
-function writeChart(leads: Record<string, unknown>) {
+function writeChart(assistants: Parameters<typeof leadwrightStateJson>[0]) {
   mkdirSync(LEADS_ROOT, { recursive: true });
-  writeFileSync(
-    CHART_PATH,
-    JSON.stringify({ version: 1, po: "sven", leads }),
-    "utf8",
-  );
+  writeFileSync(CHART_PATH, leadwrightStateJson(assistants), "utf8");
 }
 
 function seedLead(leadId: string, opts: { charterBody?: string } = {}) {
@@ -70,6 +67,18 @@ test.describe("Org page — absent chart (AC-6a/AC-6b)", () => {
     await page.goto("/org");
     await expect(page.getByTestId("org-page-not-installed")).toBeVisible();
     await expect(page.getByTestId("org-page-broken")).toHaveCount(0);
+    // WU B1: only the "not set up" state, no New lead / Last night links.
+    await expect(page.getByTestId("org-new-lead-button")).toHaveCount(0);
+    await expect(page.getByTestId("org-inventory-link")).toHaveCount(0);
+
+    // ...and /org/new-lead, typed directly, never shows the wizard.
+    await page.goto("/org/new-lead");
+    await expect(page.getByTestId("lead-setup-not-installed")).toBeVisible();
+    await expect(page.getByTestId("lead-setup-wizard")).toHaveCount(0);
+
+    // ...and /org/inventory, typed directly, shows only its own empty state.
+    await page.goto("/org/inventory");
+    await expect(page.getByTestId("lead-inventory-not-installed")).toBeVisible();
   });
 });
 
@@ -93,7 +102,7 @@ test.describe("Org page — invalid chart (AC-7)", () => {
     await page.goto("/org");
     const broken = page.getByTestId("org-page-broken");
     await expect(broken).toBeVisible();
-    await expect(broken).toContainText("org_chart_invalid");
+    await expect(broken).toContainText("leadwright_state_invalid");
     await expect(page.getByTestId("org-page-not-installed")).toHaveCount(0);
   });
 });
@@ -102,15 +111,7 @@ test.describe("Org page — present, one lead (AC-1/AC-2/AC-3/AC-8)", () => {
   const LEAD_ID = "acme-lead";
 
   test.beforeEach(() => {
-    writeChart({
-      [LEAD_ID]: {
-        domain: "Acme",
-        name: "Acme Lead",
-        reports_to: null,
-        manages: [],
-        charter_path: `${LEAD_ID}/charter.md`,
-      },
-    });
+    writeChart({ [LEAD_ID]: { name: "Acme Lead" } });
     seedLead(LEAD_ID);
   });
   test.afterEach(() => removeChart());
@@ -151,6 +152,19 @@ test.describe("Org page — present, one lead (AC-1/AC-2/AC-3/AC-8)", () => {
     // so the steady state — no thread file yet — must render nothing, never
     // an error.
     await expect(page.getByTestId("org-thread-list")).toHaveCount(0);
+  });
+
+  // @covers FR-01.71
+  test("two assistants in leadwright.json both show with their stage and whether they are active (B1 AC1)", async ({ page }) => {
+    writeChart({
+      planner: { name: "Planner", stage: "proposes" },
+      writer: { name: "Writer", reports_to: "planner", stage: "acts", status: "inactive" },
+    });
+    await page.goto("/org");
+    const planner = page.locator('[data-testid="lead-card"][data-lead-id="planner"]');
+    const writer = page.locator('[data-testid="lead-card"][data-lead-id="writer"]');
+    await expect(planner.getByTestId("lead-stage-status")).toHaveText("Stage: proposes · active");
+    await expect(writer.getByTestId("lead-stage-status")).toHaveText("Stage: acts · inactive");
   });
 
   // @covers FR-01.71

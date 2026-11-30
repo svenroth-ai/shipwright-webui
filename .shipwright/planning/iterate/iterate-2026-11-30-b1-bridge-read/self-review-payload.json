@@ -1,0 +1,10 @@
+{"items": [
+  {"name": "Spec Compliance", "verdict": "pass", "note": "AC1 two-assistant route tests (chart + roster, no org-chart.json); AC2 spy-verified cache + re-read on change; AC3 drift test red against a mutated scratch copy, green against LW origin/main 1eb60d0; AC4 lexical scan with the legacy wizard modules allowlisted by name; AC5/AC6 presence keyed on leadwright_absent, OrgPage header links and the wizard route gated on present. Legacy wizard write path disclosed as a B2 dependency."},
+  {"name": "Error Handling", "verdict": "pass", "note": "Reader never throws: absent/symlink/empty/invalid/unsupported_version/read_failed, one HTTP mapping; only ENOENT is 404, every other failure is broken (403/500/502); parse errors expose only a position."},
+  {"name": "Security Basics", "verdict": "pass", "note": "O_NOFOLLOW + fstat on one fd (lstat fallback on Windows, documented); read-only, no write to any Leadwright file; ids validated by the vendored pattern; no secret or token touched."},
+  {"name": "Test Quality", "verdict": "pass", "note": "Reader tests incl. slice validation, Windows fallback, cache spy; validator per-keyword and keyword-form tests; route, lookup, composite and client hook/page/wizard-host tests; e2e fixtures moved to leadwright.json with direct-route assertions."},
+  {"name": "Performance Basics", "verdict": "pass", "note": "One fstat per request on a cache hit, no read or parse; validation only of the consumed slice."},
+  {"name": "Naming & Structure", "verdict": "pass", "note": "Reader in core/, projection in external/org/assistants-view.ts; charter-authority-read and role-extract deleted rather than left unused; new files under 300 lines."},
+  {"name": "Affected Boundaries", "verdict": "pass", "note": "Producer Leadwright state writer -> consumer readLeadwrightState: round trip probed with fixture files written by tmp+rename (schema-valid, archived arm, BOM, empty, newer version, unknown subtree); server view -> client mirror pinned by org-schema-sync tests."},
+  {"name": "Test Hygiene Probe", "verdict": "pass", "note": "scan_test_hygiene.py --diff: no findings."}
+]}

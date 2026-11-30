@@ -18,8 +18,6 @@ import type { Hono } from "hono";
 import { domainsCore, type TaskDomainLookup } from "../external/org/domains.js";
 import { verdictCore, type VerdictCoreDeps } from "../external/org/verdict.js";
 import { commitCore, type CommitCoreDeps } from "../external/org/commit.js";
-import { readOrgChartFull } from "../external/org/org-chart-full-read.js";
-import { daemonConfigReadCore } from "../external/org/daemon-config-read.js";
 import { runLeadwrightPreflight } from "../core/leadwright-preflight-transport.js";
 
 export interface LeadSetupWizardRouteDeps {
@@ -41,8 +39,6 @@ export function registerLeadSetupWizardRoutes(app: Hono, deps: LeadSetupWizardRo
     leadsRoot: deps.leadsRoot,
     leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot,
     webuiBaseUrl: deps.webuiBaseUrl,
-    readOrgChartFullFn: readOrgChartFull,
-    daemonConfigReadFn: daemonConfigReadCore,
     runLeadwrightPreflightFn: runLeadwrightPreflight,
   };
   app.post("/api/org/leads/verdict", async (c) => {
@@ -60,8 +56,6 @@ export function registerLeadSetupWizardRoutes(app: Hono, deps: LeadSetupWizardRo
     leadsRoot: deps.leadsRoot,
     leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot,
     webuiBaseUrl: deps.webuiBaseUrl,
-    readOrgChartFullFn: readOrgChartFull,
-    daemonConfigReadFn: daemonConfigReadCore,
   };
   app.post("/api/org/leads/commit", async (c) => {
     let requestBody: unknown;

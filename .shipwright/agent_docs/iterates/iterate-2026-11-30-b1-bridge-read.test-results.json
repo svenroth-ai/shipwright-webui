@@ -1,0 +1,126 @@
+{
+  "last_updated": "2026-09-19",
+  "iterate_latest": {
+    "run_id": "iterate-2026-11-30-b1-bridge-read",
+    "date": "2026-11-30",
+    "unit": {
+      "status": "passed",
+      "passed": 10935,
+      "skipped": 15,
+      "total": 10950
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 29,
+      "skipped": 0,
+      "total": 29
+    },
+    "design_fidelity": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Org page shows two assistants from leadwright.json with stage and active state, no org-chart.json (AC1)",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/org-page.spec.ts::two assistants in leadwright.json both show with their stage and whether they are active (B1 AC1) PASSED; server/src/routes/__tests__/org.test.ts AC1 PASSED"
+        },
+        {
+          "behavior": "Unchanged file is not re-parsed; a changed file is re-read (AC2)",
+          "disposition": "tested",
+          "evidence": "server/src/core/leadwright-state-reader.test.ts::an unchanged file is not re-parsed on the second read (spy-verified) PASSED"
+        },
+        {
+          "behavior": "A vendored schema differing from Leadwright's fails the drift test (AC3)",
+          "disposition": "tested",
+          "evidence": "server/src/types/leadwright-schema-drift.test.ts (checkout run against LW origin/main 1eb60d0; mutated copy fails at /required/1) + content pin test PASSED"
+        },
+        {
+          "behavior": "No server module names org-chart.json/daemon-config.json except the legacy write path commit-writes.ts; nothing names orgChartPath or imports a legacy reader (AC4)",
+          "disposition": "tested",
+          "evidence": "server/src/external/org/__tests__/no-legacy-org-reads.test.ts PASSED"
+        },
+        {
+          "behavior": "The wizard's verdict and commit build the proposal from leadwright.json; a changed file is verdict_stale, a missing one leadwright_absent (AC4)",
+          "disposition": "tested",
+          "evidence": "server/src/external/org/verdict.test.ts + commit.test.ts + leadwright-proposal-merge.test.ts PASSED"
+        },
+        {
+          "behavior": "With leadwright.json absent every Leadwright surface is hidden; /org, /org/new-lead, /org/inventory show only not-set-up (AC5/AC6, FR-01.71.AC02)",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/org-page.spec.ts::hides the nav entries and shows the not-installed empty state on direct navigation PASSED; LeadSetupWizardPage.test.tsx PASSED"
+        },
+        {
+          "behavior": "Broken state (invalid/empty/newer/read failure/403) stays distinct from absent",
+          "disposition": "tested",
+          "evidence": "client/src/hooks/useOrgChartPresence.test.ts PASSED; client/e2e/flows/org-page.spec.ts::keeps the nav entries and shows a page-level error naming the failure PASSED"
+        },
+        {
+          "behavior": "Last-night page authority panel retired with the stated reason (FR-01.71.AC07)",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/lead-inventory-page.spec.ts AC-4 PASSED; server/src/routes/org-inventory-composite.test.ts PASSED"
+        },
+        {
+          "behavior": "Reader fails closed: symlink, empty, non-regular file, newer version, invalid JSON shows only position",
+          "disposition": "tested",
+          "evidence": "server/src/core/leadwright-state-reader.test.ts PASSED"
+        },
+        {
+          "behavior": "Subset validator refuses unimplemented keywords and keyword forms",
+          "disposition": "tested",
+          "evidence": "server/src/core/json-schema-subset.test.ts PASSED"
+        },
+        {
+          "behavior": "Archived parent reads as the operator in chart and lookups",
+          "disposition": "tested",
+          "evidence": "server/src/external/org/__tests__/org-chart.test.ts + org-chart-lookup.test.ts PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 11,
+        "tested": 11,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 4,
+        "covered_acs": 4
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "cmd /c npm --prefix client run test:e2e:chromium -- client/e2e/flows/org-page.spec.ts client/e2e/flows/org-page.register.spec.ts client/e2e/flows/leadwright-gate-org-presence.spec.ts client/e2e/flows/lead-inventory-page.spec.ts client/e2e/flows/106-leadwright-setup-wizard.spec.ts client/e2e/flows/105-org-audit-timeline.spec.ts client/e2e/flows/lead-board-surface.spec.ts client/e2e/flows/claim-chip-filter.spec.ts client/e2e/flows/org-page.decisions-proposed.spec.ts client/e2e/flows/org-page.decisions-rejected.spec.ts",
+      "exit_code": 0,
+      "tests_run": 29,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-assistant-sessions--B1\\.shipwright\\runs\\iterate-2026-11-30-b1-bridge-read\\surface_verification.log",
+      "timestamp": "2026-11-30T14:39:35.763Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-09-19-fix-wizard-plan-card-white-text",
+    "commit": "518e204d2f9af2573189699781a2ba29ecb21205",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

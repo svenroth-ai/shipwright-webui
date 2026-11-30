@@ -2,14 +2,18 @@
  * verdict.ts — POST /api/external/org/verdict
  * (iterate-2026-09-07-leadwright-setup-wizard, W14).
  *
- * The wizard's live preview step. Merges the proposed new lead into the
- * CURRENT on-disk org-chart/daemon-config (never a client-assembled guess —
- * `mergeLeadProposal` is the single merge point, shared with the commit
- * route so preview and commit can never disagree on what was submitted)
- * and runs the merged proposal through L19's real `check-setup.ts`
- * subprocess via `runLeadwrightPreflight`. Never re-implements that
- * validation — this route's only job is assembling the input and relaying
- * the verdict.
+ * The wizard's live preview step. Builds the proposal from the CURRENT
+ * leadwright.json (never a client-assembled guess — `mergeLeadProposal` is
+ * the single merge point, shared with the commit route so preview and
+ * commit can never disagree on what was submitted) and runs it through
+ * leadwright's real `check-setup.ts` subprocess via
+ * `runLeadwrightPreflight`. Never re-implements that validation — this
+ * route's only job is assembling the input and relaying the verdict.
+ *
+ * Since assistant-sessions WU B1 the existing assistants come from
+ * leadwright.json (`readLeadwrightState`); org-chart.json, daemon-config.json
+ * and the other leads' charters are no longer read here. A leadwright.json
+ * failure maps through the one `stateFailureResponse` every org reader uses.
  *
  * `leadwrightCheckoutRoot` unset is a distinct, named 503 — the config
  * pointer is fail-closed by design (W14's "leadwright not reachable" gate).
@@ -20,14 +24,11 @@
  */
 import type { Hono } from "hono";
 
-import type { OrgChartFullReadResult } from "./org-chart-full-read.js";
-import type { DaemonConfigReadCoreResult } from "./daemon-config-read.js";
 import { mergeLeadProposal, computeProposalDigest, type DaemonConfigAdditions } from "./leadwright-proposal-merge.js";
 import { runLeadwrightPreflight, type LeadwrightTransportResult } from "../../core/leadwright-preflight-transport.js";
+import { readLeadwrightState, type LeadwrightStateResult } from "../../core/leadwright-state-reader.js";
 import type { PreflightLead } from "../../types/leadwright-preflight.js";
-import { readOrgChartFull } from "./org-chart-full-read.js";
-import { daemonConfigReadCore } from "./daemon-config-read.js";
-import { readExistingLeadCharters, type ReadOrgFileFn } from "./existing-charters-read.js";
+import { stateFailureResponse } from "./assistants-view.js";
 
 export interface VerdictRequestBody {
   leadId: string;
@@ -54,14 +55,15 @@ function isValidBody(body: unknown): body is VerdictRequestBody {
   return true;
 }
 
+export type ReadLeadwrightStateFn = (leadsRoot: string) => LeadwrightStateResult;
+
 export interface VerdictCoreDeps {
   leadsRoot: string;
   leadwrightCheckoutRoot: string | undefined;
   webuiBaseUrl: string;
-  readOrgChartFullFn: (deps: { leadsRoot: string }) => OrgChartFullReadResult;
-  daemonConfigReadFn: (deps: { leadsRoot: string; webuiBaseUrl: string }) => DaemonConfigReadCoreResult;
   runLeadwrightPreflightFn: typeof runLeadwrightPreflight;
-  readOrgFileFn?: ReadOrgFileFn;
+  /** Test seam; defaults to the one leadwright.json reader. */
+  readLeadwrightStateFn?: ReadLeadwrightStateFn;
 }
 
 export type VerdictCoreResult =
@@ -78,30 +80,17 @@ export async function verdictCore(deps: VerdictCoreDeps, requestBody: unknown): 
     return { status: 400, body: { error: "invalid_request_body" } };
   }
 
-  const orgChartResult = deps.readOrgChartFullFn({ leadsRoot: deps.leadsRoot });
-  if (orgChartResult.status !== 200) {
-    return orgChartResult;
-  }
+  const read = (deps.readLeadwrightStateFn ?? ((root: string) => readLeadwrightState(root)))(deps.leadsRoot);
+  if (!read.ok) return stateFailureResponse(read);
 
-  const daemonConfigResult = deps.daemonConfigReadFn({ leadsRoot: deps.leadsRoot, webuiBaseUrl: deps.webuiBaseUrl });
-  if (daemonConfigResult.status !== 200) {
-    return daemonConfigResult;
-  }
-
-  const existingCharters = readExistingLeadCharters(
-    deps.leadsRoot,
-    orgChartResult.body,
-    requestBody.leadId,
-    deps.readOrgFileFn,
-  );
-  const { proposal } = mergeLeadProposal({
-    orgChart: orgChartResult.body,
-    daemonConfig: daemonConfigResult.body,
+  const proposal = mergeLeadProposal({
+    state: read.state,
+    leadsRoot: deps.leadsRoot,
+    webuiBaseUrl: deps.webuiBaseUrl,
     leadId: requestBody.leadId,
     lead: requestBody.lead,
     daemonConfigAdditions: requestBody.daemonConfigAdditions,
     charterContent: requestBody.charterContent,
-    existingCharters,
   });
   const proposalDigest = computeProposalDigest(proposal);
 
@@ -110,9 +99,7 @@ export async function verdictCore(deps: VerdictCoreDeps, requestBody: unknown): 
   return { status: 200, body: { ...transportResult, proposalDigest } };
 }
 
-export interface VerdictRouteDeps extends Omit<VerdictCoreDeps, "readOrgChartFullFn" | "daemonConfigReadFn" | "runLeadwrightPreflightFn"> {
-  readOrgChartFullFn?: VerdictCoreDeps["readOrgChartFullFn"];
-  daemonConfigReadFn?: VerdictCoreDeps["daemonConfigReadFn"];
+export interface VerdictRouteDeps extends Omit<VerdictCoreDeps, "runLeadwrightPreflightFn"> {
   runLeadwrightPreflightFn?: VerdictCoreDeps["runLeadwrightPreflightFn"];
 }
 
@@ -121,9 +108,8 @@ export function registerVerdictRoute(app: Hono, deps: VerdictRouteDeps): void {
     leadsRoot: deps.leadsRoot,
     leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot,
     webuiBaseUrl: deps.webuiBaseUrl,
-    readOrgChartFullFn: deps.readOrgChartFullFn ?? readOrgChartFull,
-    daemonConfigReadFn: deps.daemonConfigReadFn ?? daemonConfigReadCore,
     runLeadwrightPreflightFn: deps.runLeadwrightPreflightFn ?? runLeadwrightPreflight,
+    readLeadwrightStateFn: deps.readLeadwrightStateFn,
   };
   app.post("/api/external/org/verdict", async (c) => {
     let requestBody: unknown;

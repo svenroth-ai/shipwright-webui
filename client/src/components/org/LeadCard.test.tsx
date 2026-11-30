@@ -26,6 +26,9 @@ const UNMEASURED_LEAD: LeadRosterEntry = {
   domain: "acme",
   name: "Acme Lead",
   reportsTo: null,
+  skill: "acme-lead",
+  stage: "watches",
+  status: "active",
   role: { measured: false },
   now: { state: "not-measured" },
   cadence: { measured: false },
@@ -50,6 +53,23 @@ describe("LeadCard — block order (AC-2)", () => {
       el.getAttribute("data-block"),
     );
     expect(blocks).toEqual(["header", "role", "now", "stats", "docs"]);
+  });
+});
+
+describe("LeadCard — stage and active state (assistant-sessions B1 AC1)", () => {
+  // @covers FR-01.71
+  it("shows each assistant's stage and whether it is active", () => {
+    const Wrapper = makeWrapper();
+    render(
+      <Wrapper>
+        <LeadCard lead={{ ...UNMEASURED_LEAD, stage: "proposes", status: "active" }} />
+        <LeadCard lead={{ ...UNMEASURED_LEAD, leadId: "writer", reportsTo: "planner", stage: "acts", status: "inactive" }} />
+      </Wrapper>,
+    );
+    const lines = screen.getAllByTestId("lead-stage-status").map((el) => el.textContent);
+    expect(lines).toEqual(["Stage: proposes · active", "Stage: acts · inactive"]);
+    const parents = screen.getAllByTestId("lead-reports-to").map((el) => el.textContent);
+    expect(parents).toEqual(["acme — reports to you", "acme — reports to planner"]);
   });
 });
 
@@ -169,7 +189,8 @@ describe("LeadCard — staleness (FR-04.06, iterate-2026-09-06-org-lead-stalenes
     expect(screen.getByTestId("lead-status-badge")).toHaveTextContent("resting");
   });
 
-  it("a lead with no cron trigger configured reads 'cadence not configured for this lead' (finding #10 — org_chart_invalid is overloaded server-side, but this code path only ever reaches it via a missing per-lead cron)", () => {
+  // @covers FR-01.71
+  it("an event-woken assistant reads 'woken by an event, not a schedule' (WU B1 — not_scheduled is the ordinary no-cadence case, never an error)", () => {
     const Wrapper = makeWrapper();
     const lead: LeadRosterEntry = {
       ...UNMEASURED_LEAD,
@@ -179,7 +200,7 @@ describe("LeadCard — staleness (FR-04.06, iterate-2026-09-06-org-lead-stalenes
           measured: true,
           lastRunAt: new Date(Date.now() - 5 * 60_000).toISOString(),
           staleness: "unknown",
-          cadenceUnresolvedReason: "org_chart_invalid",
+          cadenceUnresolvedReason: "not_scheduled",
         },
       },
     };
@@ -189,8 +210,8 @@ describe("LeadCard — staleness (FR-04.06, iterate-2026-09-06-org-lead-stalenes
       </Wrapper>,
     );
     const nowLine = screen.getByTestId("lead-now-resting");
-    expect(nowLine).toHaveTextContent(/cadence not configured for this lead/);
-    expect(nowLine.textContent).not.toContain("org chart invalid");
+    expect(nowLine).toHaveTextContent(/woken by an event, not a schedule/);
+    expect(nowLine.textContent).not.toContain("unreadable");
   });
 
   it("staleness 'unknown' with NO cadenceUnresolvedReason still reads as unresolved, never as fresh (external-review fix — this arm is reachable and was previously undocumented)", () => {

@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** Yes \u2014 a single validated reader for leadwright.json should exist; it's the bridge this repo cannot avoid once Leadwright stops writing org-chart.json, and the proposed shape (one reader, vendored schema, drift test) is roughly the smallest thing that would do.\n\n2. **The smallest thing that would do.** What's proposed, with one exception: use an off-the-shelf JSON-schema validator (Option C) instead of writing and maintaining an in-repo subset validator. Everything else \u2014 the mtime cache, the single reader, re-vendoring, retiring the old schema \u2014 is already minimal.\n\n3. **What it costs to keep.** The reader, the vendored leadwright-state schema (kept in sync by the drift test, which itself depends on a Leadwright checkout being present and current), and the cache-invalidation correctness (mtime/size) on every future read-path change.\n\n4. **What it forecloses.** Slight: retiring org-chart.schema.json and charter reads removes fallback paths, so WU can no longer support older Leadwright layouts. That is the point of the change, so acceptable \u2014 but it hard-couples WU to LW 0A2's schema from this unit forward.\n\n5. **Findings**\n\n- Category: simpler-alternative\n- Severity: medium\n- Finding: The in-repo JSON-schema subset validator is a standing mechanism of the worst kind \u2014 every schema feature LW adds later is a potential silent gap, and \"the reader refuses a schema it cannot fully validate\" means WU code has to be touched whenever LW's schema grows. An npm validator is a dependency WU already knows how to carry; a hand-rolled subset is code WU must keep correct forever.\n- Suggestion: Take Option C: depend on a standard JSON-schema validator (ajv or equivalent) for the leadwright-state validation, keep the vendored schema and drift test exactly as proposed. If there is a bundle-size or dependency-policy reason for the subset, record it in the iterate spec so it isn't rediscovered.\n\n- Category: existence\n- Severity: low\n- Finding: The reader's fail-closed behavior must be genuinely standing, not a convention: \"broken \u2260 absent\" is a per-change obligation for every future consumer of the reader. A single exit point that throws a named error is the right shape; the risk is future callers catching it and returning 404.\n- Suggestion: Have the reader expose exactly two outcomes (parsed data, named presence-absent vs broken error) and a test asserting no route maps broken to absent, so the distinction survives future edits without anyone remembering it.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "The shared Leadwright reader should exist, using option C to validate the published schema with a maintained JSON Schema library.\n\n**Smallest thing that would do**  \nUse one server reader for `leadwright.json`, cache the validated result by mtime and size, and feed the existing Org routes and presence hook from that reader. Reuse the vendored-schema drift test and preserve the distinction between absent and broken.\n\n**What it costs to keep**  \nWebUI owns cache freshness, schema synchronization, and validator dependency updates.\n\n**What it forecloses**  \nLeadwright cannot change its state format incompatibly without coordinating with WebUI, because the reader rejects state that violates the vendored contract.\n\n**Findings**\n\nCategory: simpler-alternative  \nSeverity: medium  \nFinding: An in-repo validator makes WebUI responsible for JSON Schema semantics as Leadwright\u2019s contract evolves. The drift test checks that the schema copies match and cannot verify those semantics.  \nSuggestion: Use a maintained validator that supports the published schema\u2019s dialect, reusing an existing dependency if it qualifies.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-11-30-b1-bridge-read",
+    "at": "2026-11-30T12:08:51.143409+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

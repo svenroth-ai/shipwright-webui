@@ -19,8 +19,8 @@ export const ORG_API = "/api/org";
 export const LEADS_USAGE_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 
 // ---------------------------------------------------------------------------
-// GET /org-chart — a STRICT five-field-per-lead projection. Widening it is
-// out of scope (see the iterate spec) — this mirror must not add fields.
+// GET /org-chart — one entry per non-archived assistant, projected by the
+// server from Leadwright's leadwright.json (assistant-sessions WU B1).
 // ---------------------------------------------------------------------------
 
 export interface OrgChartLeadView {
@@ -28,7 +28,10 @@ export interface OrgChartLeadView {
   name: string;
   reports_to: string | null;
   manages: string[];
-  charter_path: string;
+  skill: string;
+  stage: "watches" | "proposes" | "acts";
+  status: "active" | "inactive";
+  output: string;
 }
 
 export interface OrgChartView {
@@ -74,10 +77,11 @@ export type Staleness = "fresh" | "stale";
 
 /** Mirrors `server/src/external/org/org-chart-lookup.ts`'s `LeadOrgInfoReason`. */
 export type LeadOrgInfoReason =
-  | "org_chart_missing"
-  | "org_chart_symlink"
-  | "org_chart_invalid"
-  | "lead_not_found";
+  | "leadwright_absent"
+  | "leadwright_symlink"
+  | "leadwright_invalid"
+  | "lead_not_found"
+  | "not_scheduled";
 
 export type CadenceUnresolvedReason = LeadOrgInfoReason | "invalid_cron";
 
@@ -162,6 +166,9 @@ export interface LeadRosterEntry {
   domain: string;
   name: string;
   reportsTo: string | null;
+  skill: string;
+  stage: "watches" | "proposes" | "acts";
+  status: "active" | "inactive";
   role: LeadRoleView;
   now: LeadNowState;
   cadence: LeadCadenceView;

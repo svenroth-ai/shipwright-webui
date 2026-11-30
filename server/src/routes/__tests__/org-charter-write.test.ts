@@ -7,20 +7,9 @@ import { Hono } from "hono";
 
 import { createOrgApiRouter } from "../org.js";
 import { createOrgRouter } from "../../external/org/routes.js";
+import { makeAssistant, writeAssistants } from "../../test/leadwright-state-fixture.js";
 
-const CHART = {
-  version: 1,
-  po: "sven",
-  leads: {
-    "acme-lead": {
-      domain: "acme-lead",
-      name: "Acme Lead",
-      reports_to: null,
-      manages: [],
-      charter_path: "acme-lead/charter.md",
-    },
-  },
-};
+const CHART = { "acme-lead": makeAssistant("acme-lead", { name: "Acme Lead" }) };
 
 // Split out of org.test.ts to keep both files under the 300-line
 // convention — the "file GET" / "charter PUT" / mount-collision (AC-9)
@@ -127,8 +116,9 @@ describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / char
       expect(putLog.status).not.toBe(200);
     });
 
+    // @covers FR-01.71
     it("writes charter.md successfully with a matching If-Match", async () => {
-      writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify(CHART), "utf8");
+      writeAssistants(leadsRoot, CHART);
       mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
       const target = path.join(leadsRoot, "acme-lead", "charter.md");
       writeFileSync(target, "old content", "utf8");
@@ -145,8 +135,9 @@ describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / char
       expect((await res.json()).written).toBe(true);
     });
 
+    // @covers FR-01.71
     it("409s on a stale If-Match fingerprint", async () => {
-      writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify(CHART), "utf8");
+      writeAssistants(leadsRoot, CHART);
       mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
       writeFileSync(path.join(leadsRoot, "acme-lead", "charter.md"), "content", "utf8");
 
@@ -163,8 +154,9 @@ describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / char
     // that is NOT a registered chart entry must never reach the write
     // core — see routes/org.ts's `Object.hasOwn(chart.body.leads, leadId)`
     // guard.
+    // @covers FR-01.71
     it("refuses a write for a valid-shaped but unregistered leadId (unknown_lead)", async () => {
-      writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify(CHART), "utf8");
+      writeAssistants(leadsRoot, CHART);
 
       const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
       const res = await app.request("/api/org/leads/ghost-lead/charter", {
@@ -184,8 +176,9 @@ describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / char
     // skipping the chart-membership check entirely. Seed an on-disk
     // "ghost-lead" directory (the decommissioned-lead scenario) so a passing
     // write would be observable, not just a 404-from-missing-file coincidence.
+    // @covers FR-01.71
     it("refuses a write for a %2f-suffixed leadId even when a same-named orphaned directory exists on disk (bypass fix)", async () => {
-      writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify(CHART), "utf8");
+      writeAssistants(leadsRoot, CHART);
       mkdirSync(path.join(leadsRoot, "ghost-lead"), { recursive: true });
       writeFileSync(path.join(leadsRoot, "ghost-lead", "charter.md"), "orphaned content", "utf8");
 
@@ -199,7 +192,8 @@ describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / char
       expect((await res.json()).error).toBe("invalid_lead_id");
     });
 
-    it("forwards the org-chart's own error when the chart is missing/invalid, rather than writing blind", async () => {
+    // @covers FR-01.71
+    it("forwards the state reader's own error when leadwright.json is missing, rather than writing blind", async () => {
       const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
       const res = await app.request("/api/org/leads/acme-lead/charter", {
         method: "PUT",
@@ -207,13 +201,14 @@ describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / char
         headers: { "if-match": '"abc"' },
       });
       expect(res.status).toBe(404);
-      expect((await res.json()).error).toBe("org_chart_missing");
+      expect((await res.json()).error).toBe("leadwright_absent");
     });
   });
 
   describe("AC-9 — the existing secret-gated family is unaffected by mounting the new router", () => {
+    // @covers FR-01.71
     it("GET /api/external/org/org-chart without the secret header still 401s, and /api/org/org-chart works, on ONE app with both mounted", async () => {
-      writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify(CHART), "utf8");
+      writeAssistants(leadsRoot, CHART);
 
       // Mirrors index.ts: both routers mounted at "/" on the same parent app
       // — the regression this guards against is one registration shadowing
@@ -231,7 +226,7 @@ describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / char
 
       const plainRes = await app.request("/api/org/org-chart");
       expect(plainRes.status).toBe(200);
-      expect(await plainRes.json()).toEqual(CHART);
+      expect(Object.keys((await plainRes.json()).leads)).toEqual(Object.keys(CHART));
     });
   });
 });

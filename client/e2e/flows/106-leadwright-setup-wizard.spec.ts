@@ -18,16 +18,17 @@ import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
+import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
 
 // Mirrors `105-org-audit-timeline.spec.ts`'s fixture-isolation contract: the
 // isolated E2E stack points HOME at a fresh temp dir, so `~/.claude/leads`
 // resolves per-worker rather than clobbering a real leads directory.
 const LEADS_ROOT = guardedLeadsRoot();
-const CHART_PATH = path.join(LEADS_ROOT, "org-chart.json");
+const CHART_PATH = path.join(LEADS_ROOT, LEADWRIGHT_STATE_FILE);
 
 function writeChart() {
   mkdirSync(LEADS_ROOT, { recursive: true });
-  writeFileSync(CHART_PATH, JSON.stringify({ version: 2, po: "sven", leads: {} }), "utf8");
+  writeFileSync(CHART_PATH, leadwrightStateJson({}), "utf8");
 }
 
 function removeChart() {

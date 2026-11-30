@@ -1,0 +1,1 @@
+With no Leadwright state file, no Leadwright feature shows: the Org, new-lead and last-night pages opened directly show only the not-set-up state, with no New lead or Last night link and no setup wizard. A broken or unreadable file still names the failure.

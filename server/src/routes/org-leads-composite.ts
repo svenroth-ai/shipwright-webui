@@ -1,11 +1,14 @@
 /*
  * routes/org-leads-composite.ts — builds the `GET /api/org/leads` response
- * body: one composite roster read over the whole `org-chart.json`, not an
- * N+1 fan-out (iterate spec Design Notes, "One composite endpoint").
+ * body: one composite roster read over every assistant in `leadwright.json`
+ * (assistant-sessions WU B1; was `org-chart.json`), not an N+1 fan-out
+ * (iterate spec Design Notes, "One composite endpoint").
  *
- * Composes four already-extracted pure cores per lead (usage, last-run,
- * beat-register health, charter.md read) plus the new `role-extract.ts`
- * text rule. A per-figure read failure degrades that figure to its own
+ * Composes three already-extracted pure cores per assistant (usage,
+ * last-run, beat-register health). The Role block used to be one sentence
+ * from the lead's charter.md; the charter is dropped (LW 0B), so the role
+ * now states the assistant's own skill and declared output, verbatim from
+ * its record. A per-figure read failure degrades that figure to its own
  * `measured: false` / `not-measured` shape — it never fails the whole
  * roster response, and it never fabricates a value.
  */
@@ -22,10 +25,9 @@ import type {
 import { usageCore } from "../external/org/usage.js";
 import { lastRunCore } from "../external/org/last-run.js";
 import { beatRegisterHealthCore, type BeatRegisterHealthCoreResult } from "../external/org/beat-register-health.js";
-import { orgFileReadCore, type OrgFileReadDeps } from "../external/org/file-read.js";
+import type { OrgFileReadDeps } from "../external/org/file-read.js";
 import type { LeadOrgInfoResult } from "../external/org/org-chart-lookup.js";
 import { cronIntervalMs } from "../external/org/cron.js";
-import { extractRoleSentence } from "../external/org/role-extract.js";
 
 export interface LeadRosterBuildDeps {
   leadsRoot: string;
@@ -94,7 +96,7 @@ function buildNow(
   // status === "clear" — Resting; text + staleness sourced from last-run,
   // taken verbatim (never recomputed here). `orgInfo` was already resolved
   // once for the whole composite request (see `buildLeadRosterEntry`) —
-  // passed through so `lastRunCore` doesn't re-parse `org-chart.json` per
+  // passed through so `lastRunCore` doesn't re-read `leadwright.json` per
   // lead.
   const lastRun = lastRunCore({ leadsRoot: deps.leadsRoot, lstatSync: deps.lstatSync, orgInfo }, leadId);
   if (lastRun.status !== 200) return { state: "not-measured" };
@@ -112,10 +114,10 @@ function buildNow(
   };
 }
 
-function buildRole(deps: LeadRosterBuildDeps, leadId: string): LeadRoleView {
-  const result = orgFileReadCore({ leadsRoot: deps.leadsRoot, openSync: deps.openSync }, `${leadId}/charter.md`);
-  if (result.status !== 200 || result.kind !== "file") return { measured: false };
-  return extractRoleSentence(result.body.toString("utf8"));
+/** The role, from the record's own `skill` and declared `output` (both
+ *  required by the schema) — no prose is invented around them. */
+function buildRole(lead: OrgChartLeadView): LeadRoleView {
+  return { measured: true, text: `Skill ${lead.skill}; hands on: ${lead.output}.` };
 }
 
 function buildUsage(deps: LeadRosterBuildDeps, leadId: string): UsageResponse {
@@ -128,7 +130,7 @@ export function buildLeadRosterEntry(
   leadId: string,
   lead: OrgChartLeadView,
   /**
-   * `org-chart.json` cron/reports_to lookup for THIS lead, resolved ONCE
+   * `leadwright.json` schedule/reports_to lookup for THIS lead, resolved ONCE
    * for the whole roster by the caller (`readAllLeadOrgInfo`) — see the
    * iterate spec's "parses the chart once" composite-read requirement.
    */
@@ -144,7 +146,10 @@ export function buildLeadRosterEntry(
     domain: lead.domain,
     name: lead.name,
     reportsTo: lead.reports_to,
-    role: buildRole(deps, leadId),
+    skill: lead.skill,
+    stage: lead.stage,
+    status: lead.status,
+    role: buildRole(lead),
     now: buildNow(deps, leadId, orgInfo, registerHealth),
     cadence: buildCadence(orgInfo, now()),
     usage: buildUsage(deps, leadId),

@@ -1,0 +1,14 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "doubts": [
+    {"severity": "medium", "lens": "boundary & contract", "claim_under_doubt": "Only the consumed slice is validated and no caller reads outside it with an unvalidated type", "disproof_attempt": "LeadwrightState types outputs, messages, items, watchedBy and runtime with concrete shapes that validateParsed never checks; a future caller compiles against unchecked data.", "file": "server/src/core/leadwright-state-reader.ts:73-81"},
+    {"severity": "low", "lens": "concurrency & ordering", "claim_under_doubt": "The reader never returns stale data after a tmp+rename replace", "disproof_attempt": "Non-bigint fstat rounds the NTFS file id above 2^53 and timestamps are coarse on FAT/SMB; two same-size writes in one tick could share a key.", "file": "server/src/core/leadwright-state-reader.ts:214-218"},
+    {"severity": "low", "lens": "concurrency & ordering", "claim_under_doubt": "Failures are cached safely by file identity", "disproof_attempt": "A transient schema-load failure (read_failed) is cached under the unchanged file's key and pinned until Leadwright rewrites the file.", "file": "server/src/core/leadwright-state-reader.ts:166-170, 240"},
+    {"severity": "low", "lens": "boundary & contract", "claim_under_doubt": "The subset validator refuses unimplemented forms at load", "disproof_attempt": "Multi-segment $ref and nested $defs pass the form check and fail only per request as unresolved $ref.", "file": "server/src/core/json-schema-subset.ts:78, 141-148"},
+    {"severity": "low", "lens": "concurrency & ordering", "claim_under_doubt": "A transient failure does not wipe a working Org view", "disproof_attempt": "On Windows Leadwright's rename can briefly lock the file; an open in that window is a 500 that useOrgChart (retry false) keeps until refocus.", "file": "server/src/core/leadwright-state-reader.ts:202-210"},
+    {"severity": "low", "lens": "hidden coupling & blast radius", "claim_under_doubt": "The AC4 scan catches a new legacy read", "disproof_attempt": "Lexical: runtime-built names, dynamic import(), re-exports from allowlisted modules, and /* inside strings bypass it.", "file": "server/src/external/org/__tests__/no-legacy-org-reads.test.ts:57"},
+    {"severity": "low", "lens": "reversibility", "claim_under_doubt": "readLeadwrightState never throws", "disproof_attempt": "closeSync in finally can throw and replace the result.", "file": "server/src/core/leadwright-state-reader.ts:244-246"}
+  ],
+  "summary": "7 advisory doubts (1 medium, 6 low); none blocks. Held under attack: no failure is masked by an older cached result, only ENOENT maps to absent, missing schemaVersion caught, vendored schema shipped to dist, no caller mutates the frozen state, client absent only on 404 leadwright_absent, all three gated pages correct."
+}

@@ -8,8 +8,23 @@
  * rule 7 — verbatim copy, no cross-package import).
  */
 
-import type { CharterAuthorityResult } from "../external/org/charter-authority-read.js";
 import type { BeatStep } from "./leadwright-beat-step.js";
+
+/** One of the four charter authority bands. Kept for the wire shape only:
+ *  since assistant-sessions WU B1 the server never reports `measured: true`
+ *  (the charter is dropped, FR-04.13 superseded — see `AUTHORITY_RETIRED`
+ *  in `routes/org-inventory-composite.ts`). */
+export interface AuthorityBandView {
+  id: "bugfix" | "maintenance" | "feature" | "architecture";
+  name: string;
+  declared: boolean;
+  /** The heading section's own prose, or `null` if not declared / the section is empty. */
+  text: string | null;
+}
+
+export type CharterAuthorityResult =
+  | { measured: true; bands: AuthorityBandView[]; declaredCount: number }
+  | { measured: false; reason: string };
 
 export type StepsView =
   | { status: "ok"; steps: BeatStep[]; unreadableLines: number }
@@ -39,8 +54,7 @@ export interface BeatInventoryView {
   unclaimedEffect: UnclaimedEffectView;
 }
 
-/** Verbatim alias — the AuthorityPanel's shape IS `charterAuthorityCore`'s
- *  result, not a re-derivation of it. */
+/** Verbatim alias of the AuthorityPanel's shape. */
 export type AuthorityPanelView = CharterAuthorityResult;
 
 export interface LeadInventoryEntry {

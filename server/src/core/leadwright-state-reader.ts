@@ -1,0 +1,258 @@
+/*
+ * core/leadwright-state-reader.ts — the ONE server reader for
+ * `<leadsRoot>/leadwright.json`, Leadwright's own state file
+ * (assistant-sessions WU B1; brief sections 1a, 5a, 5b).
+ *
+ * Contract consumed: Leadwright `schemas/leadwright-state.schema.json`
+ * (origin/main e3a5917, unit 0A2), vendored verbatim at
+ * `../vendor/leadwright/leadwright-state.schema.json` and pinned by
+ * `types/leadwright-schema-drift.test.ts`. Leadwright is the only writer
+ * (lock + tmp/rename); this repo only reads the file here and writes it
+ * only through the Leadwright CLI (WU B2).
+ *
+ * Behaviour:
+ *   - missing file            -> `absent` (Leadwright is not set up; the
+ *                                 presence signal every Leadwright surface keys on)
+ *   - symlinked final component -> `symlink` (O_NOFOLLOW, one fd, no TOCTOU;
+ *                                 Windows has no O_NOFOLLOW, so there an lstat
+ *                                 before the open refuses it — a narrow
+ *                                 lstat-then-open window, the same check the
+ *                                 pre-B1 org-chart reader made everywhere)
+ *   - zero-length file        -> `empty` (Leadwright's schema: a lost write,
+ *                                 never an empty store)
+ *   - not JSON / schema fails -> `invalid`, naming the JSON path and why
+ *                                 (only the consumed slice — schemaVersion +
+ *                                 assistants — is validated; see validateParsed)
+ *   - newer `schemaVersion`   -> `unsupported_version`, naming the version
+ *                                 (checked before the schema so a newer file
+ *                                 is refused by name, not as a vague mismatch)
+ *
+ * mtime cache: the parsed, validated result is cached per absolute path and
+ * keyed by the file's (mtimeMs, ctimeMs, size, ino). A read whose fstat
+ * matches returns the cached result without reading or parsing the bytes;
+ * any change re-reads. Failures are cached the same way, so a broken file is
+ * not re-parsed on every request either. Leadwright writes by tmp+rename, so
+ * a new write is a new inode — the key changes even inside one mtime tick.
+ */
+
+import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { SchemaValidator, findUnsupportedKeywords } from "./json-schema-subset.js";
+
+export const LEADWRIGHT_STATE_FILE = "leadwright.json";
+export const LEADWRIGHT_STATE_SCHEMA_VERSION = 1;
+
+export type AssistantStage = "watches" | "proposes" | "acts";
+export type AssistantStatus = "active" | "inactive" | "archived";
+
+export type AssistantWake =
+  | { schedule: string }
+  | { event: { type: "output_approved"; from: string } | { type: string } };
+
+/** One assistant record — the fields this repo reads. The schema carries
+ *  more (budget, trustApprovals, roots, …); they stay on the object. */
+export interface LeadwrightAssistant {
+  rev: number;
+  name: string;
+  skill: string;
+  reports_to: string | null;
+  stage?: AssistantStage;
+  wake: AssistantWake;
+  output: { name: string; check?: string };
+  approver?: string;
+  status: AssistantStatus;
+  statusBeforeArchive?: "active" | "inactive";
+  learnings_path: string;
+  max_concurrent_tasks: number;
+  model: string;
+  [key: string]: unknown;
+}
+
+export interface LeadwrightState {
+  schemaVersion: 1;
+  assistants?: Record<string, LeadwrightAssistant>;
+  // Outside the validated slice: typed `unknown` so a caller that wants one of
+  // these must validate it first (doubt review). Extend the slice in
+  // `validateParsed` and narrow the type together.
+  outputs?: unknown;
+  messages?: unknown;
+  items?: unknown;
+  watchedBy?: unknown;
+  runtime?: unknown;
+}
+
+export type LeadwrightStateFailure =
+  | { ok: false; reason: "absent" }
+  | { ok: false; reason: "symlink" }
+  | { ok: false; reason: "empty" }
+  | { ok: false; reason: "invalid"; detail: string }
+  | { ok: false; reason: "unsupported_version"; detail: string }
+  | { ok: false; reason: "read_failed"; detail: string };
+
+export type LeadwrightStateResult = { ok: true; state: LeadwrightState } | LeadwrightStateFailure;
+
+export interface LeadwrightStateReadDeps {
+  /** Test seam for the O_NOFOLLOW open (e.g. simulate ELOOP). */
+  openSync?: typeof openSync;
+  /** Test seam for the platform's O_NOFOLLOW flag (undefined on Windows). */
+  noFollowFlag?: number | undefined;
+  /** Test seam for the lstat fallback used when there is no O_NOFOLLOW. */
+  lstatSync?: (p: string) => { isSymbolicLink(): boolean };
+  /** Test seam — the parse step; a spy here proves the mtime cache. */
+  parse?: (raw: string) => unknown;
+}
+
+const SCHEMA_PATH = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "vendor",
+  "leadwright",
+  "leadwright-state.schema.json",
+);
+
+let validator: SchemaValidator | undefined;
+
+function getValidator(): SchemaValidator {
+  if (!validator) {
+    const schema = JSON.parse(readFileSync(SCHEMA_PATH, "utf8")) as Record<string, unknown>;
+    const unsupported = findUnsupportedKeywords(schema);
+    if (unsupported.length > 0) {
+      throw new Error(
+        `leadwright-state.schema.json uses keywords this reader does not validate: ${unsupported.join(", ")}`,
+      );
+    }
+    validator = new SchemaValidator(schema);
+  }
+  return validator;
+}
+
+interface CacheEntry {
+  key: string;
+  result: LeadwrightStateResult;
+}
+
+const cache = new Map<string, CacheEntry>();
+
+/** Test-only: drop every cached entry. */
+export function resetLeadwrightStateCache(): void {
+  cache.clear();
+}
+
+export function leadwrightStatePath(leadsRoot: string): string {
+  return path.join(leadsRoot, LEADWRIGHT_STATE_FILE);
+}
+
+function validateParsed(parsed: unknown): LeadwrightStateResult {
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return { ok: false, reason: "invalid", detail: "/: expected an object" };
+  }
+  const version = (parsed as { schemaVersion?: unknown }).schemaVersion;
+  if (typeof version === "number" && version > LEADWRIGHT_STATE_SCHEMA_VERSION) {
+    return {
+      ok: false,
+      reason: "unsupported_version",
+      detail: `schemaVersion ${version} is newer than the supported ${LEADWRIGHT_STATE_SCHEMA_VERSION}`,
+    };
+  }
+  // Validate only the slice this repo consumes (schemaVersion + assistants)
+  // against the vendored schema. The rest of the file (outputs, messages,
+  // items, watchedBy, runtime, a future top-level key) is Leadwright's own
+  // business: nearly every object in the schema is closed, so validating the
+  // whole document would blank every Org page on any additive Leadwright
+  // change to a subtree this repo never reads (internal architecture review).
+  const doc = parsed as Record<string, unknown>;
+  const slice: Record<string, unknown> = { schemaVersion: doc.schemaVersion };
+  if ("assistants" in doc) slice.assistants = doc.assistants;
+  let verdict;
+  try {
+    verdict = getValidator().validate(slice);
+  } catch (err) {
+    return { ok: false, reason: "read_failed", detail: String(err).slice(0, 200) };
+  }
+  if (!verdict.ok) {
+    return { ok: false, reason: "invalid", detail: `${verdict.path}: ${verdict.message}`.slice(0, 300) };
+  }
+  // The result is cached and shared by every caller: freeze it so no caller
+  // can poison the cache by mutating the state (external code review).
+  return { ok: true, state: deepFreeze(parsed) as LeadwrightState };
+}
+
+function deepFreeze<T>(value: T): T {
+  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value)) deepFreeze(child);
+  }
+  return value;
+}
+
+/**
+ * Reads, validates and caches `<leadsRoot>/leadwright.json`. Never throws.
+ */
+export function readLeadwrightState(leadsRoot: string, deps: LeadwrightStateReadDeps = {}): LeadwrightStateResult {
+  const open = deps.openSync ?? openSync;
+  const target = leadwrightStatePath(leadsRoot);
+  const noFollow = "noFollowFlag" in deps ? deps.noFollowFlag : fsConstants.O_NOFOLLOW;
+
+  let fd: number;
+  try {
+    if (noFollow === undefined && (deps.lstatSync ?? lstatSync)(target).isSymbolicLink()) {
+      return { ok: false, reason: "symlink" };
+    }
+    // O_NONBLOCK (POSIX): a FIFO planted at the path must not block the event
+    // loop in open(); the fstat below then refuses it as not a regular file.
+    fd = open(target, fsConstants.O_RDONLY | (noFollow ?? 0) | (fsConstants.O_NONBLOCK ?? 0));
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === "ENOENT") {
+      cache.delete(target);
+      return { ok: false, reason: "absent" };
+    }
+    if (code === "ELOOP") return { ok: false, reason: "symlink" };
+    return { ok: false, reason: "read_failed", detail: String(err).slice(0, 200) };
+  }
+
+  try {
+    // bigint: nanosecond times and a full-precision NTFS file id, so two quick
+    // same-size rewrites cannot collide on a rounded key (doubt review).
+    const st = fstatSync(fd, { bigint: true });
+    if (!st.isFile()) return { ok: false, reason: "invalid", detail: "/: not a regular file" };
+    const key = `${st.mtimeNs}:${st.ctimeNs}:${st.size}:${st.ino}`;
+    const hit = cache.get(target);
+    if (hit && hit.key === key) return hit.result;
+
+    let result: LeadwrightStateResult;
+    if (st.size === 0n) {
+      result = { ok: false, reason: "empty" };
+    } else {
+      // A leading BOM is NOT stripped: leadwright.json is machine-written by
+      // Leadwright's JSON.stringify, so a BOM means something else wrote it,
+      // and it reads as `invalid` like any other malformed file
+      // (beat-register-confidence-probes Round 4).
+      const raw = readFileSync(fd, "utf8");
+      let parsed: unknown;
+      try {
+        parsed = (deps.parse ?? JSON.parse)(raw);
+        result = validateParsed(parsed);
+      } catch (err) {
+        // Only the position reaches the browser: the parser's message can
+        // quote file content, and the file holds message bodies (plan review).
+        const position = /position \d+/.exec(String(err))?.[0];
+        result = { ok: false, reason: "invalid", detail: position ? `not JSON (at ${position})` : "not JSON" };
+      }
+    }
+    // `read_failed` describes the environment (e.g. the vendored schema did not
+    // load), not this file: never pin it to the file's identity (doubt review).
+    if (result.ok || result.reason !== "read_failed") cache.set(target, { key, result });
+    return result;
+  } catch (err) {
+    return { ok: false, reason: "read_failed", detail: String(err).slice(0, 200) };
+  } finally {
+    try {
+      closeSync(fd);
+    } catch {
+      // A failed close must not turn a result into a throw ("never throws").
+    }
+  }
+}

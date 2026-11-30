@@ -1,133 +1,108 @@
+/*
+ * org-chart-lookup.test.ts — per-assistant schedule + parent lookup over
+ * `<leadsRoot>/leadwright.json` (assistant-sessions WU B1; was
+ * org-chart.json's `triggers.cron`).
+ */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync, openSync } from "node:fs";
+import { mkdtempSync, rmSync, openSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 
-import { readLeadOrgInfo, readAllLeadOrgInfo } from "../org-chart-lookup.js";
+import { readLeadOrgInfo, readAllLeadOrgInfo, readLeadReportsTo } from "../org-chart-lookup.js";
+import { resetLeadwrightStateCache } from "../../../core/leadwright-state-reader.js";
+import { makeAssistant, writeAssistants, writeLeadwrightState } from "../../../test/leadwright-state-fixture.js";
+
+let leadsRoot: string;
+
+beforeEach(() => {
+  leadsRoot = mkdtempSync(path.join(tmpdir(), "org-chart-lookup-fixture-"));
+  resetLeadwrightStateCache();
+});
+
+afterEach(() => {
+  rmSync(leadsRoot, { recursive: true, force: true });
+});
 
 describe("readLeadOrgInfo", () => {
-  let leadsRoot: string;
-
-  beforeEach(() => {
-    leadsRoot = mkdtempSync(path.join(tmpdir(), "org-chart-lookup-fixture-"));
+  // @covers FR-01.71
+  it("reports leadwright_absent when leadwright.json does not exist", () => {
+    expect(readLeadOrgInfo(leadsRoot, "acme-lead")).toEqual({ ok: false, reason: "leadwright_absent" });
   });
 
-  afterEach(() => {
-    rmSync(leadsRoot, { recursive: true, force: true });
+  // @covers FR-01.71
+  it("reports leadwright_invalid on malformed JSON", () => {
+    writeLeadwrightState(leadsRoot, "{not json");
+    expect(readLeadOrgInfo(leadsRoot, "acme-lead")).toEqual({ ok: false, reason: "leadwright_invalid" });
   });
 
-  function writeChart(chart: unknown): void {
-    writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify(chart), "utf8");
-  }
-
-  it("reports org_chart_missing when org-chart.json doesn't exist", () => {
-    const result = readLeadOrgInfo(leadsRoot, "acme-lead");
-    expect(result).toEqual({ ok: false, reason: "org_chart_missing" });
+  // @covers FR-01.71
+  it("reports lead_not_found when the assistant id is missing", () => {
+    writeAssistants(leadsRoot, { "other-lead": makeAssistant("other-lead") });
+    expect(readLeadOrgInfo(leadsRoot, "acme-lead")).toEqual({ ok: false, reason: "lead_not_found" });
   });
 
-  it("reports org_chart_invalid on malformed JSON", () => {
-    writeFileSync(path.join(leadsRoot, "org-chart.json"), "{not json", "utf8");
-    const result = readLeadOrgInfo(leadsRoot, "acme-lead");
-    expect(result).toEqual({ ok: false, reason: "org_chart_invalid" });
-  });
-
-  it("reports lead_not_found when the leadId key is missing", () => {
-    writeChart({ leads: { "other-lead": { triggers: { cron: "0 9 * * *" }, reports_to: null } } });
-    const result = readLeadOrgInfo(leadsRoot, "acme-lead");
-    expect(result).toEqual({ ok: false, reason: "lead_not_found" });
-  });
-
-  it("reports org_chart_invalid when the lead is present but triggers.cron is missing", () => {
-    writeChart({ leads: { "acme-lead": { reports_to: null } } });
-    const result = readLeadOrgInfo(leadsRoot, "acme-lead");
-    expect(result).toEqual({ ok: false, reason: "org_chart_invalid" });
-  });
-
-  it("returns the cron + reportsTo for a well-formed lookup", () => {
-    writeChart({
-      leads: {
-        "acme-lead": { triggers: { cron: "*/15 * * * *" }, reports_to: "parent-lead" },
-      },
+  // @covers FR-01.71
+  it("returns the schedule + reportsTo for a schedule-woken assistant", () => {
+    writeAssistants(leadsRoot, {
+      "parent-lead": makeAssistant("parent-lead"),
+      "acme-lead": makeAssistant("acme-lead", { wake: { schedule: "*/15 * * * *" }, reports_to: "parent-lead" }),
     });
-    const result = readLeadOrgInfo(leadsRoot, "acme-lead");
-    expect(result).toEqual({ ok: true, cron: "*/15 * * * *", reportsTo: "parent-lead" });
+    expect(readLeadOrgInfo(leadsRoot, "acme-lead")).toEqual({ ok: true, cron: "*/15 * * * *", reportsTo: "parent-lead" });
   });
 
-  it("returns reportsTo:null when reports_to is null", () => {
-    writeChart({
-      leads: { "acme-lead": { triggers: { cron: "0 9 * * *" }, reports_to: null } },
+  // @covers FR-01.71
+  it("an archived parent reads as the operator, the same rule the chart draws", () => {
+    writeAssistants(leadsRoot, {
+      "parent-lead": makeAssistant("parent-lead", { status: "archived", statusBeforeArchive: "active" }),
+      "acme-lead": makeAssistant("acme-lead", { reports_to: "parent-lead" }),
     });
-    const result = readLeadOrgInfo(leadsRoot, "acme-lead");
-    expect(result).toEqual({ ok: true, cron: "0 9 * * *", reportsTo: null });
+    expect(readLeadOrgInfo(leadsRoot, "acme-lead")).toMatchObject({ ok: true, reportsTo: null });
+    expect(readLeadReportsTo(leadsRoot, "acme-lead")).toBeNull();
   });
 
-  it("a DIFFERENT lead's malformed entry does not break this lead's lookup (decision 4)", () => {
-    writeChart({
-      leads: {
-        "acme-lead": { triggers: { cron: "0 9 * * *" }, reports_to: null },
-        "broken-lead": { triggers: "not-an-object" },
-      },
-    });
-    const result = readLeadOrgInfo(leadsRoot, "acme-lead");
-    expect(result).toEqual({ ok: true, cron: "0 9 * * *", reportsTo: null });
+  // @covers FR-01.71
+  it("reports not_scheduled for an event-woken assistant — it has no cadence, nothing is broken", () => {
+    writeAssistants(leadsRoot, { "acme-lead": makeAssistant("acme-lead", { wake: { event: { type: "triage_entry" } } }) });
+    expect(readLeadOrgInfo(leadsRoot, "acme-lead")).toEqual({ ok: false, reason: "not_scheduled" });
   });
 
-  it("reports org_chart_symlink for a symlinked org-chart.json (injected ELOOP open)", () => {
-    writeChart({ leads: { "acme-lead": { triggers: { cron: "0 9 * * *" }, reports_to: null } } });
+  // @covers FR-01.71
+  it("reports leadwright_symlink for a symlinked leadwright.json (injected ELOOP open)", () => {
+    writeAssistants(leadsRoot, { "acme-lead": makeAssistant("acme-lead") });
     const fakeOpen = (() => {
       const err = new Error("ELOOP: too many symbolic links encountered") as NodeJS.ErrnoException;
       err.code = "ELOOP";
       throw err;
     }) as unknown as typeof import("node:fs").openSync;
-    const result = readLeadOrgInfo(leadsRoot, "acme-lead", fakeOpen);
-    expect(result).toEqual({ ok: false, reason: "org_chart_symlink" });
+    expect(readLeadOrgInfo(leadsRoot, "acme-lead", fakeOpen)).toEqual({ ok: false, reason: "leadwright_symlink" });
   });
 });
 
-// External-review fix (MEDIUM, spec): the composite `/api/org/leads` route
-// must parse `org-chart.json` ONCE for the whole roster, not once per lead
-// (see routes/org-leads-composite.ts + routes/org.ts).
 describe("readAllLeadOrgInfo", () => {
-  let leadsRoot: string;
-
-  beforeEach(() => {
-    leadsRoot = mkdtempSync(path.join(tmpdir(), "org-chart-lookup-all-fixture-"));
+  // @covers FR-01.71
+  it("reports leadwright_absent when leadwright.json does not exist", () => {
+    expect(readAllLeadOrgInfo(leadsRoot)).toEqual({ ok: false, reason: "leadwright_absent" });
   });
 
-  afterEach(() => {
-    rmSync(leadsRoot, { recursive: true, force: true });
-  });
-
-  function writeChart(chart: unknown): void {
-    writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify(chart), "utf8");
-  }
-
-  it("reports org_chart_missing when org-chart.json doesn't exist", () => {
-    const result = readAllLeadOrgInfo(leadsRoot);
-    expect(result).toEqual({ ok: false, reason: "org_chart_missing" });
-  });
-
-  it("forLead() matches readLeadOrgInfo()'s per-lead result for every lead, from a SINGLE parse", () => {
-    writeChart({
-      leads: {
-        "acme-lead": { triggers: { cron: "*/15 * * * *" }, reports_to: null },
-        "beta-lead": { triggers: { cron: "0 9 * * *" }, reports_to: "acme-lead" },
-        "broken-lead": { triggers: "not-an-object" },
-      },
+  // @covers FR-01.71
+  it("forLead() matches readLeadOrgInfo()'s per-assistant result for every assistant", () => {
+    writeAssistants(leadsRoot, {
+      "acme-lead": makeAssistant("acme-lead", { wake: { schedule: "*/15 * * * *" } }),
+      "beta-lead": makeAssistant("beta-lead", { wake: { schedule: "0 9 * * *" }, reports_to: "acme-lead" }),
+      "event-lead": makeAssistant("event-lead", { wake: { event: { type: "output_approved", from: "acme-lead" } } }),
     });
     const result = readAllLeadOrgInfo(leadsRoot);
     if (!result.ok) throw new Error("expected ok:true");
 
     expect(result.forLead("acme-lead")).toEqual({ ok: true, cron: "*/15 * * * *", reportsTo: null });
     expect(result.forLead("beta-lead")).toEqual({ ok: true, cron: "0 9 * * *", reportsTo: "acme-lead" });
-    expect(result.forLead("broken-lead")).toEqual({ ok: false, reason: "org_chart_invalid" });
+    expect(result.forLead("event-lead")).toEqual({ ok: false, reason: "not_scheduled" });
     expect(result.forLead("ghost-lead")).toEqual({ ok: false, reason: "lead_not_found" });
   });
 
-  it("only opens the file once regardless of how many leads are looked up (the N+1 fix)", () => {
-    writeChart({
-      leads: { "acme-lead": { triggers: { cron: "0 9 * * *" }, reports_to: null } },
-    });
+  // @covers FR-01.71
+  it("opens the file once regardless of how many assistants are looked up (the N+1 fix)", () => {
+    writeAssistants(leadsRoot, { "acme-lead": makeAssistant("acme-lead") });
     let opens = 0;
     const countingOpen = ((...args: Parameters<typeof openSync>) => {
       opens++;

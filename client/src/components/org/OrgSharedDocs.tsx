@@ -1,6 +1,7 @@
 /*
  * OrgSharedDocs — the `.rost` shared-documents block (AC-1, between the
- * chart and the lead cards): GET/view-only tiles for `org-chart.json`,
+ * chart and the lead cards): GET/view-only tiles for `leadwright.json` (the
+ * assistants view the server projects from it, assistant-sessions WU B1),
  * `conventions.md`, `principal.md`, `decision_log.md`. Editing any of the
  * four is out of scope (see the iterate spec's Out of Scope) — each opens
  * the same read-only `OrgDocViewerModal`, never a write path.
@@ -26,15 +27,15 @@ interface Tile {
   fetcher: () => Promise<string>;
 }
 
-// `org-chart.json` is deliberately EXCLUDED from the `/api/org/file` six-kind
-// allowlist (server/src/routes/org.ts — "readable only, via its own typed
-// endpoint") — its tile fetches through the typed `/api/org/org-chart`
-// endpoint instead and stringifies the parsed body for the JSON viewer.
+// Leadwright's state file is not in the `/api/org/file` allowlist (it holds
+// message bodies too): the tile fetches the typed `/api/org/org-chart`
+// endpoint, i.e. the assistants view projected from `leadwright.json`, and
+// stringifies it for the JSON viewer.
 const TILES: Tile[] = [
   {
-    path: "org-chart.json",
-    label: "org-chart.json",
-    meta: "Structure",
+    path: "leadwright.json",
+    label: "leadwright.json",
+    meta: "Assistants",
     renderAs: "json",
     fetcher: () => fetchOrgChart().then((chart) => JSON.stringify(chart)),
   },
