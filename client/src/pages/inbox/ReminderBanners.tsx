@@ -1,8 +1,10 @@
 /*
  * ReminderBanners — what is wrong with the reminder answer, said plainly
  * (mockup page 06). Rule: when something is wrong, never show "nothing due".
- *   a) the tool could not be started / answered in an unknown format (red):
- *      reminder entries are switched off; the rest of the Inbox still works;
+ *   a) the tool is installed but could not be started / answered in an unknown
+ *      format (red, ONE compact line; the affected projects + tool detail sit
+ *      behind a closed Details toggle). A tool that is simply NOT INSTALLED
+ *      (standalone WebUI) is no problem and raises no banner at all;
  *   b) parked triage items could not be read, `triageError` (orange): the list
  *      may be incomplete;
  *   c) damaged lines in the reminder file (orange): shown only above 0; the
@@ -57,12 +59,20 @@ export function ReminderBanners({
         <Banner tone="error" testId="inbox-reminders-unavailable" onRetry={onRetry}>
           <b>Reminders are unavailable.</b>{" "}
           {onlyBusy
-            ? "The reminder file is busy right now (another writer holds it). Try again in a moment."
-            : "The Shipwright reminder tool could not be started, could not read the file, or answered in a format this WebUI does not know. Reminder entries for the affected projects are switched off until this is fixed."}{" "}
-          {requestFailed && unavailable.length === 0 ? "The list shown may be out of date. " : ""}Everything else in the
-          Inbox still works.
-          {names.length > 0 && <> Affected: {names.join(", ")}.</>}
-          {detail && <> (Tool detail: &ldquo;{detail}&rdquo;)</>}
+            ? "The reminder file is busy right now. Try again in a moment."
+            : requestFailed && unavailable.length === 0
+              ? "The reminder list could not be loaded; the rest of the Inbox still works."
+              : "The reminder tool could not be used; the rest of the Inbox still works."}
+          {(names.length > 0 || detail) && (
+            <details className="inbox-banner-details" data-testid="inbox-reminders-unavailable-details">
+              <summary>Details</summary>
+              {names.length > 0 && <span className="block">Affected: {names.join(", ")}.</span>}
+              {detail && <span className="block">Tool detail: &ldquo;{detail}&rdquo;</span>}
+              {!detail && unavailable.some((u) => u.state === "unsupported-version") && (
+                <span className="block">The tool answered in a newer format than this WebUI understands; update the WebUI.</span>
+              )}
+            </details>
+          )}
         </Banner>
       )}
       {triageErrors.length > 0 && (

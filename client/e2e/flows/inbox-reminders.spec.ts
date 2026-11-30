@@ -199,9 +199,33 @@ test.describe("Inbox reminders", () => {
     project = await seedProject(request, { name: "Atlas", dirName: "sw-e2e-reminders-err", adopted: true });
     await mockReminders(page, project.projectId, { items: [], mode: "unavailable" });
     await page.goto("/inbox");
-    await expect(page.getByTestId("inbox-reminders-unavailable")).toContainText("Reminders are unavailable.");
+    const banner = page.getByTestId("inbox-reminders-unavailable");
+    await expect(banner).toContainText("Reminders are unavailable.");
     await expect(page.getByTestId("inbox-empty")).toHaveCount(0);
+    // Compact: the affected projects sit behind a closed Details toggle until the operator opens it.
+    const details = banner.getByTestId("inbox-reminders-unavailable-details");
+    await expect(details.getByText(/Affected: Atlas/)).toBeHidden();
+    await details.locator("summary").click();
+    await expect(details.getByText(/Affected: Atlas/)).toBeVisible();
     await shot(page, "09-unavailable");
+  });
+
+  // @covers FR-01.76
+  test("no reminder tool on this machine (standalone): no banner, no '!', New reminder off, Settings says it quietly", async ({ page, request }) => {
+    // NOT mocked: the isolated stack's HOME has no Shipwright plugin cache, so the REAL server answers "not installed".
+    test.skip(Boolean(process.env.SHIPWRIGHT_REMINDER_CLI_PATH), "a real reminder CLI is wired into this stack");
+    project = await seedProject(request, { name: "Atlas", dirName: "sw-e2e-reminders-none", adopted: true });
+    const due = (await (await request.get(apiUrl("/api/reminders/due"))).json()) as { projects: { projectId: string; state: string; notInstalled?: boolean }[] };
+    expect(due.projects.find((p) => p.projectId === project.projectId)).toMatchObject({ state: "engine-unavailable", notInstalled: true });
+    await page.goto("/inbox");
+    await expect(page.getByTestId("inbox-page")).toBeVisible();
+    await expect(page.getByTestId("inbox-new-reminder")).toHaveAttribute("aria-disabled", "true");
+    await expect(page.getByTestId("inbox-reminder-banners")).toHaveCount(0);
+    await expect(page.getByTestId("inbox-badge-problem")).toHaveCount(0);
+    await shot(page, "10-not-installed-inbox");
+    await page.goto("/settings");
+    await expect(page.getByTestId("reminder-engine-not-installed")).toContainText("aren’t set up on this machine");
+    await shot(page, "11-not-installed-settings");
   });
   test("on a narrow screen the actions sit under the title and need no hover", async ({ page, request }) => {
     project = await seedProject(request, { name: "Atlas", dirName: "sw-e2e-reminders-narrow", adopted: true });

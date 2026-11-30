@@ -129,7 +129,8 @@ describe("GET due", () => {
   });
 
   it.each<[string, ReminderDueResult, number, Record<string, unknown>]>([
-    ["engine unavailable", { kind: "engine-unavailable", reason: "r", repairCommand: "fix" }, 503, { state: "engine-unavailable", repairCommand: "fix" }],
+    ["engine unavailable", { kind: "engine-unavailable", reason: "r", repairCommand: "fix", notInstalled: false }, 503, { state: "engine-unavailable", repairCommand: "fix", notInstalled: false }],
+    ["engine not installed", { kind: "engine-unavailable", reason: "r", repairCommand: "fix", notInstalled: true }, 503, { state: "engine-unavailable", notInstalled: true }],
     ["unreadable answer", { kind: "unreadable", reason: "r" }, 502, { state: "unreadable" }],
     ["unknown contractVersion", { kind: "unsupported-version", contractVersion: 7 }, 502, { state: "unsupported-version", contractVersion: "7" }],
     ["store busy", { kind: "store-busy", message: "m" }, 503, { state: "store-busy" }],
@@ -215,7 +216,7 @@ describe("POST done / snooze / add", () => {
 
   it.each<[ReminderWriteResult, number, string]>([
     [{ kind: "not-found", message: "m" }, 404, "not_found"],
-    [{ kind: "engine-unavailable", reason: "r", repairCommand: "c" }, 503, "engine_unavailable"],
+    [{ kind: "engine-unavailable", reason: "r", repairCommand: "c", notInstalled: true }, 503, "engine_unavailable"],
     [{ kind: "store-busy", message: "m" }, 503, "store_busy"],
     [{ kind: "unreadable", reason: "r" }, 502, "unreadable"],
     [{ kind: "failed", reason: "r" }, 502, "failed"],

@@ -254,6 +254,19 @@ describe("InboxPage - reminders", () => {
     expect(screen.getByTestId("inbox-reminders-unavailable-retry")).toBeInTheDocument();
   });
 
+  it("reminder tool not installed (standalone): no banner, empty state shows, + New reminder off with an announced reason", () => {
+    const none = { state: "engine-unavailable", notInstalled: true, reason: "The reminder engine isn't installed." };
+    wire([{ projectId: "p1", ...none }, { projectId: "p2", ...none }] as ReminderProjectDue[]);
+    renderPage();
+    expect([screen.queryByTestId("inbox-reminder-banners"), screen.queryByRole("alert")]).toEqual([null, null]);
+    expect(screen.getByTestId("inbox-empty")).toBeInTheDocument();
+    const btn = screen.getByTestId("inbox-new-reminder"); // focusable (aria-disabled); pressing it opens nothing
+    expect(btn).toHaveAttribute("aria-disabled", "true");
+    expect(btn).toHaveAccessibleDescription(/Shipwright plugins/);
+    fireEvent.click(btn);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("when the request itself failed it is the same unavailable banner", () => {
     wire([], { isError: true });
     renderPage();

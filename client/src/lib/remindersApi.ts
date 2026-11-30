@@ -49,10 +49,31 @@ export interface ReminderProjectDue {
   /** Another registration reaches the same store; its reminders are listed there, once. */
   remindersSharedWithProjectId?: string;
   reason?: string;
+  /**
+   * With `engine-unavailable`: true when the reminder tool (or uv) is simply not on this machine, e.g. a
+   * standalone WebUI without the Shipwright plugins. A setup state, never shown as a fault.
+   */
+  notInstalled?: boolean;
+  /** With `engine-unavailable`: the command that installs the Shipwright runtime. */
+  repairCommand?: string;
 }
 
 export interface RemindersDueResponse {
   projects: ReminderProjectDue[];
+}
+
+/** The reminder tool (or uv) is simply not on this machine: a setup state, not a fault. */
+export function isNotInstalled(p: ReminderProjectDue): boolean {
+  return p.state === "engine-unavailable" && p.notInstalled === true;
+}
+
+/**
+ * Reminders are not set up on this machine: EVERY project said "not installed" (it is machine-wide) and the
+ * request itself worked. Only then is the answer quiet; a lone not-installed project next to readable ones is
+ * a real problem (its reminders would otherwise vanish without a word).
+ */
+export function remindersNotSetUp(projects: readonly ReminderProjectDue[] | undefined, requestFailed: boolean): boolean {
+  return !requestFailed && (projects?.length ?? 0) > 0 && (projects ?? []).every(isNotInstalled);
 }
 
 export function hasData(p: ReminderProjectDue): boolean {

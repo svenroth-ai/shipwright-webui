@@ -59,6 +59,24 @@ describe("MainLayout - the Inbox count is the reminder alert", () => {
     expect(screen.getByText("4")).toBeInTheDocument();
   });
 
+  it("a reminder tool that is not installed shows no '!' on the Inbox badge (a setup state, not a fault)", () => {
+    vi.mocked(useExternalInbox).mockReturnValue({ data: [] } as unknown as ReturnType<typeof useExternalInbox>);
+    vi.mocked(useRemindersDue).mockReturnValue({
+      data: { projects: [{ projectId: "a", state: "engine-unavailable", notInstalled: true, reason: "The reminder engine isn't installed." }] },
+    } as unknown as ReturnType<typeof useRemindersDue>);
+    renderLayout();
+    expect(screen.queryByTestId("inbox-badge-problem")).toBeNull();
+  });
+
+  it("an installed but broken reminder tool still shows the '!'", () => {
+    vi.mocked(useExternalInbox).mockReturnValue({ data: [] } as unknown as ReturnType<typeof useExternalInbox>);
+    vi.mocked(useRemindersDue).mockReturnValue({
+      data: { projects: [{ projectId: "a", state: "failed", reason: "boom" }] },
+    } as unknown as ReturnType<typeof useRemindersDue>);
+    renderLayout();
+    expect(screen.getByTestId("inbox-badge-problem")).toBeInTheDocument();
+  });
+
   it("an unreadable project adds nothing to the number (the Inbox page names the problem)", () => {
     vi.mocked(useExternalInbox).mockReturnValue({ data: [] } as unknown as ReturnType<typeof useExternalInbox>);
     vi.mocked(useRemindersDue).mockReturnValue({

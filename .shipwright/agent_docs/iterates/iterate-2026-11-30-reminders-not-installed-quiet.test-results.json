@@ -1,0 +1,118 @@
+{
+  "last_updated": "2026-09-19",
+  "iterate_latest": {
+    "run_id": "iterate-2026-11-30-reminders-not-installed-quiet",
+    "date": "2026-11-30",
+    "unit": {
+      "status": "passed",
+      "passed": 10910,
+      "skipped": 16,
+      "total": 10926
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 7,
+      "skipped": 0,
+      "total": 7
+    },
+    "design_fidelity": {
+      "status": "skipped",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "skipped"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Server flags a missing reminder tool or a missing uv as notInstalled; a uv that fails to start is a real fault",
+          "disposition": "tested",
+          "evidence": "server/src/core/reminder-cli-runner.test.ts > only a missing script or a missing uv is flagged notInstalled; a uv that fails to start is a real fault PASSED"
+        },
+        {
+          "behavior": "A uv that times out or exits non-zero is broken, not missing (only ENOENT counts as not found)",
+          "disposition": "tested",
+          "evidence": "server/src/core/uv-runner.test.ts > resolveUvDetailed missing is true only when uv was not found; server/src/core/readiness-probe-run.test.ts > defaultRun flags notFound only for a missing binary PASSED"
+        },
+        {
+          "behavior": "The reminder routes pass notInstalled through on the due and write answers",
+          "disposition": "tested",
+          "evidence": "server/src/routes/reminders.test.ts > engine not installed is an explicit error state; write result maps to 503 PASSED"
+        },
+        {
+          "behavior": "All projects not installed: no banner, no '!' on the Inbox badge, empty state shows",
+          "disposition": "tested",
+          "evidence": "client reminderProblems.test.ts > is no problem at all; MainLayout.reminders.test.tsx > no '!'; InboxPage.reminders.test.tsx > reminder tool not installed; ReminderBanners.test.tsx > renders nothing; e2e inbox-reminders.spec.ts > no reminder tool on this machine PASSED"
+        },
+        {
+          "behavior": "One not-installed project next to a readable one stays a real problem (banner + '!', no Settings line)",
+          "disposition": "tested",
+          "evidence": "client reminderProblems.test.ts > one not-installed project next to a readable one; ReminderEngineStatus.test.tsx > renders nothing for one project not installed next to a readable one PASSED"
+        },
+        {
+          "behavior": "An installed but broken tool still raises the '!' on the Inbox badge",
+          "disposition": "tested",
+          "evidence": "client MainLayout.reminders.test.tsx > an installed but broken reminder tool still shows the '!' PASSED"
+        },
+        {
+          "behavior": "A real failure is one compact red line with affected projects and tool text behind a closed Details toggle",
+          "disposition": "tested",
+          "evidence": "client ReminderBanners.test.tsx > a real failure is ONE compact line; e2e inbox-reminders.spec.ts > an unreadable reminder tool is a banner (Details toggle) PASSED"
+        },
+        {
+          "behavior": "A failed first request and an unknown answer format get accurate wording",
+          "disposition": "tested",
+          "evidence": "client ReminderBanners.test.tsx > a failed first request says the list could not be loaded / an unknown answer format explains itself PASSED"
+        },
+        {
+          "behavior": "+ New reminder is aria-disabled with an announced reason and opens nothing when reminders are not set up",
+          "disposition": "tested",
+          "evidence": "client InboxPage.reminders.test.tsx > reminder tool not installed (standalone); e2e inbox-reminders.spec.ts aria-disabled PASSED"
+        },
+        {
+          "behavior": "Settings Reminder mail card says quietly that reminders are not set up, with install command and Check again",
+          "disposition": "tested",
+          "evidence": "client ReminderEngineStatus.test.tsx > says quietly that reminders aren't set up; e2e inbox-reminders.spec.ts > Settings says it quietly PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 10,
+        "tested": 10,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 1,
+        "covered_acs": 1
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "tests_run": 7,
+      "exit_code": 0,
+      "runner": "node client/e2e/isolated-stack.mjs --project=chromium e2e/flows/inbox-reminders.spec.ts e2e/flows/inbox-reminders-followups.spec.ts"
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-09-19-fix-wizard-plan-card-white-text",
+    "commit": "518e204d2f9af2573189699781a2ba29ecb21205",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

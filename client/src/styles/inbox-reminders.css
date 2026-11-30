@@ -156,6 +156,21 @@
 .inbox-banner button:hover {
   background: rgba(255, 255, 255, 0.14);
 }
+/* The compact error banner keeps its long text (projects, tool detail) behind a closed toggle. */
+.inbox-banner-details {
+  display: inline;
+  margin-left: 6px;
+}
+.inbox-banner-details > summary {
+  display: inline;
+  cursor: pointer;
+  text-decoration: underline;
+  opacity: 0.85;
+}
+.inbox-banner-details[open] > summary {
+  display: block;
+  margin-top: 4px;
+}
 
 /* Dialog: the long free-text boxes scroll inside themselves, never push the sheet */
 .inbox-open-box {

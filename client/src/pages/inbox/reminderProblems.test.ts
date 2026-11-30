@@ -49,6 +49,34 @@ describe("reminderProblems", () => {
 });
 
 // @covers FR-01.76
+describe("reminderProblems: reminder tool not installed (a standalone WebUI)", () => {
+  const notInstalled = (projectId: string) => ({ projectId, state: "engine-unavailable", notInstalled: true, reason: "The reminder engine isn't installed." });
+
+  it("is no problem at all: not unavailable, not any, not cannotRead, but notSetUp", () => {
+    const p = reminderProblems([notInstalled("a"), notInstalled("b")], false);
+    expect(p).toMatchObject({ unavailable: [], any: false, cannotRead: false, notSetUp: true });
+  });
+
+  it("an installed tool that could not start (notInstalled false) stays a real problem", () => {
+    const p = reminderProblems([{ projectId: "a", state: "engine-unavailable", notInstalled: false, reason: "uv couldn't start on this machine." }], false);
+    expect(p).toMatchObject({ any: true, cannotRead: true, notSetUp: false });
+    expect(p.unavailable.map((u) => u.projectId)).toEqual(["a"]);
+  });
+
+  it("one not-installed project next to a readable one is a REAL problem (its reminders must not vanish silently)", () => {
+    const p = reminderProblems([notInstalled("a"), makeDue({ projectId: "b" })], false);
+    expect(p).toMatchObject({ any: true, cannotRead: true, notSetUp: false });
+    expect(p.unavailable.map((u) => u.projectId)).toEqual(["a"]);
+  });
+
+  it("notSetUp is false when nothing was answered or the request failed", () => {
+    expect(reminderProblems(undefined, false).notSetUp).toBe(false);
+    expect(reminderProblems([], false).notSetUp).toBe(false);
+    expect(reminderProblems([notInstalled("a")], true).notSetUp).toBe(false);
+  });
+});
+
+// @covers FR-01.76
 describe("reminderProblems.cannotRead (the sidebar exclamation mark)", () => {
   it("is true when a project is unreadable, the request failed, or parked triage was not checked", () => {
     expect(reminderProblems([{ projectId: "a", state: "failed", reason: "boom" }], false).cannotRead).toBe(true);
