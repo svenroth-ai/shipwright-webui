@@ -30,6 +30,7 @@ import type { SnapshotRecord, SnapshotStore } from "./snapshot-store.js";
 import { writeSnapshotPreservingLarger } from "./snapshot-preserve.js";
 import { BackpressureTelemetry, type BackpressureNotice } from "./backpressure-telemetry.js";
 import { ChunkedPtyWriter, type ChunkWriteScheduler } from "./pty-write-chunker.js";
+import { inferShellKind, isWhitelistedShell, type ShellKind } from "./shell-kind.js";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -64,7 +65,8 @@ export type PtySpawnFn = (
   },
 ) => PtyHandleApi;
 
-export type ShellKind = "pwsh" | "cmd" | "posix";
+export type { ShellKind } from "./shell-kind.js";
+export { quotePathForShell } from "./shell-kind.js";
 
 export interface PtyHandleMeta {
   taskId: string;
@@ -168,67 +170,6 @@ export class PtySpawnFailedError extends Error {
   get isLikelyCwdError(): boolean {
     return this.code === 267 || /\b(ENOENT|ENOTDIR)\b/.test(this.message);
   }
-}
-
-// ---------------------------------------------------------------------------
-// Whitelist + shell-kind inference
-// ---------------------------------------------------------------------------
-
-const WHITELIST = new Set([
-  "pwsh",
-  "pwsh.exe",
-  "powershell",
-  "powershell.exe",
-  "cmd",
-  "cmd.exe",
-  "bash",
-  "bash.exe",
-  "zsh",
-  "sh",
-  "fish",
-]);
-
-function basenameLower(target: string): string {
-  // Handle both "/" and "\\" so a Windows path passed on a POSIX host
-  // still normalizes correctly during tests.
-  const lastSlash = Math.max(
-    target.lastIndexOf("/"),
-    target.lastIndexOf("\\"),
-  );
-  const base = lastSlash === -1 ? target : target.slice(lastSlash + 1);
-  return base.toLowerCase();
-}
-
-function inferShellKind(target: string): ShellKind {
-  const b = basenameLower(target);
-  if (b === "pwsh" || b === "pwsh.exe" || b === "powershell" || b === "powershell.exe") {
-    return "pwsh";
-  }
-  if (b === "cmd" || b === "cmd.exe") {
-    return "cmd";
-  }
-  return "posix";
-}
-
-function isWhitelistedShell(target: string): boolean {
-  return WHITELIST.has(basenameLower(target));
-}
-
-// ---------------------------------------------------------------------------
-// quotePathForShell — used by image-paste route so paths with spaces work.
-// ---------------------------------------------------------------------------
-
-export function quotePathForShell(absPath: string, kind: ShellKind): string {
-  if (kind === "pwsh") {
-    // PowerShell single-quoted strings: only ' itself needs escaping (doubled).
-    return "'" + absPath.replace(/'/g, "''") + "'";
-  }
-  if (kind === "cmd") {
-    // cmd.exe: double-quoted, " escaped as "" (de-facto rule for argv parsing).
-    return '"' + absPath.replace(/"/g, '""') + '"';
-  }
-  // POSIX: single-quoted; close-quote, escaped quote, re-open-quote.
-  return "'" + absPath.replace(/'/g, "'\\''") + "'";
 }
 
 // ---------------------------------------------------------------------------
