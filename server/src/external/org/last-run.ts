@@ -59,7 +59,8 @@ export interface LastRunRouteDeps {
    * Pre-fetched cron/reports_to lookup for this lead — when supplied,
    * `lastRunCore` uses it INSTEAD of calling `readLeadOrgInfo` itself.
    * The composite `/api/org/leads` read passes this (via
-   * `readAllLeadOrgInfo`, one chart parse for the whole roster); the
+   * `leadOrgInfoLookup(read.state)` in routes/org.ts, one state read for the
+   * whole roster); the
    * single-lead secret-gated route omits it and keeps its own self-
    * contained one-lead read (already O(1), not the N+1 this exists to fix).
    */

@@ -132,3 +132,23 @@ describe("transport failures", () => {
     expect(run.ran && JSON.parse(run.stdout).name).toBe("Gr\u00fc\u00dfe");
   });
 });
+
+describe("operator transport failure", () => {
+  it("scrubs the secret from the logged reason when the child echoes its input to stderr", async () => {
+    const { spawn } = scriptedSpawn([contractReply(), { stdout: "", code: 1 }]);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const outcome = await runLeadwrightOperatorCli(CHECKOUT, ["state", "create", "p"], {
+      spawn: ((cmd: string, args: string[], opts: Record<string, unknown>) => {
+        const child = (spawn as unknown as (c: string, a: string[], o: Record<string, unknown>) => ReturnType<typeof fakeChild>)(cmd, args, opts);
+        child.stdin.on("data", (chunk: Buffer) => child.stderr.emit("data", Buffer.from(`could not parse ${chunk.toString("utf-8")}`)));
+        return child;
+      }) as never,
+      secretDeps,
+    });
+    expect(outcome.kind).toBe("transport_failed");
+    expect(JSON.stringify(outcome)).not.toContain(SECRET);
+    leadwrightCliHttp(outcome);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(SECRET);
+    warn.mockRestore();
+  });
+});

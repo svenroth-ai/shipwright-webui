@@ -136,6 +136,13 @@ describe("VerdictStep", () => {
     expect(screen.getByTestId("lead-wizard-what-will-be-written")).not.toHaveTextContent("org-chart.json");
   });
 
+  it("shows the error message when the request itself failed (rejected mutation, no data)", () => {
+    mockedVerdict.mockReturnValue(verdictState());
+    mockedCommit.mockReturnValue(commitState({ isError: true } as never));
+    renderStep();
+    expect(screen.getByTestId("lead-wizard-commit-error")).toHaveTextContent("moved to leadwright.json");
+  });
+
   it("shows a generic error message on kind:error", () => {
     mockedVerdict.mockReturnValue(verdictState());
     mockedCommit.mockReturnValue(

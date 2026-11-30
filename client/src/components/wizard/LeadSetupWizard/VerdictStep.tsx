@@ -129,9 +129,9 @@ export function VerdictStep({
           Creating a lead here is paused — {commitResult.message}. Nothing was written.
         </div>
       ) : null}
-      {commitResult?.kind === "error" ? (
+      {commitResult?.kind === "error" || commit.isError ? (
         <div data-testid="lead-wizard-commit-error" role="alert">
-          Couldn't finish setting up this lead. Try again.
+          Couldn't reach the server. Creating a lead here has moved to leadwright.json in any case.
         </div>
       ) : null}
 

@@ -86,16 +86,3 @@ export function readLeadReportsTo(leadsRoot: string, leadId: string): LeadReport
 export function leadOrgInfoLookup(state: LeadwrightState): (leadId: string) => LeadOrgInfoResult {
   return (leadId: string) => lookupLeadOrgInfo(state, leadId);
 }
-
-/**
- * Reads the state ONCE and returns a lookup callback good for every
- * assistant — for a composite, multi-assistant read.
- */
-export function readAllLeadOrgInfo(
-  leadsRoot: string,
-  openSyncFn?: typeof openSync,
-): { ok: true; forLead: (leadId: string) => LeadOrgInfoResult } | { ok: false; reason: StateReadReason } {
-  const read = readState(leadsRoot, openSyncFn);
-  if (!read.ok) return read;
-  return { ok: true, forLead: leadOrgInfoLookup(read.state) };
-}

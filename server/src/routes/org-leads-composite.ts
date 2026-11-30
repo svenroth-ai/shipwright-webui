@@ -131,7 +131,8 @@ export function buildLeadRosterEntry(
   lead: OrgChartLeadView,
   /**
    * `leadwright.json` schedule/reports_to lookup for THIS lead, resolved ONCE
-   * for the whole roster by the caller (`readAllLeadOrgInfo`) — see the
+   * for the whole roster by the caller (`leadOrgInfoLookup(read.state)` in
+   * routes/org.ts) — see the
    * iterate spec's "parses the chart once" composite-read requirement.
    */
   orgInfo: LeadOrgInfoResult,

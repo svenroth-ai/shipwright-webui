@@ -184,6 +184,7 @@ async function runCli(
 
 /** Removes every occurrence of `secret` from the reply's strings. */
 function scrubSecret(outcome: LeadwrightCliOutcome, secret: string): LeadwrightCliOutcome {
+  if (outcome.kind === "transport_failed") return { ...outcome, reason: outcome.reason.split(secret).join("[operator secret]") };
   if (outcome.kind !== "ok" && outcome.kind !== "refused") return outcome;
   const text = JSON.stringify(outcome.reply);
   if (!text.includes(secret)) return outcome;

@@ -57,8 +57,11 @@ export function leadLearningsReadCore(
     return { status: 400, kind: "json", body: { error: "invalid_lead_id" } };
   }
   const relpath = learningsPath ?? join(leadId, LEARNINGS_FILENAME);
-  if (!relpath.toLowerCase().endsWith(".md") || isAbsolute(relpath) || /^[a-zA-Z]:/.test(relpath)) {
-    return { status: 400, kind: "json", body: { error: "path_traversal", detail: "learnings_path must be a relative .md path" } };
+  if (isAbsolute(relpath) || /^[a-zA-Z]:/.test(relpath)) {
+    return { status: 400, kind: "json", body: { error: "path_traversal", detail: "learnings_path must be relative to the leads folder" } };
+  }
+  if (!relpath.toLowerCase().endsWith(".md")) {
+    return { status: 400, kind: "json", body: { error: "learnings_path_not_markdown" } };
   }
 
   const guard = pathGuard(leadsRoot, relpath);
