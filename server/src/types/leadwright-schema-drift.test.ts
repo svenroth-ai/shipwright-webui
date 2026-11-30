@@ -49,6 +49,12 @@ describe("leadwright schema vendor directory — enumeration is directory-driven
     expect(files.length).toBeGreaterThan(0);
   });
 
+  it("vendors leadwright-state.schema.json, the contract the org readers validate leadwright.json against (assistant-sessions WU B1)", () => {
+    // Being in the directory is what puts it under the real-checkout drift
+    // check below, so a schema that differs from Leadwright's fails there.
+    expect(listVendorFiles(VENDOR_DIR)).toContain("leadwright-state.schema.json");
+  });
+
   it("listVendorFiles returns exactly what's on disk, including a file added after this test was written", () => {
     withTempDirs((vendorDir) => {
       writeFileSync(path.join(vendorDir, "a.schema.json"), "{}");

@@ -48,7 +48,7 @@ export function registerOrgWriteActions(app: Hono, deps: OrgWriteActionsDeps): v
 
   app.post("/api/org/leads/:leadId/beat-register/release", async (c) => {
     const leadId = c.req.param("leadId");
-    const gate = requireChartLead(c, leadId, { leadsRoot, lstatSync: deps.lstatSync });
+    const gate = requireChartLead(c, leadId, { leadsRoot });
     if (!gate.ok) return gate.response;
 
     let body: unknown;

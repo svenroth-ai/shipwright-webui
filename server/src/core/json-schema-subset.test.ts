@@ -1,0 +1,91 @@
+/*
+ * json-schema-subset.test.ts — the keyword subset the leadwright.json
+ * reader validates with (assistant-sessions WU B1).
+ */
+import { describe, expect, it } from "vitest";
+
+import { SchemaValidator, findUnsupportedKeywords } from "./json-schema-subset.js";
+
+const v = (schema: Record<string, unknown>, value: unknown) => new SchemaValidator(schema).validate(value);
+
+describe("SchemaValidator", () => {
+  it("type: integer is not number-with-fraction, number accepts integers", () => {
+    expect(v({ type: "integer" }, 1.5).ok).toBe(false);
+    expect(v({ type: "number" }, 2).ok).toBe(true);
+    expect(v({ type: "object" }, []).ok).toBe(false);
+    expect(v({ type: "null" }, null).ok).toBe(true);
+  });
+
+  it("const and enum compare by value", () => {
+    expect(v({ const: 1 }, 1).ok).toBe(true);
+    expect(v({ const: "you" }, "me").ok).toBe(false);
+    expect(v({ enum: ["a", "b"] }, "c")).toEqual({ ok: false, path: "/", message: 'expected one of "a", "b"' });
+  });
+
+  it("oneOf needs exactly one passing branch", () => {
+    const schema = { oneOf: [{ type: "string" }, { type: "string", minLength: 1 }] };
+    expect(v(schema, "x")).toMatchObject({ ok: false, message: "matches 2 alternatives, expected exactly one" });
+    expect(v(schema, "").ok).toBe(true);
+    expect(v(schema, 3).ok).toBe(false);
+  });
+
+  it("pattern honours lookahead (the `you` reservation) and unicode escapes", () => {
+    const id = { type: "string", pattern: "^(?!you$)[a-z0-9][a-z0-9-]*$" };
+    expect(v(id, "you").ok).toBe(false);
+    expect(v(id, "your-helper").ok).toBe(true);
+    const clean = { type: "string", pattern: "^[^\\u0000-\\u0008\\u2028\\u2029]*$" };
+    expect(v(clean, "fine").ok).toBe(true);
+    expect(v(clean, "bad line").ok).toBe(false);
+  });
+
+  it("string length counts code points, numbers respect min/max/exclusiveMinimum", () => {
+    expect(v({ type: "string", maxLength: 1 }, "\u{1F600}").ok).toBe(true);
+    expect(v({ type: "string", minLength: 1 }, "").ok).toBe(false);
+    expect(v({ type: "number", exclusiveMinimum: 0 }, 0).ok).toBe(false);
+    expect(v({ type: "number", minimum: 0, maximum: 1 }, 1.5).ok).toBe(false);
+  });
+
+  it("objects: required, properties, patternProperties, additionalProperties false or a schema", () => {
+    const schema = {
+      type: "object",
+      properties: { a: { type: "string" } },
+      patternProperties: { "^x-": { type: "integer" } },
+      required: ["a"],
+      additionalProperties: false,
+    };
+    expect(v(schema, { a: "1", "x-n": 2 }).ok).toBe(true);
+    expect(v(schema, {})).toEqual({ ok: false, path: "/a", message: "is required" });
+    expect(v(schema, { a: "1", "x-n": "2" })).toMatchObject({ ok: false, path: "/x-n" });
+    expect(v(schema, { a: "1", other: 1 })).toEqual({ ok: false, path: "/other", message: "is not allowed here" });
+    expect(v({ type: "object", additionalProperties: { type: "string" } }, { k: 1 })).toMatchObject({ ok: false, path: "/k" });
+  });
+
+  it("$ref resolves into $defs and reports the nested path", () => {
+    const schema = {
+      type: "object",
+      properties: { list: { type: "array", items: { $ref: "#/$defs/Item" } } },
+      $defs: { Item: { type: "object", properties: { n: { type: "integer", minimum: 1 } }, required: ["n"] } },
+    };
+    expect(v(schema, { list: [{ n: 1 }, { n: 0 }] })).toEqual({ ok: false, path: "/list/1/n", message: "below 1" });
+  });
+});
+
+describe("findUnsupportedKeywords", () => {
+  it("lists an assertion keyword the validator would otherwise silently ignore", () => {
+    expect(findUnsupportedKeywords({ type: "array", minItems: 1, properties: { minItems: { type: "string" } } })).toEqual([
+      "minItems",
+    ]);
+  });
+
+  it("treats property names as data, not keywords", () => {
+    expect(findUnsupportedKeywords({ properties: { format: { type: "string" } } })).toEqual([]);
+  });
+
+  it("lists a supported keyword written in a form the validator does not implement", () => {
+    expect(findUnsupportedKeywords({ type: ["string", "null"] })).toEqual(["type(form)"]);
+    expect(findUnsupportedKeywords({ type: "array", items: [{ type: "string" }] })).toEqual(["items(form)"]);
+    expect(findUnsupportedKeywords({ additionalProperties: 1 })).toEqual(["additionalProperties(form)"]);
+    expect(findUnsupportedKeywords({ $ref: "https://example.com/x.json" })).toEqual(["$ref(form)"]);
+    expect(findUnsupportedKeywords({ oneOf: { type: "string" } })).toEqual(["oneOf(form)"]);
+  });
+});

@@ -18,21 +18,22 @@ import type {
   AuditLogPage,
 } from "./orgApi";
 
-/** Thrown by {@link fetchOrgChart} when the chart is confirmed absent
- *  (404 `org_chart_missing`) — the nav-gating signal. */
-export class OrgChartMissingError extends Error {
+/** Thrown by {@link fetchOrgChart} when Leadwright is confirmed absent
+ *  (404 `leadwright_absent`: no `<leadsRoot>/leadwright.json`) — the
+ *  presence signal every Leadwright surface keys on. */
+export class LeadwrightAbsentError extends Error {
   constructor() {
-    super("org_chart_missing");
-    this.name = "OrgChartMissingError";
+    super("leadwright_absent");
+    this.name = "LeadwrightAbsentError";
   }
 }
 
 /**
- * `GET /api/org/org-chart`. Throws {@link OrgChartMissingError} on a
- * confirmed 404 (distinct from every other failure — see
+ * `GET /api/org/org-chart`. Throws {@link LeadwrightAbsentError} on a
+ * confirmed 404 `leadwright_absent` (distinct from every other failure — see
  * `useOrgChartPresence()`, which is the ONLY place this distinction should
- * be consumed for nav-gating) and {@link ApiError} (via `decodeApiError`)
- * on any other non-2xx.
+ * be consumed for gating) and {@link ApiError} (via `decodeApiError`) on any
+ * other non-2xx, which presence reads as `broken`, never `absent`.
  */
 export async function fetchOrgChart(): Promise<OrgChartView> {
   const r = await fetch(`${ORG_API}/org-chart`, { cache: "no-store" });
@@ -43,8 +44,8 @@ export async function fetchOrgChart(): Promise<OrgChartView> {
     } catch {
       /* payload stays {} — falls through to the generic ApiError below */
     }
-    if (payload.error === "org_chart_missing") {
-      throw new OrgChartMissingError();
+    if (payload.error === "leadwright_absent") {
+      throw new LeadwrightAbsentError();
     }
     throw new ApiError(typeof payload.error === "string" ? payload.error : "http_404", 404, payload);
   }

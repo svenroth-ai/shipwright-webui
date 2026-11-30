@@ -13,16 +13,16 @@
  * running stack, matching the FR-01.71 precedent's own E2E coverage
  * (org-page.spec.ts).
  *
- *   AC (a) — confirmed absent (no `~/.claude/leads/org-chart.json`): the
+ *   AC (a) — confirmed absent (no `~/.claude/leads/leadwright.json`): the
  *     Bot dropdown, BellDot, Claim filter toggle, and the New-dialog's lead
  *     fields are all gone.
- *   AC (b) — broken (invalid org-chart.json, NOT a 404): all four still
+ *   AC (b) — broken (invalid leadwright.json, NOT a 404): all four still
  *     render — fail visible, not fail hidden.
  *   AC (c) — a task carrying lead tags still shows its glyph/chip even
  *     while the gate above is hiding the toolbar controls.
  *
  * Uses the same real-filesystem fixture pattern as org-page.spec.ts —
- * `~/.claude/leads/org-chart.json` resolves under the isolated stack's
+ * `~/.claude/leads/leadwright.json` resolves under the isolated stack's
  * temporary HOME, never the operator's real leads.
  */
 import { test, expect } from "@playwright/test";
@@ -37,9 +37,10 @@ import {
   type SeededProject,
 } from "../helpers/fixtures";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
+import { LEADWRIGHT_STATE_FILE } from "../helpers/leadwright-state";
 
 const LEADS_ROOT = guardedLeadsRoot();
-const CHART_PATH = path.join(LEADS_ROOT, "org-chart.json");
+const CHART_PATH = path.join(LEADS_ROOT, LEADWRIGHT_STATE_FILE);
 
 function removeChart() {
   removeLeadsPath(LEADS_ROOT);
@@ -121,7 +122,7 @@ test.describe("Leadwright board affordances — org-chart presence gate", () => 
     });
   });
 
-  test.describe("broken — invalid org-chart.json, not absent (AC b)", () => {
+  test.describe("broken — invalid leadwright.json, not absent (AC b)", () => {
     test.beforeEach(() => writeInvalidChart());
 
     // @covers FR-01.01

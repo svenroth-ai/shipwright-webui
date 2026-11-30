@@ -13,9 +13,10 @@ import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
+import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
 
 const LEADS_ROOT = guardedLeadsRoot();
-const CHART_PATH = path.join(LEADS_ROOT, "org-chart.json");
+const CHART_PATH = path.join(LEADS_ROOT, LEADWRIGHT_STATE_FILE);
 const LEAD_A = "acme-lead";
 const LEAD_B = "beta-lead";
 
@@ -27,14 +28,7 @@ function writeChart() {
   mkdirSync(LEADS_ROOT, { recursive: true });
   writeFileSync(
     CHART_PATH,
-    JSON.stringify({
-      version: 1,
-      po: "sven",
-      leads: {
-        [LEAD_A]: { domain: "Acme", name: "Acme Lead", reports_to: null, manages: [], charter_path: `${LEAD_A}/charter.md` },
-        [LEAD_B]: { domain: "Beta", name: "Beta Lead", reports_to: null, manages: [], charter_path: `${LEAD_B}/charter.md` },
-      },
-    }),
+    leadwrightStateJson({ [LEAD_A]: { name: "Acme Lead" }, [LEAD_B]: { name: "Beta Lead" } }),
     "utf8",
   );
 }

@@ -51,13 +51,13 @@ describe('Org nav entry (FR-01.71)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('hides "Org" on a confirmed org_chart_missing 404 (AC-6a)', async () => {
+  it('hides "Org" on a confirmed leadwright_absent 404 — no leadwright.json (AC-6a, WU B1)', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
         ok: false,
         status: 404,
-        json: async () => ({ error: 'org_chart_missing' }),
+        json: async () => ({ error: 'leadwright_absent' }),
       }),
     );
     renderWithRouter();
@@ -83,7 +83,7 @@ describe('Org nav entry (FR-01.71)', () => {
       vi.fn().mockResolvedValue({
         ok: false,
         status: 502,
-        json: async () => ({ error: 'org_chart_invalid' }),
+        json: async () => ({ error: 'leadwright_state_invalid' }),
       }),
     );
     renderWithRouter();

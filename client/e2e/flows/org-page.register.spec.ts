@@ -19,32 +19,25 @@ import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
+import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
 
 const LEADS_ROOT = guardedLeadsRoot();
-const CHART_PATH = path.join(LEADS_ROOT, "org-chart.json");
+const CHART_PATH = path.join(LEADS_ROOT, LEADWRIGHT_STATE_FILE);
 const LEAD_ID = "acme-lead";
 
 function removeChart() {
   removeLeadsPath(LEADS_ROOT);
 }
 
-function writeChart(leads: Record<string, unknown>) {
+function writeChart(assistants: Parameters<typeof leadwrightStateJson>[0]) {
   mkdirSync(LEADS_ROOT, { recursive: true });
-  writeFileSync(CHART_PATH, JSON.stringify({ version: 1, po: "sven", leads }), "utf8");
+  writeFileSync(CHART_PATH, leadwrightStateJson(assistants), "utf8");
 }
 
 test.describe("Org page — staleness (AC-1)", () => {
   test.beforeEach(() => {
-    writeChart({
-      [LEAD_ID]: {
-        domain: "Acme",
-        name: "Acme Lead",
-        reports_to: null,
-        manages: [],
-        charter_path: `${LEAD_ID}/charter.md`,
-        triggers: { cron: "*/5 * * * *" }, // every 5 min -> 15 min stale threshold
-      },
-    });
+    // every 5 min -> 15 min stale threshold
+    writeChart({ [LEAD_ID]: { name: "Acme Lead", schedule: "*/5 * * * *" } });
     mkdirSync(path.join(LEADS_ROOT, LEAD_ID), { recursive: true });
     writeFileSync(
       path.join(LEADS_ROOT, LEAD_ID, "last-run.json"),
@@ -72,15 +65,7 @@ test.describe("Org page — beat-register release (AC-4/FR-04.41)", () => {
   const SESSION_ID = "22222222-2222-2222-2222-222222222222";
 
   test.beforeEach(() => {
-    writeChart({
-      [LEAD_ID]: {
-        domain: "Acme",
-        name: "Acme Lead",
-        reports_to: null,
-        manages: [],
-        charter_path: `${LEAD_ID}/charter.md`,
-      },
-    });
+    writeChart({ [LEAD_ID]: { name: "Acme Lead" } });
     mkdirSync(path.join(LEADS_ROOT, LEAD_ID), { recursive: true });
     writeFileSync(
       path.join(LEADS_ROOT, LEAD_ID, "beat-register.json"),

@@ -2,7 +2,7 @@
  * routes/org-inventory-composite.ts — builds the `GET /api/org/inventory`
  * response body (iterate-2026-09-08-lead-inventory-page). One roster-wide
  * composite, mirroring `org-threads-composite.ts` exactly: one
- * `org-chart.json` parse for every lead (done by the caller, `routes/
+ * `leadwright.json` read for every assistant (done by the caller, `routes/
  * org.ts`), `audit.jsonl` read once per lead (not once per beat), beats
  * bounded to a 48h server-side window instead of a lead's whole register
  * history (Internal Plan Review finding #3 — an unbounded read scales with
@@ -14,21 +14,33 @@
  * lead's audit lookup, `{measured:false}` for the authority panel — never
  * collapsed into a false-positive "clear" and never failing the whole lead
  * or the whole roster response.
+ *
+ * Authority panel: retired in assistant-sessions WU B1. It showed the four
+ * authority bands of a lead's charter.md; an assistant has a skill, not a
+ * charter (LW 0B), and FR-04.13's bands are superseded (brief 1a). The wire
+ * field stays (the panel renders `measured: false` with this reason) until
+ * the assistant page (WU 14B) replaces the panel.
  */
 
 import { registerEntriesGuarded } from "../external/org/beat-register-health.js";
 import type { LstatFn } from "../external/org/beat-register.js";
 import { readBeatEffectAuditCore, type BeatEffectAuditDeps } from "../external/org/beat-effect-audit-read.js";
 import { readBeatStepsCore, type BeatStepsReadDeps } from "../external/org/beat-steps-read.js";
-import { charterAuthorityCore, type CharterAuthorityDeps } from "../external/org/charter-authority-read.js";
-import type { BeatInventoryView, LeadInventoryEntry, LeadInventoryResponse } from "../types/org-inventory.js";
+import type {
+  AuthorityPanelView,
+  BeatInventoryView,
+  LeadInventoryEntry,
+  LeadInventoryResponse,
+} from "../types/org-inventory.js";
 
 const WINDOW_MS = 48 * 60 * 60 * 1000;
 
-export interface OrgInventoryBuildDeps
-  extends BeatEffectAuditDeps,
-    BeatStepsReadDeps,
-    CharterAuthorityDeps {
+export const AUTHORITY_RETIRED: AuthorityPanelView = {
+  measured: false,
+  reason: "an assistant has a skill instead of a charter, so there are no authority bands to show",
+};
+
+export interface OrgInventoryBuildDeps extends BeatEffectAuditDeps, BeatStepsReadDeps {
   leadsRoot: string;
   lstatSync?: LstatFn;
   now?: () => Date;
@@ -44,7 +56,6 @@ function parsedOrInfinity(startedAt: string): number {
 export function buildLeadInventoryEntry(
   deps: OrgInventoryBuildDeps,
   leadId: string,
-  charterPath: string | undefined,
 ): LeadInventoryEntry {
   const now = deps.now ?? (() => new Date());
   const windowStartMs = now().getTime() - WINDOW_MS;
@@ -63,7 +74,7 @@ export function buildLeadInventoryEntry(
       totalBeatsInRegister: 0,
       beats: [],
       register: { status: "unreadable" },
-      authority: charterAuthorityCore(deps, leadId, charterPath),
+      authority: AUTHORITY_RETIRED,
     };
   }
   const allEntries = registerRead.entries;
@@ -109,20 +120,15 @@ export function buildLeadInventoryEntry(
     };
   });
 
-  const authority = charterAuthorityCore(deps, leadId, charterPath);
-
-  return { leadId, totalBeatsInRegister, beats, register: { status: "ok" }, authority };
+  return { leadId, totalBeatsInRegister, beats, register: { status: "ok" }, authority: AUTHORITY_RETIRED };
 }
 
 /** Every chart lead's inventory, keyed by leadId — one entry per lead,
  *  always (mirrors `buildOrgThreads`). */
-export function buildOrgInventory(
-  deps: OrgInventoryBuildDeps,
-  leads: Array<{ leadId: string; charterPath: string | undefined }>,
-): LeadInventoryResponse {
+export function buildOrgInventory(deps: OrgInventoryBuildDeps, leadIds: string[]): LeadInventoryResponse {
   const out: LeadInventoryResponse = {};
-  for (const { leadId, charterPath } of leads) {
-    out[leadId] = buildLeadInventoryEntry(deps, leadId, charterPath);
+  for (const leadId of leadIds) {
+    out[leadId] = buildLeadInventoryEntry(deps, leadId);
   }
   return out;
 }

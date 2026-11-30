@@ -1,0 +1,195 @@
+/*
+ * leadwright-state-reader.test.ts — the one server reader for
+ * `<leadsRoot>/leadwright.json` (assistant-sessions WU B1): presence,
+ * schema validation against the vendored Leadwright schema, the mtime
+ * cache, and every named failure. Temp leadsRoots only.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { readLeadwrightState, resetLeadwrightStateCache } from "./leadwright-state-reader.js";
+import { findUnsupportedKeywords } from "./json-schema-subset.js";
+import { leadwrightStateDoc, makeAssistant, writeAssistants, writeLeadwrightState } from "../test/leadwright-state-fixture.js";
+
+const VENDORED_SCHEMA = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "vendor",
+  "leadwright",
+  "leadwright-state.schema.json",
+);
+
+let leadsRoot: string;
+
+beforeEach(() => {
+  leadsRoot = mkdtempSync(path.join(tmpdir(), "lw-state-reader-"));
+  resetLeadwrightStateCache();
+});
+
+afterEach(() => {
+  rmSync(leadsRoot, { recursive: true, force: true });
+});
+
+describe("readLeadwrightState — presence and success", () => {
+  it("a missing leadwright.json is `absent` (Leadwright not set up)", () => {
+    expect(readLeadwrightState(leadsRoot)).toEqual({ ok: false, reason: "absent" });
+  });
+
+  it("returns both assistants of a schema-valid file, with stage and status", () => {
+    writeAssistants(leadsRoot, {
+      planner: makeAssistant("planner", { stage: "proposes" }),
+      writer: makeAssistant("writer", { reports_to: "planner", status: "inactive", wake: { event: { type: "task_done" } } }),
+    });
+    const result = readLeadwrightState(leadsRoot);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(Object.keys(result.state.assistants ?? {})).toEqual(["planner", "writer"]);
+    expect(result.state.assistants?.planner.stage).toBe("proposes");
+    expect(result.state.assistants?.writer.status).toBe("inactive");
+  });
+
+  it("accepts an archived assistant (its own oneOf arm)", () => {
+    writeAssistants(leadsRoot, {
+      old: makeAssistant("old", { status: "archived", statusBeforeArchive: "active" }),
+    });
+    expect(readLeadwrightState(leadsRoot).ok).toBe(true);
+  });
+});
+
+describe("readLeadwrightState — mtime cache", () => {
+  it("an unchanged file is not re-parsed on the second read (spy-verified)", () => {
+    writeAssistants(leadsRoot, { planner: makeAssistant("planner") });
+    const parse = vi.fn((raw: string) => JSON.parse(raw) as unknown);
+    const first = readLeadwrightState(leadsRoot, { parse });
+    const second = readLeadwrightState(leadsRoot, { parse });
+    expect(parse).toHaveBeenCalledTimes(1);
+    expect(second).toBe(first);
+  });
+
+  it("a changed file is re-read, and the next read returns the new data", () => {
+    writeAssistants(leadsRoot, { planner: makeAssistant("planner") });
+    const parse = vi.fn((raw: string) => JSON.parse(raw) as unknown);
+    readLeadwrightState(leadsRoot, { parse });
+    writeAssistants(leadsRoot, { planner: makeAssistant("planner"), writer: makeAssistant("writer") });
+    const result = readLeadwrightState(leadsRoot, { parse });
+    expect(parse).toHaveBeenCalledTimes(2);
+    expect(result.ok && Object.keys(result.state.assistants ?? {})).toEqual(["planner", "writer"]);
+  });
+
+  it("a file that disappears reads as absent again, not as the cached state", () => {
+    writeAssistants(leadsRoot, { planner: makeAssistant("planner") });
+    expect(readLeadwrightState(leadsRoot).ok).toBe(true);
+    rmSync(path.join(leadsRoot, "leadwright.json"));
+    expect(readLeadwrightState(leadsRoot)).toEqual({ ok: false, reason: "absent" });
+  });
+
+  it("a broken file is cached too: not re-parsed while it stays unchanged", () => {
+    writeLeadwrightState(leadsRoot, leadwrightStateDoc({ planner: makeAssistant("planner", { stage: "boss" as never }) }));
+    const parse = vi.fn((raw: string) => JSON.parse(raw) as unknown);
+    readLeadwrightState(leadsRoot, { parse });
+    readLeadwrightState(leadsRoot, { parse });
+    expect(parse).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("readLeadwrightState — fails closed with a named error", () => {
+  it("a schema mismatch is `invalid`, naming the JSON path", () => {
+    writeLeadwrightState(leadsRoot, leadwrightStateDoc({ planner: makeAssistant("planner", { stage: "boss" as never }) }));
+    const result = readLeadwrightState(leadsRoot);
+    expect(result).toMatchObject({ ok: false, reason: "invalid" });
+    expect(!result.ok && "detail" in result && result.detail).toMatch(/^\/assistants\/planner\/stage: expected one of/);
+  });
+
+  it("only the consumed slice is validated: a new top-level key or a changed subtree this repo never reads still reads", () => {
+    writeLeadwrightState(leadsRoot, {
+      schemaVersion: 1,
+      assistants: { planner: makeAssistant("planner") },
+      runtime: { someNewCounter: 3 },
+      futureTopLevel: true,
+    });
+    expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: true });
+  });
+
+  it("an unknown field inside an assistant record is still `invalid` (the consumed slice stays closed)", () => {
+    writeLeadwrightState(leadsRoot, leadwrightStateDoc({ planner: { ...makeAssistant("planner"), extra: 1 } as never }));
+    expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: false, reason: "invalid" });
+  });
+
+  it("a missing schemaVersion is `invalid`, never read as a valid store", () => {
+    writeLeadwrightState(leadsRoot, { assistants: {} });
+    expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: false, reason: "invalid" });
+  });
+
+  it("an assistant id named `you` is `invalid` (reserved for the operator)", () => {
+    writeLeadwrightState(leadsRoot, leadwrightStateDoc({ you: makeAssistant("you") }));
+    expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: false, reason: "invalid" });
+  });
+
+  it("a newer schemaVersion is refused by name, not as a vague mismatch", () => {
+    writeLeadwrightState(leadsRoot, { schemaVersion: 2, assistants: {} });
+    expect(readLeadwrightState(leadsRoot)).toEqual({
+      ok: false,
+      reason: "unsupported_version",
+      detail: "schemaVersion 2 is newer than the supported 1",
+    });
+  });
+
+  it("a zero-length file is `empty` — a lost write, never an empty store", () => {
+    writeFileSync(path.join(leadsRoot, "leadwright.json"), "");
+    expect(readLeadwrightState(leadsRoot)).toEqual({ ok: false, reason: "empty" });
+  });
+
+  it("non-JSON content is `invalid`", () => {
+    writeLeadwrightState(leadsRoot, "{ not json");
+    expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: false, reason: "invalid" });
+  });
+
+  it("a symlinked final component (ELOOP from the O_NOFOLLOW open) is `symlink`", () => {
+    const eloop = (() => {
+      throw Object.assign(new Error("ELOOP"), { code: "ELOOP" });
+    }) as unknown as typeof import("node:fs").openSync;
+    expect(readLeadwrightState(leadsRoot, { openSync: eloop, noFollowFlag: 0x20000 })).toEqual({
+      ok: false,
+      reason: "symlink",
+    });
+  });
+
+  it("without O_NOFOLLOW (Windows) a symlinked file is refused by the lstat fallback, before any open", () => {
+    writeAssistants(leadsRoot, { a: makeAssistant("a") });
+    const neverOpen = (() => {
+      throw new Error("must not open a symlink");
+    }) as unknown as typeof import("node:fs").openSync;
+    const result = readLeadwrightState(leadsRoot, {
+      noFollowFlag: undefined,
+      lstatSync: () => ({ isSymbolicLink: () => true }),
+      openSync: neverOpen,
+    });
+    expect(result).toEqual({ ok: false, reason: "symlink" });
+  });
+
+  it("without O_NOFOLLOW a regular file still reads, and a missing one is still `absent`", () => {
+    expect(readLeadwrightState(leadsRoot, { noFollowFlag: undefined })).toEqual({ ok: false, reason: "absent" });
+    writeAssistants(leadsRoot, { a: makeAssistant("a") });
+    expect(readLeadwrightState(leadsRoot, { noFollowFlag: undefined })).toMatchObject({ ok: true });
+  });
+
+  it("any other open error is `read_failed`, never `absent`", () => {
+    const eacces = (() => {
+      throw Object.assign(new Error("EACCES"), { code: "EACCES" });
+    }) as unknown as typeof import("node:fs").openSync;
+    expect(readLeadwrightState(leadsRoot, { openSync: eacces, noFollowFlag: 0x20000 })).toMatchObject({
+      ok: false,
+      reason: "read_failed",
+    });
+  });
+});
+
+describe("vendored leadwright-state.schema.json — the validator covers it", () => {
+  it("uses no keyword the subset validator does not implement", () => {
+    const schema = JSON.parse(readFileSync(VENDORED_SCHEMA, "utf8")) as unknown;
+    expect(findUnsupportedKeywords(schema)).toEqual([]);
+  });
+});

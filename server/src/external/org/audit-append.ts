@@ -9,7 +9,7 @@
 import { existsSync, mkdirSync, openSync, writeFileSync, writeSync, closeSync, fstatSync, readSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { readLeadOrgInfo } from "./org-chart-lookup.js";
+import { readLeadReportsTo } from "./org-chart-lookup.js";
 import { OrgSymlinkEscapeError } from "./decisions-lock.js";
 import { guardExistingTarget, type LstatFn } from "./beat-register.js";
 
@@ -87,10 +87,9 @@ export function appendAuditLine(
   }
 }
 
-/** Design decision 6: best-effort — never lets an org-chart problem block
- *  the release action itself. `null` means "couldn't resolve", not
+/** Design decision 6: best-effort — never lets a leadwright.json problem
+ *  block the release action itself. `null` means "couldn't resolve", not
  *  necessarily "reports to the PO". */
 export function resolveParentLeadId(leadsRoot: string, leadId: string): string | null {
-  const info = readLeadOrgInfo(leadsRoot, leadId);
-  return info.ok ? info.reportsTo : null;
+  return readLeadReportsTo(leadsRoot, leadId);
 }

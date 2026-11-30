@@ -5,6 +5,7 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 
 import { registerBeatRegisterReleaseRoute } from "../beat-register-release.js";
+import { makeAssistant, writeAssistants } from "../../../test/leadwright-state-fixture.js";
 
 const SESSION_ID = "11111111-1111-4111-8111-111111111111";
 const OTHER_SESSION_ID = "22222222-2222-4222-8222-222222222222";
@@ -192,21 +193,28 @@ describe("POST /api/external/org/leads/:leadId/beat-register/release", () => {
     expect(register.entries[0].closedAt).toBeNull();
   });
 
-  it("resolves parent_lead_id from org-chart.json when available", async () => {
+  it("resolves parent_lead_id from leadwright.json when available", async () => {
     writeRegister([entry()]);
-    writeFileSync(
-      path.join(leadsRoot, "org-chart.json"),
-      JSON.stringify({
-        leads: { "acme-lead": { triggers: { cron: "0 9 * * *" }, reports_to: "parent-lead" } },
-      }),
-      "utf8",
-    );
+    writeAssistants(leadsRoot, {
+      "parent-lead": makeAssistant("parent-lead"),
+      "acme-lead": makeAssistant("acme-lead", { reports_to: "parent-lead" }),
+    });
     await post(app(), "acme-lead", { sessionId: SESSION_ID, reason: "x" });
     const lines = readAuditLines();
     expect(lines[0].parent_lead_id).toBe("parent-lead");
   });
 
-  it("resolves parent_lead_id to null when org-chart.json can't be read — action still succeeds", async () => {
+  it("resolves parent_lead_id for an event-woken assistant too (no cadence is not 'no parent')", async () => {
+    writeRegister([entry()]);
+    writeAssistants(leadsRoot, {
+      "parent-lead": makeAssistant("parent-lead"),
+      "acme-lead": makeAssistant("acme-lead", { reports_to: "parent-lead", wake: { event: { type: "task_done" } } }),
+    });
+    await post(app(), "acme-lead", { sessionId: SESSION_ID, reason: "x" });
+    expect(readAuditLines()[0].parent_lead_id).toBe("parent-lead");
+  });
+
+  it("resolves parent_lead_id to null when leadwright.json can't be read — action still succeeds", async () => {
     writeRegister([entry()]);
     const res = await post(app(), "acme-lead", { sessionId: SESSION_ID, reason: "x" });
     expect(res.status).toBe(200);

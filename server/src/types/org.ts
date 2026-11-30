@@ -17,10 +17,11 @@ import type { Staleness } from "../external/org/cron.js";
 import type { LeadOrgInfoReason } from "../external/org/org-chart-lookup.js";
 
 // ---------------------------------------------------------------------------
-// GET /org-chart — a STRICT five-field-per-lead projection (domain, name,
-// reports_to, manages, charter_path). Widening it — adding `paused`,
-// cadence, or `allowed_*` — is explicitly out of scope; see the iterate
-// spec's Design Notes.
+// GET /org-chart — one entry per non-archived assistant, projected from
+// Leadwright's `leadwright.json` (assistant-sessions WU B1,
+// `external/org/assistants-view.ts`). `skill` replaced `charter_path` (the
+// charter is dropped); `stage`, `status` and the declared `output` name are
+// the assistant record's own fields. `domain` is the assistant id.
 // ---------------------------------------------------------------------------
 
 export interface OrgChartLeadView {
@@ -28,7 +29,10 @@ export interface OrgChartLeadView {
   name: string;
   reports_to: string | null;
   manages: string[];
-  charter_path: string;
+  skill: string;
+  stage: "watches" | "proposes" | "acts";
+  status: "active" | "inactive";
+  output: string;
 }
 
 export interface OrgChartView {
@@ -177,6 +181,10 @@ export interface LeadRosterEntry {
   domain: string;
   name: string;
   reportsTo: string | null;
+  /** The assistant's skill, stage and status, verbatim from leadwright.json (WU B1). */
+  skill: string;
+  stage: "watches" | "proposes" | "acts";
+  status: "active" | "inactive";
   role: LeadRoleView;
   now: LeadNowState;
   cadence: LeadCadenceView;

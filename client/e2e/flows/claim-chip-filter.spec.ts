@@ -13,6 +13,7 @@ import {
 } from "../helpers/fixtures";
 import { apiUrl } from "../helpers/env";
 import { patchStoreRow } from "../helpers/isolated-store";
+import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
 
 /*
  * Claim chip + filter (FR-04.22, section 5.2, iterate-2026-09-02-claim-chip-
@@ -59,7 +60,7 @@ async function seedClaim(
 // so the filter axis needs a chart under the isolated stack's temporary HOME.
 const LEADS_ROOT = guardedLeadsRoot();
 // Hard-abort unless HOME is a temp dir: this spec writes and deletes a file there.
-const CHART_PATH = assertTempPath(path.join(LEADS_ROOT, "org-chart.json"));
+const CHART_PATH = assertTempPath(path.join(LEADS_ROOT, LEADWRIGHT_STATE_FILE));
 
 test.describe("Claim chip + filter (FR-04.22)", () => {
   let project: SeededProject;
@@ -70,7 +71,7 @@ test.describe("Claim chip + filter (FR-04.22)", () => {
     mkdirSync(LEADS_ROOT, { recursive: true });
     writeFileSync(
       CHART_PATH,
-      JSON.stringify({ version: 1, po: "sven", leads: {} }),
+      leadwrightStateJson({}),
       "utf8",
     );
   });

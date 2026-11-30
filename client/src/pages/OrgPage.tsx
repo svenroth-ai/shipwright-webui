@@ -7,7 +7,9 @@
  * loading state; `present` → render; `broken` → render WITH the page-level
  * error naming the failure (AC-7, never a blank/broken screen); `absent` →
  * the "not installed" empty state (AC-6b) — this is the SAME hook the nav
- * entries filter on, so a direct `/org` visit and the nav entry agree.
+ * entries filter on, so a direct `/org` visit and the nav entry agree. The
+ * header's "Last night" / "New lead" links render only when `present`
+ * (assistant-sessions WU B1).
  */
 
 import { useState } from "react";
@@ -46,20 +48,27 @@ export default function OrgPage() {
                 Activity
               </button>
             ) : null}
-            <Link
-              to="/org/inventory"
-              data-testid="org-inventory-link"
-              className="rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] px-3 py-1.5 text-[13px] font-medium text-[var(--color-text)] hover:bg-[var(--color-muted-bg,#ede8e1)]"
-            >
-              Last night
-            </Link>
-            <Link
-              to="/org/new-lead"
-              data-testid="org-new-lead-button"
-              className="rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] px-3 py-1.5 text-[13px] font-medium text-[var(--color-text)] hover:bg-[var(--color-muted-bg,#ede8e1)]"
-            >
-              New lead
-            </Link>
+            {/* Leadwright features activate only when Leadwright is present
+                (assistant-sessions WU B1): no header links while absent,
+                loading, or broken. */}
+            {presence === "present" ? (
+              <>
+                <Link
+                  to="/org/inventory"
+                  data-testid="org-inventory-link"
+                  className="rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] px-3 py-1.5 text-[13px] font-medium text-[var(--color-text)] hover:bg-[var(--color-muted-bg,#ede8e1)]"
+                >
+                  Last night
+                </Link>
+                <Link
+                  to="/org/new-lead"
+                  data-testid="org-new-lead-button"
+                  className="rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] px-3 py-1.5 text-[13px] font-medium text-[var(--color-text)] hover:bg-[var(--color-muted-bg,#ede8e1)]"
+                >
+                  New lead
+                </Link>
+              </>
+            ) : null}
           </div>
         }
       />

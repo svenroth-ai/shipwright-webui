@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { registerBeatRegisterReleaseRoute } from "../beat-register-release.js";
 import { registerBeatRegisterHealthRoute } from "../beat-register-health.js";
 import { readLeadOrgInfo } from "../org-chart-lookup.js";
+import { leadwrightStateDoc, makeAssistant } from "../../../test/leadwright-state-fixture.js";
 
 const SESSION_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -139,23 +140,18 @@ describe("Confidence probe: producer/consumer round-trip (release -> health)", (
     // boundary stops here per the asymptote heuristic.
   });
 
-  it("Round 4 (boundary-probes.md category, machine-only format): a UTF-8 BOM-prefixed org-chart.json is reported org_chart_invalid, never mis-parsed", () => {
+  it("Round 4 (boundary-probes.md category, machine-only format): a UTF-8 BOM-prefixed leadwright.json is reported leadwright_invalid, never mis-parsed", () => {
     const bomPrefixed = Buffer.concat([
       Buffer.from([0xef, 0xbb, 0xbf]),
-      Buffer.from(
-        JSON.stringify({ leads: { "acme-lead": { triggers: { cron: "0 9 * * *" }, reports_to: null } } }),
-      ),
+      Buffer.from(JSON.stringify(leadwrightStateDoc({ "acme-lead": makeAssistant("acme-lead") }))),
     ]);
-    writeFileSync(path.join(leadsRoot, "org-chart.json"), bomPrefixed);
+    writeFileSync(path.join(leadsRoot, "leadwright.json"), bomPrefixed);
     const result = readLeadOrgInfo(leadsRoot, "acme-lead");
-    expect(result).toEqual({ ok: false, reason: "org_chart_invalid" });
+    expect(result).toEqual({ ok: false, reason: "leadwright_invalid" });
     // Finding: `JSON.parse` does not strip a leading BOM and throws, which
-    // this reader already maps to `org_chart_invalid` — the SAME "malformed
-    // -> explicit error, never a half structure" contract every other
-    // parse failure gets, not silent corruption. Judged not-a-bug and
-    // disclosed rather than fixed: org-chart.json is machine-written by
-    // leadwright's own Node `JSON.stringify` (never emits a BOM), so this
-    // is a defense-in-depth check on an input class that cannot occur from
-    // the real producer, not a live risk.
+    // the state reader maps to `invalid` — the SAME "malformed -> explicit
+    // error, never a half structure" contract every other parse failure
+    // gets. Judged not-a-bug: leadwright.json is machine-written by
+    // Leadwright's own Node `JSON.stringify` (never emits a BOM).
   });
 });

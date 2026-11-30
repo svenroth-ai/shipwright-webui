@@ -476,21 +476,21 @@
       "id": "org.org_chart",
       "method": "GET",
       "path": "/api/external/org/org-chart",
-      "source_lines": "org/routes.ts + org/org-chart.ts",
+      "source_lines": "org/routes.ts + org/org-chart.ts + org/assistants-view.ts + core/leadwright-state-reader.ts",
       "future_sub_router": "org",
-      "client_consumer": "leadwright + a future webui org-chart page (Item 3, out of scope for this route)",
-      "success": {"status": 200, "shape": "typed OrgChartView (structural mirror of leadwright/lib/org-chart.ts)"},
+      "client_consumer": "leadwright + the webui Org pages (via the plain /api/org/* proxy)",
+      "success": {"status": 200, "shape": "typed OrgChartView projected from leadwright.json (schema: vendor/leadwright/leadwright-state.schema.json; assistant-sessions WU B1)"},
       "error_branches": [
         {"code": "host_not_allowed", "status": 403},
         {"code": "leads_route_not_configured", "status": 503},
         {"code": "invalid_secret", "status": 401},
         {"code": "symlink_forbidden", "status": 403},
-        {"code": "org_chart_missing", "status": 404},
-        {"code": "org_chart_invalid", "status": 502},
-        {"code": "org_chart_stat_failed", "status": 500},
-        {"code": "org_chart_read_failed", "status": 500}
+        {"code": "leadwright_absent", "status": 404},
+        {"code": "leadwright_state_invalid", "status": 502},
+        {"code": "leadwright_state_unsupported_version", "status": 502},
+        {"code": "leadwright_state_read_failed", "status": 500}
       ],
-      "invariant_load_bearing": "org-chart.json is READ-ONLY across this whole route family — no PUT/POST path exists for it anywhere under /api/external/org/*."
+      "invariant_load_bearing": "leadwright.json is READ-ONLY across this whole route family — no PUT/POST path exists for it anywhere under /api/external/org/*; Leadwright writes it (through its CLI from WU B2 on)."
     },
     {
       "id": "org.usage",
@@ -517,7 +517,7 @@
         {"code": "usage_invalid", "status": 502},
         {"code": "usage_read_failed", "status": 500}
       ],
-      "invariant_load_bearing": "A missing usage.json is the steady pre-producer state (measured:false, 200), NOT an error — contrast org.org_chart, where a missing file IS an error."
+      "invariant_load_bearing": "A missing usage.json is the steady pre-producer state (measured:false, 200), NOT an error — contrast org.org_chart, where a missing leadwright.json is the 404 presence signal."
     },
     {
       "id": "org.countersign",

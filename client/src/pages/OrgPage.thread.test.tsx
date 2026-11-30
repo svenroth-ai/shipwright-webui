@@ -40,7 +40,7 @@ const CHART: OrgChartView = {
       name: "Acme Lead",
       reports_to: null,
       manages: [],
-      charter_path: "acme-lead/charter.md",
+      skill: "acme-lead", stage: "watches", status: "active", output: "acme-lead output",
     },
   },
 };
@@ -50,6 +50,9 @@ const LEAD: LeadRosterEntry = {
   domain: "acme",
   name: "Acme Lead",
   reportsTo: null,
+  skill: "acme-lead",
+  stage: "watches",
+  status: "active",
   role: { measured: false },
   now: { state: "not-measured" },
   cadence: { measured: false },
@@ -100,9 +103,9 @@ describe("OrgPage — thread wiring (FR-04.42, V4c)", () => {
       version: 1,
       po: "sven",
       leads: {
-        "lead-a": { domain: "a", name: "Lead A", reports_to: null, manages: [], charter_path: "lead-a/charter.md" },
-        "lead-b": { domain: "b", name: "Lead B", reports_to: null, manages: [], charter_path: "lead-b/charter.md" },
-        "lead-c": { domain: "c", name: "Lead C", reports_to: null, manages: [], charter_path: "lead-c/charter.md" },
+        "lead-a": { domain: "a", name: "Lead A", reports_to: null, manages: [], skill: "lead-a", stage: "watches", status: "active", output: "lead-a output" },
+        "lead-b": { domain: "b", name: "Lead B", reports_to: null, manages: [], skill: "lead-b", stage: "watches", status: "active", output: "lead-b output" },
+        "lead-c": { domain: "c", name: "Lead C", reports_to: null, manages: [], skill: "lead-c", stage: "watches", status: "active", output: "lead-c output" },
       },
     };
     const leadA: LeadRosterEntry = { ...LEAD, leadId: "lead-a", domain: "a", name: "Lead A" };

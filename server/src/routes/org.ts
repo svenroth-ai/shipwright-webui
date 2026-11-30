@@ -11,14 +11,16 @@
  * retained here as its own middleware, unchanged.
  *
  * Endpoints:
- *   GET /api/org/org-chart              — wraps `orgChartCore` verbatim.
+ *   GET /api/org/org-chart              — wraps `orgChartCore` verbatim: the
+ *     assistants of `<leadsRoot>/leadwright.json`; 404 `leadwright_absent`
+ *     is the presence signal the client hides every Leadwright surface on.
  *   GET /api/org/leads                  — composite roster (see
  *                                          `org-leads-composite.ts`).
  *   GET /api/org/file?path=<relpath>    — read-only, the SAME six-kind
  *     allowlist the gated route's GET uses (`resolveOrgAllowlistedTarget`);
  *     unrestricted by kind, unlike the PUT below — a read carries none of
  *     the unlocked-write risk AC-10 guards against. Backs the
- *     shared-documents block (org-chart.json's sibling docs: conventions.md,
+ *     shared-documents block (the org's shared docs: conventions.md,
  *     principal.md, decision_log.md) and the charter.md fresh-load-before-
  *     edit round trip (`orgMarkdownFileApi.ts`).
  *   PUT /api/org/leads/:leadId/charter  — refuses (403) anything that would
@@ -89,12 +91,12 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
   app.use("/api/org/*", orgWriteGuard);
 
   app.get("/api/org/org-chart", async (c) => {
-    const result = orgChartCore({ leadsRoot, lstatSync: deps.lstatSync });
+    const result = orgChartCore({ leadsRoot });
     return c.json(result.body, result.status);
   });
 
   app.get("/api/org/leads", async (c) => {
-    const chart = orgChartCore({ leadsRoot, lstatSync: deps.lstatSync });
+    const chart = orgChartCore({ leadsRoot });
     if (chart.status !== 200) {
       return c.json(chart.body, chart.status);
     }
@@ -104,16 +106,10 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
       openSync: deps.openSync,
       now: deps.now,
     };
-    // Code-review fix (doc accuracy): this handler still parses
-    // org-chart.json TWICE per request — once above via `orgChartCore` for
-    // the roster body (full-validates every lead, all-or-nothing), once
-    // here via `readAllLeadOrgInfo` for the per-lead cron/reports_to lookup
-    // (tolerant of a broken lead elsewhere in the file — see
-    // org-chart-lookup.ts's header for why that can't be the same parse).
-    // What the N+1 fix actually buys (iterate spec Design Notes, "One
-    // composite endpoint, not N+1") is AT MOST TWO parses per request,
-    // never one per lead — `forLead` below is an in-memory lookup over the
-    // one parse done here, not a re-read.
+    // Both reads go through the mtime-cached leadwright.json reader, so the
+    // second one (the per-assistant schedule/reports_to lookup) costs no
+    // parse at all unless the file changed in between; `forLead` is an
+    // in-memory lookup, never a re-read per assistant.
     const orgInfoResult = readAllLeadOrgInfo(leadsRoot);
     const orgInfoFor = (leadId: string): LeadOrgInfoResult =>
       orgInfoResult.ok ? orgInfoResult.forLead(leadId) : orgInfoResult;
@@ -128,7 +124,7 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
   // by leadId, one call. A lead with no thread file (the overwhelming
   // default) simply has an empty array — see org-threads-composite.ts.
   app.get("/api/org/threads", async (c) => {
-    const chart = orgChartCore({ leadsRoot, lstatSync: deps.lstatSync });
+    const chart = orgChartCore({ leadsRoot });
     if (chart.status !== 200) {
       return c.json(chart.body, chart.status);
     }
@@ -143,7 +139,7 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
   // (steps, unclaimed-effect warning) + authority panel, keyed by leadId,
   // one call. Mirrors /api/org/threads exactly; see org-inventory-composite.ts.
   app.get("/api/org/inventory", async (c) => {
-    const chart = orgChartCore({ leadsRoot, lstatSync: deps.lstatSync });
+    const chart = orgChartCore({ leadsRoot });
     if (chart.status !== 200) {
       return c.json(chart.body, chart.status);
     }
@@ -153,10 +149,7 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
       openSync: deps.openSync,
       now: deps.now,
     };
-    const body = buildOrgInventory(
-      buildDeps,
-      Object.entries(chart.body.leads).map(([leadId, lead]) => ({ leadId, charterPath: lead.charter_path })),
-    );
+    const body = buildOrgInventory(buildDeps, Object.keys(chart.body.leads));
     return c.json(body, 200);
   });
 
@@ -177,7 +170,7 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
   // Every `:leadId`-scoped route below shares ONE chart-membership check —
   // see `org-chart-lead-guard.ts` for the full rationale (moved there once
   // this file crossed the 300-line convention).
-  const chartLeadDeps = { leadsRoot, lstatSync: deps.lstatSync };
+  const chartLeadDeps = { leadsRoot };
 
   app.get("/api/org/leads/:leadId/learnings", async (c) => {
     const leadId = c.req.param("leadId");
@@ -235,7 +228,7 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
     // `leadsRoot` — they never confirm `leadId` is an actual chart entry.
     // Any syntactically valid, never-registered lead id could otherwise
     // have a charter.md written (and later read back through the same
-    // allowlist) with no corresponding org-chart.json entry. Require the
+    // allowlist) with no corresponding leadwright.json assistant. Require the
     // lead to be a real roster member before the write proceeds.
     const gate = requireChartLead(c, leadId, chartLeadDeps);
     if (!gate.ok) return gate.response;

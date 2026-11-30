@@ -1,7 +1,7 @@
 /*
  * org-threads.test.ts — GET /api/org/threads (FR-04.42, leadwright#35).
  * Split out of `org.test.ts` to stay under the 300-line file guideline —
- * same fixture pattern (`org-chart.json` in a temp `leadsRoot`), see
+ * same fixture pattern (`leadwright.json` in a temp `leadsRoot`), see
  * `org-docs.test.ts` for the precedent.
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
@@ -10,20 +10,9 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 
 import { createOrgApiRouter } from "../org.js";
+import { makeAssistant, writeAssistants } from "../../test/leadwright-state-fixture.js";
 
-const CHART = {
-  version: 1,
-  po: "sven",
-  leads: {
-    "acme-lead": {
-      domain: "acme-lead",
-      name: "Acme Lead",
-      reports_to: null,
-      manages: [],
-      charter_path: "acme-lead/charter.md",
-    },
-  },
-};
+const CHART = { "acme-lead": makeAssistant("acme-lead", { name: "Acme Lead" }) };
 
 describe("GET /api/org/threads", () => {
   let leadsRoot: string;
@@ -37,7 +26,7 @@ describe("GET /api/org/threads", () => {
   });
 
   function writeChart() {
-    writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify(CHART), "utf8");
+    writeAssistants(leadsRoot, CHART);
   }
 
   function writeThreads(leadId: string, body: unknown) {
@@ -49,11 +38,11 @@ describe("GET /api/org/threads", () => {
     );
   }
 
-  it("forwards the org-chart error when the chart itself is missing", async () => {
+  it("forwards leadwright_absent when leadwright.json is missing", async () => {
     const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
     const res = await app.request("/api/org/threads");
     expect(res.status).toBe(404);
-    expect((await res.json()).error).toBe("org_chart_missing");
+    expect((await res.json()).error).toBe("leadwright_absent");
   });
 
   it("returns an empty array for a lead with no thread file — the steady state, not an error (AC-d)", async () => {

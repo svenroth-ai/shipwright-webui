@@ -4,6 +4,7 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 
 import { createOrgApiRouter } from "../org.js";
+import { makeAssistant, writeAssistants } from "../../test/leadwright-state-fixture.js";
 
 /*
  * POST /api/org/leads/:leadId/beat-register/release — the plain-surface
@@ -13,39 +14,11 @@ import { createOrgApiRouter } from "../org.js";
  * thin, since the release ACTION itself (lock/mutate/audit) is already
  * covered end-to-end by `external/org/__tests__/beat-register-release*.test.ts`.
  */
-const CHART = {
-  version: 1,
-  po: "sven",
-  leads: {
-    "acme-lead": {
-      domain: "acme-lead",
-      name: "Acme Lead",
-      reports_to: null,
-      manages: [],
-      charter_path: "acme-lead/charter.md",
-    },
-  },
-};
+const CHART = { "acme-lead": makeAssistant("acme-lead", { name: "Acme Lead" }) };
 
 const TWO_LEAD_CHART = {
-  version: 1,
-  po: "sven",
-  leads: {
-    "acme-lead": {
-      domain: "acme-lead",
-      name: "Acme Lead",
-      reports_to: null,
-      manages: [],
-      charter_path: "acme-lead/charter.md",
-    },
-    "beta-lead": {
-      domain: "beta-lead",
-      name: "Beta Lead",
-      reports_to: null,
-      manages: [],
-      charter_path: "beta-lead/charter.md",
-    },
-  },
+  "acme-lead": makeAssistant("acme-lead", { name: "Acme Lead" }),
+  "beta-lead": makeAssistant("beta-lead", { name: "Beta Lead" }),
 };
 
 const SESSION_ID = "11111111-1111-4111-8111-111111111111";
@@ -70,7 +43,7 @@ describe("POST /api/org/leads/:leadId/beat-register/release — plain-surface pr
   }
 
   it("refuses an unregistered leadId (403) BEFORE touching the register — no lstatSync/now deps supplied", async () => {
-    writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify(CHART), "utf8");
+    writeAssistants(leadsRoot, CHART);
     // Deliberately no `lstatSync` / `now` — the route must default them
     // itself (finding #11: a production call without test-only deps must
     // not crash).
@@ -81,7 +54,7 @@ describe("POST /api/org/leads/:leadId/beat-register/release — plain-surface pr
   });
 
   it("releases an open entry for a real lead, closing it and appending one audit line", async () => {
-    writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify(CHART), "utf8");
+    writeAssistants(leadsRoot, CHART);
     mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
     const entry = {
       sessionId: SESSION_ID,
@@ -117,7 +90,7 @@ describe("POST /api/org/leads/:leadId/beat-register/release — plain-surface pr
   });
 
   it("a not-found sessionId reads 404 with the same shape as the secret-gated route", async () => {
-    writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify(CHART), "utf8");
+    writeAssistants(leadsRoot, CHART);
     const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
     const res = await post(app, "acme-lead", { sessionId: SESSION_ID, reason: "no register at all" });
     expect(res.status).toBe(404);
@@ -125,7 +98,7 @@ describe("POST /api/org/leads/:leadId/beat-register/release — plain-surface pr
   });
 
   it("an invalid sessionId shape is rejected 400 before any register access", async () => {
-    writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify(CHART), "utf8");
+    writeAssistants(leadsRoot, CHART);
     const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
     const res = await post(app, "acme-lead", { sessionId: "not-a-uuid", reason: "x" });
     expect(res.status).toBe(400);
@@ -133,7 +106,7 @@ describe("POST /api/org/leads/:leadId/beat-register/release — plain-surface pr
   });
 
   it("a whitespace-only reason is rejected 400 before any register access (external-review fix, OpenAI — .length alone accepted it)", async () => {
-    writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify(CHART), "utf8");
+    writeAssistants(leadsRoot, CHART);
     const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
     const res = await post(app, "acme-lead", { sessionId: SESSION_ID, reason: "   " });
     expect(res.status).toBe(400);
@@ -141,7 +114,7 @@ describe("POST /api/org/leads/:leadId/beat-register/release — plain-surface pr
   });
 
   it("a sessionId that belongs to a DIFFERENT lead's register is not-found, never releases the other lead's entry (external-review fix)", async () => {
-    writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify(TWO_LEAD_CHART), "utf8");
+    writeAssistants(leadsRoot, TWO_LEAD_CHART);
     mkdirSync(path.join(leadsRoot, "beta-lead"), { recursive: true });
     const betaEntry = {
       sessionId: SESSION_ID,
@@ -173,7 +146,7 @@ describe("POST /api/org/leads/:leadId/beat-register/release — plain-surface pr
   });
 
   it("a duplicate-session-id fault is refused 409, never silently picks one entry", async () => {
-    writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify(CHART), "utf8");
+    writeAssistants(leadsRoot, CHART);
     mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
     const dup = [
       { sessionId: SESSION_ID, beatId: "beat-a", leadId: "acme-lead", pid: 1, startedAt: "2026-09-06T00:00:00Z", closedAt: null },

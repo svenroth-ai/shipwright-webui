@@ -38,7 +38,7 @@ const CHART: OrgChartView = {
       name: "Acme Lead",
       reports_to: null,
       manages: [],
-      charter_path: "acme-lead/charter.md",
+      skill: "acme-lead", stage: "watches", status: "active", output: "acme-lead output",
     },
   },
 };
@@ -48,6 +48,9 @@ const LEAD: LeadRosterEntry = {
   domain: "acme",
   name: "Acme Lead",
   reportsTo: null,
+  skill: "acme-lead",
+  stage: "watches",
+  status: "active",
   role: { measured: false },
   now: { state: "not-measured" },
   cadence: { measured: false },
@@ -116,15 +119,21 @@ describe("OrgPage — presence-state branches", () => {
     mockedRoster.mockReturnValue(rosterQuery());
     renderPage();
     expect(screen.getByTestId("org-page-not-installed")).toBeInTheDocument();
+    // WU B1 AC: a direct /org visit with Leadwright absent shows ONLY the
+    // "not set up" state: no New lead / Last night links.
+    expect(screen.queryByTestId("org-new-lead-button")).toBeNull();
+    expect(screen.queryByTestId("org-inventory-link")).toBeNull();
   });
 
   it("shows a page-level error naming the failure when broken, not a blank/broken screen (AC-7)", () => {
     mockedPresence.mockReturnValue("broken");
-    mockedChart.mockReturnValue(chartQuery({ error: new Error("org_chart_invalid") }));
+    mockedChart.mockReturnValue(chartQuery({ error: new Error("leadwright_state_invalid") }));
     mockedRoster.mockReturnValue(rosterQuery());
     renderPage();
     const banner = screen.getByTestId("org-page-broken");
-    expect(banner).toHaveTextContent("org_chart_invalid");
+    expect(banner).toHaveTextContent("leadwright_state_invalid");
+    expect(screen.queryByTestId("org-new-lead-button")).toBeNull();
+    expect(screen.queryByTestId("org-inventory-link")).toBeNull();
   });
 
   it("renders chart -> shared docs -> lead list, in that fixed order, once present (AC-1)", async () => {

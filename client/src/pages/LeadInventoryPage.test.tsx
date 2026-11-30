@@ -47,7 +47,7 @@ describe("LeadInventoryPage", () => {
       version: 1,
       po: "sven",
       leads: {
-        "acme-lead": { domain: "acme-lead", name: "Acme Lead", reports_to: null, manages: [], charter_path: "charter.md" },
+        "acme-lead": { domain: "acme-lead", name: "Acme Lead", reports_to: null, manages: [], skill: "charter.md", stage: "watches", status: "active", output: "charter.md output" },
       },
     });
     mockedThreads.mockResolvedValue({});
@@ -103,7 +103,7 @@ describe("LeadInventoryPage", () => {
       version: 1,
       po: "sven",
       leads: {
-        "acme-lead": { domain: "acme-lead", name: "Acme Lead", reports_to: null, manages: [], charter_path: "charter.md" },
+        "acme-lead": { domain: "acme-lead", name: "Acme Lead", reports_to: null, manages: [], skill: "charter.md", stage: "watches", status: "active", output: "charter.md output" },
       },
     });
     mockedThreads.mockRejectedValue(new Error("threads down"));

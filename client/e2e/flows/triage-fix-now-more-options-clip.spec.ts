@@ -27,19 +27,20 @@ import { mkdirSync, rmSync, writeFileSync, mkdtempSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
+import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
 
 // iterate-2026-09-09-leadwright-gate-org-presence — the Tags field this spec
 // measures lives inside LeadwrightFieldsFragment, which renders only when an
 // org chart is present. Without this, the isolated stack's empty-registry
-// default (no `~/.claude/leads/org-chart.json`) reads as "absent" and the
+// default (no `~/.claude/leads/leadwright.json`) reads as "absent" and the
 // field this regression test measures wouldn't be there at all.
 const LEADS_ROOT = guardedLeadsRoot();
-const CHART_PATH = path.join(LEADS_ROOT, "org-chart.json");
+const CHART_PATH = path.join(LEADS_ROOT, LEADWRIGHT_STATE_FILE);
 function writeChart() {
   mkdirSync(LEADS_ROOT, { recursive: true });
   writeFileSync(
     CHART_PATH,
-    JSON.stringify({ version: 1, po: "sven", leads: {} }),
+    leadwrightStateJson({}),
     "utf8",
   );
 }

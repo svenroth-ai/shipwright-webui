@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-11-30-b1-bridge-read",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T12:24:27.177734+00:00",
+      "disposition": null,
+      "recorded_by": "sub-iterate-runner",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 13,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The spec says \"grep again\" and lists ~16 server modules to migrate (`_helpers`, `beat-register-health`, `commit`, `daemon-config-read`, `file-read`, `lead-question-threads`, `charter-authority-read`, etc.), but the mini-plan's work breakdown only names ~5 org-reader files. Several modules (e.g., `daemon-config-read`, `beat-register-health`, `lead-question-threads`) are simply absent from the plan, and the spec itself says re-verify the grep rather than trust the prior list.",
+          "suggestion": "Re-run the grep for `org-chart.json`, `daemon-config.json`, `orgChartPath`, and `charter` at claim time and enumerate the complete migration file list in the iterate spec; the plan should either list every reader or explicitly scope out the stragglers with reasons.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Presence semantics for `broken` vs `absent` are underspecified for the new source. AC5 only covers \"no leadwright.json → absent.\" But the carried-over operator requirement explicitly says a 403/network error must yield `broken` (UI shown with error), and the reader now introduces a new broken case: leadwright.json exists but fails schema validation (\"fail closed\"). The plan mentions `404 leadwright_absent` but never states that a schema mismatch or read error maps to a distinct `broken` response — the natural implementation (any read failure → 404) would silently hide a broken Leadwright install as \"absent,\" which is exactly the bug class the operator flagged.",
+          "suggestion": "Make the reader return a discriminated result (`absent` / `broken` / `ok`) and specify the HTTP mapping (absent → 404, broken → 503) plus the client's `broken` UI path. Add an AC test for present-but-invalid-schema.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The hand-rolled `json-schema-subset.ts` validator is the riskiest piece of new code: schema-language semantics are easy to get subtly wrong (e.g., `additionalProperties` interaction with `$ref`, `enum` with objects, integer vs number). The fail-closed-on-unknown-keyword design is good, but a validator that accepts a keyword and implements it incorrectly fails open in effect.",
+          "suggestion": "If ajv is rejected, at minimum pin the vendored schema's keyword set explicitly (assert in the drift test that the schema uses only implemented keywords), and add validator unit tests per implemented keyword. If that list exceeds ~6 keywords, reconsider ajv — it's a small, standard dependency and materially less code than a correct validator.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The mtime cache key `mtimeMs:ctimeMs:size:ino` can serve stale data on same-size rewrites within filesystem timestamp granularity (some FS have 1s mtime resolution). Practically low-risk for a Leadwright state file, but worth noting since AC2's negative test may pass while a real rapid-write sequence doesn't.",
+          "suggestion": "Acceptable as-is; optionally add `ctime` already present — fine. Just document the limitation in the reader.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "Cross-repo prerequisite is stated as \"LW 0A2 merged on origin/main\" but the plan pins the consumed contract to commit `1eb60d0` — confirm at claim time that this is merged origin/main, not a branch head, per the orchestrator protocol. Also, dropping `org-chart.schema.json` from the vendor directory must be sequenced after all readers (including the allowlisted wizard modules, which still read org-chart.json until B2) stop importing it — vendoring isn't reading, so early drop is safe for runtime, but confirm nothing (including tests) imports the vendor copy before deleting.",
+          "suggestion": "Record the verified merged commit + schema file path in the iterate spec; do a grep for the vendor import before deleting the old schema.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The \"authority panel retired\" and \"charter reader deleted\" changes mean the inventory composite's shape changes. Existing clients that call `/org/inventory` composite will now receive a payload without authority data — if the client still renders an empty panel from a missing field vs an explicit removal, users get a silently degraded surface rather than a visible retirement.",
+          "suggestion": "Return an explicit `authority: \"retired\"` marker (or remove the field and update the client type in the same unit, which the plan does) — verify the client compiles/tests against the new composite type; the \"recorded reason\" should be in code comment or CHANGELOG, not just the plan.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Empty-but-present state: leadwright.json exists with zero assistants. Presence is \"present,\" but OrgPage routes/composites must render empty lists, not error or the \"not set up\" state.",
+          "suggestion": "Add a small test for present-but-empty state.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "O_NOFOLLOW` + same-fd `fstat` is a good pattern; the lstat-fallback path has a classic TOCTOU (lstat then open). For a server-owned leadsRoot file this is defense-in-depth, not an exposure — fine as-is, but the fallback should at least fstat the opened fd and compare against lstat results.",
+          "suggestion": "In the fallback, verify the opened fd is a regular file (not symlink) via `fstat` after open.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "Dependency ·",
+          "file": null,
+          "line": null,
+          "finding": "The mini-plan leaves wizard verdict and commit handlers reading `org-chart.json`, which Leadwright stops producing in 0A2. With a valid `leadwright.json`, the presence gate can expose a wizard whose submission still depends on a missing file. Allowlisting whole modules also weakens the acceptance check for legacy reads.",
+          "suggestion": "Migrate the wizard’s read dependencies in B1 and verify that submission works with only `leadwright.json`. If submission still requires B2 or 14C, record that dependency and explicitly gate the affected action until the replacement lands. Keep the source check strict for per-assistant reads.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "Risk ·",
+          "file": null,
+          "line": null,
+          "finding": "The plan says presence keys on `404 leadwright_absent`, but it does not specify how the server distinguishes a missing state file from a missing assistant, invalid JSON, schema mismatch, or an unreadable file. Collapsing those failures into absence could hide a configured installation and its error state.",
+          "suggestion": "Return `404 leadwright_absent` only for a missing state file at the configured root. Preserve distinct errors for invalid or unreadable state, and test that these failures produce `broken` across the direct routes and existing client gates.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "Edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "An `fstat` before reading identifies the opened file, but the plan leaves cache behavior unspecified if the file changes during the read or a new version fails validation. That matters because the stated contract requires the next read to see changed data and fail closed on invalid state.",
+          "suggestion": "Check how Leadwright publishes the file. If it can write in place, compare metadata before and after reading and retry a bounded number of times on change. In either case, test that a valid cached version is never served after its replacement fails validation and that a subsequent valid replacement is picked up.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "Security ·",
+          "file": null,
+          "line": null,
+          "finding": "The proposed `lstat` fallback leaves a race between checking the path and opening it. A symlink or Windows reparse point substituted in that window can redirect the read. Schema validation checks the contents and cannot establish the file’s origin.",
+          "suggestion": "Define the trust boundary for `leadsRoot`. If supported deployments let less-trusted processes modify it, use a platform-appropriate safe open or fail closed where the guarantee is unavailable. If the directory is operator-controlled, document that assumption and the limits of the fallback.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "Approach ·",
+          "file": null,
+          "line": null,
+          "finding": "A custom JSON Schema subset validator adds a second implementation of schema semantics, while a byte-for-byte drift test checks only that the vendored artifact matches upstream. A future schema update could pass drift checks and still make every org route fail. The mini-plan also names the published schema and commit without spelling out the assistant fields and enums that the adapters consume.",
+          "suggestion": "Record the consumed shape from merged Leadwright `origin/main` and reuse an existing standards-compliant validator if one is available. Otherwise, weigh a maintained validator against the cost of owning the subset. Run the production validator in CI against a representative upstream-shaped fixture and invalid variants so schema incompatibilities surface before deployment.  The shared reader and presence migration are sound, but the wizard dependency and absence/error contract need to be resolved before implementation. Shell access was blocked, so this review is based on the supplied specification and mini-plan. SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-11-30T12:20:16.888908+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: risk — Severity: medium**\n  **Finding:** The spec says \"grep again\" and lists ~16 server modules to migrate (`_helpers`, `beat-register-health`, `commit`, `daemon-config-read`, `file-read`, `lead-question-threads`, `charter-authority-read`, etc.), but the mini-plan's work breakdown only names ~5 org-reader files. Several modules (e.g., `daemon-config-read`, `beat-register-health`, `lead-question-threads`) are simply absent from the plan, and the spec itself says re-verify the grep rather than trust the prior list.\n  **Suggestion:** Re-run the grep for `org-chart.json`, `daemon-config.json`, `orgChartPath`, and `charter` at claim time and enumerate the complete migration file list in the iterate spec; the plan should either list every reader or explicitly scope out the stragglers with reasons.\n\n- **Category: edge-case — Severity: high**\n  **Finding:** Presence semantics for `broken` vs `absent` are underspecified for the new source. AC5 only covers \"no leadwright.json → absent.\" But the carried-over operator requirement explicitly says a 403/network error must yield `broken` (UI shown with error), and the reader now introduces a *new* broken case: leadwright.json exists but fails schema validation (\"fail closed\"). The plan mentions `404 leadwright_absent` but never states that a schema mismatch or read error maps to a distinct `broken` response — the natural implementation (any read failure → 404) would silently hide a broken Leadwright install as \"absent,\" which is exactly the bug class the operator flagged.\n  **Suggestion:** Make the reader return a discriminated result (`absent` / `broken` / `ok`) and specify the HTTP mapping (absent → 404, broken → 503) plus the client's `broken` UI path. Add an AC test for present-but-invalid-schema.\n\n- **Category: approach — Severity: medium**\n  **Finding:** The hand-rolled `json-schema-subset.ts` validator is the riskiest piece of new code: schema-language semantics are easy to get subtl […truncated]\n\n[openai] 1. **Category:** Dependency · **Severity:** High  \n   **Finding:** The mini-plan leaves wizard verdict and commit handlers reading `org-chart.json`, which Leadwright stops producing in 0A2. With a valid `leadwright.json`, the presence gate can expose a wizard whose submission still depends on a missing file. Allowlisting whole modules also weakens the acceptance check for legacy reads.  \n   **Suggestion:** Migrate the wizard’s read dependencies in B1 and verify that submission works with only `leadwright.json`. If submission still requires B2 or 14C, record that dependency and explicitly gate the affected action until the replacement lands. Keep the source check strict for per-assistant reads.\n\n2. **Category:** Risk · **Severity:** High  \n   **Finding:** The plan says presence keys on `404 leadwright_absent`, but it does not specify how the server distinguishes a missing state file from a missing assistant, invalid JSON, schema mismatch, or an unreadable file. Collapsing those failures into absence could hide a configured installation and its error state.  \n   **Suggestion:** Return `404 leadwright_absent` only for a missing state file at the configured root. Preserve distinct errors for invalid or unreadable state, and test that these failures produce `broken` across the direct routes and existing client gates.\n\n3. **Category:** Edge-case · **Severity:** Medium  \n   **Finding:** An `fstat` before reading identifies the opened file, but the plan leaves cache behavior unspecified if the file changes during the read or a new version fails validation. That matters because the stated contract requires the next read to see changed data and fail closed on invalid state.  \n   **Suggestion:** Check how Leadwright publishes the file. If it can write in place, compare metadata before and after reading and retry a bounded number of times on change. In either case, test that a valid cached version is never served after its replacement fails validation and that a su […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T12:10:37.035150+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T12:09:31.938099+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

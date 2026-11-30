@@ -109,7 +109,7 @@ export function createOrgRouter(deps: OrgRouterDeps): Hono {
     lstatSync: deps.lstatSync,
     withDecisionsLock: deps.withDecisionsLock,
   });
-  registerOrgChartRoute(app, { leadsRoot: deps.leadsRoot, lstatSync: deps.lstatSync });
+  registerOrgChartRoute(app, { leadsRoot: deps.leadsRoot });
   registerUsageRoute(app, { leadsRoot: deps.leadsRoot });
   registerCountersignRoute(app, {
     leadsRoot: deps.leadsRoot,

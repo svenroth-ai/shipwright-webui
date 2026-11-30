@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 
-import { buildLeadInventoryEntry, buildOrgInventory } from "./org-inventory-composite.js";
+import { AUTHORITY_RETIRED, buildLeadInventoryEntry, buildOrgInventory } from "./org-inventory-composite.js";
 import type { AuditLinesGuardedResult } from "../external/org/audit-log.js";
 
 const VALID_BEAT_ID = "9f1c9e2a-2b1e-4a1e-9c1e-1a2b3c4d5e6f";
@@ -41,7 +41,6 @@ describe("buildLeadInventoryEntry", () => {
     const entry = buildLeadInventoryEntry(
       { leadsRoot, now: () => NOW, readAuditLinesFn: noAuditFn },
       "lead-a",
-      undefined,
     );
     expect(entry.totalBeatsInRegister).toBe(3);
     expect(entry.beats.map((b) => b.beatId)).toEqual([VALID_BEAT_ID, "cccccccc-cccc-4ccc-9ccc-cccccccccccc"]);
@@ -55,7 +54,6 @@ describe("buildLeadInventoryEntry", () => {
     const entry = buildLeadInventoryEntry(
       { leadsRoot, now: () => NOW, readAuditLinesFn: noAuditFn },
       "lead-a",
-      undefined,
     );
     expect(entry.beats.map((b) => b.beatId)).toEqual([VALID_BEAT_ID, OTHER_BEAT_ID]);
   });
@@ -67,7 +65,6 @@ describe("buildLeadInventoryEntry", () => {
     const entry = buildLeadInventoryEntry(
       { leadsRoot, now: () => NOW, readAuditLinesFn: noAuditFn },
       "lead-a",
-      undefined,
     );
     expect(entry.beats).toHaveLength(1);
     expect(entry.beats[0].steps).toEqual({ status: "unreadable" });
@@ -83,7 +80,7 @@ describe("buildLeadInventoryEntry", () => {
         JSON.stringify({ ts: "2026-09-08T02:30:00Z", kind: "beat_effect_not_claimed", beat_id: VALID_BEAT_ID }),
       ],
     });
-    const entry = buildLeadInventoryEntry({ leadsRoot, now: () => NOW, readAuditLinesFn }, "lead-a", undefined);
+    const entry = buildLeadInventoryEntry({ leadsRoot, now: () => NOW, readAuditLinesFn }, "lead-a");
     expect(entry.beats[0].unclaimedEffect).toEqual({ status: "found" });
   });
 
@@ -95,7 +92,6 @@ describe("buildLeadInventoryEntry", () => {
     const entry = buildLeadInventoryEntry(
       { leadsRoot, now: () => NOW, readAuditLinesFn: failingAuditFn },
       "lead-a",
-      undefined,
     );
     expect(entry.beats[0].unclaimedEffect).toEqual({ status: "unknown" });
   });
@@ -104,14 +100,13 @@ describe("buildLeadInventoryEntry", () => {
     const entry = buildLeadInventoryEntry(
       { leadsRoot, now: () => NOW, readAuditLinesFn: noAuditFn },
       "lead-a",
-      undefined,
     );
     expect(entry).toEqual({
       leadId: "lead-a",
       totalBeatsInRegister: 0,
       beats: [],
       register: { status: "ok" },
-      authority: { measured: false, reason: "not readable at the default charter path" },
+      authority: AUTHORITY_RETIRED,
     });
   });
 
@@ -120,7 +115,6 @@ describe("buildLeadInventoryEntry", () => {
     const entry = buildLeadInventoryEntry(
       { leadsRoot, now: () => NOW, readAuditLinesFn: noAuditFn },
       "lead-a",
-      undefined,
     );
     expect(entry.register).toEqual({ status: "unreadable" });
     expect(entry.beats).toEqual([]);
@@ -130,7 +124,6 @@ describe("buildLeadInventoryEntry", () => {
     const entry = buildLeadInventoryEntry(
       { leadsRoot, now: () => NOW, readAuditLinesFn: noAuditFn },
       "../escape",
-      undefined,
     );
     expect(entry.register).toEqual({ status: "unreadable" });
     expect(entry.beats).toEqual([]);
@@ -146,10 +139,7 @@ describe("buildOrgInventory", () => {
       const readAuditLinesFn = (): AuditLinesGuardedResult => ({ status: 404, body: { error: "not_found" } });
       const result = buildOrgInventory(
         { leadsRoot, now: () => NOW, readAuditLinesFn },
-        [
-          { leadId: "lead-a", charterPath: undefined },
-          { leadId: "lead-b", charterPath: undefined },
-        ],
+        ["lead-a", "lead-b"],
       );
       expect(Object.keys(result)).toEqual(["lead-a", "lead-b"]);
     } finally {

@@ -5,6 +5,7 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 
 import { registerLastRunRoute } from "../last-run.js";
+import { makeAssistant, writeAssistants } from "../../../test/leadwright-state-fixture.js";
 
 describe("GET /api/external/org/leads/:leadId/last-run", () => {
   let leadsRoot: string;
@@ -18,11 +19,7 @@ describe("GET /api/external/org/leads/:leadId/last-run", () => {
   });
 
   function writeChart(cron: string, leadId = "acme-lead"): void {
-    writeFileSync(
-      path.join(leadsRoot, "org-chart.json"),
-      JSON.stringify({ leads: { [leadId]: { triggers: { cron }, reports_to: null } } }),
-      "utf8",
-    );
+    writeAssistants(leadsRoot, { [leadId]: makeAssistant(leadId, { wake: { schedule: cron } }) });
   }
 
   function writeLastRun(lastRunAt: string, sessionId = "sess-1", leadId = "acme-lead"): void {
@@ -83,7 +80,7 @@ describe("GET /api/external/org/leads/:leadId/last-run", () => {
     expect(body.staleness).toBe("stale");
   });
 
-  it("reports staleness:unknown when org-chart.json is missing", async () => {
+  it("reports staleness:unknown when leadwright.json is missing", async () => {
     writeLastRun("2026-08-18T00:00:00.000Z");
     const res = await app().request("/api/external/org/leads/acme-lead/last-run");
     expect(res.status).toBe(200);
@@ -92,10 +89,18 @@ describe("GET /api/external/org/leads/:leadId/last-run", () => {
     expect(body.staleness).toBe("unknown");
     expect(body.thresholdMs).toBeNull();
     expect(body.cadenceMs).toBeNull();
-    expect(body.cadenceUnresolvedReason).toBe("org_chart_missing");
+    expect(body.cadenceUnresolvedReason).toBe("leadwright_absent");
   });
 
-  it("reports staleness:unknown when the lead isn't in org-chart.json", async () => {
+  it("reports staleness:unknown with reason not_scheduled for an event-woken assistant", async () => {
+    writeAssistants(leadsRoot, { "acme-lead": makeAssistant("acme-lead", { wake: { event: { type: "task_done" } } }) });
+    writeLastRun("2026-08-18T00:00:00.000Z");
+    const body = await (await app().request("/api/external/org/leads/acme-lead/last-run")).json();
+    expect(body.staleness).toBe("unknown");
+    expect(body.cadenceUnresolvedReason).toBe("not_scheduled");
+  });
+
+  it("reports staleness:unknown when the assistant isn't in leadwright.json", async () => {
     writeChart("*/10 * * * *", "other-lead");
     writeLastRun("2026-08-18T00:00:00.000Z");
     const res = await app().request("/api/external/org/leads/acme-lead/last-run");

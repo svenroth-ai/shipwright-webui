@@ -1,9 +1,9 @@
 /*
  * org-inventory-schema-sync.test.ts — drift guard between the Lead
  * Inventory page's server-canonical types, split across
- * `server/src/types/leadwright-beat-step.ts`,
- * `server/src/external/org/charter-authority-read.ts`, and
- * `server/src/types/org-inventory.ts`, and their VERBATIM client mirror in
+ * `server/src/types/leadwright-beat-step.ts` and
+ * `server/src/types/org-inventory.ts` (which also holds the authority
+ * types since the charter reader was retired), and their VERBATIM client mirror in
  * `client/src/lib/leadInventoryApi.ts` (CLAUDE.md rule 7). Added in Stage-2
  * code review (medium/architecture): the mirror shipped with no drift
  * guard despite its own header asserting the discipline, unlike every
@@ -34,7 +34,6 @@ import { fileURLToPath } from "node:url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const BEAT_STEP_PATH = resolve(__dirname, "leadwright-beat-step.ts");
-const CHARTER_AUTHORITY_PATH = resolve(__dirname, "..", "external", "org", "charter-authority-read.ts");
 const ORG_INVENTORY_PATH = resolve(__dirname, "org-inventory.ts");
 const CLIENT_PATH = resolve(__dirname, "..", "..", "..", "client", "src", "lib", "leadInventoryApi.ts");
 
@@ -163,7 +162,7 @@ function assertFieldSetsMatch(label: string, serverFields: Set<string>, clientFi
 describe("lead-inventory schema sync — flat types", () => {
   it.each([
     ["BeatStep", BEAT_STEP_PATH],
-    ["AuthorityBandView", CHARTER_AUTHORITY_PATH],
+    ["AuthorityBandView", ORG_INVENTORY_PATH],
     ["BeatInventoryView", ORG_INVENTORY_PATH],
     ["LeadInventoryEntry", ORG_INVENTORY_PATH],
     ["UnclaimedEffectView", ORG_INVENTORY_PATH],
@@ -176,7 +175,7 @@ describe("lead-inventory schema sync — flat types", () => {
 describe("lead-inventory schema sync — discriminated unions (per-arm)", () => {
   it.each([
     ["StepsView", ORG_INVENTORY_PATH],
-    ["CharterAuthorityResult", CHARTER_AUTHORITY_PATH],
+    ["CharterAuthorityResult", ORG_INVENTORY_PATH],
     ["BeatStepEffect", BEAT_STEP_PATH],
   ] as const)("%s: every arm's discriminant AND field set matches between server and client", (name, serverPath) => {
     const serverArms = unionArms(serverPath, name);

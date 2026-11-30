@@ -1,42 +1,40 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, it, expect } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 import { domainsCore, type DomainsRouteDeps, type TaskDomainLookup } from "./domains.js";
-import type { PreflightOrgChart } from "../../types/leadwright-preflight.js";
-
-const LEAD_FIELDS = {
-  reports_to: null,
-  manages: [],
-  charter_path: "x/charter.md",
-  learnings_path: "x/learnings.md",
-  triggers: { cron: "0 * * * *", on: [] },
-  max_concurrent_tasks: 1,
-  budget: { window: "rolling-7d" as const, usd: null, pause_at: 0.85, hard_stop_at: 0.95 },
-  projects: [],
-  allowed_skills: [],
-  allowed_tools: [],
-  escalation_target: "po",
-  model: "balanced" as const,
-  paused: false,
-};
+import type { OrgChartView } from "../../types/org.js";
+import { resetLeadwrightStateCache } from "../../core/leadwright-state-reader.js";
+import { makeAssistant, writeAssistants } from "../../test/leadwright-state-fixture.js";
 
 function storeOf(tasks: Array<{ state?: string; domain?: string; claimToken?: string }>): TaskDomainLookup {
   return { list: () => tasks };
 }
 
-function orgChartWithDomains(domains: string[]): PreflightOrgChart {
-  const leads: PreflightOrgChart["leads"] = {};
-  domains.forEach((d, i) => {
-    leads[`lead-${i}`] = { name: `Lead ${i}`, domain: d, ...LEAD_FIELDS };
-  });
-  return { version: 2, po: "sven", leads };
+function chartWithDomains(domains: string[]): OrgChartView {
+  const leads: OrgChartView["leads"] = {};
+  for (const d of domains) {
+    leads[d] = {
+      domain: d,
+      name: d,
+      reports_to: null,
+      manages: [],
+      skill: d,
+      stage: "watches",
+      status: "active",
+      output: `${d} output`,
+    };
+  }
+  return { version: 1, po: "you", leads };
 }
 
 describe("domainsCore", () => {
-  it("unions org-chart domains with task-store domains, deduplicated and sorted", () => {
+  it("unions assistant domains with task-store domains, deduplicated and sorted", () => {
     const deps: DomainsRouteDeps = {
       leadsRoot: "/leads",
       store: storeOf([{ domain: "checkout" }, { domain: "billing" }]),
-      readOrgChartFullFn: () => ({ status: 200, body: orgChartWithDomains(["billing", "growth"]) }),
+      orgChartFn: () => ({ status: 200, body: chartWithDomains(["billing", "growth"]) }),
     };
     const result = domainsCore(deps);
     expect(result.status).toBe(200);
@@ -55,7 +53,7 @@ describe("domainsCore", () => {
         { domain: "billing", state: "done" },
         { domain: "growth", state: "draft" },
       ]),
-      readOrgChartFullFn: () => ({ status: 200, body: orgChartWithDomains([]) }),
+      orgChartFn: () => ({ status: 200, body: chartWithDomains([]) }),
     };
     const result = domainsCore(deps);
     expect(result.status).toBe(200);
@@ -68,19 +66,36 @@ describe("domainsCore", () => {
     const deps: DomainsRouteDeps = {
       leadsRoot: "/leads",
       store: storeOf([{ state: "draft" }]),
-      readOrgChartFullFn: () => ({ status: 200, body: orgChartWithDomains([]) }),
+      orgChartFn: () => ({ status: 200, body: chartWithDomains([]) }),
     };
     const result = domainsCore(deps);
     expect(result).toEqual({ status: 200, body: { domains: [], unclaimedCounts: {} } });
   });
 
-  it("propagates a non-200 org-chart read", () => {
+  it("propagates a non-200 chart read (Leadwright absent)", () => {
     const deps: DomainsRouteDeps = {
       leadsRoot: "/leads",
       store: storeOf([]),
-      readOrgChartFullFn: () => ({ status: 404, body: { error: "org_chart_missing" } }),
+      orgChartFn: () => ({ status: 404, body: { error: "leadwright_absent" } }),
     };
     const result = domainsCore(deps);
-    expect(result).toEqual({ status: 404, body: { error: "org_chart_missing" } });
+    expect(result).toEqual({ status: 404, body: { error: "leadwright_absent" } });
+  });
+});
+
+describe("domainsCore — against a real leadwright.json", () => {
+  let leadsRoot: string;
+  beforeEach(() => {
+    leadsRoot = mkdtempSync(path.join(tmpdir(), "domains-real-"));
+    resetLeadwrightStateCache();
+  });
+  afterEach(() => rmSync(leadsRoot, { recursive: true, force: true }));
+
+  it("an assistant id is its domain", () => {
+    writeAssistants(leadsRoot, { billing: makeAssistant("billing"), growth: makeAssistant("growth") });
+    expect(domainsCore({ leadsRoot, store: storeOf([]) })).toEqual({
+      status: 200,
+      body: { domains: ["billing", "growth"], unclaimedCounts: {} },
+    });
   });
 });
