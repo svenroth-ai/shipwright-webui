@@ -93,6 +93,7 @@ describe("OrgPage — thread wiring (FR-04.42, V4c)", () => {
     expect(screen.queryByTestId("org-thread-list")).toBeNull();
   });
 
+  // @covers FR-01.71
   it("associates each lead with its OWN thread, not a neighbor's or a page-wide dump (external-review fix)", async () => {
     // Three leads: two with distinct threads, one with none — a broken
     // implementation that rendered every thread under the first card, or

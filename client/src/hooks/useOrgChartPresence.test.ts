@@ -33,6 +33,7 @@ afterEach(() => {
 });
 
 describe("useOrgChartPresence", () => {
+  // @covers FR-01.71
   it("starts loading, then resolves 'present' on a 200", async () => {
     mockFetchOnce({ ok: true, status: 200, json: async () => ({ version: 1, po: "you", leads: {} }) });
     const { result } = renderHook(() => useOrgChartPresence(), { wrapper: createWrapper() });
@@ -40,24 +41,28 @@ describe("useOrgChartPresence", () => {
     await waitFor(() => expect(result.current).toBe("present"));
   });
 
+  // @covers FR-01.71
   it("resolves 'absent' ONLY on a confirmed leadwright_absent 404", async () => {
     mockFetchOnce({ ok: false, status: 404, json: async () => ({ error: "leadwright_absent" }) });
     const { result } = renderHook(() => useOrgChartPresence(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current).toBe("absent"));
   });
 
+  // @covers FR-01.71
   it("a 404 with the pre-B1 org_chart_missing code is no longer the presence signal — it is 'broken'", async () => {
     mockFetchOnce({ ok: false, status: 404, json: async () => ({ error: "org_chart_missing" }) });
     const { result } = renderHook(() => useOrgChartPresence(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current).toBe("broken"));
   });
 
+  // @covers FR-01.71
   it("resolves 'broken' on a 502 leadwright_state_invalid — never 'absent'", async () => {
     mockFetchOnce({ ok: false, status: 502, json: async () => ({ error: "leadwright_state_invalid" }) });
     const { result } = renderHook(() => useOrgChartPresence(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current).toBe("broken"));
   });
 
+  // @covers FR-01.71
   it("resolves 'broken' on a 403 — never 'absent'", async () => {
     mockFetchOnce({ ok: false, status: 403, json: async () => ({ error: "host_not_allowed" }) });
     const { result } = renderHook(() => useOrgChartPresence(), { wrapper: createWrapper() });

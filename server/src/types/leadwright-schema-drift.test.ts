@@ -49,6 +49,7 @@ describe("leadwright schema vendor directory — enumeration is directory-driven
     expect(files.length).toBeGreaterThan(0);
   });
 
+  // @covers FR-01.71
   it("vendors leadwright-state.schema.json, the contract the org readers validate leadwright.json against (assistant-sessions WU B1)", () => {
     // Being in the directory is what puts it under the real-checkout drift
     // check below, so a schema that differs from Leadwright's fails there.

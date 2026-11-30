@@ -38,6 +38,7 @@ function app(): Hono {
 }
 
 describe("GET /api/external/org/org-chart — from leadwright.json", () => {
+  // @covers FR-01.71
   it("returns two assistants with stage and status, and no org-chart.json is needed", async () => {
     writeAssistants(leadsRoot, {
       planner: makeAssistant("planner", { name: "Planner", stage: "proposes" }),
@@ -75,6 +76,7 @@ describe("GET /api/external/org/org-chart — from leadwright.json", () => {
     });
   });
 
+  // @covers FR-01.71
   it("a record without stage reads as watches (the schema default)", () => {
     const noStage: Partial<AssistantFixture> = { ...makeAssistant("planner") };
     delete noStage.stage;
@@ -83,6 +85,7 @@ describe("GET /api/external/org/org-chart — from leadwright.json", () => {
     expect(result.status === 200 && result.body.leads.planner.stage).toBe("watches");
   });
 
+  // @covers FR-01.71
   it("leaves archived assistants off the chart and out of every manages list", () => {
     writeAssistants(leadsRoot, {
       planner: makeAssistant("planner"),
@@ -95,6 +98,7 @@ describe("GET /api/external/org/org-chart — from leadwright.json", () => {
     expect(result.body.leads.planner.manages).toEqual([]);
   });
 
+  // @covers FR-01.71
   it("an assistant whose parent is archived reports to the operator, never to a node the chart does not draw", () => {
     writeAssistants(leadsRoot, {
       gone: makeAssistant("gone", { status: "archived", statusBeforeArchive: "active" }),
@@ -106,22 +110,26 @@ describe("GET /api/external/org/org-chart — from leadwright.json", () => {
     expect(result.body.leads.writer.reports_to).toBeNull();
   });
 
+  // @covers FR-01.71
   it("an empty store (schemaVersion only) is present with no assistants, not absent", () => {
     writeLeadwrightState(leadsRoot, { schemaVersion: 1 });
     expect(orgChartCore({ leadsRoot })).toEqual({ status: 200, body: { version: 1, po: "you", leads: {} } });
   });
 
+  // @covers FR-01.71
   it("404s leadwright_absent when leadwright.json does not exist (the presence signal)", async () => {
     const res = await app().request("/api/external/org/org-chart");
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "leadwright_absent" });
   });
 
+  // @covers FR-01.71
   it("a leftover org-chart.json is ignored: without leadwright.json the route still reads absent", () => {
     writeFileSync(path.join(leadsRoot, "org-chart.json"), JSON.stringify({ version: 2, po: "x", leads: {} }));
     expect(orgChartCore({ leadsRoot })).toEqual({ status: 404, body: { error: "leadwright_absent" } });
   });
 
+  // @covers FR-01.71
   it("502s leadwright_state_invalid on malformed JSON — never a half structure", async () => {
     writeLeadwrightState(leadsRoot, "{not json");
     const res = await app().request("/api/external/org/org-chart");
@@ -129,6 +137,7 @@ describe("GET /api/external/org/org-chart — from leadwright.json", () => {
     expect((await res.json()).error).toBe("leadwright_state_invalid");
   });
 
+  // @covers FR-01.71
   it("502s leadwright_state_invalid on a schema mismatch, naming where", async () => {
     writeLeadwrightState(leadsRoot, leadwrightStateDoc({ planner: makeAssistant("planner", { status: "paused" as never }) }));
     const res = await app().request("/api/external/org/org-chart");
@@ -138,6 +147,7 @@ describe("GET /api/external/org/org-chart — from leadwright.json", () => {
     expect(body.detail).toMatch(/^\/assistants\/planner\/status/);
   });
 
+  // @covers FR-01.71
   it("502s leadwright_state_unsupported_version on a newer schemaVersion", async () => {
     writeLeadwrightState(leadsRoot, { schemaVersion: 7 });
     const res = await app().request("/api/external/org/org-chart");
@@ -145,11 +155,13 @@ describe("GET /api/external/org/org-chart — from leadwright.json", () => {
     expect((await res.json()).error).toBe("leadwright_state_unsupported_version");
   });
 
+  // @covers FR-01.71
   it("a UTF-8 BOM-prefixed leadwright.json is reported invalid, never mis-parsed", () => {
     writeLeadwrightState(leadsRoot, "﻿" + JSON.stringify(leadwrightStateDoc({ planner: makeAssistant("planner") })));
     expect(orgChartCore({ leadsRoot })).toMatchObject({ status: 502, body: { error: "leadwright_state_invalid" } });
   });
 
+  // @covers FR-01.71
   it("403s symlink_forbidden for a symlinked leadwright.json (injected ELOOP open), never reading through it", () => {
     writeAssistants(leadsRoot, { planner: makeAssistant("planner") });
     const eloop = (() => {

@@ -116,6 +116,7 @@ describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / char
       expect(putLog.status).not.toBe(200);
     });
 
+    // @covers FR-01.71
     it("writes charter.md successfully with a matching If-Match", async () => {
       writeAssistants(leadsRoot, CHART);
       mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
@@ -134,6 +135,7 @@ describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / char
       expect((await res.json()).written).toBe(true);
     });
 
+    // @covers FR-01.71
     it("409s on a stale If-Match fingerprint", async () => {
       writeAssistants(leadsRoot, CHART);
       mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
@@ -152,6 +154,7 @@ describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / char
     // that is NOT a registered chart entry must never reach the write
     // core — see routes/org.ts's `Object.hasOwn(chart.body.leads, leadId)`
     // guard.
+    // @covers FR-01.71
     it("refuses a write for a valid-shaped but unregistered leadId (unknown_lead)", async () => {
       writeAssistants(leadsRoot, CHART);
 
@@ -173,6 +176,7 @@ describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / char
     // skipping the chart-membership check entirely. Seed an on-disk
     // "ghost-lead" directory (the decommissioned-lead scenario) so a passing
     // write would be observable, not just a 404-from-missing-file coincidence.
+    // @covers FR-01.71
     it("refuses a write for a %2f-suffixed leadId even when a same-named orphaned directory exists on disk (bypass fix)", async () => {
       writeAssistants(leadsRoot, CHART);
       mkdirSync(path.join(leadsRoot, "ghost-lead"), { recursive: true });
@@ -188,6 +192,7 @@ describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / char
       expect((await res.json()).error).toBe("invalid_lead_id");
     });
 
+    // @covers FR-01.71
     it("forwards the state reader's own error when leadwright.json is missing, rather than writing blind", async () => {
       const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
       const res = await app.request("/api/org/leads/acme-lead/charter", {
@@ -201,6 +206,7 @@ describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / char
   });
 
   describe("AC-9 — the existing secret-gated family is unaffected by mounting the new router", () => {
+    // @covers FR-01.71
     it("GET /api/external/org/org-chart without the secret header still 401s, and /api/org/org-chart works, on ONE app with both mounted", async () => {
       writeAssistants(leadsRoot, CHART);
 

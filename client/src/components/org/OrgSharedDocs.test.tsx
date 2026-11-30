@@ -36,6 +36,7 @@ function renderTiles() {
 }
 
 describe("OrgSharedDocs", () => {
+  // @covers FR-01.71
   it("renders all five document tiles", () => {
     renderTiles();
     expect(screen.getByTestId("org-shared-doc-view-leadwright.json")).toBeInTheDocument();
@@ -70,6 +71,7 @@ describe("OrgSharedDocs", () => {
     await waitFor(() => expect(screen.getByText("Conventions body")).toBeInTheDocument());
   });
 
+  // @covers FR-01.71
   it("opens the JSON viewer for the leadwright.json tile, stringifying the assistants view via fetchOrgChart", async () => {
     mockedFetchOrgChart.mockResolvedValue({ version: 1, po: "sven", leads: {} });
     renderTiles();

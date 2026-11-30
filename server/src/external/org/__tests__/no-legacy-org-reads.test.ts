@@ -80,11 +80,13 @@ const LEGACY_READER_IMPORT_RE = /from\s+["'][^"']*\/(org-chart-full-read|daemon-
 describe("WU B1 — no per-assistant reads of org-chart.json / daemon-config.json", () => {
   const sources = productionSources();
 
+  // @covers FR-01.71
   it("scans a real, non-trivial set of server modules (an empty scan must never pass)", () => {
     expect(sources.length).toBeGreaterThan(100);
     expect(sources).toContain("core/leadwright-state-reader.ts");
   });
 
+  // @covers FR-01.71
   it("only the legacy wizard modules name either file in code", () => {
     const offenders = sources.filter((rel) =>
       LEGACY_FILE_RE.test(stripComments(readFileSync(path.join(SERVER_SRC, rel), "utf8"))),
@@ -92,6 +94,7 @@ describe("WU B1 — no per-assistant reads of org-chart.json / daemon-config.jso
     expect(offenders).toEqual(LEGACY_WIZARD_MODULES);
   });
 
+  // @covers FR-01.71
   it("only the wizard's preflight/commit path names the legacy chart-path setting", () => {
     // The scan is lexical: besides the literal filenames it also catches the
     // daemon-config key that carries the chart's path, so a filename built
@@ -106,6 +109,7 @@ describe("WU B1 — no per-assistant reads of org-chart.json / daemon-config.jso
     ]);
   });
 
+  // @covers FR-01.71
   it("only the wizard's verdict/commit path imports the two legacy readers", () => {
     const importers = sources.filter((rel) =>
       LEGACY_READER_IMPORT_RE.test(readFileSync(path.join(SERVER_SRC, rel), "utf8")),
@@ -113,6 +117,7 @@ describe("WU B1 — no per-assistant reads of org-chart.json / daemon-config.jso
     expect(importers).toEqual(LEGACY_READER_IMPORTERS);
   });
 
+  // @covers FR-01.71
   it("the comment stripper keeps code and drops prose (so the scan cannot be fooled either way)", () => {
     const src = [
       "/* reads `org-chart.json` */",

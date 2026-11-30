@@ -42,6 +42,7 @@ describe("POST /api/org/leads/:leadId/beat-register/release — plain-surface pr
     });
   }
 
+  // @covers FR-01.71
   it("refuses an unregistered leadId (403) BEFORE touching the register — no lstatSync/now deps supplied", async () => {
     writeAssistants(leadsRoot, CHART);
     // Deliberately no `lstatSync` / `now` — the route must default them
@@ -53,6 +54,7 @@ describe("POST /api/org/leads/:leadId/beat-register/release — plain-surface pr
     expect((await res.json()).error).toBe("unknown_lead");
   });
 
+  // @covers FR-01.71
   it("releases an open entry for a real lead, closing it and appending one audit line", async () => {
     writeAssistants(leadsRoot, CHART);
     mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
@@ -89,6 +91,7 @@ describe("POST /api/org/leads/:leadId/beat-register/release — plain-surface pr
     expect(JSON.parse(auditLines[0]).kind).toBe("beat_recovered");
   });
 
+  // @covers FR-01.71
   it("a not-found sessionId reads 404 with the same shape as the secret-gated route", async () => {
     writeAssistants(leadsRoot, CHART);
     const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
@@ -97,6 +100,7 @@ describe("POST /api/org/leads/:leadId/beat-register/release — plain-surface pr
     expect((await res.json()).reason).toBe("not-found");
   });
 
+  // @covers FR-01.71
   it("an invalid sessionId shape is rejected 400 before any register access", async () => {
     writeAssistants(leadsRoot, CHART);
     const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
@@ -105,6 +109,7 @@ describe("POST /api/org/leads/:leadId/beat-register/release — plain-surface pr
     expect((await res.json()).error).toBe("sessionId_invalid");
   });
 
+  // @covers FR-01.71
   it("a whitespace-only reason is rejected 400 before any register access (external-review fix, OpenAI — .length alone accepted it)", async () => {
     writeAssistants(leadsRoot, CHART);
     const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
@@ -113,6 +118,7 @@ describe("POST /api/org/leads/:leadId/beat-register/release — plain-surface pr
     expect((await res.json()).error).toBe("reason_invalid");
   });
 
+  // @covers FR-01.71
   it("a sessionId that belongs to a DIFFERENT lead's register is not-found, never releases the other lead's entry (external-review fix)", async () => {
     writeAssistants(leadsRoot, TWO_LEAD_CHART);
     mkdirSync(path.join(leadsRoot, "beta-lead"), { recursive: true });
@@ -145,6 +151,7 @@ describe("POST /api/org/leads/:leadId/beat-register/release — plain-surface pr
     expect(betaRegister.entries[0].closedAt).toBeNull();
   });
 
+  // @covers FR-01.71
   it("a duplicate-session-id fault is refused 409, never silently picks one entry", async () => {
     writeAssistants(leadsRoot, CHART);
     mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });

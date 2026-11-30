@@ -193,6 +193,7 @@ describe("POST /api/external/org/leads/:leadId/beat-register/release", () => {
     expect(register.entries[0].closedAt).toBeNull();
   });
 
+  // @covers FR-01.71
   it("resolves parent_lead_id from leadwright.json when available", async () => {
     writeRegister([entry()]);
     writeAssistants(leadsRoot, {
@@ -204,6 +205,7 @@ describe("POST /api/external/org/leads/:leadId/beat-register/release", () => {
     expect(lines[0].parent_lead_id).toBe("parent-lead");
   });
 
+  // @covers FR-01.71
   it("resolves parent_lead_id for an event-woken assistant too (no cadence is not 'no parent')", async () => {
     writeRegister([entry()]);
     writeAssistants(leadsRoot, {

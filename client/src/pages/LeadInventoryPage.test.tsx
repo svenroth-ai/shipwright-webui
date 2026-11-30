@@ -42,6 +42,7 @@ afterEach(() => {
 });
 
 describe("LeadInventoryPage", () => {
+  // @covers FR-01.71
   it("renders a lead's beats, band chips, and authority panel (AC-1)", async () => {
     mockedChart.mockResolvedValue({
       version: 1,
@@ -98,6 +99,7 @@ describe("LeadInventoryPage", () => {
     await waitFor(() => expect(screen.getByTestId("lead-inventory-broken")).toBeInTheDocument());
   });
 
+  // @covers FR-01.71
   it("shows a distinct 'couldn't check for open questions' state per lead when the threads query fails, not a false 'nothing needs you' (Stage-2 code review)", async () => {
     mockedChart.mockResolvedValue({
       version: 1,

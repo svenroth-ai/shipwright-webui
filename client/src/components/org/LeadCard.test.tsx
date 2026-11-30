@@ -57,6 +57,7 @@ describe("LeadCard — block order (AC-2)", () => {
 });
 
 describe("LeadCard — stage and active state (assistant-sessions B1 AC1)", () => {
+  // @covers FR-01.71
   it("shows each assistant's stage and whether it is active", () => {
     const Wrapper = makeWrapper();
     render(
@@ -188,6 +189,7 @@ describe("LeadCard — staleness (FR-04.06, iterate-2026-09-06-org-lead-stalenes
     expect(screen.getByTestId("lead-status-badge")).toHaveTextContent("resting");
   });
 
+  // @covers FR-01.71
   it("an event-woken assistant reads 'woken by an event, not a schedule' (WU B1 — not_scheduled is the ordinary no-cadence case, never an error)", () => {
     const Wrapper = makeWrapper();
     const lead: LeadRosterEntry = {

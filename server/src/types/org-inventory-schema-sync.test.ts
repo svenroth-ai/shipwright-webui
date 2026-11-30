@@ -167,7 +167,7 @@ describe("lead-inventory schema sync — flat types", () => {
     ["LeadInventoryEntry", ORG_INVENTORY_PATH],
     ["UnclaimedEffectView", ORG_INVENTORY_PATH],
     ["RegisterView", ORG_INVENTORY_PATH],
-  ] as const)("%s: server canonical and client mirror declare the same field set", (name, serverPath) => {
+  ] as const)("%s: server canonical and client mirror declare the same field set", (name, serverPath) => { // @covers FR-01.71
     assertFieldSetsMatch(name, flatTypeFields(serverPath, name), flatTypeFields(CLIENT_PATH, name));
   });
 });
@@ -177,7 +177,7 @@ describe("lead-inventory schema sync — discriminated unions (per-arm)", () => 
     ["StepsView", ORG_INVENTORY_PATH],
     ["CharterAuthorityResult", ORG_INVENTORY_PATH],
     ["BeatStepEffect", BEAT_STEP_PATH],
-  ] as const)("%s: every arm's discriminant AND field set matches between server and client", (name, serverPath) => {
+  ] as const)("%s: every arm's discriminant AND field set matches between server and client", (name, serverPath) => { // @covers FR-01.71
     const serverArms = unionArms(serverPath, name);
     const clientArms = unionArms(CLIENT_PATH, name);
 

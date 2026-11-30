@@ -80,6 +80,7 @@ describe("GET /api/external/org/leads/:leadId/last-run", () => {
     expect(body.staleness).toBe("stale");
   });
 
+  // @covers FR-01.71
   it("reports staleness:unknown when leadwright.json is missing", async () => {
     writeLastRun("2026-08-18T00:00:00.000Z");
     const res = await app().request("/api/external/org/leads/acme-lead/last-run");
@@ -92,6 +93,7 @@ describe("GET /api/external/org/leads/:leadId/last-run", () => {
     expect(body.cadenceUnresolvedReason).toBe("leadwright_absent");
   });
 
+  // @covers FR-01.71
   it("reports staleness:unknown with reason not_scheduled for an event-woken assistant", async () => {
     writeAssistants(leadsRoot, { "acme-lead": makeAssistant("acme-lead", { wake: { event: { type: "task_done" } } }) });
     writeLastRun("2026-08-18T00:00:00.000Z");

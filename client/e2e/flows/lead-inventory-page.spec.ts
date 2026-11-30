@@ -138,6 +138,7 @@ function withinLastNight(): string {
 test.describe("Lead Inventory page", () => {
   test.afterEach(() => removeChart());
 
+  // @covers FR-01.71
   test("a lead with beats and steps renders both, band chips included, plus its authority panel (AC-1/AC-4)", async ({ page }) => {
     writeChart();
     const leadDir = path.join(LEADS_ROOT, LEAD_ID);

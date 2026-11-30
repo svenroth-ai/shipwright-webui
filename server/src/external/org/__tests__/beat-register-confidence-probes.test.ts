@@ -140,6 +140,7 @@ describe("Confidence probe: producer/consumer round-trip (release -> health)", (
     // boundary stops here per the asymptote heuristic.
   });
 
+  // @covers FR-01.71
   it("Round 4 (boundary-probes.md category, machine-only format): a UTF-8 BOM-prefixed leadwright.json is reported leadwright_invalid, never mis-parsed", () => {
     const bomPrefixed = Buffer.concat([
       Buffer.from([0xef, 0xbb, 0xbf]),

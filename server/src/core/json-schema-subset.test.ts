@@ -9,6 +9,7 @@ import { SchemaValidator, findUnsupportedKeywords } from "./json-schema-subset.j
 const v = (schema: Record<string, unknown>, value: unknown) => new SchemaValidator(schema).validate(value);
 
 describe("SchemaValidator", () => {
+  // @covers FR-01.71
   it("type: integer is not number-with-fraction, number accepts integers", () => {
     expect(v({ type: "integer" }, 1.5).ok).toBe(false);
     expect(v({ type: "number" }, 2).ok).toBe(true);
@@ -16,12 +17,14 @@ describe("SchemaValidator", () => {
     expect(v({ type: "null" }, null).ok).toBe(true);
   });
 
+  // @covers FR-01.71
   it("const and enum compare by value", () => {
     expect(v({ const: 1 }, 1).ok).toBe(true);
     expect(v({ const: "you" }, "me").ok).toBe(false);
     expect(v({ enum: ["a", "b"] }, "c")).toEqual({ ok: false, path: "/", message: 'expected one of "a", "b"' });
   });
 
+  // @covers FR-01.71
   it("oneOf needs exactly one passing branch", () => {
     const schema = { oneOf: [{ type: "string" }, { type: "string", minLength: 1 }] };
     expect(v(schema, "x")).toMatchObject({ ok: false, message: "matches 2 alternatives, expected exactly one" });
@@ -29,6 +32,7 @@ describe("SchemaValidator", () => {
     expect(v(schema, 3).ok).toBe(false);
   });
 
+  // @covers FR-01.71
   it("pattern honours lookahead (the `you` reservation) and unicode escapes", () => {
     const id = { type: "string", pattern: "^(?!you$)[a-z0-9][a-z0-9-]*$" };
     expect(v(id, "you").ok).toBe(false);
@@ -38,6 +42,7 @@ describe("SchemaValidator", () => {
     expect(v(clean, "bad line").ok).toBe(false);
   });
 
+  // @covers FR-01.71
   it("string length counts code points, numbers respect min/max/exclusiveMinimum", () => {
     expect(v({ type: "string", maxLength: 1 }, "\u{1F600}").ok).toBe(true);
     expect(v({ type: "string", minLength: 1 }, "").ok).toBe(false);
@@ -45,6 +50,7 @@ describe("SchemaValidator", () => {
     expect(v({ type: "number", minimum: 0, maximum: 1 }, 1.5).ok).toBe(false);
   });
 
+  // @covers FR-01.71
   it("objects: required, properties, patternProperties, additionalProperties false or a schema", () => {
     const schema = {
       type: "object",
@@ -60,6 +66,7 @@ describe("SchemaValidator", () => {
     expect(v({ type: "object", additionalProperties: { type: "string" } }, { k: 1 })).toMatchObject({ ok: false, path: "/k" });
   });
 
+  // @covers FR-01.71
   it("$ref resolves into $defs and reports the nested path", () => {
     const schema = {
       type: "object",
@@ -71,16 +78,19 @@ describe("SchemaValidator", () => {
 });
 
 describe("findUnsupportedKeywords", () => {
+  // @covers FR-01.71
   it("lists an assertion keyword the validator would otherwise silently ignore", () => {
     expect(findUnsupportedKeywords({ type: "array", minItems: 1, properties: { minItems: { type: "string" } } })).toEqual([
       "minItems",
     ]);
   });
 
+  // @covers FR-01.71
   it("treats property names as data, not keywords", () => {
     expect(findUnsupportedKeywords({ properties: { format: { type: "string" } } })).toEqual([]);
   });
 
+  // @covers FR-01.71
   it("lists a supported keyword written in a form the validator does not implement", () => {
     expect(findUnsupportedKeywords({ type: ["string", "null"] })).toEqual(["type(form)"]);
     expect(findUnsupportedKeywords({ type: "array", items: [{ type: "string" }] })).toEqual(["items(form)"]);

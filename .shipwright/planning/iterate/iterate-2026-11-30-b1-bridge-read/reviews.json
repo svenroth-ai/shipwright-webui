@@ -8,9 +8,9 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-11-30T12:24:27.177734+00:00",
+      "completed_at": "2026-11-30T13:44:05.657931+00:00",
       "disposition": null,
-      "recorded_by": "sub-iterate-runner",
+      "recorded_by": "self-review",
       "parse_status": null,
       "raw_excerpt": null
     },

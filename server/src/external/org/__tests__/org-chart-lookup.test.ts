@@ -24,20 +24,24 @@ afterEach(() => {
 });
 
 describe("readLeadOrgInfo", () => {
+  // @covers FR-01.71
   it("reports leadwright_absent when leadwright.json does not exist", () => {
     expect(readLeadOrgInfo(leadsRoot, "acme-lead")).toEqual({ ok: false, reason: "leadwright_absent" });
   });
 
+  // @covers FR-01.71
   it("reports leadwright_invalid on malformed JSON", () => {
     writeLeadwrightState(leadsRoot, "{not json");
     expect(readLeadOrgInfo(leadsRoot, "acme-lead")).toEqual({ ok: false, reason: "leadwright_invalid" });
   });
 
+  // @covers FR-01.71
   it("reports lead_not_found when the assistant id is missing", () => {
     writeAssistants(leadsRoot, { "other-lead": makeAssistant("other-lead") });
     expect(readLeadOrgInfo(leadsRoot, "acme-lead")).toEqual({ ok: false, reason: "lead_not_found" });
   });
 
+  // @covers FR-01.71
   it("returns the schedule + reportsTo for a schedule-woken assistant", () => {
     writeAssistants(leadsRoot, {
       "parent-lead": makeAssistant("parent-lead"),
@@ -46,6 +50,7 @@ describe("readLeadOrgInfo", () => {
     expect(readLeadOrgInfo(leadsRoot, "acme-lead")).toEqual({ ok: true, cron: "*/15 * * * *", reportsTo: "parent-lead" });
   });
 
+  // @covers FR-01.71
   it("an archived parent reads as the operator, the same rule the chart draws", () => {
     writeAssistants(leadsRoot, {
       "parent-lead": makeAssistant("parent-lead", { status: "archived", statusBeforeArchive: "active" }),
@@ -55,11 +60,13 @@ describe("readLeadOrgInfo", () => {
     expect(readLeadReportsTo(leadsRoot, "acme-lead")).toBeNull();
   });
 
+  // @covers FR-01.71
   it("reports not_scheduled for an event-woken assistant — it has no cadence, nothing is broken", () => {
     writeAssistants(leadsRoot, { "acme-lead": makeAssistant("acme-lead", { wake: { event: { type: "triage_entry" } } }) });
     expect(readLeadOrgInfo(leadsRoot, "acme-lead")).toEqual({ ok: false, reason: "not_scheduled" });
   });
 
+  // @covers FR-01.71
   it("reports leadwright_symlink for a symlinked leadwright.json (injected ELOOP open)", () => {
     writeAssistants(leadsRoot, { "acme-lead": makeAssistant("acme-lead") });
     const fakeOpen = (() => {
@@ -72,10 +79,12 @@ describe("readLeadOrgInfo", () => {
 });
 
 describe("readAllLeadOrgInfo", () => {
+  // @covers FR-01.71
   it("reports leadwright_absent when leadwright.json does not exist", () => {
     expect(readAllLeadOrgInfo(leadsRoot)).toEqual({ ok: false, reason: "leadwright_absent" });
   });
 
+  // @covers FR-01.71
   it("forLead() matches readLeadOrgInfo()'s per-assistant result for every assistant", () => {
     writeAssistants(leadsRoot, {
       "acme-lead": makeAssistant("acme-lead", { wake: { schedule: "*/15 * * * *" } }),
@@ -91,6 +100,7 @@ describe("readAllLeadOrgInfo", () => {
     expect(result.forLead("ghost-lead")).toEqual({ ok: false, reason: "lead_not_found" });
   });
 
+  // @covers FR-01.71
   it("opens the file once regardless of how many assistants are looked up (the N+1 fix)", () => {
     writeAssistants(leadsRoot, { "acme-lead": makeAssistant("acme-lead") });
     let opens = 0;

@@ -34,10 +34,12 @@ afterEach(() => {
 });
 
 describe("readLeadwrightState — presence and success", () => {
+  // @covers FR-01.71
   it("a missing leadwright.json is `absent` (Leadwright not set up)", () => {
     expect(readLeadwrightState(leadsRoot)).toEqual({ ok: false, reason: "absent" });
   });
 
+  // @covers FR-01.71
   it("returns both assistants of a schema-valid file, with stage and status", () => {
     writeAssistants(leadsRoot, {
       planner: makeAssistant("planner", { stage: "proposes" }),
@@ -51,6 +53,7 @@ describe("readLeadwrightState — presence and success", () => {
     expect(result.state.assistants?.writer.status).toBe("inactive");
   });
 
+  // @covers FR-01.71
   it("accepts an archived assistant (its own oneOf arm)", () => {
     writeAssistants(leadsRoot, {
       old: makeAssistant("old", { status: "archived", statusBeforeArchive: "active" }),
@@ -58,6 +61,7 @@ describe("readLeadwrightState — presence and success", () => {
     expect(readLeadwrightState(leadsRoot).ok).toBe(true);
   });
 
+  // @covers FR-01.71
   it("CRLF line endings still read; a UTF-8 BOM is `invalid` (machine-written format)", () => {
     const doc = JSON.stringify({ schemaVersion: 1, assistants: { planner: makeAssistant("planner") } }, null, 2);
     writeFileSync(path.join(leadsRoot, "leadwright.json"), doc.replace(/\n/g, "\r\n"), "utf8");
@@ -68,6 +72,7 @@ describe("readLeadwrightState — presence and success", () => {
     expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: false, reason: "invalid" });
   });
 
+  // @covers FR-01.71
   it("a JSON parse failure names only the position, never file content", () => {
     writeFileSync(path.join(leadsRoot, "leadwright.json"), '{"schemaVersion":1,"assistants":{"secret-body-text', "utf8");
     const result = readLeadwrightState(leadsRoot);
@@ -77,6 +82,7 @@ describe("readLeadwrightState — presence and success", () => {
 });
 
 describe("readLeadwrightState — mtime cache", () => {
+  // @covers FR-01.71
   it("an unchanged file is not re-parsed on the second read (spy-verified)", () => {
     writeAssistants(leadsRoot, { planner: makeAssistant("planner") });
     const parse = vi.fn((raw: string) => JSON.parse(raw) as unknown);
@@ -86,6 +92,7 @@ describe("readLeadwrightState — mtime cache", () => {
     expect(second).toBe(first);
   });
 
+  // @covers FR-01.71
   it("a changed file is re-read, and the next read returns the new data", () => {
     writeAssistants(leadsRoot, { planner: makeAssistant("planner") });
     const parse = vi.fn((raw: string) => JSON.parse(raw) as unknown);
@@ -96,6 +103,7 @@ describe("readLeadwrightState — mtime cache", () => {
     expect(result.ok && Object.keys(result.state.assistants ?? {})).toEqual(["planner", "writer"]);
   });
 
+  // @covers FR-01.71
   it("a file that disappears reads as absent again, not as the cached state", () => {
     writeAssistants(leadsRoot, { planner: makeAssistant("planner") });
     expect(readLeadwrightState(leadsRoot).ok).toBe(true);
@@ -103,6 +111,7 @@ describe("readLeadwrightState — mtime cache", () => {
     expect(readLeadwrightState(leadsRoot)).toEqual({ ok: false, reason: "absent" });
   });
 
+  // @covers FR-01.71
   it("a broken file is cached too: not re-parsed while it stays unchanged", () => {
     writeLeadwrightState(leadsRoot, leadwrightStateDoc({ planner: makeAssistant("planner", { stage: "boss" as never }) }));
     const parse = vi.fn((raw: string) => JSON.parse(raw) as unknown);
@@ -113,6 +122,7 @@ describe("readLeadwrightState — mtime cache", () => {
 });
 
 describe("readLeadwrightState — fails closed with a named error", () => {
+  // @covers FR-01.71
   it("a schema mismatch is `invalid`, naming the JSON path", () => {
     writeLeadwrightState(leadsRoot, leadwrightStateDoc({ planner: makeAssistant("planner", { stage: "boss" as never }) }));
     const result = readLeadwrightState(leadsRoot);
@@ -120,6 +130,7 @@ describe("readLeadwrightState — fails closed with a named error", () => {
     expect(!result.ok && "detail" in result && result.detail).toMatch(/^\/assistants\/planner\/stage: expected one of/);
   });
 
+  // @covers FR-01.71
   it("only the consumed slice is validated: a new top-level key or a changed subtree this repo never reads still reads", () => {
     writeLeadwrightState(leadsRoot, {
       schemaVersion: 1,
@@ -130,21 +141,25 @@ describe("readLeadwrightState — fails closed with a named error", () => {
     expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: true });
   });
 
+  // @covers FR-01.71
   it("an unknown field inside an assistant record is still `invalid` (the consumed slice stays closed)", () => {
     writeLeadwrightState(leadsRoot, leadwrightStateDoc({ planner: { ...makeAssistant("planner"), extra: 1 } as never }));
     expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: false, reason: "invalid" });
   });
 
+  // @covers FR-01.71
   it("a missing schemaVersion is `invalid`, never read as a valid store", () => {
     writeLeadwrightState(leadsRoot, { assistants: {} });
     expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: false, reason: "invalid" });
   });
 
+  // @covers FR-01.71
   it("an assistant id named `you` is `invalid` (reserved for the operator)", () => {
     writeLeadwrightState(leadsRoot, leadwrightStateDoc({ you: makeAssistant("you") }));
     expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: false, reason: "invalid" });
   });
 
+  // @covers FR-01.71
   it("a newer schemaVersion is refused by name, not as a vague mismatch", () => {
     writeLeadwrightState(leadsRoot, { schemaVersion: 2, assistants: {} });
     expect(readLeadwrightState(leadsRoot)).toEqual({
@@ -154,16 +169,19 @@ describe("readLeadwrightState — fails closed with a named error", () => {
     });
   });
 
+  // @covers FR-01.71
   it("a zero-length file is `empty` — a lost write, never an empty store", () => {
     writeFileSync(path.join(leadsRoot, "leadwright.json"), "");
     expect(readLeadwrightState(leadsRoot)).toEqual({ ok: false, reason: "empty" });
   });
 
+  // @covers FR-01.71
   it("non-JSON content is `invalid`", () => {
     writeLeadwrightState(leadsRoot, "{ not json");
     expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: false, reason: "invalid" });
   });
 
+  // @covers FR-01.71
   it("a symlinked final component (ELOOP from the O_NOFOLLOW open) is `symlink`", () => {
     const eloop = (() => {
       throw Object.assign(new Error("ELOOP"), { code: "ELOOP" });
@@ -174,6 +192,7 @@ describe("readLeadwrightState — fails closed with a named error", () => {
     });
   });
 
+  // @covers FR-01.71
   it("without O_NOFOLLOW (Windows) a symlinked file is refused by the lstat fallback, before any open", () => {
     writeAssistants(leadsRoot, { a: makeAssistant("a") });
     const neverOpen = (() => {
@@ -187,12 +206,14 @@ describe("readLeadwrightState — fails closed with a named error", () => {
     expect(result).toEqual({ ok: false, reason: "symlink" });
   });
 
+  // @covers FR-01.71
   it("without O_NOFOLLOW a regular file still reads, and a missing one is still `absent`", () => {
     expect(readLeadwrightState(leadsRoot, { noFollowFlag: undefined })).toEqual({ ok: false, reason: "absent" });
     writeAssistants(leadsRoot, { a: makeAssistant("a") });
     expect(readLeadwrightState(leadsRoot, { noFollowFlag: undefined })).toMatchObject({ ok: true });
   });
 
+  // @covers FR-01.71
   it("any other open error is `read_failed`, never `absent`", () => {
     const eacces = (() => {
       throw Object.assign(new Error("EACCES"), { code: "EACCES" });
@@ -203,6 +224,7 @@ describe("readLeadwrightState — fails closed with a named error", () => {
     });
   });
 
+  // @covers FR-01.71
   it("a path that opens but is not a regular file is refused as `invalid` after fstat", () => {
     // A directory opens read-only (POSIX and Windows) and reaches the fstat
     // check; a FIFO or a device takes the same `isFile()` branch.
@@ -212,6 +234,7 @@ describe("readLeadwrightState — fails closed with a named error", () => {
 });
 
 describe("vendored leadwright-state.schema.json — the validator covers it", () => {
+  // @covers FR-01.71
   it("uses no keyword the subset validator does not implement", () => {
     const schema = JSON.parse(readFileSync(VENDORED_SCHEMA, "utf8")) as unknown;
     expect(findUnsupportedKeywords(schema)).toEqual([]);
@@ -220,6 +243,7 @@ describe("vendored leadwright-state.schema.json — the validator covers it", ()
   // Content pin for the consumed slice: runs in CI even when the real-checkout
   // drift check skips, so a re-vendor that changes what this reader depends
   // on goes red here (external code review).
+  // @covers FR-01.71
   it("pins the consumed slice: schemaVersion 1, the id pattern, the two assistant arms and the fields the views read", () => {
     const schema = JSON.parse(readFileSync(VENDORED_SCHEMA, "utf8")) as {
       required: string[];
@@ -249,6 +273,7 @@ describe("cached state is shared, so it is frozen", () => {
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
+  // @covers FR-01.71
   it("a caller cannot mutate the state every later reader receives", () => {
     writeAssistants(root, { planner: makeAssistant("planner") });
     const result = readLeadwrightState(root);

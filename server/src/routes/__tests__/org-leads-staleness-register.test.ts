@@ -37,6 +37,7 @@ describe("GET /api/org/leads — staleness + beat-register health (FR-04.06 / FR
     rmSync(leadsRoot, { recursive: true, force: true });
   });
 
+  // @covers FR-01.71
   it("a last run well past 3x cadence reads staleness: 'stale', threaded through 'now'", async () => {
     writeAssistants(leadsRoot, CHART_WITH_CRON);
     mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
@@ -58,6 +59,7 @@ describe("GET /api/org/leads — staleness + beat-register health (FR-04.06 / FR
     expect(now.lastRun.cadenceUnresolvedReason).toBeUndefined();
   });
 
+  // @covers FR-01.71
   it("an event-woken assistant reads staleness: 'unknown' with reason not_scheduled, never fabricated as fresh", async () => {
     // An `{ event }` wake has no cron, so there is no cadence to measure
     // staleness against. `invalid_cron` is a DIFFERENT, narrower case: a
@@ -80,6 +82,7 @@ describe("GET /api/org/leads — staleness + beat-register health (FR-04.06 / FR
     expect(now.lastRun.cadenceUnresolvedReason).toBe("not_scheduled");
   });
 
+  // @covers FR-01.71
   it("an unparseable schedule string reads staleness: 'unknown' with reason 'invalid_cron'", async () => {
     const chartWithBadCron = {
       "acme-lead": makeAssistant("acme-lead", { wake: { schedule: "not a cron" } }),
@@ -102,6 +105,7 @@ describe("GET /api/org/leads — staleness + beat-register health (FR-04.06 / FR
     expect(now.lastRun.cadenceUnresolvedReason).toBe("invalid_cron");
   });
 
+  // @covers FR-01.71
   it("an open beat-register entry surfaces on 'register' AND keeps 'now.state' === 'running' (unchanged)", async () => {
     writeAssistants(leadsRoot, CHART);
     mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
@@ -126,6 +130,7 @@ describe("GET /api/org/leads — staleness + beat-register health (FR-04.06 / FR
     expect(leadEntry.register).toEqual({ leadId: "acme-lead", status: "open", entry });
   });
 
+  // @covers FR-01.71
   it("a clear register reads register.status === 'clear' (steady state, unchanged from before this field existed)", async () => {
     writeAssistants(leadsRoot, CHART);
     const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
@@ -134,6 +139,7 @@ describe("GET /api/org/leads — staleness + beat-register health (FR-04.06 / FR
     expect(body.leads[0].register).toEqual({ leadId: "acme-lead", status: "clear" });
   });
 
+  // @covers FR-01.71
   it("a symlinked beat-register.json degrades 'now' to not-measured AND 'register' to unknown — NEVER 'clear' (internal-plan-review fix, HIGH)", async () => {
     writeAssistants(leadsRoot, CHART);
     mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
@@ -150,6 +156,7 @@ describe("GET /api/org/leads — staleness + beat-register health (FR-04.06 / FR
     expect(leadEntry.register).toEqual({ leadId: "acme-lead", status: "unknown" });
   });
 
+  // @covers FR-01.71
   it("a corrupt beat-register.json also degrades 'register' to unknown, not 'clear'", async () => {
     writeAssistants(leadsRoot, CHART);
     mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
@@ -161,6 +168,7 @@ describe("GET /api/org/leads — staleness + beat-register health (FR-04.06 / FR
     expect(body.leads[0].register).toEqual({ leadId: "acme-lead", status: "unknown" });
   });
 
+  // @covers FR-01.71
   it("a duplicate-session-id fault surfaces on 'register' too (both fields see the SAME read, not two)", async () => {
     writeAssistants(leadsRoot, CHART);
     mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });

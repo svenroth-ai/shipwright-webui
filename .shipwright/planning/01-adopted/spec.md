@@ -121,7 +121,7 @@ Functional Requirements are **capability-level** and grouped by feature area (th
 | FR-01.31 | PLT | Network access profile | Should | By default the app's servers are reachable only from the same machine, for safety. Reaching them from other devices on your LAN or over Tailscale is opt-in: one network-profile setting flips both halves of the app to a matching, coherent access mode at once. | code | (inferred) |
 | FR-01.49 | PLT | npx installer / updater | Should | One installer command that both installs and updates the whole system (the Shipwright plugins and the Command Center), first run and every run after. It checks prerequisites up front and refuses loudly if a required tool (Claude, Python, Node, git) is missing, rather than leaving a broken install. It never starts a Claude session; if the app is already running it attaches to a same-or-newer one, safely swaps an older one, and leaves an unrelated program on the port untouched. | code | unit |
 | FR-01.70 | PLT | Leads org route | Should | A small, tightly-scoped network API that lets the separate leadwright tool read and update a handful of organization files (a lead's conventions doc and charter, the shared org chart, the decision log, and per-lead usage) on this machine or the operator's own Tailscale network — never the open internet. Every request needs a shared secret, matching the same reachable-from posture as the existing network-access-profile setting. One action (recording a lead's decision) safely coordinates with leadwright's own background process so the two never corrupt the same file.<br>**Updates:** Gained the runtime-store half of the leadwright coordination contract — a release action for a hung beat-register entry (mirrors leadwright's own recovery contract exactly, one audit line per release, idempotent on retry), a per-lead last-run timestamp with server-computed staleness (3× that lead's own cron cadence, never a hardcoded interval), and an open-register finding (clear / open / fault-on-duplicate-sessionId). | code | unit |
-| FR-01.71 | PLT | Organization overview for AI leads | Should | The operator can see and manage their AI leads from inside the Command Center: an org chart, shared organization documents (view-only), and one card per lead showing identity, role, current activity, capacity stats, and quick access to that lead's charter (editable), learnings, and audit log. Reads go through a new plain, browser-facing `/api/org/*` proxy that shares the existing secret-gated route family's own logic in-process; the only browser write is a lead's own charter.<br>**Updates:** Each lead card can also render its per-card conversation thread (leadwright's question/answer follow-up rounds, in order, open rounds marked explicitly) beneath it — the only readable surface for that thread (FR-04.42), fed by leadwright's real round-store producer. No new write surface. The card's spend stat is labelled as consumed spend (never "budget"), names the un-counted subagent-spend share, surfaces unpriced-call counts, and distinguishes a no-data/partial/complete measurement window. The shared-documents block gained a fifth tile for the team's proposed-decisions log (parsed into entries, never dumped raw) with a Countersign button per entry — the plain surface's third browser-reachable write, sharing the existing gated route's own core action. An "Activity" view now merges every lead's audit log into one time-sorted, filterable list (by lead, event type, and a time window incl. a "last night" preset or a manual range) opened from the org page header, so the operator no longer has to open a raw-log viewer per lead and merge the timelines by eye — reads only, over the existing per-lead audit route, no new write surface. A new `/org/inventory` page composites, per lead, last night's beats with ordered authority-band step chips, the lead's declared authority ladder read from its charter, open "needs you" questions (one answer field, no thread), and a visible warning on any beat whose effect went unclaimed — viewer only, no org-chart editing, no new leadwright API, no budget work. A rejected proposal is no longer lost: its line, the lead, the time and the operator's optional reason are kept in an organization-wide list of rejected decisions that the leads read, and a countersign can carry a short operator note in the decisions log. When a lead cites the operator's own earlier reason or note as evidence, the window checks it against those records and shows the operator's words, or says plainly that it could not; a proposed learning shows whom it applies to and how important it is before the operator approves it. | code | (inferred) |
+| FR-01.71 | PLT | Organization overview for AI leads | Should | The operator can see and manage their AI leads from inside the Command Center: an org chart, shared organization documents (view-only), and one card per lead showing identity, role, current activity, capacity stats, and quick access to that lead's charter (editable), learnings, and audit log. Reads go through a new plain, browser-facing `/api/org/*` proxy that shares the existing secret-gated route family's own logic in-process; the only browser write is a lead's own charter.<br>**Updates:** Each lead card can also render its per-card conversation thread (leadwright's question/answer follow-up rounds, in order, open rounds marked explicitly) beneath it — the only readable surface for that thread (FR-04.42), fed by leadwright's real round-store producer. No new write surface. The card's spend stat is labelled as consumed spend (never "budget"), names the un-counted subagent-spend share, surfaces unpriced-call counts, and distinguishes a no-data/partial/complete measurement window. The shared-documents block gained a fifth tile for the team's proposed-decisions log (parsed into entries, never dumped raw) with a Countersign button per entry — the plain surface's third browser-reachable write, sharing the existing gated route's own core action. An "Activity" view now merges every lead's audit log into one time-sorted, filterable list (by lead, event type, and a time window incl. a "last night" preset or a manual range) opened from the org page header, so the operator no longer has to open a raw-log viewer per lead and merge the timelines by eye — reads only, over the existing per-lead audit route, no new write surface. A new `/org/inventory` page composites, per lead, last night's beats with ordered authority-band step chips, the lead's declared authority ladder read from its charter, open "needs you" questions (one answer field, no thread), and a visible warning on any beat whose effect went unclaimed — viewer only, no org-chart editing, no new leadwright API, no budget work. A rejected proposal is no longer lost: its line, the lead, the time and the operator's optional reason are kept in an organization-wide list of rejected decisions that the leads read, and a countersign can carry a short operator note in the decisions log. When a lead cites the operator's own earlier reason or note as evidence, the window checks it against those records and shows the operator's words, or says plainly that it could not; a proposed learning shows whom it applies to and how important it is before the operator approves it. The Org pages now take every assistant from Leadwright's own state file: each card shows the assistant's stage and whether it is active, and with no state file every Leadwright feature stays hidden. | code | (inferred) |
 | FR-01.73 | PLT | Leadwright lead-setup wizard | Should | A guided, 7-question wizard for creating a new leadwright AI lead from the Org page, replacing hand-written edits across several records that had to be kept in agreement by hand. Every absolute-path answer is checked as it's typed, and the Finish step only completes once a real, freshly re-checked readiness verdict from leadwright itself confirms the new lead is safe to create — never trusted from an earlier check alone. The underlying records are updated together, safely, so two people finishing at the same time can't create conflicting or duplicate leads, and an explicit notice tells the operator a restart is needed before the new lead becomes active. | code | (inferred) |
 | FR-01.75 | PLT | Custom stack profiles | Should | The operator can see which stack profiles Shipwright can use — the project's own, their personal ones, and the built-in ones — with where each comes from and whether it is valid, check one again, and make a personal or project copy of a built-in profile to edit, all from Settings. In the Intent Wizard, someone who already keeps their own tech stack can pick it right after describing the idea, and the questions that profile already answers are skipped; a newcomer is guided through the usual questions, and a broken profile is shown with its reason but cannot be picked. Everything shown is the Shipwright resolver's own verdict, so the Command Center never disagrees with the phases that later read the profile; if the resolver is missing or newer than the Command Center understands, the page says so plainly instead of showing a partial list. | code | unit, e2e |
 
@@ -1292,13 +1292,17 @@ write surface; gated, path-guarded, and concurrency-safe.
   "not measured" once its query settles, never blank/zero/dash. The pause
   switch always renders disabled with a stated reason and issues no
   network request — no route exists yet.
-- (B) **(iterate-2026-08-26-org-page)** With no `org-chart.json` (confirmed
-  404 `org_chart_missing`), neither the sidebar nor the command palette
-  offers "Org", and a direct `/org` visit shows the same "not installed"
-  empty state rather than a 404 or a broken page. With a present-but-invalid
-  `org-chart.json` (502 `org_chart_invalid`) or any other non-404 failure,
-  the nav entries stay present and the page shows a page-level error naming
-  the failure — a real failure must never read as "not installed".
+- (B) **(iterate-2026-11-30-b1-bridge-read)** Given Leadwright's own state
+  file is missing, when the operator uses the Command Center, then no
+  Leadwright feature shows: neither the sidebar nor the command palette
+  offers Org, the Task Board shows no lead or claim filters, the New Issue
+  form shows no Leadwright fields, and opening the Org page, the new-lead
+  page or the last-night page directly shows only the not-set-up state, with
+  no New lead or Last night link and no lead setup wizard. Given the state
+  file is present but empty, unreadable, invalid or written by a newer
+  Leadwright, or the request fails for any other reason, when the operator
+  opens the Org page, then the Org entries stay and the page names the
+  failure: a real failure never reads as not set up.
 - (C) **(iterate-2026-08-26-org-page)** A new plain, host-allowlisted
   `/api/org/*` Hono router (no shared-secret gate — the browser is a
   first-party caller of its own server) shares the existing
@@ -1366,26 +1370,18 @@ write surface; gated, path-guarded, and concurrency-safe.
   / `decisions-proposed.md` (C) is unchanged — countersign is the only
   write this iterate adds for either file, and no lead-side write path
   exists.
-- (G) **(iterate-2026-09-08-lead-inventory-page)** Given an AI lead has
-  beats recorded in the last 48 hours, when the PO opens the new
-  `/org/inventory` page (`LeadInventoryPage`, viewer only — no org-chart
-  editing, no new leadwright API, no budget work), then it renders that
-  lead's beats ordered by `startedAt`, each with its authority-band step
-  log as `BandChip`s in file order; the lead's declared authority ladder
-  as per-band prose read from its own `charter.md` plus an "N/4 declared"
-  completeness line (never a "may act alone" claim); any open "needs you"
-  questions from the same round-store as (D), each with exactly one
-  non-interactive answer field and no thread/round affordance; and a
-  visible, DOM-assertable warning on any beat whose effect a single-pass
-  `audit.jsonl` scan found unclaimed (never a false "clear" on a degraded
-  read). Given a read failure for one lead's beat register, its steps, or
-  its audit log, when the page renders, then only that figure degrades
-  (tri-state `ok`/`unreadable`/`unknown`), never collapsing into a
-  false-positive empty or clear state for the whole lead or roster. Served
-  by a new roster-wide composite endpoint (`GET /api/org/inventory`), one
-  `org-chart.json` parse for every lead, no N+1. No terminal-button
-  affordance — that slot belongs to a separate card and is deliberately
-  omitted, not stubbed.
+- (G) **(iterate-2026-11-30-b1-bridge-read)** Given an assistant has beats
+  recorded in the last 48 hours, when the operator opens the last-night
+  page, then it shows that assistant's beats in start order, each with its
+  step log as authority-band chips in file order; the authority panel says
+  plainly that an assistant has a skill instead of a charter, so there are
+  no authority bands to show; any open questions waiting for the operator,
+  each with one answer field and no thread; and a visible warning on any
+  beat whose effect no step accounts for. Given one figure of one assistant
+  cannot be read, when the page renders, then only that figure shows as
+  unreadable or unknown, never an empty or clear state for the whole
+  assistant or roster. The page reads every assistant in one request and
+  offers no editing.
 - (E) **(iterate-2026-11-23-w3-reject-audit)** Given a proposed entry in the proposals window, when the operator rejects it (after a confirmation step, with an optional reason), then it disappears from the window and exactly one audit record exists in the proposing lead's audit log naming who decided, the lead, the decision key and the reason, never the quoted text; a double click rejects once.
 - (E) **(iterate-2026-11-23-w3-reject-audit)** Given a key the operator rejected earlier, when the same lead proposes that key again, then the new entry is marked as a repeat of a rejected proposal; and countersigning an entry now also records who approved it in the audit log.
 
@@ -1515,6 +1511,14 @@ write surface; gated, path-guarded, and concurrency-safe.
   an edited label is read back the same way while typing with a warning when
   the leads could not read it, and the countersigned decisions log holds the
   line exactly as approved or edited, label included.
+- (F) **(iterate-2026-11-30-b1-bridge-read)** Given Leadwright's state file
+  lists two assistants and no older organization chart file exists, when the
+  Org page loads, then both assistants show, each with its stage and whether
+  it is active.
+- (F) **(iterate-2026-11-30-b1-bridge-read)** Given Leadwright's state file
+  has not changed since the server last read it, when the Org page asks
+  again, then the server answers without parsing the file again; once the
+  file changes, the next answer holds the new assistants.
 
 ### FR-01.74 Codex CLI as an alternate task runtime ("Codex Light")
 

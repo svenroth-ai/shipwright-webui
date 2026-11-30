@@ -38,6 +38,7 @@ describe("GET /api/org/threads", () => {
     );
   }
 
+  // @covers FR-01.71
   it("forwards leadwright_absent when leadwright.json is missing", async () => {
     const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
     const res = await app.request("/api/org/threads");

@@ -51,11 +51,13 @@ describe("vendored preflight-input.schema.json — fidelity", () => {
     expect(PREFLIGHT_INPUT_CONTRACT_VERSION).toBe(1);
   });
 
+  // @covers FR-01.71
   it("only daemonConfig is required since LW 0A2", () => {
     expect(schema.required).toEqual(PREFLIGHT_INPUT_REQUIRED_FIELDS);
     expect(PREFLIGHT_INPUT_REQUIRED_FIELDS).toEqual(["daemonConfig"]);
   });
 
+  // @covers FR-01.71
   it("orgChart and charters are accepted but ignored (the legacy wizard still sends them)", () => {
     expect(PREFLIGHT_INPUT_IGNORED_FIELDS).toEqual(["orgChart", "charters"]);
     for (const field of PREFLIGHT_INPUT_IGNORED_FIELDS) {
@@ -63,10 +65,12 @@ describe("vendored preflight-input.schema.json — fidelity", () => {
     }
   });
 
+  // @covers FR-01.71
   it("the proposal's assistants are the leadwright.json document (validated by the pre-flight, not the shape)", () => {
     expect(properties.assistants?.description).toMatch(/leadwright-state\.schema\.json/);
   });
 
+  // @covers FR-01.71
   it("daemonConfig requires only webuiBaseUrl; orgChartPath survives as an accepted legacy key", () => {
     expect(properties.daemonConfig.required).toEqual(["webuiBaseUrl"]);
     expect(Object.keys(properties.daemonConfig.properties ?? {})).toEqual(

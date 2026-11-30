@@ -34,6 +34,7 @@ describe("GET /api/org/inventory", () => {
     writeAssistants(leadsRoot, CHART);
   }
 
+  // @covers FR-01.71
   it("forwards leadwright_absent when leadwright.json is missing", async () => {
     const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
     const res = await app.request("/api/org/inventory");
@@ -41,6 +42,7 @@ describe("GET /api/org/inventory", () => {
     expect((await res.json()).error).toBe("leadwright_absent");
   });
 
+  // @covers FR-01.71
   it("returns a zero-beat entry for a lead with no register file — the steady state, not an error", async () => {
     writeChart();
     const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
@@ -52,6 +54,7 @@ describe("GET /api/org/inventory", () => {
     expect(body["acme-lead"].authority).toEqual(AUTHORITY_RETIRED);
   });
 
+  // @covers FR-01.71
   it("renders a CLOSED beat's steps in file order (2 entries) and band chips (AC-1)", async () => {
     writeChart();
     mkdirSync(path.join(leadsRoot, "acme-lead", "beats", VALID_BEAT_ID), { recursive: true });
@@ -132,6 +135,7 @@ describe("GET /api/org/inventory", () => {
     expect(body["acme-lead"].beats[0].unclaimedEffect).toEqual({ status: "found" });
   });
 
+  // @covers FR-01.71
   it("a charter.md left on disk is no longer read: the authority panel stays retired", async () => {
     writeChart();
     mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });

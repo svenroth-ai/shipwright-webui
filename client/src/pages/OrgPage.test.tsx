@@ -113,6 +113,7 @@ describe("OrgPage — presence-state branches", () => {
     expect(screen.getByText(/Loading/)).toBeInTheDocument();
   });
 
+  // @covers FR-01.71
   it("shows the not-installed empty state on a confirmed absent (AC-6b)", () => {
     mockedPresence.mockReturnValue("absent");
     mockedChart.mockReturnValue(chartQuery());
@@ -125,6 +126,7 @@ describe("OrgPage — presence-state branches", () => {
     expect(screen.queryByTestId("org-inventory-link")).toBeNull();
   });
 
+  // @covers FR-01.71
   it("shows a page-level error naming the failure when broken, not a blank/broken screen (AC-7)", () => {
     mockedPresence.mockReturnValue("broken");
     mockedChart.mockReturnValue(chartQuery({ error: new Error("leadwright_state_invalid") }));

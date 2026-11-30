@@ -30,6 +30,7 @@ function chartWithDomains(domains: string[]): OrgChartView {
 }
 
 describe("domainsCore", () => {
+  // @covers FR-01.71
   it("unions assistant domains with task-store domains, deduplicated and sorted", () => {
     const deps: DomainsRouteDeps = {
       leadsRoot: "/leads",
@@ -43,6 +44,7 @@ describe("domainsCore", () => {
     }
   });
 
+  // @covers FR-01.71
   it("counts unclaimed cards (state=draft, no claimToken) per domain, mirroring isClaimableByLead", () => {
     const deps: DomainsRouteDeps = {
       leadsRoot: "/leads",
@@ -62,6 +64,7 @@ describe("domainsCore", () => {
     }
   });
 
+  // @covers FR-01.71
   it("ignores tasks with no domain", () => {
     const deps: DomainsRouteDeps = {
       leadsRoot: "/leads",
@@ -72,6 +75,7 @@ describe("domainsCore", () => {
     expect(result).toEqual({ status: 200, body: { domains: [], unclaimedCounts: {} } });
   });
 
+  // @covers FR-01.71
   it("propagates a non-200 chart read (Leadwright absent)", () => {
     const deps: DomainsRouteDeps = {
       leadsRoot: "/leads",
@@ -91,6 +95,7 @@ describe("domainsCore — against a real leadwright.json", () => {
   });
   afterEach(() => rmSync(leadsRoot, { recursive: true, force: true }));
 
+  // @covers FR-01.71
   it("an assistant id is its domain", () => {
     writeAssistants(leadsRoot, { billing: makeAssistant("billing"), growth: makeAssistant("growth") });
     expect(domainsCore({ leadsRoot, store: storeOf([]) })).toEqual({
