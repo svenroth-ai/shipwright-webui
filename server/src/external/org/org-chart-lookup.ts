@@ -17,6 +17,7 @@
 import type { openSync } from "node:fs";
 
 import { readLeadwrightState, type LeadwrightState } from "../../core/leadwright-state-reader.js";
+import { chartParent } from "./assistants-view.js";
 
 export type LeadOrgInfoReason =
   | "leadwright_absent"
@@ -48,7 +49,7 @@ function lookupLeadOrgInfo(state: LeadwrightState, leadId: string): LeadOrgInfoR
   if (!Object.hasOwn(assistants, leadId)) return { ok: false, reason: "lead_not_found" };
   const assistant = assistants[leadId];
   if (!("schedule" in assistant.wake)) return { ok: false, reason: "not_scheduled" };
-  return { ok: true, cron: assistant.wake.schedule, reportsTo: assistant.reports_to };
+  return { ok: true, cron: assistant.wake.schedule, reportsTo: chartParent(state, assistant) };
 }
 
 export function readLeadOrgInfo(
@@ -66,13 +67,15 @@ export function readLeadOrgInfo(
  * The assistant's `reports_to`, whatever its wake — `null` when it reports
  * to the operator OR when it cannot be resolved (absent/broken state,
  * unknown id). Separate from `readLeadOrgInfo` so an event-woken assistant
- * (no cadence) still resolves its parent.
+ * (no cadence) still resolves its parent. An archived assistant itself still
+ * resolves (its audit history stays attributable); an archived PARENT reads
+ * as the operator, the same rule the chart draws (`chartParent`).
  */
 export function readLeadReportsTo(leadsRoot: string, leadId: string): string | null {
   const read = readState(leadsRoot);
   if (!read.ok) return null;
   const assistants = read.state.assistants ?? {};
-  return Object.hasOwn(assistants, leadId) ? assistants[leadId].reports_to : null;
+  return Object.hasOwn(assistants, leadId) ? chartParent(read.state, assistants[leadId]) : null;
 }
 
 /**

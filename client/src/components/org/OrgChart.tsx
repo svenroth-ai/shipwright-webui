@@ -1,8 +1,8 @@
 /*
  * OrgChart — the `.chartwrap` block at the top of the Org page: the PO
- * node, one `.lcard` per lead (from `org-chart.json`'s roster), and a
+ * node, one `.lcard` per assistant (from the view of `leadwright.json`), and a
  * disabled, non-interactive "+ add lead" ghost card (AC-1; editing
- * `org-chart.json` is out of scope this iterate — see the iterate spec).
+ * assistants here is out of scope this iterate — see the iterate spec).
  */
 
 import type { LeadRosterEntry, OrgChartView } from "../../lib/orgApi";

@@ -62,11 +62,13 @@ describe("LeadCard — stage and active state (assistant-sessions B1 AC1)", () =
     render(
       <Wrapper>
         <LeadCard lead={{ ...UNMEASURED_LEAD, stage: "proposes", status: "active" }} />
-        <LeadCard lead={{ ...UNMEASURED_LEAD, leadId: "writer", stage: "acts", status: "inactive" }} />
+        <LeadCard lead={{ ...UNMEASURED_LEAD, leadId: "writer", reportsTo: "planner", stage: "acts", status: "inactive" }} />
       </Wrapper>,
     );
     const lines = screen.getAllByTestId("lead-stage-status").map((el) => el.textContent);
     expect(lines).toEqual(["Stage: proposes · active", "Stage: acts · inactive"]);
+    const parents = screen.getAllByTestId("lead-reports-to").map((el) => el.textContent);
+    expect(parents).toEqual(["acme — reports to you", "acme — reports to planner"]);
   });
 });
 

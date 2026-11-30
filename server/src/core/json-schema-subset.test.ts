@@ -87,5 +87,10 @@ describe("findUnsupportedKeywords", () => {
     expect(findUnsupportedKeywords({ additionalProperties: 1 })).toEqual(["additionalProperties(form)"]);
     expect(findUnsupportedKeywords({ $ref: "https://example.com/x.json" })).toEqual(["$ref(form)"]);
     expect(findUnsupportedKeywords({ oneOf: { type: "string" } })).toEqual(["oneOf(form)"]);
+    // draft-4 boolean exclusiveMinimum, a string bound, a non-string pattern or required entry
+    expect(findUnsupportedKeywords({ minimum: 0, exclusiveMinimum: true })).toEqual(["exclusiveMinimum(form)"]);
+    expect(findUnsupportedKeywords({ minLength: "1" })).toEqual(["minLength(form)"]);
+    expect(findUnsupportedKeywords({ pattern: 1 })).toEqual(["pattern(form)"]);
+    expect(findUnsupportedKeywords({ required: ["a", 2] })).toEqual(["required(form)"]);
   });
 });

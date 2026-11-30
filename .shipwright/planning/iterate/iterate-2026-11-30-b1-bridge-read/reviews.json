@@ -150,15 +150,92 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/core/leadwright-state-reader.test.ts",
+          "line": 164,
+          "finding": "No test reaches the not-a-regular-file branch although the spec says it is tested.",
+          "suggestion": "Add a test with a directory at the path; correct the spec sentence.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/org/OrgSharedDocs.tsx",
+          "line": 35,
+          "finding": "Shared-docs tile still labelled org-chart.json while it shows the leadwright.json projection.",
+          "suggestion": "Rename the tile and update comments and tests.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/org/org-chart-lookup.ts",
+          "line": 71,
+          "finding": "Lookups return an archived parent that the chart re-parents to the operator.",
+          "suggestion": "Share one parent resolver.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/core/leadwright-state-reader.ts",
+          "line": 226,
+          "finding": "Literal invisible U+FEFF in the BOM regex and its test.",
+          "suggestion": "Use the \\uFEFF escape.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/json-schema-subset.ts",
+          "line": 69,
+          "finding": "Numeric and string keyword forms are not checked fail-closed.",
+          "suggestion": "Extend badForm for numeric keywords, pattern and required entries.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/org/LeadCard.tsx",
+          "line": 62,
+          "finding": "Header hard-codes 'reports to you'; charter edit tile remains.",
+          "suggestion": "Render the real parent; note the charter tile for WU 14B.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/lib/orgApi.fetchers.ts",
+          "line": 65,
+          "finding": "Stale comments name org-chart.json as the source.",
+          "suggestion": "Update to leadwright.json.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/components/wizard/LeadSetupWizard/LeadSetupWizardPage.tsx",
+          "line": 27,
+          "finding": "Not-set-up copy duplicated with OrgPage.",
+          "suggestion": "Extract a shared component.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-11-30T13:08:50.701832+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "code-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "1349dbfdb763045c38e009f142f48350bcdab127",
+      "reviewer_notes": "No high findings. Reader open/fstat/cache flow, error mapping, client gating and the AC4 scan verified sound; disclosed items accepted."
     },
     "doubt": {
       "review_type": "doubt",

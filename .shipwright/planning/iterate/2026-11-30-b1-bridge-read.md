@@ -143,15 +143,14 @@ producer (tmp + rename into a temp `leadsRoot`) and the real reader, outside vit
 
 | Probe | Result |
 |---|---|
-| 1. Round trip (2 assistants), CRLF, non-ASCII + emoji name, empty, whitespace-only, schemaVersion 2, no `assistants`, unknown top-level + `runtime`, archived parent, reserved id `you`, truncated JSON with body text, missing file | **finding:** a UTF-8 BOM read as `invalid` ("not JSON"). Fixed: the reader strips a leading BOM; unit test added (BOM + CRLF). Everything else as designed (truncated JSON reports only the position). |
-| 2. Probe 1 re-run after the fix | no finding (BOM reads ok) |
-| 3. Cache under 200 rapid same-size tmp+rename replacements; invalid replaced by valid at the same size | no finding (0 stale reads; the failure is not sticky) |
+| 1. Round trip (2 assistants), CRLF, non-ASCII + emoji name, empty, whitespace-only, schemaVersion 2, no `assistants`, unknown top-level + `runtime`, archived parent, reserved id `you`, truncated JSON with body text, missing file, UTF-8 BOM | no bug. A BOM reads as `invalid`: briefly "fixed" by stripping it, then reverted, because the project already decided this for the same file (`beat-register-confidence-probes` Round 4: machine-written by Leadwright's `JSON.stringify`, a BOM means something else wrote it). Now pinned in the reader's own test too. Truncated JSON reports only the position. |
+| 2. Cache under 200 rapid same-size tmp+rename replacements; invalid replaced by valid at the same size | no finding (0 stale reads; the failure is not sticky) |
 
-Asymptote reached: two consecutive no-finding probes after the last fix.
+Asymptote reached: two consecutive no-finding probes.
 
 Not probed (accepted): a FIFO or device at the path on POSIX (Windows host; the open
-uses `O_NONBLOCK` and `fstat` refuses non-regular files, unit-tested via the
-`isFile` branch); a symlink on POSIX with real `O_NOFOLLOW` (unit-tested through the
+uses `O_NONBLOCK`, and the `isFile` refusal is unit-tested with a directory at the
+path); a symlink on POSIX with real `O_NOFOLLOW` (unit-tested through the
 ELOOP path; creating symlinks needs elevation on this host).
 
 ## Verification (medium+)
@@ -223,6 +222,23 @@ ELOOP path; creating symlinks needs elevation on this host).
   status, but the Org page rendered neither. Fixed: each lead card's header shows
   "Stage: <stage> · active|inactive" (`lead-stage-status`), covered by a LeadCard unit
   test and an e2e test with two assistants in `leadwright.json`.
+
+## Stage-2 Code Review
+
+Round 1 (opus, commit 1349dbf): PASS, two medium and six low findings.
+
+| Severity | Finding | Disposition |
+|---|---|---|
+| medium | the spec claimed the `isFile` branch was tested; it was not | accepted-and-fixed: test with a directory at the path |
+| medium | the shared-docs tile still said `org-chart.json` | accepted-and-fixed: tile is `leadwright.json` / "Assistants" |
+| low | lookups returned an archived parent the chart never draws | accepted-and-fixed: one `chartParent` rule for chart, roster, audit and staleness |
+| low | literal invisible BOM in a regex | accepted-and-fixed: the strip was reverted (see Confidence Calibration); the test uses the `﻿` escape |
+| low | numeric/string keyword forms not checked | accepted-and-fixed: `minLength`/`maxLength`/`minimum`/`maximum`/`exclusiveMinimum` must be numbers, `pattern` a string, `required` strings |
+| low | card header hard-codes "reports to you" | accepted-and-fixed: shows the real parent |
+| low | stale `org-chart.json` comments | accepted-and-fixed (one historical measurement note in `useOrgChart.ts` kept) |
+| low | "not set up" copy duplicated in two pages | deferred: one sentence in two places; WU B2 reworks the wizard page and can extract it then |
+
+The charter edit tile in the card's Docs block stays until WU 14B replaces the authority surface.
 
 ## External-Code-Review-Findings
 

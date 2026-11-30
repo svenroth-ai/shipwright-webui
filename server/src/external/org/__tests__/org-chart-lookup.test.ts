@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync, openSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 
-import { readLeadOrgInfo, readAllLeadOrgInfo } from "../org-chart-lookup.js";
+import { readLeadOrgInfo, readAllLeadOrgInfo, readLeadReportsTo } from "../org-chart-lookup.js";
 import { resetLeadwrightStateCache } from "../../../core/leadwright-state-reader.js";
 import { makeAssistant, writeAssistants, writeLeadwrightState } from "../../../test/leadwright-state-fixture.js";
 
@@ -44,6 +44,15 @@ describe("readLeadOrgInfo", () => {
       "acme-lead": makeAssistant("acme-lead", { wake: { schedule: "*/15 * * * *" }, reports_to: "parent-lead" }),
     });
     expect(readLeadOrgInfo(leadsRoot, "acme-lead")).toEqual({ ok: true, cron: "*/15 * * * *", reportsTo: "parent-lead" });
+  });
+
+  it("an archived parent reads as the operator, the same rule the chart draws", () => {
+    writeAssistants(leadsRoot, {
+      "parent-lead": makeAssistant("parent-lead", { status: "archived", statusBeforeArchive: "active" }),
+      "acme-lead": makeAssistant("acme-lead", { reports_to: "parent-lead" }),
+    });
+    expect(readLeadOrgInfo(leadsRoot, "acme-lead")).toMatchObject({ ok: true, reportsTo: null });
+    expect(readLeadReportsTo(leadsRoot, "acme-lead")).toBeNull();
   });
 
   it("reports not_scheduled for an event-woken assistant — it has no cadence, nothing is broken", () => {

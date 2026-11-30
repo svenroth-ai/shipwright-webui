@@ -221,9 +221,11 @@ export function readLeadwrightState(leadsRoot: string, deps: LeadwrightStateRead
     if (st.size === 0) {
       result = { ok: false, reason: "empty" };
     } else {
-      // A hand-saved file from a Windows editor can carry a UTF-8 BOM, which
-      // JSON.parse rejects; it is not content (confidence probe).
-      const raw = readFileSync(fd, "utf8").replace(/^﻿/, "");
+      // A leading BOM is NOT stripped: leadwright.json is machine-written by
+      // Leadwright's JSON.stringify, so a BOM means something else wrote it,
+      // and it reads as `invalid` like any other malformed file
+      // (beat-register-confidence-probes Round 4).
+      const raw = readFileSync(fd, "utf8");
       let parsed: unknown;
       try {
         parsed = (deps.parse ?? JSON.parse)(raw);

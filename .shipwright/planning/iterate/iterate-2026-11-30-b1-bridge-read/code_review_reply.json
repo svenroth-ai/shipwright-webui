@@ -1,0 +1,15 @@
+{
+  "section": "iterate-2026-11-30-b1-bridge-read (Stage-2 code quality, HEAD 1349dbf)",
+  "verdict": "PASS",
+  "review": [
+    {"severity": "medium", "category": "correctness", "file": "server/src/core/leadwright-state-reader.test.ts", "line": 164, "finding": "No test reaches the not-a-regular-file branch although the spec says it is tested.", "suggestion": "Add a test with a directory at the path; correct the spec sentence."},
+    {"severity": "medium", "category": "correctness", "file": "client/src/components/org/OrgSharedDocs.tsx", "line": 35, "finding": "Shared-docs tile still labelled org-chart.json while it shows the leadwright.json projection.", "suggestion": "Rename the tile and update comments and tests."},
+    {"severity": "low", "category": "correctness", "file": "server/src/external/org/org-chart-lookup.ts", "line": 71, "finding": "Lookups return an archived parent that the chart re-parents to the operator.", "suggestion": "Share one parent resolver."},
+    {"severity": "low", "category": "readability", "file": "server/src/core/leadwright-state-reader.ts", "line": 226, "finding": "Literal invisible U+FEFF in the BOM regex and its test.", "suggestion": "Use the \\uFEFF escape."},
+    {"severity": "low", "category": "correctness", "file": "server/src/core/json-schema-subset.ts", "line": 69, "finding": "Numeric and string keyword forms are not checked fail-closed.", "suggestion": "Extend badForm for numeric keywords, pattern and required entries."},
+    {"severity": "low", "category": "readability", "file": "client/src/components/org/LeadCard.tsx", "line": 62, "finding": "Header hard-codes 'reports to you'; charter edit tile remains.", "suggestion": "Render the real parent; note the charter tile for WU 14B."},
+    {"severity": "low", "category": "readability", "file": "client/src/lib/orgApi.fetchers.ts", "line": 65, "finding": "Stale comments name org-chart.json as the source.", "suggestion": "Update to leadwright.json."},
+    {"severity": "low", "category": "architecture", "file": "client/src/components/wizard/LeadSetupWizard/LeadSetupWizardPage.tsx", "line": 27, "finding": "Not-set-up copy duplicated with OrgPage.", "suggestion": "Extract a shared component."}
+  ],
+  "notes": "No high findings. Reader open/fstat/cache flow, error mapping, client gating and the AC4 scan verified sound; disclosed items accepted."
+}

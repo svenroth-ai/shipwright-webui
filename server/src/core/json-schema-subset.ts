@@ -46,6 +46,9 @@ const ASSERTION_KEYWORDS = new Set([
   "exclusiveMinimum",
 ]);
 
+/** Keywords the validator applies only when their value is a number. */
+const NUMERIC_KEYWORDS = new Set(["minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum"]);
+
 /** Keys whose VALUE is a map of name -> subschema (the names are data, not keywords). */
 const SCHEMA_MAP_KEYWORDS = new Set(["$defs", "properties", "patternProperties"]);
 
@@ -73,7 +76,10 @@ export function findUnsupportedKeywords(schema: unknown): string[] {
           typeof value !== "boolean" &&
           (typeof value !== "object" || value === null || Array.isArray(value))) ||
         (key === "$ref" && (typeof value !== "string" || !value.startsWith("#/$defs/"))) ||
-        ((key === "oneOf" || key === "required" || key === "enum") && !Array.isArray(value));
+        ((key === "oneOf" || key === "required" || key === "enum") && !Array.isArray(value)) ||
+        (key === "required" && Array.isArray(value) && value.some((v) => typeof v !== "string")) ||
+        (NUMERIC_KEYWORDS.has(key) && typeof value !== "number") ||
+        (key === "pattern" && typeof value !== "string");
       if (badForm) unsupported.add(`${key}(form)`);
       if (SCHEMA_MAP_KEYWORDS.has(key) && typeof value === "object" && value !== null) {
         Object.values(value).forEach(walk);

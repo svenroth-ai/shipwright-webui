@@ -32,14 +32,23 @@ export function chartAssistants(state: LeadwrightState): Array<[string, Leadwrig
   return Object.entries(allAssistants(state)).filter(([, a]) => a.status !== "archived");
 }
 
+/**
+ * The parent an assistant reports to as the chart draws it: its `reports_to`
+ * when that names a non-archived assistant, else `null` (the operator). An
+ * archived or unknown parent would point at a node the chart never draws, so
+ * the child hangs off the operator instead (plan review). Every projection of
+ * `reports_to` (chart, roster, audit, staleness) uses this one rule.
+ */
+export function chartParent(state: LeadwrightState, a: LeadwrightAssistant): string | null {
+  const parent = a.reports_to;
+  if (!parent) return null;
+  const assistants = allAssistants(state);
+  return Object.hasOwn(assistants, parent) && assistants[parent].status !== "archived" ? parent : null;
+}
+
 export function toOrgChartView(state: LeadwrightState): OrgChartView {
   const onChart = chartAssistants(state);
-  const onChartIds = new Set(onChart.map(([id]) => id));
-  // A parent that is archived (or otherwise not on the chart) would leave its
-  // child pointing at a node the chart never draws: the child hangs off the
-  // operator instead, so it stays visible (plan review).
-  const parentOf = (a: LeadwrightAssistant): string | null =>
-    a.reports_to && onChartIds.has(a.reports_to) ? a.reports_to : null;
+  const parentOf = (a: LeadwrightAssistant): string | null => chartParent(state, a);
   const manages = new Map<string, string[]>();
   for (const [id, a] of onChart) {
     const parent = parentOf(a);

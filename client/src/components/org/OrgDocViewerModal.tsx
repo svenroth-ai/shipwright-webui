@@ -3,7 +3,7 @@
  * shared-documents block's four tiles, and a lead's `learnings.md`). Design
  * Notes, "Docs block — view-only contract": markdown renders through the
  * existing `DocumentMarkdown` pipeline (no edit affordance, no save path);
- * `org-chart.json` isn't markdown, so it renders pretty-printed instead. A
+ * the `leadwright.json` assistants view isn't markdown, so it renders pretty-printed instead. A
  * missing file shows a visible "not found" state, never a blank/broken pane.
  */
 

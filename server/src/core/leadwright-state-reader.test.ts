@@ -5,7 +5,7 @@
  * cache, and every named failure. Temp leadsRoots only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,11 +58,14 @@ describe("readLeadwrightState — presence and success", () => {
     expect(readLeadwrightState(leadsRoot).ok).toBe(true);
   });
 
-  it("a UTF-8 BOM (a file hand-saved on Windows) and CRLF line endings still read", () => {
+  it("CRLF line endings still read; a UTF-8 BOM is `invalid` (machine-written format)", () => {
     const doc = JSON.stringify({ schemaVersion: 1, assistants: { planner: makeAssistant("planner") } }, null, 2);
-    writeFileSync(path.join(leadsRoot, "leadwright.json"), "﻿" + doc.replace(/\n/g, "\r\n"), "utf8");
+    writeFileSync(path.join(leadsRoot, "leadwright.json"), doc.replace(/\n/g, "\r\n"), "utf8");
     const result = readLeadwrightState(leadsRoot);
     expect(result.ok && Object.keys(result.state.assistants ?? {})).toEqual(["planner"]);
+    resetLeadwrightStateCache();
+    writeFileSync(path.join(leadsRoot, "leadwright.json"), "\uFEFF" + doc, "utf8");
+    expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: false, reason: "invalid" });
   });
 
   it("a JSON parse failure names only the position, never file content", () => {
@@ -198,6 +201,13 @@ describe("readLeadwrightState — fails closed with a named error", () => {
       ok: false,
       reason: "read_failed",
     });
+  });
+
+  it("a path that opens but is not a regular file is refused as `invalid` after fstat", () => {
+    // A directory opens read-only (POSIX and Windows) and reaches the fstat
+    // check; a FIFO or a device takes the same `isFile()` branch.
+    mkdirSync(path.join(leadsRoot, "leadwright.json"));
+    expect(readLeadwrightState(leadsRoot)).toEqual({ ok: false, reason: "invalid", detail: "/: not a regular file" });
   });
 });
 

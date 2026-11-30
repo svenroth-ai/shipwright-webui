@@ -62,7 +62,7 @@ export async function fetchLeadsRoster(): Promise<LeadsRosterResponse> {
 
 /**
  * `GET /api/org/file?path=` — a shared, GET/view-only org document
- * (`org-chart.json`, `conventions.md`, `principal.md`, `decision_log.md`;
+ * (`conventions.md`, `principal.md`, `decision_log.md`;
  * see the shared-documents block). Throws {@link ApiError} on any non-2xx —
  * callers distinguish "not found" via `err.status === 404`.
  */
