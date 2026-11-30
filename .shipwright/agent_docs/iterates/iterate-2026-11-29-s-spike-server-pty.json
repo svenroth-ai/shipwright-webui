@@ -1,0 +1,25 @@
+{
+  "run_id": "iterate-2026-11-29-s-spike-server-pty",
+  "date": "2026-11-29T22:54:55.128108Z",
+  "event_at": "2026-11-28T13:56:48.713045+00:00",
+  "type": "change",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/campaign-S-spike-server-pty",
+  "spec": "C:/01_Development/shipwright-webui/.worktrees/campaign-assistant-sessions/.shipwright/planning/iterate/campaigns/assistant-sessions/sub-iterates/S-spike-server-pty.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-11-29-s-spike-server-pty",
+  "test_completeness": {
+    "status": "n/a",
+    "justification": "Spike unit: the diff adds only unwired probe scripts under scripts/spike-* and a findings document; no shipped behaviour changes, so there is no testable behaviour to enumerate. The evidence is the recorded live runs in spike-findings.md."
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_auth",
+    "touches_billing"
+  ]
+}

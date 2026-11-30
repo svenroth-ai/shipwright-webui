@@ -200,6 +200,7 @@ Hard-won, mostly empirical; many predate or complement an ADR. Tighten, do not d
 - (2026-11-09) iterate — A Radix runtime CSS var (`--radix-popover-content-available-height`) needs a fallback (`,80vh`) or `tokens.no-dead-vars.test.ts` fails; free-text keys (sources) must be looked up with `Object.hasOwn`, never `obj[key] ?? x` (`__proto__` renders an object). [→ iterate-2026-11-09-triage-polish-r3]
 - (2026-11-08) build — every TanStack useQuery observer with a refetchInterval runs its OWN timer; per-card read-only observers (select-only) must pass refetchInterval:false and leave polling to one page-level owner. → iterate-2026-11-08-triage-page-redesign
 - (2026-11-09) iterate — Triage ids are only unique per project: key any cross-project join on projectId:triageId, and a modal that can change the project must not carry the link. → iterate-2026-11-09-triage-fixnow-task
+- (2026-11-29) spike — On Claude Code 2.1.332 `--permission-mode dontAsk` refuses every tool no allow rule names (Write and Edit too, `--tools` alone is not enough) and always refuses AskUserQuestion; pair dontAsk with `--allowedTools`, and use default mode plus `--allowedTools` when a session must be able to ask. [→ iterate-2026-11-29-s-spike-server-pty]
 - (2026-11-29) iterate — a card or board component that calls useOrgChart() sends an unmocked org-chart request in every Vitest that renders it (MSW only warns and passes it through); mock the hook in those tests. → iterate-2026-11-29-1-board-whose-session
 
 ## Convention Updates

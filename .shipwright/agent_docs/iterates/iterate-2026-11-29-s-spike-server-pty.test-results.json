@@ -1,0 +1,53 @@
+{
+  "last_updated": "2026-11-29T22:49:36.175715+00:00",
+  "iterate_latest": {
+    "run_id": "iterate-2026-11-29-s-spike-server-pty",
+    "date": "2026-11-29",
+    "unit": {
+      "status": "passed",
+      "passed": 5472,
+      "skipped": 16,
+      "total": 5488
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "design_fidelity": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [
+      "client suite not run: the diff touches no client code (server suite only: 499 files passed, 1 skipped)"
+    ],
+    "test_completeness": {
+      "status": "n/a",
+      "justification": "Spike unit: the diff adds only unwired probe scripts under scripts/spike-* and a findings document; no shipped behaviour changes, so there is no testable behaviour to enumerate. The evidence is the recorded live runs in spike-findings.md."
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-09-19-fix-wizard-plan-card-white-text",
+    "commit": "518e204d2f9af2573189699781a2ba29ecb21205",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

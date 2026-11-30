@@ -1,0 +1,9 @@
+{"items":[
+ {"name":"Spec Compliance","verdict":"pass","note":"All six section-8 questions and their sub-questions carry a verdict backed by a recorded raw observation; every disproved or partial verdict names a unit and the smallest change; no production code changed."},
+ {"name":"Error Handling","verdict":"pass","note":"Probe scripts are unwired one-shot tools that fail loudly (uncaught errors, non-zero exit); nothing shipped depends on them."},
+ {"name":"Security Basics","verdict":"pass","note":"Probe server binds 127.0.0.1 only on a temp port; env dump wrote only the two variables under test; no tokens or session links are in the findings; no global settings changed."},
+ {"name":"Test Quality","verdict":"pass","note":"A spike ships no behaviour; the evidence is the recorded live runs; the existing server suite is re-run at F0."},
+ {"name":"Performance Basics","verdict":"pass","note":"Not applicable to unwired probes; the cold-start numbers are themselves a measurement deliverable."},
+ {"name":"Naming & Structure","verdict":"pass","note":"Probes are named scripts/spike-*, each well under the 300-line limit, oxlint-clean."},
+ {"name":"Affected Boundaries","verdict":"pass","note":"No serialized format is produced or consumed by shipped code in this diff; the probes only read existing formats (WS envelopes, hook stdin JSON) and the findings record what they observed."}
+]}

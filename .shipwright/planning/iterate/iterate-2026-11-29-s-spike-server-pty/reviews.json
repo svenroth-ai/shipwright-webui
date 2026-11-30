@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-11-29-s-spike-server-pty",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-29T22:46:19.779279+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-11-29T22:45:50.523737+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] <no review returned: openai package not installed>\n\n[openai] 1. **Dependency · High — Live gate prerequisite.** The spike requires live Claude runs behind the WU 4A3 gate and manifest, but lists no dependency and never describes how the probes enter that gate.  \n   **Suggestion.** Verify that the gate and manifest are available before any live run. If they are still pending, record the dependency and run only the non-live probes until the gate is available. Keep the probe scripts outside CI.\n\n2. **Edge-case · High — The guard test can produce a false pass.** A subagent may never attempt `Write` or `Edit`, and the guard may block creation of `.claude/settings.local.json` before the test reaches the settings-precedence question.  \n   **Suggestion.** Use disposable fixture files and record positive evidence of each attempted tool call, the hook decision, and the resulting file state. Record separately whether the session can create the settings file and whether a successfully created file changes guard behavior on a subsequent call. Use the brief’s exact 11-tool list and retain the effective launch flags with the results.\n\n3. **Risk · Medium — A scratch working directory alone leaves operator-state exposure unaddressed.** The shipped command can still use ambient Claude configuration. The proposed environment-dump hook and raw transcripts can also capture values that should stay out of the findings.  \n   **Suggestion.** Document which configuration and credentials the live run inherits, keep temporary settings and probe writes in disposable locations, and confirm the env probe never installs the `session_waiting` hook. Record only the required flag and a synthetic marker. Check the shell and Claude separately in each shell to establish process-only scope.\n\n4. **Approach · Medium — Successful attachment alone does not establish single-process behavior.** The WebSocket can receive valid output even if attachment triggers another launch.  \n   **Suggestion.** Record the launch count, Claude process ID, and effective arg […truncated]",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "scripts/spike-server-pty.ts",
+          "line": 28,
+          "finding": "Two probe comments predate 5a4163e6: the usage header says text is gated only while claude runs (every input is now gated on claude.exe in that task's PTY tree), and the spikeToken comment says every /spike/* call carries the token (the middleware now covers every route including the /ws upgrade). Behaviour and findings document are correct; only the comments are stale.",
+          "suggestion": "Reword line 28 and the comment at line 66 to match the current gate and token scope.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-11-30T00:10:04.450585+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
+          "line": 327,
+          "finding": "Claim under doubt: The Probe revision paragraph exhaustively attributes the launch shape of every recorded run. — The trust-inheritance side observation under question 1 shows a Haiku screen from a different folder; the paragraph does not say whether that run was the bare template or template plus extraFlags --model.",
+          "suggestion": "Name the launch shape of the trust-inheritance runs or list them as an exception.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": ".shipwright/planning/adr/iterate-2026-11-29-s-spike-server-pty.md",
+          "line": 165,
+          "finding": "Claim under doubt: The repaired head passes the required PR Review check and the ADR states how honestly. — Traced pr-review-run.yml: no sensitive path in the net file list, internal author, so the Tier-3 step is skipped and the poster writes success. Only a stale needs-review label or a force-push mid-run could change that. The ADR is honest that green is a policy skip; the Tier-3 reviewer does not itself confirm the three repairs.",
+          "suggestion": "Confirm no needs-review label and push without force; keep the ADR sentence.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "scripts/spike-server-pty.ts",
+          "line": 1666,
+          "finding": "Claim under doubt: The /spike/write per-task claude.exe gate checks the task's current PTY tree. — ptyPids is filled only inside /spike/start; a PTY re-created through the terminal routes' ensure-or-create path after the shell exits is never recorded, so the gate walks a dead root and fails closed with 409. Not a bypass; the token guards both routes.",
+          "suggestion": "Record the pid on every spawn, or document that /spike/write tracks only PTYs started through /spike/start.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-11-30T00:10:04.673779+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "scripts/spike-server-pty.mts",
+          "line": 108,
+          "finding": "The live PTY probe exposes a launch endpoint without checking the WebUI live gate or its manifest. The endpoint accepts caller-selected commands and can start a live Claude session whenever the probe server is running. Excluding the script from CI satisfies only one part of the hard rule.",
+          "suggestion": "Require the WU 4A3 gate and manifest before enabling live launches, and record the gated invocation used for each live run.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "security",
+          "file": "scripts/spike-server-pty.mts",
+          "line": 116,
+          "finding": "The loopback server accepts unauthenticated shell commands through `rawCommand` and writes them into a PTY running as the operator. Loopback blocks remote network connections, but local processes can still reach the endpoint. A browser can also attempt a cross-origin POST with a JSON body labeled `text/plain`, since the handler parses the body without checking the content type or origin.",
+          "suggestion": "Authenticate the `/spike/` control routes with a per-run credential supplied in a custom header, and reject unexpected browser origins.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
+          "line": 164,
+          "finding": "The guard section records output and selected flags but omits the full commands, prompts, and guard fixture used for the live runs. The subagent Edit log also records only an allowed decision under `dontAsk`, so it does not establish that the guard blocks an Edit the proposed default-mode launch would otherwise permit.",
+          "suggestion": "Record the complete invocations and fixture, then run both a blocked Edit and a successful control Edit through a subagent under the proposed launch settings.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "scripts/spike-cli-cold-start.mts",
+          "line": 116,
+          "finding": "Reusing an output directory can make the window probe print old results immediately while the current detached children are still running. The probe can therefore appear to confirm `windowsHide` even if the current launch fails or behaves differently.",
+          "suggestion": "Use a fresh result path for each child, wait for that child’s result, and fail the probe if the result is missing.  Overall assessment: ship-with-fixes. The diff is limited to findings and probe files. Fix the live probe controls and close the evidence gaps before using the findings to guide the later units. This review used the supplied diff and specification excerpt because workspace access was blocked.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-11-29T22:49:19.613897+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] <no review returned: openai package not installed>\n\n[openai] 1. **Category:** spec  \n   **Severity:** high  \n   **File:line:** `scripts/spike-server-pty.mts:108`  \n   **Finding:** The live PTY probe exposes a launch endpoint without checking the WebUI live gate or its manifest. The endpoint accepts caller-selected commands and can start a live Claude session whenever the probe server is running. Excluding the script from CI satisfies only one part of the hard rule.  \n   **Suggestion:** Require the WU 4A3 gate and manifest before enabling live launches, and record the gated invocation used for each live run.\n\n2. **Category:** security  \n   **Severity:** high  \n   **File:line:** `scripts/spike-server-pty.mts:116`  \n   **Finding:** The loopback server accepts unauthenticated shell commands through `rawCommand` and writes them into a PTY running as the operator. Loopback blocks remote network connections, but local processes can still reach the endpoint. A browser can also attempt a cross-origin POST with a JSON body labeled `text/plain`, since the handler parses the body without checking the content type or origin.  \n   **Suggestion:** Authenticate the `/spike/*` control routes with a per-run credential supplied in a custom header, and reject unexpected browser origins.\n\n3. **Category:** spec  \n   **Severity:** medium  \n   **File:line:** `.shipwright/planning/campaigns/assistant-sessions/spike-findings.md:164`  \n   **Finding:** The guard section records output and selected flags but omits the full commands, prompts, and guard fixture used for the live runs. The subagent Edit log also records only an allowed decision under `dontAsk`, so it does not establish that the guard blocks an Edit the proposed default-mode launch would otherwise permit.  \n   **Suggestion:** Record the complete invocations and fixture, then run both a blocked Edit and a successful control Edit through a subagent under the proposed launch settings.\n\n4. **Category:** test  \n   **Severity:** medium  \n   **File:line:** `scripts/spike-cli-cold-start […truncated]",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T00:10:04.246891+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-29T22:45:54.234792+00:00",
+      "disposition": "effective complexity is small after the Step 3.4 re-check; the internal plan-review arms run only at medium or higher (campaign-step-3-7-internal-reviews.md)",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-29T22:45:54.366006+00:00",
+      "disposition": "effective complexity is small after the Step 3.4 re-check; the internal plan-review arms run only at medium or higher (campaign-step-3-7-internal-reviews.md)",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}
