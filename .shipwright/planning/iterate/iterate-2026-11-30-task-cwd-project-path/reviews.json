@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-11-30-task-cwd-project-path",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T07:41:01.011004+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T07:40:37.589978+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/tasks/fork.ts",
+          "line": 134,
+          "finding": "Fork copies parent.cwd unchanged. Forking one of the ~25 existing tasks that already have the server folder stored creates a new task with the same wrong folder. Leaving existing tasks unchanged (write-on-touch) is a legitimate choice, but a new row keeps the bug alive for that lineage.",
+          "suggestion": "Optional follow-up; at least mention it in the CHANGELOG drop.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts",
+          "line": 120,
+          "finding": "The real case from the bug description, the synthesized Unassigned row (projectId 'unassigned'), has no test.",
+          "suggestion": "Add { projectId: 'unassigned' } -> 400 cwd_required and { projectId: 'unassigned', cwd: '/x' } -> 200 with cwd '/x'.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts",
+          "line": 148,
+          "finding": "The 'never stores the server's own working directory' test only repeats what other tests assert.",
+          "suggestion": "Optional: drop it or keep it as a named sentinel.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": null,
+          "category": "architecture",
+          "file": "server/src/routes/triage.ts",
+          "line": 356,
+          "finding": "Triage promote stores project.path without normalizeFsPath, while create.ts now normalizes it. Pre-existing, out of scope.",
+          "suggestion": "No action in this iterate.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": null,
+          "category": "correctness",
+          "file": "server/src/external/tasks/create.ts",
+          "line": 149,
+          "finding": "API behaviour change: no cwd and no resolvable project used to get 200 and now gets 400 cwd_required. Intended; outside scripts relying on the old default will fail.",
+          "suggestion": "Say plainly in the CHANGELOG drop that the endpoint now returns 400 cwd_required.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-11-30T07:45:45.585526+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "inherit",
+      "verdict": "pass",
+      "reviewer_notes": "Ordering verified: title -> rawCwd normalize -> projectId validation -> phase validation -> phase-task validation -> idempotent reuse -> cwd_required -> description -> store.create. Every other store.create caller (triage promote, fork) never uses the server's own folder. All in-repo createTask callers send cwd."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T07:46:22.685705+00:00",
+      "disposition": "Stage-3 doubt review is conditional on non-trivial touches (migrations, async/concurrency, cross-plugin imports, irreversible ops); this small diff has none: one synchronous route guard plus tests.",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T07:40:38.560319+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T07:42:31.251407+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "inherit",
+      "verdict": "pass"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T07:40:37.898649+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T07:40:38.186257+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

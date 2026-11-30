@@ -1,0 +1,13 @@
+{
+  "stage": "spec-compliance",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "The new acceptance criterion at spec.md:L283 is met in every branch, the new test covers each branch, nothing is out of scope, and no existing FR-01.08 / FR-01.01 criterion or CLAUDE.md rule is contradicted. Code-reviewer may run.",
+  "findings": [
+    {"severity": "info", "file": "server/src/external/tasks/create.ts", "line": 75, "issue": "A missing or blank working folder, including quotes only, now takes the named project's folder (cleaned with normalizeFsPath). When neither the request nor the project gives a folder, the request gets 400 cwd_required with a readable detail message. This check runs before store.create() and persist(), so nothing is stored. The old process.cwd() fallback is gone. An explicit working folder is still used as sent."},
+    {"severity": "info", "file": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts", "line": 83, "issue": "Every branch has a test. An explicit folder without a project is not tested here; the contract probe 'cwd only -> 200' covers that case instead."},
+    {"severity": "info", "file": "server/src/external/__tests__/api-contract-probes.ts", "line": 76, "issue": "The empty-body probe now expects 400 cwd_required, and the 'cwd only' probe still expects 200. Baseline tasks.create.error_branches gained cwd_required. Both changes are in scope."},
+    {"severity": "low", "file": "server/src/external/tasks/create.ts", "line": 79, "issue": "The cwd_required check now runs before the phase-task reuse lookup. A repeat create with the same phaseTaskId that sends no folder and names no project with a path now gets 400 instead of the existing task back. The only caller of this path, useContinuePipeline.ts:130, always sends cwd: project.path."},
+    {"severity": "info", "file": ".shipwright/planning/01-adopted/spec.md", "line": 283, "issue": "No conflict with the earlier FR-01.08 criteria. DO-NOT #8/#15 (write-on-touch) is kept."}
+  ]
+}

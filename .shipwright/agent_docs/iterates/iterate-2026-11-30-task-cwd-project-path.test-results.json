@@ -1,0 +1,103 @@
+{
+  "last_updated": "2026-11-30T07:55:00Z",
+  "iterate_latest": {
+    "run_id": "iterate-2026-11-30-task-cwd-project-path",
+    "date": "2026-11-30",
+    "unit": {
+      "status": "passed",
+      "passed": 5481,
+      "skipped": 16,
+      "total": 5497
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "skipped",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "design_fidelity": {
+      "status": "skipped",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "skipped"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "A create that names a project but sends no cwd stores the project's path",
+          "disposition": "tested",
+          "evidence": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts > uses the project's path when cwd is omitted and projectId is known PASSED"
+        },
+        {
+          "behavior": "A blank, whitespace-only or quotes-only cwd resolves to the project's path",
+          "disposition": "tested",
+          "evidence": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts > uses the project's path when cwd is blank or quotes-only PASSED"
+        },
+        {
+          "behavior": "An explicit cwd is kept, with or without a project",
+          "disposition": "tested",
+          "evidence": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts > keeps an explicit cwd even when a project is named / keeps an explicit cwd when no project is named PASSED"
+        },
+        {
+          "behavior": "No cwd and no project is refused with 400 cwd_required and nothing is stored",
+          "disposition": "tested",
+          "evidence": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts > refuses 400 cwd_required when neither cwd nor projectId is given PASSED"
+        },
+        {
+          "behavior": "A project without a folder (incl. the Unassigned pseudo-project) needs an explicit cwd",
+          "disposition": "tested",
+          "evidence": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts > refuses 400 cwd_required when the project has no path / the Unassigned pseudo-project needs an explicit cwd PASSED"
+        },
+        {
+          "behavior": "An idempotent phase-task repeat create without cwd still returns the existing task",
+          "disposition": "tested",
+          "evidence": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts > an idempotent phase-task repeat create without cwd still returns the existing task PASSED"
+        },
+        {
+          "behavior": "API contract baseline: empty body -> 400 cwd_required, cwd-only -> 200",
+          "disposition": "tested",
+          "evidence": "server/src/external/__tests__/api-contract-sweep.test.ts tasks.create probes PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 7,
+        "tested": 7,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 1,
+        "covered_acs": 1
+      }
+    },
+    "surface_verification": {
+      "surface": "api",
+      "tests_run": 6,
+      "exit_code": 0,
+      "runner": "node server/node_modules/vitest/vitest.mjs run --root server src/external/tasks/__tests__/routes.create-cwd.test.ts src/external/__tests__/api-contract-sweep.test.ts"
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-09-19-fix-wizard-plan-card-white-text",
+    "commit": "518e204d2f9af2573189699781a2ba29ecb21205",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

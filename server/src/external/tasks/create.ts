@@ -49,10 +49,10 @@ export function registerTasksCreate(
     // normalizeFsPath strips a paste-artifact surrounding quote pair (a
     // space-containing path copied from a shell context) before it reaches
     // core/launcher.ts, which would otherwise shell-escape the literal quotes
-    // into a broken `cd ''\''…'\'''` prefix. Empty / quotes-only → process.cwd().
+    // into a broken `cd ''\''…'\'''` prefix. Empty / quotes-only → resolved
+    // from the project below (never the server's own process.cwd()).
     const rawCwd =
       typeof body.cwd === "string" ? normalizeFsPath(body.cwd) : "";
-    const cwd = rawCwd || process.cwd();
     const pluginDirs = Array.isArray(body.pluginDirs)
       ? body.pluginDirs.filter((p: unknown): p is string => typeof p === "string")
       : [];
@@ -134,6 +134,27 @@ export function registerTasksCreate(
       if (existing) {
         return c.json({ task: withLiveSession(existing, ptyManager), reused: true });
       }
+    }
+
+    // iterate-2026-11-30-task-cwd-project-path — a missing/blank cwd resolves
+    // to the named project's path. The old fallback was process.cwd(): the
+    // webui server's OWN directory, so an API-created task launched Claude
+    // inside the webui repo. With no resolvable path the create is refused.
+    // Placed after the phase-task reuse above so an idempotent repeat create
+    // still returns the existing task.
+    const projectPath = projectId
+      ? normalizeFsPath(getProjectById?.(projectId)?.path ?? "")
+      : "";
+    const cwd = rawCwd || projectPath;
+    if (!cwd) {
+      return c.json(
+        {
+          error: "cwd_required",
+          detail:
+            "No working directory: send `cwd`, or a `projectId` whose project has a path.",
+        },
+        400,
+      );
     }
 
     // 2026-05-05 — Save-to-Backlog wiring. Persist the chosen action id at
