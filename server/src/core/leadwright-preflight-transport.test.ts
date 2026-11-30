@@ -1,43 +1,20 @@
 /*
  * leadwright-preflight-transport.test.ts — the subprocess transport that
  * calls leadwright's `scripts/check-setup.ts --stdin --json` (W14,
- * iterate-2026-09-07-leadwright-setup-wizard).
+ * iterate-2026-09-07-leadwright-setup-wizard; exit codes respected since
+ * assistant-sessions WU B2).
  *
- * Corrections this module is built against (verified against leadwright
- * origin/main @ 43fcd492, see the iterate spec):
  *   1. stdin MUST be explicitly closed (child.stdin.end()) — the CLI's own
  *      STDIN_TIMEOUT_MS=30_000 hangs otherwise.
- *   2. Exit code is NOT the fail-closed signal — stdout parses as a
- *      PreflightResult ⇒ ranOk:true (verdict may still be ok:false);
- *      stdout empty/unparsable ⇒ ranOk:false, regardless of exit code.
+ *   2. The exit code must agree with the verdict: exit 0 + ok:true (green),
+ *      exit 1 + ok:false (red). A parseable verdict under any other exit code
+ *      is ranOk:false (WU B2; before it, a parseable stdout won regardless).
  */
 import { describe, it, expect, vi } from "vitest";
-import { EventEmitter } from "node:events";
-import { PassThrough } from "node:stream";
 
 import { runLeadwrightPreflight } from "./leadwright-preflight-transport.js";
 import type { PreflightStdinInput } from "../types/leadwright-preflight.js";
-
-/** A minimal fake ChildProcess: EventEmitter + stdin/stdout/stderr streams
- *  + a spy-able kill(). Sufficient surface for the transport module. */
-function fakeChild() {
-  const child = new EventEmitter() as EventEmitter & {
-    stdin: PassThrough;
-    stdout: PassThrough;
-    stderr: PassThrough;
-    kill: ReturnType<typeof vi.fn>;
-    killed: boolean;
-  };
-  child.stdin = new PassThrough();
-  child.stdout = new PassThrough();
-  child.stderr = new PassThrough();
-  child.killed = false;
-  child.kill = vi.fn(() => {
-    child.killed = true;
-    return true;
-  });
-  return child;
-}
+import { fakeChild } from "./leadwright-process.test-fixtures.js";
 
 const MINIMAL_PROPOSAL: PreflightStdinInput = {
   orgChart: { version: 2, po: "po", leads: {} },
@@ -71,7 +48,7 @@ describe("runLeadwrightPreflight", () => {
     expect(result).toEqual({ ranOk: true, result: { ok: true, findings: [] } });
   });
 
-  it("ranOk:true on a RED verdict (exit code 1) — parse success, not exit code, is the signal (correction 4)", async () => {
+  it("ranOk:true on a RED verdict that exits 1, the code check-setup documents for a red verdict", async () => {
     const child = fakeChild();
     const spawnFn = vi.fn(() => child as unknown as ReturnType<typeof spawnFn>);
     const resultPromise = runLeadwrightPreflight("/checkout", MINIMAL_PROPOSAL, {
@@ -216,5 +193,39 @@ describe("runLeadwrightPreflight", () => {
 
     const result = await resultPromise;
     expect(result.ranOk).toBe(false);
+  });
+  it.each([
+    ["a green verdict that exits 1", { ok: true, findings: [] }, 1, null],
+    ["a red verdict that exits 0", { ok: false, findings: [] }, 0, null],
+    ["a green verdict under an undocumented exit code", { ok: true, findings: [] }, 3, null],
+    ["a green verdict from a child killed by a signal", { ok: true, findings: [] }, null, "SIGTERM"],
+  ])("ranOk:false for %s: the exit code is respected, not overridden by a parseable stdout (WU B2)", async (_name, verdict, code, signal) => {
+    const child = fakeChild();
+    const spawnFn = vi.fn(() => child as unknown as ReturnType<typeof spawnFn>);
+    const resultPromise = runLeadwrightPreflight("/checkout", MINIMAL_PROPOSAL, {
+      spawn: spawnFn as never,
+      resolveSpawnFn: () => ({ command: "tsx", args: [] }),
+    });
+    await new Promise((r) => setImmediate(r));
+    child.stdout.emit("data", Buffer.from(JSON.stringify(verdict)));
+    child.emit("close", code, signal);
+
+    const result = await resultPromise;
+    expect(result.ranOk).toBe(false);
+    expect((result as { ranOk: false; reason: string }).reason).toMatch(/expected exit [01]/);
+  });
+
+  it("spawns check-setup with windowsHide and no shell, so no console window opens (spike WU S)", async () => {
+    const child = fakeChild();
+    const spawnFn = vi.fn(() => child as unknown as ReturnType<typeof spawnFn>);
+    const resultPromise = runLeadwrightPreflight("/checkout", MINIMAL_PROPOSAL, {
+      spawn: spawnFn as never,
+      resolveSpawnFn: () => ({ command: "tsx", args: [] }),
+    });
+    await new Promise((r) => setImmediate(r));
+    child.stdout.emit("data", Buffer.from(JSON.stringify({ ok: true, findings: [] })));
+    child.emit("close", 0, null);
+    await resultPromise;
+    expect(spawnFn).toHaveBeenCalledWith("tsx", [], expect.objectContaining({ windowsHide: true, shell: false, cwd: "/checkout" }));
   });
 });

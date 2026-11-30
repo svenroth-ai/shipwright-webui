@@ -12,16 +12,12 @@
  */
 
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 
 import type { LeadCadenceView, LeadRoleView, LeadRosterEntry } from "../../lib/orgApi";
 import { fetchLeadLearnings } from "../../lib/orgApi";
 import { usageLabel, usageNoteText, usageValueText } from "./leadUsageDisplay";
 import { NowLine, statusBadge } from "./leadNowDisplay";
 import { LeadRegisterFinding } from "./LeadRegisterFinding";
-import { loadMarkdownForEdit, saveMarkdown } from "../../lib/orgMarkdownFileApi";
-import { ORG_ROSTER_QUERY_KEY } from "../../hooks/useOrgRoster";
-import { MarkdownEditorModal } from "../external/SmartViewer/MarkdownEditorModal";
 import { OrgDocViewerModal } from "./OrgDocViewerModal";
 import { AuditLogModal } from "./AuditLogModal";
 
@@ -41,11 +37,14 @@ function cadenceText(cadence: LeadCadenceView): string {
   return cadence.measured ? cadence.text : "not measured";
 }
 
-export function LeadCard({ lead }: { lead: LeadRosterEntry }) {
+/**
+ * `reportsToName` is the parent assistant's display name, resolved by the
+ * caller from the roster (assistant-sessions WU B2); the raw id is the
+ * fallback when the parent is not on the roster.
+ */
+export function LeadCard({ lead, reportsToName }: { lead: LeadRosterEntry; reportsToName?: string }) {
   const badge = statusBadge(lead.now);
   const usageNote = usageNoteText(lead.usage);
-  const queryClient = useQueryClient();
-  const [charterOpen, setCharterOpen] = useState(false);
   const [learningsOpen, setLearningsOpen] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
 
@@ -60,7 +59,7 @@ export function LeadCard({ lead }: { lead: LeadRosterEntry }) {
               {lead.name}
             </span>
             <span className="ro2" data-testid="lead-reports-to">
-              {lead.domain} — reports to {lead.reportsTo ?? "you"}
+              {lead.domain} — reports to {lead.reportsTo === null ? "you" : (reportsToName ?? lead.reportsTo)}
             </span>
             {/* Stage and active state from leadwright.json (assistant-sessions WU B1). */}
             <span className="ro2" style={{ display: "block" }} data-testid="lead-stage-status">
@@ -149,23 +148,10 @@ export function LeadCard({ lead }: { lead: LeadRosterEntry }) {
         )}
       </div>
 
-      {/* Block 5 — Docs: charter.md (edit), learnings.md (view), audit.jsonl (view). */}
+      {/* Block 5 — Docs: learnings.md (view), audit.jsonl (view). No charter tile
+          since assistant-sessions WU B2: an assistant has a skill, not a charter. */}
       <div className="docs" data-block="docs" data-testid="lead-card-docs">
         <div className="doctiles">
-          <div className="dtile">
-            <span className="dn">
-              <span className="t">charter.md</span>
-            </span>
-            <span className="dm">Role, escalation, bands</span>
-            <button
-              type="button"
-              className="da"
-              data-testid="lead-charter-edit"
-              onClick={() => setCharterOpen(true)}
-            >
-              Edit <span className="pen">· operator-only</span>
-            </button>
-          </div>
           <div className="dtile">
             <span className="dn">
               <span className="t">learnings.md</span>
@@ -197,17 +183,6 @@ export function LeadCard({ lead }: { lead: LeadRosterEntry }) {
         </div>
       </div>
 
-      {charterOpen && (
-        <MarkdownEditorModal
-          open={charterOpen}
-          onOpenChange={setCharterOpen}
-          projectId={lead.leadId}
-          path={`${lead.leadId}/charter.md`}
-          onSaved={() => queryClient.invalidateQueries({ queryKey: ORG_ROSTER_QUERY_KEY })}
-          loadOverride={() => loadMarkdownForEdit(lead.leadId)}
-          saveOverride={(text, fingerprint) => saveMarkdown(lead.leadId, text, fingerprint)}
-        />
-      )}
       {learningsOpen && (
         <OrgDocViewerModal
           open={learningsOpen}

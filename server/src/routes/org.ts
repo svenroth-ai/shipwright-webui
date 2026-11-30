@@ -17,16 +17,11 @@
  *   GET /api/org/leads                  — composite roster (see
  *                                          `org-leads-composite.ts`).
  *   GET /api/org/file?path=<relpath>    — read-only, the SAME six-kind
- *     allowlist the gated route's GET uses (`resolveOrgAllowlistedTarget`);
- *     unrestricted by kind, unlike the PUT below — a read carries none of
- *     the unlocked-write risk AC-10 guards against. Backs the
- *     shared-documents block (the org's shared docs: conventions.md,
- *     principal.md, decision_log.md) and the charter.md fresh-load-before-
- *     edit round trip (`orgMarkdownFileApi.ts`).
- *   PUT /api/org/leads/:leadId/charter  — refuses (403) anything that would
- *     resolve to a non-`charter` kind (AC-10) — in particular
- *     `decision_log.md` / `decisions-proposed.md`, which stay lock-guarded
- *     on the existing gated route only.
+ *     allowlist the gated route's GET uses (`resolveOrgAllowlistedTarget`).
+ *     Backs the shared-documents block (the org's shared docs:
+ *     conventions.md, principal.md, decision_log.md).
+ *   (The charter PUT is gone since assistant-sessions WU B2: an assistant
+ *   has a skill, not a charter, and Leadwright reads no charter file.)
  *   POST /api/org/leads/:leadId/beat-register/release,
  *   POST /api/org/decisions/countersign — the second and third browser
  *     writes; see `org-writes.ts`, which owns both (split out once this
@@ -35,11 +30,13 @@
 
 import { Hono } from "hono";
 
-import { isAllowedOrgRouteHost, resolveOrgAllowlistedTarget } from "../external/org/_helpers.js";
+import { isAllowedOrgRouteHost } from "../external/org/_helpers.js";
 import { orgChartCore } from "../external/org/org-chart.js";
-import { readAllLeadOrgInfo, type LeadOrgInfoResult } from "../external/org/org-chart-lookup.js";
+import { leadOrgInfoLookup } from "../external/org/org-chart-lookup.js";
+import { stateFailureResponse, toOrgChartView } from "../external/org/assistants-view.js";
+import { readLeadwrightState } from "../core/leadwright-state-reader.js";
 import { orgFileReadCore, type OrgFileReadDeps } from "../external/org/file-read.js";
-import { orgFileWriteCore, type OrgFileWriteDeps } from "../external/org/file-write.js";
+import type { OrgFileWriteDeps } from "../external/org/file-write.js";
 import { buildLeadRosterEntry, type LeadRosterBuildDeps } from "./org-leads-composite.js";
 import { buildOrgThreads, type TaskTitleLookup } from "./org-threads-composite.js";
 import { buildOrgInventory, type OrgInventoryBuildDeps } from "./org-inventory-composite.js";
@@ -96,24 +93,24 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
   });
 
   app.get("/api/org/leads", async (c) => {
-    const chart = orgChartCore({ leadsRoot });
-    if (chart.status !== 200) {
-      return c.json(chart.body, chart.status);
+    // ONE read of leadwright.json per request (assistant-sessions WU B2):
+    // the chart and the per-assistant schedule/reports_to lookup come from
+    // the same snapshot, so a Leadwright write between two reads can never
+    // mix two versions in one roster.
+    const read = readLeadwrightState(leadsRoot, { openSync: deps.openSync });
+    if (!read.ok) {
+      const failure = stateFailureResponse(read);
+      return c.json(failure.body, failure.status);
     }
+    const chart = toOrgChartView(read.state);
     const buildDeps: LeadRosterBuildDeps = {
       leadsRoot,
       lstatSync: deps.lstatSync,
       openSync: deps.openSync,
       now: deps.now,
     };
-    // Both reads go through the mtime-cached leadwright.json reader, so the
-    // second one (the per-assistant schedule/reports_to lookup) costs no
-    // parse at all unless the file changed in between; `forLead` is an
-    // in-memory lookup, never a re-read per assistant.
-    const orgInfoResult = readAllLeadOrgInfo(leadsRoot);
-    const orgInfoFor = (leadId: string): LeadOrgInfoResult =>
-      orgInfoResult.ok ? orgInfoResult.forLead(leadId) : orgInfoResult;
-    const leads = Object.entries(chart.body.leads).map(([leadId, lead]) =>
+    const orgInfoFor = leadOrgInfoLookup(read.state);
+    const leads = Object.entries(chart.leads).map(([leadId, lead]) =>
       buildLeadRosterEntry(buildDeps, leadId, lead, orgInfoFor(leadId)),
     );
     const body: LeadsRosterResponse = { leads };
@@ -177,7 +174,11 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
     const gate = requireChartLead(c, leadId, chartLeadDeps);
     if (!gate.ok) return gate.response;
     const leadDeps: LeadDocReadDeps = { leadsRoot, openSync: deps.openSync };
-    const result = leadLearningsReadCore(leadDeps, leadId);
+    // The assistant's own learnings_path (WU B2); the gate above already
+    // proved the state reads and holds this assistant.
+    const read = readLeadwrightState(leadsRoot, { openSync: deps.openSync });
+    const learningsPath = read.ok ? read.state.assistants?.[leadId]?.learnings_path : undefined;
+    const result = leadLearningsReadCore(leadDeps, leadId, learningsPath);
     if (result.kind === "json") {
       return c.json(result.body, result.status);
     }
@@ -200,51 +201,6 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
       limit: limitRaw !== undefined ? Number(limitRaw) : undefined,
     });
     return c.json(result.body, result.status);
-  });
-
-  app.put("/api/org/leads/:leadId/charter", async (c) => {
-    const leadId = c.req.param("leadId");
-    const relpath = `${leadId}/charter.md`;
-
-    // AC-10: only a `charter` kind may pass through this browser-facing
-    // proxy — every other allowlisted kind (decision_log,
-    // decisions_proposed, conventions, principal, agents) is refused here,
-    // before ever reaching the write core.
-    const target = resolveOrgAllowlistedTarget(leadsRoot, relpath);
-    if (!target.ok) {
-      const status = target.reason === "not_allowlisted" ? 403 : 400;
-      const err = target.reason === "traversal" ? "path_traversal" : target.reason;
-      return c.json({ error: err, detail: target.reason }, status);
-    }
-    if (target.kind !== "charter") {
-      return c.json(
-        { error: "not_allowlisted", detail: "only charter.md is writable here" },
-        403,
-      );
-    }
-
-    // External-review fix (HIGH, security): the checks above only prove
-    // `leadId` is kebab-case-shaped and that its `charter.md` sits inside
-    // `leadsRoot` — they never confirm `leadId` is an actual chart entry.
-    // Any syntactically valid, never-registered lead id could otherwise
-    // have a charter.md written (and later read back through the same
-    // allowlist) with no corresponding leadwright.json assistant. Require the
-    // lead to be a real roster member before the write proceeds.
-    const gate = requireChartLead(c, leadId, chartLeadDeps);
-    if (!gate.ok) return gate.response;
-
-    const writeDeps: OrgFileWriteDeps = {
-      leadsRoot,
-      lstatSync: deps.lstatSync,
-      withDecisionsLock: deps.withDecisionsLock,
-    };
-    const result = await orgFileWriteCore(writeDeps, {
-      relpath,
-      contentLengthHeader: c.req.header("content-length"),
-      body: await c.req.text(),
-      ifMatch: c.req.header("if-match"),
-    });
-    return c.json(result.body, result.status as 200 | 400 | 403 | 404 | 409 | 413 | 500);
   });
 
   registerOrgWriteActions(app, {

@@ -9,7 +9,8 @@
  * same trust level as every other `/api/org/*` route — so it calls these,
  * never the secret-gated `/api/external/org/*` family (that family exists
  * for leadwright's daemon / external tooling). Both surfaces share the
- * SAME pure cores (`domainsCore`, `verdictCore`, `commitCore`) — no
+ * SAME pure cores (`domainsCore`, `verdictCore`, `commitCore`; the commit is
+ * frozen since assistant-sessions WU B2) — no
  * behavior duplication, only the auth/host gate differs (dropped here,
  * exactly like the charter PUT route's existing split).
  */
@@ -17,7 +18,7 @@ import type { Hono } from "hono";
 
 import { domainsCore, type TaskDomainLookup } from "../external/org/domains.js";
 import { verdictCore, type VerdictCoreDeps } from "../external/org/verdict.js";
-import { commitCore, type CommitCoreDeps } from "../external/org/commit.js";
+import { commitCore } from "../external/org/commit.js";
 import { runLeadwrightPreflight } from "../core/leadwright-preflight-transport.js";
 
 export interface LeadSetupWizardRouteDeps {
@@ -52,19 +53,10 @@ export function registerLeadSetupWizardRoutes(app: Hono, deps: LeadSetupWizardRo
     return c.json(result.body, result.status);
   });
 
-  const commitDeps: CommitCoreDeps = {
-    leadsRoot: deps.leadsRoot,
-    leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot,
-    webuiBaseUrl: deps.webuiBaseUrl,
-  };
-  app.post("/api/org/leads/commit", async (c) => {
-    let requestBody: unknown;
-    try {
-      requestBody = await c.req.json();
-    } catch {
-      return c.json({ error: "invalid_request_body" }, 400);
-    }
-    const result = await commitCore(commitDeps, requestBody);
+  // Frozen since assistant-sessions WU B2: 409 "moved to leadwright.json",
+  // nothing written, body not even read (see external/org/commit.ts).
+  app.post("/api/org/leads/commit", (c) => {
+    const result = commitCore();
     return c.json(result.body, result.status);
   });
 }

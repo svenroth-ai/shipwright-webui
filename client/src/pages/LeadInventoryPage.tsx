@@ -21,6 +21,7 @@ import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useLeadInventory } from "../hooks/useLeadInventory";
 import { useOrgThreads } from "../hooks/useOrgThreads";
+import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import "../styles/leadInventory.css";
 
 export default function LeadInventoryPage() {
@@ -36,10 +37,8 @@ export default function LeadInventoryPage() {
           </div>
         )}
         {presence === "absent" && (
-          <div className="page-container w-full" data-testid="lead-inventory-not-installed" style={{ padding: "32px 0" }}>
-            <p style={{ fontSize: 13, color: "var(--color-muted)" }}>
-              No AI leads are set up yet — install <code>leadwright</code> to see their inventory here.
-            </p>
+          <div className="page-container w-full" style={{ padding: "32px 0" }}>
+            <LeadwrightNotSetUp testId="lead-inventory-not-installed" subject="their inventory" />
           </div>
         )}
         {presence === "broken" && <LeadInventoryErrorState />}

@@ -73,6 +73,34 @@ describe("LeadCard — stage and active state (assistant-sessions B1 AC1)", () =
   });
 });
 
+describe("LeadCard — parent name and docs (assistant-sessions WU B2)", () => {
+  // @covers FR-01.71
+  it("names the parent assistant by its display name, falling back to the id only when the name is unknown", () => {
+    const Wrapper = makeWrapper();
+    render(
+      <Wrapper>
+        <LeadCard lead={{ ...UNMEASURED_LEAD, leadId: "writer", reportsTo: "planner" }} reportsToName="The Planner" />
+        <LeadCard lead={{ ...UNMEASURED_LEAD, leadId: "editor", reportsTo: "ghost" }} />
+      </Wrapper>,
+    );
+    const parents = screen.getAllByTestId("lead-reports-to").map((el) => el.textContent);
+    expect(parents).toEqual(["acme — reports to The Planner", "acme — reports to ghost"]);
+  });
+
+  // @covers FR-01.71
+  it("offers no charter tile: an assistant has a skill, not a charter", () => {
+    const Wrapper = makeWrapper();
+    render(
+      <Wrapper>
+        <LeadCard lead={UNMEASURED_LEAD} />
+      </Wrapper>,
+    );
+    expect(screen.queryByTestId("lead-charter-edit")).toBeNull();
+    expect(screen.getByTestId("lead-card-docs").textContent).not.toContain("charter.md");
+    expect(screen.getByTestId("lead-learnings-view")).toBeTruthy();
+  });
+});
+
 describe("LeadCard — not-measured contract (AC-3)", () => {
   it("every unmeasured figure renders the literal text 'not measured', never blank/zero/dash", () => {
     const Wrapper = makeWrapper();

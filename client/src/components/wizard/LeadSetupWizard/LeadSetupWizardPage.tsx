@@ -12,6 +12,7 @@
 import { LeadSetupWizard } from "./LeadSetupWizard";
 import { useOrgChartPresence } from "../../../hooks/useOrgChartPresence";
 import { useOrgChart } from "../../../hooks/useOrgChart";
+import { LeadwrightNotSetUp } from "../../org/LeadwrightNotSetUp";
 import "../IntentWizard/intent-wizard.css";
 import "../IntentWizard/intent-wizard-panels.css";
 import "../IntentWizard/flightplan-mobile.css";
@@ -22,11 +23,7 @@ export default function LeadSetupWizardPage() {
   return (
     <div className="page-container w-full" data-testid="lead-setup-gate" style={{ padding: "32px 0" }}>
       {presence === "loading" && <span style={{ color: "var(--color-muted)", fontSize: 13 }}>Loading…</span>}
-      {presence === "absent" && (
-        <p data-testid="lead-setup-not-installed" style={{ fontSize: 13, color: "var(--color-muted)" }}>
-          No AI leads are set up yet — install <code>leadwright</code> to see your organization here.
-        </p>
-      )}
+      {presence === "absent" && <LeadwrightNotSetUp testId="lead-setup-not-installed" subject="your organization" />}
       {presence === "broken" && <LeadSetupBrokenState />}
     </div>
   );

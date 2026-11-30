@@ -1,25 +1,30 @@
 /*
  * leadwright-preflight-transport.ts — spawns leadwright's
  * `scripts/check-setup.ts --stdin --json` and returns its verdict.
- * (iterate-2026-09-07-leadwright-setup-wizard, W14).
+ * (iterate-2026-09-07-leadwright-setup-wizard, W14; exit codes respected
+ * since assistant-sessions WU B2).
  *
  * "The transport is a subprocess, not a re-implementation. Never re-type a
  * shape, never compute a verdict here." This module does none of leadwright's
  * validation — it only gets a proposal there and a result back, faithfully.
  *
- * Fail-closed signal (correction 4, verified against leadwright origin/main
- * @ 43fcd492's scripts/check-setup.ts): stdout parses as {ok, findings} ⇒
- * ranOk:true, REGARDLESS of exit code (exit 1 with a parseable result is a
- * legitimate red verdict). stdout empty/unparsable ⇒ ranOk:false — this,
- * not the exit code, is "leadwright not reachable".
+ * Exit codes (Leadwright origin/main scripts/check-setup.ts: `process.exitCode
+ * = result.ok ? 0 : 1`, and exit 1 with a message on stderr for a bad stdin):
+ *   - exit 0 with a parseable result whose `ok` is true  -> ranOk:true (green)
+ *   - exit 1 with a parseable result whose `ok` is false -> ranOk:true (red)
+ *   - a parseable result whose `ok` disagrees with the exit code, any other
+ *     exit code, a kill by signal, or no/unparsable output -> ranOk:false.
+ * Before WU B2 a parseable stdout was trusted whatever the exit code said.
  *
- * Reuses the existing Windows-safe spawn resolver (core/win32-spawn.ts) —
- * the same one preview-session-manager.ts already uses — rather than a
- * second spawn primitive.
+ * The process mechanics (spawn with windowsHide, stdin, output cap,
+ * deadline) live in `leadwright-process.ts`, shared with the CLI client.
+ * Resolving `tsx` under the checkout reuses the Windows-safe resolver
+ * (core/win32-spawn.ts).
  */
-import { spawn as realSpawn, type ChildProcess } from "node:child_process";
+import { spawn as realSpawn } from "node:child_process";
 import path from "node:path";
 
+import { runLeadwrightProcess } from "./leadwright-process.js";
 import { resolveSpawn as realResolveSpawn, type ResolvedSpawn } from "./win32-spawn.js";
 import type { PreflightResult, PreflightStdinInput } from "../types/leadwright-preflight.js";
 
@@ -33,18 +38,13 @@ export interface RunLeadwrightPreflightOptions {
   /** Injected for tests. */
   resolveSpawnFn?: (argv: string[], cwd: string) => ResolvedSpawn | null;
   /** Wall-clock deadline for the ENTIRE call, independent of the CLI's own
-   *  30s stdin-read timeout — bounds a child that hangs after receiving
-   *  stdin (e.g. stalled on filesystem I/O). Default: 45s. */
+   *  30s stdin-read timeout. Default: 45s. */
   timeoutMs?: number;
-  /** Caps total collected stdout+stderr bytes; exceeding it kills the
-   *  child rather than parsing a truncated/misleading partial result.
-   *  Default: 10 MiB (generous — a real PreflightResult with dozens of
-   *  findings is a few KB). */
+  /** Caps total collected stdout+stderr bytes. Default: 10 MiB. */
   maxOutputBytes?: number;
 }
 
-const DEFAULT_TIMEOUT_MS = 45_000;
-const DEFAULT_MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
+const LABEL = "leadwright check-setup";
 
 function looksLikePreflightResult(value: unknown): value is PreflightResult {
   return (
@@ -55,16 +55,12 @@ function looksLikePreflightResult(value: unknown): value is PreflightResult {
   );
 }
 
-export function runLeadwrightPreflight(
+export async function runLeadwrightPreflight(
   checkoutRoot: string,
   proposal: PreflightStdinInput,
   options: RunLeadwrightPreflightOptions = {},
 ): Promise<LeadwrightTransportResult> {
-  const spawnFn = options.spawn ?? realSpawn;
   const resolveSpawnFn = options.resolveSpawnFn ?? realResolveSpawn;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
-
   const argv = [
     path.join(checkoutRoot, "node_modules", ".bin", "tsx"),
     path.join(checkoutRoot, "scripts", "check-setup.ts"),
@@ -74,90 +70,46 @@ export function runLeadwrightPreflight(
 
   const resolved = resolveSpawnFn(argv, checkoutRoot);
   if (resolved === null) {
-    return Promise.resolve({
+    return {
       ranOk: false,
       reason: `tsx not found under the configured leadwright checkout (${checkoutRoot}) — check SHIPWRIGHT_LEADWRIGHT_CHECKOUT and that dependencies are installed there`,
-    });
+    };
   }
 
-  return new Promise((resolvePromise) => {
-    let settled = false;
-    let stdoutBytes = 0;
-    let stderrBytes = 0;
-    let stdoutText = "";
-    let stderrText = "";
-    let outputCapExceeded = false;
-
-    const child: ChildProcess = spawnFn(resolved.command, resolved.args, {
+  const run = await runLeadwrightProcess(
+    {
+      command: resolved.command,
+      args: resolved.args,
       cwd: checkoutRoot,
-      stdio: "pipe",
+      stdinText: JSON.stringify(proposal),
       windowsVerbatimArguments: resolved.windowsVerbatimArguments,
-    });
+    },
+    LABEL,
+    { spawn: options.spawn, timeoutMs: options.timeoutMs, maxOutputBytes: options.maxOutputBytes },
+  );
+  if (!run.ran) return { ranOk: false, reason: run.reason };
 
-    const timer = setTimeout(() => {
-      finish({ ranOk: false, reason: `leadwright check-setup timed out after ${timeoutMs}ms` });
-      child.kill();
-    }, timeoutMs);
-
-    function finish(result: LeadwrightTransportResult): void {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolvePromise(result);
-    }
-
-    child.on("error", (err) => {
-      finish({ ranOk: false, reason: `could not spawn leadwright check-setup: ${err.message}` });
-    });
-
-    child.stdin?.on("error", () => {
-      // EPIPE etc. — the eventual 'close' (or the timeout) is the source of
-      // truth for the final result; a stdin write failure alone must not
-      // resolve early with a misleading partial state.
-    });
-
-    child.stdout?.on("data", (chunk: Buffer) => {
-      stdoutBytes += chunk.length;
-      stdoutText += chunk.toString("utf-8");
-      if (stdoutBytes + stderrBytes > maxOutputBytes && !outputCapExceeded) {
-        outputCapExceeded = true;
-        finish({ ranOk: false, reason: "leadwright check-setup produced more output than the configured cap — treated as a runaway process" });
-        child.kill();
-      }
-    });
-
-    child.stderr?.on("data", (chunk: Buffer) => {
-      stderrBytes += chunk.length;
-      stderrText += chunk.toString("utf-8");
-      if (stdoutBytes + stderrBytes > maxOutputBytes && !outputCapExceeded) {
-        outputCapExceeded = true;
-        finish({ ranOk: false, reason: "leadwright check-setup produced more output than the configured cap — treated as a runaway process" });
-        child.kill();
-      }
-    });
-
-    child.on("close", () => {
-      if (outputCapExceeded) return; // already finished
-      const trimmed = stdoutText.trim();
-      if (trimmed === "") {
-        finish({ ranOk: false, reason: stderrText.trim() || "leadwright check-setup produced no output" });
-        return;
-      }
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(trimmed);
-      } catch {
-        finish({ ranOk: false, reason: stderrText.trim() || `leadwright check-setup produced unparsable output: ${trimmed.slice(0, 500)}` });
-        return;
-      }
-      if (!looksLikePreflightResult(parsed)) {
-        finish({ ranOk: false, reason: "leadwright check-setup produced output that does not match the published PreflightResult shape" });
-        return;
-      }
-      finish({ ranOk: true, result: parsed });
-    });
-
-    child.stdin?.write(JSON.stringify(proposal));
-    child.stdin?.end();
-  });
+  const stderr = run.stderr.trim();
+  const trimmed = run.stdout.trim();
+  if (trimmed === "") {
+    return { ranOk: false, reason: stderr || `${LABEL} produced no output (exit ${String(run.exitCode)})` };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return { ranOk: false, reason: stderr || `${LABEL} produced unparsable output: ${trimmed.slice(0, 500)}` };
+  }
+  if (!looksLikePreflightResult(parsed)) {
+    return { ranOk: false, reason: `${LABEL} produced output that does not match the published PreflightResult shape` };
+  }
+  const expectedExit = parsed.ok ? 0 : 1;
+  if (run.exitCode !== expectedExit) {
+    const how = run.exitCode === null ? `was killed (${String(run.signal)})` : `exited ${run.exitCode}`;
+    return {
+      ranOk: false,
+      reason: `${LABEL} ${how} with a ${parsed.ok ? "green" : "red"} verdict; expected exit ${expectedExit}${stderr ? `: ${stderr.slice(0, 500)}` : ""}`,
+    };
+  }
+  return { ranOk: true, result: parsed };
 }

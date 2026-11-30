@@ -1,0 +1,2128 @@
+{
+  "$id": "https://github.com/svenroth-ai/leadwright/schemas/leadwright-cli-contract.json",
+  "title": "LeadwrightCliContract",
+  "contractVersion": 1,
+  "description": "The Leadwright CLI, the only writer of <leadsRoot>/leadwright.json. GENERATED from lib/leadwright-cli-contract.ts by scripts/generate-leadwright-cli-contract.ts; do not hand-edit.",
+  "invocation": [
+    "node <checkout>/bin/leadwright.mjs <command> ... (no shell; on Windows spawn with windowsHide). Inside an assistant's session the same command line is in the LEADWRIGHT_CLI environment variable.",
+    "Global options: --config <daemon-config.json> (else LEADWRIGHT_DAEMON_CONFIG, else, for state/watch/skill inside a session (LEADWRIGHT_TASK_ID or LEADWRIGHT_ASSISTANT set), LEADWRIGHT_CONFIG, else <leadsRoot>/daemon-config.json, else no config; secrets never read LEADWRIGHT_CONFIG and follow schemas/secrets-contract.json's discovery order); --stdin (read ONE JSON object from stdin, UTF-8, ended by end of stdin; without --stdin the CLI never reads stdin).",
+    "The WebUI sends --if-match <rev> on every write it makes from a record it showed; set-status and restore without it apply to the current revision. --preview is accepted on state restore only.",
+    "An archived assistant is read-only: state update refuses it (validation) until state restore. secrets init|rotate append one cli_write line to <leadsRoot>/leadwright-audit.jsonl, done or refused; with no daemon config and no leads folder there is nowhere to audit, nothing is created and the reply carries audit: 'skipped: ...'; their reply keeps the secrets contract shape (error as text).",
+    "When the audit append fails: an applied write answers failed with applied: true; a refused write keeps its own code and adds auditFailed: true. An entry that names no assistant has lead_id '(leadwright)', which no assistant id can be. A caller-supplied name and a refusal reason are cut to 200 and 500 characters in the entry.",
+    "The stdin object carries operatorSecret (see schemas/secrets-contract.json), record (state create), change (state update) and text (learning edit). Never pass the secret on the command line or in an environment variable."
+  ],
+  "commands": {
+    "contract": "read, no file touched; contractVersion, secretsContractVersion and this command list, for a caller to check before its first write",
+    "state list": "every assistant; read",
+    "state get <id>": "one assistant with the ones reporting to it (manages) and the ones waking on its output (subscribers); read",
+    "state create <id> --stdin": "operator only; stdin.record is the assistant without rev",
+    "state update <id> --if-match <rev> --stdin": "operator only; stdin.change holds only the fields to change; null clears an optional field and is refused on a field with a default; status goes through set-status and restore",
+    "state set-status <id> <active|inactive|archived> [--if-match <rev>]": "operator only; an archived assistant comes back only through restore",
+    "state restore <id> [--if-match <rev>]": "operator only; sets inactive and keeps the stage",
+    "state restore <id> --preview": "read; the stage and the subscribers the confirmation shows",
+    "watch set <taskId> --assistant <id>": "operator only; the assistant watches that task's session",
+    "watch clear <taskId>": "operator only",
+    "skill show <id>": "read; the SKILL.md text, resolved inside the daemon config's skillRoots (refused over 128 KiB: error.reason skill-md-too-large)",
+    "skill check <id|folder>": "read; runs the shipwright-skill-check checkout named by the daemon config's skillCheckRoot synchronously on the assistant's skill, or on a skill folder given by absolute path inside skillRoots: findings (check_skills.py), score (skill_score.py), intent (skill_intent.py: purpose, non_goals NG-n, capabilities CAP-n, scenarios SCN-n, fingerprint when written) and control (control.py check), each in the skill-check tool's own format; creates no task; durationMs on every reply; no skillCheckRoot: failed with error.reason skill-check-root-unset and nothing runs",
+    "skill control-status <id>": "read; control.py check on the assistant's skill: underControl, changedSinceControl and the lines it printed (the assistant page's control hint; never blocks anything)",
+    "skill output-check <id> <ref>": "read; runs the assistant's declared output check script (output.check, inside its skill folder; .py or .js/.mjs/.cjs) with the output reference as its one argument: exit 0 passed, 1 not passed (its stdout says why), anything else a failed run",
+    "skill requirements <id|folder>": "read; derive_requirements.py drafts the skill's requirements (one AC per rule line) and classify_acs.py sorts them and lists the questions to ask; SC's own JSON (draft, classified, grill); nothing is written into the skill",
+    "skill trace <id|folder>": "read; trace_check.py on the skill's baseline/trace.json (runs the skill's own tests): SC's status JSON (counts, per-AC status) and holds; no trace.json: validation with error.reason skill-trace-missing",
+    "skill enforce <id|folder>": "read; the skill's hooks in the skill-check tool's rule file (enforce.py list): enabled, id, say, tool, match",
+    "skill control-on <id>": "operator; control.py on, the Fix behind the control hint: puts the skill under control (writes its baseline/approved.json and README.md) when every instruction has a passing check and the owner confirmed its intent; else underControl false with the reasons; audited; never run automatically",
+    "skill enforce-switch <id> on|off [hook]": "operator; enforce.py on|off for the skill's hooks (all, or one hook id) in the skill-check tool's rule file; no such hook: not-found with error.reason enforce-rule-not-found; audited",
+    "learning list <id>": "read; every non-blank line of the assistant's learnings file with its number, hash and folded flag; unfolded, listHash (the fold's If-Match), and remind (5 or more lines not folded yet); while remind holds, exactly one learning_fold item of the assistant is open",
+    "learning edit <id> --line <n> --if-match <hash> --stdin": "operator only; stdin.text holds the line's new words, the date, tags and pointer stay; a line that changed since it was listed is a conflict carrying the current lines",
+    "learning remove <id> --line <n> --if-match <hash>": "operator only; removes that line; a line that changed since it was listed is a conflict carrying the current lines",
+    "learning fold <id> --if-match <listHash>": "operator only; every line not folded yet counts as folded from now on (the lines stay in the file; folding them into the skill goes through the skill check); the open learning_fold item is approved",
+    "output propose --name <output> --ref <ref> [--task <taskId>] [--status draft|proposed] [--id <draft id>]": "an assistant's own task only; stores its declared output as proposed (default) or draft; approved or rejected is denied (only the approver sets them); a proposed output whose approver is the operator gets an open output_approval item; --task defaults to the session's task, another must be one the assistant claimed; --id proposes an existing draft of its own",
+    "output status <id>": "read; one output (a publishing skill publishes only when status is approved)",
+    "output list [--assistant <id>]": "read; every output, or one assistant's",
+    "message send --to <id> --text <text> [--about <output id>]": "an assistant's own task only; stored only (waking and delivery come later): sent from an acts assistant, proposed with an open message item from a proposes one, denied from a watches one; round counts the messages of the pair and topic (the output it is about, else general)",
+    "message reply <message id> --text <text>": "an assistant's own task only, the message's recipient; goes back to its sender with the same topic; the original becomes answered once the reply is sent",
+    "message list [--unread] [--assistant <id>]": "read; --assistant: messages it sent or received; --unread: only sent messages addressed to it (or to anyone); listing marks nothing read; inside a session only the calling assistant's own messages (--assistant naming another is denied, a refused caller is denied)",
+    "inbox list": "read; the open items, oldest first",
+    "task-launch-spec <taskId> --webui-checkout <folder>": "the launcher only (denied inside an assistant session); for a task claimed by an active assistant: writes the task's guard settings into <leadsRoot>/.task-settings/ and returns the launch (cwd, settingsPath, tools, allowedTools, permissionMode default, extraArgs, pluginDirs, env, claudeOnlyEnv, firstPromptLine; for an acts assistant's task also controlHint, control.py check run before the start, which never refuses it); an unclaimed task, a claimedBy that is not an active assistant, or a skill that does not resolve under skillRoots is refused and no guard file is written",
+    "secrets <init|rotate [operator|daemon]|status>": "the credentials of schemas/secrets-contract.json; its reply also carries secretsContractVersion"
+  },
+  "evolution": [
+    "A reader ignores reply and error fields it does not know, and treats an error code it does not know as failed (exit code 1 semantics). The schema under 'reply' is loose to match: every object takes extra fields and error.code takes any string; only the secrets reply's own fields follow schemas/secrets-contract.json.",
+    "contractVersion is bumped when a field is removed or renamed, a field's meaning or type changes, an exit code changes, or the stdin framing changes. Adding a command, a reply field or an error code does not bump it.",
+    "Check before the first write: run 'leadwright contract' (it reads no file) and refuse to write when contractVersion is not the one you were built for.",
+    "busy (exit 8) means another writer held the state file's lock past the retry schedule and nothing was written: retry. failed (exit 1) is not known to be safe to retry blindly; re-read first."
+  ],
+  "identity": [
+    "Inside an assistant's session (LEADWRIGHT_TASK_ID or LEADWRIGHT_ASSISTANT set) the caller is the assistant that claimed LEADWRIGHT_TASK_ID in sdk-sessions.json; LEADWRIGHT_ASSISTANT naming another assistant, or set alone, refuses the caller; an operator secret counts for nothing there.",
+    "Outside a session, a matching operator secret makes the caller the operator; a wrong one is refused (error.credential mismatch), and so is a stored secret that cannot be read or lies in a folder that breaks the secrets-dir location rule (error.credential unavailable); none leaves the caller anonymous. Every operator-only command denies anyone but the operator. secrets init and rotate refuse inside a session.",
+    "output propose and message send|reply are an assistant's own actions: only an assistant caller (from its own task) passes; the operator, an anonymous and a refused caller are denied. The assistant they act for is always the caller.",
+    "Defence in depth, not a boundary: a same-user process can unset the session variables or name its own config. The audit of an operator write records the config and secrets folder the secret was checked in."
+  ],
+  "audit": "Every write command whose target is a valid id appends one audit entry (kind cli_write, data.outcome, data.caller), applied or refused: to <leadsRoot>/<assistant>/audit.jsonl when the assistant exists and the caller was not refused before the write, else to <leadsRoot>/leadwright-audit.jsonl (a caller the command's gate denies, anonymous, assistant or refused, always lands there, never in the file a beat reads; an assistant's own write that passed the gate and was then refused, such as an output name it does not declare, lands in its own file). An applied write of an output or a message names the records it made in data.records (ids only, never a message text). An applied write's entry is appended under the state file's lock, right after the write, and records the state that write produced. One gap remains: a process killed between the write and the append leaves the write without its entry. An applied learning edit, remove or fold also records data.detail: the line before and after an edit, the removed line, or the hashes a fold folded (a line counts as folded from these entries). Reads and the contract command are not audited.",
+  "limits": {
+    "description": "Longest accepted value, in characters (UTF-16 code units); a longer one is refused with validation (exit 3) and nothing is written. A message text, an output ref and a reason also refuse control characters (C0 and C1) other than tab, newline and carriage return, bidirectional overrides and the line and paragraph separators.",
+    "messageText": 4000,
+    "outputRef": 1000,
+    "reason": 2000
+  },
+  "exitCodes": {
+    "ok": 0,
+    "failed": 1,
+    "usage": 2,
+    "validation": 3,
+    "conflict": 4,
+    "denied": 5,
+    "notFound": 6,
+    "invalidState": 7,
+    "busy": 8
+  },
+  "reply": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "anyOf": [
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "contract"
+          },
+          "secretsContractVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "secretsContractVersion",
+          "commands"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "state list"
+          },
+          "assistants": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "assistants"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "state get"
+          },
+          "id": {
+            "type": "string"
+          },
+          "assistant": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "manages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subscribers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "assistant",
+          "manages",
+          "subscribers"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "state create"
+          },
+          "id": {
+            "type": "string"
+          },
+          "assistant": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "assistant",
+          "changed"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "state update"
+          },
+          "id": {
+            "type": "string"
+          },
+          "assistant": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "assistant",
+          "changed"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "state set-status"
+          },
+          "id": {
+            "type": "string"
+          },
+          "assistant": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "assistant",
+          "changed"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "state restore"
+          },
+          "id": {
+            "type": "string"
+          },
+          "assistant": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "assistant",
+          "changed"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "state restore --preview"
+          },
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "statusAfterRestore": {
+            "type": "string",
+            "const": "inactive"
+          },
+          "subscribers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "status",
+          "stage",
+          "statusAfterRestore",
+          "subscribers"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "watch set"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "watch": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "taskId",
+          "watch",
+          "changed"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "watch clear"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "cleared": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "taskId",
+          "cleared"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "skill show"
+          },
+          "id": {
+            "type": "string"
+          },
+          "skill": {
+            "type": "string"
+          },
+          "skillMdPath": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "skill",
+          "skillMdPath",
+          "text"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "skill check"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skill": {
+            "type": "string"
+          },
+          "skillDir": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "findings": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "score": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "intent": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "control": {
+            "type": "object",
+            "properties": {
+              "underControl": {
+                "type": "boolean"
+              },
+              "changedSinceControl": {
+                "type": "boolean"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "underControl",
+              "changedSinceControl",
+              "lines",
+              "durationMs"
+            ],
+            "additionalProperties": {}
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "script": {
+                  "type": "string"
+                },
+                "exitCode": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "durationMs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "script",
+                "exitCode",
+                "durationMs"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "skill",
+          "skillDir",
+          "durationMs",
+          "findings",
+          "score",
+          "intent",
+          "control",
+          "steps"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "skill control-status"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skill": {
+            "type": "string"
+          },
+          "skillDir": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "underControl": {
+            "type": "boolean"
+          },
+          "changedSinceControl": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "skill",
+          "skillDir",
+          "durationMs",
+          "underControl",
+          "changedSinceControl",
+          "lines"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "skill output-check"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skill": {
+            "type": "string"
+          },
+          "skillDir": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "output": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ref": {
+            "type": "string"
+          },
+          "script": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "exitCode": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "stdout": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "skill",
+          "skillDir",
+          "durationMs",
+          "output",
+          "ref",
+          "script",
+          "passed",
+          "exitCode",
+          "stdout"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "skill requirements"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skill": {
+            "type": "string"
+          },
+          "skillDir": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "draft": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "classified": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "grill": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "skill",
+          "skillDir",
+          "durationMs",
+          "draft",
+          "classified",
+          "grill"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "skill trace"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skill": {
+            "type": "string"
+          },
+          "skillDir": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "status": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "holds": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "skill",
+          "skillDir",
+          "durationMs",
+          "status",
+          "holds",
+          "lines"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "skill enforce"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skill": {
+            "type": "string"
+          },
+          "skillDir": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "say": {
+                  "type": "string"
+                },
+                "tool": {
+                  "type": "string"
+                },
+                "match": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "enabled",
+                "id",
+                "say",
+                "tool",
+                "match"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "skill",
+          "skillDir",
+          "durationMs",
+          "rules"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "skill control-on"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skill": {
+            "type": "string"
+          },
+          "skillDir": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "underControl": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "skill",
+          "skillDir",
+          "durationMs",
+          "underControl",
+          "lines"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "skill enforce-switch"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skill": {
+            "type": "string"
+          },
+          "skillDir": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "ruleId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "switched": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "skill",
+          "skillDir",
+          "durationMs",
+          "enabled",
+          "ruleId",
+          "switched"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "learning list"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "text": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                },
+                "valid": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "folded": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "line",
+                "text",
+                "hash",
+                "valid",
+                "folded"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "unfolded": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "listHash": {
+            "type": "string"
+          },
+          "remind": {
+            "type": "boolean"
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reminderError": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "lines",
+          "unfolded",
+          "listHash",
+          "remind",
+          "item",
+          "path"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "learning edit"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "text": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                },
+                "valid": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "folded": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "line",
+                "text",
+                "hash",
+                "valid",
+                "folded"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "unfolded": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "listHash": {
+            "type": "string"
+          },
+          "remind": {
+            "type": "boolean"
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reminderError": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "lines",
+          "unfolded",
+          "listHash",
+          "remind",
+          "item",
+          "line",
+          "changed"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "learning remove"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "text": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                },
+                "valid": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "folded": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "line",
+                "text",
+                "hash",
+                "valid",
+                "folded"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "unfolded": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "listHash": {
+            "type": "string"
+          },
+          "remind": {
+            "type": "boolean"
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reminderError": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "lines",
+          "unfolded",
+          "listHash",
+          "remind",
+          "item",
+          "line",
+          "changed"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "learning fold"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "text": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                },
+                "valid": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "folded": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "line",
+                "text",
+                "hash",
+                "valid",
+                "folded"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "unfolded": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "listHash": {
+            "type": "string"
+          },
+          "remind": {
+            "type": "boolean"
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reminderError": {
+            "type": "string"
+          },
+          "folded": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "text": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                },
+                "valid": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "folded": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "line",
+                "text",
+                "hash",
+                "valid",
+                "folded"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "lines",
+          "unfolded",
+          "listHash",
+          "remind",
+          "item",
+          "folded",
+          "changed"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "output propose"
+          },
+          "id": {
+            "type": "string"
+          },
+          "output": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "output",
+          "item"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "output status"
+          },
+          "id": {
+            "type": "string"
+          },
+          "output": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "output"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "output list"
+          },
+          "outputs": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "outputs"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "message send"
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "message",
+          "item"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "message reply"
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "answered": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "message",
+          "item",
+          "answered"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "message list"
+          },
+          "messages": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "messages"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "inbox list"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "items"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "task-launch-spec"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "task",
+              "skill-check"
+            ]
+          },
+          "assistant": {
+            "type": "string"
+          },
+          "skill": {
+            "type": "string"
+          },
+          "cwd": {
+            "type": "string"
+          },
+          "settingsPath": {
+            "type": "string"
+          },
+          "settingsDir": {
+            "type": "string"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "allowedTools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "permissionMode": {
+            "type": "string",
+            "const": "default"
+          },
+          "extraArgs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pluginDirs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "env": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "claudeOnlyEnv": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "firstPromptLine": {
+            "type": "string"
+          },
+          "controlHint": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "underControl": {
+                    "type": "boolean"
+                  },
+                  "changedSinceControl": {
+                    "type": "boolean"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "durationMs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "underControl",
+                  "changedSinceControl",
+                  "lines",
+                  "durationMs"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "error": {
+                    "type": "object",
+                    "properties": {
+                      "reason": {
+                        "type": "string"
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason",
+                      "message"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "durationMs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "error",
+                  "durationMs"
+                ],
+                "additionalProperties": {}
+              }
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "taskId",
+          "kind",
+          "assistant",
+          "skill",
+          "cwd",
+          "settingsPath",
+          "settingsDir",
+          "tools",
+          "allowedTools",
+          "permissionMode",
+          "extraArgs",
+          "pluginDirs",
+          "env",
+          "claudeOnlyEnv",
+          "firstPromptLine"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "secretsContractVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "command": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "secretsContractVersion",
+          "ok",
+          "command"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": false
+          },
+          "command": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "failed",
+                      "usage",
+                      "validation",
+                      "conflict",
+                      "denied",
+                      "not-found",
+                      "invalid-state",
+                      "busy"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "current": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "problems": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "assistants": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "assistants",
+                    "message"
+                  ],
+                  "additionalProperties": {}
+                }
+              },
+              "assistants": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "credential": {
+                "type": "string",
+                "enum": [
+                  "mismatch",
+                  "unavailable"
+                ]
+              },
+              "auditFailed": {
+                "type": "boolean",
+                "const": true
+              },
+              "applied": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "error"
+        ],
+        "additionalProperties": {}
+      }
+    ]
+  }
+}

@@ -11,18 +11,19 @@
  * touching that stable contract.
  *
  * `leadId` is validated against `LEAD_ID_RE` (same validator every other
- * org route shares — never a second one) and the filename suffix is a
- * hardcoded constant, never client-supplied — so unlike the six-target
- * allowlist's raw `path=` input, there is no string for a traversal
- * sequence to hide in. `pathGuard` runs anyway as defense in depth against
- * a future caller changing that; `realPathGuard` (which needs the target to
+ * org route shares — never a second one). The file is the assistant's own
+ * `learnings_path` from leadwright.json (assistant-sessions WU B2: Leadwright
+ * resolves it relative to the leads root and does not pin it to
+ * `<id>/learnings.md`), never a client-supplied string; without one the
+ * default `<leadId>/learnings.md` is read. The path must be a relative `.md`
+ * path, and `pathGuard` keeps it inside the leads root; `realPathGuard` (which needs the target to
  * already exist — see its own docstring) is applied AFTER the open, unlike
  * `file-read.ts`'s ordering, precisely so a genuinely-missing file 404s
  * instead of realpathSync's ENOENT reporting as `path_traversal` first.
  */
 
 import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 import { pathGuard, realPathGuard } from "../../core/path-guard.js";
 import { LEAD_ID_RE } from "./_helpers.js";
@@ -39,16 +40,28 @@ export interface LeadDocReadDeps {
 
 const LEARNINGS_FILENAME = "learnings.md";
 
-/** Pure core — reads `<leadsRoot>/<leadId>/learnings.md`. */
-export function leadLearningsReadCore(deps: LeadDocReadDeps, leadId: string | undefined): LeadDocReadResult {
+/**
+ * Pure core — reads the assistant's learnings file: `learningsPath` (its
+ * leadwright.json `learnings_path`, relative to the leads root) when given,
+ * else `<leadsRoot>/<leadId>/learnings.md`.
+ */
+export function leadLearningsReadCore(
+  deps: LeadDocReadDeps,
+  leadId: string | undefined,
+  learningsPath?: string,
+): LeadDocReadResult {
   const { leadsRoot } = deps;
   const open = deps.openSync ?? openSync;
 
   if (!leadId || !LEAD_ID_RE.test(leadId)) {
     return { status: 400, kind: "json", body: { error: "invalid_lead_id" } };
   }
+  const relpath = learningsPath ?? join(leadId, LEARNINGS_FILENAME);
+  if (!relpath.toLowerCase().endsWith(".md") || isAbsolute(relpath) || /^[a-zA-Z]:/.test(relpath)) {
+    return { status: 400, kind: "json", body: { error: "path_traversal", detail: "learnings_path must be a relative .md path" } };
+  }
 
-  const guard = pathGuard(leadsRoot, join(leadId, LEARNINGS_FILENAME));
+  const guard = pathGuard(leadsRoot, relpath);
   if (!guard.ok) {
     return { status: 400, kind: "json", body: { error: "path_traversal", detail: guard.reason } };
   }

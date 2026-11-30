@@ -21,6 +21,7 @@ import { OrgSharedDocs } from "../components/org/OrgSharedDocs";
 import { LeadCard } from "../components/org/LeadCard";
 import { OrgThreadList } from "../components/org/OrgThread";
 import { AuditTimelineModal } from "../components/org/AuditTimelineModal";
+import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgRoster } from "../hooks/useOrgRoster";
@@ -86,11 +87,8 @@ export default function OrgPage() {
           </div>
         )}
         {presence === "absent" && (
-          <div className="page-container w-full" data-testid="org-page-not-installed" style={{ padding: "32px 0" }}>
-            <p style={{ fontSize: 13, color: "var(--color-muted)" }}>
-              No AI leads are set up yet — install <code>leadwright</code> to see your
-              organization here.
-            </p>
+          <div className="page-container w-full" style={{ padding: "32px 0" }}>
+            <LeadwrightNotSetUp testId="org-page-not-installed" subject="your organization" />
           </div>
         )}
         {presence === "broken" && <OrgPageErrorState />}
@@ -138,6 +136,7 @@ function OrgPageContent() {
     );
   }
 
+  const nameOf = new Map(roster.leads.map((l) => [l.leadId, l.name]));
   return (
     <div className="page-container w-full" style={{ paddingBottom: "24px" }}>
       <OrgChart chart={chart} roster={roster.leads} />
@@ -145,7 +144,7 @@ function OrgPageContent() {
       <div className="leadlist" data-testid="org-lead-list" style={{ padding: "0 18px 18px" }}>
         {roster.leads.map((lead) => (
           <div key={lead.leadId}>
-            <LeadCard lead={lead} />
+            <LeadCard lead={lead} reportsToName={lead.reportsTo === null ? undefined : nameOf.get(lead.reportsTo)} />
             <OrgThreadList cards={threads?.[lead.leadId]} />
           </div>
         ))}

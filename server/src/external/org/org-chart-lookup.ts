@@ -63,19 +63,28 @@ export function readLeadOrgInfo(
   return lookupLeadOrgInfo(read.state, leadId);
 }
 
+export type LeadReportsTo = { resolved: true; parent: string | null } | { resolved: false };
+
 /**
- * The assistant's `reports_to`, whatever its wake — `null` when it reports
- * to the operator OR when it cannot be resolved (absent/broken state,
- * unknown id). Separate from `readLeadOrgInfo` so an event-woken assistant
- * (no cadence) still resolves its parent. An archived assistant itself still
- * resolves (its audit history stays attributable); an archived PARENT reads
- * as the operator, the same rule the chart draws (`chartParent`).
+ * The assistant's DECLARED `reports_to`, whatever its wake, for audit
+ * attribution (assistant-sessions WU B2). Unlike the chart (`chartParent`),
+ * an archived parent is still named: the audit line records whom the
+ * assistant reported to, not where the chart draws it. `resolved: false`
+ * when the state cannot be read or the id is unknown — the caller records
+ * that explicitly instead of a `null` that would read as "reports to the
+ * operator".
  */
-export function readLeadReportsTo(leadsRoot: string, leadId: string): string | null {
+export function readLeadReportsTo(leadsRoot: string, leadId: string): LeadReportsTo {
   const read = readState(leadsRoot);
-  if (!read.ok) return null;
+  if (!read.ok) return { resolved: false };
   const assistants = read.state.assistants ?? {};
-  return Object.hasOwn(assistants, leadId) ? chartParent(read.state, assistants[leadId]) : null;
+  if (!Object.hasOwn(assistants, leadId)) return { resolved: false };
+  return { resolved: true, parent: assistants[leadId].reports_to ?? null };
+}
+
+/** Lookup over a state the caller already read — one read per request. */
+export function leadOrgInfoLookup(state: LeadwrightState): (leadId: string) => LeadOrgInfoResult {
+  return (leadId: string) => lookupLeadOrgInfo(state, leadId);
 }
 
 /**
@@ -88,6 +97,5 @@ export function readAllLeadOrgInfo(
 ): { ok: true; forLead: (leadId: string) => LeadOrgInfoResult } | { ok: false; reason: StateReadReason } {
   const read = readState(leadsRoot, openSyncFn);
   if (!read.ok) return read;
-  const { state } = read;
-  return { ok: true, forLead: (leadId: string) => lookupLeadOrgInfo(state, leadId) };
+  return { ok: true, forLead: leadOrgInfoLookup(read.state) };
 }

@@ -76,7 +76,8 @@ describe("GET/PUT /api/external/org/file", () => {
     expect(await reGetRes.text()).toBe("# updated\n");
   });
 
-  it("GET/PUT round-trip on a charter.md", async () => {
+  // @covers FR-01.70
+  it("a charter.md stays readable, but a PUT to it answers 409 moved to leadwright.json and writes nothing (WU B2)", async () => {
     mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
     const target = path.join(leadsRoot, "acme-lead", "charter.md");
     writeFileSync(target, "# charter\n", "utf8");
@@ -90,8 +91,9 @@ describe("GET/PUT /api/external/org/file", () => {
       headers: { "If-Match": etag },
       body: "# charter v2\n",
     });
-    expect(putRes.status).toBe(200);
-    expect(readFileSync(target, "utf8")).toBe("# charter v2\n");
+    expect(putRes.status).toBe(409);
+    expect(await putRes.json()).toEqual({ error: "moved_to_leadwright_json", message: "moved to leadwright.json" });
+    expect(readFileSync(target, "utf8")).toBe("# charter\n");
   });
 
   it("GET on a not-yet-bootstrapped allowlisted target 404s not_found, never path_traversal (open-before-realpath ordering)", async () => {
@@ -107,18 +109,34 @@ describe("GET/PUT /api/external/org/file", () => {
     expect((await res.json()).error).toBe("not_allowlisted");
   });
 
-  it("PUT rejects org-chart.json even with a valid If-Match", async () => {
-    const p = path.join(leadsRoot, "org-chart.json");
-    writeFileSync(p, "{}", "utf8");
+  // @covers FR-01.70
+  it.each([
+    ["org-chart.json", "{}"],
+    ["daemon-config.json", "{}"],
+    ["leadwright.json", "{\"schemaVersion\":1}"],
+    ["ORG-CHART.JSON", "{}"],
+    ["./daemon-config.json", "{}"],
+  ])("PUT %s answers 409 moved to leadwright.json even with a valid If-Match, and writes nothing (WU B2)", async (name, content) => {
+    const p = path.join(leadsRoot, name.replace(/^\.\//, "").toLowerCase());
+    writeFileSync(p, content, "utf8");
     const etag = `"${fileFingerprint(readFileSync(p))}"`;
-    const res = await app().request(url("org-chart.json"), {
+    const res = await app().request(url(name), {
       method: "PUT",
       headers: { "If-Match": etag },
+      body: "{\"hijacked\":true}",
+    });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "moved_to_leadwright_json", message: "moved to leadwright.json" });
+    expect(readFileSync(p, "utf8")).toBe(content);
+  });
+
+  it("an oversized PUT to a frozen target still answers 409, before the size check", async () => {
+    const res = await app().request(url("org-chart.json"), {
+      method: "PUT",
+      headers: { "If-Match": '"x"', "content-length": String(3 * 1024 * 1024) },
       body: "{}",
     });
-    expect(res.status).toBe(403);
-    expect((await res.json()).error).toBe("not_allowlisted");
-    expect(readFileSync(p, "utf8")).toBe("{}");
+    expect(res.status).toBe(409);
   });
 
   it("PUT rejects a non-allowlisted filename", async () => {

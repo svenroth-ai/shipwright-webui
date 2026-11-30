@@ -96,89 +96,27 @@ describe("postLeadVerdict", () => {
 describe("postLeadCommit", () => {
   const COMMIT_BODY: LeadCommitRequestBody = { ...VERDICT_BODY, charterContent: "# New Lead", expectedProposalDigest: "abc" };
 
-  it('maps 503 to kind:"not_configured"', async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503, json: async () => ({}) }));
-    expect(await postLeadCommit(COMMIT_BODY)).toEqual({ kind: "not_configured" });
-  });
-
-  it('maps 409 verdict_stale to kind:"verdict_stale"', async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: "verdict_stale" }) }),
-    );
-    expect(await postLeadCommit(COMMIT_BODY)).toEqual({ kind: "verdict_stale" });
-  });
-
-  it('maps 409 org_chart_lead_exists to kind:"lead_exists"', async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: "org_chart_lead_exists" }) }),
-    );
-    expect(await postLeadCommit(COMMIT_BODY)).toEqual({ kind: "lead_exists" });
-  });
-
-  it('maps 409 daemon_config_locked and org_chart_locked to kind:"locked"', async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: "daemon_config_locked" }) }),
-    );
-    expect(await postLeadCommit(COMMIT_BODY)).toEqual({ kind: "locked" });
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: "org_chart_locked" }) }),
-    );
-    expect(await postLeadCommit(COMMIT_BODY)).toEqual({ kind: "locked" });
-  });
-
-  it('maps 409 verdict_not_ok to kind:"verdict_not_ok" with its findings — external-review fix (security)', async () => {
+  // @covers FR-01.71
+  it('maps 409 moved_to_leadwright_json to kind:"moved" with the server message (WU B2)', async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
         ok: false,
         status: 409,
-        json: async () => ({
-          error: "verdict_not_ok",
-          findings: [{ key: "domain", layer: "MUSS", satisfied: false, message: "domain must be set" }],
-        }),
+        json: async () => ({ error: "moved_to_leadwright_json", message: "moved to leadwright.json" }),
       }),
     );
-    expect(await postLeadCommit(COMMIT_BODY)).toEqual({
-      kind: "verdict_not_ok",
-      findings: [{ key: "domain", layer: "MUSS", satisfied: false, message: "domain must be set" }],
-    });
+    expect(await postLeadCommit(COMMIT_BODY)).toEqual({ kind: "moved", message: "moved to leadwright.json" });
   });
 
-  it('maps committed:true to kind:"committed" with the restart notice', async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({ committed: true, leadId: "new-lead", restartRequired: true, restartNotice: "restart it" }),
-      }),
-    );
-    expect(await postLeadCommit(COMMIT_BODY)).toEqual({
-      kind: "committed",
-      committed: true,
-      leadId: "new-lead",
-      restartRequired: true,
-      restartNotice: "restart it",
-    });
-  });
-
-  it('maps committed:false to kind:"daemon_config_missing" with the fragment', async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({ committed: false, stage: "daemon-config", fragment: '{"leadProjectRoots":{}}' }),
-      }),
-    );
-    expect(await postLeadCommit(COMMIT_BODY)).toEqual({
-      kind: "daemon_config_missing",
-      fragment: '{"leadProjectRoots":{}}',
-    });
+  it("maps any other 409, any other failure and an unexpected 2xx to kind:error, never to a success", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: "verdict_stale" }) }));
+    expect((await postLeadCommit(COMMIT_BODY)).kind).toBe("error");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503, json: async () => ({ error: "x" }) }));
+    expect((await postLeadCommit(COMMIT_BODY)).kind).toBe("error");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ committed: true }) }));
+    const result = await postLeadCommit(COMMIT_BODY);
+    expect(result.kind).toBe("error");
+    expect(result.kind === "error" && result.error.code).toBe("unexpected_commit_reply");
   });
 });

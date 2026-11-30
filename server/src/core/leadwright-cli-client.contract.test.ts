@@ -1,0 +1,69 @@
+/*
+ * leadwright-cli-client.contract.test.ts — pins the Leadwright CLI contract
+ * this server is built for (assistant-sessions WU B2, brief 5b: "a versioned
+ * contract ... pinned by a contract test in each repo").
+ *
+ * The vendored copy `vendor/leadwright/leadwright-cli-contract.json` is
+ * Leadwright's `schemas/leadwright-cli-contract.json` (origin/main), taken
+ * with `git show`. Two checks make a Leadwright contract change fail here:
+ *   1. the client's pinned version, exit codes and invocation must match the
+ *      vendored copy (always runs, CI included);
+ *   2. with SHIPWRIGHT_LEADWRIGHT_CHECKOUT set, the checkout's own contract
+ *      version must equal the pinned one (and `types/leadwright-schema-drift`
+ *      compares the whole vendored file to the checkout's).
+ */
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+import { LEADWRIGHT_CLI_CONTRACT_VERSION, LEADWRIGHT_CLI_EXIT_CODES } from "./leadwright-cli-client.js";
+
+const VENDORED = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "vendor", "leadwright", "leadwright-cli-contract.json");
+
+interface CliContract {
+  contractVersion: number;
+  invocation: string[];
+  exitCodes: Record<string, number>;
+  commands: Record<string, string>;
+  reply: { anyOf: Array<{ properties?: { contractVersion?: { const?: number } } }> };
+}
+
+const contract = JSON.parse(readFileSync(VENDORED, "utf8")) as CliContract;
+
+describe("Leadwright CLI contract — pinned (WU B2)", () => {
+  // @covers FR-01.71
+  it("the vendored contract's version is the one this client is built for", () => {
+    expect(contract.contractVersion).toBe(LEADWRIGHT_CLI_CONTRACT_VERSION);
+  });
+
+  // @covers FR-01.71
+  it("every reply shape in the vendored contract carries that same version", () => {
+    const versions = new Set(contract.reply.anyOf.map((arm) => arm.properties?.contractVersion?.const));
+    expect([...versions]).toEqual([LEADWRIGHT_CLI_CONTRACT_VERSION]);
+  });
+
+  // @covers FR-01.71
+  it("the client's exit-code table is exactly the documented one", () => {
+    expect(LEADWRIGHT_CLI_EXIT_CODES).toEqual(contract.exitCodes);
+  });
+
+  it("the invocation the client uses is the documented one: node <checkout>/bin/leadwright.mjs, stdin framing for the secret", () => {
+    const text = contract.invocation.join("\n");
+    expect(text).toContain("node <checkout>/bin/leadwright.mjs <command>");
+    expect(text).toContain("windowsHide");
+    expect(text).toContain("operatorSecret");
+    expect(text).toContain("Never pass the secret on the command line or in an environment variable");
+    expect(Object.keys(contract.commands)).toContain("contract");
+  });
+
+  const checkout = process.env.SHIPWRIGHT_LEADWRIGHT_CHECKOUT;
+  const checkoutContract = checkout ? path.join(checkout, "schemas", "leadwright-cli-contract.json") : undefined;
+  it.skipIf(!checkoutContract || !existsSync(checkoutContract))(
+    "the configured Leadwright checkout speaks the pinned contract version (set SHIPWRIGHT_LEADWRIGHT_CHECKOUT to run)",
+    () => {
+      const live = JSON.parse(readFileSync(checkoutContract as string, "utf8")) as CliContract;
+      expect(live.contractVersion).toBe(LEADWRIGHT_CLI_CONTRACT_VERSION);
+    },
+  );
+});

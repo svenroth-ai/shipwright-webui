@@ -1,12 +1,11 @@
 /*
- * VerdictStep.test.tsx — code-review fix: no test previously exercised the
- * verdict/finish step's render branches (committed / verdict_stale /
- * lead_exists / locked / daemon_config_missing / error / notConfigured /
- * ranOk===false) or the auto-retry-on-verdict_stale effect. Both hooks are
+ * VerdictStep.test.tsx — the verdict/finish step's render branches
+ * (moved / error / notConfigured / ranOk===false; Finish is frozen since
+ * assistant-sessions WU B2). Both hooks are
  * mocked directly (OrgPage.test.tsx's idiom for hook-driven components),
  * not through react-query — the point is VerdictStep's own branching.
  */
-import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 
 import { VerdictStep } from "./VerdictStep";
@@ -127,50 +126,14 @@ describe("VerdictStep", () => {
     expect(screen.queryByTestId("lead-wizard-findings-KANN")).toBeNull();
   });
 
-  it("shows the non-dismissable restart notice and swaps to the done view on committed", () => {
+  // @covers FR-01.71
+  it("shows the moved-to-leadwright.json notice after Finish and says nothing was written (WU B2)", () => {
     mockedVerdict.mockReturnValue(verdictState());
-    mockedCommit.mockReturnValue(
-      commitState({
-        data: { kind: "committed", leadId: "acme-lead", restartRequired: true, restartNotice: "restart the daemon" },
-      }),
-    );
+    mockedCommit.mockReturnValue(commitState({ data: { kind: "moved", message: "moved to leadwright.json" } }));
     renderStep();
-    expect(screen.getByTestId("lead-wizard-restart-notice")).toHaveTextContent("restart the daemon");
-    expect(screen.queryByTestId("lead-wizard-finish")).toBeNull();
-  });
-
-  it("shows the lead_exists message without touching the auto-retry path", () => {
-    mockedVerdict.mockReturnValue(verdictState());
-    mockedCommit.mockReturnValue(commitState({ data: { kind: "lead_exists" } }));
-    renderStep();
-    expect(screen.getByTestId("lead-wizard-lead-exists")).toBeInTheDocument();
-  });
-
-  it("shows the server's own red re-verification message on kind:verdict_not_ok — external-review fix (security)", () => {
-    mockedVerdict.mockReturnValue(verdictState());
-    mockedCommit.mockReturnValue(
-      commitState({
-        data: { kind: "verdict_not_ok", findings: [{ key: "domain", layer: "MUSS", satisfied: false, message: "domain must be set" }] },
-      }),
-    );
-    renderStep();
-    expect(screen.getByTestId("lead-wizard-commit-verdict-not-ok")).toBeInTheDocument();
-  });
-
-  it("shows the locked message on a transient lock conflict", () => {
-    mockedVerdict.mockReturnValue(verdictState());
-    mockedCommit.mockReturnValue(commitState({ data: { kind: "locked" } }));
-    renderStep();
-    expect(screen.getByTestId("lead-wizard-commit-locked")).toBeInTheDocument();
-  });
-
-  it("shows the daemon-config fragment to copy by hand when daemon-config.json is missing", () => {
-    mockedVerdict.mockReturnValue(verdictState());
-    mockedCommit.mockReturnValue(
-      commitState({ data: { kind: "daemon_config_missing", fragment: '{"leadProjectRoots":{}}' } }),
-    );
-    renderStep();
-    expect(screen.getByTestId("lead-wizard-daemon-config-missing")).toHaveTextContent('{"leadProjectRoots":{}}');
+    expect(screen.getByTestId("lead-wizard-commit-moved")).toHaveTextContent("moved to leadwright.json");
+    expect(screen.getByTestId("lead-wizard-commit-moved")).toHaveTextContent("Nothing was written");
+    expect(screen.getByTestId("lead-wizard-what-will-be-written")).not.toHaveTextContent("org-chart.json");
   });
 
   it("shows a generic error message on kind:error", () => {
@@ -201,21 +164,5 @@ describe("VerdictStep", () => {
     render(<VerdictStep answers={COMPLETE_ANSWERS} dispatch={dispatch} />);
     fireEvent.click(screen.getByTestId("lead-wizard-back"));
     expect(dispatch).toHaveBeenCalledWith({ t: "back" });
-  });
-
-  it("auto-retries the verdict exactly once on verdict_stale, not again on a second stale result", async () => {
-    const refetch = vi.fn();
-    mockedVerdict.mockReturnValue(verdictState({ refetch }));
-    mockedCommit.mockReturnValue(commitState({ data: { kind: "verdict_stale" } }));
-    const { rerender } = renderStep();
-
-    await waitFor(() => expect(refetch).toHaveBeenCalledTimes(1));
-    expect(screen.getByTestId("lead-wizard-verdict-stale")).toBeInTheDocument();
-
-    // A second verdict_stale (e.g. re-render with the same mutation data)
-    // must NOT trigger a second refetch — the autoRetried flag only resets
-    // once commitResult.kind leaves "verdict_stale".
-    rerender(<VerdictStep answers={COMPLETE_ANSWERS} dispatch={vi.fn()} />);
-    expect(refetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -33,6 +33,14 @@
  * any change re-reads. Failures are cached the same way, so a broken file is
  * not re-parsed on every request either. Leadwright writes by tmp+rename, so
  * a new write is a new inode — the key changes even inside one mtime tick.
+ * WU B2: (1) racy-git rule — a file modified within RACY_WINDOW_MS of the
+ * read is never cached, so two same-size in-place writes in one timestamp
+ * tick cannot share a key; (2) only the consumed slice (schemaVersion +
+ * assistants) is kept, so message bodies and runtime are never held;
+ * (3) an open failing with EPERM/EBUSY/EACCES while Leadwright renames the
+ * file is retried briefly (~150 ms in all) before it is `read_failed`;
+ * (4) a `read_failed` detail is the error CODE only, never Node's message
+ * with its absolute path.
  */
 
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
@@ -93,6 +101,22 @@ export type LeadwrightStateFailure =
 
 export type LeadwrightStateResult = { ok: true; state: LeadwrightState } | LeadwrightStateFailure;
 
+/** Errors an open may hit while a rename replaces the file on Windows. */
+const TRANSIENT_OPEN_CODES = new Set(["EPERM", "EBUSY", "EACCES"]);
+/** Pauses between open attempts: 4 attempts, ~150 ms worst case in all. */
+export const OPEN_RETRY_DELAYS_MS = [20, 50, 80];
+/** A file modified less than this long before it was read is not cached. */
+export const RACY_WINDOW_MS = 2_000;
+
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function errorCode(err: unknown): string {
+  const code = (err as NodeJS.ErrnoException)?.code;
+  return typeof code === "string" ? code : "unknown";
+}
+
 export interface LeadwrightStateReadDeps {
   /** Test seam for the O_NOFOLLOW open (e.g. simulate ELOOP). */
   openSync?: typeof openSync;
@@ -102,6 +126,10 @@ export interface LeadwrightStateReadDeps {
   lstatSync?: (p: string) => { isSymbolicLink(): boolean };
   /** Test seam — the parse step; a spy here proves the mtime cache. */
   parse?: (raw: string) => unknown;
+  /** Test seam — the pause between open attempts. */
+  sleep?: (ms: number) => void;
+  /** Test seam — the clock the racy-git rule compares the mtime with. */
+  nowMs?: () => number;
 }
 
 const SCHEMA_PATH = path.join(
@@ -168,15 +196,18 @@ function validateParsed(parsed: unknown): LeadwrightStateResult {
   let verdict;
   try {
     verdict = getValidator().validate(slice);
-  } catch (err) {
-    return { ok: false, reason: "read_failed", detail: String(err).slice(0, 200) };
+  } catch {
+    // The vendored schema did not load or compile: an environment problem,
+    // named without the absolute path the error message would carry.
+    return { ok: false, reason: "read_failed", detail: "schema_unavailable" };
   }
   if (!verdict.ok) {
     return { ok: false, reason: "invalid", detail: `${verdict.path}: ${verdict.message}`.slice(0, 300) };
   }
   // The result is cached and shared by every caller: freeze it so no caller
-  // can poison the cache by mutating the state (external code review).
-  return { ok: true, state: deepFreeze(parsed) as LeadwrightState };
+  // can poison the cache by mutating the state (external code review). Only
+  // the validated slice is kept (WU B2).
+  return { ok: true, state: deepFreeze(slice) as unknown as LeadwrightState };
 }
 
 function deepFreeze<T>(value: T): T {
@@ -195,22 +226,29 @@ export function readLeadwrightState(leadsRoot: string, deps: LeadwrightStateRead
   const target = leadwrightStatePath(leadsRoot);
   const noFollow = "noFollowFlag" in deps ? deps.noFollowFlag : fsConstants.O_NOFOLLOW;
 
-  let fd: number;
-  try {
-    if (noFollow === undefined && (deps.lstatSync ?? lstatSync)(target).isSymbolicLink()) {
-      return { ok: false, reason: "symlink" };
+  const sleep = deps.sleep ?? sleepSync;
+  let fd: number | undefined;
+  for (let attempt = 0; fd === undefined; attempt++) {
+    try {
+      if (noFollow === undefined && (deps.lstatSync ?? lstatSync)(target).isSymbolicLink()) {
+        return { ok: false, reason: "symlink" };
+      }
+      // O_NONBLOCK (POSIX): a FIFO planted at the path must not block the event
+      // loop in open(); the fstat below then refuses it as not a regular file.
+      fd = open(target, fsConstants.O_RDONLY | (noFollow ?? 0) | (fsConstants.O_NONBLOCK ?? 0));
+    } catch (err) {
+      const code = errorCode(err);
+      if (code === "ENOENT") {
+        cache.delete(target);
+        return { ok: false, reason: "absent" };
+      }
+      if (code === "ELOOP") return { ok: false, reason: "symlink" };
+      if (TRANSIENT_OPEN_CODES.has(code) && attempt < OPEN_RETRY_DELAYS_MS.length) {
+        sleep(OPEN_RETRY_DELAYS_MS[attempt]);
+        continue;
+      }
+      return { ok: false, reason: "read_failed", detail: code };
     }
-    // O_NONBLOCK (POSIX): a FIFO planted at the path must not block the event
-    // loop in open(); the fstat below then refuses it as not a regular file.
-    fd = open(target, fsConstants.O_RDONLY | (noFollow ?? 0) | (fsConstants.O_NONBLOCK ?? 0));
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException)?.code;
-    if (code === "ENOENT") {
-      cache.delete(target);
-      return { ok: false, reason: "absent" };
-    }
-    if (code === "ELOOP") return { ok: false, reason: "symlink" };
-    return { ok: false, reason: "read_failed", detail: String(err).slice(0, 200) };
   }
 
   try {
@@ -244,10 +282,13 @@ export function readLeadwrightState(leadsRoot: string, deps: LeadwrightStateRead
     }
     // `read_failed` describes the environment (e.g. the vendored schema did not
     // load), not this file: never pin it to the file's identity (doubt review).
-    if (result.ok || result.reason !== "read_failed") cache.set(target, { key, result });
+    // A racily-clean file (modified within RACY_WINDOW_MS of this read) is not
+    // cached either: a second same-size write in the same tick would share its key.
+    const racy = (deps.nowMs ?? Date.now)() - Number(st.mtimeMs) < RACY_WINDOW_MS;
+    if (!racy && (result.ok || result.reason !== "read_failed")) cache.set(target, { key, result });
     return result;
   } catch (err) {
-    return { ok: false, reason: "read_failed", detail: String(err).slice(0, 200) };
+    return { ok: false, reason: "read_failed", detail: errorCode(err) };
   } finally {
     try {
       closeSync(fd);

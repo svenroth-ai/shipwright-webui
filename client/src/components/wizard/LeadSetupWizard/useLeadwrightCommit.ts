@@ -1,10 +1,8 @@
 /*
- * useLeadwrightCommit — the final write. Takes the SAME proposal +
+ * useLeadwrightCommit — the wizard's Finish. Sends the SAME proposal +
  * `charterContent` used for the last verdict plus that verdict's
- * `proposalDigest`; the server rejects a mismatched digest with 409
- * `verdict_stale` (answers changed after the verdict was fetched), which
- * VerdictStep handles by re-running the verdict rather than retrying commit
- * blindly.
+ * `proposalDigest`. Since assistant-sessions WU B2 the server answers 409
+ * "moved to leadwright.json" and writes nothing (`kind: "moved"`).
  */
 import { useMutation } from "@tanstack/react-query";
 

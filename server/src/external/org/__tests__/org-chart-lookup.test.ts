@@ -51,13 +51,21 @@ describe("readLeadOrgInfo", () => {
   });
 
   // @covers FR-01.71
-  it("an archived parent reads as the operator, the same rule the chart draws", () => {
+  it("an archived parent reads as the operator on the chart, while the audit lookup keeps the declared parent (WU B2)", () => {
     writeAssistants(leadsRoot, {
       "parent-lead": makeAssistant("parent-lead", { status: "archived", statusBeforeArchive: "active" }),
       "acme-lead": makeAssistant("acme-lead", { reports_to: "parent-lead" }),
     });
     expect(readLeadOrgInfo(leadsRoot, "acme-lead")).toMatchObject({ ok: true, reportsTo: null });
-    expect(readLeadReportsTo(leadsRoot, "acme-lead")).toBeNull();
+    expect(readLeadReportsTo(leadsRoot, "acme-lead")).toEqual({ resolved: true, parent: "parent-lead" });
+  });
+
+  // @covers FR-01.71
+  it("the audit lookup says unresolved, not 'the operator', for an unreadable state or an unknown id (WU B2)", () => {
+    expect(readLeadReportsTo(leadsRoot, "acme-lead")).toEqual({ resolved: false });
+    writeAssistants(leadsRoot, { "other-lead": makeAssistant("other-lead") });
+    expect(readLeadReportsTo(leadsRoot, "acme-lead")).toEqual({ resolved: false });
+    expect(readLeadReportsTo(leadsRoot, "other-lead")).toEqual({ resolved: true, parent: null });
   });
 
   // @covers FR-01.71
@@ -80,7 +88,7 @@ describe("readLeadOrgInfo", () => {
 
 describe("readAllLeadOrgInfo", () => {
   // @covers FR-01.71
-  it("reports leadwright_absent when leadwright.json does not exist", () => {
+  it("readAllLeadOrgInfo reports leadwright_absent when leadwright.json does not exist", () => {
     expect(readAllLeadOrgInfo(leadsRoot)).toEqual({ ok: false, reason: "leadwright_absent" });
   });
 

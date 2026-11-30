@@ -49,16 +49,6 @@ interface Props {
   path: string;
   /** Called after a successful write so the parent re-fetches the preview. */
   onSaved: () => void;
-  /**
-   * Optional injected load/save pair — defaults to the project-scoped
-   * `markdownFileApi.ts` (`projectId`+`path`) when omitted. The Org page's
-   * caller passes `orgMarkdownFileApi.ts`'s leadId-bound closures instead,
-   * so this modal has no idea it's editing a lead's `charter.md` rather
-   * than a project file (iterate spec Design Notes, "Markdown modal reuse
-   * — additive, not breaking"). Both must be provided together, or neither.
-   */
-  loadOverride?: () => Promise<{ text: string; fingerprint: string }>;
-  saveOverride?: (text: string, fingerprint: string) => Promise<{ fingerprint: string }>;
 }
 
 type Phase = "loading" | "load_error" | "editing" | "diff" | "saving" | "conflict";
@@ -69,8 +59,6 @@ export function MarkdownEditorModal({
   projectId,
   path,
   onSaved,
-  loadOverride,
-  saveOverride,
 }: Props) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -105,7 +93,7 @@ export function MarkdownEditorModal({
     setPhase("loading");
     setErrorMsg(null);
     try {
-      const res = loadOverride ? await loadOverride() : await loadMarkdownForEdit(projectId, path);
+      const res = await loadMarkdownForEdit(projectId, path);
       if (gen !== loadGen.current) return; // superseded (reopen / close / reload)
       original.current = res.text;
       fingerprint.current = res.fingerprint;
@@ -129,7 +117,7 @@ export function MarkdownEditorModal({
       setErrorMsg(msg);
       setPhase("load_error");
     }
-  }, [projectId, path, editor, loadOverride]);
+  }, [projectId, path, editor]);
 
   // Load fresh content each time the modal opens (capturing the on-disk
   // fingerprint atomically). Bumping loadGen on cleanup invalidates any
@@ -161,11 +149,7 @@ export function MarkdownEditorModal({
     setPhase("saving");
     setErrorMsg(null);
     try {
-      if (saveOverride) {
-        await saveOverride(edited, fingerprint.current);
-      } else {
-        await saveMarkdown(projectId, path, edited, fingerprint.current);
-      }
+      await saveMarkdown(projectId, path, edited, fingerprint.current);
       onSaved();
       onOpenChange(false);
     } catch (err) {
@@ -177,7 +161,7 @@ export function MarkdownEditorModal({
       setErrorMsg(msg);
       setPhase("diff"); // stay on the diff with a save-error banner
     }
-  }, [projectId, path, edited, onSaved, onOpenChange, saveOverride]);
+  }, [projectId, path, edited, onSaved, onOpenChange]);
 
   const busy = phase === "saving";
   // Editor + formatting toolbar show in every phase except loading/load_error/diff.

@@ -1,0 +1,41 @@
+/*
+ * legacy-write-freeze.ts — the freeze of every legacy write into
+ * Leadwright's files (assistant-sessions WU B2, brief 1a / 2b.2 / 5b).
+ *
+ * Leadwright keeps every assistant in `<leadsRoot>/leadwright.json` and is
+ * its only writer (through its CLI). The legacy files this server used to
+ * write — the org chart, the daemon config and a lead's charter — are no
+ * longer read by Leadwright (LW 0A2, LW 0B), and leadwright.json itself is
+ * written only through the CLI. A write to any of them answers 409
+ * "moved to leadwright.json" and touches nothing:
+ *   - POST /api/{external/,}org/leads/commit (the legacy lead setup wizard's
+ *     Finish; see commit.ts),
+ *   - PUT /api/external/org/file for one of the targets below (file-write.ts).
+ * The shared organisation documents (conventions, principal, AGENTS,
+ * decision log, proposed decisions) are unchanged; learnings edits move to
+ * the CLI in WU 14C.
+ *
+ * This module is the only production module that names the two legacy file
+ * names (`__tests__/no-legacy-org-reads.test.ts` pins that).
+ */
+import path from "node:path";
+
+export const MOVED_TO_LEADWRIGHT_JSON = {
+  error: "moved_to_leadwright_json",
+  message: "moved to leadwright.json",
+} as const;
+
+export type MovedToLeadwrightJson = typeof MOVED_TO_LEADWRIGHT_JSON;
+
+const FROZEN_FILES = new Set(["org-chart.json", "daemon-config.json", "leadwright.json"]);
+const CHARTER_RE = /^[^/]+\/charter\.md$/;
+
+/**
+ * True when a leads-root-relative path names a frozen target. Compared after
+ * separator and dot-segment normalisation and case-folded, so `./ORG-CHART.JSON`
+ * or `writer\\charter.md` cannot slip past it on a case-insensitive disk.
+ */
+export function isFrozenLegacyTarget(relpath: string): boolean {
+  const normalized = path.posix.normalize(relpath.replace(/\\/g, "/")).replace(/^(\.\/)+/, "").toLowerCase();
+  return FROZEN_FILES.has(normalized) || CHARTER_RE.test(normalized);
+}

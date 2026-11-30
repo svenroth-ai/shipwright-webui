@@ -216,11 +216,26 @@ describe("POST /api/external/org/leads/:leadId/beat-register/release", () => {
     expect(readAuditLines()[0].parent_lead_id).toBe("parent-lead");
   });
 
-  it("resolves parent_lead_id to null when leadwright.json can't be read — action still succeeds", async () => {
+  // @covers FR-01.71
+  it("records parent_lead_id null plus an explicit unresolved marker when leadwright.json can't be read — action still succeeds", async () => {
     writeRegister([entry()]);
     const res = await post(app(), "acme-lead", { sessionId: SESSION_ID, reason: "x" });
     expect(res.status).toBe(200);
     const lines = readAuditLines();
     expect(lines[0].parent_lead_id).toBeNull();
+    expect(lines[0].parent_lead_unresolved).toBe(true);
+  });
+
+  // @covers FR-01.71
+  it("records the declared parent even when that parent is archived (WU B2)", async () => {
+    writeRegister([entry()]);
+    writeAssistants(leadsRoot, {
+      "parent-lead": makeAssistant("parent-lead", { status: "archived", statusBeforeArchive: "active" }),
+      "acme-lead": makeAssistant("acme-lead", { reports_to: "parent-lead" }),
+    });
+    await post(app(), "acme-lead", { sessionId: SESSION_ID, reason: "x" });
+    const line = readAuditLines()[0];
+    expect(line.parent_lead_id).toBe("parent-lead");
+    expect(line).not.toHaveProperty("parent_lead_unresolved");
   });
 });
