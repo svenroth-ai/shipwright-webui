@@ -36,56 +36,20 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 5,
+      "findings_count": 1,
       "findings": [
         {
-          "severity": "medium",
-          "category": "correctness",
-          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 213,
-          "finding": "Questions 2-5 rest on fixtures not committed (guard.cjs, settings-guard.json, SessionStart env-dump hook, spike-echo/spikeplug skill fixtures, m0/m1/m2 settings, the stream-json driver); the findings describe guard.cjs only in prose, so the 4a-4c and 5a verdicts cannot be re-run from the repo.",
-          "suggestion": "Commit the fixtures as scripts/spike-fixtures/* or put their source in the findings; LW 4C's live test can reuse them. Accepted as a follow-up by the orchestrator: LW 4C rebuilds them in its gated live test.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "security",
-          "file": "scripts/spike-server-pty.mts",
-          "line": 56,
-          "finding": "Default logDir is <repo>/.spike-logs with raw PTY output and no .gitignore entry.",
-          "suggestion": "Default to os.tmpdir() or ignore .spike-logs/. Follow-up.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "scripts/spike-server-pty.mts",
-          "line": 176,
-          "finding": "Probe server has no SIGINT/SIGTERM handler; killAll runs only from POST /spike/shutdown.",
-          "suggestion": "Add a signal handler calling ptyManager.killAll(). Follow-up.",
-          "source": "code-reviewer"
-        },
-        {
           "severity": "low",
           "category": "readability",
-          "file": "scripts/spike-server-pty.mts",
-          "line": 111,
-          "finding": "claudeAnywhereWithResume scans every claude.exe on the machine, not only the PTY tree.",
-          "suggestion": "Restrict to inTree or rename. Follow-up.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "scripts/ci/tests/semgrep_scan_surface.py",
-          "line": 30,
-          "finding": "The new .mts rationale names scripts/spike-* and asserts it is analysed as TypeScript without checking the Semgrep language map; the classification is right and fail-safe either way.",
-          "suggestion": "Reword as a statement about the extension. Follow-up.",
+          "file": "scripts/spike-server-pty.ts",
+          "line": 28,
+          "finding": "Two probe comments predate 5a4163e6: the usage header says text is gated only while claude runs (every input is now gated on claude.exe in that task's PTY tree), and the spikeToken comment says every /spike/* call carries the token (the middleware now covers every route including the /ws upgrade). Behaviour and findings document are correct; only the comments are stale.",
+          "suggestion": "Reword line 28 and the comment at line 66 to match the current gate and token scope.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-11-29T23:27:29.661136+00:00",
+      "completed_at": "2026-11-30T00:10:04.450585+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
@@ -95,75 +59,39 @@
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 7,
+      "findings_count": 3,
       "findings": [
         {
-          "severity": "medium",
+          "severity": "low",
           "category": "boundary & contract",
           "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 131,
-          "finding": "Claim under doubt: (a) default mode + --allowedTools is a verified replacement; Write ran with no prompt — The operator's ~/.claude/settings.json allow/deny/ask rules were loaded and merge with --allowedTools; --setting-sources user keeps them loaded in production.",
-          "suggestion": "Addressed in the plan: the LW 4C brief now states that user-level rules are part of the effective perimeter, and its gated live test runs the full launch (optionally with an empty CLAUDE_CONFIG_DIR).",
+          "line": 327,
+          "finding": "Claim under doubt: The Probe revision paragraph exhaustively attributes the launch shape of every recorded run. — The trust-inheritance side observation under question 1 shows a Haiku screen from a different folder; the paragraph does not say whether that run was the bare template or template plus extraFlags --model.",
+          "suggestion": "Name the launch shape of the trust-inheritance runs or list them as an exception.",
           "source": "doubt-reviewer"
         },
         {
-          "severity": "medium",
+          "severity": "low",
           "category": "hidden coupling & blast radius",
-          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 357,
-          "finding": "Claim under doubt: Leadwright beat spawn has the same dontAsk + --tools-only construct — lib/lead-spawn.ts:248-256 already passes --allowed-tools; the sentence is wrong, and only AskUserQuestion forces the switch to default mode.",
-          "suggestion": "Addressed: verified at lead-spawn.ts:253; brief section 8a and the LW 4C block correct it; the follow-up applies to the WebUI claim executor only.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "boundary & contract",
-          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 342,
-          "finding": "Claim under doubt: (c) disableAllHooks:false + --setting-sources user narrow the switch-off and are safe to add — Never combined, never interactive, never with a project or plugin skill; --setting-sources user may suppress project skills; Bash writes bypass the Write/Edit guard path rules.",
-          "suggestion": "Addressed: LW 4C must run one interactive session with the complete launch (skill dispatch, guard fires, mid-session settings.local.json write) and list the Bash bypass among the open items.",
+          "file": ".shipwright/planning/adr/iterate-2026-11-29-s-spike-server-pty.md",
+          "line": 165,
+          "finding": "Claim under doubt: The repaired head passes the required PR Review check and the ADR states how honestly. — Traced pr-review-run.yml: no sensitive path in the net file list, internal author, so the Tier-3 step is skipped and the poster writes success. Only a stale needs-review label or a force-push mid-run could change that. The ADR is honest that green is a policy skip; the Tier-3 reviewer does not itself confirm the three repairs.",
+          "suggestion": "Confirm no needs-review label and push without force; keep the ADR sentence.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
           "category": "concurrency & ordering",
-          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 350,
-          "finding": "Claim under doubt: (b) one raw digit answers an AskUserQuestion menu — Single observations on haiku with one menu shape; no timing condition; a digit written before the menu renders lands in the prompt input.",
-          "suggestion": "Addressed: the WU 11 brief requires a post-write transcript check that the answer landed and a repeat probe in its gated live test.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "high",
-          "category": "boundary & contract",
-          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 345,
-          "finding": "Claim under doubt: (d) the cmd /d /c set-and-run wrapper is the claude-only env form to ship — Wrapping the launch line in cmd /c sends --name and the flattened task text through the cmd parser (percent expansion, & | ^ < > and quotes); TUI, kill-tree and menu keys were not checked under the wrapper.",
-          "suggestion": "Addressed in the plan: the WU 4A1 brief forbids any form where free text passes a shell parser, prefers a PTY whose program is claude itself with an argv array, and requires a byte-for-byte test with special characters plus the one-process/kill and digit checks under the chosen form.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "hidden coupling & blast radius",
-          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 353,
-          "finding": "Claim under doubt: (e) without windowsHide each call opens a visible cmd window in production — One sample from a console-less parent; other start paths may have a console.",
-          "suggestion": "Accepted: windowsHide:true is harmless either way; WU B2 keeps the confirm-with-a-live-child step.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "reversibility",
-          "file": ".shipwright/planning/campaigns/assistant-sessions/spike-findings.md",
-          "line": 128,
-          "finding": "Claim under doubt: (a) AskUserQuestion cannot coexist with dontAsk; --tools alone no longer suffices — Single run on haiku; a --settings permissions.allow rule was not tried; 'no longer' implies an untested regression.",
-          "suggestion": "Addressed: LW 4C may probe a --settings permissions.allow rule for AskUserQuestion under dontAsk once and prefer dontAsk if it works, recording why.",
+          "file": "scripts/spike-server-pty.ts",
+          "line": 1666,
+          "finding": "Claim under doubt: The /spike/write per-task claude.exe gate checks the task's current PTY tree. — ptyPids is filled only inside /spike/start; a PTY re-created through the terminal routes' ensure-or-create path after the shell exits is never recorded, so the gate walks a dead root and fails closed with 409. Not a bypass; the token guards both routes.",
+          "suggestion": "Record the pid on every spawn, or document that /spike/write tracks only PTYs started through /spike/start.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-11-29T23:27:29.988051+00:00",
-      "disposition": "Stage 3 ran at 3f-bis on b952c377; probes and findings are byte-identical at 9d285811 (only a two-line CI ratchet classification and review records changed since, both re-reviewed at Stages 1-2); its 7 doubts carry over and are addressed in the downstream unit briefs (webui 643, leadwright 156).",
+      "completed_at": "2026-11-30T00:10:04.673779+00:00",
+      "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
@@ -231,7 +159,7 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-11-29T23:27:29.446971+00:00",
+      "completed_at": "2026-11-30T00:10:04.246891+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
