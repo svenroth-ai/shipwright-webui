@@ -1,1 +1,0 @@
-Task Board cards show whose session a task is: one purple pill with the assistant's name (the assistant holding the task, else the one that created it, with how long it has held it); your own tasks show none. It replaces the nameless robot glyph and the grey claim chip.

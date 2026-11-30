@@ -1,20 +1,20 @@
 # Commit Change Log
 
-Generated: 2026-11-18T13:02:26.133797+00:00
-Source-State: run=iterate-2026-11-18-smartviewer-html-anchor-nav base=fd003cb656a1 release=v0.34.1
-Consistency-audit: last run 2026-09-29 (50 days earlier) — PASS
-Total commits: 1031
+Generated: 2026-11-29T22:54:56.001302+00:00
+Source-State: run=iterate-2026-11-29-s-spike-server-pty base=6c4dcb9f0abc release=v0.35.0
+Consistency-audit: last run 2026-09-29 (61 days earlier) — PASS
+Total commits: 1061
 
 ## Commit Distribution
 
 ```mermaid
 pie title Commit Types
-    "fix" : 405
-    "feat" : 273
-    "chore" : 171
-    "docs" : 79
+    "fix" : 410
+    "feat" : 286
+    "chore" : 173
+    "docs" : 88
     "refactor" : 37
-    "test" : 35
+    "test" : 36
     "other" : 16
     "ci" : 8
     "perf" : 5
@@ -23,10 +23,15 @@ pie title Commit Types
 
 ## Changes by Type
 
-### Fixes (fix) — 405 commits
+### Fixes (fix) — 410 commits
 
 | Date | Scope | Description | Commit |
 |------|-------|-------------|--------|
+| 2026-11-28 | security | bump hono, @hono/node-server 2.x and @hono/node-ws (#638) | 9a7f77ed1d67 |
+| 2026-11-25 | terminal | write chunked pty input off the event loop (#632) (#633) | e58eb7025cb6 |
+| 2026-11-24 | org | close the six proposal-window limits left by #629 (#630) | ee904d3afefd |
+| 2026-11-23 | org | list and countersign proposals written with the leadwright daemon header (W1) (#624) | 5717e7b588d5 |
+| 2026-11-23 | inbox | reminders follow-ups - badge "!" for unreadable reminders, deep link from Open in Triage, no warning for projects without a triage log (#622) | e32fcf844958 |
 | 2026-11-18 | viewer | in-page #fragment links in HTML preview scroll instead of opening a new tab (#613) | fd003cb656a1 |
 | 2026-11-18 | viewer | render relative images embedded in Markdown files (#612) | 62a28031f821 |
 | 2026-11-17 | smartviewer | keep tables intact through the markdown editor, add table source editing (#609) | f65594656a87 |
@@ -433,10 +438,23 @@ pie title Commit Types
 | 2026-04-11 | webui | resolve visual mockup deviations and 10 dead-write persistence gaps | 2fb62940177a |
 | 2026-04-11 | server | replace __dirname with ESM-compatible import.meta.url | db137a78054b |
 
-### Features (feat) — 273 commits
+### Features (feat) — 286 commits
 
 | Date | Scope | Description | Commit |
 |------|-------|-------------|--------|
+| 2026-11-30 | board | whose session - one purple assistant pill per card (AS-3) (#641) | 18eb76a75ca7 |
+| 2026-11-28 | org | show the operator's own words a lead cites, and the learning label (#637) | 6b03b3c66995 |
+| 2026-11-28 | org | keep rejected lead decisions and their reason (#636) | 8ccd6bcb9a56 |
+| 2026-11-28 | org | read file-line and journal-event evidence pointers (#635) | b96c256e7d55 |
+| 2026-11-24 | org | read the lead's evidence quote from the Evidence line (#631) | 0e257988d7a4 |
+| 2026-11-24 | org | harden proposal decisions - guard, own audit record, stale-entry check, text rules, skipped entries (#629) | 7078583e2e25 |
+| 2026-11-23 | org | edit the proposed line before countersigning (W4) (#627) | b4a21d105c8d |
+| 2026-11-23 | org | reject a proposed entry with an audit record (W3) (#626) | 9aaca5892f45 |
+| 2026-11-23 | org | structured proposal view - line, lead, beat, evidence and each quote (W2) (#625) | 26cb64d654d4 |
+| 2026-11-23 | reminders | mail and timer with repeat suppression (W4) (#621) | bdda219b78a1 |
+| 2026-11-22 | inbox | reminders in the Inbox (W3) (#620) | e36287334f83 |
+| 2026-11-22 | inbox | Inbox in the Triage look - compact rows, filter bar, detail dialog (W2) (#619) | 8e868e24cb47 |
+| 2026-11-22 | reminders | server bridge to the Shipwright reminder CLI (W1) (#618) | e47df3f3e8cd |
 | 2026-11-18 | triage | project dropdown independent of the Board filter (#611) | 7bab445d9b71 |
 | 2026-11-13 | inbox | Triage look for the Inbox, with foldable and reorderable project groups (#604) | d72a18341ae4 |
 | 2026-11-13 | triage | one orange behind-origin alert with hover/tap popover, darker severity legend (#603) | 3972d95af42e |
@@ -711,10 +729,12 @@ pie title Commit Types
 | 2026-04-11 | types | add shared TypeScript type definitions | 111b1ee75c90 |
 | 2026-04-10 | server | scaffold Hono server with health endpoint, CORS, and error handling | b002cd6e5a40 |
 
-### Chores (chore) — 171 commits
+### Chores (chore) — 173 commits
 
 | Date | Scope | Description | Commit |
 |------|-------|-------------|--------|
+| 2026-11-30 | events | fold 3 event files older than 14 days into the archive | 6c4dcb9f0abc |
+| 2026-11-18 | release | v0.34.1 (#614) | 50b61397a034 |
 | 2026-11-15 | compliance | reconcile B7 and H1 audit findings (#607) | ce715dba297b |
 | 2026-11-14 | events | switch to the per-run drops event layout (#606) | 591ed6ddb899 |
 | 2026-11-08 | codex-watcher | keep codex-task-watcher.ts at 300 lines (#585) | 49f95290369c |
@@ -887,10 +907,19 @@ pie title Commit Types
 | 2026-04-11 | test | add missing test prerequisites and design artifacts | eb43882cf8e8 |
 | 2026-04-11 | client | scaffold Vite 6 + React 19 project with TailwindCSS 4 | 5e114b881034 |
 
-### Documentation (docs) — 79 commits
+### Documentation (docs) — 88 commits
 
 | Date | Scope | Description | Commit |
 |------|-------|-------------|--------|
+| 2026-11-30 | spike | assistant-sessions spike findings (server PTY, menu keys, guard, env, CLI cold start) (#642) | 555ab307ba8a |
+| 2026-11-30 | campaign | apply the spike verdicts to the assistant-sessions plan (#643) | f6ebf390f6aa |
+| 2026-11-29 | lead-sessions | W0 mockups (#639) | 873e5e4d089f |
+| 2026-11-29 | campaign | define the assistant-sessions campaign (webui) (#640) | 1416114ffd60 |
+| 2026-11-27 | — | describe Shipwright as an AI software factory that you control (#634) | 23fe19078bf8 |
+| 2026-11-23 | planning | campaign brief for reviewing lead proposals in the WebUI (#623) | f17e0eae73a7 |
+| 2026-11-22 | reminders | redo W0 mockups in the real app branding (#617) | 72d39c6dcc04 |
+| 2026-11-22 | reminders | static HTML mockups for the reminders WebUI (W0) (#616) | 9f7f9199a8d2 |
+| 2026-11-22 | campaign | brief for reminders part 2 (reminders-webui), mockups first (#615) | 9f64921c073d |
 | 2026-10-31 | — | slim CLAUDE.md DO-NOT guards 25-33 to one-liners, move rationale to regression_guards.md (#550) | 6fb257c2b07b |
 | 2026-10-10 | — | correct prerequisites (Python 3.11+ with uv for the full npx flow) (#525) | df41250af9c4 |
 | 2026-10-07 | — | refresh Command Center board and task screenshots (#502) | 841d82cf20b2 |
@@ -1013,10 +1042,11 @@ pie title Commit Types
 | 2026-04-18 | webui/chat | sub-iterate A — assistant-ui renderer foundation | f7b64b4ef893 |
 | 2026-04-14 | webui | remove effort/thinking-depth UI and wire-through entirely | 43e8fc8a51ee |
 
-### Tests (test) — 35 commits
+### Tests (test) — 36 commits
 
 | Date | Scope | Description | Commit |
 |------|-------|-------------|--------|
+| 2026-11-24 | — | CRLF-safe W1 fixtures and a home guard for Org/Lead e2e specs (#628) | d6828ba73dee |
 | 2026-11-13 | triage | split TriageItemRow tests under the 300-line cap; tighten bloat baseline (#600) | 4832243c263b |
 | 2026-10-09 | e2e | repair the 25 stale specs - full isolated suite green (#518) | 5e852211f1fa |
 | 2026-10-09 | e2e | specs 55/80/80b seed and clean up their own fixtures (#517) | f683c8b688be |
@@ -1108,7 +1138,7 @@ pie title Commit Types
 
 | Metric | Value |
 |--------|-------|
-| Total commits | 1031 |
-| AI-assisted commits | 0 |
-| Human-authored commits | 1031 |
+| Total commits | 1061 |
+| AI-assisted commits | 989 |
+| Human-authored commits | 72 |
 
