@@ -71,6 +71,18 @@ Production follow-up found by the 3f-bis code review (outside this unit): the sh
 metacharacters (`qCmd`); WU 4A1's start route will build commands from server-side input and must not rely on them
 as they are (also a row in the findings' plan-change table).
 
+## Semgrep finding spawn-shell-true (2026-11-30)
+Semgrep OSS flagged `scripts/spike-server-pty.ts` (`ptyManager.spawn(taskId, { cwd, shell, env })`) as
+`javascript.lang.security.audit.spawn-shell-true` (code-scanning alert 461, review thread on PR #642). Checked by
+hand: it is a false positive. The rule matches any `$X.spawn(..., {shell: $Y})`; here `spawn` is the in-house
+`PtyManager.spawn` (`server/src/terminal/pty-manager.ts`), whose `shell` field is the shell binary to start, not
+Node's `child_process` `shell: true` option. The value comes from the probe's fixed `SHELLS` allowlist and
+`PtyManager.spawn` re-checks it against the ADR-067 basename allowlist and throws otherwise; no caller text reaches
+a shell parser through this call. The probe is unwired (no import, no npm script, no CI job) and loopback plus
+per-run token only. Resolution: the same inline `nosemgrep` with a rationale comment that
+`server/src/terminal/routes.ts` already carries for the production call of the same API. An inline suppression
+needs no accepted-risk register entry (`scripts/ci/accepted_risk_scan.py`, module docstring).
+
 ## Internal cascade (opus)
 Spec review: reject then pass after four fixes (claim-executor follow-up mapped, third spawn site, 6a verdict, 6b to
 LW 8). Code review: pass, ten low/medium findings fixed. Doubt review: six doubts, all addressed in the plan-change
