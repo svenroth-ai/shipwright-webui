@@ -171,7 +171,17 @@ function validateParsed(parsed: unknown): LeadwrightStateResult {
   if (!verdict.ok) {
     return { ok: false, reason: "invalid", detail: `${verdict.path}: ${verdict.message}`.slice(0, 300) };
   }
-  return { ok: true, state: parsed as LeadwrightState };
+  // The result is cached and shared by every caller: freeze it so no caller
+  // can poison the cache by mutating the state (external code review).
+  return { ok: true, state: deepFreeze(parsed) as LeadwrightState };
+}
+
+function deepFreeze<T>(value: T): T {
+  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value)) deepFreeze(child);
+  }
+  return value;
 }
 
 /**
@@ -187,7 +197,9 @@ export function readLeadwrightState(leadsRoot: string, deps: LeadwrightStateRead
     if (noFollow === undefined && (deps.lstatSync ?? lstatSync)(target).isSymbolicLink()) {
       return { ok: false, reason: "symlink" };
     }
-    fd = open(target, fsConstants.O_RDONLY | (noFollow ?? 0));
+    // O_NONBLOCK (POSIX): a FIFO planted at the path must not block the event
+    // loop in open(); the fstat below then refuses it as not a regular file.
+    fd = open(target, fsConstants.O_RDONLY | (noFollow ?? 0) | (fsConstants.O_NONBLOCK ?? 0));
   } catch (err) {
     const code = (err as NodeJS.ErrnoException)?.code;
     if (code === "ENOENT") {

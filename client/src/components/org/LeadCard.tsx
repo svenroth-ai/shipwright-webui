@@ -60,6 +60,10 @@ export function LeadCard({ lead }: { lead: LeadRosterEntry }) {
               {lead.name}
             </span>
             <span className="ro2">{lead.domain} — reports to you</span>
+            {/* Stage and active state from leadwright.json (assistant-sessions WU B1). */}
+            <span className="ro2" style={{ display: "block" }} data-testid="lead-stage-status">
+              Stage: {lead.stage} · {lead.status === "active" ? "active" : "inactive"}
+            </span>
           </span>
         </span>
         <span className="ctl">
@@ -79,7 +83,7 @@ export function LeadCard({ lead }: { lead: LeadRosterEntry }) {
         </span>
       </div>
 
-      {/* Block 2 — Role: one sentence extracted from charter.md. */}
+      {/* Block 2 — Role: the assistant's skill and what it hands on (WU B1). */}
       <div className="rolebox" data-block="role" data-testid="lead-card-role">
         <b>Role.</b> {roleText(lead.role)}
       </div>

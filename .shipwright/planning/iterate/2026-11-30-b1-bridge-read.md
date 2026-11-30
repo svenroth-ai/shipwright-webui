@@ -91,7 +91,9 @@ both changed criteria listed as "assignments made without you").
   narrow check-then-open window (the same check the pre-B1 reader made; `leadsRoot` is
   operator-controlled config). The cache key is `mtimeMs:ctimeMs:size:ino` per target
   path (ino is advisory; Leadwright writes by tmp+rename, which also moves mtime/ctime),
-  failures cached too, a vanished file drops its entry. Missing file = `absent` (the
+  failures cached too, a vanished file drops its entry. The open adds `O_NONBLOCK` so
+  a FIFO cannot stall the event loop, and the cached state is deep-frozen because
+  every caller shares it. Missing file = `absent` (the
   presence signal). Zero-length = `empty` (a lost write, never "no assistants").
   `schemaVersion` above 1 is refused by name. Validation runs a small JSON-schema subset
   validator (`core/json-schema-subset.ts`) against the vendored schema, which refuses
@@ -199,3 +201,27 @@ both changed criteria listed as "assignments made without you").
 | 7 | openai | medium | lstat fallback race | accepted-and-fixed: documented trust boundary (operator-controlled `leadsRoot`) |
 | 8 | glm | medium | contract must be merged origin/main | accepted: 1eb60d0 is `origin/main` |
 | 9 | glm | low | mtime granularity | accepted: key includes ctime, size and inode |
+
+## Stage-1 Spec Review
+
+- Round 1 (opus, commit 34835bf): **REJECT** on AC1 — the server returned stage and
+  status, but the Org page rendered neither. Fixed: each lead card's header shows
+  "Stage: <stage> · active|inactive" (`lead-stage-status`), covered by a LeadCard unit
+  test and an e2e test with two assistants in `leadwright.json`.
+
+## External-Code-Review-Findings
+
+Verdicts: openai `revise`, glm `approve`. The review saw a code-only diff (vendored
+schemas and e2e fixtures excluded for size).
+
+| # | Reviewer | Severity | Finding | Disposition |
+|---|---|---|---|---|
+| 1 | openai | high | vendored state schema not in the diff | rejected-with-reason: excluded from the reviewed diff only; `server/src/vendor/leadwright/leadwright-state.schema.json` is committed and the drift test lists it |
+| 2 | openai | high | wizard keeps legacy reads | rejected-with-reason: scoped to B2/14C by the brief, allowlisted by name, disclosed under Out of Scope |
+| 3 | openai | medium | only the consumed slice is validated | rejected-with-reason: deliberate (internal architecture + plan review); the rest of the file is not this repo's contract and is never returned to a caller by type |
+| 4 | openai | medium | a FIFO at the path blocks `open()` | accepted-and-fixed: `O_NONBLOCK` on the open, `fstat` still refuses a non-regular file |
+| 5 | glm | medium | lookup collapses reader failures into `leadwright_invalid` | rejected-with-reason: the lookup reasons feed staleness labels only ("state unreadable"); the named reason reaches the operator on the Org page's own error, which uses the full mapping |
+| 6 | glm | medium | no CI content pin for the state schema | accepted-and-fixed: a reader test pins schemaVersion, the id pattern, both assistant arms and the read fields |
+| 7 | glm | low | cached state is mutable and shared | accepted-and-fixed: the validated state is deep-frozen, with a test |
+| 8 | glm | low | walker recurses into `const`/`enum` data | rejected-with-reason: not so — the walker only descends into schema-map keywords, `oneOf`, `items` and `additionalProperties` |
+| 9 | glm | low | guard dropped `lstatSync` | rejected-with-reason: `requireChartLead` only calls `orgChartCore(deps)`, which goes through the reader's own defaults |

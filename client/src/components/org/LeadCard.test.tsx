@@ -56,6 +56,20 @@ describe("LeadCard — block order (AC-2)", () => {
   });
 });
 
+describe("LeadCard — stage and active state (assistant-sessions B1 AC1)", () => {
+  it("shows each assistant's stage and whether it is active", () => {
+    const Wrapper = makeWrapper();
+    render(
+      <Wrapper>
+        <LeadCard lead={{ ...UNMEASURED_LEAD, stage: "proposes", status: "active" }} />
+        <LeadCard lead={{ ...UNMEASURED_LEAD, leadId: "writer", stage: "acts", status: "inactive" }} />
+      </Wrapper>,
+    );
+    const lines = screen.getAllByTestId("lead-stage-status").map((el) => el.textContent);
+    expect(lines).toEqual(["Stage: proposes · active", "Stage: acts · inactive"]);
+  });
+});
+
 describe("LeadCard — not-measured contract (AC-3)", () => {
   it("every unmeasured figure renders the literal text 'not measured', never blank/zero/dash", () => {
     const Wrapper = makeWrapper();

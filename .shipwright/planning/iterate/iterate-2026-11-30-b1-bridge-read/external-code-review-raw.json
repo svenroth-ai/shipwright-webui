@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- Category: spec  \n  Severity: high  \n  File: `server/src/core/leadwright-state-reader.ts:167`  \n  Finding: The supplied diff does not add `leadwright-state.schema.json` or update `preflight-input.schema.json`. The reader loads the state schema from disk, so without that file, a valid `leadwright.json` returns `leadwright_state_read_failed` and the Org UI enters the broken state. The new drift test also requires the file to exist.  \n  Suggestion: Include both schema files from the specified Leadwright `origin/main` contract and run the route and drift tests against that checkout.\n\n- Category: spec  \n  Severity: high  \n  File: `server/src/external/org/__tests__/no-legacy-org-reads.test.ts:24`  \n  Finding: The test explicitly permits the wizard\u2019s verdict and commit paths to keep reading `org-chart.json` and `daemon-config.json`. This leaves the no-legacy-reads acceptance criterion unmet. A Leadwright installation containing only `leadwright.json` passes the wizard\u2019s new presence gate but still exercises legacy reads during setup.  \n  Suggestion: Move the wizard\u2019s per-assistant reads to the shared reader or gate the legacy flow until its replacement is available. Remove the read exceptions from the test.\n\n- Category: spec  \n  Severity: medium  \n  File: `server/src/core/leadwright-state-reader.ts:163`  \n  Finding: The reader validates a projection containing only `schemaVersion` and `assistants`, then returns the complete document as validated state. A schema mismatch in `runtime` or another discarded subtree passes validation. The new test explicitly expects this behavior, contrary to the fail-closed requirement.  \n  Suggestion: Validate the complete parsed document against the vendored schema and assert that a malformed schema-defined subtree produces the named invalid-state error.\n\n- Category: edge-case  \n  Severity: medium  \n  File: `server/src/core/leadwright-state-reader.ts:190`  \n  Finding: The synchronous open happens before the regular-file check. On POSIX, if `leadwright.json` is a FIFO with no writer, the open can block the server event loop before `fstatSync` gets a chance to reject it.  \n  Suggestion: Use a nonblocking open where supported and continue checking the opened descriptor before reading.\n\n**Overall assessment \u2014 ship-with-fixes.** The shared reader and presence gate are a viable approach. Include the vendored contracts, close the legacy read paths, and enforce validation of the complete state before shipping. The workspace command was blocked, so this assessment is based on the supplied diff.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "Overall the diff is a solid, well-tested implementation of B1: the reader, projection, presence rewiring, legacy-file grep test, and client gating all land per spec. Findings:\n\n- Category: bug | Severity: medium\n  File: server/src/external/org/org-chart-lookup.ts (`readState`)\n  Finding: The lookup collapses every reader failure except absent/symlink \u2014 including `empty`, `unsupported_version`, and `read_failed` \u2014 into `leadwright_invalid`. The spec's \"fail closed with a named error\" is preserved at the reader level, but the staleness surfaces (e.g. `last-run`'s `cadenceUnresolvedReason`) will report a newer `schemaVersion` as a generic \"state unreadable\" instead of the specific named reason the reader produces.\n  Suggestion: Thread the distinct reasons through (at minimum `unsupported_version`), or record the collapse as a deliberate decision in the iterate spec.\n\n- Category: test | Severity: medium\n  File: server/src/types/leadwright-schema-drift.test.ts (added block) and server/src/core/leadwright-state-reader.test.ts (vendored-schema describe)\n  Finding: AC-3 (\"a vendored schema that differs from LW's published one fails the drift test\") is satisfied only by directory-driven enumeration feeding the real-checkout drift check, which typically requires a configured checkout and may skip in CI. Unlike the preflight schemas \u2014 which additionally have `leadwright-preflight.test.ts` pinning specific vendored fields \u2014 `leadwright-state.schema.json` has no content pin; only `findUnsupportedKeywords(...) === []` is checked. A drifted re-vendor could pass CI silently when the checkout check is skipped.\n  Suggestion: Add a small fidelity test pinning the fields the reader's consumed slice depends on (`schemaVersion`, the `assistants` shape, `wake` oneOf, the `you`-reservation pattern, the archived arm).\n\n- Category: edge-case | Severity: low\n  File: server/src/core/leadwright-state-reader.ts (cache) / leadwright-state-reader.test.ts (`expect(second).toBe(first)`)\n  Finding: The cache returns the same object reference, and the test locks that in. `LeadwrightAssistant` has an index signature inviting mutation; any caller mutating `result.state` poisons the cache for every later reader. No current caller mutates, but nothing guards it.\n  Suggestion: Either document \"treat as frozen\" on `LeadwrightStateResult`, or `Object.freeze` the cached state.\n\n- Category: edge-case | Severity: low\n  File: server/src/core/json-schema-subset.ts (`findUnsupportedKeywords` walk)\n  Finding: The walker recurses into values of `const`/`enum` entries (arrays are walked). A `const`/`enum` whose value is an object/array containing a key like `format` or `minItems` would be reported as an unsupported keyword of the schema itself, refusing a perfectly valid vendored schema. Rare (generated zod schemas mostly use scalar consts), but a false positive here fails the reader at startup.\n  Suggestion: Don't recurse into `const`/`enum`/`required` values \u2014 treat their contents as data.\n\n- Category: regression | Severity: low\n  File: server/src/routes/org.ts, server/src/routes/org-writes.ts (`requireChartLead(c, leadId, { leadsRoot })`)\n  Finding: `lstatSync` was dropped from the guard deps; `org-chart-lead-guard.ts` isn't in the diff. Tests that call the guard with only `{ leadsRoot }` and succeed suggest it defaults internally, but if the guard's own symlink/probe paths ever dereference `deps.lstatSync` unconditionally (e.g. in an error path the passing tests don't reach), production would crash there.\n  Suggestion: Re-read the guard file to confirm every `lstatSync` use is defaulted; the spec's \"re-read every cited path\" rule applies here.\n\nNon-findings I checked and consider sound: the mtime cache (ino/ctime key + tmp/rename fixture is correct), the O_NOFOLLOW/ELOOP handling including the Windows lstat fallback, the parse-error sanitization (only position leaks to the client), archived-assistant `manages`/`reports_to` re-parenting, and the presence-signal semantics (403/5xx \u2192 broken, never absent \u2014 explicitly regression-tested).\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-11-30-b1-bridge-read",
+    "at": "2026-11-30T12:26:46.950641+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

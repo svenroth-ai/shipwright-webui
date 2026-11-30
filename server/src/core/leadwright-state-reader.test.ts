@@ -192,4 +192,47 @@ describe("vendored leadwright-state.schema.json — the validator covers it", ()
     const schema = JSON.parse(readFileSync(VENDORED_SCHEMA, "utf8")) as unknown;
     expect(findUnsupportedKeywords(schema)).toEqual([]);
   });
+
+  // Content pin for the consumed slice: runs in CI even when the real-checkout
+  // drift check skips, so a re-vendor that changes what this reader depends
+  // on goes red here (external code review).
+  it("pins the consumed slice: schemaVersion 1, the id pattern, the two assistant arms and the fields the views read", () => {
+    const schema = JSON.parse(readFileSync(VENDORED_SCHEMA, "utf8")) as {
+      required: string[];
+      properties: { schemaVersion: unknown; assistants: { patternProperties: Record<string, unknown> } };
+      $defs: { Assistant: { oneOf: Array<{ required: string[]; properties: Record<string, { const?: unknown; enum?: unknown }> }> } };
+    };
+    expect(schema.required).toEqual(["schemaVersion"]);
+    expect(schema.properties.schemaVersion).toEqual({ const: 1 });
+    expect(Object.keys(schema.properties.assistants.patternProperties)).toEqual(["^(?!you$)[a-z0-9][a-z0-9-]*$"]);
+    const arms = schema.$defs.Assistant.oneOf;
+    expect(arms).toHaveLength(2);
+    for (const arm of arms) {
+      expect(arm.required).toEqual(expect.arrayContaining(["name", "skill", "reports_to", "wake", "output", "status"]));
+      expect(Object.keys(arm.properties)).toEqual(expect.arrayContaining(["stage"]));
+    }
+    expect(arms.map((arm) => arm.properties.status.const ?? arm.properties.status.enum)).toEqual(
+      expect.arrayContaining([["active", "inactive"], "archived"]),
+    );
+  });
+});
+
+describe("cached state is shared, so it is frozen", () => {
+  let root: string;
+  beforeEach(() => {
+    resetLeadwrightStateCache();
+    root = mkdtempSync(path.join(tmpdir(), "lw-state-frozen-"));
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it("a caller cannot mutate the state every later reader receives", () => {
+    writeAssistants(root, { planner: makeAssistant("planner") });
+    const result = readLeadwrightState(root);
+    if (!result.ok) throw new Error("expected ok");
+    expect(Object.isFrozen(result.state)).toBe(true);
+    expect(Object.isFrozen(result.state.assistants!.planner)).toBe(true);
+    expect(() => {
+      (result.state.assistants!.planner as { name: string }).name = "hijacked";
+    }).toThrow();
+  });
 });

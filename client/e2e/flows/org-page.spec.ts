@@ -155,6 +155,19 @@ test.describe("Org page — present, one lead (AC-1/AC-2/AC-3/AC-8)", () => {
   });
 
   // @covers FR-01.71
+  test("two assistants in leadwright.json both show with their stage and whether they are active (B1 AC1)", async ({ page }) => {
+    writeChart({
+      planner: { name: "Planner", stage: "proposes" },
+      writer: { name: "Writer", reports_to: "planner", stage: "acts", status: "inactive" },
+    });
+    await page.goto("/org");
+    const planner = page.locator('[data-testid="lead-card"][data-lead-id="planner"]');
+    const writer = page.locator('[data-testid="lead-card"][data-lead-id="writer"]');
+    await expect(planner.getByTestId("lead-stage-status")).toHaveText("Stage: proposes · active");
+    await expect(writer.getByTestId("lead-stage-status")).toHaveText("Stage: acts · inactive");
+  });
+
+  // @covers FR-01.71
   test("renders a real lead-question-threads.json thread — round order, marker stripped, open + answered rounds (FR-04.42 AC-a/c)", async ({ page }) => {
     const threadsPath = path.join(LEADS_ROOT, LEAD_ID, "lead-question-threads.json");
     writeFileSync(
