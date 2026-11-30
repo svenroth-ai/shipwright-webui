@@ -1,0 +1,25 @@
+{
+ "stage": 1,
+ "verdict": "PASS",
+ "spec_citations": [
+  {
+   "spec_ref": "Unit scope: the ADR records that a same-user caller can forge both headers",
+   "divergence": "recorded in the iterate spec and the guard comment only; the F3 ADR must carry it (partial, not blocking)",
+   "diff_location": "server/src/lib/operator-route-guard.ts:22",
+   "kind": "partial"
+  },
+  {
+   "spec_ref": "Iterate AC6: the learnings file Leadwright names is shown",
+   "divergence": "advisory: no test exercises a non-default learnings_path",
+   "diff_location": "server/src/routes/org.ts:177",
+   "kind": "advisory"
+  },
+  {
+   "spec_ref": "Brief 5c: no paths in browser replies",
+   "divergence": "advisory: secret_unavailable permission message carries the secret file's absolute path and the account name",
+   "diff_location": "server/src/core/leadwright-cli-client.ts:192",
+   "kind": "advisory"
+  }
+ ],
+ "summary": "PASS. All unit ACs, iterate ACs 1-7 and B1 carry-overs met; deferrals recorded in 9A/4A1/6 live specs. Notes: write the header-forgery sentence into the ADR; add a non-default learnings_path test; secret_unavailable permission message carries an absolute path and account name. Met: Unit AC1 / iterate AC1+AC3: legacy commit and frozen file PUTs answer 409 moved, write nothing; Iterate AC1: wizard shows the notice; pre-Finish check read-only; Iterate AC2: charter tile and PUT charter route removed; Unit AC2 / iterate AC4: conflict 412 with current, denied 403, exit/ok agree; Unit AC3: contract test fails on contractVersion change; Unit AC4: operator secret on stdin only (argv and env checked); Unit AC5: guard 403 without Origin / Sec-Fetch-Site / untrusted origin, CLI not called; existing policy; UA audited; Unit AC6: tailscale same-origin ts.net origin accepted; windowsHide true and no shell on every CLI child; Preflight transport respects exit codes; Remaining direct writers decided and recorded; UI pending state for every CLI call; B1 carry-overs (presence, retry, not-set-up component, test rename, CLI entry, commit.ts comment, digest, ORG_ROOT, parent name, slice cache, learnings_path, read_failed code, single roster read, parent_lead_id, racy-git, wizard gaps)"
+}

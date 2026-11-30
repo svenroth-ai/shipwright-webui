@@ -1,0 +1,1 @@
+The Org page no longer reports a broken organization while Leadwright replaces its state file, shows the learnings file Leadwright names, names a lead's parent by name, and error details no longer contain file paths.

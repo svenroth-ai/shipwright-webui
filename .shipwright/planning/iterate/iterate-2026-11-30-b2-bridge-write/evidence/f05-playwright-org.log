@@ -1,0 +1,110 @@
+[build] copied src/config -> dist/config
+[build] copied src/vendor -> dist/vendor
+[36mvite v6.4.3 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 5045 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                                                 [39m[1m[2m    1.97 kB[22m[1m[22m[2m │ gzip:   1.00 kB[22m
+[2mdist/[22m[32massets/geist-mono-symbols2-wght-normal-GZpp1pK2.woff2      [39m[1m[2m    5.80 kB[22m[1m[22m
+[2mdist/[22m[32massets/geist-mono-cyrillic-ext-wght-normal-I4S5GZfc.woff2  [39m[1m[2m    6.18 kB[22m[1m[22m
+[2mdist/[22m[32massets/geist-mono-vietnamese-wght-normal-D8KDMBhC.woff2    [39m[1m[2m    7.72 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-vietnamese-wght-normal-CBcvBZtf.woff2         [39m[1m[2m   10.25 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-ext-wght-normal-DlzME5K_.woff2          [39m[1m[2m   11.23 kB[22m[1m[22m
+[2mdist/[22m[32massets/geist-mono-cyrillic-wght-normal-BmXc_FBt.woff2      [39m[1m[2m   12.88 kB[22m[1m[22m
+[2mdist/[22m[32massets/geist-mono-latin-ext-wght-normal-DrnZ1wKl.woff2     [39m[1m[2m   14.78 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-wght-normal-DqGufNeO.woff2           [39m[1m[2m   18.75 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-wght-normal-CkhJZR-_.woff2              [39m[1m[2m   19.00 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2       [39m[1m[2m   25.96 kB[22m[1m[22m
+[2mdist/[22m[32massets/geist-mono-latin-wght-normal-B_7UjwxQ.woff2         [39m[1m[2m   29.90 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-wght-normal-Dx4kXJAl.woff2              [39m[1m[2m   48.26 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-ext-wght-normal-DO1Apj_S.woff2          [39m[1m[2m   85.07 kB[22m[1m[22m
+[2mdist/[22m[35massets/EmbeddedTerminal-6GBZ9nXN.css                       [39m[1m[2m    5.24 kB[22m[1m[22m[2m │ gzip:   1.92 kB[22m
+[2mdist/[22m[35massets/index-BYOhwbjw.css                                  [39m[1m[2m  188.01 kB[22m[1m[22m[2m │ gzip:  34.94 kB[22m
+[2mdist/[22m[36massets/channel-XvaHSHCe.js                                 [39m[1m[2m    0.12 kB[22m[1m[22m[2m │ gzip:   0.13 kB[22m
+[2mdist/[22m[36massets/init-Gi6I4Gst.js                                    [39m[1m[2m    0.15 kB[22m[1m[22m[2m │ gzip:   0.13 kB[22m
+[2mdist/[22m[36massets/chunk-2Q5K7J3B-gnLJrsvD.js                          [39m[1m[2m    0.19 kB[22m[1m[22m[2m │ gzip:   0.16 kB[22m
+[2mdist/[22m[36massets/chunk-XXDRQBXY-CU8ukpiM.js                          [39m[1m[2m    0.23 kB[22m[1m[22m[2m │ gzip:   0.21 kB[22m
+[2mdist/[22m[36massets/chunk-JWPE2WC7-Bj2fRjqM.js                          [39m[1m[2m    0.30 kB[22m[1m[22m[2m │ gzip:   0.21 kB[22m
+[2mdist/[22m[36massets/chunk-5VM5RSS4-E-G8sGsW.js                          [39m[1m[2m    0.37 kB[22m[1m[22m[2m │ gzip:   0.27 kB[22m
+[2mdist/[22m[36massets/stateDiagram-v2-MP3YSRHH--zXCer4p.js                [39m[1m[2m    0.43 kB[22m[1m[22m[2m │ gzip:   0.30 kB[22m
+[2mdist/[22m[36massets/classDiagram-ZZMXUADV-Cm1aamvp.js                   [39m[1m[2m    0.47 kB[22m[1m[22m[2m │ gzip:   0.32 kB[22m
+[2mdist/[22m[36massets/classDiagram-v2-VYDZK3BY-Cm1aamvp.js                [39m[1m[2m    0.47 kB[22m[1m[22m[2m │ gzip:   0.32 kB[22m
+[2mdist/[22m[36massets/chunk-POPQ4Y6H-UrnRUSg7.js                          [39m[1m[2m    0.53 kB[22m[1m[22m[2m │ gzip:   0.38 kB[22m
+[2mdist/[22m[36massets/swimlanesDiagram-VR7AAH4N-Cmqucp_Y.js               [39m[1m[2m    0.55 kB[22m[1m[22m[2m │ gzip:   0.37 kB[22m
+[2mdist/[22m[36massets/infoDiagram-27XIBGKW-Bc2d9M5G.js                    [39m[1m[2m    0.59 kB[22m[1m[22m[2m │ gzip:   0.40 kB[22m
+[2mdist/[22m[36massets/sizeCapture-INFHLROL-B68kwWVp.js                    [39m[1m[2m    1.00 kB[22m[1m[22m[2m │ gzip:   0.56 kB[22m
+[2mdist/[22m[36massets/ordinal-Cboi1Yqb.js                                 [39m[1m[2m    1.19 kB[22m[1m[22m[2m │ gzip:   0.57 kB[22m
+[2mdist/[22m[36massets/railroadDiagram-O6MQD6OU-BYeX264h.js                [39m[1m[2m    1.61 kB[22m[1m[22m[2m │ gzip:   0.76 kB[22m
+[2mdist/[22m[36massets/abnfDiagram-VCTEODGH-Ba2QhEr8.js                    [39m[1m[2m    1.81 kB[22m[1m[22m[2m │ gzip:   0.89 kB[22m
+[2mdist/[22m[36massets/chunk-F27PBJKO-CweOSU4M.js                          [39m[1m[2m    1.88 kB[22m[1m[22m[2m │ gzip:   0.83 kB[22m
+[2mdist/[22m[36massets/pegDiagram-XKGWAZYB-BPRhKOLq.js                     [39m[1m[2m    1.96 kB[22m[1m[22m[2m │ gzip:   0.92 kB[22m
+[2mdist/[22m[36massets/ebnfDiagram-PWID7BFC-CtIOxrpr.js                    [39m[1m[2m    2.01 kB[22m[1m[22m[2m │ gzip:   0.88 kB[22m
+[2mdist/[22m[36massets/arc-t_P3KGmb.js                                     [39m[1m[2m    3.44 kB[22m[1m[22m[2m │ gzip:   1.48 kB[22m
+[2mdist/[22m[36massets/diagram-Z3DM3KII-KlUI5UeU.js                        [39m[1m[2m    4.24 kB[22m[1m[22m[2m │ gzip:   1.86 kB[22m
+[2mdist/[22m[36massets/defaultLocale-DX6XiGOO.js                           [39m[1m[2m    4.69 kB[22m[1m[22m[2m │ gzip:   2.18 kB[22m
+[2mdist/[22m[36massets/linear-CL35-64p.js                                  [39m[1m[2m    5.66 kB[22m[1m[22m[2m │ gzip:   2.31 kB[22m
+[2mdist/[22m[36massets/diagram-UQ7AKVKN-C9y0i_Vu.js                        [39m[1m[2m    6.23 kB[22m[1m[22m[2m │ gzip:   2.68 kB[22m
+[2mdist/[22m[36massets/pieDiagram-E7YTZNPT-BUOHmC5m.js                     [39m[1m[2m    6.35 kB[22m[1m[22m[2m │ gzip:   2.65 kB[22m
+[2mdist/[22m[36massets/diagram-S7CK7UJ4-Cki7R12m.js                        [39m[1m[2m    8.35 kB[22m[1m[22m[2m │ gzip:   3.72 kB[22m
+[2mdist/[22m[36massets/cynefinDiagram-5FMLGOSQ-D1Um74hz.js                 [39m[1m[2m   10.10 kB[22m[1m[22m[2m │ gzip:   3.63 kB[22m
+[2mdist/[22m[36massets/stateDiagram-D77RDMKH-CvP-SKlV.js                   [39m[1m[2m   10.36 kB[22m[1m[22m[2m │ gzip:   3.62 kB[22m
+[2mdist/[22m[36massets/diagram-VSXAHHWV-B6GDWXTh.js                        [39m[1m[2m   10.82 kB[22m[1m[22m[2m │ gzip:   4.17 kB[22m
+[2mdist/[22m[36massets/dagre-GXQ25YYZ-ccZzY_zW.js                          [39m[1m[2m   11.14 kB[22m[1m[22m[2m │ gzip:   4.18 kB[22m
+[2mdist/[22m[36massets/chunk-SVP7TREG-CSbdK--P.js                          [39m[1m[2m   15.76 kB[22m[1m[22m[2m │ gzip:   4.43 kB[22m
+[2mdist/[22m[36massets/diagram-VX7I27RA-CrvwoxR2.js                        [39m[1m[2m   16.07 kB[22m[1m[22m[2m │ gzip:   5.73 kB[22m
+[2mdist/[22m[36massets/ishikawaDiagram-5VMMS53U-BqTp1Bzn.js                [39m[1m[2m   17.57 kB[22m[1m[22m[2m │ gzip:   6.67 kB[22m
+[2mdist/[22m[36massets/kanban-definition-UXKFOSKX-B4TWzBkE.js              [39m[1m[2m   20.70 kB[22m[1m[22m[2m │ gzip:   7.29 kB[22m
+[2mdist/[22m[36massets/sankeyDiagram-P5KCCOFB-DzkoRMRO.js                  [39m[1m[2m   23.39 kB[22m[1m[22m[2m │ gzip:   8.58 kB[22m
+[2mdist/[22m[36massets/journeyDiagram-3NMN7TZE-C2YtiD4P.js                 [39m[1m[2m   23.57 kB[22m[1m[22m[2m │ gzip:   8.35 kB[22m
+[2mdist/[22m[36massets/mindmap-definition-YA3MSWOX-hcHhanzg.js             [39m[1m[2m   23.63 kB[22m[1m[22m[2m │ gzip:   8.00 kB[22m
+[2mdist/[22m[36massets/wardleyDiagram-VM6X3IG4-CkFWgT6k.js                 [39m[1m[2m   26.10 kB[22m[1m[22m[2m │ gzip:   6.94 kB[22m
+[2mdist/[22m[36massets/gitGraphDiagram-WWUBYQGX-BiE2HxFf.js                [39m[1m[2m   29.94 kB[22m[1m[22m[2m │ gzip:   8.87 kB[22m
+[2mdist/[22m[36massets/erDiagram-RLTQ6QDP-L7VzxdEg.js                      [39m[1m[2m   30.93 kB[22m[1m[22m[2m │ gzip:  10.63 kB[22m
+[2mdist/[22m[36massets/requirementDiagram-BXWQKSXE-CGh9zLRh.js             [39m[1m[2m   31.21 kB[22m[1m[22m[2m │ gzip:   9.82 kB[22m
+[2mdist/[22m[36massets/timeline-definition-24CTP7MA-CHptRgNf.js            [39m[1m[2m   31.34 kB[22m[1m[22m[2m │ gzip:  10.42 kB[22m
+[2mdist/[22m[36massets/quadrantDiagram-AXDQQJYC-DCxOh29d.js                [39m[1m[2m   34.49 kB[22m[1m[22m[2m │ gzip:  10.13 kB[22m
+[2mdist/[22m[36massets/layout-5d-BS5lq.js                                  [39m[1m[2m   35.44 kB[22m[1m[22m[2m │ gzip:  12.75 kB[22m
+[2mdist/[22m[36massets/chunk-IMKFNOWR-BMX9w-Lj.js                          [39m[1m[2m   38.58 kB[22m[1m[22m[2m │ gzip:  12.66 kB[22m
+[2mdist/[22m[36massets/vennDiagram-4TSXK5OY-KaG1zlp7.js                    [39m[1m[2m   42.37 kB[22m[1m[22m[2m │ gzip:  15.80 kB[22m
+[2mdist/[22m[36massets/blockDiagram-I7D4REHJ-DbrquQm1.js                   [39m[1m[2m   43.16 kB[22m[1m[22m[2m │ gzip:  13.91 kB[22m
+[2mdist/[22m[36massets/xychartDiagram-S5SC5T6Z-DxNmpntw.js                 [39m[1m[2m   44.51 kB[22m[1m[22m[2m │ gzip:  12.60 kB[22m
+[2mdist/[22m[36massets/chunk-TICWLB2K-Cdsd5mat.js                          [39m[1m[2m   49.30 kB[22m[1m[22m[2m │ gzip:  15.77 kB[22m
+[2mdist/[22m[36massets/flowDiagram-HODETNUW-DctAExHW.js                    [39m[1m[2m   62.61 kB[22m[1m[22m[2m │ gzip:  20.04 kB[22m
+[2mdist/[22m[36massets/c4Diagram-7LVT6UL2-kVyO3itV.js                      [39m[1m[2m   65.56 kB[22m[1m[22m[2m │ gzip:  18.83 kB[22m
+[2mdist/[22m[36massets/ganttDiagram-EL5Y4UJY-D_lmo2mM.js                   [39m[1m[2m   69.70 kB[22m[1m[22m[2m │ gzip:  23.56 kB[22m
+[2mdist/[22m[36massets/cose-bilkent-JH36ORCC-C4dWoPkv.js                   [39m[1m[2m   81.72 kB[22m[1m[22m[2m │ gzip:  22.48 kB[22m
+[2mdist/[22m[36massets/swimlanes-42K2YHIH-1RN6Tefa.js                      [39m[1m[2m  117.12 kB[22m[1m[22m[2m │ gzip:  42.83 kB[22m
+[2mdist/[22m[36massets/sequenceDiagram-WJ2MYXX4-CLVj752r.js                [39m[1m[2m  117.45 kB[22m[1m[22m[2m │ gzip:  31.27 kB[22m
+[2mdist/[22m[36massets/architectureDiagram-5GKGNRK7-BiOxfTpv.js            [39m[1m[2m  152.02 kB[22m[1m[22m[2m │ gzip:  43.22 kB[22m
+[2mdist/[22m[36massets/katex-C5jXJg4s.js                                   [39m[1m[2m  261.33 kB[22m[1m[22m[2m │ gzip:  77.57 kB[22m
+[2mdist/[22m[36massets/cytoscape.esm-DTSO7Bv0.js                           [39m[1m[2m  443.72 kB[22m[1m[22m[2m │ gzip: 142.36 kB[22m
+[2mdist/[22m[36massets/EmbeddedTerminal-DCQiPBCd.js                        [39m[1m[2m  497.43 kB[22m[1m[22m[2m │ gzip: 132.76 kB[22m
+[2mdist/[22m[36massets/MarkdownEditorModal-BcvvVf0S.js                     [39m[1m[33m  655.00 kB[39m[22m[2m │ gzip: 218.84 kB[22m
+[2mdist/[22m[36massets/cynefin-OW5HDTMX-CZX80li_.js                        [39m[1m[33m  690.86 kB[39m[22m[2m │ gzip: 155.11 kB[22m
+[2mdist/[22m[36massets/mermaid.core-CJXTn2j2.js                            [39m[1m[33m  697.80 kB[39m[22m[2m │ gzip: 172.48 kB[22m
+[2mdist/[22m[36massets/index-J-e_yswa.js                                   [39m[1m[33m1,984.73 kB[39m[22m[2m │ gzip: 585.63 kB[22m
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 10.39s[39m
+
+Running 14 tests using 1 worker
+
+[1A[2K[1/14] [chromium] › e2e\flows\106-leadwright-setup-wizard.spec.ts:73:3 › Leadwright lead-setup wizard › Org page's New lead CTA opens the wizard at question 1
+[1A[2K[2/14] [chromium] › e2e\flows\106-leadwright-setup-wizard.spec.ts:81:3 › Leadwright lead-setup wizard › all 7 questions are answered without typing a project id, path, or action id, reaching the verdict step
+[1A[2K[3/14] [chromium] › e2e\flows\106-leadwright-setup-wizard.spec.ts:126:3 › Leadwright lead-setup wizard › no leadwright checkout configured blocks Finish (Done criterion (e))
+[1A[2K[4/14] [chromium] › e2e\flows\lead-inventory-page.spec.ts:142:3 › Lead Inventory page › a lead with beats and steps renders both, band chips included, plus its authority panel (AC-1/AC-4)
+[1A[2K[5/14] [chromium] › e2e\flows\lead-inventory-page.spec.ts:171:3 › Lead Inventory page › a beat carrying an unclaimed-effect audit entry renders a visible warning ON the beat (AC-2a)
+[1A[2K[6/14] [chromium] › e2e\flows\leadwright-gate-org-presence.spec.ts:70:5 › Leadwright board affordances — org-chart presence gate › absent — no org chart installed (AC a, c) › Bot dropdown and BellDot are hidden from the board toolbar; a lead-tagged task's chip still renders
+[1A[2K[7/14] [chromium] › e2e\flows\leadwright-gate-org-presence.spec.ts:100:5 › Leadwright board affordances — org-chart presence gate › absent — no org chart installed (AC a, c) › the New Task dialog's lead fields are hidden, but the dialog itself still works
+[1A[2K[8/14] [chromium] › e2e\flows\leadwright-gate-org-presence.spec.ts:129:5 › Leadwright board affordances — org-chart presence gate › broken — invalid leadwright.json, not absent (AC b) › Bot dropdown, BellDot, and the New dialog's lead fields still render
+[1A[2K[9/14] [chromium] › e2e\flows\org-page.spec.ts:57:3 › Org page — absent chart (AC-6a/AC-6b) › hides the nav entries and shows the not-installed empty state on direct navigation
+[1A[2K[10/14] [chromium] › e2e\flows\org-page.spec.ts:93:3 › Org page — invalid chart (AC-7) › keeps the nav entries and shows a page-level error naming the failure
+[1A[2K[11/14] [chromium] › e2e\flows\org-page.spec.ts:120:3 › Org page — present, one lead (AC-1/AC-2/AC-3/AC-8) › renders chart -> shared docs -> lead cards in that fixed order, five blocks per card, unmeasured fields read 'not measured'
+[1A[2K[12/14] [chromium] › e2e\flows\org-page.spec.ts:158:3 › Org page — present, one lead (AC-1/AC-2/AC-3/AC-8) › two assistants in leadwright.json both show with their stage and whether they are active (B1 AC1)
+[1A[2K[13/14] [chromium] › e2e\flows\org-page.spec.ts:171:3 › Org page — present, one lead (AC-1/AC-2/AC-3/AC-8) › renders a real lead-question-threads.json thread — round order, marker stripped, open + answered rounds (FR-04.42 AC-a/c)
+[1A[2K[14/14] [chromium] › e2e\flows\org-page.spec.ts:235:3 › Org page — present, one lead (AC-1/AC-2/AC-3/AC-8) › the lead card offers no charter edit and the charter file is left alone (assistant-sessions WU B2)
+[1A[2K  14 passed (9.0s)

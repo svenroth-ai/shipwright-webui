@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-11-30-b2-bridge-write",
+  "date": "2026-11-30",
+  "section": "Iterate — change: freeze legacy Leadwright writes; CLI client and operator-route guard (campaign assistant-sessions B2)",
+  "title": "Every WebUI write to Leadwright goes through its CLI; legacy org writes answer 409",
+  "context": "Since B1 the Org pages read leadwright.json, but the legacy wizard and the file PUT still wrote org-chart.json, daemon-config.json and charters, which nothing reads. Later units (4A1, 6, 9A) must write through Leadwright's CLI, partly with the operator secret.",
+  "decision": "Legacy writes answer 409 moved_to_leadwright_json and write nothing; charter PUT and tile removed. One CLI client (vendored contract v1 pinned, exit+ok+error.code must agree, HTTP map, secret on stdin only, windowsHide, no shell) and an operator-route guard (Sec-Fetch-Site same-origin + trusted Origin, UA audit, fail closed) for 4A1/6 to mount.",
+  "consequences": "countersign, reject, audit-append and beat-register-release stay direct writers (no CLI command; not leadwright.json); learnings edits until 14C. A same-user caller can forge both guard headers; under HONO_HOST or the open profile any Origin is trusted. Plain-http Tailscale browsers send no Sec-Fetch-Site: operator decides at 4A1/6.",
+  "rationale": "Only Leadwright writes its files; one shared client and guard avoid three drifting copies in 4A1, 6 and 9A. A failed or killed write reports outcome unknown, never not-written. Presence stays leadwright.json absent until 9A adds a contract-based signal.",
+  "rejected": "Hide the wizard only; write leadwright.json directly under a lock; let each later unit build its own CLI call and guard; add secret reader and guard with their first caller.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ""
+}

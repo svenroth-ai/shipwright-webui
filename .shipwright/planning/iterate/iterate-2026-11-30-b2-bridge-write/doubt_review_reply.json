@@ -1,0 +1,41 @@
+{
+ "verdict": "PASS",
+ "summary": "PASS. Freeze, child-process handling, reader and guard held under attack; one medium (failed reported as applied:false) and four lows.",
+ "doubts": [
+  {
+   "severity": "medium",
+   "lens": "adversarial",
+   "claim_under_doubt": "a generic failed refusal is reported as applied:false although the contract says re-read first",
+   "disproof_attempt": "pass applied through only when present, else applied:null + outcomeUnknown:true; outcomeUnknown on every downgrade to failed",
+   "file": "server/src/core/leadwright-cli-client.ts:298"
+  },
+  {
+   "severity": "low",
+   "lens": "adversarial",
+   "claim_under_doubt": "the logged transport reason is truncated before the secret is scrubbed, so a straddling secret survives in part",
+   "disproof_attempt": "scrub before truncating, or redact stderr on operator calls",
+   "file": "server/src/core/leadwright-cli-client.ts:159"
+  },
+  {
+   "severity": "low",
+   "lens": "adversarial",
+   "claim_under_doubt": "non-operator calls inherit the session identity variables",
+   "disproof_attempt": "strip them on every spawn",
+   "file": "server/src/core/leadwright-cli-client.ts:94"
+  },
+  {
+   "severity": "low",
+   "lens": "adversarial",
+   "claim_under_doubt": "refused requests are audited too, so the audit file is unbounded; path not clipped",
+   "disproof_attempt": "clip path; carry rate/order to the 4A1/6 mount; correct the disposition",
+   "file": "server/src/lib/operator-route-guard.ts:84"
+  },
+  {
+   "severity": "low",
+   "lens": "adversarial",
+   "claim_under_doubt": "contract pre-check and write are two spawns: a checkout change in between is not caught",
+   "disproof_attempt": "state in the 4A1 carry-over; optionally key the check on bin mtime",
+   "file": "server/src/core/leadwright-cli-client.ts:229"
+  }
+ ]
+}

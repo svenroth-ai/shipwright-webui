@@ -1,0 +1,55 @@
+{
+ "section": "b2-bridge-write",
+ "verdict": "PASS",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "readability",
+   "file": "server/src/external/org/org-chart-lookup.ts",
+   "line": 94,
+   "finding": "readAllLeadOrgInfo has no production caller after the single-read roster; two comments still name it (org-leads-composite.ts:134, last-run.ts:62)",
+   "suggestion": "delete it and its test block; point the comments at leadOrgInfoLookup(read.state)"
+  },
+  {
+   "severity": "low",
+   "category": "security",
+   "file": "server/src/core/leadwright-cli-client.ts",
+   "line": 159,
+   "finding": "transport_failed reason (stderr) is logged without scrubbing the operator secret",
+   "suggestion": "scrub outcome.reason on operator calls; test a child echoing stdin to stderr"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/core/leadwright-cli-client.ts",
+   "line": 89,
+   "finding": "spec Design Notes say the child env is never extended; the code adds LEADWRIGHT_LEADS_ROOT and drops identity vars",
+   "suggestion": "update the spec"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/external/org/lead-doc-read.ts",
+   "line": 60,
+   "finding": "non-.md learnings_path is reported as path_traversal",
+   "suggestion": "own error code learnings_path_not_markdown"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/external/org/legacy-write-freeze.ts",
+   "line": 31,
+   "finding": "backslash and dot-segment charter freeze forms are not pinned by tests",
+   "suggestion": "add cases; consider refusing target.kind charter in the write core"
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/components/wizard/LeadSetupWizard/VerdictStep.tsx",
+   "line": 134,
+   "finding": "error text says Try again although retry cannot create a lead; a rejected mutation shows nothing",
+   "suggestion": "reword and show for commit.isError too"
+  }
+ ],
+ "summary": "PASS. Freeze, transport, CLI client, guard and carry-overs meet the spec; one medium (dead readAllLeadOrgInfo) and five low findings, none blocking."
+}
