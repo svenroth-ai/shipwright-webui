@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-11-30-reminders-not-installed-quiet",
+  "date": "2026-11-30",
+  "section": "FR-01.76 Reminders in the Inbox",
+  "title": "A missing reminder tool is a quiet setup state, not a fault",
+  "context": "A standalone WebUI without the Shipwright plugins has no reminder CLI. The server answered engine-unavailable for every project and the Inbox showed a large red 'Reminders are unavailable' banner listing all projects plus a '!' on the sidebar badge on every visit.",
+  "decision": "The reminder bridge flags engine-unavailable with notInstalled: true only when the CLI script is absent or uv is not found (ENOENT, via the new resolveUvDetailed / RunResult.notFound). When EVERY project says not installed the client stays silent (no banner, no '!'), aria-disables + New reminder and shows one muted line in the Settings Reminder mail card. A real fault stays red but is one line with a Details toggle.",
+  "consequences": "Standalone installs see no reminder alarm. A uv that hangs or fails, a lone not-installed project next to readable ones, and every other failure state still raise the banner and the '!'. The API change is additive (one boolean on the existing state).",
+  "rationale": "No tool means no reminders can exist, so nothing can be missed; an alarm there is noise. Deciding on an explicit flag instead of matching the reason text keeps the distinction robust.",
+  "rejected": "Match the reason text on the client (fragile); a Settings switch to turn reminders on/off (redundant: not installed already means off); treat a timed-out uv as not installed (would hide a broken install).",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ""
+}

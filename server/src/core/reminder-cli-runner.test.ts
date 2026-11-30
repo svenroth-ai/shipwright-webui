@@ -7,7 +7,8 @@ import { runReminderDue, runReminderWrite, type ReminderCliDeps } from "./remind
 import { GOOD_ANSWER } from "./reminder-fixtures.js";
 
 const runUv = async () => ({ ok: true, stdout: "uv 0.11.9", stderr: "" });
-const noUv = async () => ({ ok: false, stdout: "", stderr: "" });
+const noUv = async () => ({ ok: false, stdout: "", stderr: "", code: null, notFound: true });
+const hungUv = async () => ({ ok: false, stdout: "", stderr: "", code: null });
 const SCRIPT = "C:/cache/reminder_cli.py";
 
 function deps(spawn: ReminderCliDeps["spawn"], extra: Partial<ReminderCliDeps> = {}): ReminderCliDeps {
@@ -55,6 +56,19 @@ describe("reminder CLI bridge: due", () => {
     expect(await runReminderDue("C:/p", deps(spawn, { run: noUv }))).toMatchObject({ kind: "engine-unavailable", reason: expect.stringMatching(/uv isn't installed/) });
     expect(spawned).toBe(0);
     expect(await runReminderDue("C:/p", deps(async () => ({ code: -1, stdout: "", stderr: "", spawnError: "ENOENT" })))).toMatchObject({ kind: "engine-unavailable" });
+  });
+
+  // @covers FR-01.76
+  it("only a missing script or a missing uv is flagged notInstalled; a uv that fails to start is a real fault", async () => {
+    const spawn = async () => ({ code: 0, stdout: "", stderr: "" });
+    expect(await runReminderDue("C:/p", deps(spawn, { existsFn: () => false }))).toMatchObject({ kind: "engine-unavailable", notInstalled: true });
+    expect(await runReminderDue("C:/p", deps(spawn, { run: noUv }))).toMatchObject({ kind: "engine-unavailable", notInstalled: true });
+    expect(await runReminderWrite("C:/p", { operation: "done", id: "rem-aabbccdd" }, deps(spawn, { existsFn: () => false }))).toMatchObject({ kind: "engine-unavailable", notInstalled: true });
+    // uv present but timing out / failing: a real fault, never the quiet state.
+    expect(await runReminderDue("C:/p", deps(spawn, { run: hungUv }))).toMatchObject({ kind: "engine-unavailable", notInstalled: false });
+    expect(await runReminderDue("C:/p", deps(spawn, { run: async () => ({ ok: false, stdout: "", stderr: "", code: 1 }) }))).toMatchObject({ kind: "engine-unavailable", notInstalled: false });
+    const broken = await runReminderDue("C:/p", deps(async () => ({ code: -1, stdout: "", stderr: "", spawnError: "ENOENT" })));
+    expect(broken).toMatchObject({ kind: "engine-unavailable", notInstalled: false });
   });
 
   // @covers FR-01.04

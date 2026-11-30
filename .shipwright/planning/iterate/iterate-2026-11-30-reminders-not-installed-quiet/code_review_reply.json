@@ -1,0 +1,69 @@
+{
+ "verdict": "APPROVE",
+ "summary": "Round 1 REQUEST_CHANGES (1 high, 2 medium, 5 low); round 2 APPROVE after all fixes, 1 low follow-up fixed.",
+ "review": [
+  {
+   "severity": "high",
+   "file": "client/src/pages/inbox/reminderProblems.ts",
+   "line": 43,
+   "disposition": "fixed: quiet only when ALL projects are not installed (remindersNotSetUp); otherwise it is an unavailable project; tests added",
+   "finding": "A lone not-installed project next to readable ones vanished silently (no banner, no '!')."
+  },
+  {
+   "severity": "medium",
+   "file": "server/src/core/reminder-cli-runner.ts",
+   "line": 148,
+   "disposition": "fixed: RunResult.notFound (ENOENT only) + resolveUvDetailed; a hung or failing uv is UV_BROKEN with notInstalled false; tests added",
+   "finding": "Any non-ok uv probe (timeout, non-zero) was flagged notInstalled."
+  },
+  {
+   "severity": "medium",
+   "file": "client/e2e/flows/inbox-reminders.spec.ts",
+   "line": 214,
+   "disposition": "fixed: skips when SHIPWRIGHT_REMINDER_CLI_PATH is set",
+   "finding": "Unmocked not-installed E2E breaks when a real reminder CLI is wired in."
+  },
+  {
+   "severity": "low",
+   "file": "client/src/pages/inbox/ReminderBanners.tsx",
+   "line": 63,
+   "disposition": "fixed: neutral wording, 'could not be loaded', unsupported-version Details line; tests in ReminderBanners.test.tsx",
+   "finding": "Wording wrong for unsupported-version and first failed request."
+  },
+  {
+   "severity": "low",
+   "file": "client/src/pages/InboxPage.tsx",
+   "line": 118,
+   "disposition": "fixed: aria-disabled + aria-describedby sibling sr-only reason; click no-op",
+   "finding": "Disabled-button reason only in a title tooltip."
+  },
+  {
+   "severity": "low",
+   "file": "client/src/components/settings/ReminderEngineStatus.tsx",
+   "line": 9,
+   "disposition": "fixed: helpers moved to lib/remindersApi.ts",
+   "finding": "components importing from pages."
+  },
+  {
+   "severity": "low",
+   "file": "client/src/components/settings/ReminderEngineStatus.test.tsx",
+   "line": 30,
+   "disposition": "fixed: waits for query success; mixed-project case added",
+   "finding": "Negative test asserted before the query settled."
+  },
+  {
+   "severity": "low",
+   "file": "client/src/components/settings/ReminderEngineStatus.tsx",
+   "line": 33,
+   "disposition": "fixed: local click flag",
+   "finding": "Check again disabled during background polls."
+  },
+  {
+   "severity": "low",
+   "file": "client/src/pages/InboxPage.tsx",
+   "line": 130,
+   "disposition": "fixed: sibling span referenced by aria-describedby",
+   "finding": "(round 2) sr-only reason inside the button doubles the accessible name."
+  }
+ ]
+}

@@ -59,6 +59,13 @@ describe("probe helpers", () => {
     expect(bad.code).toBeNull();
   });
 
+  // @covers FR-01.76 — "not found" is told apart from a failing run (a missing reminder tool is a quiet setup state).
+  it("defaultRun flags notFound only for a missing binary, never for a working or failing one", async () => {
+    expect((await defaultRun("shipwright-no-such-binary-xyz", ["--version"])).notFound).toBe(true);
+    expect((await defaultRun("node", ["--version"])).notFound).toBeUndefined();
+    expect((await defaultRun("node", ["-e", "process.exit(3)"])).notFound).toBeUndefined();
+  });
+
   // @covers FR-01.51 — the bug fix: a tool present ONLY in ~/.local/bin (off the
   // process PATH) is found because defaultRun augments the lookup PATH. Proven on
   // POSIX with a fake executable; this is the exact Mac cold-start scenario.

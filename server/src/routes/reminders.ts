@@ -12,7 +12,7 @@
  * spirit; the Python lock is the only one that coordinates the file).
  *
  * Every answer carries an explicit `state`. A CLI that is missing, an answer we
- * cannot read, an unknown `contractVersion`, a failed triage read
+ * cannot read (`notInstalled: true` when the tool or uv is simply absent — a setup state, not a fault), an unknown `contractVersion`, a failed triage read
  * (`triageError`) and damaged store lines (`reminderCorruptLines`) are each a
  * named state with their data intact — none of them ever looks like "nothing
  * due". `sourceRoot` / `reminderStore` (local paths) are dropped from every
@@ -63,7 +63,7 @@ function dueResponse(result: ReminderDueResult): { status: 200 | 502 | 503; body
       return { status: 200, body: { state: degraded ? "degraded" : "ok", ...result.view } };
     }
     case "engine-unavailable":
-      return { status: 503, body: { state: "engine-unavailable", reason: result.reason, repairCommand: result.repairCommand } };
+      return { status: 503, body: { state: "engine-unavailable", reason: result.reason, repairCommand: result.repairCommand, notInstalled: result.notInstalled } };
     case "store-busy":
       return { status: 503, body: { state: "store-busy", reason: result.message } };
     case "unsupported-version": {
@@ -89,7 +89,7 @@ function writeResponse(result: ReminderWriteResult, id: string): { status: 200 |
     case "not-found":
       return { status: 404, body: { error: "not_found", message: result.message } };
     case "engine-unavailable":
-      return { status: 503, body: { error: "engine_unavailable", reason: result.reason, repairCommand: result.repairCommand } };
+      return { status: 503, body: { error: "engine_unavailable", reason: result.reason, repairCommand: result.repairCommand, notInstalled: result.notInstalled } };
     case "store-busy":
       return { status: 503, body: { error: "store_busy", message: result.message } };
     case "unreadable":

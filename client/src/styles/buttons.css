@@ -83,7 +83,8 @@
   outline: none;
   box-shadow: var(--focus);
 }
-.btn-primary:disabled {
+.btn-primary:disabled,
+.btn-primary[aria-disabled="true"] {
   opacity: 0.6;
   cursor: not-allowed;
 }

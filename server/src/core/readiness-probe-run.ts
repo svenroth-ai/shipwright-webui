@@ -21,6 +21,8 @@ export interface RunResult {
    *  The uv python-find fallback gates on THIS, not the version-shaped `ok`:
    *  `uv python find` prints a decimal-less PATH on a clean exit (#380 lesson). */
   code?: number | null;
+  /** True only when the program itself was not found (ENOENT) — not on a timeout or a failing run. */
+  notFound?: boolean;
 }
 export type RunFn = (cmd: string, args?: string[]) => Promise<RunResult>;
 
@@ -97,7 +99,7 @@ function parseExecResult(
   const ok = !error && /\d+\.\d+/.test(out + err);
   const errCode = error?.code;
   const code = error == null ? 0 : typeof errCode === "number" ? errCode : null;
-  return { ok, stdout: out, stderr: err, code };
+  return { ok, stdout: out, stderr: err, code, ...(errCode === "ENOENT" ? { notFound: true } : {}) };
 }
 
 /**

@@ -30,7 +30,7 @@ import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js
 import { READINESS_REPAIR_COMMAND, shipwrightCacheRoot, type RunFn } from "./readiness-probe.js";
 import { resolveMainCheckout } from "./reminder-main-root.js";
 import { parseDueAnswer, type ReminderDueView } from "./reminder-contract.js";
-import { resolveUv } from "./uv-runner.js";
+import { resolveUvDetailed, type UvResolution } from "./uv-runner.js";
 
 export const REMINDER_CLI_TIMEOUT_MS = 30_000;
 
@@ -63,7 +63,12 @@ export type ReminderWriteInput =
 
 /** Shared failure states of every call. Nothing here ever reads as "nothing due". */
 export type ReminderCliFailure =
-  | { kind: "engine-unavailable"; reason: string; repairCommand: string }
+  /**
+   * `notInstalled`: the reminder tool (or uv) is simply not on this machine, e.g. a standalone WebUI without
+   * the Shipwright plugins. That is a setup state, not a fault: the UI shows no alarm for it. `false` means it
+   * is installed but could not start, which IS a fault.
+   */
+  | { kind: "engine-unavailable"; reason: string; repairCommand: string; notInstalled: boolean }
   | { kind: "store-busy"; message: string }
   | { kind: "failed"; reason: string };
 
@@ -99,6 +104,7 @@ export function resolveReminderCliScript(
 
 const ENGINE_MISSING = "The reminder engine isn't installed.";
 const UV_MISSING = "uv isn't installed — reminders need it to run in a managed Python 3.11+.";
+const UV_BROKEN = "uv is installed but did not answer (it timed out or failed).";
 
 function isDirectory(p: string): boolean {
   try {
@@ -108,8 +114,8 @@ function isDirectory(p: string): boolean {
   }
 }
 
-function unavailable(reason: string): ReminderCliFailure {
-  return { kind: "engine-unavailable", reason, repairCommand: READINESS_REPAIR_COMMAND };
+function unavailable(reason: string, notInstalled = false): ReminderCliFailure {
+  return { kind: "engine-unavailable", reason, repairCommand: READINESS_REPAIR_COMMAND, notInstalled };
 }
 
 const stderrLines = (stderr: string): string[] => stderr.split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean);
@@ -133,15 +139,16 @@ function isCliRefusal(stderr: string): boolean {
 
 interface Prepared {
   script: string;
-  uv: NonNullable<Awaited<ReturnType<typeof resolveUv>>>;
+  uv: UvResolution;
 }
 
 async function prepare(deps: ReminderCliDeps): Promise<Prepared | ReminderCliFailure> {
   const script = resolveReminderCliScript(deps);
-  if (!script) return unavailable(ENGINE_MISSING);
-  const uv = await resolveUv({ run: deps.run, homeDir: deps.homeDir, baseEnv: deps.baseEnv });
-  if (!uv) return unavailable(UV_MISSING);
-  return { script, uv };
+  if (!script) return unavailable(ENGINE_MISSING, true);
+  const probe = await resolveUvDetailed({ run: deps.run, homeDir: deps.homeDir, baseEnv: deps.baseEnv });
+  // Only a uv that is simply not there is a quiet setup state; one that hangs or fails is a real fault.
+  if (!probe.uv) return probe.missing ? unavailable(UV_MISSING, true) : unavailable(UV_BROKEN);
+  return { script, uv: probe.uv };
 }
 
 const isFailure = (p: Prepared | ReminderCliFailure): p is ReminderCliFailure => "kind" in p;

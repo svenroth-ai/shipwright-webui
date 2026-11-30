@@ -5,8 +5,11 @@
  * triage read (`triageError`) and damaged store lines (`reminderCorruptLines`)
  * are surfaced next to the data that was read. A project that only SHARES
  * another registration's store is not counted twice for damaged lines.
+ * A reminder tool that is simply NOT INSTALLED (`notInstalled`, e.g. a
+ * standalone WebUI without the Shipwright plugins) is no problem at all: there
+ * can be no reminders to miss, so it raises no banner and no "!" (`notSetUp`).
  */
-import { hasData, type ReminderProjectDue } from "../../lib/remindersApi";
+import { hasData, remindersNotSetUp, type ReminderProjectDue } from "../../lib/remindersApi";
 
 export interface ReminderProblems {
   /** Projects whose reminders could not be read at all (tool missing, unknown version, ...). */
@@ -23,6 +26,8 @@ export interface ReminderProblems {
    * count is only what WAS read: the sidebar badge shows a "!" for it. Damaged lines alone do not (the rest was read).
    */
   cannotRead: boolean;
+  /** Every project answered "the reminder tool is not installed here": reminders are off, quietly (no banner, no "!"). */
+  notSetUp: boolean;
 }
 
 export function reminderProblems(
@@ -32,7 +37,9 @@ export function reminderProblems(
   const unavailable: ReminderProblems["unavailable"] = [];
   const triageErrors: ReminderProblems["triageErrors"] = [];
   let corruptLines = 0;
-  for (const p of projects ?? []) {
+  const notSetUp = remindersNotSetUp(projects, requestFailed);
+  // Quiet ONLY when the whole machine has no reminder tool (notSetUp: then there is nothing to report).
+  for (const p of notSetUp ? [] : (projects ?? [])) {
     if (!hasData(p)) {
       unavailable.push({ projectId: p.projectId, state: p.state, reason: typeof p.reason === "string" ? p.reason : null });
       continue;
@@ -47,5 +54,6 @@ export function reminderProblems(
     requestFailed,
     any: requestFailed || unavailable.length > 0 || triageErrors.length > 0 || corruptLines > 0,
     cannotRead: requestFailed || unavailable.length > 0 || triageErrors.length > 0,
+    notSetUp,
   };
 }

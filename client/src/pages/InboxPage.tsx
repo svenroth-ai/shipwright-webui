@@ -48,6 +48,8 @@ import { useProjects } from "../hooks/useProjects";
 import { glossaryLookup } from "../lib/glossary";
 import { applyProjectOrder, moveProject } from "../lib/triageProjectOrder";
 
+const NOT_SET_UP = "Reminders aren't set up on this machine. They come with the Shipwright plugins.";
+
 export default function InboxPage() {
   const { projectGroups: sessionGroups, openCount: sessionCount, isLoading: sessionsLoading, tasksById } = useInboxData();
   const navigate = useNavigate();
@@ -108,18 +110,31 @@ export default function InboxPage() {
         small={<span data-testid="inbox-header-count">({openCount} open)</span>}
         testId="inbox-header"
         actions={
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => {
-              setCreated(null);
-              setNewOpen(true);
-            }}
-            disabled={realProjects.length === 0}
-            data-testid="inbox-new-reminder"
-          >
-            + New reminder
-          </button>
+          <>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => {
+                if (reminders.problems.notSetUp) return;
+                setCreated(null);
+                setNewOpen(true);
+              }}
+              disabled={realProjects.length === 0}
+              // aria-disabled (not disabled) keeps it focusable, so keyboard and screen-reader users reach the reason.
+              aria-disabled={reminders.problems.notSetUp || undefined}
+              aria-describedby={reminders.problems.notSetUp ? "inbox-new-reminder-off" : undefined}
+              title={reminders.problems.notSetUp ? NOT_SET_UP : undefined}
+              data-testid="inbox-new-reminder"
+            >
+              + New reminder
+            </button>
+            {/* A sibling, not a child: the button keeps its name "+ New reminder"; this is its description. */}
+            {reminders.problems.notSetUp && (
+              <span id="inbox-new-reminder-off" className="sr-only">
+                {NOT_SET_UP}
+              </span>
+            )}
+          </>
         }
       />
 

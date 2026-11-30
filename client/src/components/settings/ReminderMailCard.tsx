@@ -11,6 +11,7 @@
 import { useEffect, useState } from "react";
 
 import { useReminderMail, useSaveReminderMail, useSendReminderTestMail } from "../../hooks/useReminderMail";
+import { ReminderEngineStatus } from "./ReminderEngineStatus";
 import { ReminderMailFields, type MailForm } from "./ReminderMailFields";
 
 type Result = { tone: "ok" | "error"; text: string } | null;
@@ -84,6 +85,7 @@ export function ReminderMailCard() {
           Off by default. When on, the server mails you about due items. The alert in the Inbox works with or without it.
         </p>
       </div>
+      <ReminderEngineStatus />
       {err && (
         <p role="alert" data-testid="reminder-mail-last-error" style={{ margin: 0, fontSize: "13px", color: "#fff", background: "#7a1f17", border: "1px solid #f97066", borderRadius: "var(--radius-button)", padding: "10px 12px", overflowWrap: "anywhere" }}>
           <b>Mail to {err.recipient} failed:</b> {err.message.replace(/\.+$/, "")}. {data?.settings.checkInterval === "daily" ? "The server tries again at tomorrow's check (one check a day)." : "The server tries again at the next check (at most 3 tries per item and day)."}

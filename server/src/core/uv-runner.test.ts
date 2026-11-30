@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveUv } from "./uv-runner.js";
+import { resolveUv, resolveUvDetailed } from "./uv-runner.js";
 
 describe("resolveUv", () => {
   it("returns null when uv doesn't answer --version (never a python fallback)", async () => {
@@ -39,5 +39,16 @@ describe("resolveUv", () => {
     });
     expect(out?.bin).toBe("uv");
     expect(out?.env.PATH).toContain("/home/test/.local/bin");
+  });
+});
+
+// @covers FR-01.76
+describe("resolveUvDetailed", () => {
+  it("missing is true only when uv was not found; a timeout or failing uv is broken, not missing", async () => {
+    expect(await resolveUvDetailed({ run: async () => ({ ok: false, stdout: "", stderr: "", code: null, notFound: true }) })).toEqual({ uv: null, missing: true });
+    expect(await resolveUvDetailed({ run: async () => ({ ok: false, stdout: "", stderr: "", code: null }) })).toEqual({ uv: null, missing: false });
+    expect(await resolveUvDetailed({ run: async () => ({ ok: false, stdout: "", stderr: "", code: 2 }) })).toEqual({ uv: null, missing: false });
+    const ok = await resolveUvDetailed({ run: async () => ({ ok: true, stdout: "uv 0.11.9", stderr: "", code: 0 }), platform: "win32" });
+    expect(ok).toMatchObject({ missing: false, uv: { bin: "uv" } });
   });
 });

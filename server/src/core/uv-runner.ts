@@ -47,13 +47,24 @@ export interface ResolveUvDeps {
  * spawn needs. Null means "uv isn't there" — not "python isn't there".
  */
 export async function resolveUv(deps: ResolveUvDeps = {}): Promise<UvResolution | null> {
+  return (await resolveUvDetailed(deps)).uv;
+}
+
+/**
+ * `resolveUv` plus WHY uv is unusable: `missing` is true only when the probe
+ * could not find the program at all (ENOENT); a timeout, a non-zero exit or an
+ * output without a version is an installed-but-broken uv (`missing: false`).
+ */
+export async function resolveUvDetailed(
+  deps: ResolveUvDeps = {},
+): Promise<{ uv: UvResolution; missing: false } | { uv: null; missing: boolean }> {
   const run = deps.run ?? defaultRun;
   const probe = await run("uv", ["--version"]);
-  if (!probe.ok) return null;
+  if (!probe.ok) return { uv: null, missing: probe.notFound === true };
 
   const platform = deps.platform ?? process.platform;
   const homeDir = deps.homeDir ?? os.homedir();
   const env = probeEnv(platform, homeDir, deps.baseEnv ?? process.env);
   const bin = platform === "win32" ? "uv" : resolvePosixBin("uv", env);
-  return { bin, env };
+  return { uv: { bin, env }, missing: false };
 }
