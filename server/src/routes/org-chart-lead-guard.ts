@@ -2,10 +2,11 @@
  * routes/org-chart-lead-guard.ts — `requireChartLead`, split out of
  * `org.ts` (which crossed the 300-line convention once the countersign
  * write route landed) so every plain-surface `:leadId`-scoped route —
- * charter PUT, beat-register/release, learnings/audit GET — shares ONE
+ * beat-register/release, learnings/audit GET (the charter PUT is gone since
+ * assistant-sessions WU B2) — shares ONE
  * chart-membership check rather than each mount growing its own.
  *
- * Code-review fix (LOW, consistency): the charter PUT route refuses an
+ * Code-review fix (LOW, consistency): the (since removed) charter PUT route refused an
  * unregistered leadId (the HIGH external-review fix below); the two GET
  * routes previously only shape-checked the leadId and never checked chart
  * membership, so a stale/decommissioned lead directory left on disk would
@@ -14,7 +15,7 @@
  * Doubt-review fix (HIGH, security): a shape-invalid RAW leadId must be
  * REJECTED here, never deferred to a downstream core's own check. That
  * deferral was safe for the two GET routes (their cores re-validate the
- * SAME raw string), but not for the PUT charter route: `resolveOrgAllowlistedTarget`
+ * SAME raw string), but not for the (since removed) PUT charter route: `resolveOrgAllowlistedTarget`
  * derives its OWN, more lenient "leadId" by slicing the path.resolve()-
  * normalized absolute path, and Hono decodes a `%2f` in the route param
  * (but not in path segmentation) — so a raw leadId of `"ghost-lead/"` (from

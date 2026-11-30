@@ -7,54 +7,13 @@ import { describe, expect, it, vi } from "vitest";
 import path from "node:path";
 
 import {
-  LEADWRIGHT_CLI_CONTRACT_VERSION,
   leadwrightCliHttp,
   runLeadwrightCli,
   runLeadwrightOperatorCli,
   type LeadwrightCliOutcome,
 } from "./leadwright-cli-client.js";
-import { fakeChild, type FakeChild } from "./leadwright-process.test-fixtures.js";
+import { CHECKOUT, SECRET, contractReply, refusal, scriptedSpawn, secretDeps } from "./leadwright-cli-client.test-fixtures.js";
 
-const CHECKOUT = path.join("C:", "lw-checkout");
-const SECRET = "A".repeat(20) + "b".repeat(20) + "_-9";
-
-interface Scripted {
-  stdout: unknown;
-  code: number | null;
-}
-
-/** A spawn fake that answers each call with the next scripted reply and records argv, options and stdin. */
-function scriptedSpawn(replies: Scripted[]) {
-  const calls: Array<{ command: string; args: string[]; options: Record<string, unknown>; stdin: string; child: FakeChild }> = [];
-  const spawn = vi.fn((command: string, args: string[], options: Record<string, unknown>) => {
-    const child = fakeChild();
-    const call = { command, args, options, stdin: "", child };
-    calls.push(call);
-    child.stdin.on("data", (chunk: Buffer) => {
-      call.stdin += chunk.toString("utf-8");
-    });
-    const reply = replies.shift() ?? { stdout: "", code: 1 };
-    setImmediate(() => {
-      const text = typeof reply.stdout === "string" ? reply.stdout : JSON.stringify(reply.stdout);
-      if (text) child.stdout.emit("data", Buffer.from(text));
-      child.emit("close", reply.code, null);
-    });
-    return child;
-  });
-  return { spawn, calls };
-}
-
-const contractReply = (version = LEADWRIGHT_CLI_CONTRACT_VERSION): Scripted => ({
-  stdout: { contractVersion: version, ok: true, command: "contract", secretsContractVersion: 2, commands: [] },
-  code: 0,
-});
-const refusal = (code: string, extra: Record<string, unknown> = {}) => ({
-  contractVersion: LEADWRIGHT_CLI_CONTRACT_VERSION,
-  ok: false,
-  command: "state update",
-  error: { code, message: `refused: ${code}`, ...extra },
-});
-const secretDeps = { readFileSync: () => `${SECRET}\n`, existsSync: () => false, homedir: () => path.join("C:", "home"), env: {} };
 
 describe("runLeadwrightCli — invocation", () => {
   // @covers FR-01.71
@@ -158,8 +117,7 @@ describe("runLeadwrightOperatorCli — the operator secret", () => {
     expect(JSON.parse(calls[1].stdin)).toEqual({ operatorSecret: SECRET });
     for (const call of calls) {
       expect(call.args.join(" ")).not.toContain(SECRET);
-      // No env option: the child inherits the server's environment, which never holds the secret.
-      expect(call.options.env).toBeUndefined();
+      expect(JSON.stringify(call.options.env ?? {})).not.toContain(SECRET);
     }
     expect(JSON.stringify(process.env)).not.toContain(SECRET);
     expect(calls[0].stdin).toBe("");

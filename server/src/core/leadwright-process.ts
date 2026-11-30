@@ -37,11 +37,15 @@ export interface LeadwrightProcessSpec {
   stdinText?: string;
   /** Passed through to spawn for the win32 `.cmd` resolver's needs. */
   windowsVerbatimArguments?: boolean;
+  /** The child's whole environment. Undefined: the server's own. */
+  env?: NodeJS.ProcessEnv;
 }
 
 export type LeadwrightProcessResult =
   | { ran: true; exitCode: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string }
-  | { ran: false; reason: string };
+  /** `mayHaveRun`: the child was started and then killed (deadline or output
+   *  cap), so a write it was asked for may or may not have been applied. */
+  | { ran: false; reason: string; mayHaveRun: boolean };
 
 export const DEFAULT_LEADWRIGHT_TIMEOUT_MS = 45_000;
 export const DEFAULT_LEADWRIGHT_MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
@@ -54,6 +58,7 @@ export function leadwrightSpawnOptions(spec: LeadwrightProcessSpec): SpawnOption
     shell: false,
     windowsHide: true,
     windowsVerbatimArguments: spec.windowsVerbatimArguments,
+    ...(spec.env !== undefined ? { env: spec.env } : {}),
   };
 }
 
@@ -69,8 +74,10 @@ export function runLeadwrightProcess(
   return new Promise((resolvePromise) => {
     let settled = false;
     let bytes = 0;
-    let stdout = "";
-    let stderr = "";
+    // Bytes, decoded once on close: a multi-byte UTF-8 character split
+    // across two chunks must not turn into U+FFFD.
+    const stdout: Buffer[] = [];
+    const stderr: Buffer[] = [];
 
     function finish(result: LeadwrightProcessResult): void {
       if (settled) return;
@@ -83,32 +90,41 @@ export function runLeadwrightProcess(
     try {
       child = spawnFn(spec.command, spec.args, leadwrightSpawnOptions(spec));
     } catch (err) {
-      resolvePromise({ ran: false, reason: `could not spawn ${label}: ${(err as Error).message}` });
+      resolvePromise({ ran: false, reason: `could not spawn ${label}: ${(err as Error).message}`, mayHaveRun: false });
       return;
     }
 
     const timer = setTimeout(() => {
-      finish({ ran: false, reason: `${label} timed out after ${timeoutMs}ms` });
+      finish({ ran: false, reason: `${label} timed out after ${timeoutMs}ms`, mayHaveRun: true });
       child.kill();
     }, timeoutMs);
 
     const collect = (sink: "stdout" | "stderr") => (chunk: Buffer) => {
       bytes += chunk.length;
-      if (sink === "stdout") stdout += chunk.toString("utf-8");
-      else stderr += chunk.toString("utf-8");
+      (sink === "stdout" ? stdout : stderr).push(chunk);
       if (bytes > maxOutputBytes) {
-        finish({ ran: false, reason: `${label} produced more output than the configured cap — treated as a runaway process` });
+        finish({
+          ran: false,
+          reason: `${label} produced more output than the configured cap — treated as a runaway process`,
+          mayHaveRun: true,
+        });
         child.kill();
       }
     };
 
-    child.on("error", (err) => finish({ ran: false, reason: `could not spawn ${label}: ${err.message}` }));
+    child.on("error", (err) => finish({ ran: false, reason: `could not spawn ${label}: ${err.message}`, mayHaveRun: false }));
     // EPIPE etc.: the eventual 'close' (or the deadline) decides the result.
     child.stdin?.on("error", () => {});
     child.stdout?.on("data", collect("stdout"));
     child.stderr?.on("data", collect("stderr"));
     child.on("close", (code: number | null, signal: NodeJS.Signals | null) => {
-      finish({ ran: true, exitCode: code, signal, stdout, stderr });
+      finish({
+        ran: true,
+        exitCode: code,
+        signal,
+        stdout: Buffer.concat(stdout).toString("utf-8"),
+        stderr: Buffer.concat(stderr).toString("utf-8"),
+      });
     });
 
     if (spec.stdinText !== undefined) child.stdin?.write(spec.stdinText);

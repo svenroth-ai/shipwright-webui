@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { LEADWRIGHT_CLI_CONTRACT_VERSION, LEADWRIGHT_CLI_EXIT_CODES } from "./leadwright-cli-client.js";
+import { LEADWRIGHT_CLI_CONTRACT_VERSION, LEADWRIGHT_CLI_EXIT_CODES, LEADWRIGHT_SECRETS_CONTRACT_VERSION } from "./leadwright-cli-client.js";
 
 const VENDORED = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "vendor", "leadwright", "leadwright-cli-contract.json");
 
@@ -35,6 +35,11 @@ describe("Leadwright CLI contract — pinned (WU B2)", () => {
   // @covers FR-01.71
   it("the vendored contract's version is the one this client is built for", () => {
     expect(contract.contractVersion).toBe(LEADWRIGHT_CLI_CONTRACT_VERSION);
+  });
+
+  it("the vendored secrets contract's version is the one the operator-secret reader follows", () => {
+    const secrets = JSON.parse(readFileSync(path.join(path.dirname(VENDORED), "secrets-contract.json"), "utf8")) as { contractVersion: number };
+    expect(secrets.contractVersion).toBe(LEADWRIGHT_SECRETS_CONTRACT_VERSION);
   });
 
   // @covers FR-01.71

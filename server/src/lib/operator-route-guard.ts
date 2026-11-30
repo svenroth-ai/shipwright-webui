@@ -45,6 +45,7 @@ export interface OperatorRouteAuditEntry {
   userAgent: string | null;
 }
 
+/** Throws when the entry could not be recorded. */
 export type OperatorRouteAuditSink = (entry: OperatorRouteAuditEntry) => void;
 
 export const OPERATOR_ROUTE_AUDIT_FILE = "operator-route-audit.jsonl";
@@ -58,14 +59,8 @@ function clip(value: string | undefined): string | null {
 export function fileOperatorRouteAudit(dataDir: string): OperatorRouteAuditSink {
   const file = path.join(dataDir, OPERATOR_ROUTE_AUDIT_FILE);
   return (entry) => {
-    try {
-      mkdirSync(dataDir, { recursive: true });
-      appendFileSync(file, `${JSON.stringify(entry)}\n`, "utf8");
-    } catch (err) {
-      // An audit that cannot be written must not turn into a 500 for a
-      // refused call, nor silently vanish: say so in the server log.
-      console.warn(JSON.stringify({ level: "warn", error: "operator_route_audit_failed", detail: String(err).slice(0, 200) }));
-    }
+    mkdirSync(dataDir, { recursive: true });
+    appendFileSync(file, `${JSON.stringify(entry)}\n`, "utf8");
   };
 }
 
@@ -84,18 +79,27 @@ export function createOperatorRouteGuard(deps: OperatorRouteGuardDeps): Middlewa
     else if (origin === undefined || origin === "") reason = "origin_missing";
     else if (!deps.policy.isAllowed(origin)) reason = "origin_untrusted";
 
-    deps.audit({
-      at: (deps.now ?? (() => new Date()))().toISOString(),
-      method: c.req.method,
-      path: c.req.path,
-      outcome: reason === undefined ? "passed" : "refused",
-      ...(reason !== undefined ? { reason } : {}),
-      origin: clip(origin),
-      secFetchSite: clip(site),
-      userAgent: clip(c.req.header("user-agent")),
-    });
+    let audited = true;
+    try {
+      deps.audit({
+        at: (deps.now ?? (() => new Date()))().toISOString(),
+        method: c.req.method,
+        path: c.req.path,
+        outcome: reason === undefined ? "passed" : "refused",
+        ...(reason !== undefined ? { reason } : {}),
+        origin: clip(origin),
+        secFetchSite: clip(site),
+        userAgent: clip(c.req.header("user-agent")),
+      });
+    } catch (err) {
+      audited = false;
+      console.warn(JSON.stringify({ level: "warn", error: "operator_route_audit_failed", detail: String(err).slice(0, 200) }));
+    }
 
+    // A refusal stays a 403 even unaudited; a call that would act is stopped
+    // when its audit line cannot be written (fail closed).
     if (reason !== undefined) return c.json({ error: "operator_route_refused", reason }, 403);
+    if (!audited) return c.json({ error: "operator_route_audit_unavailable" }, 503);
     return next();
   };
 }

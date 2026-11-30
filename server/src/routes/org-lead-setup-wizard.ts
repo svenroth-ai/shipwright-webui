@@ -12,7 +12,7 @@
  * SAME pure cores (`domainsCore`, `verdictCore`, `commitCore`; the commit is
  * frozen since assistant-sessions WU B2) — no
  * behavior duplication, only the auth/host gate differs (dropped here,
- * exactly like the charter PUT route's existing split).
+ * exactly like the other /api/org write routes).
  */
 import type { Hono } from "hono";
 

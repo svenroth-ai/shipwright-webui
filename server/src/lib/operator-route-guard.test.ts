@@ -91,6 +91,21 @@ describe("operator-route guard (WU B2)", () => {
     expect(audit[0].userAgent).toHaveLength(300);
   });
 
+  it("fails closed when the audit line cannot be written: a passing call gets 503 and never reaches the CLI; a refusal stays 403", async () => {
+    const cli = vi.fn(() => ({ ok: true }));
+    const app = new Hono();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    app.use("/api/operator/*", createOperatorRouteGuard({ policy: loopback, audit: () => { throw new Error("ENOSPC"); } }));
+    app.post("/api/operator/approve", (c) => c.json(cli()));
+    const ok = await app.request("/api/operator/approve", { method: "POST", headers: { "sec-fetch-site": "same-origin", origin: "http://localhost:5173" } });
+    expect(ok.status).toBe(503);
+    expect(await ok.json()).toEqual({ error: "operator_route_audit_unavailable" });
+    const refused = await app.request("/api/operator/approve", { method: "POST", headers: { origin: "http://localhost:5173" } });
+    expect(refused.status).toBe(403);
+    expect(cli).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it("the file sink appends one JSON line per call in the given data folder", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "wu-b2-operator-audit-"));
     try {

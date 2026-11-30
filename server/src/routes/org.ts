@@ -174,10 +174,17 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
     const gate = requireChartLead(c, leadId, chartLeadDeps);
     if (!gate.ok) return gate.response;
     const leadDeps: LeadDocReadDeps = { leadsRoot, openSync: deps.openSync };
-    // The assistant's own learnings_path (WU B2); the gate above already
-    // proved the state reads and holds this assistant.
+    // The assistant's own learnings_path (WU B2), never a guessed default:
+    // a read that fails, or an assistant gone since the gate, answers as such.
     const read = readLeadwrightState(leadsRoot, { openSync: deps.openSync });
-    const learningsPath = read.ok ? read.state.assistants?.[leadId]?.learnings_path : undefined;
+    if (!read.ok) {
+      const failure = stateFailureResponse(read);
+      return c.json(failure.body, failure.status);
+    }
+    const learningsPath = read.state.assistants?.[leadId]?.learnings_path;
+    if (typeof learningsPath !== "string") {
+      return c.json({ error: "unknown_lead", detail: "leadId is not a chart entry" }, 403);
+    }
     const result = leadLearningsReadCore(leadDeps, leadId, learningsPath);
     if (result.kind === "json") {
       return c.json(result.body, result.status);

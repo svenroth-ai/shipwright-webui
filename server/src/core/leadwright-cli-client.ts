@@ -6,26 +6,27 @@
  * `runLeadwrightOperatorCli` behind the operator-route guard
  * (`lib/operator-route-guard.ts`).
  *
- * Contract consumed: Leadwright `schemas/leadwright-cli-contract.json`
- * (contractVersion 1, origin/main; vendored at
- * `../vendor/leadwright/leadwright-cli-contract.json`, drift-checked and
- * pinned by `leadwright-cli-client.contract.test.ts`):
- *   - invocation: `node <checkout>/bin/leadwright.mjs <command> ...`, no
- *     shell, windowsHide on Windows (the bin registers tsx in-process; it is
- *     also what LEADWRIGHT_CLI names inside an assistant's session).
- *   - `--stdin`: ONE JSON object on stdin, ended by end of stdin; the
- *     operator secret is its `operatorSecret` field, never argv or env.
- *   - every reply is JSON with `contractVersion`, `ok`, `command`, and on a
- *     refusal `error: {code, message, current?, ...}`.
- *   - exit codes: ok 0, failed 1, usage 2, validation 3, conflict 4,
- *     denied 5, notFound 6, invalidState 7, busy 8. An unknown code reads as
- *     failed.
+ * Contract: Leadwright `schemas/leadwright-cli-contract.json` v1 (vendored,
+ * drift-checked, pinned by `leadwright-cli-client.contract.test.ts`):
+ * `node <checkout>/bin/leadwright.mjs <command>`, no shell, windowsHide;
+ * `--stdin` = ONE JSON object (the operator secret is its `operatorSecret`
+ * field, never argv or env); JSON replies; exit codes ok 0 .. busy 8.
  *
  * Exit codes are respected: a reply is believed only when its `ok` agrees
- * with the exit code, and a reply of another contract version is refused
- * (the version is checked on every reply, and once more through the
- * read-only `contract` command before an operator write, since a write by a
- * CLI of another version would already be applied when its reply arrives).
+ * with the exit code and its `error.code` names that same exit (an unknown
+ * or disagreeing code reads as failed, per the contract's evolution rule),
+ * and a reply of another contract version is refused. The version is
+ * checked on every reply, and once more through the read-only `contract`
+ * command (plus `secretsContractVersion` 2) before an operator call, since a
+ * write by a CLI of another version would already be applied when its reply
+ * arrives. WU 4A1+: run that check before any other write command too.
+ *
+ * Child env: `leadsRoot` becomes LEADWRIGHT_LEADS_ROOT (the CLI writes the
+ * file the Org page reads); an operator call drops the session identity
+ * variables, which would make the CLI ignore the operator secret.
+ * The browser never sees stderr, a process reason or the secret (scrubbed);
+ * a successful reply is returned whole, and the consuming route projects
+ * the fields it shows (WU 4A1+, e.g. never `env` of `task-launch-spec`).
  */
 import path from "node:path";
 
@@ -67,13 +68,34 @@ export type LeadwrightCliOutcome =
   | { kind: "not_configured" }
   | { kind: "secret_unavailable"; reason: string; message: string }
   | { kind: "contract_mismatch"; expected: number; actual: unknown }
-  | { kind: "transport_failed"; reason: string };
+  /** `outcomeUnknown`: the child ran but gave no usable reply (killed at the
+   *  deadline or output cap, or no JSON), so a write may have been applied:
+   *  re-read before retrying. */
+  | { kind: "transport_failed"; reason: string; outcomeUnknown: boolean };
 
 export interface RunLeadwrightCliOptions extends LeadwrightProcessOptions {
   /** Fields of the one stdin object (`record`, `change`, `text`, ...). */
   input?: Record<string, unknown>;
   /** Injected for tests; production uses `process.execPath`. */
   nodePath?: string;
+  /** The WebUI's leads folder (`config.leadsRoot`); passed to the child as
+   *  LEADWRIGHT_LEADS_ROOT. */
+  leadsRoot?: string;
+}
+
+const SESSION_IDENTITY_VARS = ["LEADWRIGHT_TASK_ID", "LEADWRIGHT_ASSISTANT", "LEADWRIGHT_CONFIG"] as const;
+
+/** The child's environment, or undefined for the server's own unchanged. */
+export function leadwrightChildEnv(
+  options: { leadsRoot?: string },
+  operator: boolean,
+  base: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv | undefined {
+  if (!operator && options.leadsRoot === undefined) return undefined;
+  const env: NodeJS.ProcessEnv = { ...base };
+  if (options.leadsRoot !== undefined) env.LEADWRIGHT_LEADS_ROOT = options.leadsRoot;
+  if (operator) for (const name of SESSION_IDENTITY_VARS) delete env[name];
+  return env;
 }
 
 const EXIT_NAMES = new Map<number, LeadwrightCliExitName>(
@@ -91,11 +113,31 @@ function parseReply(stdout: string): LeadwrightCliReply | null {
   }
 }
 
+/** The contract's `error.code` spelling for each refusal exit. */
+const ERROR_CODE_EXIT: Record<string, LeadwrightCliExitName | undefined> = {
+  failed: "failed",
+  usage: "usage",
+  validation: "validation",
+  conflict: "conflict",
+  denied: "denied",
+  "not-found": "notFound",
+  "invalid-state": "invalidState",
+  busy: "busy",
+};
+
+function errorCode(reply: LeadwrightCliReply): string | undefined {
+  const error: unknown = reply.error;
+  if (typeof error !== "object" || error === null) return undefined;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" ? code : undefined;
+}
+
 async function runCli(
   checkoutRoot: string,
   args: string[],
   stdinObject: Record<string, unknown> | undefined,
   options: RunLeadwrightCliOptions,
+  operator = false,
 ): Promise<LeadwrightCliOutcome> {
   const command = args.join(" ").slice(0, 80);
   const label = `leadwright ${command}`;
@@ -105,16 +147,21 @@ async function runCli(
       args: [leadwrightCliEntry(checkoutRoot), ...args, ...(stdinObject !== undefined ? ["--stdin"] : [])],
       cwd: checkoutRoot,
       stdinText: stdinObject !== undefined ? JSON.stringify(stdinObject) : undefined,
+      env: leadwrightChildEnv(options, operator),
     },
     label,
     options,
   );
-  if (!run.ran) return { kind: "transport_failed", reason: run.reason };
+  if (!run.ran) return { kind: "transport_failed", reason: run.reason, outcomeUnknown: run.mayHaveRun };
 
   const reply = parseReply(run.stdout);
   if (reply === null) {
     const stderr = run.stderr.trim().slice(0, 500);
-    return { kind: "transport_failed", reason: `${label} gave no JSON reply (exit ${String(run.exitCode)})${stderr ? `: ${stderr}` : ""}` };
+    return {
+      kind: "transport_failed",
+      reason: `${label} gave no JSON reply (exit ${String(run.exitCode)})${stderr ? `: ${stderr}` : ""}`,
+      outcomeUnknown: true,
+    };
   }
   if (reply.contractVersion !== LEADWRIGHT_CLI_CONTRACT_VERSION) {
     return { kind: "contract_mismatch", expected: LEADWRIGHT_CLI_CONTRACT_VERSION, actual: reply.contractVersion };
@@ -122,14 +169,25 @@ async function runCli(
   if (run.exitCode === 0) {
     return reply.ok
       ? { kind: "ok", reply }
-      : { kind: "transport_failed", reason: `${label} exited 0 with a refusal` };
+      : { kind: "transport_failed", reason: `${label} exited 0 with a refusal`, outcomeUnknown: true };
   }
   if (reply.ok) {
-    return { kind: "transport_failed", reason: `${label} exited ${String(run.exitCode)} with a success reply` };
+    return { kind: "transport_failed", reason: `${label} exited ${String(run.exitCode)} with a success reply`, outcomeUnknown: true };
   }
-  // An exit code the contract does not document (or a kill) reads as failed.
-  const exit = (run.exitCode === null ? undefined : EXIT_NAMES.get(run.exitCode)) ?? "failed";
+  // An exit code the contract does not document (or a kill) reads as failed,
+  // and so does an error.code that is unknown or names another exit.
+  let exit = (run.exitCode === null ? undefined : EXIT_NAMES.get(run.exitCode)) ?? "failed";
+  const code = errorCode(reply);
+  if (code !== undefined && ERROR_CODE_EXIT[code] !== exit) exit = "failed";
   return { kind: "refused", exit: exit === "ok" ? "failed" : exit, reply };
+}
+
+/** Removes every occurrence of `secret` from the reply's strings. */
+function scrubSecret(outcome: LeadwrightCliOutcome, secret: string): LeadwrightCliOutcome {
+  if (outcome.kind !== "ok" && outcome.kind !== "refused") return outcome;
+  const text = JSON.stringify(outcome.reply);
+  if (!text.includes(secret)) return outcome;
+  return { ...outcome, reply: JSON.parse(text.split(secret).join("[operator secret]")) as LeadwrightCliReply };
 }
 
 /** Runs one CLI command from the configured checkout. Fails closed when unset. */
@@ -141,6 +199,8 @@ export async function runLeadwrightCli(
   if (!checkoutRoot) return { kind: "not_configured" };
   return runCli(checkoutRoot, args, options.input, options);
 }
+
+export const LEADWRIGHT_SECRETS_CONTRACT_VERSION = 2;
 
 /** Asks the read-only `contract` command which contract version the CLI speaks. */
 export async function checkLeadwrightCliContract(
@@ -167,9 +227,20 @@ export async function runLeadwrightOperatorCli(
   if (!checkoutRoot) return { kind: "not_configured" };
   const contract = await checkLeadwrightCliContract(checkoutRoot, options);
   if (contract.kind !== "ok") return contract;
-  const secret = readOperatorSecret(options.secretDeps);
+  if (contract.reply.command !== "contract") {
+    return { kind: "transport_failed", reason: "leadwright contract answered for another command", outcomeUnknown: false };
+  }
+  if (contract.reply.secretsContractVersion !== LEADWRIGHT_SECRETS_CONTRACT_VERSION) {
+    return { kind: "contract_mismatch", expected: LEADWRIGHT_SECRETS_CONTRACT_VERSION, actual: contract.reply.secretsContractVersion };
+  }
+  const secretDeps: OperatorSecretDeps = { ...options.secretDeps };
+  if (secretDeps.env === undefined && options.leadsRoot !== undefined) {
+    secretDeps.env = { ...process.env, LEADWRIGHT_LEADS_ROOT: options.leadsRoot };
+  }
+  const secret = readOperatorSecret(secretDeps);
   if (!secret.ok) return { kind: "secret_unavailable", reason: secret.reason, message: secret.message };
-  return runCli(checkoutRoot, args, { ...options.input, operatorSecret: secret.secret }, options);
+  const outcome = await runCli(checkoutRoot, args, { ...options.input, operatorSecret: secret.secret }, options, true);
+  return scrubSecret(outcome, secret.secret);
 }
 
 export interface LeadwrightCliHttp {
@@ -178,6 +249,9 @@ export interface LeadwrightCliHttp {
 }
 
 function message(reply: LeadwrightCliReply): string {
+  // The secrets commands keep "error as text" (contract invocation notes).
+  const error: unknown = reply.error;
+  if (typeof error === "string") return error.slice(0, 500);
   return String(reply.error?.message ?? "").slice(0, 500);
 }
 
@@ -189,11 +263,15 @@ export function leadwrightCliHttp(outcome: LeadwrightCliOutcome): LeadwrightCliH
     case "not_configured":
       return { status: 503, body: { error: "leadwright_not_configured" } };
     case "secret_unavailable":
-      return { status: 503, body: { error: "operator_secret_unavailable", reason: outcome.reason, message: outcome.message } };
+      // The message names the secret file and the account: server log only.
+      console.warn(`[leadwright-cli] operator secret unavailable: ${outcome.message}`);
+      return { status: 503, body: { error: "operator_secret_unavailable", reason: outcome.reason } };
     case "contract_mismatch":
       return { status: 502, body: { error: "leadwright_contract_mismatch", expected: outcome.expected, actual: outcome.actual } };
     case "transport_failed":
-      return { status: 502, body: { error: "leadwright_transport_failed", detail: outcome.reason.slice(0, 500) } };
+      // The reason (stderr, paths) stays in the server log, never the browser.
+      console.warn(`[leadwright-cli] ${outcome.reason.slice(0, 500)}`);
+      return { status: 502, body: { error: "leadwright_transport_failed", outcomeUnknown: outcome.outcomeUnknown } };
     case "refused":
       break;
   }
