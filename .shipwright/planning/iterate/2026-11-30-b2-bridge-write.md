@@ -282,3 +282,14 @@ commit 4 unless stated.
 | low | non-operator calls kept the session identity variables | accepted-and-fixed: dropped on every spawn |
 | low | refused requests make the audit file unbounded; path unclipped | path clipped (fixed); growth carried to 4A1/6 (mount after orgWriteGuard, rotate/cap); the earlier "one line per operator call" disposition was wrong: refusals are audited too |
 | low | pre-check and write are two spawns (checkout change in between) | carried to 4A1/6 (cache the check keyed on the bin) |
+
+## 3f-bis Stage-2 Repair
+
+The orchestrator's Stage-2 code review on cd964c4 returned REJECT. Fixed in the repair commit:
+
+| Severity | Finding | Disposition |
+|---|---|---|
+| medium | a trailing separator (`acme-lead/charter.md/`, `.../charter.md/.`, `acme-lead\charter.md\`) slipped past the freeze, but the resolver still mapped it to the charter, so the write went through | fixed: the matcher drops trailing separators, and the file route also freezes on the RESOLVED target (`kind === "charter"`); tested with the raw matcher switched off |
+| high | `Sec-Fetch-Site` is sent only to HTTPS/localhost, so a phone over plain http is refused | rule kept (brief 5c, the guard is not mounted in B2); doc comment states the consequence; test of the real plain-http request (403); the http cases are labelled header-present unit cases; recorded as an open operator decision in the decision drop |
+| low | a refusal without `error.code` was trusted as whatever the exit said | fixed: a missing code reads as failed, except for the secrets commands (contract: "error as text"); tested |
+| low | audit growth; `sleepSync` in the state reader | already accepted/carried, unchanged |

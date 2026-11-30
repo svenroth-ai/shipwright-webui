@@ -169,11 +169,11 @@ async function runCli(
   if (reply.ok) {
     return { kind: "transport_failed", reason: `${label} exited ${String(run.exitCode)} with a success reply`, outcomeUnknown: true };
   }
-  // An exit code the contract does not document (or a kill) reads as failed,
-  // and so does an error.code that is unknown or names another exit.
+  // An undocumented exit (or a kill) is failed, and so is an error.code that is unknown,
+  // names another exit, or is missing (only secrets answer "error as text", contract notes).
   let exit = (run.exitCode === null ? undefined : EXIT_NAMES.get(run.exitCode)) ?? "failed";
   const code = errorCode(reply);
-  if (code !== undefined && ERROR_CODE_EXIT[code] !== exit) exit = "failed";
+  if (code === undefined ? args[0] !== "secrets" : ERROR_CODE_EXIT[code] !== exit) exit = "failed";
   return { kind: "refused", exit: exit === "ok" ? "failed" : exit, reply };
 }
 

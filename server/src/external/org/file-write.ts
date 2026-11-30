@@ -117,6 +117,12 @@ export async function orgFileWriteCore(
     const err = target.reason === "traversal" ? "path_traversal" : target.reason;
     return { status, body: { error: err, detail: target.reason } };
   }
+  // The freeze also decides on the resolved target: any spelling the
+  // resolver turns into a charter is frozen, whatever the raw string was.
+  // (The other frozen files are not on the write allowlist at all.)
+  if (target.kind === "charter") {
+    return { status: 409, body: { ...MOVED_TO_LEADWRIGHT_JSON } };
+  }
 
   const declaredLength = Number(contentLengthHeader ?? "");
   if (Number.isFinite(declaredLength) && declaredLength > ORG_WRITE_MAX_BYTES) {

@@ -32,10 +32,16 @@ const CHARTER_RE = /^[^/]+\/charter\.md$/;
 
 /**
  * True when a leads-root-relative path names a frozen target. Compared after
- * separator and dot-segment normalisation and case-folded, so `./ORG-CHART.JSON`
- * or `writer\\charter.md` cannot slip past it on a case-insensitive disk.
+ * separator and dot-segment normalisation, without trailing separators (the
+ * path resolver drops them too), and case-folded, so `./ORG-CHART.JSON`,
+ * `writer\\charter.md` or `writer/charter.md/.` cannot slip past it. The file
+ * route also checks the RESOLVED target (file-write.ts).
  */
 export function isFrozenLegacyTarget(relpath: string): boolean {
-  const normalized = path.posix.normalize(relpath.replace(/\\/g, "/")).replace(/^(\.\/)+/, "").toLowerCase();
+  const normalized = path.posix
+    .normalize(relpath.replace(/\\/g, "/"))
+    .replace(/^(\.\/)+/, "")
+    .replace(/\/+$/, "")
+    .toLowerCase();
   return FROZEN_FILES.has(normalized) || CHARTER_RE.test(normalized);
 }

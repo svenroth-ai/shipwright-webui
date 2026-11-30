@@ -69,13 +69,36 @@ describe("operator-route guard (WU B2)", () => {
   });
 
   // @covers FR-01.71
-  it.each(["https://box.tail1234.ts.net:5173", "http://box.tail1234.ts.net:5173", "http://100.64.0.1:5173"])(
-    "under the tailscale profile accepts a same-origin request from %s (the phone over MagicDNS)",
+  it("under the tailscale profile accepts a phone over HTTPS MagicDNS (a secure origin, so the browser sends Sec-Fetch-Site)", async () => {
+    const { cli, post } = harness(tailscale);
+    const res = await post({ "sec-fetch-site": "same-origin", origin: "https://box.tail1234.ts.net:5173" });
+    expect(res.status).toBe(200);
+    expect(cli).toHaveBeenCalledTimes(1);
+  });
+
+  // Header-present unit cases only: a real browser on a plain-http,
+  // non-localhost origin does NOT send Sec-Fetch-Site, so these prove the
+  // Origin policy, not that a phone over plain http can use the route.
+  // @covers FR-01.71
+  it.each(["http://box.tail1234.ts.net:5173", "http://100.64.0.1:5173"])(
+    "under the tailscale profile, Origin %s with an injected Sec-Fetch-Site passes the Origin check (header-present unit case)",
     async (origin) => {
       const { cli, post } = harness(tailscale);
       const res = await post({ "sec-fetch-site": "same-origin", origin });
       expect(res.status).toBe(200);
       expect(cli).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  // @covers FR-01.71
+  it.each(["http://box.tail1234.ts.net:5173", "http://100.64.0.1:5173"])(
+    "refuses what a real browser sends over plain http from %s: a trusted Origin but no Sec-Fetch-Site",
+    async (origin) => {
+      const { cli, post } = harness(tailscale);
+      const res = await post({ origin });
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "operator_route_refused", reason: "sec_fetch_site_not_same_origin" });
+      expect(cli).not.toHaveBeenCalled();
     },
   );
 

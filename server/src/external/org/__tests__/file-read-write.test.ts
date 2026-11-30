@@ -96,6 +96,20 @@ describe("GET/PUT /api/external/org/file", () => {
     expect(readFileSync(target, "utf8")).toBe("# charter\n");
   });
 
+  // @covers FR-01.70
+  it.each(["acme-lead/charter.md/", "acme-lead/charter.md/.", "acme-lead\\charter.md\\"])(
+    "PUT %s (a trailing separator) answers 409 and leaves the charter untouched (WU B2)",
+    async (spelling) => {
+      mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
+      const target = path.join(leadsRoot, "acme-lead", "charter.md");
+      writeFileSync(target, "# charter\n", "utf8");
+      const etag = `"${fileFingerprint(readFileSync(target))}"`;
+      const res = await app().request(url(spelling), { method: "PUT", headers: { "If-Match": etag }, body: "# hijacked\n" });
+      expect(res.status).toBe(409);
+      expect(readFileSync(target, "utf8")).toBe("# charter\n");
+    },
+  );
+
   it("GET on a not-yet-bootstrapped allowlisted target 404s not_found, never path_traversal (open-before-realpath ordering)", async () => {
     const res = await app().request(url("conventions.md"));
     expect(res.status).toBe(404);

@@ -41,6 +41,18 @@ describe("error.code agrees with the exit code", () => {
     const outcome = await runLeadwrightCli(CHECKOUT, ["secrets", "init"], { spawn: spawn as never });
     expect(leadwrightCliHttp(outcome)).toEqual({ status: 409, body: { error: "invalid_state", message: "already initialised" } });
   });
+
+  // @covers FR-01.70
+  it.each([
+    ["an error without a code", { message: "stale" }],
+    ["an error given as text", "stale"],
+  ])("outside the secrets commands, %s is failed with an unknown outcome, never what the exit alone says", async (_n, error) => {
+    const reply = { contractVersion: 1, ok: false, command: "state update", error };
+    const { spawn } = scriptedSpawn([{ stdout: reply, code: 4 }]);
+    const outcome = await runLeadwrightCli(CHECKOUT, ["state", "update", "p"], { spawn: spawn as never });
+    expect(outcome).toMatchObject({ kind: "refused", exit: "failed" });
+    expect(leadwrightCliHttp(outcome)).toMatchObject({ status: 502, body: { error: "leadwright_failed", applied: null, outcomeUnknown: true } });
+  });
 });
 
 describe("the child's environment", () => {

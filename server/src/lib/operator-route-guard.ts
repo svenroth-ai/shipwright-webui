@@ -19,6 +19,13 @@
  * User-Agent (one JSON line; the sink is injectable, the default appends to
  * `<dataDir>/operator-route-audit.jsonl`).
  *
+ * Consequence, open operator decision (WU B2): browsers send Fetch Metadata
+ * (Sec-Fetch-Site) only to potentially trustworthy origins, i.e. HTTPS or
+ * localhost. A plain-http, non-localhost origin therefore NEVER passes,
+ * even when its Origin is trusted: a phone at http://<machine>.ts.net:5173
+ * is refused. Phones need HTTPS (e.g. the Tailscale HTTPS serve setup), or
+ * the operator decides on a different rule before 4A1/6 mount this guard.
+ *
  * Not an authentication. Both headers can be forged by a deliberate caller
  * running as the same OS user (curl sends any header); the guard stops a
  * drive-by browser page and naive scripted calls only. The real boundary (a

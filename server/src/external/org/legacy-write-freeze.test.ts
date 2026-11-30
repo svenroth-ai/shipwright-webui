@@ -19,6 +19,10 @@ describe("isFrozenLegacyTarget", () => {
     "ACME-LEAD/CHARTER.MD",
     "./org-chart.json",
     "x/../org-chart.json",
+    "acme-lead/charter.md/",
+    "acme-lead/charter.md/.",
+    "acme-lead\\charter.md\\",
+    "org-chart.json/",
   ])("freezes %s", (relpath) => {
     expect(isFrozenLegacyTarget(relpath)).toBe(true);
   });
