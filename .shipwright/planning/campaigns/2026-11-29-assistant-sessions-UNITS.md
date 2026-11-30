@@ -104,6 +104,11 @@ Hard rules: never start the Leadwright daemon or a real lead/assistant; never in
 - [ ] Given leadwright.json unchanged, a second read does not re-parse the file (mtime cache, spy-verified); given it changed, the next read returns the new data.
 - [ ] Given a vendored schema that differs from LW's published one, the drift test fails.
 - [ ] No server module outside tests reads org-chart.json or daemon-config.json for per-assistant data any more (a test greps server/src).
+- [ ] Given no leadwright.json in leadsRoot (Leadwright absent), every Leadwright surface stays hidden: the client presence check (today client/src/hooks/useOrgChartPresence.ts, keyed on the org-chart 404) now keys on leadwright.json, so the sidebar and command-palette Org entries, the board lead/claim filters, the New Issue Leadwright fields and the Org/inventory page bodies hide exactly as they do today without org-chart.json.
+- [ ] Given Leadwright absent, the routes /org, /org/new-lead and /org/inventory typed directly show only the "not set up" state: no "New lead" or "Last night" links (today pages/OrgPage.tsx:49-63 renders them unconditionally) and no wizard (LeadSetupWizardPage has no presence check today).
+
+### Carried over (operator, 2026-11-30)
+The operator requires that all Leadwright features activate only when Leadwright is present. Verified on WU main 555ab307b: presence is gated client-side on org-chart.json (useOrgChartPresence); the direct /org routes, the OrgPage header links and the wizard are not gated; `/api/org/*` is always mounted and answers 404/503 without data; a network/403 error yields `broken` (UI shown with an error), not `absent`. Moving the presence source to leadwright.json is part of this unit, since org-chart.json disappears; keep `broken` distinct from `absent`. Data-driven surfaces (assistant pill from #641, card lead badges, lead_question inbox items) stay data-gated and need no change.
 
 ## Sub-Iterate: B2 — Bridge, write side: freeze legacy org writes; CLI transport with exit codes and contract pin
 
