@@ -50,14 +50,21 @@ The required `PR Review` check blocked PR #642 on three points, and the record i
 fixed in the diff, none by sign-off:
 - A CI scanner file (`scripts/ci/tests/semgrep_scan_surface.py`) had been edited only to classify `.mts`. The probes
   are now `.ts` (already a scanned extension), and the scanner edit is reverted, so no sensitive path is in the diff.
-- `/spike/start` took a raw command and unchecked `extraFlags` that were typed into a shell. Both are removed; the
-  typed command is always the shipped template of an `actionId`, `shell` and `env` keys come from fixed allowlists,
-  `cwd`, `title` and `description` from quote-free sets that cannot start with a dash, and `/spike/write` takes
-  free text only while `claude.exe` runs in that task's PTY. These narrow the inputs; the boundary is loopback plus the per-run token for `/spike/*` and
-  loopback plus the Origin check for `/ws`.
+- `/spike/start` took a raw command and unchecked `extraFlags` that were typed into a shell. Both fields are gone
+  (an unknown field is now refused): the start request types only the shipped template of an `actionId`, with `shell`
+  and `env` keys from fixed allowlists and `cwd`, `title`, `description` from quote-free sets that cannot start with a
+  dash. A token holder can still reach the shell in other ways the product also has (a running claude's `!` bash
+  mode is refused as text, but keys and the `/ws` data frames remain); the boundary is loopback plus the per-run
+  token, which now guards every route including the `/ws` upgrade, and `/spike/write` takes input only while
+  `claude.exe` runs in that task's PTY.
 - Raw PTY logs defaulted to `.spike-logs/` inside the repo; they now default to a fresh folder under `os.tmpdir()`.
 - (Not raised by the check) the AC record was `invalid` (an exemption claimed while `scripts/spike-*` count as
   observable); it now records an added AC for the probes' gated, unwired contract.
+
+How this was re-reviewed: with the scanner file out of the diff, the `PR Review` workflow's tier step no longer
+finds a sensitive path and, for an internal PR, records "Step 8 already reviewed" instead of running the Tier-3
+reviewer. The green check is therefore that policy's skip, not a second look by the same reviewer; the repaired head
+was reviewed by the 3f-bis cascade (opus spec, code and doubt reviewers, several rounds, each finding fixed).
 
 Production follow-up found by the 3f-bis code review (outside this unit): the shared launch escapers
 (`server/src/core/shell-quote.ts`) do not cover the PowerShell Unicode single quotes (`qPs`) or cmd.exe

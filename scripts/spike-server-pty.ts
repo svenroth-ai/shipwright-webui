@@ -23,7 +23,7 @@
  *     buildExternalLaunchCommand; no caller-supplied command text or flags.
  *     shell: one of SHELLS below; env: only the keys in ENV_KEYS below; cwd an
  *     existing absolute directory and title/description from a quote-free set.
- *   Boundary: loopback + the per-run token (/spike/*), loopback + Origin (/ws).
+ *   Boundary: loopback + the per-run token on every route, the /ws upgrade included.
  *   GET  /spike/screen/:taskId          rendered screen text
  *   POST /spike/write   {taskId, key} | {taskId, text}   a named key (KEYS below), a digit, or printable text (text only while claude runs)
  *   GET  /spike/procs                    claude.exe processes (pid, ppid, command line)
@@ -70,11 +70,11 @@ async function main(): Promise<void> {
   const logDir = process.argv[3] ?? mkdtempSync(path.join(os.tmpdir(), "spike-server-pty-"));
   mkdirSync(logDir, { recursive: true });
 
-  // Security boundary: loopback + the per-run token for /spike/*, loopback + the
-  // production Origin check for the /ws route (which, like the product, writes
-  // its data frames into the PTY). The allowlists below only narrow the inputs:
-  // /spike/start types the shipped template of an actionId with quote-free
-  // values, and /spike/write takes free text only while claude runs in the PTY.
+  // Security boundary: loopback + the per-run token on every route, including
+  // the real /ws upgrade (whose data frames, as in the product, reach the PTY).
+  // The allowlists below only narrow the inputs: /spike/start types the shipped
+  // template of an actionId with quote-free values, and /spike/write accepts
+  // input only while claude runs in that task's PTY.
   const SHELLS = new Set(["pwsh.exe", "powershell.exe", "cmd.exe", "bash.exe"]);
   const ENV_KEYS = new Set([
     "LEADWRIGHT_NO_SESSION_HOOK", "LEADWRIGHT_ASSISTANT", "LEADWRIGHT_TASK_ID",
@@ -86,6 +86,7 @@ async function main(): Promise<void> {
     up: "\x1b[A", down: "\x1b[B", right: "\x1b[C", left: "\x1b[D",
   };
   const PRINTABLE = /^[\x20-\x7e]{1,200}$/;
+  const START_KEYS = new Set(["taskId", "cwd", "shell", "env", "actionId", "title", "description", "typeDelayMs"]);
   const ID = /^[\w-]{1,64}$/;
   // Starts with a letter or digit, so a value can never be read as a CLI flag.
   const SAFE_TEXT = /^(?:[A-Za-z0-9][A-Za-z0-9 .,:_-]{0,199})?$/;
@@ -119,7 +120,7 @@ async function main(): Promise<void> {
   let spawningTaskId = "";
   const spawnFn: PtySpawnFn = (shell, args, opts) => {
     const h = realSpawn(shell, args, opts) as unknown as { pid: number };
-    ptyPids.set(spawningTaskId, h.pid);
+    if (spawningTaskId) ptyPids.set(spawningTaskId, h.pid);
     return h as never;
   };
   const ptyManager = new PtyManager({ spawn: spawnFn, idleTimeoutMs: 60 * 60 * 1000 });
@@ -163,16 +164,22 @@ async function main(): Promise<void> {
 
   const app = new Hono();
   const { upgradeWebSocket, injectWebSocket } = createNodeWebSocket({ app });
-  createTerminalRoutes({ store: store as never, ptyManager, upgradeWebSocket })(app);
-  app.use("/spike/*", async (c: { req: { header(k: string): string | undefined }; text(t: string, s: number): unknown }, next: () => Promise<void>) => {
+  // The per-run token guards EVERY route, the real /ws upgrade included (registered first).
+  app.use("*", async (c: { req: { header(k: string): string | undefined }; text(t: string, s: number): unknown }, next: () => Promise<void>) => {
     if (c.req.header("x-spike-token") !== spikeToken) return c.text("missing or wrong x-spike-token", 403);
     await next();
   });
+  createTerminalRoutes({ store: store as never, ptyManager, upgradeWebSocket })(app);
 
   app.post("/spike/start", async (c: { req: { json(): Promise<Record<string, unknown>> }; json(v: unknown, s?: number): unknown }) => {
     const b = await c.req.json();
+    const unknown = Object.keys(b).filter((k) => !START_KEYS.has(k));
+    if (unknown.length) return c.json({ error: `unknown field(s): ${unknown.join(", ")}` }, 400);
     const taskId = String(b.taskId);
     if (!ID.test(taskId)) return c.json({ error: "taskId must match [A-Za-z0-9_-]{1,64}" }, 400);
+    if (tasks.has(taskId)) return c.json({ error: "task already started; kill it first" }, 409);
+    const delay = b.typeDelayMs === undefined ? 1500 : Number(b.typeDelayMs);
+    if (!Number.isInteger(delay) || delay < 0 || delay > 10000) return c.json({ error: "typeDelayMs must be an integer 0-10000" }, 400);
     const cwd = typeof b.cwd === "string" ? b.cwd : "";
     if (!SAFE_CWD.test(cwd) || !existsSync(cwd) || !statSync(cwd).isDirectory()) return c.json({ error: "cwd must be an existing absolute directory without quotes or shell metacharacters" }, 400);
     const title = b.title === undefined ? "spike probe" : String(b.title);
@@ -198,10 +205,9 @@ async function main(): Promise<void> {
     });
     spawningTaskId = taskId;
     const meta = ptyManager.spawn(taskId, { cwd, shell, env });
+    spawningTaskId = "";
     watchScreen(taskId);
     const command = forms[shellForm(meta.shellKind)];
-    const delay = b.typeDelayMs === undefined ? 1500 : Number(b.typeDelayMs);
-    if (!Number.isInteger(delay) || delay < 0 || delay > 10000) { await ptyManager.kill(taskId); return c.json({ error: "typeDelayMs must be an integer 0-10000" }, 400); }
     const spawnedPid = ptyPids.get(taskId);
     tasks.set(taskId, { taskId, cwd, state: "active", actionId, sessionUuid, launchCommand: command });
     // Give the shell a moment to print its prompt, then type the command
@@ -214,14 +220,17 @@ async function main(): Promise<void> {
     const b = await c.req.json();
     const taskId = String(b.taskId);
     if (!ID.test(taskId)) return c.json({ error: "taskId must match [A-Za-z0-9_-]{1,64}" }, 400);
+    // Every input only while claude runs in THIS task's PTY (menus, prompts), so
+    // nothing reaches a bare shell (or its history) through this route. A narrowing,
+    // not a boundary: claude can exit between this check and the write.
+    const tree = (claudeProcs(taskId) as { tree: Array<{ name: string }> }).tree;
+    if (!tree.some((p) => p.name === "claude.exe")) return c.json({ error: "input is accepted only while claude.exe runs in this task's PTY" }, 409);
     let data: string;
     if (typeof b.key === "string" && Object.hasOwn(KEYS, b.key)) data = KEYS[b.key];
     else if (typeof b.key === "string" && /^[0-9]$/.test(b.key)) data = b.key;
     else if (typeof b.text === "string" && PRINTABLE.test(b.text)) {
-      // Free text only while claude runs in THIS task's PTY (menus, prompts). A
-      // narrowing, not a boundary: claude can exit between this check and the write.
-      const tree = (claudeProcs(taskId) as { tree: Array<{ name: string }> }).tree;
-      if (!tree.some((p) => p.name === "claude.exe")) return c.json({ error: "text is accepted only while claude.exe runs in this task's PTY" }, 409);
+      // No Claude Code bash mode ('!') or slash commands through free text.
+      if (/^[!/]/.test(b.text)) return c.json({ error: "text must not start with ! or /" }, 400);
       data = b.text;
     }
     else return c.json({ error: `send {key: ${Object.keys(KEYS).join("|")}|0-9} or {text: printable ASCII, max 200}` }, 400);
@@ -236,6 +245,7 @@ async function main(): Promise<void> {
     screens.delete(taskId);
     await ptyManager.kill(taskId);
     ptyPids.delete(taskId);
+    tasks.delete(taskId);
     return c.json({ killed: taskId });
   });
   app.post("/spike/shutdown", (c: { json(v: unknown): unknown }) => {

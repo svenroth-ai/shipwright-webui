@@ -41,37 +41,48 @@ was no longer listening. The probe server's `/spike/*` routes need a per-run tok
 All under `scripts/`, run from `server/` with `node node_modules/tsx/dist/cli.mjs ../scripts/<file>`. Nothing imports
 them; no npm script or CI job runs them.
 
-- `spike-server-pty.ts <port> <logDir>`: boots the **real** terminal stack of this repo on a temp port (3971):
+- `WEBUI_SPIKE_LIVE=1 ... spike-server-pty.ts <port> [logDir]`: boots the **real** terminal stack of this repo on a temp port (3971):
   `PtyManager`, `createNodePtySpawnFn` (node-pty + `buildSpawnEnv`), `createTerminalRoutes` (the real
   `/api/terminal/:taskId/ws` upgrade and `ws-upgrade-handler`), served by `@hono/node-server` + `@hono/node-ws` as in
   `server/src/index.ts`, with an in-memory task store stub instead of `sdk-sessions.json`. A `/spike/*` control surface
   spawns a PTY and **types the shipped launch command server-side** (built by `buildExternalLaunchCommand` from
   `server/src/config/default-actions.json`), renders the screen through `@xterm/headless`, sends keys, lists the
   process tree and kills the PTY.
-- `spike-ws-attach.ts <port> <taskId> <ms> [origin|none] [data]`: a plain `ws` client (not a browser) that attaches,
+- `SPIKE_TOKEN=<token> ... spike-ws-attach.ts <port> <taskId> <ms> [origin|none] [data]`: a plain `ws` client (not a browser) that attaches,
   prints every control envelope, and never types a launch command.
 - `spike-cli-cold-start.ts timing|window <leadwrightCheckout>`: question 6 timings and the console-window probe.
 - `spike-visible-windows.ps1`: lists visible top-level windows (user32 `EnumWindows`) for the window probe.
 
 **Probe revision after the PR review (2026-11-30).** The runs below were made with an earlier revision of
-`spike-server-pty` whose `/spike/start` also took a free `rawCommand` and `extraFlags` and whose `/spike/write` took
-raw bytes; every PTY run whose command is not the shipped template (for example the 5a/5b command forms) was typed
-through those fields. The committed probe no longer has them: `/spike/start` types only the shipped template of an
-`actionId`; `shell` is one of `pwsh.exe|powershell.exe|cmd.exe|bash.exe`; `env` accepts only the `LEADWRIGHT_*` keys
-of brief 3b with plain values; `cwd` must be an existing absolute directory without quotes or shell metacharacters and
-`title`/`description` come from `[A-Za-z0-9 .,:_-]` and start with a letter or digit (never a flag); `/spike/write` takes a named key
-(`enter|esc|tab|space|backspace|up|down|right|left`), one digit, or up to 200 printable ASCII characters, and free text
-only while a `claude.exe` runs in that task's own PTY; raw logs default to a fresh folder under `os.tmpdir()` (an optional
-second argument overrides it). These allowlists narrow the inputs; the security boundary itself is loopback plus the
-per-run token for `/spike/*`, and loopback plus the production Origin check for the `/ws` route, which (as in the
-product) writes its data frames into the PTY. Re-running a flag or command-form variant means editing the probe
-locally; the recorded observations stand as measured. The probes are `.ts` (not `.mts`): `scripts/` has no
-`package.json`, so tsx loads them as CommonJS; none uses top-level await, and `spike-server-pty` loads the server
-modules with a dynamic `import()` (as CommonJS they fail to load), while `spike-cli-cold-start` keeps its static
-import, which loads. The final probe revision was started once (it reached "listening") and
-refused, with 400 or 409: a disallowed shell, an env key outside the list, an unknown `actionId` sent with a
-`rawCommand`, a missing `cwd`, a `cwd` with `&`, a title with a Unicode quote, a title starting with `--`, and free
-text with no `claude` running; the timing and window modes were not re-run.
+`spike-server-pty`. Its `/spike/start` also took a free `rawCommand` and `extraFlags`, its `/spike/write` took raw
+bytes, and its `/ws` upgrade needed no token. What the recorded runs used: every live PTY run except question 1 added
+`--model claude-haiku-4-5` through `extraFlags` (question 3's runs included, so "launched through the template" there
+means template plus that flag); the 5a/5b command forms were typed through `rawCommand`; the bracketed-paste
+rows of 2a sent ESC bytes through the raw-byte write. The committed probe can no longer reproduce those
+runs unchanged; the recorded observations stand as measured, and re-running them means editing the probe locally.
+
+What the committed probe accepts: every route, the real `/ws` upgrade included, needs the per-run `x-spike-token`
+header (`spike-ws-attach` sends it from `SPIKE_TOKEN`), and the server binds to loopback - that is the boundary.
+`/spike/start` refuses any field outside `taskId, cwd, shell, env, actionId, title, description, typeDelayMs`, refuses a
+`taskId` that is already started, and types only the shipped template of an `actionId`; `shell` is one of
+`pwsh.exe|powershell.exe|cmd.exe|bash.exe`; `env` accepts only the `LEADWRIGHT_*` keys of brief 3b with plain values;
+`cwd` must be an existing absolute directory without quotes or shell metacharacters; `title`/`description` come from
+`[A-Za-z0-9 .,:_-]` and start with a letter or digit (never a flag); `typeDelayMs` is an integer 0-10000.
+`/spike/write` accepts input only while a `claude.exe` runs in that task's own PTY: a named key
+(`enter|esc|tab|space|backspace|up|down|right|left`), one digit, or up to 200 printable ASCII characters that do not
+start with `!` (Claude Code's bash mode) or `/`. These checks narrow the inputs and are not a boundary of their own
+(claude can exit between the check and the write). Raw logs default to a fresh folder under `os.tmpdir()`.
+
+The probes are `.ts` (not `.mts`): `scripts/` has no `package.json`, so tsx loads them as CommonJS; none uses
+top-level await. `spike-server-pty` loads the server modules with a dynamic `import()`, because as CommonJS they fail
+to load (`headless-mirror.ts` threw at import); `spike-cli-cold-start` keeps its static import, which loads: started
+with no arguments it printed its usage line and exited 2 (its timing and window modes were not re-run).
+
+Smoke run of the final revision: the server reached "listening"; `/spike/start` answered 400 for `rawCommand`,
+`extraFlags`, a disallowed shell, an env key outside the list, an unknown `actionId`, a missing `cwd`, a `cwd` with `&`,
+a title with a Unicode quote, a title or description starting with `--`, and `typeDelayMs: -5`; `/spike/write`
+answered 409 with no `claude` running; a `/ws` upgrade without the token got HTTP 403. No live `claude` was started
+in this run.
 
 ## 1. Server-side start, then WebSocket attach — confirmed
 

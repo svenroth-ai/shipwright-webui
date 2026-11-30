@@ -9,7 +9,7 @@
  * launch command on `ready`): the question is what the SERVER does on attach.
  *
  * Usage (from server/):
- *   node node_modules/tsx/dist/cli.mjs ../scripts/spike-ws-attach.ts <port> <taskId> <ms> [origin] [sendData]
+ *   SPIKE_TOKEN=<token printed by spike-server-pty> node node_modules/tsx/dist/cli.mjs ../scripts/spike-ws-attach.ts <port> <taskId> <ms> [origin] [sendData]
  */
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -23,7 +23,10 @@ const [port, taskId, msArg, originArg, sendData] = process.argv.slice(2);
 if (!port || !taskId) { console.error("usage: <port> <taskId> [ms] [origin|none|-] [sendData]"); process.exit(2); }
 const origin = originArg && originArg !== "-" ? originArg : `http://localhost:${port}`;
 const url = `ws://127.0.0.1:${port}/api/terminal/${taskId}/ws`;
-const ws = new WebSocket(url, { headers: originArg === "none" ? {} : { Origin: origin } });
+const token = process.env.SPIKE_TOKEN ?? "";
+const headers: Record<string, string> = { "x-spike-token": token };
+if (originArg !== "none") headers.Origin = origin;
+const ws = new WebSocket(url, { headers });
 let dataBytes = 0;
 let dataFrames = 0;
 ws.on("open", () => {
