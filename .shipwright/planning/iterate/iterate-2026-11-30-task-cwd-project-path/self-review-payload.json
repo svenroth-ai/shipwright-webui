@@ -1,0 +1,10 @@
+{"items": [
+{"name": "Spec Compliance", "verdict": "pass", "note": "New FR-01.08 (folded -> FR-01.01) AC: blank cwd resolves to the project's path; no cwd and no project path -> 400 cwd_required; an explicit cwd is kept."},
+{"name": "Error Handling", "verdict": "pass", "note": "cwd_required 400 carries error + detail, returns before store.create(); unknown projectId keeps its existing 400 (validated first)."},
+{"name": "Security Basics", "verdict": "pass", "note": "No new input surface; project path comes from the server's own project registry, normalized with normalizeFsPath like the body cwd. Removes the implicit server-dir fallback."},
+{"name": "Test Quality", "verdict": "pass", "note": "routes.create-cwd.test.ts: 6 outcome tests (project path, blank/quotes-only cwd, explicit cwd kept, no project -> 400 and nothing stored, project without path -> 400, never process.cwd()); 5 failed before the fix. Contract sweep probe updated."},
+{"name": "Performance Basics", "verdict": "pass", "note": "One extra in-memory getProjectById lookup per create."},
+{"name": "Naming & Structure", "verdict": "pass", "note": "create.ts stays under 300 lines (~206); the resolution sits right after projectId validation where the project is known."},
+{"name": "Affected Boundaries", "verdict": "n/a", "note": "No serialized format changed; task.cwd shape is unchanged. Existing persisted tasks are not rewritten (write-on-touch)."},
+{"name": "Test Hygiene Probe", "verdict": "pass", "note": "No skip/only/quarantine added."}
+]}

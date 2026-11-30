@@ -1,0 +1,12 @@
+{
+  "section": "iterate-2026-11-30-task-cwd-project-path",
+  "verdict": "APPROVE",
+  "review": [
+    {"severity": "low", "category": "correctness", "file": "server/src/external/tasks/fork.ts", "line": 134, "finding": "Fork copies parent.cwd unchanged. Forking one of the ~25 existing tasks that already have the server folder stored creates a new task with the same wrong folder. Leaving existing tasks unchanged (write-on-touch) is a legitimate choice, but a new row keeps the bug alive for that lineage.", "suggestion": "Optional follow-up; at least mention it in the CHANGELOG drop."},
+    {"severity": "low", "category": "correctness", "file": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts", "line": 120, "finding": "The real case from the bug description, the synthesized Unassigned row (projectId 'unassigned'), has no test.", "suggestion": "Add { projectId: 'unassigned' } -> 400 cwd_required and { projectId: 'unassigned', cwd: '/x' } -> 200 with cwd '/x'."},
+    {"severity": "low", "category": "readability", "file": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts", "line": 148, "finding": "The 'never stores the server's own working directory' test only repeats what other tests assert.", "suggestion": "Optional: drop it or keep it as a named sentinel."},
+    {"severity": "info", "category": "architecture", "file": "server/src/routes/triage.ts", "line": 356, "finding": "Triage promote stores project.path without normalizeFsPath, while create.ts now normalizes it. Pre-existing, out of scope.", "suggestion": "No action in this iterate."},
+    {"severity": "info", "category": "correctness", "file": "server/src/external/tasks/create.ts", "line": 149, "finding": "API behaviour change: no cwd and no resolvable project used to get 200 and now gets 400 cwd_required. Intended; outside scripts relying on the old default will fail.", "suggestion": "Say plainly in the CHANGELOG drop that the endpoint now returns 400 cwd_required."}
+  ],
+  "notes": "Ordering verified: title -> rawCwd normalize -> projectId validation -> phase validation -> phase-task validation -> idempotent reuse -> cwd_required -> description -> store.create. Every other store.create caller (triage promote, fork) never uses the server's own folder. All in-repo createTask callers send cwd."
+}

@@ -64,13 +64,12 @@ export interface Probe {
 export const PROBE_TABLE: Probe[] = [
   // ------------------------------- tasks ---------------------------------
   {
-    baselineId: "tasks.create",
-    describe: "POST /tasks empty body → 200 (title/cwd default)",
-    method: "POST",
-    path: "/api/external/tasks",
-    body: {},
-    expectStatus: 200,
-    expectKeys: ["task"],
+    baselineId: "tasks.create", describe: "POST /tasks with cwd only → 200 (title default)",
+    method: "POST", path: "/api/external/tasks", body: { cwd: "/tmp/contract-probe" }, expectStatus: 200, expectKeys: ["task"],
+  },
+  {
+    baselineId: "tasks.create", describe: "POST /tasks empty body → 400 cwd_required (never the server's own cwd)",
+    method: "POST", path: "/api/external/tasks", body: {}, expectStatus: 400, expectErrorCode: "cwd_required",
   },
   {
     baselineId: "tasks.list",

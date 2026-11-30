@@ -1,0 +1,76 @@
+{
+  "run_id": "iterate-2026-11-30-task-cwd-project-path",
+  "date": "2026-11-30T07:50:59.090063Z",
+  "event_at": "2026-11-30T06:47:41.464672+00:00",
+  "type": "bug",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/task-cwd-project-path",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-11-30-task-cwd-project-path",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "A create that names a project but sends no cwd stores the project's path",
+        "disposition": "tested",
+        "evidence": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts > uses the project's path when cwd is omitted and projectId is known PASSED"
+      },
+      {
+        "behavior": "A blank, whitespace-only or quotes-only cwd resolves to the project's path",
+        "disposition": "tested",
+        "evidence": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts > uses the project's path when cwd is blank or quotes-only PASSED"
+      },
+      {
+        "behavior": "An explicit cwd is kept, with or without a project",
+        "disposition": "tested",
+        "evidence": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts > keeps an explicit cwd even when a project is named / keeps an explicit cwd when no project is named PASSED"
+      },
+      {
+        "behavior": "No cwd and no project is refused with 400 cwd_required and nothing is stored",
+        "disposition": "tested",
+        "evidence": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts > refuses 400 cwd_required when neither cwd nor projectId is given PASSED"
+      },
+      {
+        "behavior": "A project without a folder (incl. the Unassigned pseudo-project) needs an explicit cwd",
+        "disposition": "tested",
+        "evidence": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts > refuses 400 cwd_required when the project has no path / the Unassigned pseudo-project needs an explicit cwd PASSED"
+      },
+      {
+        "behavior": "An idempotent phase-task repeat create without cwd still returns the existing task",
+        "disposition": "tested",
+        "evidence": "server/src/external/tasks/__tests__/routes.create-cwd.test.ts > an idempotent phase-task repeat create without cwd still returns the existing task PASSED"
+      },
+      {
+        "behavior": "API contract baseline: empty body -> 400 cwd_required, cwd-only -> 200",
+        "disposition": "tested",
+        "evidence": "server/src/external/__tests__/api-contract-sweep.test.ts tasks.create probes PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 7,
+      "tested": 7,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 1,
+      "covered_acs": 1
+    }
+  },
+  "surface_verification": {
+    "surface": "api",
+    "tests_run": 6,
+    "exit_code": 0,
+    "runner": "node server/node_modules/vitest/vitest.mjs run --root server src/external/tasks/__tests__/routes.create-cwd.test.ts src/external/__tests__/api-contract-sweep.test.ts"
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_public_api"
+  ]
+}

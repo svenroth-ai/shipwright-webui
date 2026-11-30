@@ -23,6 +23,7 @@
       },
       "error_branches": [
         {"code": "unknown_project_id", "status": 400},
+        {"code": "cwd_required", "status": 400},
         {"code": "phase_requires_project", "status": 400},
         {"code": "invalid_phase", "status": 400},
         {"code": "invalid_phase_task_id", "status": 400},
