@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 
@@ -14,7 +14,7 @@ const CHART = { "acme-lead": makeAssistant("acme-lead", { name: "Acme Lead" }) }
 // Split out of org.test.ts to keep both files under the 300-line
 // convention — the "file GET" / "charter PUT" / mount-collision (AC-9)
 // groups here, the org-chart + composite-roster reads in the sibling file.
-describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / charter PUT / mount)", () => {
+describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / charter PUT removed / mount)", () => {
   let leadsRoot: string;
 
   beforeEach(() => {
@@ -60,148 +60,33 @@ describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / char
     });
   });
 
-  describe("PUT /api/org/leads/:leadId/charter — AC-10", () => {
-    it("refuses a write when the resolved kind is not charter (decision_log is unreachable via leadId)", async () => {
-      // leadId containing a slash cannot resolve to a charter path at all —
-      // resolveOrgAllowlistedTarget rejects it before `kind` is even checked.
-      const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
-      const res = await app.request(
-        `/api/org/leads/${encodeURIComponent("../decision_log")}/charter`,
-        { method: "PUT", body: "x", headers: { "if-match": '"abc"' } },
-      );
-      expect([400, 403]).toContain(res.status);
-    });
-
-    // Task requirement (c), iterate-2026-09-06-decisions-proposed-
-    // countersign: "The charter PUT's 403 on decision files is unchanged —
-    // add a test that pins it if none exists." No prior test targeted
-    // `decision_log.md` / `decisions-proposed.md` directly by name (only
-    // the traversal-trick variant above, which accepts either 400 or 403).
-    // The route can only ever construct `relpath = "${leadId}/charter.md"`
-    // — it structurally can never resolve to the bare literal
-    // `decision_log.md` / `decisions-proposed.md` through an ordinary
-    // leadId — so this pins the guarantee at the layer that actually
-    // decides it: `resolveOrgAllowlistedTarget` resolves each file to its
-    // OWN non-charter kind, and the route's `target.kind !== "charter"`
-    // check is what would 403 it if it were ever reached (the traversal
-    // test above is the closest a raw HTTP request can get to reaching that
-    // branch; this test pins the invariant it relies on).
-    it("AC-10 invariant: decision_log.md and decisions-proposed.md resolve to their OWN kind, never charter — the guard the PUT route's kind-check depends on", async () => {
-      writeFileSync(path.join(leadsRoot, "decision_log.md"), "log", "utf8");
-      writeFileSync(path.join(leadsRoot, "decisions-proposed.md"), "proposed", "utf8");
-
-      const { resolveOrgAllowlistedTarget } = await import("../../external/org/_helpers.js");
-      const log = resolveOrgAllowlistedTarget(leadsRoot, "decision_log.md");
-      const proposed = resolveOrgAllowlistedTarget(leadsRoot, "decisions-proposed.md");
-      expect(log.ok && log.kind).toBe("decision_log");
-      expect(proposed.ok && proposed.kind).toBe("decisions_proposed");
-
-      // And the plain-surface GET (unrestricted by kind, unlike the PUT)
-      // can read them — confirming they are reachable ONLY through the
-      // read-only `/file` route and the gated countersign action, never
-      // through the charter PUT.
-      const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
-      const getLog = await app.request("/api/org/file?path=decision_log.md");
-      expect(getLog.status).toBe(200);
-      const putLog = await app.request(`/api/org/leads/${encodeURIComponent("decision_log")}/charter`, {
-        method: "PUT",
-        body: "hijack",
-        headers: { "if-match": '"abc"' },
-      });
-      // `decision_log/charter.md` is a DIFFERENT, syntactically-valid
-      // charter path (not the literal decision_log.md) — it 404s on a
-      // missing/invalid org-chart rather than writing decision_log.md
-      // itself, which is the point: no leadId value can make this route
-      // land on the literal file.
-      expect(putLog.status).not.toBe(200);
-    });
-
+  describe("PUT /api/org/leads/:leadId/charter — removed (assistant-sessions WU B2)", () => {
+    // An assistant has a skill, not a charter (LW 0B), and Leadwright reads
+    // no charter file: the browser charter write is gone with the legacy
+    // write freeze. The route no longer exists, so nothing is written for a
+    // registered assistant either.
     // @covers FR-01.71
-    it("writes charter.md successfully with a matching If-Match", async () => {
+    it("a charter PUT for a registered assistant is not served and leaves the file untouched", async () => {
       writeAssistants(leadsRoot, CHART);
       mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
       const target = path.join(leadsRoot, "acme-lead", "charter.md");
       writeFileSync(target, "old content", "utf8");
-      const { fileFingerprint } = await import("../../external/file/_helpers.js");
-      const fp = fileFingerprint(Buffer.from("old content", "utf8"));
 
       const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
       const res = await app.request("/api/org/leads/acme-lead/charter", {
         method: "PUT",
         body: "new content",
-        headers: { "if-match": `"${fp}"` },
-      });
-      expect(res.status).toBe(200);
-      expect((await res.json()).written).toBe(true);
-    });
-
-    // @covers FR-01.71
-    it("409s on a stale If-Match fingerprint", async () => {
-      writeAssistants(leadsRoot, CHART);
-      mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
-      writeFileSync(path.join(leadsRoot, "acme-lead", "charter.md"), "content", "utf8");
-
-      const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
-      const res = await app.request("/api/org/leads/acme-lead/charter", {
-        method: "PUT",
-        body: "new content",
-        headers: { "if-match": '"stale"' },
-      });
-      expect(res.status).toBe(409);
-    });
-
-    // External-review fix (HIGH, security): a syntactically valid leadId
-    // that is NOT a registered chart entry must never reach the write
-    // core — see routes/org.ts's `Object.hasOwn(chart.body.leads, leadId)`
-    // guard.
-    // @covers FR-01.71
-    it("refuses a write for a valid-shaped but unregistered leadId (unknown_lead)", async () => {
-      writeAssistants(leadsRoot, CHART);
-
-      const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
-      const res = await app.request("/api/org/leads/ghost-lead/charter", {
-        method: "PUT",
-        body: "x",
-        headers: { "if-match": '"abc"' },
-      });
-      expect(res.status).toBe(403);
-      expect((await res.json()).error).toBe("unknown_lead");
-    });
-
-    // Doubt-review fix (HIGH, security): a URL-encoded trailing slash
-    // (`%2f`) survives Hono's route-param decode as a literal "/" — the raw
-    // leadId becomes "ghost-lead/", which `resolveOrgAllowlistedTarget`
-    // used to normalize away (path.resolve collapses the extra slash) while
-    // `requireChartLead` deferred on the same string failing `LEAD_ID_RE`,
-    // skipping the chart-membership check entirely. Seed an on-disk
-    // "ghost-lead" directory (the decommissioned-lead scenario) so a passing
-    // write would be observable, not just a 404-from-missing-file coincidence.
-    // @covers FR-01.71
-    it("refuses a write for a %2f-suffixed leadId even when a same-named orphaned directory exists on disk (bypass fix)", async () => {
-      writeAssistants(leadsRoot, CHART);
-      mkdirSync(path.join(leadsRoot, "ghost-lead"), { recursive: true });
-      writeFileSync(path.join(leadsRoot, "ghost-lead", "charter.md"), "orphaned content", "utf8");
-
-      const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
-      const res = await app.request("/api/org/leads/ghost-lead%2f/charter", {
-        method: "PUT",
-        body: "hijacked",
-        headers: { "if-match": '"abc"' },
-      });
-      expect(res.status).toBe(400);
-      expect((await res.json()).error).toBe("invalid_lead_id");
-    });
-
-    // @covers FR-01.71
-    it("forwards the state reader's own error when leadwright.json is missing, rather than writing blind", async () => {
-      const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
-      const res = await app.request("/api/org/leads/acme-lead/charter", {
-        method: "PUT",
-        body: "x",
         headers: { "if-match": '"abc"' },
       });
       expect(res.status).toBe(404);
-      expect((await res.json()).error).toBe("leadwright_absent");
+      expect(readFileSync(target, "utf8")).toBe("old content");
+    });
+
+    // @covers FR-01.71
+    it("decision_log.md and decisions-proposed.md stay readable through the read-only file route", async () => {
+      writeFileSync(path.join(leadsRoot, "decision_log.md"), "log", "utf8");
+      const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
+      expect((await app.request("/api/org/file?path=decision_log.md")).status).toBe(200);
     });
   });
 

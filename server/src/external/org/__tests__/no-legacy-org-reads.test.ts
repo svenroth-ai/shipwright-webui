@@ -8,13 +8,13 @@
  * The scan is over CODE, not prose: comments are stripped before matching,
  * because headers legitimately explain what the file used to read.
  *
- * The legacy lead-setup wizard's verdict and commit routes read the existing
- * assistants from leadwright.json too. Only its WRITE path is left: WU B2
- * freezes it and WU 14C replaces it with a Leadwright CLI call. That one
- * module, `commit-writes.ts`, is the only file allowed to name either legacy
- * file, and it reads them only inside its own read-modify-write lock. Any
- * other production module naming either file, the chart-path setting, or a
- * legacy reader module fails this test.
+ * The legacy lead-setup wizard's verdict route reads the existing assistants
+ * from leadwright.json too, and its write path is gone: WU B2 froze every
+ * legacy write (409 "moved to leadwright.json"). The one module that still
+ * names either legacy file is the freeze itself, `legacy-write-freeze.ts`,
+ * which names them only to refuse a write. Any other production module
+ * naming either file, the chart-path setting, or a legacy reader module
+ * fails this test.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
@@ -23,8 +23,13 @@ import { describe, expect, it } from "vitest";
 
 const SERVER_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
-/** The legacy wizard WRITE path (frozen by WU B2, replaced by WU 14C). */
-const LEGACY_WRITE_MODULES = ["external/org/commit-writes.ts"];
+/**
+ * The only production modules allowed to name either legacy file, neither
+ * for per-assistant data: the freeze that refuses legacy writes (WU B2), and
+ * the operator-secret reader, which reads the daemon config's `secretsDir`
+ * only, as Leadwright's secrets contract prescribes.
+ */
+const LEGACY_WRITE_MODULES = ["core/leadwright-operator-secret.ts", "external/org/legacy-write-freeze.ts"];
 
 function isTestFile(rel: string): boolean {
   return (
@@ -77,7 +82,7 @@ describe("WU B1 — no per-assistant reads of org-chart.json / daemon-config.jso
   });
 
   // @covers FR-01.71
-  it("only the legacy wizard WRITE module names either file in code", () => {
+  it("only the legacy-write freeze and the secrets-folder lookup name either file in code", () => {
     const offenders = sources.filter((rel) =>
       LEGACY_FILE_RE.test(stripComments(readFileSync(path.join(SERVER_SRC, rel), "utf8"))),
     );

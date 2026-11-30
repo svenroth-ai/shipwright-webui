@@ -61,6 +61,31 @@ describe("createOrgApiRouter — per-lead Docs-block reads", () => {
       expect(await res.text()).toBe("learned things");
     });
 
+    // @covers FR-01.71
+    it("serves the file the assistant's learnings_path names, never the guessed <id>/learnings.md (WU B2)", async () => {
+      writeAssistants(leadsRoot, {
+        "acme-lead": makeAssistant("acme-lead", { name: "Acme Lead", learnings_path: "notes/acme.md" }),
+      });
+      mkdirSync(path.join(leadsRoot, "notes"), { recursive: true });
+      mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
+      writeFileSync(path.join(leadsRoot, "notes", "acme.md"), "the named file", "utf8");
+      writeFileSync(path.join(leadsRoot, "acme-lead", "learnings.md"), "the guessed default", "utf8");
+      const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
+      const res = await app.request("/api/org/leads/acme-lead/learnings");
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe("the named file");
+    });
+
+    // @covers FR-01.71
+    it("refuses an absolute or non-.md learnings_path instead of reading it", async () => {
+      for (const bad of [path.join(leadsRoot, "x.md"), "notes/acme.txt", "../outside.md"]) {
+        writeAssistants(leadsRoot, { "acme-lead": makeAssistant("acme-lead", { learnings_path: bad }) });
+        const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
+        const res = await app.request("/api/org/leads/acme-lead/learnings");
+        expect([400, 502]).toContain(res.status);
+      }
+    });
+
     it("400s an invalid leadId", async () => {
       const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
       const res = await app.request(`/api/org/leads/${encodeURIComponent("../etc")}/learnings`);

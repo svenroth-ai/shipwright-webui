@@ -6,12 +6,11 @@
  * path-shape rule passes. `leadwrightCheckoutRoot` unset/wrong surfaces as
  * a blocking "leadwright not reachable" state — never a silent skip.
  *
- * A 409 verdict_stale on commit (answers changed since the last verdict, or
- * two tabs racing) auto-retries the verdict rather than surfacing a dead
- * end — the user just sees "re-checking…" and can press Finish again.
+ * Finish is frozen since assistant-sessions WU B2: the server answers 409
+ * "moved to leadwright.json" and writes nothing, and this step shows that
+ * notice. Creating an assistant comes back with the new wizard (WU 9A),
+ * through Leadwright's CLI.
  */
-import { useEffect, useState } from "react";
-
 import { StepDots } from "../IntentWizard/StepDots";
 import { WzPrimary, WzOutline } from "../IntentWizard/buttons";
 import { buildLeadProposal } from "./buildLeadProposal";
@@ -43,19 +42,7 @@ export function VerdictStep({
   const pathCheck = proposal ? checkProposalPaths(proposal) : { ok: false, badFields: [] };
   const verdict = useLeadwrightVerdict(proposal, charterContent);
   const commit = useLeadwrightCommit();
-  const [autoRetried, setAutoRetried] = useState(false);
-
   const commitResult = commit.data;
-  useEffect(() => {
-    if (commitResult?.kind === "verdict_stale" && !autoRetried) {
-      setAutoRetried(true);
-      void verdict.refetch();
-    }
-    if (commitResult?.kind !== "verdict_stale") {
-      setAutoRetried(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [commitResult]);
 
   const notConfigured = verdict.notConfigured;
   // External-review fix (both legs, high): `ranOk` only means the transport
@@ -75,22 +62,6 @@ export function VerdictStep({
   function handleFinish() {
     if (!proposal || verdict.proposalDigest === null) return;
     commit.mutate({ proposal, charterContent, expectedProposalDigest: verdict.proposalDigest });
-  }
-
-  if (commitResult?.kind === "committed") {
-    return (
-      <div className="wz-left" data-testid="lead-wizard-step-verdict">
-        <h2 className="wz-q">{commitResult.leadId} is set up.</h2>
-        <div
-          className="wz-restart-notice"
-          data-testid="lead-wizard-restart-notice"
-          role="alert"
-          style={{ border: "2px solid var(--color-error, #b3261e)", padding: 12, borderRadius: 8 }}
-        >
-          {commitResult.restartNotice}
-        </div>
-      </div>
-    );
   }
 
   return (
@@ -150,41 +121,17 @@ export function VerdictStep({
 
       <div data-testid="lead-wizard-what-will-be-written">
         <h3>What will be written</h3>
-        <ul>
-          <li>charter.md</li>
-          <li>daemon-config.json (new entries only — nothing else touched)</li>
-          <li>org-chart.json (this lead added — every other lead untouched)</li>
-        </ul>
+        <p>Nothing yet: creating a lead moved to leadwright.json, and a new wizard for it follows.</p>
       </div>
 
-      {commitResult?.kind === "verdict_stale" ? (
-        <div data-testid="lead-wizard-verdict-stale">Your answers changed — re-checking…</div>
-      ) : null}
-      {commitResult?.kind === "lead_exists" ? (
-        <div data-testid="lead-wizard-lead-exists" role="alert">
-          A different lead already exists at this id. Pick a different lead id.
+      {commitResult?.kind === "moved" ? (
+        <div data-testid="lead-wizard-commit-moved" role="alert">
+          Creating a lead here is paused — {commitResult.message}. Nothing was written.
         </div>
       ) : null}
-      {commitResult?.kind === "verdict_not_ok" ? (
-        <div data-testid="lead-wizard-commit-verdict-not-ok" role="alert">
-          leadwright's own re-check just came back red — this proposal doesn't satisfy its rules. Fix the
-          items marked ✗ above before finishing.
-        </div>
-      ) : null}
-      {commitResult?.kind === "locked" ? (
-        <div data-testid="lead-wizard-commit-locked" role="alert">
-          Another change is being written to the same files right now. Wait a moment and press Finish again.
-        </div>
-      ) : null}
-      {commitResult?.kind === "daemon_config_missing" ? (
-        <div data-testid="lead-wizard-daemon-config-missing" role="alert">
-          <p>The charter was written, but daemon-config.json doesn't exist yet. Add this by hand:</p>
-          <pre>{commitResult.fragment}</pre>
-        </div>
-      ) : null}
-      {commitResult?.kind === "error" ? (
+      {commitResult?.kind === "error" || commit.isError ? (
         <div data-testid="lead-wizard-commit-error" role="alert">
-          Couldn't finish setting up this lead. Try again.
+          Couldn't reach the server. Creating a lead here has moved to leadwright.json in any case.
         </div>
       ) : null}
 

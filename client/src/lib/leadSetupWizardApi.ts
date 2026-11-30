@@ -14,7 +14,7 @@
  */
 
 import { ORG_API } from "./orgApi";
-import { decodeApiError, type ApiError } from "./externalApi";
+import { ApiError, decodeApiError } from "./externalApi";
 
 // ---------------------------------------------------------------------------
 // Wire-shape mirrors (server/src/types/leadwright-preflight.ts).
@@ -124,24 +124,14 @@ export interface LeadCommitRequestBody extends LeadVerdictRequestBody {
   expectedProposalDigest: string;
 }
 
+/**
+ * The legacy commit is frozen since assistant-sessions WU B2: the server
+ * answers 409 "moved to leadwright.json" and writes nothing. Creating an
+ * assistant comes back with the new wizard (WU 9A), through Leadwright's CLI.
+ */
 export type LeadCommitResult =
-  | { kind: "not_configured" }
-  | { kind: "verdict_stale" }
-  | { kind: "lead_exists" }
-  /** A genuine cross-process lock conflict on daemon-config.json or
-   *  org-chart.json (proper-lockfile ELOCKED) — transient contention, not
-   *  stale data, so a plain retry (never an auto-retried verdict) is the
-   *  right recovery. */
-  | { kind: "locked" }
-  /** External-review fix (openai, high — security): the server independently
-   *  re-runs leadwright's real check before writing anything, and this is
-   *  ITS verdict coming back red — never auto-retried (unlike verdict_stale,
-   *  nothing about the submitted answers changed), the user must fix the
-   *  findings the wizard is already showing. */
-  | { kind: "verdict_not_ok"; findings: PreflightResult["findings"] }
-  | { kind: "error"; error: ApiError }
-  | { kind: "committed"; leadId: string; restartRequired: true; restartNotice: string }
-  | { kind: "daemon_config_missing"; fragment: string };
+  | { kind: "moved"; message: string }
+  | { kind: "error"; error: ApiError };
 
 export async function postLeadCommit(body: LeadCommitRequestBody): Promise<LeadCommitResult> {
   const r = await fetch(`${ORG_API}/leads/commit`, {
@@ -149,20 +139,14 @@ export async function postLeadCommit(body: LeadCommitRequestBody): Promise<LeadC
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (r.status === 503) return { kind: "not_configured" };
   if (r.status === 409) {
-    const payload = (await r.json().catch(() => ({}))) as { error?: string; findings?: PreflightResult["findings"] };
-    if (payload.error === "org_chart_lead_exists") return { kind: "lead_exists" };
-    if (payload.error === "daemon_config_locked" || payload.error === "org_chart_locked") {
-      return { kind: "locked" };
+    const payload = (await r.json().catch(() => ({}))) as { error?: string; message?: string };
+    if (payload.error === "moved_to_leadwright_json") {
+      return { kind: "moved", message: payload.message ?? "moved to leadwright.json" };
     }
-    if (payload.error === "verdict_not_ok") return { kind: "verdict_not_ok", findings: payload.findings ?? [] };
-    return { kind: "verdict_stale" };
+    return { kind: "error", error: new ApiError(payload.error ?? "http_409", 409, payload) };
   }
   if (!r.ok) return { kind: "error", error: await decodeApiError(r) };
-  const json = (await r.json()) as
-    | { committed: true; leadId: string; restartRequired: true; restartNotice: string }
-    | { committed: false; stage: "daemon-config"; fragment: string };
-  if (json.committed) return { kind: "committed", ...json };
-  return { kind: "daemon_config_missing", fragment: json.fragment };
+  // A 2xx can no longer mean "written": the legacy write path is gone.
+  return { kind: "error", error: new ApiError("unexpected_commit_reply", r.status, {}) };
 }

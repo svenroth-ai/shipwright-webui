@@ -46,13 +46,9 @@ function wrapper() {
 afterEach(() => vi.restoreAllMocks());
 
 describe("useLeadwrightCommit", () => {
+  // @covers FR-01.71
   it("calls postLeadCommit with the proposal's fields plus charterContent and expectedProposalDigest", async () => {
-    const spy = vi.spyOn(api, "postLeadCommit").mockResolvedValue({
-      kind: "committed",
-      leadId: "billing-lead",
-      restartRequired: true,
-      restartNotice: "restart the daemon",
-    });
+    const spy = vi.spyOn(api, "postLeadCommit").mockResolvedValue({ kind: "moved", message: "moved to leadwright.json" });
     const { result } = renderHook(() => useLeadwrightCommit(), { wrapper: wrapper() });
 
     act(() => {
@@ -67,20 +63,6 @@ describe("useLeadwrightCommit", () => {
       charterContent: "# charter",
       expectedProposalDigest: "digest-1",
     });
-    expect(result.current.data).toEqual({
-      kind: "committed",
-      leadId: "billing-lead",
-      restartRequired: true,
-      restartNotice: "restart the daemon",
-    });
-  });
-
-  it("surfaces a verdict_stale result without throwing", async () => {
-    vi.spyOn(api, "postLeadCommit").mockResolvedValue({ kind: "verdict_stale" });
-    const { result } = renderHook(() => useLeadwrightCommit(), { wrapper: wrapper() });
-    act(() => {
-      result.current.mutate({ proposal: PROPOSAL, charterContent: "# charter", expectedProposalDigest: "stale" });
-    });
-    await waitFor(() => expect(result.current.data).toEqual({ kind: "verdict_stale" }));
+    expect(result.current.data).toEqual({ kind: "moved", message: "moved to leadwright.json" });
   });
 });

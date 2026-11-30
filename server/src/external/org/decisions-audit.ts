@@ -171,7 +171,7 @@ export function ensureDecisionAudit(deps: DecisionAuditDeps, f: DecisionAuditFac
       ts: (deps.now ?? (() => new Date()))().toISOString(),
       kind: f.kind,
       lead_id: f.leadId,
-      parent_lead_id: resolveParentLeadId(deps.leadsRoot, f.leadId),
+      ...resolveParentLeadId(deps.leadsRoot, f.leadId),
       summary: `proposal ${verb} by ${f.author}${f.kind === "decision_countersigned" ? (f.edited ? " (edited)" : " (approved as proposed)") : ""}: ${f.decisionKey ?? f.entryTimestamp}`,
       data: {
         action: verb,

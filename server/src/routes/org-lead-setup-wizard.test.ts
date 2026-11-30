@@ -38,7 +38,8 @@ describe("plain-surface /api/org/* lead-setup-wizard routes", () => {
     expect(await res.json()).toEqual({ error: "leadwright_not_configured" });
   });
 
-  it("POST /api/org/leads/commit 503s leadwright_not_configured when unset (no secret required)", async () => {
+  // @covers FR-01.71
+  it("POST /api/org/leads/commit answers 409 moved to leadwright.json, configured or not (legacy write frozen, WU B2)", async () => {
     const app = new Hono();
     registerLeadSetupWizardRoutes(app, {
       leadsRoot: "/leads",
@@ -50,7 +51,7 @@ describe("plain-surface /api/org/* lead-setup-wizard routes", () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({}),
     });
-    expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ error: "leadwright_not_configured" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "moved_to_leadwright_json", message: "moved to leadwright.json" });
   });
 });

@@ -50,7 +50,7 @@
         "pollIntervalMs": {
           "type": "integer",
           "exclusiveMinimum": 0,
-          "default": 30000
+          "default": 60000
         },
         "beatTimeoutMs": {
           "type": "integer",
@@ -63,10 +63,15 @@
         },
         "eventBeatMinGapMs": {
           "type": "integer",
-          "minimum": 0,
-          "default": 600000
+          "minimum": 60000,
+          "default": 60000
         },
         "secretsDir": {
+          "type": "string",
+          "minLength": 1,
+          "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/org-chart.ts) via superRefine/refine are NOT enforced by this generated mirror."
+        },
+        "skillCheckRoot": {
           "type": "string",
           "minLength": 1,
           "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/org-chart.ts) via superRefine/refine are NOT enforced by this generated mirror."

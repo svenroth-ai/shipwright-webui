@@ -1,0 +1,395 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-11-30-b2-bridge-write",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T20:51:33.516588+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 12,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The plan deletes `org-file-lock.ts` and `commit-validate.ts` alongside the frozen writes, but learnings edits are explicitly not frozen (\"stay until WU 14C\"). If the learnings PUT still uses the shared file lock/size-check path, deleting the lock module breaks a live, unfrozen write path.",
+          "suggestion": "Before deleting, trace every remaining caller of `org-file-lock` (learnings PUT and any other non-frozen target). Keep the lock if learnings writes still use it; only delete modules with zero remaining callers, and add a test that learnings PUT still succeeds after the freeze.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "Scope creep. The spec requires B1 carry-overs to be recorded in later units' specs, not fixed here. The mini-plan absorbs all of them (reader retry, racy-git cache, learnings_path, roster single read, parent_lead_id, LeadCard parent name, shared not-set-up component, test rename) into a unit whose core job is the write freeze + CLI client + guard. This triples the diff on hot reader paths in the same PR that freezes writes, making a regression hard to attribute.",
+          "suggestion": "Keep in B2 only: the freeze, the 409s, transport extraction, CLI client + exit-code mapping + contract pin, the guard, and the two UI deletions that the freeze makes mandatory (charter tile/route). Ship the reader-path carry-overs as their own small unit (they're independently testable and independently revertable).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "The spec requires a presence signal decision (what reads as \"set up\" before the first assistant) to be made and recorded in this unit, read from LW's merged state store. The mini-plan never mentions it.",
+          "suggestion": "Add it to step 6's recording list at minimum, or decide it now if the wizard's moved-notice UI depends on it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The contract-pin test is likely vacuous as planned. Vendoring `leadwright-cli-contract.json` pins version 1 in the vendor copy; if the test only asserts the vendor file says `1`, it can never fail when LW bumps `contractVersion`. The AC (\"given LW's contractVersion changes, the test fails\") requires comparing the vendored pin against the installed checkout's actual contract version.",
+          "suggestion": "The pin test should read the contract from the configured LW checkout (or the version the CLI client receives at runtime) and assert it equals the vendored pin — that's what makes the test fail on an LW bump.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The guard ships unmounted. That matches \"4A1 mounts it,\" but the ACs (\"given an operator route called without Origin... answers 403 and the CLI is not called\") can then only be satisfied by direct middleware tests, not any real route. Acceptable, but the carried-over mounting obligation must be loud.",
+          "suggestion": "Add a failure-mode test that any route using the CLI client's operator path must apply the guard (e.g., a lint/test helper), so 4A1/6 can't silently skip it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Spec requires explicit per-writer decisions recorded for countersign-core, reject-core, audit-append, beat-register-release. The mini-plan gestures at this (alternative-approach section) but the iterate spec must name each writer with its scope-out reason, per the brief.",
+          "suggestion": "Enumerate the four files with one-line reasons in the spec doc.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "Secret handling looks right (stdin only, argv/env asserted by test, read fresh per call) — good. One residual: the spec's ADR must record the same-user header-forgery limitation; the mini-plan doesn't mention the ADR. Confirm it's in the recording step.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Record the merged `origin/main` revision containing LW D3 and 0A2, the source paths, and the invocation, stdin, output, and exit-code shapes for each consumed command. Test the WebUI pin against the contract reported by the configured checkout, and include a mismatch case.  2. Security · High — Establish which routes can reach the operator secret before leaving the guard unmounted. The plan introduces a client that can read the secret and middleware tested in isolation, but does not establish whether any B2 route can reach that client in operator mode.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Verify the route call graph. If B2 has an operator route, mount the guard there and test through the real route that rejected requests neither read the secret nor spawn the CLI, and that an allowed Tailscale origin with a port succeeds. If B2 has zero operator routes, record that explicitly and make route-level guard and User-Agent audit coverage part of the first consumer’s acceptance criteria. Include the header-forgery limitation in the ADR.  3. Risk · Medium — Preserve executable resolution when switching Windows spawns to `shell: false`. `LEADWRIGHT_CLI` points to a `.mjs` entry point. The plan specifies spawn flags but leaves the executable implicit, so a direct spawn of the script could break existing preflight calls on Windows.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Confirm the merged Leadwright invocation and, if it is a Node entry point, launch it through the Node executable with the script path and arguments passed separately. Cover a checkout path containing spaces, assert `windowsHide: true`, and perform the detached-server check with a harmless child.  4. Edge-case · Medium — Define how process failures differ from documented command outcomes. Fixing the parsed-stdout bug requires distinguishing a known conflict with a valid current record from a conflict with malformed output, an unexpected exit with valid JSON, and a timeout or spawn failure. The extra `contract` subprocess before every operator action also adds latency to each write.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Use an exit-code-first dispatch and validate payloads only where the verified contract requires them. Return a controlled error for malformed required output and unexpected process failures, without reflecting raw output from a secret-bearing command. Check the contract once per configured CLI identity if there is reliable invalidation. Make the UI pending state cover the full request, including existing wizard preflight calls and all error paths.  5. Risk · Medium — Verify surviving writers before deleting shared write infrastructure. The plan groups the remaining writers into one exception and lists `org-file-lock` for deletion while learnings edits remain enabled. The supplied plan does not establish whether any surviving writer still uses the lock.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Record each named writer’s target and disposition in the ADR. Check production imports before deleting the lock or validation helpers. Add route regressions for both legacy commit endpoints and all three frozen file targets, including charter, and verify that a learnings PUT still works.  The freeze and shared CLI runner are sound. The plan needs a verifiable upstream contract pin, a clear account of operator-route coverage, and regression checks for the Windows invocation and surviving writes before implementation.  SHIPWRIGHT_VERDICT: revise",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-11-30T20:51:51.325110+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n**Category: risk — Severity: high**\n**Finding:** The plan deletes `org-file-lock.ts` and `commit-validate.ts` alongside the frozen writes, but learnings edits are explicitly *not* frozen (\"stay until WU 14C\"). If the learnings PUT still uses the shared file lock/size-check path, deleting the lock module breaks a live, unfrozen write path.\n**Suggestion:** Before deleting, trace every remaining caller of `org-file-lock` (learnings PUT and any other non-frozen target). Keep the lock if learnings writes still use it; only delete modules with zero remaining callers, and add a test that learnings PUT still succeeds after the freeze.\n\n**Category: approach — Severity: medium**\n**Finding:** Scope creep. The spec requires B1 carry-overs to be *recorded* in later units' specs, not fixed here. The mini-plan absorbs all of them (reader retry, racy-git cache, learnings_path, roster single read, parent_lead_id, LeadCard parent name, shared not-set-up component, test rename) into a unit whose core job is the write freeze + CLI client + guard. This triples the diff on hot reader paths in the same PR that freezes writes, making a regression hard to attribute.\n**Suggestion:** Keep in B2 only: the freeze, the 409s, transport extraction, CLI client + exit-code mapping + contract pin, the guard, and the two UI deletions that the freeze makes mandatory (charter tile/route). Ship the reader-path carry-overs as their own small unit (they're independently testable and independently revertable).\n\n**Category: dependency — Severity: medium**\n**Finding:** The spec requires a *presence signal decision* (what reads as \"set up\" before the first assistant) to be made and recorded in this unit, read from LW's merged state store. The mini-plan never mentions it.\n**Suggestion:** Add it to step 6's recording list at minimum, or decide it now if the wizard's moved-notice UI depends on it.\n\n**Category: edge-case — Severity: medium**\n**Finding:** The contract-pin test is likely va […truncated]\n\n[openai] 1. **Dependency · High — Verify the merged Leadwright contract before implementation.** The plan names contract v1 and secrets-contract v2 but does not identify the merged revisions or the exact commands and payloads WebUI consumes. A test that only compares a vendored file with a hard-coded `1` can pass after Leadwright changes upstream.  \n   **Suggestion:** Record the merged `origin/main` revision containing LW D3 and 0A2, the source paths, and the invocation, stdin, output, and exit-code shapes for each consumed command. Test the WebUI pin against the contract reported by the configured checkout, and include a mismatch case.\n\n2. **Security · High — Establish which routes can reach the operator secret before leaving the guard unmounted.** The plan introduces a client that can read the secret and middleware tested in isolation, but does not establish whether any B2 route can reach that client in operator mode.  \n   **Suggestion:** Verify the route call graph. If B2 has an operator route, mount the guard there and test through the real route that rejected requests neither read the secret nor spawn the CLI, and that an allowed Tailscale origin with a port succeeds. If B2 has zero operator routes, record that explicitly and make route-level guard and User-Agent audit coverage part of the first consumer’s acceptance criteria. Include the header-forgery limitation in the ADR.\n\n3. **Risk · Medium — Preserve executable resolution when switching Windows spawns to `shell: false`.** `LEADWRIGHT_CLI` points to a `.mjs` entry point. The plan specifies spawn flags but leaves the executable implicit, so a direct spawn of the script could break existing preflight calls on Windows.  \n   **Suggestion:** Confirm the merged Leadwright invocation and, if it is a Node entry point, launch it through the Node executable with the script path and arguments passed separately. Cover a checkout path containing spaces, assert `windowsHide: true`, and perform the detached-server ch […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/org/lead-doc-read.ts",
+          "line": 59,
+          "finding": "leadLearningsReadCore still treats learningsPath as optional and falls back to <leadId>/learnings.md; the only production caller (routes/org.ts:188) always passes learnings_path, so the branch is dead and contradicts 'never a guessed default location'.",
+          "suggestion": "Make learningsPath required, delete LEARNINGS_FILENAME and the fallback, update comments. Carried over to WU 14C's live spec.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/leadwright-preflight-transport.ts",
+          "line": 79,
+          "finding": "The pre-flight spawn passes no env, so check-setup inherits the server env incl. LEADWRIGHT_TASK_ID/ASSISTANT/CONFIG and gets no LEADWRIGHT_LEADS_ROOT matching the WebUI leadsRoot; the client header claims identity vars are dropped on every spawn. Read-only, small impact.",
+          "suggestion": "Pass env: leadwrightChildEnv({ leadsRoot }) or narrow the comment. Carried over to WU 4A1's live spec.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/wizard/LeadSetupWizard/VerdictStep.tsx",
+          "line": 134,
+          "finding": "commitResult.kind === 'error' also covers server-reached cases (500, other 409, unexpected 2xx) but shows \"Couldn't reach the server\".",
+          "suggestion": "Neutral 'The server refused Finish; nothing was written' for kind error. Carried over to WU 9A's live spec (9A replaces Finish).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/leadwright-cli-client.hardening.test.ts",
+          "line": 86,
+          "finding": "process.env = saved replaces Node's special env object with a plain object for the rest of the worker.",
+          "suggestion": "Use vi.stubEnv + vi.unstubAllEnvs or restore only the keys set. Carried over to WU 4A1's live spec.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-11-30T22:43:27.257628+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "server/src/core/leadwright-cli-client.ts:88",
+          "line": null,
+          "finding": "Claim under doubt: Passing config.leadsRoot to the child as LEADWRIGHT_LEADS_ROOT makes the CLI write the same leadwright.json the WebUI reads. — Leadwright's CLI takes ctx.leadsRoot from the discovered daemon config (daemon/leadwright-cli-context.ts:82-85, daemon/config.ts:273 data.leadsRoot ?? resolveLeadsRoot(env)); leadwrightChildEnv drops only LEADWRIGHT_TASK_ID/ASSISTANT/CONFIG, so an inherited LEADWRIGHT_DAEMON_CONFIG or a daemon-config.json naming another leadsRoot makes a write land elsewhere while the client answers 200. Addressed: no B2 production route performs a CLI write (the guard and operator path are mounted on no route), so the defect is unreachable in B2; carried to WU 4A1's live spec as a MUST-before-first-write item (strip LEADWRIGHT_DAEMON_CONFIG / pass config explicitly, or compare leadsRoot and refuse on mismatch, with a test).",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/core/leadwright-preflight-transport.ts:111",
+          "line": null,
+          "finding": "Claim under doubt: stderr, process reasons and absolute paths never reach the browser. — Pre-flight transport branches return up to 500 chars of stderr/stdout or the absolute checkout path in reason; verdict.ts spreads it into the 200 body of the still-reachable wizard verdict step. Addressed: carried to WU 9A's live spec (log server-side, return a code; or delete the path with the new wizard). Local single-operator UI; text was already returned before B2.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/external/org/lead-doc-read.ts:63",
+          "line": null,
+          "finding": "Claim under doubt: The learnings GET shows the file leadwright.json names for every valid state. — The vendored schema accepts any relative learnings_path; lead-doc-read.ts refuses non-.md with 400. Addressed: carried to WU 14C's live spec (drop the .md rule or pin LW's .md requirement in the contract test).",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/core/leadwright-cli-client.ts:164",
+          "line": null,
+          "finding": "Claim under doubt: A CLI reply is never misread as success. — reply.command is compared with the request only for the contract pre-check; an exit-0 ok:true reply for a different command would read as success. Addressed: carried to WU 4A1's live spec (require reply.command to match before kind ok).",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-11-30T22:49:55.381177+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec |",
+          "file": "(not in the diff — absence) `server/src/external/org/{countersign-core,reject-core,audit-append,beat-register-release}.ts",
+          "line": null,
+          "finding": "The spec requires each remaining direct writer to be \"decided explicitly and recorded\": moved to a CLI call where LW offers one, or scoped out with a written reason. The diff leaves countersign-core, reject-core and beat-register-release writing exactly as before and adds no decision record (no ADR, no `decision` note in those modules). audit-append got an incidental change but no decision either. The guard's forgeable-headers ADR note lives only in a code comment, not the ADR the spec names.",
+          "suggestion": "Add the WU B2 decision record (ADR or `.shipwright` note) covering each named module and the same-user-header-forgery caveat, or land it in this PR before merge.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec |",
+          "file": "server/src/core/leadwright-cli-client.ts` / UI (not in the diff)",
+          "line": null,
+          "finding": "\"The UI shows a pending state for every CLI call\" is unimplementable here (no CLI-backed route ships in B2), but nothing in the diff (e.g. a shared hook or documented contract for it) prepares WU 4A1 for it; the 2×-spawn-per-operator-action design (`contract` check + the action, `runLeadwrightOperatorCli`) also doubles the ~1.1 s cold-start cost that motivated the pending state.",
+          "suggestion": "Note the deferred pending-state contract in the decision record, and consider caching the contract check (or only checking it once per server process) so operator actions pay one spawn, not two.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug / edge-case |",
+          "file": "server/src/routes/org.ts:177-183` (learnings route)",
+          "line": null,
+          "finding": "The roster route was fixed to read leadwright.json once, but the learnings route now reads it twice per request: `requireChartLead` reads once, then the route reads again to fetch `learnings_path`. If the state file is replaced between the two reads, the gate can pass on one snapshot and the second read fail (or return a different assistant's path shape) — the exact mixed-version window the roster fix exists to close.",
+          "suggestion": "Have `requireChartLead` return the state snapshot (or accept the snapshot) so the learnings path comes from the same read that gated the lead id.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "server/src/core/leadwright-cli-client.contract.test.ts:60-68",
+          "line": null,
+          "finding": "The AC \"Given LW's contractVersion changes, the contract test fails\" is only fully exercised when `SHIPWRIGHT_LEADWRIGHT_CHECKOUT` is set; in CI the pin is against the manually vendored copy, so a Leadwright bump that isn't re-vendored fails only via the (out-of-diff) schema-drift test, not this suite.",
+          "suggestion": "Confirm `types/leadwright-schema-drift` runs in CI and compares the whole vendored contract file to the checkout; if it doesn't, add it, so a stale vendor is caught automatically.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "server/src/external/org/legacy-write-freeze.ts:33-37",
+          "line": null,
+          "finding": "isFrozenLegacyTarget` case-folds all targets, so on a case-sensitive filesystem a legitimate (allowlisted-kind) file named e.g. `Writer/Charter.md` — distinct from the frozen `writer/charter.md` — would also be refused with 409 \"moved to leadwright.json\", a misleading error for a target that was never a Leadwright file. The allowlist itself would have 403'd `not_allowlisted` for it, so this is a wrong-reason response, not a hole.",
+          "suggestion": "Acceptable as-is (fail-closed direction), but either restrict the fold to the three legacy filenames and keep the charter regex case-sensitive off Windows, or document the deliberate over-freeze in the module header.  Checked and sound: the exit-code/ok-agreement logic in `leadwright-cli-client.ts` (a reply contradicting its exit code becomes `transport_failed`, unknown codes read as `failed`, conflict→412 with `current`, denied→403); secret-on-stdin-only with argv/env assertions in tests; the operator guard's refusal-before-handler and UA audit with clipping; the freeze ordering before size/If-Match checks; the racy-window cache rule and bounded open retries with code-only `read_failed` detail; the freeze test coverage including `./`-, case- and backslash variants; the consumed-slice reader change with its regression test; removal of the charter tile/route/orgMarkdownFileApi with matching e2e and unit tests.  Overall assessment: ship-with-fixes — the freeze, CLI client, contract pin and operator guard are correctly implemented and well tested; the missing explicit decision records for the remaining direct writers (and the ADR note) are the main spec gap to close before merge.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-11-30T20:54:03.519821+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category:** spec | **Severity:** medium\n  **File:** (not in the diff — absence) `server/src/external/org/{countersign-core,reject-core,audit-append,beat-register-release*}.ts`\n  **Finding:** The spec requires each remaining direct writer to be \"decided explicitly and recorded\": moved to a CLI call where LW offers one, or scoped out with a written reason. The diff leaves countersign-core, reject-core and beat-register-release writing exactly as before and adds no decision record (no ADR, no `decision` note in those modules). audit-append got an incidental change but no decision either. The guard's forgeable-headers ADR note lives only in a code comment, not the ADR the spec names.\n  **Suggestion:** Add the WU B2 decision record (ADR or `.shipwright` note) covering each named module and the same-user-header-forgery caveat, or land it in this PR before merge.\n\n- **Category:** spec | **Severity:** low\n  **File:** `server/src/core/leadwright-cli-client.ts` / UI (not in the diff)\n  **Finding:** \"The UI shows a pending state for every CLI call\" is unimplementable here (no CLI-backed route ships in B2), but nothing in the diff (e.g. a shared hook or documented contract for it) prepares WU 4A1 for it; the 2×-spawn-per-operator-action design (`contract` check + the action, `runLeadwrightOperatorCli`) also doubles the ~1.1 s cold-start cost that motivated the pending state.\n  **Suggestion:** Note the deferred pending-state contract in the decision record, and consider caching the contract check (or only checking it once per server process) so operator actions pay one spawn, not two.\n\n- **Category:** bug / edge-case | **Severity:** low\n  **File:** `server/src/routes/org.ts:177-183` (learnings route)\n  **Finding:** The roster route was fixed to read leadwright.json once, but the learnings route now reads it twice per request: `requireChartLead` reads once, then the route reads again to fetch `learnings_path`. If the state file is replaced between th […truncated]\n\n[openai] - **Category** spec | **Severity** medium | **File** `server/src/core/leadwright-cli-client.contract.test.ts:60`  \n  **Finding** The upstream version check is skipped when the checkout or its schema is missing. The always-run assertions compare two local pins, so a Leadwright `contractVersion` bump can leave CI green.  \n  **Suggestion** Add a required cross-repo check against the merged Leadwright contract. Fail that check if the contract is missing or its version differs.\n\n- **Category** spec | **Severity** medium | **File** `server/src/lib/operator-route-guard.ts:22`  \n  **Finding** The same-user header-forgery limitation appears in a source comment, but the diff adds no ADR recording it. It also leaves no durable decision for the remaining direct writers or the pre-first-assistant presence signal.  \n  **Suggestion** Record the guard limitation in the ADR. Record each writer’s CLI migration or scope-out reason, the presence decision, and the consumed upstream contract in the iterate spec.\n\n- **Category** spec | **Severity** medium | **File** `server/src/lib/operator-route-guard.ts:65`  \n  **Finding** The default audit sink swallows file-write errors. If the audit directory is unwritable or the disk is full, a trusted request still reaches the operator CLI without the required persisted User-Agent audit entry.  \n  **Suggestion** Surface sink failures to the guard and stop trusted requests before the handler when the audit cannot be recorded. Preserve the 403 for refused requests.\n\n- **Category** bug | **Severity** medium | **File** `server/src/core/leadwright-process.ts:98`  \n  **Finding** Decoding each output chunk independently corrupts UTF-8 characters split across chunk boundaries. CLI JSON can still parse successfully while returning corrupted assistant names or learning text.  \n  **Suggestion** Buffer bytes and decode each stream once, or use a `StringDecoder` per stream while retaining the byte cap. Test a multibyte character split between chunk […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T22:40:23.871555+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.71.AC08",
+          "verdict": "matches",
+          "diff_location": "server/src/external/org/commit.ts:26",
+          "reason": "Both commit routes return 409 without reading the body; VerdictStep shows the notice; verdict pre-check reads leadwright.json.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.71.AC03",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org.ts",
+          "reason": "Charter PUT route and LeadCard charter tile removed; charter PUT 404 and file unchanged; release route keeps requireChartLead.",
+          "weakens": true
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/external/org/file-write.ts:110",
+          "reason": "Frozen targets answer 409 on raw-path and resolved-target checks before size, lock or write.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/core/leadwright-cli-client.ts:255",
+          "reason": "Exit-code mapping complete; contract version enforced; secret in stdin only; windowsHide and shell:false on every spawn.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "server/src/lib/operator-route-guard.ts:80",
+          "reason": "403 before next() for missing/foreign Sec-Fetch-Site or untrusted Origin; tailscale origins accepted; User-Agent audited.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org.ts",
+          "reason": "Learnings GET resolves learnings_path from leadwright.json with no fallback; tested with a non-default path and a decoy default.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/core/leadwright-state-reader.ts:246",
+          "reason": "EPERM/EBUSY/EACCES retried at 20, 50, 80 ms; failures not cached.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T20:54:03.220069+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T20:51:52.131686+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

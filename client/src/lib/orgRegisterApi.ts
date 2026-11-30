@@ -2,9 +2,9 @@
  * orgRegisterApi.ts — the beat-register release fetcher (FR-04.41's release
  * action, browser-reachable as of iterate-2026-09-06-org-lead-staleness-
  * register). Split into its own module rather than growing `orgApi.ts`
- * further — same rationale as `orgMarkdownFileApi.ts` — that file's line
- * count is additionally bound by `org-schema-sync.test.ts`'s hardcoded
- * `CLIENT_PATH`, so new fetchers belong here, not there.
+ * further: that file's line count is additionally bound by
+ * `org-schema-sync.test.ts`'s hardcoded `CLIENT_PATH`, so new fetchers
+ * belong here, not there.
  */
 import { ApiError } from "./externalApi";
 import { ORG_API } from "./orgApi";

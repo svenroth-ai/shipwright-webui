@@ -8,7 +8,8 @@ import { mkdtempSync, rmSync, openSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 
-import { readLeadOrgInfo, readAllLeadOrgInfo, readLeadReportsTo } from "../org-chart-lookup.js";
+import { leadOrgInfoLookup, readLeadOrgInfo, readLeadReportsTo } from "../org-chart-lookup.js";
+import { readLeadwrightState } from "../../../core/leadwright-state-reader.js";
 import { resetLeadwrightStateCache } from "../../../core/leadwright-state-reader.js";
 import { makeAssistant, writeAssistants, writeLeadwrightState } from "../../../test/leadwright-state-fixture.js";
 
@@ -51,13 +52,21 @@ describe("readLeadOrgInfo", () => {
   });
 
   // @covers FR-01.71
-  it("an archived parent reads as the operator, the same rule the chart draws", () => {
+  it("an archived parent reads as the operator on the chart, while the audit lookup keeps the declared parent (WU B2)", () => {
     writeAssistants(leadsRoot, {
       "parent-lead": makeAssistant("parent-lead", { status: "archived", statusBeforeArchive: "active" }),
       "acme-lead": makeAssistant("acme-lead", { reports_to: "parent-lead" }),
     });
     expect(readLeadOrgInfo(leadsRoot, "acme-lead")).toMatchObject({ ok: true, reportsTo: null });
-    expect(readLeadReportsTo(leadsRoot, "acme-lead")).toBeNull();
+    expect(readLeadReportsTo(leadsRoot, "acme-lead")).toEqual({ resolved: true, parent: "parent-lead" });
+  });
+
+  // @covers FR-01.71
+  it("the audit lookup says unresolved, not 'the operator', for an unreadable state or an unknown id (WU B2)", () => {
+    expect(readLeadReportsTo(leadsRoot, "acme-lead")).toEqual({ resolved: false });
+    writeAssistants(leadsRoot, { "other-lead": makeAssistant("other-lead") });
+    expect(readLeadReportsTo(leadsRoot, "acme-lead")).toEqual({ resolved: false });
+    expect(readLeadReportsTo(leadsRoot, "other-lead")).toEqual({ resolved: true, parent: null });
   });
 
   // @covers FR-01.71
@@ -78,42 +87,38 @@ describe("readLeadOrgInfo", () => {
   });
 });
 
-describe("readAllLeadOrgInfo", () => {
+describe("leadOrgInfoLookup (the roster's one-read lookup)", () => {
   // @covers FR-01.71
-  it("reports leadwright_absent when leadwright.json does not exist", () => {
-    expect(readAllLeadOrgInfo(leadsRoot)).toEqual({ ok: false, reason: "leadwright_absent" });
-  });
-
-  // @covers FR-01.71
-  it("forLead() matches readLeadOrgInfo()'s per-assistant result for every assistant", () => {
+  it("matches readLeadOrgInfo()'s per-assistant result for every assistant", () => {
     writeAssistants(leadsRoot, {
       "acme-lead": makeAssistant("acme-lead", { wake: { schedule: "*/15 * * * *" } }),
       "beta-lead": makeAssistant("beta-lead", { wake: { schedule: "0 9 * * *" }, reports_to: "acme-lead" }),
       "event-lead": makeAssistant("event-lead", { wake: { event: { type: "output_approved", from: "acme-lead" } } }),
     });
-    const result = readAllLeadOrgInfo(leadsRoot);
-    if (!result.ok) throw new Error("expected ok:true");
+    const read = readLeadwrightState(leadsRoot);
+    if (!read.ok) throw new Error("expected ok:true");
+    const forLead = leadOrgInfoLookup(read.state);
 
-    expect(result.forLead("acme-lead")).toEqual({ ok: true, cron: "*/15 * * * *", reportsTo: null });
-    expect(result.forLead("beta-lead")).toEqual({ ok: true, cron: "0 9 * * *", reportsTo: "acme-lead" });
-    expect(result.forLead("event-lead")).toEqual({ ok: false, reason: "not_scheduled" });
-    expect(result.forLead("ghost-lead")).toEqual({ ok: false, reason: "lead_not_found" });
+    expect(forLead("acme-lead")).toEqual({ ok: true, cron: "*/15 * * * *", reportsTo: null });
+    expect(forLead("beta-lead")).toEqual({ ok: true, cron: "0 9 * * *", reportsTo: "acme-lead" });
+    expect(forLead("event-lead")).toEqual({ ok: false, reason: "not_scheduled" });
+    expect(forLead("ghost-lead")).toEqual({ ok: false, reason: "lead_not_found" });
   });
 
   // @covers FR-01.71
-  it("opens the file once regardless of how many assistants are looked up (the N+1 fix)", () => {
+  it("never opens the file: every lookup answers from the state already read (the N+1 fix)", () => {
     writeAssistants(leadsRoot, { "acme-lead": makeAssistant("acme-lead") });
     let opens = 0;
     const countingOpen = ((...args: Parameters<typeof openSync>) => {
       opens++;
       return openSync(...args);
     }) as typeof openSync;
-
-    const result = readAllLeadOrgInfo(leadsRoot, countingOpen);
-    if (!result.ok) throw new Error("expected ok:true");
-    result.forLead("acme-lead");
-    result.forLead("acme-lead");
-    result.forLead("acme-lead");
+    const read = readLeadwrightState(leadsRoot, { openSync: countingOpen });
+    if (!read.ok) throw new Error("expected ok:true");
+    const forLead = leadOrgInfoLookup(read.state);
+    forLead("acme-lead");
+    forLead("acme-lead");
+    forLead("acme-lead");
     expect(opens).toBe(1);
   });
 });

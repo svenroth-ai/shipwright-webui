@@ -64,11 +64,12 @@ export interface OrgRouterDeps {
   lstatSync?: OrgFileWriteDeps["lstatSync"];
   withDecisionsLock?: OrgFileWriteDeps["withDecisionsLock"];
   /** iterate-2026-09-07-leadwright-setup-wizard (W14) — local checkout of
-   *  leadwright, for the verdict/commit routes' `check-setup.ts` subprocess.
-   *  Unset ⇒ those two routes fail closed with 503 leadwright_not_configured. */
+   *  leadwright, for the verdict route's `check-setup.ts` subprocess.
+   *  Unset ⇒ it fails closed with 503 leadwright_not_configured. (The commit
+   *  route is frozen since assistant-sessions WU B2.) */
   leadwrightCheckoutRoot: string | undefined;
   /** This server's own base URL, sent as the pre-flight proposal's
-   *  `daemonConfig.webuiBaseUrl` by the verdict/commit routes. */
+   *  `daemonConfig.webuiBaseUrl` by the verdict route. */
   webuiBaseUrl: string;
   /** GET /api/external/org/domains task-store aggregation. */
   store?: TaskDomainLookup;
@@ -122,11 +123,7 @@ export function createOrgRouter(deps: OrgRouterDeps): Hono {
     leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot,
     webuiBaseUrl: deps.webuiBaseUrl,
   });
-  registerCommitRoute(app, {
-    leadsRoot: deps.leadsRoot,
-    leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot,
-    webuiBaseUrl: deps.webuiBaseUrl,
-  });
+  registerCommitRoute(app);
   registerDomainsRoute(app, { leadsRoot: deps.leadsRoot, store: deps.store ?? NO_TASKS });
 
   return app;

@@ -1,0 +1,138 @@
+{
+  "run_id": "iterate-2026-11-30-b2-bridge-write",
+  "date": "2026-11-30T21:23:30.683218Z",
+  "event_at": "2026-11-30T21:22:08.447488+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "prior_source": "default",
+  "branch": "iterate/campaign-B2-bridge-write",
+  "spec": ".shipwright/planning/iterate/2026-11-30-b2-bridge-write.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-11-30-b2-bridge-write",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC1: wizard Finish / both commit routes answer 409 moved_to_leadwright_json and write nothing; the wizard shows the notice",
+        "disposition": "tested",
+        "evidence": "server commit.test.ts, org-lead-setup-wizard.test.ts (temp leadsRoot, nothing written); client VerdictStep.test.tsx, leadSetupWizardApi.test.ts"
+      },
+      {
+        "behavior": "AC2: no charter tile; charter PUT route removed (404, file untouched)",
+        "disposition": "tested",
+        "evidence": "LeadCard.test.tsx; org-charter-write.test.ts; e2e org-page.spec.ts charter test (F0.5 14/14)"
+      },
+      {
+        "behavior": "AC3: file PUT of org-chart/daemon-config/leadwright.json/charter (all spellings) answers 409 and writes nothing; shared docs unchanged",
+        "disposition": "tested",
+        "evidence": "file-read-write.test.ts it.each; legacy-write-freeze.test.ts"
+      },
+      {
+        "behavior": "AC4: CLI exits mapped (conflict 412 + current, denied 403, validation 422, notFound 404, busy 409 retryable); exit/ok/error.code agreement; failed reports applied only as said",
+        "disposition": "tested",
+        "evidence": "leadwright-cli-client.test.ts, leadwright-cli-client.hardening.test.ts"
+      },
+      {
+        "behavior": "AC4: contractVersion change fails the contract test; other version refused at runtime; secrets contract v2 pinned",
+        "disposition": "tested",
+        "evidence": "leadwright-cli-client.contract.test.ts; types/leadwright-schema-drift.test.ts against LW main copy"
+      },
+      {
+        "behavior": "AC4: operator secret on stdin only (argv and env checked), scrubbed from replies and logs; session identity vars dropped",
+        "disposition": "tested",
+        "evidence": "leadwright-cli-client.test.ts, hardening.test.ts; leadwright-operator-secret.test.ts"
+      },
+      {
+        "behavior": "AC4: every CLI spawn uses windowsHide true and no shell",
+        "disposition": "tested",
+        "evidence": "leadwright-cli-client.test.ts invocation; leadwright-preflight-transport.test.ts; live probe (Confidence Calibration)"
+      },
+      {
+        "behavior": "AC5: guard 403 without Origin / Sec-Fetch-Site same-origin / with untrusted Origin, CLI not called; tailscale ts.net accepted; UA audited; audit failure fails closed",
+        "disposition": "tested",
+        "evidence": "operator-route-guard.test.ts"
+      },
+      {
+        "behavior": "AC6: learnings route shows the learnings_path Leadwright names, never the guessed default",
+        "disposition": "tested",
+        "evidence": "routes/__tests__/org-docs.test.ts"
+      },
+      {
+        "behavior": "AC7: bounded retry on EPERM/EBUSY/EACCES while Leadwright replaces the file; read_failed is code only; racy-git and slice-only cache",
+        "disposition": "tested",
+        "evidence": "leadwright-state-reader.test.ts"
+      },
+      {
+        "behavior": "B1 carry-overs: roster single read, parent_lead_id unresolved marker, parent name on card, shared not-set-up component",
+        "disposition": "tested",
+        "evidence": "org-chart-lookup.test.ts, beat-register-release.test.ts, LeadCard.test.tsx, OrgPage/LeadInventory/wizard page tests"
+      }
+    ],
+    "counts": {
+      "testable": 11,
+      "tested": 11,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 7,
+      "covered_acs": 7
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "tests_run": 14,
+    "exit_code": 0,
+    "justification": "Isolated Playwright stack (client/e2e/isolated-stack.mjs, temp data dirs) drove the Org page, lead card (no charter edit, file untouched), Leadwright presence gate, inventory and setup wizard: 14/14 passed."
+  },
+  "declared_removals": [
+    {
+      "path": "server/src/external/org/commit-writes.ts",
+      "reason": "legacy wizard write path frozen (WU B2)"
+    },
+    {
+      "path": "server/src/external/org/commit-writes.test.ts",
+      "reason": "tests of the removed write path"
+    },
+    {
+      "path": "server/src/external/org/commit-lock.test.ts",
+      "reason": "tests of the removed write path"
+    },
+    {
+      "path": "server/src/external/org/commit-validate.ts",
+      "reason": "body validation of the frozen commit"
+    },
+    {
+      "path": "server/src/external/org/commit-validate.test.ts",
+      "reason": "tests of the removed validator"
+    },
+    {
+      "path": "server/src/external/org/org-file-lock.ts",
+      "reason": "lock used only by the removed commit path"
+    },
+    {
+      "path": "server/src/external/org/org-file-lock.test.ts",
+      "reason": "tests of the removed lock"
+    },
+    {
+      "path": "client/src/lib/orgMarkdownFileApi.ts",
+      "reason": "charter edit removed (an assistant has a skill)"
+    },
+    {
+      "path": "client/src/lib/orgMarkdownFileApi.test.ts",
+      "reason": "tests of the removed charter API"
+    }
+  ],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_auth",
+    "touches_billing",
+    "touches_migrations",
+    "touches_public_api",
+    "touches_rls",
+    "touches_shared_infra"
+  ]
+}

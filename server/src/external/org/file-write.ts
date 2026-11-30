@@ -33,12 +33,19 @@
  * into the lock's own `assertNotSymlink` defense rather than being
  * misclassified as merely missing.
  *
+ * Legacy-write freeze (assistant-sessions WU B2): a PUT naming the org
+ * chart, the daemon config, leadwright.json or a lead's charter answers 409
+ * "moved to leadwright.json" before anything else is checked and writes
+ * nothing (`legacy-write-freeze.ts`). Leadwright's own CLI is the only writer
+ * of its state now.
+ *
  * Status codes:
  *   400 traversal / absolute / missing path / missing If-Match / not-a-file
  *   403 symlink_forbidden — final path component is a symlink
  *   403 not_allowlisted — target is not one of the six allowed kinds
  *   404 missing target file
- *   409 fingerprint_mismatch, or ELOCKED (lock contention — errorHandler)
+ *   409 moved_to_leadwright_json (frozen target), fingerprint_mismatch, or
+ *       ELOCKED (lock contention — errorHandler)
  *   413 body over ORG_WRITE_MAX_BYTES
  *   500 stat / read / write failure
  */
@@ -56,6 +63,7 @@ import {
   type DecisionsLockDeps,
 } from "./decisions-lock.js";
 import { performWrite, type WriteOutcome } from "./file-write-core.js";
+import { MOVED_TO_LEADWRIGHT_JSON, isFrozenLegacyTarget } from "./legacy-write-freeze.js";
 
 /** 2 MiB — org docs are small prose files, same cap as the project markdown write. */
 export const ORG_WRITE_MAX_BYTES = 2 * 1024 * 1024;
@@ -83,11 +91,9 @@ export interface OrgFileWriteParams {
 }
 
 /**
- * Pure core — shared by the secret-gated route and the plain-surface proxy.
- * Kind restriction (e.g. "only `charter` may pass through the browser-facing
- * proxy") is the CALLER's job, applied against `resolveOrgAllowlistedTarget`'s
- * `kind` before or after invoking this — this core stays as general as the
- * existing route (all six allowlisted kinds).
+ * Pure core of the secret-gated route. Writes the five shared organisation
+ * documents of the allowlist; the sixth allowlisted kind (a lead's charter)
+ * stays readable but is frozen for writes, like the legacy files.
  */
 export async function orgFileWriteCore(
   deps: OrgFileWriteDeps,
@@ -101,12 +107,21 @@ export async function orgFileWriteCore(
   if (!relpath || relpath.length === 0) {
     return { status: 400, body: { error: "path_required" } };
   }
+  if (isFrozenLegacyTarget(relpath)) {
+    return { status: 409, body: { ...MOVED_TO_LEADWRIGHT_JSON } };
+  }
 
   const target = resolveOrgAllowlistedTarget(leadsRoot, relpath);
   if (!target.ok) {
     const status = target.reason === "not_allowlisted" ? 403 : 400;
     const err = target.reason === "traversal" ? "path_traversal" : target.reason;
     return { status, body: { error: err, detail: target.reason } };
+  }
+  // The freeze also decides on the resolved target: any spelling the
+  // resolver turns into a charter is frozen, whatever the raw string was.
+  // (The other frozen files are not on the write allowlist at all.)
+  if (target.kind === "charter") {
+    return { status: 409, body: { ...MOVED_TO_LEADWRIGHT_JSON } };
   }
 
   const declaredLength = Number(contentLengthHeader ?? "");
@@ -175,6 +190,9 @@ export function registerOrgFileWrite(app: Hono, deps: OrgFileWriteDeps): void {
   app.put("/api/external/org/file", async (c) => {
     const relpath = c.req.query("path");
     const contentLengthHeader = c.req.header("content-length");
+    if (relpath && isFrozenLegacyTarget(relpath)) {
+      return c.json({ ...MOVED_TO_LEADWRIGHT_JSON }, 409);
+    }
 
     // Bail before reading the request body when the declared Content-Length
     // alone already exceeds the cap — preserved from the pre-extraction

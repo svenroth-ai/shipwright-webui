@@ -88,8 +88,15 @@ export function appendAuditLine(
 }
 
 /** Design decision 6: best-effort — never lets a leadwright.json problem
- *  block the release action itself. `null` means "couldn't resolve", not
- *  necessarily "reports to the PO". */
-export function resolveParentLeadId(leadsRoot: string, leadId: string): string | null {
-  return readLeadReportsTo(leadsRoot, leadId);
+ *  block the action itself. Spread into the audit entry: the DECLARED
+ *  `reports_to` (null = the operator), or, when the state cannot be read or
+ *  the assistant is unknown, `parent_lead_id: null` plus the explicit marker
+ *  `parent_lead_unresolved: true`, so an unresolved parent never reads as
+ *  "reports to the operator" (assistant-sessions WU B2). */
+export function resolveParentLeadId(
+  leadsRoot: string,
+  leadId: string,
+): { parent_lead_id: string | null; parent_lead_unresolved?: true } {
+  const found = readLeadReportsTo(leadsRoot, leadId);
+  return found.resolved ? { parent_lead_id: found.parent } : { parent_lead_id: null, parent_lead_unresolved: true };
 }

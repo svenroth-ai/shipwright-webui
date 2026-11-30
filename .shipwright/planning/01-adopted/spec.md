@@ -121,7 +121,7 @@ Functional Requirements are **capability-level** and grouped by feature area (th
 | FR-01.31 | PLT | Network access profile | Should | By default the app's servers are reachable only from the same machine, for safety. Reaching them from other devices on your LAN or over Tailscale is opt-in: one network-profile setting flips both halves of the app to a matching, coherent access mode at once. | code | (inferred) |
 | FR-01.49 | PLT | npx installer / updater | Should | One installer command that both installs and updates the whole system (the Shipwright plugins and the Command Center), first run and every run after. It checks prerequisites up front and refuses loudly if a required tool (Claude, Python, Node, git) is missing, rather than leaving a broken install. It never starts a Claude session; if the app is already running it attaches to a same-or-newer one, safely swaps an older one, and leaves an unrelated program on the port untouched. | code | unit |
 | FR-01.70 | PLT | Leads org route | Should | A small, tightly-scoped network API that lets the separate leadwright tool read and update a handful of organization files (a lead's conventions doc and charter, the shared org chart, the decision log, and per-lead usage) on this machine or the operator's own Tailscale network — never the open internet. Every request needs a shared secret, matching the same reachable-from posture as the existing network-access-profile setting. One action (recording a lead's decision) safely coordinates with leadwright's own background process so the two never corrupt the same file.<br>**Updates:** Gained the runtime-store half of the leadwright coordination contract — a release action for a hung beat-register entry (mirrors leadwright's own recovery contract exactly, one audit line per release, idempotent on retry), a per-lead last-run timestamp with server-computed staleness (3× that lead's own cron cadence, never a hardcoded interval), and an open-register finding (clear / open / fault-on-duplicate-sessionId). | code | unit |
-| FR-01.71 | PLT | Organization overview for AI leads | Should | The operator can see and manage their AI leads from inside the Command Center: an org chart, shared organization documents (view-only), and one card per lead showing identity, role, current activity, capacity stats, and quick access to that lead's charter (editable), learnings, and audit log. Reads go through a new plain, browser-facing `/api/org/*` proxy that shares the existing secret-gated route family's own logic in-process; the only browser write is a lead's own charter.<br>**Updates:** Each lead card can also render its per-card conversation thread (leadwright's question/answer follow-up rounds, in order, open rounds marked explicitly) beneath it — the only readable surface for that thread (FR-04.42), fed by leadwright's real round-store producer. No new write surface. The card's spend stat is labelled as consumed spend (never "budget"), names the un-counted subagent-spend share, surfaces unpriced-call counts, and distinguishes a no-data/partial/complete measurement window. The shared-documents block gained a fifth tile for the team's proposed-decisions log (parsed into entries, never dumped raw) with a Countersign button per entry — the plain surface's third browser-reachable write, sharing the existing gated route's own core action. An "Activity" view now merges every lead's audit log into one time-sorted, filterable list (by lead, event type, and a time window incl. a "last night" preset or a manual range) opened from the org page header, so the operator no longer has to open a raw-log viewer per lead and merge the timelines by eye — reads only, over the existing per-lead audit route, no new write surface. A new `/org/inventory` page composites, per lead, last night's beats with ordered authority-band step chips, open "needs you" questions (one answer field, no thread), and a visible warning on any beat whose effect went unclaimed — viewer only, no org-chart editing, no new leadwright API, no budget work. A rejected proposal is no longer lost: its line, the lead, the time and the operator's optional reason are kept in an organization-wide list of rejected decisions that the leads read, and a countersign can carry a short operator note in the decisions log. When a lead cites the operator's own earlier reason or note as evidence, the window checks it against those records and shows the operator's words, or says plainly that it could not; a proposed learning shows whom it applies to and how important it is before the operator approves it. The Org pages now take every assistant from Leadwright's own state file: each card shows the assistant's stage and whether it is active, the last-night page says an assistant has a skill instead of a charter rather than showing an authority ladder, the new-lead check takes the existing assistants from that file too, and with no state file every Leadwright feature stays hidden. | code | (inferred) |
+| FR-01.71 | PLT | Organization overview for AI leads | Should | The operator can see and manage their AI leads from inside the Command Center: an org chart, shared organization documents (view-only), and one card per lead showing identity, role, current activity, capacity stats, and quick access to that lead's charter (editable), learnings, and audit log. Reads go through a new plain, browser-facing `/api/org/*` proxy that shares the existing secret-gated route family's own logic in-process; the only browser write is a lead's own charter.<br>**Updates:** Each lead card can also render its per-card conversation thread (leadwright's question/answer follow-up rounds, in order, open rounds marked explicitly) beneath it — the only readable surface for that thread (FR-04.42), fed by leadwright's real round-store producer. No new write surface. The card's spend stat is labelled as consumed spend (never "budget"), names the un-counted subagent-spend share, surfaces unpriced-call counts, and distinguishes a no-data/partial/complete measurement window. The shared-documents block gained a fifth tile for the team's proposed-decisions log (parsed into entries, never dumped raw) with a Countersign button per entry — the plain surface's third browser-reachable write, sharing the existing gated route's own core action. An "Activity" view now merges every lead's audit log into one time-sorted, filterable list (by lead, event type, and a time window incl. a "last night" preset or a manual range) opened from the org page header, so the operator no longer has to open a raw-log viewer per lead and merge the timelines by eye — reads only, over the existing per-lead audit route, no new write surface. A new `/org/inventory` page composites, per lead, last night's beats with ordered authority-band step chips, open "needs you" questions (one answer field, no thread), and a visible warning on any beat whose effect went unclaimed — viewer only, no org-chart editing, no new leadwright API, no budget work. A rejected proposal is no longer lost: its line, the lead, the time and the operator's optional reason are kept in an organization-wide list of rejected decisions that the leads read, and a countersign can carry a short operator note in the decisions log. When a lead cites the operator's own earlier reason or note as evidence, the window checks it against those records and shows the operator's words, or says plainly that it could not; a proposed learning shows whom it applies to and how important it is before the operator approves it. The Org pages now take every assistant from Leadwright's own state file: each card shows the assistant's stage and whether it is active, the last-night page says an assistant has a skill instead of a charter rather than showing an authority ladder, the new-lead check takes the existing assistants from that file too, and with no state file every Leadwright feature stays hidden. The lead card no longer offers a charter edit and the wizard's Finish no longer writes the old organization files: it says creating a lead moved to Leadwright's state file. | code | (inferred) |
 | FR-01.73 | PLT | Leadwright lead-setup wizard | Should | A guided, 7-question wizard for creating a new leadwright AI lead from the Org page, replacing hand-written edits across several records that had to be kept in agreement by hand. Every absolute-path answer is checked as it's typed, and the Finish step only completes once a real, freshly re-checked readiness verdict from leadwright itself confirms the new lead is safe to create — never trusted from an earlier check alone. The underlying records are updated together, safely, so two people finishing at the same time can't create conflicting or duplicate leads, and an explicit notice tells the operator a restart is needed before the new lead becomes active. | code | (inferred) |
 | FR-01.75 | PLT | Custom stack profiles | Should | The operator can see which stack profiles Shipwright can use — the project's own, their personal ones, and the built-in ones — with where each comes from and whether it is valid, check one again, and make a personal or project copy of a built-in profile to edit, all from Settings. In the Intent Wizard, someone who already keeps their own tech stack can pick it right after describing the idea, and the questions that profile already answers are skipped; a newcomer is guided through the usual questions, and a broken profile is shown with its reason but cannot be picked. Everything shown is the Shipwright resolver's own verdict, so the Command Center never disagrees with the phases that later read the profile; if the resolver is missing or newer than the Command Center understands, the page says so plainly instead of showing a partial list. | code | unit, e2e |
 
@@ -1276,6 +1276,13 @@ write surface; gated, path-guarded, and concurrency-safe.
   entries share the same `sessionId` — a fault the server never resolves by
   picking one. Display and the release action from (B) live at the same
   route family.
+- (E) **(iterate-2026-11-30-b2-bridge-write)** Given the Leadwright tool or
+  any other caller tries to save the organization chart, the daemon
+  configuration, Leadwright's state file or a lead's charter through the
+  Command Center's secret-protected file route, when the server receives it,
+  then it is refused with the notice that this moved to Leadwright's state
+  file and nothing is written; saving the shared organization documents is
+  unchanged.
 
 ### FR-01.71 Organization overview for AI leads
 
@@ -1303,24 +1310,14 @@ write surface; gated, path-guarded, and concurrency-safe.
   Leadwright, or the request fails for any other reason, when the operator
   opens the Org page, then the Org entries stay and the page names the
   failure: a real failure never reads as not set up.
-- (C) **(iterate-2026-08-26-org-page)** A new plain, host-allowlisted
-  `/api/org/*` Hono router (no shared-secret gate — the browser is a
-  first-party caller of its own server) shares the existing
-  `/api/external/org/*` family's extracted pure cores in-process, never over
-  HTTP. The only browser write this iterate is `PUT
-  /api/org/leads/:leadId/charter` — refused with 403 for any other
-  allowlisted kind (in particular `decision_log.md` /
-  `decisions-proposed.md`, which stay reachable only through the existing
-  gated route). Editing a lead's charter opens the existing
-  `MarkdownEditorModal`, loads fresh content, and Save issues a `PUT`
-  carrying an `If-Match` header derived from the loaded ETag/checksum. Every
-  write additionally requires `leadId` to be a real, registered chart entry
-  — a syntactically valid but unregistered or decommissioned lead id is
-  refused (403 `unknown_lead`), including a URL-encoded-slash raw string
-  that would otherwise diverge from its own path-normalized form (refused
-  400 `invalid_lead_id` before any chart-membership check runs). The
-  existing secret-gated `/api/external/org/*` family is unaffected by
-  mounting this new router (still 401/403 without the shared secret).
+- (C) **(iterate-2026-08-26-org-page, iterate-2026-11-30-b2-bridge-write)**
+  Given the browser uses the Command Center's organization pages, when they
+  read or write, then the server serves them itself without the shared
+  secret the Leadwright tool uses; the lead card no longer offers to edit a
+  charter and the server refuses a charter save, because an assistant has a
+  skill instead of a charter; every remaining write refuses a lead that is
+  not one of Leadwright's assistants; and the secret-protected routes for
+  the Leadwright tool still refuse a caller without the secret.
 - (D) **(iterate-2026-09-01-org-thread-view, iterate-2026-09-03-org-thread-live-source, FR-04.42)** Each lead card can
   render a per-card conversation thread — leadwright's question/answer
   follow-up rounds — directly beneath it, in the order recorded, via a new
@@ -1382,14 +1379,14 @@ write surface; gated, path-guarded, and concurrency-safe.
   unreadable or unknown, never an empty or clear state for the whole
   assistant or roster. The page reads every assistant in one request and
   offers no editing.
-- (F) **(iterate-2026-11-30-b1-bridge-read)** Given the operator checks a new
-  lead in the lead setup wizard, when the check runs, then the existing
-  assistants are taken from Leadwright's own state file, never from the old
-  org chart, the old daemon configuration or the other leads' charters.
-  Given the state file changed between the check and Finish, when the
-  operator presses Finish, then nothing is written until a fresh check of
-  the current file has run. Given the state file is missing or broken, when the check
-  runs, then it reports that failure and nothing is sent to Leadwright.
+- (F) **(iterate-2026-11-30-b1-bridge-read,
+  iterate-2026-11-30-b2-bridge-write)** Given the operator presses Finish in
+  the lead setup wizard, when the server receives it, then it is refused
+  with the notice that creating a lead moved to Leadwright's own state file,
+  the wizard shows that notice, and nothing is written: no organization
+  chart, no daemon configuration, no charter. The check before Finish still
+  takes the existing assistants from Leadwright's state file and reports a
+  missing or broken file without sending anything to Leadwright.
 - (E) **(iterate-2026-11-23-w3-reject-audit)** Given a proposed entry in the proposals window, when the operator rejects it (after a confirmation step, with an optional reason), then it disappears from the window and exactly one audit record exists in the proposing lead's audit log naming who decided, the lead, the decision key and the reason, never the quoted text; a double click rejects once.
 - (E) **(iterate-2026-11-23-w3-reject-audit)** Given a key the operator rejected earlier, when the same lead proposes that key again, then the new entry is marked as a repeat of a rejected proposal; and countersigning an entry now also records who approved it in the audit log.
 
@@ -1527,6 +1524,30 @@ write surface; gated, path-guarded, and concurrency-safe.
   has not changed since the server last read it, when the Org page asks
   again, then the server answers without parsing the file again; once the
   file changes, the next answer holds the new assistants.
+- (I) **(iterate-2026-11-30-b2-bridge-write)** Given the Command Center asks
+  Leadwright to change something, when Leadwright answers that the record
+  changed in the meantime, refuses the caller, finds the input invalid or
+  does not know the record, then the Command Center reports exactly that
+  (changed in the meantime with the current record, not allowed, invalid,
+  not found) and never success; a Leadwright speaking a different contract
+  version is refused before anything is changed; the operator's secret
+  reaches Leadwright only through its input, never its command line or its
+  environment; and no window opens on the operator's desktop.
+- (J) **(iterate-2026-11-30-b2-bridge-write)** Given a request reaches a
+  Command Center route that acts with the operator's secret, when it lacks
+  the browser's same-origin marker or comes from a page address the Command
+  Center's network setting does not trust, then it is refused before
+  Leadwright is called; a request from the operator's phone over the
+  Tailscale address, under the Tailscale network setting, is accepted; and
+  every such request records which browser sent it.
+- (K) **(iterate-2026-11-30-b2-bridge-write)** Given Leadwright's state file
+  names a learnings file for an assistant, when the operator opens that
+  assistant's learnings on the Org page, then the file Leadwright names is
+  shown, never a guessed default location.
+- (L) **(iterate-2026-11-30-b2-bridge-write)** Given Leadwright is replacing
+  its state file at the moment the Org page reads it, when the read meets
+  the short lock of that replacement, then the server tries again briefly
+  and the Org page does not report a broken organization.
 
 ### FR-01.74 Codex CLI as an alternate task runtime ("Codex Light")
 

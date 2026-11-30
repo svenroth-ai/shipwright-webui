@@ -1,7 +1,7 @@
 /*
  * routes/org-write-guard.ts — the cross-site guard of the browser-facing org writes
  * (`/api/org/*` POST and PUT: countersign, reject, beat-register release, the lead setup
- * wizard, the charter PUT). Same two rules as the reminder routes:
+ * wizard; the charter PUT is gone since assistant-sessions WU B2). Same two rules as the reminder routes:
  *
  *   - a request the browser marks `Sec-Fetch-Site: cross-site` is refused (403): another
  *     website must not be able to make the operator's browser decide a proposal;
@@ -10,8 +10,8 @@
  *     lenient about the type. Our own client always sends `application/json`.
  *
  * Not an authentication: a non-browser caller sets any header it likes. It closes the
- * drive-by browser path only. The PUT charter body is markdown and a PUT is never a "simple"
- * request, so only the cross-site rule applies to it.
+ * drive-by browser path only. A PUT is never a "simple" request, so only the cross-site
+ * rule applies to one.
  */
 
 import type { MiddlewareHandler } from "hono";

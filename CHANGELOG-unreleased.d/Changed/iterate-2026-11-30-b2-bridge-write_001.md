@@ -1,0 +1,1 @@
+The lead setup wizard's Finish and the file route no longer write Leadwright's old files (organization chart, daemon configuration, charters): they answer that creating a lead moved to leadwright.json and write nothing; the wizard shows that notice.

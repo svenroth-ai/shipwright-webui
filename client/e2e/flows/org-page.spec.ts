@@ -232,29 +232,15 @@ test.describe("Org page — present, one lead (AC-1/AC-2/AC-3/AC-8)", () => {
   });
 
   // @covers FR-01.71
-  test("Edit charter -> MarkdownEditorModal loads fresh content -> Save writes the file (AC-8)", async ({ page }) => {
+  test("the lead card offers no charter edit and the charter file is left alone (assistant-sessions WU B2)", async ({ page }) => {
+    const charterPath = path.join(LEADS_ROOT, LEAD_ID, "charter.md");
+    const before = existsSync(charterPath) ? readFileSync(charterPath, "utf8") : null;
     await page.goto("/org");
     const card = page.getByTestId("lead-card").first();
     await expect(card).toBeVisible();
-
-    await card.getByTestId("lead-charter-edit").click();
-    await expect(page.getByTestId("markdown-editor-modal")).toBeVisible();
-    const surface = page.getByTestId("md-editor-surface");
-    await expect(surface).toContainText("Handles acme onboarding");
-
-    await surface.click();
-    await page.keyboard.press("ControlOrMeta+End");
-    await page.keyboard.type(" EDITED-BY-E2E");
-
-    await page.getByTestId("md-editor-review").click();
-    await expect(page.getByTestId("markdown-diff")).toBeVisible();
-    await page.getByTestId("md-editor-save").click();
-    await expect(page.getByTestId("markdown-editor-modal")).toBeHidden();
-
-    // The authoritative artifact: the real file on disk, not a mock.
-    await expect.poll(() => {
-      if (!existsSync(path.join(LEADS_ROOT, LEAD_ID, "charter.md"))) return "";
-      return readFileSync(path.join(LEADS_ROOT, LEAD_ID, "charter.md"), "utf8");
-    }).toContain("EDITED-BY-E2E");
+    await expect(card.getByTestId("lead-charter-edit")).toHaveCount(0);
+    await expect(card.getByTestId("lead-card-docs")).not.toContainText("charter.md");
+    await expect(card.getByTestId("lead-learnings-view")).toBeVisible();
+    expect(existsSync(charterPath) ? readFileSync(charterPath, "utf8") : null).toBe(before);
   });
 });

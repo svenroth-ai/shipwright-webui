@@ -36,7 +36,7 @@ export function recordRecoveryAudit(
     ts: deps.now().toISOString(),
     kind: "beat_recovered",
     lead_id: leadId,
-    parent_lead_id: resolveParentLeadId(deps.leadsRoot, leadId),
+    ...resolveParentLeadId(deps.leadsRoot, leadId),
     beat_id: beatId,
     summary: `register entry recovered: session ${sessionId}`,
     data: { sessionId, reason },
