@@ -317,3 +317,16 @@ Gaps recorded (the code wins over the brief):
 - The new lead goes to `org-chart.json`, which Leadwright no longer reads, so the
   pre-flight cannot judge the new lead itself (unchanged from the first head;
   disclosed above, fixed by B2/14C).
+
+## Semgrep finding detect-non-literal-regexp (2026-11-30)
+
+Semgrep OSS flagged `server/src/core/json-schema-subset.ts:135` (`new RegExp(pattern, "u")`) as
+`javascript.lang.security.audit.detect-non-literal-regexp` (code-scanning alert 462, review thread on PR #649).
+Checked by hand: it is a false positive. The only caller of the subset validator is
+`server/src/core/leadwright-state-reader.ts`, which builds it from the vendored
+`server/src/vendor/leadwright/leadwright-state.schema.json`; that file is pinned against Leadwright's schema by
+`server/src/types/leadwright-schema-drift.test.ts`. Every `pattern` therefore comes from a static, reviewed file in
+this repository, never from request input or from the state file being validated. The patterns are anchored and
+free of nested unbounded quantifiers, so they are not ReDoS-prone. Resolution: the alert is dismissed in GitHub code
+scanning as `false positive` with this reasoning, and the review thread is answered and resolved, the same way
+earlier non-literal-regexp alerts were handled (alerts 65, 66, 72). Operator-authorized 2026-11-30.
