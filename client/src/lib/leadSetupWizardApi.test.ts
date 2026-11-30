@@ -51,6 +51,7 @@ describe("fetchDomains", () => {
 });
 
 describe("postLeadVerdict", () => {
+  // @covers FR-01.71
   it('maps 503 to kind:"not_configured"', async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503, json: async () => ({}) }));
     const result = await postLeadVerdict(VERDICT_BODY);
@@ -109,6 +110,7 @@ describe("postLeadCommit", () => {
     expect(await postLeadCommit(COMMIT_BODY)).toEqual({ kind: "moved", message: "moved to leadwright.json" });
   });
 
+  // @covers FR-01.71
   it("maps any other 409, any other failure and an unexpected 2xx to kind:error, never to a success", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: "verdict_stale" }) }));
     expect((await postLeadCommit(COMMIT_BODY)).kind).toBe("error");

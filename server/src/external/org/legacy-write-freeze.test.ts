@@ -23,6 +23,7 @@ describe("isFrozenLegacyTarget", () => {
     expect(isFrozenLegacyTarget(relpath)).toBe(true);
   });
 
+  // @covers FR-01.71
   it.each(["decision_log.md", "decisions-proposed.md", "acme-lead/learnings.md", "acme-lead/charter.md.bak", "notes/org-chart.json.md"])(
     "leaves %s writable",
     (relpath) => {

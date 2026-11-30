@@ -25,6 +25,7 @@ describe("error.code agrees with the exit code", () => {
     expect(leadwrightCliHttp(outcome).status).toBe(502);
   });
 
+  // @covers FR-01.70
   it("the contract's kebab-case codes match their exits (not-found -> 404, invalid-state -> 409)", async () => {
     for (const [code, errorCode, status] of [[6, "not-found", 404], [7, "invalid-state", 409]] as const) {
       const { spawn } = scriptedSpawn([{ stdout: refusal(errorCode), code }]);
@@ -33,6 +34,7 @@ describe("error.code agrees with the exit code", () => {
     }
   });
 
+  // @covers FR-01.70
   it("an error given as text (the secrets commands' shape) keeps its message", async () => {
     const reply = { contractVersion: 1, ok: false, command: "secrets init", error: "already initialised" };
     const { spawn } = scriptedSpawn([{ stdout: reply, code: 7 }]);
@@ -42,6 +44,7 @@ describe("error.code agrees with the exit code", () => {
 });
 
 describe("the child's environment", () => {
+  // @covers FR-01.70
   it("passes the WebUI's leads folder as LEADWRIGHT_LEADS_ROOT, and leaves the env alone otherwise", () => {
     expect(leadwrightChildEnv({}, { PATH: "p" })).toEqual({ PATH: "p" });
     expect(leadwrightChildEnv({ leadsRoot: "/leads" }, { PATH: "p" })).toEqual({ PATH: "p", LEADWRIGHT_LEADS_ROOT: "/leads" });
@@ -74,6 +77,7 @@ describe("the child's environment", () => {
 });
 
 describe("operator call checks and scrubbing", () => {
+  // @covers FR-01.70
   it("refuses a CLI whose secrets contract is not version 2, before reading the secret", async () => {
     const readFileSync = vi.fn(() => SECRET);
     const { spawn, calls } = scriptedSpawn([
@@ -88,6 +92,7 @@ describe("operator call checks and scrubbing", () => {
     expect(calls).toHaveLength(1);
   });
 
+  // @covers FR-01.70
   it("scrubs the secret from a reply that echoes it", async () => {
     const { spawn } = scriptedSpawn([contractReply(), { stdout: refusal("validation", { message: `bad input ${SECRET}` }), code: 3 }]);
     const outcome = await runLeadwrightOperatorCli(CHECKOUT, ["state", "create", "p"], { spawn: spawn as never, secretDeps });
@@ -97,6 +102,7 @@ describe("operator call checks and scrubbing", () => {
 });
 
 describe("transport failures", () => {
+  // @covers FR-01.70
   it("no JSON reply: 502 with outcomeUnknown and no stderr in the body", async () => {
     const { spawn } = scriptedSpawn([{ stdout: "Error: C:\\Users\\x\\stack trace", code: 1 }]);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -105,6 +111,7 @@ describe("transport failures", () => {
     warn.mockRestore();
   });
 
+  // @covers FR-01.70
   it("a child killed at the deadline may have applied the write; a spawn failure did not", async () => {
     const hung = fakeChild();
     const killed = await runLeadwrightProcess({ command: "node", args: [], cwd: "." }, "x", {
@@ -120,6 +127,7 @@ describe("transport failures", () => {
     expect(failed).toMatchObject({ ran: false, mayHaveRun: false });
   });
 
+  // @covers FR-01.70
   it("decodes a multi-byte character split across two output chunks", async () => {
     const child = fakeChild();
     const bytes = Buffer.from(JSON.stringify({ name: "Gr\u00fc\u00dfe" }), "utf-8");
@@ -135,6 +143,7 @@ describe("transport failures", () => {
 });
 
 describe("operator transport failure", () => {
+  // @covers FR-01.70
   it("scrubs the secret from the logged reason when the child echoes its input to stderr", async () => {
     const { spawn } = scriptedSpawn([contractReply(), { stdout: "", code: 1 }]);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -155,6 +164,7 @@ describe("operator transport failure", () => {
 });
 
 describe("a generic failed refusal", () => {
+  // @covers FR-01.70
   it.each([
     ["omits applied", {}, null, true],
     ["says applied: true", { applied: true }, true, false],
@@ -165,12 +175,14 @@ describe("a generic failed refusal", () => {
     expect(leadwrightCliHttp(outcome).body).toMatchObject({ error: "leadwright_failed", applied, outcomeUnknown: unknown });
   });
 
+  // @covers FR-01.70
   it("a code that disagrees with the exit is failed with an unknown outcome", async () => {
     const { spawn } = scriptedSpawn([{ stdout: refusal("denied"), code: 4 }]);
     const outcome = await runLeadwrightCli(CHECKOUT, ["state", "create", "p"], { spawn: spawn as never });
     expect(leadwrightCliHttp(outcome).body).toMatchObject({ applied: null, outcomeUnknown: true });
   });
 
+  // @covers FR-01.70
   it("scrubs a secret that straddles the 500-character cut of a logged stderr", async () => {
     const { spawn } = scriptedSpawn([contractReply(), { stdout: "", code: 1 }]);
     const outcome = await runLeadwrightOperatorCli(CHECKOUT, ["state", "create", "p"], {

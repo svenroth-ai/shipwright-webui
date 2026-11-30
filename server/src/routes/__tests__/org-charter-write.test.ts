@@ -82,6 +82,7 @@ describe("createOrgApiRouter — /api/org/* plain-surface proxy (file GET / char
       expect(readFileSync(target, "utf8")).toBe("old content");
     });
 
+    // @covers FR-01.71
     it("decision_log.md and decisions-proposed.md stay readable through the read-only file route", async () => {
       writeFileSync(path.join(leadsRoot, "decision_log.md"), "log", "utf8");
       const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });

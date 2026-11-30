@@ -79,18 +79,21 @@ describe("operator-route guard (WU B2)", () => {
     },
   );
 
+  // @covers FR-01.70
   it("an explicit WEBUI_TRUSTED_ORIGINS list is the policy when set (no second list)", async () => {
     const { post } = harness(resolveTrustedOrigins({ WEBUI_TRUSTED_ORIGINS: "https://cc.example:8443" }));
     expect((await post({ "sec-fetch-site": "same-origin", origin: "https://cc.example:8443" })).status).toBe(200);
     expect((await post({ "sec-fetch-site": "same-origin", origin: "http://localhost:5173" })).status).toBe(403);
   });
 
+  // @covers FR-01.70
   it("clips an oversized User-Agent in the audit", async () => {
     const { audit, post } = harness(loopback);
     await post({ "sec-fetch-site": "same-origin", origin: "http://localhost:5173", "user-agent": "x".repeat(5000) });
     expect(audit[0].userAgent).toHaveLength(300);
   });
 
+  // @covers FR-01.70
   it("fails closed when the audit line cannot be written: a passing call gets 503 and never reaches the CLI; a refusal stays 403", async () => {
     const cli = vi.fn(() => ({ ok: true }));
     const app = new Hono();
@@ -106,6 +109,7 @@ describe("operator-route guard (WU B2)", () => {
     warn.mockRestore();
   });
 
+  // @covers FR-01.70
   it("the file sink appends one JSON line per call in the given data folder", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "wu-b2-operator-audit-"));
     try {

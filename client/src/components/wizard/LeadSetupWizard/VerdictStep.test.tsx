@@ -136,6 +136,7 @@ describe("VerdictStep", () => {
     expect(screen.getByTestId("lead-wizard-what-will-be-written")).not.toHaveTextContent("org-chart.json");
   });
 
+  // @covers FR-01.71
   it("shows the error message when the request itself failed (rejected mutation, no data)", () => {
     mockedVerdict.mockReturnValue(verdictState());
     mockedCommit.mockReturnValue(commitState({ isError: true } as never));

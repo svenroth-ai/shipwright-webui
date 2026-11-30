@@ -37,6 +37,7 @@ describe("Leadwright CLI contract — pinned (WU B2)", () => {
     expect(contract.contractVersion).toBe(LEADWRIGHT_CLI_CONTRACT_VERSION);
   });
 
+  // @covers FR-01.70
   it("the vendored secrets contract's version is the one the operator-secret reader follows", () => {
     const secrets = JSON.parse(readFileSync(path.join(path.dirname(VENDORED), "secrets-contract.json"), "utf8")) as { contractVersion: number };
     expect(secrets.contractVersion).toBe(LEADWRIGHT_SECRETS_CONTRACT_VERSION);
@@ -53,6 +54,7 @@ describe("Leadwright CLI contract — pinned (WU B2)", () => {
     expect(LEADWRIGHT_CLI_EXIT_CODES).toEqual(contract.exitCodes);
   });
 
+  // @covers FR-01.70
   it("the invocation the client uses is the documented one: node <checkout>/bin/leadwright.mjs, stdin framing for the secret", () => {
     const text = contract.invocation.join("\n");
     expect(text).toContain("node <checkout>/bin/leadwright.mjs <command>");

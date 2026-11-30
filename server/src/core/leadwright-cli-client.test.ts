@@ -27,6 +27,7 @@ describe("runLeadwrightCli — invocation", () => {
     expect(calls[0].stdin).toBe("");
   });
 
+  // @covers FR-01.70
   it("fails closed without a configured checkout and spawns nothing", async () => {
     const spawn = vi.fn();
     const outcome = await runLeadwrightCli(undefined, ["state", "list"], { spawn: spawn as never });
@@ -35,6 +36,7 @@ describe("runLeadwrightCli — invocation", () => {
     expect(spawn).not.toHaveBeenCalled();
   });
 
+  // @covers FR-01.70
   it("sends an input object as ONE JSON object on stdin, with --stdin appended", async () => {
     const { spawn, calls } = scriptedSpawn([{ stdout: { contractVersion: 1, ok: true, command: "state update" }, code: 0 }]);
     await runLeadwrightCli(CHECKOUT, ["state", "update", "planner", "--if-match", "3"], {
@@ -76,6 +78,7 @@ describe("runLeadwrightCli — exit codes are respected and mapped to HTTP", () 
     expect(http.body.error).toBe(httpError);
   });
 
+  // @covers FR-01.70
   it("an undocumented exit code (or a kill) reads as failed, never as success", async () => {
     expect(leadwrightCliHttp(await outcomeFor(42, refusal("something-new"))).status).toBe(502);
     expect(await outcomeFor(null, refusal("failed"))).toMatchObject({ kind: "refused", exit: "failed" });
@@ -90,6 +93,7 @@ describe("runLeadwrightCli — exit codes are respected and mapped to HTTP", () 
     expect(leadwrightCliHttp(refusalUnderZero).status).toBe(502);
   });
 
+  // @covers FR-01.70
   it("no JSON reply is a transport failure naming the exit code", async () => {
     const outcome = await outcomeFor(1, "Error: cannot find module tsx");
     expect(outcome).toMatchObject({ kind: "transport_failed" });
@@ -123,6 +127,7 @@ describe("runLeadwrightOperatorCli — the operator secret", () => {
     expect(calls[0].stdin).toBe("");
   });
 
+  // @covers FR-01.70
   it("merges the command's own input with the secret into the one stdin object", async () => {
     const { spawn, calls } = scriptedSpawn([contractReply(), { stdout: { contractVersion: 1, ok: true, command: "state create" }, code: 0 }]);
     await runLeadwrightOperatorCli(CHECKOUT, ["state", "create", "planner"], {
@@ -144,6 +149,7 @@ describe("runLeadwrightOperatorCli — the operator secret", () => {
     expect(calls).toHaveLength(1);
   });
 
+  // @covers FR-01.70
   it("an unreadable secret refuses before the command runs (503), and the reason is named", async () => {
     const { spawn, calls } = scriptedSpawn([contractReply()]);
     const outcome = await runLeadwrightOperatorCli(CHECKOUT, ["state", "set-status", "planner", "active"], {
@@ -155,6 +161,7 @@ describe("runLeadwrightOperatorCli — the operator secret", () => {
     expect(calls).toHaveLength(1);
   });
 
+  // @covers FR-01.70
   it("denied by the CLI (a wrong secret) is 403", async () => {
     const { spawn } = scriptedSpawn([contractReply(), { stdout: refusal("denied", { credential: "mismatch" }), code: 5 }]);
     const outcome = await runLeadwrightOperatorCli(CHECKOUT, ["state", "set-status", "planner", "active"], {

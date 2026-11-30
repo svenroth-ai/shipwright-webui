@@ -22,6 +22,7 @@ afterEach(() => {
 });
 
 describe("legacy lead commit — frozen (WU B2)", () => {
+  // @covers FR-01.71
   it("commitCore answers 409 moved to leadwright.json", () => {
     expect(commitCore()).toEqual({ status: 409, body: MOVED });
   });
@@ -45,6 +46,7 @@ describe("legacy lead commit — frozen (WU B2)", () => {
     expect(readdirSync(leadsRoot)).toEqual([]);
   });
 
+  // @covers FR-01.71
   it("a malformed body still answers 409 (the body is never read)", async () => {
     const app = new Hono();
     registerCommitRoute(app);

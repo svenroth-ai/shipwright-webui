@@ -130,6 +130,7 @@ describe("GET/PUT /api/external/org/file", () => {
     expect(readFileSync(p, "utf8")).toBe(content);
   });
 
+  // @covers FR-01.71
   it("an oversized PUT to a frozen target still answers 409, before the size check", async () => {
     const res = await app().request(url("org-chart.json"), {
       method: "PUT",

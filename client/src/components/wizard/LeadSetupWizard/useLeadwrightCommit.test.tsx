@@ -46,6 +46,7 @@ function wrapper() {
 afterEach(() => vi.restoreAllMocks());
 
 describe("useLeadwrightCommit", () => {
+  // @covers FR-01.71
   it("calls postLeadCommit with the proposal's fields plus charterContent and expectedProposalDigest", async () => {
     const spy = vi.spyOn(api, "postLeadCommit").mockResolvedValue({ kind: "moved", message: "moved to leadwright.json" });
     const { result } = renderHook(() => useLeadwrightCommit(), { wrapper: wrapper() });

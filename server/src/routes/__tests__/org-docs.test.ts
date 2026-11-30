@@ -76,6 +76,7 @@ describe("createOrgApiRouter — per-lead Docs-block reads", () => {
       expect(await res.text()).toBe("the named file");
     });
 
+    // @covers FR-01.71
     it("refuses an absolute or non-.md learnings_path instead of reading it", async () => {
       for (const bad of [path.join(leadsRoot, "x.md"), "notes/acme.txt", "../outside.md"]) {
         writeAssistants(leadsRoot, { "acme-lead": makeAssistant("acme-lead", { learnings_path: bad }) });

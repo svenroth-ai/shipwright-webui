@@ -194,6 +194,7 @@ describe("runLeadwrightPreflight", () => {
     const result = await resultPromise;
     expect(result.ranOk).toBe(false);
   });
+  // @covers FR-01.70
   it.each([
     ["a green verdict that exits 1", { ok: true, findings: [] }, 1, null],
     ["a red verdict that exits 0", { ok: false, findings: [] }, 0, null],
@@ -215,6 +216,7 @@ describe("runLeadwrightPreflight", () => {
     expect((result as { ranOk: false; reason: string }).reason).toMatch(/expected exit [01]/);
   });
 
+  // @covers FR-01.70
   it("spawns check-setup with windowsHide and no shell, so no console window opens (spike WU S)", async () => {
     const child = fakeChild();
     const spawnFn = vi.fn(() => child as unknown as ReturnType<typeof spawnFn>);
