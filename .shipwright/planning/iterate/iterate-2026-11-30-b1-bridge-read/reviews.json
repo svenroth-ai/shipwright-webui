@@ -416,48 +416,17 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "completed",
+      "status": "not_run",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-11-30T12:45:29.745044+00:00",
-      "disposition": null,
+      "completed_at": "2026-11-30T14:01:38.639232+00:00",
+      "disposition": "Stage-1 REJECTED at 3f-bis: unit AC4 + Scope L7 + brief L81 -> verdict.ts:81/86/91-104, commit.ts:77 and org-lead-setup-wizard.ts:44/63 still read org-chart.json, daemon-config.json and charters for per-assistant data; no-legacy-org-reads.test.ts allowlists them by name. Brief L82 hands only the WRITES (commit-writes.ts) to B2/14C. PR left open for repair; 3f-bis restarts after the fix.",
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "3237db0e3715c33f311935b93a2731bd80a0b534",
-      "ac_verdicts": [
-        {
-          "ac": "FR-01.71.AC02",
-          "verdict": "matches",
-          "diff_location": "client/e2e/flows/org-page.spec.ts:57",
-          "reason": "Presence keys on 404 leadwright_absent; absent hides Org entries, links and the wizard on all three routes; broken keeps the entries and names the failure.",
-          "weakens": false
-        },
-        {
-          "ac": "FR-01.71.AC07",
-          "verdict": "matches",
-          "diff_location": "server/src/routes/org-inventory-composite.ts:38",
-          "reason": "The authority panel shows the retired reason through AuthorityPanel's not-measured branch, as the new text requires.",
-          "weakens": true
-        },
-        {
-          "ac": "item-3",
-          "verdict": "matches",
-          "diff_location": "client/src/components/org/LeadCard.tsx:64",
-          "reason": "Each lead card shows 'Stage: <stage> - active|inactive' from leadwright.json; e2e with two assistants proves both.",
-          "weakens": false
-        },
-        {
-          "ac": "item-4",
-          "verdict": "matches",
-          "diff_location": "server/src/core/leadwright-state-reader.ts:216",
-          "reason": "fstat cache key (mtime, ctime, size, inode) returns the cached result without parsing; any change re-reads.",
-          "weakens": false
-        }
-      ]
+      "reason_code": "stage-1-rejected"
     },
     "plan_internal": {
       "review_type": "plan_internal",
