@@ -1,0 +1,1 @@
+{"v":1,"id":"evt-b33c06e7df5b4e56","ts":"2026-11-30T07:51:50.770787+00:00","type":"grade_snapshot","session":"29d54e8f-3a99-411d-ab39-53968c075bb1","grade":"A","score":98.4,"dirty":true,"lineage":"branch","branch":"iterate/task-cwd-project-path","base":"a9c56ef2fdcf3e75a0d2526ae210b80462bc8e23","run":"_branch-iterate-task-cwd-project-path"}
