@@ -142,51 +142,24 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 6,
+      "findings_count": 4,
       "findings": [
         {
-          "severity": "medium",
+          "severity": "low",
           "category": "readability",
-          "file": "server/src/external/org/org-chart-lookup.ts",
-          "line": 94,
-          "finding": "readAllLeadOrgInfo has no production caller after the single-read roster; two comments still name it (org-leads-composite.ts:134, last-run.ts:62)",
-          "suggestion": "delete it and its test block; point the comments at leadOrgInfoLookup(read.state)",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "security",
-          "file": "server/src/core/leadwright-cli-client.ts",
-          "line": 159,
-          "finding": "transport_failed reason (stderr) is logged without scrubbing the operator secret",
-          "suggestion": "scrub outcome.reason on operator calls; test a child echoing stdin to stderr",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/core/leadwright-cli-client.ts",
-          "line": 89,
-          "finding": "spec Design Notes say the child env is never extended; the code adds LEADWRIGHT_LEADS_ROOT and drops identity vars",
-          "suggestion": "update the spec",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
           "file": "server/src/external/org/lead-doc-read.ts",
-          "line": 60,
-          "finding": "non-.md learnings_path is reported as path_traversal",
-          "suggestion": "own error code learnings_path_not_markdown",
+          "line": 59,
+          "finding": "leadLearningsReadCore still treats learningsPath as optional and falls back to <leadId>/learnings.md; the only production caller (routes/org.ts:188) always passes learnings_path, so the branch is dead and contradicts 'never a guessed default location'.",
+          "suggestion": "Make learningsPath required, delete LEARNINGS_FILENAME and the fallback, update comments. Carried over to WU 14C's live spec.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
-          "file": "server/src/external/org/legacy-write-freeze.ts",
-          "line": 31,
-          "finding": "backslash and dot-segment charter freeze forms are not pinned by tests",
-          "suggestion": "add cases; consider refusing target.kind charter in the write core",
+          "file": "server/src/core/leadwright-preflight-transport.ts",
+          "line": 79,
+          "finding": "The pre-flight spawn passes no env, so check-setup inherits the server env incl. LEADWRIGHT_TASK_ID/ASSISTANT/CONFIG and gets no LEADWRIGHT_LEADS_ROOT matching the WebUI leadsRoot; the client header claims identity vars are dropped on every spawn. Read-only, small impact.",
+          "suggestion": "Pass env: leadwrightChildEnv({ leadsRoot }) or narrow the comment. Carried over to WU 4A1's live spec.",
           "source": "code-reviewer"
         },
         {
@@ -194,81 +167,77 @@
           "category": "readability",
           "file": "client/src/components/wizard/LeadSetupWizard/VerdictStep.tsx",
           "line": 134,
-          "finding": "error text says Try again although retry cannot create a lead; a rejected mutation shows nothing",
-          "suggestion": "reword and show for commit.isError too",
+          "finding": "commitResult.kind === 'error' also covers server-reached cases (500, other 409, unexpected 2xx) but shows \"Couldn't reach the server\".",
+          "suggestion": "Neutral 'The server refused Finish; nothing was written' for kind error. Carried over to WU 9A's live spec (9A replaces Finish).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/leadwright-cli-client.hardening.test.ts",
+          "line": 86,
+          "finding": "process.env = saved replaces Node's special env object with a plain object for the rest of the worker.",
+          "suggestion": "Use vi.stubEnv + vi.unstubAllEnvs or restore only the keys set. Carried over to WU 4A1's live spec.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-11-30T21:07:17.524505+00:00",
+      "completed_at": "2026-11-30T22:43:27.257628+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "b2eba44a244591c07c93802d8e23a85358f37ad3"
+      "model_tier": "opus"
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 5,
+      "findings_count": 4,
       "findings": [
         {
           "severity": "medium",
-          "category": "adversarial",
-          "file": "server/src/core/leadwright-cli-client.ts:298",
+          "category": "boundary & contract",
+          "file": "server/src/core/leadwright-cli-client.ts:88",
           "line": null,
-          "finding": "Claim under doubt: a generic failed refusal is reported as applied:false although the contract says re-read first — pass applied through only when present, else applied:null + outcomeUnknown:true; outcomeUnknown on every downgrade to failed",
+          "finding": "Claim under doubt: Passing config.leadsRoot to the child as LEADWRIGHT_LEADS_ROOT makes the CLI write the same leadwright.json the WebUI reads. — Leadwright's CLI takes ctx.leadsRoot from the discovered daemon config (daemon/leadwright-cli-context.ts:82-85, daemon/config.ts:273 data.leadsRoot ?? resolveLeadsRoot(env)); leadwrightChildEnv drops only LEADWRIGHT_TASK_ID/ASSISTANT/CONFIG, so an inherited LEADWRIGHT_DAEMON_CONFIG or a daemon-config.json naming another leadsRoot makes a write land elsewhere while the client answers 200. Addressed: no B2 production route performs a CLI write (the guard and operator path are mounted on no route), so the defect is unreachable in B2; carried to WU 4A1's live spec as a MUST-before-first-write item (strip LEADWRIGHT_DAEMON_CONFIG / pass config explicitly, or compare leadsRoot and refuse on mismatch, with a test).",
           "suggestion": null,
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "adversarial",
-          "file": "server/src/core/leadwright-cli-client.ts:159",
+          "category": "boundary & contract",
+          "file": "server/src/core/leadwright-preflight-transport.ts:111",
           "line": null,
-          "finding": "Claim under doubt: the logged transport reason is truncated before the secret is scrubbed, so a straddling secret survives in part — scrub before truncating, or redact stderr on operator calls",
+          "finding": "Claim under doubt: stderr, process reasons and absolute paths never reach the browser. — Pre-flight transport branches return up to 500 chars of stderr/stdout or the absolute checkout path in reason; verdict.ts spreads it into the 200 body of the still-reachable wizard verdict step. Addressed: carried to WU 9A's live spec (log server-side, return a code; or delete the path with the new wizard). Local single-operator UI; text was already returned before B2.",
           "suggestion": null,
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "adversarial",
-          "file": "server/src/core/leadwright-cli-client.ts:94",
+          "category": "boundary & contract",
+          "file": "server/src/external/org/lead-doc-read.ts:63",
           "line": null,
-          "finding": "Claim under doubt: non-operator calls inherit the session identity variables — strip them on every spawn",
+          "finding": "Claim under doubt: The learnings GET shows the file leadwright.json names for every valid state. — The vendored schema accepts any relative learnings_path; lead-doc-read.ts refuses non-.md with 400. Addressed: carried to WU 14C's live spec (drop the .md rule or pin LW's .md requirement in the contract test).",
           "suggestion": null,
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "adversarial",
-          "file": "server/src/lib/operator-route-guard.ts:84",
+          "category": "boundary & contract",
+          "file": "server/src/core/leadwright-cli-client.ts:164",
           "line": null,
-          "finding": "Claim under doubt: refused requests are audited too, so the audit file is unbounded; path not clipped — clip path; carry rate/order to the 4A1/6 mount; correct the disposition",
-          "suggestion": null,
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "adversarial",
-          "file": "server/src/core/leadwright-cli-client.ts:229",
-          "line": null,
-          "finding": "Claim under doubt: contract pre-check and write are two spawns: a checkout change in between is not caught — state in the 4A1 carry-over; optionally key the check on bin mtime",
+          "finding": "Claim under doubt: A CLI reply is never misread as success. — reply.command is compared with the request only for the contract pre-check; an exit-0 ok:true reply for a different command would read as success. Addressed: carried to WU 4A1's live spec (require reply.command to match before kind ok).",
           "suggestion": null,
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-11-30T21:13:00.494224+00:00",
+      "completed_at": "2026-11-30T22:49:55.381177+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "2b2d5b342d2ba5a4b1785c0924642159db35810a"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -335,45 +304,66 @@
     "spec": {
       "review_type": "spec",
       "status": "completed",
-      "findings_count": 3,
-      "findings": [
-        {
-          "severity": null,
-          "category": "partial",
-          "file": "server/src/lib/operator-route-guard.ts:22",
-          "line": null,
-          "finding": "recorded in the iterate spec and the guard comment only; the F3 ADR must carry it (partial, not blocking) — spec: Unit scope: the ADR records that a same-user caller can forge both headers",
-          "suggestion": "Unit scope: the ADR records that a same-user caller can forge both headers",
-          "source": "spec-reviewer"
-        },
-        {
-          "severity": null,
-          "category": "advisory",
-          "file": "server/src/routes/org.ts:177",
-          "line": null,
-          "finding": "advisory: no test exercises a non-default learnings_path — spec: Iterate AC6: the learnings file Leadwright names is shown",
-          "suggestion": "Iterate AC6: the learnings file Leadwright names is shown",
-          "source": "spec-reviewer"
-        },
-        {
-          "severity": null,
-          "category": "advisory",
-          "file": "server/src/core/leadwright-cli-client.ts:192",
-          "line": null,
-          "finding": "advisory: secret_unavailable permission message carries the secret file's absolute path and the account name — spec: Brief 5c: no paths in browser replies",
-          "suggestion": "Brief 5c: no paths in browser replies",
-          "source": "spec-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-11-30T20:57:05.429757+00:00",
+      "completed_at": "2026-11-30T22:40:23.871555+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "d57c5c569edd7dc42b46b16be08cdcdbcdb01f44"
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.71.AC08",
+          "verdict": "matches",
+          "diff_location": "server/src/external/org/commit.ts:26",
+          "reason": "Both commit routes return 409 without reading the body; VerdictStep shows the notice; verdict pre-check reads leadwright.json.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.71.AC03",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org.ts",
+          "reason": "Charter PUT route and LeadCard charter tile removed; charter PUT 404 and file unchanged; release route keeps requireChartLead.",
+          "weakens": true
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/external/org/file-write.ts:110",
+          "reason": "Frozen targets answer 409 on raw-path and resolved-target checks before size, lock or write.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/core/leadwright-cli-client.ts:255",
+          "reason": "Exit-code mapping complete; contract version enforced; secret in stdin only; windowsHide and shell:false on every spawn.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "server/src/lib/operator-route-guard.ts:80",
+          "reason": "403 before next() for missing/foreign Sec-Fetch-Site or untrusted Origin; tailscale origins accepted; User-Agent audited.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org.ts",
+          "reason": "Learnings GET resolves learnings_path from leadwright.json with no fallback; tested with a non-default path and a decoy default.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/core/leadwright-state-reader.ts:246",
+          "reason": "EPERM/EBUSY/EACCES retried at 20, 50, 80 ms; failures not cached.",
+          "weakens": false
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",
