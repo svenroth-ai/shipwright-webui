@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-01-10-fold-learnings",
+  "date": "2026-12-01",
+  "section": "Iterate — feature: fold an assistant's learnings and remind in the Inbox",
+  "title": "Fold learnings through Leadwright's CLI; Inbox reads Leadwright's fold item",
+  "context": "The operator decided learnings fold into an assistant's skill only on a click, and the Inbox reminds from five unfolded lines (campaign assistant-sessions WU 10, AS-16). Leadwright 320be4b ships learning list/fold and keeps one open learning_fold item while unfolded >= 5.",
+  "decision": "The assistant page lists through a POST that runs learning list and folds with learning fold --if-match <listHash> behind the operator-route guard, mounted on the 4A1 start router with one shared audit sink. The Inbox reads Leadwright's open learning_fold items from its state file; the WebUI never counts lines itself.",
+  "consequences": "Leadwright stays the only writer and owns the threshold; a stale list is refused 412 and re-read. The raw learnings read now resolves learnings_path below <leadsRoot>/<id>/ like Leadwright. The items slice of the state reader is reusable by WU 6 and 14D.",
+  "rationale": "Option A of the architecture review (both reviewers approve): it reuses the B2 CLI client and guard, needs no new store, and the If-Match hash guarantees only the lines the operator saw are folded.",
+  "rejected": "B: run learning list per assistant on every Inbox poll (a process per assistant per 30 s). C: fold only on the page with no reminder until the items aggregator (breaks decision 2a.10). D: keep Fold disabled.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ""
+}

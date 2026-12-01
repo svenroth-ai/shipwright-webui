@@ -1,0 +1,1 @@
+Fold into the skill on an assistant's page folds the lines it learned through Leadwright, only on the operator's click, showing that Leadwright is working; the list then shows them as folded, and the Inbox reminds the operator once an assistant has five or more lines not folded yet

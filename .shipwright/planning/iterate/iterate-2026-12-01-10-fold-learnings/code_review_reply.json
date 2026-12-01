@@ -1,0 +1,9 @@
+{"section":"iterate-2026-12-01-10-fold-learnings","verdict":"approve","review":[
+{"severity":"low","category":"correctness","file":"server/src/routes/org.ts","line":196,"finding":"The absolute-path check is unreachable: the vendored schema already rejects a drive letter, a leading slash or backslash, and '..'; untested branch.","suggestion":"Drop it and rely on the schema plus pathGuard, with a comment."},
+{"severity":"low","category":"correctness","file":"client/src/components/org/assistant/AssistantLearned.tsx","line":83,"finding":"Folded N lines reads list.data at success time, not the count the operator saw.","suggestion":"Carry the count with the mutation variables."},
+{"severity":"low","category":"testing","file":"server/src/external-routes-wiring.test.ts","line":129,"finding":"console.warn spy never restored.","suggestion":"Restore it in finally."},
+{"severity":"low","category":"observability","file":"server/src/routes/org-learnings.ts","line":60,"finding":"Leadwright's optional reminderError is dropped without a trace.","suggestion":"Log it on the server."},
+{"severity":"info","category":"ux","file":"client/src/components/org/assistant/AssistantLearned.tsx","line":43,"finding":"valid:false lines look like valid ones.","suggestion":"Optional; WU 14C."},
+{"severity":"info","category":"readability","file":"server/src/routes/org-learnings.ts","line":127,"finding":"hostAllowlist re-implements routes/org.ts's host check; justified.","suggestion":"None."},
+{"severity":"info","category":"testing","file":"server/src/routes/__tests__/org-learnings.leadwright.test.ts","line":72,"finding":"The four-lines check rewrites the state; it does not prove an open reminder closes when lines drop to four.","suggestion":"Drop a line and re-list without rewriting the state."}
+]}

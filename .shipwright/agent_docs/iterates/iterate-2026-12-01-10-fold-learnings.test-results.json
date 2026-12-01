@@ -1,0 +1,219 @@
+{
+  "last_updated": "2026-12-01",
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-01-10-fold-learnings",
+    "date": "2026-12-01",
+    "unit": {
+      "status": "failed",
+      "passed": 11148,
+      "failed": 3,
+      "skipped": 24,
+      "total": 11175
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 11,
+      "skipped": 0,
+      "total": 11
+    },
+    "design_fidelity": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [
+      "unit: 3 server files failed under full-suite load (mission-context worktree-roots real-git, two-process-lock falsification control, triage-cli-routes lost-response reconcile), none in this diff; all three pass when rerun alone (24/24), the same host-contention set 14B recorded on origin/main"
+    ],
+    "surface_verification": {
+      "surface": "web",
+      "tests_run": 11,
+      "exit_code": 0,
+      "justification": "Isolated Playwright stack (client/e2e/isolated-stack.mjs, temp HOME and leads root, no Leadwright checkout, no production server): Inbox fold reminder from Leadwright's open learning_fold item and its link to the assistant page, the read-only fallback with Fold off when the CLI is not configured, and Folding... then the folded list with the CLI POSTs answered in the browser; plus the 14B assistant page and Org page specs, 11/11. The real CLI round trip is the gated org-learnings.leadwright.test.ts (3/3 locally)."
+    },
+    "test_completeness": {
+      "status": "complete",
+      "counts": {
+        "testable": 30,
+        "tested": 30,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 2,
+        "covered_acs": 2
+      },
+      "behaviors": [
+        {
+          "behavior": "List route runs learning list without a secret and projects lines/unfolded/listHash/remind, no host path",
+          "disposition": "tested",
+          "evidence": "server org-learnings.test.ts::runs `learning list <id>` with no secret"
+        },
+        {
+          "behavior": "List route refuses malformed replies (502) and an unset checkout (503)",
+          "disposition": "tested",
+          "evidence": "server org-learnings.test.ts::refuses a reply without a usable list hash"
+        },
+        {
+          "behavior": "No CLI for archived, unknown or malformed ids",
+          "disposition": "tested",
+          "evidence": "server org-learnings.test.ts::never runs the CLI for an archived"
+        },
+        {
+          "behavior": "List route behind orgWriteGuard (cross-site/same-site 403, non-JSON 415)",
+          "disposition": "tested",
+          "evidence": "server org-learnings.test.ts::is mounted on the /api/org router behind its write guard"
+        },
+        {
+          "behavior": "Fold runs learning fold --if-match with the secret on stdin only; reply reads folded; audited",
+          "disposition": "tested",
+          "evidence": "server org-learnings.test.ts::folds exactly the list the operator saw"
+        },
+        {
+          "behavior": "Stale list -> 412 conflict without the CLI message",
+          "disposition": "tested",
+          "evidence": "server org-learnings.test.ts::a list that changed since the operator saw it"
+        },
+        {
+          "behavior": "Fold refused without same-origin + trusted Origin, before the CLI, audited",
+          "disposition": "tested",
+          "evidence": "server org-learnings.test.ts::refuses without a same-origin browser request"
+        },
+        {
+          "behavior": "Fold refuses bad hash/body, non-chart id, disallowed host",
+          "disposition": "tested",
+          "evidence": "server org-learnings.test.ts::refuses a missing or malformed list hash"
+        },
+        {
+          "behavior": "Secret unavailable -> 503 without the file name",
+          "disposition": "tested",
+          "evidence": "server org-learnings.test.ts::says the operator secret is unavailable"
+        },
+        {
+          "behavior": "Reminder route shows open learning_fold items only",
+          "disposition": "tested",
+          "evidence": "server org-learnings.test.ts::shows the open learning_fold item"
+        },
+        {
+          "behavior": "Reminder route: only learning_fold, non-archived, oldest first",
+          "disposition": "tested",
+          "evidence": "server org-learnings.test.ts::lists only learning_fold items"
+        },
+        {
+          "behavior": "Reminder route: absent 404, damaged items 502, org chart still loads",
+          "disposition": "tested",
+          "evidence": "server org-learnings.test.ts::answers 404 leadwright_absent"
+        },
+        {
+          "behavior": "Fold route mounted with ONE shared operator-route audit sink",
+          "disposition": "tested",
+          "evidence": "server external-routes-wiring.test.ts::mounts the fold route on the start router"
+        },
+        {
+          "behavior": "Server/client view types in sync",
+          "disposition": "tested",
+          "evidence": "server org-learnings-schema-sync.test.ts (4 cases)"
+        },
+        {
+          "behavior": "AC2: Fold click shows Folding..., folds the shown hash, list reads folded, invalidates",
+          "disposition": "tested",
+          "evidence": "client AssistantLearned.test.tsx::folds exactly the listed lines; e2e fold-learnings.spec.ts"
+        },
+        {
+          "behavior": "412: said, list re-read, Fold off until the fresh list arrives",
+          "disposition": "tested",
+          "evidence": "client AssistantLearned.test.tsx::a list that changed since it was shown"
+        },
+        {
+          "behavior": "Fold off when nothing to fold",
+          "disposition": "tested",
+          "evidence": "client AssistantLearned.test.tsx::keeps Fold off when nothing is left"
+        },
+        {
+          "behavior": "CLI cannot list: file read-only, Fold off with reason",
+          "disposition": "tested",
+          "evidence": "client AssistantLearned.test.tsx::shows the file read-only; e2e fold-learnings.spec.ts"
+        },
+        {
+          "behavior": "Plain-words refusal texts",
+          "disposition": "tested",
+          "evidence": "client AssistantLearned.test.tsx::names the guard, the secret and a busy file"
+        },
+        {
+          "behavior": "AC1: Inbox reminder with link, counted; none -> empty Inbox",
+          "disposition": "tested",
+          "evidence": "client FoldReminders.test.tsx (AC1 cases); e2e fold-learnings.spec.ts"
+        },
+        {
+          "behavior": "Inbox: absent hides, broken said, offline adds no banner",
+          "disposition": "tested",
+          "evidence": "client FoldReminders.test.tsx (presence cases)"
+        },
+        {
+          "behavior": "Real CLI: 5 lines remind, 4 do not, reminder closes at 4; fold round trip",
+          "disposition": "tested",
+          "evidence": "server org-learnings.leadwright.test.ts (3 cases, gated, passed locally against LW 320be4b+)"
+        },
+        {
+          "behavior": "Assistant page renders the list instead of a disabled Fold placeholder",
+          "disposition": "tested",
+          "evidence": "client AssistantPage.test.tsx::names the settings"
+        },
+        {
+          "behavior": "412 then a failed re-read: old hash never foldable, file shown read-only",
+          "disposition": "tested",
+          "evidence": "client AssistantLearned.test.tsx::after a 412 whose re-read fails"
+        },
+        {
+          "behavior": "Raw file unreadable in the fallback is said",
+          "disposition": "tested",
+          "evidence": "client AssistantLearned.test.tsx::says when the file cannot be read either"
+        },
+        {
+          "behavior": "Inbox drops reminders it showed once state is absent or broken",
+          "disposition": "tested",
+          "evidence": "client FoldReminders.test.tsx::drops a reminder it showed"
+        },
+        {
+          "behavior": "Raw read resolves learnings_path below the assistant's folder",
+          "disposition": "tested",
+          "evidence": "server org-docs.test.ts::serves the file the assistant's learnings_path names below its own folder"
+        },
+        {
+          "behavior": "Inbox quiet (no warning, no polling) when the server refuses Org routes off loopback",
+          "disposition": "tested",
+          "evidence": "client FoldReminders.test.tsx::stays quiet when the server is bound beyond loopback"
+        },
+        {
+          "behavior": "Backslashes in learnings_path read the same file as Leadwright; schema refusals pinned",
+          "disposition": "tested",
+          "evidence": "server org-docs.test.ts::reads a learnings_path written with backslashes; ::refuses an absolute or non-.md"
+        },
+        {
+          "behavior": "Real browser: Inbox reminder link, read-only fallback, Folding... then folded",
+          "disposition": "tested",
+          "evidence": "client e2e/flows/fold-learnings.spec.ts (2 cases)"
+        }
+      ]
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-01-10-fold-learnings",
+    "commit": "970260aa31daadc086a8aef4d7309e3b1ec11491",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}
