@@ -36,133 +36,129 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 7,
+      "findings_count": 6,
       "findings": [
+        {
+          "severity": "medium",
+          "category": "security",
+          "file": "server/src/external/assistant-start/wiring.ts",
+          "line": 73,
+          "finding": "The pty create gate lets a shell through when the on-disk task list is unreadable (claimOnDisk undefined) AND leadwright.json reads broken at the same moment: the fallback `readState(leadsRoot).ok ? refuse : null` answers null for broken, contradicting broken != absent. Narrow Windows rename window.",
+          "suggestion": "Allow the shell only when the state reason is 'absent'; add a wiring test (no sdk-sessions.json, readState invalid -> refuses). Carried over as a MUST item to WU 4A2's live spec (next unit on the launch/terminal path; no assistant runs before 4A3's live gate).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/external/assistant-start/claude-launch.ts",
+          "line": 47,
+          "finding": "CREDENTIAL_NAME_RE is suffix-only and misses e.g. STRIPE_SECRET_KEY, OPENAI_KEY, GITHUB_TOKEN_2, SSH_AUTH_SOCK.",
+          "suggestion": "Match keywords anywhere, strip SSH_AUTH_SOCK, or call it best-effort. Carried to 4A2.",
+          "source": "code-reviewer"
+        },
         {
           "severity": "low",
           "category": "correctness",
           "file": "server/src/terminal/routes.ts",
-          "line": 504,
-          "finding": "WS upgrade asks the create gate twice; a PtyCreateRefusedError from spawn is not mapped",
-          "suggestion": "handle PtyCreateRefusedError in the upgrade catch",
+          "line": 239,
+          "finding": "Prewarm has no branch for PtyCreateRefusedError; returns generic 400 pty_spawn_rejected. Safe (no shell).",
+          "suggestion": "Return 409 assistant_task_no_shell and test it. Carried to 4A2.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/lib/operator-route-guard.ts",
+          "line": 85,
+          "finding": "Audit rotation renameSync onto an existing .1 fails on Windows while .1 is held open, giving lasting 503 (fail-closed).",
+          "suggestion": "On failed rename warn and append to the live file, or unlink .1 and retry. Carried to 4A2.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
           "file": "server/src/external/assistant-start/start-route.ts",
-          "line": 122,
-          "finding": "start route never checks task.state done",
-          "suggestion": "refuse done with 409 launch_invalid_state",
+          "line": 178,
+          "finding": "Post-CLI re-check compares only claimedBy; no re-check of done state or assistant still listed.",
+          "suggestion": "Re-check state !== done (and optionally the assistants map). Carried to 4A2.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
-          "category": "correctness",
-          "file": "server/src/external/launch/routes.ts",
-          "line": 102,
-          "finding": "unknown verdict refused with misleading assistant_task_uses_start_route",
-          "suggestion": "answer 503 leadwright_state_unusable for unknown",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "server/src/external/assistant-start/start-route.ts",
-          "line": 162,
-          "finding": "route's config-agreement refusal does not log its reason",
-          "suggestion": "console.warn the reason",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "server/src/external/assistant-start/wiring.ts",
-          "line": 35,
-          "finding": "WEBUI_CHECKOUT comment says two levels, code goes up four",
-          "suggestion": "fix the comment",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "architecture",
-          "file": "server/src/external/assistant-start/wiring.ts",
-          "line": 63,
-          "finding": "sdk-sessions.json path built independently in wiring and index.ts",
-          "suggestion": "pass the store's path through",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "server/src/external/assistant-start/start-route.ts",
-          "line": 47,
-          "finding": "imports out of order in start-route.ts",
-          "suggestion": "group builtins, packages, locals",
+          "category": "security",
+          "file": "server/src/terminal/shell-kind.ts",
+          "line": 77,
+          "finding": "isClaudeProgram accepts bare 'claude' on win32 (defence in depth; the only caller resolves claude.exe).",
+          "suggestion": "Require absolute claude.exe on win32. Carried to 4A2.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-01T01:10:35.613683+00:00",
+      "completed_at": "2026-12-01T02:42:59.596782+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "314104f1706f01e38541903fab841993e653be5f"
+      "model_tier": "opus"
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 4,
+      "findings_count": 5,
       "findings": [
         {
+          "severity": "high",
+          "category": "hidden coupling / boundary contract",
+          "file": "server/src/external/assistant-start/wiring.ts:97",
+          "line": null,
+          "finding": "Claim under doubt: existing flows still work unchanged; the ordinary launch refusal only affects tasks meant for the start route — LW daemon on main still launches claimed tasks via POST /api/external/tasks/:id/launch (daemon/claim-and-launch.ts:210 -> lib/webui-launch-client.ts:74); wiring.ts:97-99 now answers 409 assistant_task_uses_start_route for every leadwright.json assistant even with a matching claimToken, and LW releases the claim as launch_failed. Addressed (rebuttal + carry): this is the planned cross-repo transition (brief 10d: WU 4A1 -> 4A2 -> 4A3 -> LW 4B moves the daemon onto the start route; spike verdict: every assistant launch path builds from the guarded spec or is refused; brief 2b.2: no live leadsRoot, the daemon is not run meanwhile). Recorded in WU 4A2's live spec and reported to the operator: no WU release may ship 4A1 to a daemon-running operator before LW 4B.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
           "severity": "medium",
-          "category": "boundary",
-          "file": "server/src/external/assistant-start/claude-launch.ts",
-          "line": 73,
-          "finding": "Claim under doubt: sessionName leaves no leading dash — '- --x' stripped once becomes '--x'",
-          "suggestion": "strip /^[-\\s]+/ and test",
+          "category": "Windows behaviour / ordinary-flow regression",
+          "file": "server/src/external/assistant-start/task-claim-on-disk.ts:67",
+          "line": null,
+          "finding": "Claim under doubt: ordinary terminal attach still works unchanged when Leadwright is set up — createTaskClaimOnDisk returns undefined after two undelayed failed reads; during an sdk-sessions.json rename an ordinary task's WS attach turns replay-only. Addressed: carried as a MUST item to WU 4A2 (last-good map fallback or backoff, with test).",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "reversibility",
+          "file": "server/src/external/assistant-start/start-route.ts:132",
+          "line": null,
+          "finding": "Claim under doubt: a started assistant session that dies can be recovered — Idle reaper (12 h), restart, close or delete kill the claude pty; the task then stays awaiting with the claim held and every launch path refuses. Addressed: carried as a MUST item to WU 4A2, whose scope is launch-once and liveness.",
+          "suggestion": null,
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "concurrency",
-          "file": "server/src/external/assistant-start/task-claim-on-disk.ts",
-          "line": 41,
-          "finding": "Claim under doubt: no shell for a claimed task when the row is stale — transient read error falls back to the stale memory row",
-          "suggestion": "retry and fail closed while Leadwright is set up",
+          "category": "boundary contract",
+          "file": "server/src/external/tasks/fork.ts:76",
+          "line": null,
+          "finding": "Claim under doubt: every launch path of an assistant task builds from the guarded spec or is refused — fork.ts:76 has no assistant check and resumes the assistant's session outside the perimeter. Addressed: carried to WU 4A2.",
+          "suggestion": null,
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "boundary",
-          "file": "server/src/external/assistant-start/claude-launch.ts",
-          "line": 114,
-          "finding": "Claim under doubt: session CLI loads the checked daemon config — relative LEADWRIGHT_DAEMON_CONFIG inherited by the pty resolves against another cwd",
-          "suggestion": "set it to the absolute checked path or delete it",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "boundary",
-          "file": "server/src/external/assistant-start/start-route.ts",
-          "line": 193,
-          "finding": "Claim under doubt: no path in responses — task_cwd_unusable detail carries the work path; folder_untrusted names leadsRoot",
-          "suggestion": "drop detail or narrow the ADR wording",
+          "category": "boundary contract (secrets)",
+          "file": "server/src/external/assistant-start/claude-launch.ts:114",
+          "line": null,
+          "finding": "Claim under doubt: the operator secret and daemon token never reach the assistant session — Not via env, but the same-OS-user session with Bash/Read can read the token and secret files. Addressed: carried to WU 4A3 (ADR wording and live check of Leadwright's --settings deny rules); same-user access is the accepted residual risk.",
+          "suggestion": null,
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-01T01:31:36.677287+00:00",
+      "completed_at": "2026-12-01T02:53:04.689627+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "020c54a5f3aee72827c0e0d5f92ba5f9fc764bda"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -189,70 +185,68 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-01T01:04:35.746636+00:00",
+      "completed_at": "2026-12-01T02:38:41.873232+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "7dc180401adf2ab02aff56337b61928bfcbe6a92",
       "ac_verdicts": [
         {
           "ac": "item-1",
           "verdict": "matches",
-          "diff_location": null,
-          "reason": "",
-          "weakens": null
+          "diff_location": "server/src/external/assistant-start/start-route.ts:109",
+          "reason": "Daemon token or guarded operator page; claim by a listed assistant; launch spec via shared client; spawn from checked plan; no body read.",
+          "weakens": false
         },
         {
           "ac": "item-2",
           "verdict": "matches",
-          "diff_location": null,
-          "reason": "",
-          "weakens": null
+          "diff_location": "server/src/external/assistant-start/start-route.ts:114",
+          "reason": "All refusals return before spawn; tests assert spawn not called.",
+          "weakens": false
         },
         {
           "ac": "item-3",
           "verdict": "matches",
-          "diff_location": null,
-          "reason": "",
-          "weakens": null
+          "diff_location": "server/src/external/assistant-start/launch-spec-check.ts:136",
+          "reason": "checkLaunchSpec pins settings dir/file, cwd, env keys, extraArgs, first prompt line; 409 launch_spec_refused.",
+          "weakens": false
         },
         {
           "ac": "item-4",
           "verdict": "matches",
-          "diff_location": null,
-          "reason": "",
-          "weakens": null
+          "diff_location": "server/src/external/assistant-start/folder-trust.ts:56",
+          "reason": "Untrusted folder refused 409 folder_untrusted before any CLI call or spawn.",
+          "weakens": false
         },
         {
           "ac": "item-5",
           "verdict": "matches",
-          "diff_location": null,
-          "reason": "",
-          "weakens": null
+          "diff_location": "server/src/external/assistant-start/claude-launch.ts:90",
+          "reason": "argv/env as spike verdict; live transcript check carried to 4A3.",
+          "weakens": false
         },
         {
           "ac": "item-6",
           "verdict": "matches",
-          "diff_location": null,
-          "reason": "",
-          "weakens": null
+          "diff_location": "server/src/terminal/pty-manager.ts:462",
+          "reason": "Create gate refuses a shell for an assistant task incl. from the on-disk claim.",
+          "weakens": false
         },
         {
           "ac": "item-7",
           "verdict": "matches",
-          "diff_location": null,
-          "reason": "",
-          "weakens": null
+          "diff_location": "server/src/core/leadwright-cli-client.ts:147",
+          "reason": "config_mismatch before spawn; reply.command mismatch is transport_failed; tested.",
+          "weakens": false
         },
         {
           "ac": "item-8",
           "verdict": "matches",
-          "diff_location": null,
-          "reason": "",
-          "weakens": null
+          "diff_location": "server/src/lib/operator-route-guard.ts:86",
+          "reason": "Audit rotates to .1 at 5 MiB; tested.",
+          "weakens": false
         }
       ]
     },
