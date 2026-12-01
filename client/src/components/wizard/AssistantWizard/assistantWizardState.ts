@@ -49,6 +49,8 @@ export interface AssistantWizardAnswers {
   keptNonGoals: string[];
   /** The intent/upgrade task, once created. */
   checkTaskId: string | null;
+  /** A task the operator stopped waiting for: it stays on the board, and no second one is offered. */
+  detachedTaskId: string | null;
   wakeKind: "schedule" | "event";
   scheduleKey: string;
   wakeEvent: WakeEvent | null;
@@ -78,6 +80,7 @@ export const INITIAL_STATE: AssistantWizardState = {
     checkedSkill: null,
     keptNonGoals: [],
     checkTaskId: null,
+    detachedTaskId: null,
     wakeKind: "schedule",
     scheduleKey: SCHEDULE_OPTIONS[0].key,
     wakeEvent: null,

@@ -89,6 +89,13 @@ function IntentTaskBox({
   // A skill name stands for the one assistant that has it; the wizard already knows which one was picked.
   const owner = answers.skillChoice?.kind === "assistant" ? answers.skillChoice.assistantId : null;
   const taskTarget = owner ?? skill;
+  if (answers.checkTaskId === null && answers.detachedTaskId !== null) {
+    return (
+      <div className="aw-box" data-testid="assistant-wizard-intent-task" data-status="detached">
+        <p>An intent task for this skill is already on the board; the wizard no longer waits for it.</p>
+      </div>
+    );
+  }
   if (answers.checkTaskId === null) {
     return (
       <div className="aw-box" data-testid="assistant-wizard-intent-task">
@@ -149,7 +156,7 @@ function IntentTaskBox({
           type="button"
           className="aw-link"
           data-testid="assistant-wizard-intent-task-detach"
-          onClick={() => dispatch({ t: "set", patch: { checkTaskId: null } })}
+          onClick={() => dispatch({ t: "set", patch: { checkTaskId: null, detachedTaskId: answers.checkTaskId } })}
         >
           Its state cannot be read: stop waiting for it (the task stays on the board)
         </button>

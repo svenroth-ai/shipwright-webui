@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { LeadwrightCliOutcome, LeadwrightCliReply } from "../core/leadwright-cli-client.js";
 import type { LeadwrightStateResult } from "../core/leadwright-state-reader.js";
 import { createOperatorRouteGuard } from "../lib/operator-route-guard.js";
-import { createAssistantWizardRouter, SKILL_CHECK_TIMEOUT_MS, type AssistantWizardRouteDeps } from "./org-assistant-wizard.js";
+import { WIZARD_CLIENT_HEADER, createAssistantWizardRouter, SKILL_CHECK_TIMEOUT_MS, type AssistantWizardRouteDeps } from "./org-assistant-wizard.js";
 
 const ORIGIN = "http://localhost:5173";
 const SAME_ORIGIN = { origin: ORIGIN, "sec-fetch-site": "same-origin", "content-type": "application/json" };
@@ -45,7 +45,15 @@ function setup(over: Partial<AssistantWizardRouteDeps> = {}) {
     checkContract: checkContract as never,
     ...over,
   };
-  return { app: createAssistantWizardRouter(deps), runCli, runOperatorCli, checkContract };
+  const router = createAssistantWizardRouter(deps);
+  const app = {
+    request: (url: string, init: RequestInit = {}) => {
+      const headers = new Headers(init.headers);
+      if (!headers.has(WIZARD_CLIENT_HEADER)) headers.set(WIZARD_CLIENT_HEADER, "wizard");
+      return router.request(url, { ...init, headers });
+    },
+  };
+  return { app, router, runCli, runOperatorCli, checkContract };
 }
 
 const post = (body: unknown, headers: Record<string, string> = SAME_ORIGIN) => ({ method: "POST", headers, body: JSON.stringify(body) });
@@ -333,5 +341,29 @@ describe("plan-review hardening — reads a page on another site can start, bodi
     expect(runOperatorCli).not.toHaveBeenCalled();
     expect((await app.request("/api/org/assistants/skill-check-task/0b3c9a8e-0000-4000-8000-000000000001")).status).toBe(502);
     expect(runCli).not.toHaveBeenCalled();
+  });
+});
+
+describe("code-review hardening — client header, refused writes keep their outcome", () => {
+  // @covers FR-01.73
+  it("a GET without the wizard client's header starts nothing (plain-http origins send no Sec-Fetch-Site)", async () => {
+    const { router, runCli } = setup();
+    const res = await router.request("/api/org/assistants/skill-check?target=planner");
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "client_header_required" });
+    expect(runCli).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.73
+  it("a create Leadwright refused with exit failed and no `applied` says the outcome is unknown, never its message", async () => {
+    const { app, runOperatorCli } = setup();
+    runOperatorCli.mockResolvedValueOnce({ kind: "refused", exit: "failed", reply: { contractVersion: 1, ok: false, command: "state create", error: { code: "failed", message: "C:\\x broke" } } } as never);
+    const res = await app.request("/api/org/assistants", post({ id: "publisher", record: { name: "P" } }));
+    expect(res.status).toBe(502);
+    const body = await res.json();
+    expect(body).toMatchObject({ error: "leadwright_failed", applied: null, outcomeUnknown: true });
+    expect(body).not.toHaveProperty("message");
+    runOperatorCli.mockResolvedValueOnce({ kind: "refused", exit: "busy", reply: { contractVersion: 1, ok: false, command: "state create", error: { code: "busy", message: "locked" } } } as never);
+    expect(await (await app.request("/api/org/assistants", post({ id: "publisher", record: { name: "P" } }))).json()).toEqual({ error: "busy", retryable: true });
   });
 });

@@ -81,7 +81,8 @@ export class NetworkError extends Error {
 
 async function call(url: string, init?: RequestInit): Promise<Response> {
   try {
-    return await fetch(url, { cache: "no-store", ...init });
+    // The server starts a Leadwright process only for a request carrying this header (org-assistant-wizard.ts).
+    return await fetch(url, { cache: "no-store", ...init, headers: { "x-shipwright-client": "wizard", ...(init?.headers as Record<string, string> | undefined) } });
   } catch {
     throw new NetworkError();
   }

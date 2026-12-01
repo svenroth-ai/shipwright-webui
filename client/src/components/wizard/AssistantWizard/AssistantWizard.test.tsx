@@ -97,6 +97,8 @@ describe("AssistantWizard — step 3, the skill check", () => {
     expect(screen.getByTestId("assistant-wizard-ng-NG-1")).toBeChecked();
     expect(calls.some((c) => c.url.includes("skill-check-task"))).toBe(false);
     expect(calls.find((c) => c.url.includes("skill-check?"))?.url).toContain(encodeURIComponent("C:\\skills\\content-publisher"));
+    // The server starts a Leadwright process only for the wizard client's own header.
+    expect((calls.find((c) => c.url.includes("skill-check?"))?.init?.headers as Record<string, string>)["x-shipwright-client"]).toBe("wizard");
   });
 
   // @covers FR-01.73

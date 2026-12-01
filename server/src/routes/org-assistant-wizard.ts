@@ -23,8 +23,9 @@
  * the reader's own failure (broken is not absent).
  *
  * Every GET here starts a Leadwright process, so a GET a browser marks as
- * cross-site or same-site (an <img> on another page) is refused before
- * anything runs; `skill check` (it runs the skill's own tests) also runs at
+ * cross-site or same-site (an <img> on another page), or one without the
+ * wizard client's own `x-shipwright-client: wizard` header, is refused
+ * before anything runs; `skill check` (it runs the skill's own tests) also runs at
  * most once per target at a time and at most two targets at once (429
  * `busy` beyond that). POST bodies are capped at 64 KB before they are
  * parsed.
@@ -96,6 +97,7 @@ export interface AssistantWizardRouteDeps {
 }
 
 /** The browser's answer for a call that did not end in a usable reply. */
+/** `keepValidationMessage` is set for the two writes (create, check-task create). */
 function failure(c: Context, label: string, outcome: Exclude<LeadwrightCliOutcome, { kind: "ok" }>, keepValidationMessage = false): Response {
   const http = leadwrightCliHttp(outcome);
   if (outcome.kind === "refused") {
@@ -103,7 +105,13 @@ function failure(c: Context, label: string, outcome: Exclude<LeadwrightCliOutcom
     const raw = outcome.reply.error?.reason;
     const reason = typeof raw === "string" && REASON_SLUG.test(raw) ? raw : undefined;
     const keep = keepValidationMessage && outcome.exit === "validation";
-    const body = { error: http.body.error, ...(reason ? { reason } : {}), ...(keep ? { message: http.body.message } : {}) };
+    const b = http.body as { applied?: unknown; outcomeUnknown?: unknown; retryable?: unknown };
+    const signals = {
+      // A write Leadwright failed without saying whether it applied: the browser must not invite a blind retry.
+      ...(keepValidationMessage && outcome.exit === "failed" ? { applied: b.applied ?? null, outcomeUnknown: b.outcomeUnknown ?? true } : {}),
+      ...(outcome.exit === "busy" ? { retryable: true } : {}),
+    };
+    const body = { error: http.body.error, ...(reason ? { reason } : {}), ...(keep ? { message: http.body.message } : {}), ...signals };
     return c.json(body, http.status);
   }
   return c.json(http.body, http.status);
@@ -126,9 +134,16 @@ function projected<T>(c: Context, label: string, outcome: LeadwrightCliOutcome, 
  * `same-site`; those are refused before anything runs. Non-browser callers
  * send no such header and stay as the host check above lets them.
  */
+export const WIZARD_CLIENT_HEADER = "x-shipwright-client";
 const sameSiteReadsOnly: MiddlewareHandler = async (c, next) => {
-  const site = c.req.header("sec-fetch-site");
-  if (c.req.method === "GET" && (site === "cross-site" || site === "same-site")) return c.json({ error: "cross_site_read_refused" }, 403);
+  if (c.req.method === "GET") {
+    const site = c.req.header("sec-fetch-site");
+    if (site === "cross-site" || site === "same-site") return c.json({ error: "cross_site_read_refused" }, 403);
+    // A browser sends no Sec-Fetch-Site to a plain-http origin (a Tailscale address): a custom header,
+    // which an <img> or a link cannot set and a cross-origin fetch cannot set without a preflight
+    // CORS refuses, is what keeps another page from starting a Leadwright process there.
+    if (c.req.header(WIZARD_CLIENT_HEADER) !== "wizard") return c.json({ error: "client_header_required" }, 403);
+  }
   await next();
 };
 
@@ -155,6 +170,7 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
     if (!isAllowedOrgRouteHost(deps.honoHost)) return c.json({ error: "host_not_allowed" }, 403);
     await next();
   });
+  // Deliberately repeated from the parent `/api/org/*` router, so this router is safe on its own (and in its tests).
   app.use("/api/org/assistants/*", orgWriteGuard, sameSiteReadsOnly);
   app.use("/api/org/assistants", orgWriteGuard, sameSiteReadsOnly);
   const capBody = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "body_too_large" }, 413) });
