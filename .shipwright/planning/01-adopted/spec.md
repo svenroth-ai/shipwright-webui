@@ -346,6 +346,40 @@ _Source legend per bullet: **(E)** = enrichment.json acceptance_draft; **(T)** =
   attaches to its terminal, prewarms it or pastes an image into it, or asks
   the ordinary launch for it, then no terminal is created and nothing is
   typed, so the assistant's session is only ever started by its own start.
+- (E) **(iterate-2026-12-01-4a2-launch-once-liveness)** Given an assistant
+  task was started in its terminal by the Command Center, when the
+  operator's browser later opens that task, then it attaches to the same
+  running session and sends no second launch.
+- (E) **(iterate-2026-12-01-4a2-launch-once-liveness)** Given an ordinary
+  task the operator launches from the browser, when the launch runs, then
+  the command is typed into the task's terminal exactly once and the command
+  and its tool list are unchanged.
+- (E) **(iterate-2026-12-01-4a2-launch-once-liveness)** Given two Command
+  Center servers share one task list, or one server restarts after a start,
+  when the start of the same assistant task is requested again, then exactly
+  one session is started and every other request is refused as already
+  started.
+- (E) **(iterate-2026-12-01-4a2-launch-once-liveness)** Given an assistant
+  task's session stops before the task is done, because its terminal was
+  closed or reaped, Claude Code exited or the Command Center restarted, when
+  anyone asks whether the session runs, then the answer is interrupted, the
+  board shows the session as interrupted, the inbox lists it, and the
+  Command Center never starts it again by itself; a new start request
+  resumes it from its transcript with the same checked settings.
+- (E) **(iterate-2026-12-01-4a2-launch-once-liveness)** Given an assistant
+  task's session sits on a Claude Code permission prompt or the folder trust
+  dialog, when anyone asks whether the session runs, then the answer is
+  waiting for you; given no first transcript turn arrived within two minutes
+  of the start, the answer is did not start; neither is reported as running.
+- (E) **(iterate-2026-12-01-4a2-launch-once-liveness)** Given an assistant
+  task's session has been idle with no browser watching for twelve hours,
+  when the idle limit passes, then the session is not closed yet: an inbox
+  notice names the time it will be closed, and it is closed only after the
+  longer grace of forty-eight hours.
+- (E) **(iterate-2026-12-01-4a2-launch-once-liveness)** Given a task claimed
+  by one of Leadwright's assistants, when a fork of that task is requested,
+  then it is refused with the reason, because the fork would continue the
+  assistant's session without Leadwright's settings.
 
 ### FR-01.11 (folded → FR-01.10) Fork copy-command
 - (E) Given a completed task, when the client POSTs `/fork`, then the response carries three shell-correct copy-commands that resume the prior session and the registry shows a new linked task row.
