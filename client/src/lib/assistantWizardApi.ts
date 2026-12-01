@@ -132,6 +132,7 @@ export function wizardErrorText(err: unknown, write = false): string {
   if (err instanceof NetworkError) return "Couldn't reach the server. Check that the Command Center is running, then try again.";
   if (!(err instanceof ApiError)) return "Something went wrong. Try again.";
   const p = err.payload;
+  if (p.applied === true) return "Leadwright applied it but reported a failure. Reload the Org page to see the result before doing anything else.";
   if (p.outcomeUnknown === true) return "Leadwright did not answer clearly, so it is not known whether this was applied. Reload the Org page before trying again.";
   // Only a refusal the server gave before anything ran (a 4xx) is known to have written nothing.
   const nothingWritten = write && err.status < 500 ? " Nothing was written." : "";

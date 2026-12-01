@@ -378,3 +378,15 @@ describe("code-review hardening — client header, refused writes keep their out
     expect(await (await app.request("/api/org/assistants", post({ id: "publisher", record: { name: "P" } }))).json()).toEqual({ error: "busy", retryable: true });
   });
 });
+
+describe("doubt-review hardening — writes whose outcome is not a clean refusal", () => {
+  // @covers FR-01.73
+  it("a contract mismatch in a write's own reply is outcome unknown, and the CLI's `actual` never reaches the browser", async () => {
+    const { app, runOperatorCli } = setup();
+    runOperatorCli.mockResolvedValueOnce({ kind: "contract_mismatch", expected: 1, actual: { path: "C:/secret/dir" } } as never);
+    const res = await app.request("/api/org/assistants", post({ id: "publisher", record: { name: "P" } }));
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ error: "leadwright_contract_mismatch", outcomeUnknown: true });
+    expect(text).not.toContain("secret");
+  });
+});

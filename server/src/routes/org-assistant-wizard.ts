@@ -114,7 +114,11 @@ function failure(c: Context, label: string, outcome: Exclude<LeadwrightCliOutcom
     const body = { error: http.body.error, ...(reason ? { reason } : {}), ...(keep ? { message: http.body.message } : {}), ...signals };
     return c.json(body, http.status);
   }
-  return c.json(http.body, http.status);
+  // Only fixed fields reach the browser (a mismatch's `actual` comes unchecked from the CLI's stdout).
+  const b = http.body as { outcomeUnknown?: unknown };
+  const unknown = b.outcomeUnknown === true || (keepValidationMessage && outcome.kind === "contract_mismatch");
+  if (outcome.kind === "contract_mismatch") console.warn(`[assistant-wizard] leadwright ${label}: contract mismatch`);
+  return c.json({ error: http.body.error, ...(unknown ? { outcomeUnknown: true } : {}) }, http.status);
 }
 
 function projected<T>(c: Context, label: string, outcome: LeadwrightCliOutcome, pick: (r: LeadwrightCliReply) => T | null, write = false): Response {

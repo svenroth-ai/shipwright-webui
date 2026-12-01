@@ -34,6 +34,8 @@ describe("buildAssistantRecord — the `state create` record (AS-13)", () => {
     expect(record.wake).toEqual({ event: { type: "output_approved", from: "content-planner" } });
     expect(record.approver).toBe("you");
     expect(record).not.toHaveProperty("charter_path");
+    // Leadwright resolves learnings_path below <leadsRoot>/<id>/, so it is relative to the assistant's own folder.
+    expect(record.learnings_path).toBe("learnings.md");
   });
 
   // @covers FR-01.73
@@ -110,7 +112,7 @@ describe("budgetUsd — only a plain positive decimal is a cap", () => {
 
 describe("taskPollingStopped — when the operator may stop waiting for an unreadable task", () => {
   // @covers FR-01.73
-  it("only after reads failed three times and the last read failed", async () => {
+  it("only after three reads failed in a row and the last read failed", async () => {
     const { taskPollingStopped } = await import("./useAssistantWizardQueries");
     expect(taskPollingStopped(true, 1)).toBe(false);
     expect(taskPollingStopped(true, 3)).toBe(true);

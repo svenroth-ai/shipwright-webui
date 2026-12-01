@@ -5,6 +5,7 @@
  * none of them retries on its own: a refused or failed call is shown, the
  * operator decides to try again.
  */
+import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -14,7 +15,9 @@ import {
   fetchWakeOptions,
   postCreateAssistant,
   postSkillCheckTask,
+  type CheckTaskResultView,
 } from "../../../lib/assistantWizardApi";
+import { ApiError } from "../../../lib/externalApi";
 import { ORG_CHART_QUERY_KEY } from "../../../hooks/useOrgChart";
 
 /** How often a running intent task's result is asked for. */
@@ -56,9 +59,9 @@ export function useCreateCheckTask(onCreated: (taskId: string) => void) {
 /** Reads that may fail in a row before polling stops (the operator can still stop waiting). */
 export const CHECK_TASK_MAX_FAILED_READS = 3;
 
-/** Polling has given up: the last read failed and reads failed often enough. */
-export function taskPollingStopped(isError: boolean, errorUpdateCount: number): boolean {
-  return isError && errorUpdateCount >= CHECK_TASK_MAX_FAILED_READS;
+/** Polling has given up: the last read failed, and so did the reads right before it (a good read resets the count). */
+export function taskPollingStopped(isError: boolean, failedInARow: number): boolean {
+  return isError && failedInARow >= CHECK_TASK_MAX_FAILED_READS;
 }
 
 /**
@@ -68,27 +71,41 @@ export function taskPollingStopped(isError: boolean, errorUpdateCount: number): 
  */
 export function useCheckTaskResult(taskId: string | null) {
   const queryClient = useQueryClient();
-  return useQuery({
+  // TanStack's errorUpdateCount never resets, so the reads that failed in a row are counted here.
+  const failedInARow = useRef(0);
+  const query = useQuery({
     queryKey: ["org", "assistants", "skill-check-task", taskId],
     queryFn: async () => {
-      const result = await fetchSkillCheckTask(taskId as string);
+      let result: CheckTaskResultView;
+      try {
+        result = await fetchSkillCheckTask(taskId as string);
+      } catch (err) {
+        failedInARow.current += 1;
+        throw err;
+      }
+      failedInARow.current = 0;
       if (result.status === "done" && result.skillCommit) void queryClient.invalidateQueries({ queryKey: ["org", "assistants", "skill-check"] });
       return result;
     },
     enabled: taskId !== null,
     retry: false,
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
+    refetchInterval: (q) => {
+      const status = q.state.data?.status;
       if (status === "done" || status === "failed") return false;
-      return taskPollingStopped(query.state.status === "error", query.state.errorUpdateCount) ? false : CHECK_TASK_POLL_MS;
+      return taskPollingStopped(q.state.status === "error", failedInARow.current) ? false : CHECK_TASK_POLL_MS;
     },
   });
+  return { ...query, pollingStopped: taskPollingStopped(query.isError, failedInARow.current) };
 }
 
 export function useCreateAssistant() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, record }: { id: string; record: Record<string, unknown> }) => postCreateAssistant(id, record),
+    onError: (err) => {
+      const p = err instanceof ApiError ? err.payload : {};
+      if (p.applied === true || p.outcomeUnknown === true) void queryClient.invalidateQueries({ queryKey: ORG_CHART_QUERY_KEY });
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ORG_CHART_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: ["org", "assistants"] });
