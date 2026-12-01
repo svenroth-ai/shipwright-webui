@@ -144,7 +144,11 @@ function OrgPageContent() {
       <div className="leadlist" data-testid="org-lead-list" style={{ padding: "0 18px 18px" }}>
         {roster.leads.map((lead) => (
           <div key={lead.leadId}>
-            <LeadCard lead={lead} reportsToName={lead.reportsTo === null ? undefined : nameOf.get(lead.reportsTo)} />
+            <LeadCard
+              lead={lead}
+              reportsToName={lead.reportsTo === null ? undefined : nameOf.get(lead.reportsTo)}
+              pageHref={`/org/assistants/${encodeURIComponent(lead.leadId)}`}
+            />
             <OrgThreadList cards={threads?.[lead.leadId]} />
           </div>
         ))}

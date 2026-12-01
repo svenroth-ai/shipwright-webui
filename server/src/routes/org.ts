@@ -22,6 +22,8 @@
  *     conventions.md, principal.md, decision_log.md).
  *   (The charter PUT is gone since assistant-sessions WU B2: an assistant
  *   has a skill, not a charter, and Leadwright reads no charter file.)
+ *   GET /api/org/leads/:leadId/{page,skill,control-status} — the assistant
+ *     page's reads (WU 14B, `org-assistant.ts`).
  *   POST /api/org/leads/:leadId/beat-register/release,
  *   POST /api/org/decisions/countersign — the second and third browser
  *     writes; see `org-writes.ts`, which owns both (split out once this
@@ -47,6 +49,7 @@ import { requireChartLead } from "./org-chart-lead-guard.js";
 import { registerOrgWriteActions } from "./org-writes.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 import { registerLeadSetupWizardRoutes } from "./org-lead-setup-wizard.js";
+import { registerAssistantPageRoutes } from "./org-assistant.js";
 import type { TaskDomainLookup } from "../external/org/domains.js";
 import type { LeadsRosterResponse } from "../types/org.js";
 
@@ -217,6 +220,8 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
     now: deps.now,
     releaseLockOptions: deps.releaseLockOptions,
   });
+  // assistant-sessions WU 14B — the assistant page's reads (see org-assistant.ts).
+  registerAssistantPageRoutes(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot });
   registerLeadSetupWizardRoutes(app, {
     leadsRoot,
     leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot,

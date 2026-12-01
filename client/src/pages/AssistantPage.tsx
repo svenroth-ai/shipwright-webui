@@ -1,0 +1,132 @@
+/*
+ * AssistantPage — one assistant (assistant-sessions WU 14B, AS-9, mockup
+ * 07-assistant): the header names it and whom it reports to; the job card
+ * shows the skill (its name opens the SKILL.md) and the control hint; then
+ * Settings, Doing now, Waiting for you, What it learned and What it finished.
+ * Read-only in this unit: every Edit, the control Fix and Fold are placed
+ * and wired by later units (9B, 10); Waiting for you is filled by 14D.
+ *
+ * Presence gating (WU B1): the page shows only when Leadwright's state file
+ * exists. `absent` shows the shared "not set up" sentence; `broken` shows the
+ * error, never the not-set-up sentence (broken is not absent).
+ *
+ * Phone: the header's back arrow returns to the Org page; below 1024px the
+ * two columns stack. The route body is the one scroller (CLAUDE.md rule 27).
+ */
+
+import type { ReactNode } from "react";
+import { Link, useParams } from "react-router-dom";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
+
+import { PageHead } from "../components/common/PageHead";
+import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
+import { AssistantJob } from "../components/org/assistant/AssistantJob";
+import { AssistantSettings } from "../components/org/assistant/AssistantSettings";
+import { AssistantDoingNow, AssistantLearned, AssistantWaiting } from "../components/org/assistant/AssistantSections";
+import { AssistantFinished } from "../components/org/assistant/AssistantFinished";
+import { useOrgChart } from "../hooks/useOrgChart";
+import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
+import { ApiError } from "../lib/externalApi";
+import { assistantKeys, fetchAssistantPage, type AssistantPageView } from "../lib/assistantApi";
+
+function names(list: { name: string }[]): string {
+  const all = list.map((a) => a.name);
+  return all.length <= 1 ? (all[0] ?? "") : `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}`;
+}
+
+function subline(view: AssistantPageView): string {
+  const reports = `Reports to ${view.reportsTo?.name ?? "you"}`;
+  return view.manages.length > 0 ? `${reports} · steers ${names(view.manages)}` : reports;
+}
+
+function Note({ children, error = false, testId }: { children: ReactNode; error?: boolean; testId: string }) {
+  return (
+    <div className="page-container w-full" style={{ padding: "32px 0" }} data-testid={testId} role={error ? "alert" : undefined}>
+      <span style={{ fontSize: 13, color: error ? "var(--color-error)" : "var(--color-muted)" }}>{children}</span>
+    </div>
+  );
+}
+
+function AssistantBody({ view }: { view: AssistantPageView }) {
+  return (
+    // `.ships-log` scopes the sheet/log-entry styles; the inline display/height
+    // override drops its two-pane grid (that page scrolls each pane; this one
+    // scrolls the route body as a whole).
+    <div className="page-container density-surface w-full" style={{ paddingTop: 16, paddingBottom: 40 }}>
+      <div className="ships-log" style={{ display: "block", height: "auto" }}>
+        <AssistantJob view={view} />
+        <div className="mt-[18px] grid gap-[18px] lg:grid-cols-[2fr_1fr]">
+          <div className="flex min-w-0 flex-col gap-[18px]">
+            <AssistantSettings view={view} />
+            <AssistantDoingNow id={view.id} />
+            <AssistantWaiting />
+          </div>
+          <div className="flex min-w-0 flex-col gap-[18px]">
+            <AssistantLearned id={view.id} />
+            <AssistantFinished view={view} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AssistantContent({ page }: { page: UseQueryResult<AssistantPageView> }) {
+  if (page.isPending) return <Note testId="assistant-page-loading">Loading…</Note>;
+  if (page.isError) {
+    const gone = page.error instanceof ApiError && (page.error.status === 403 || page.error.status === 400);
+    return gone ? (
+      <Note testId="assistant-page-unknown">This assistant is not on the org chart.</Note>
+    ) : (
+      <Note error testId="assistant-page-error">
+        Couldn't load this assistant: {page.error instanceof Error ? page.error.message : "unknown error"}
+      </Note>
+    );
+  }
+  return <AssistantBody view={page.data} />;
+}
+
+export default function AssistantPage() {
+  const { assistantId = "" } = useParams();
+  const presence = useOrgChartPresence();
+  const chart = useOrgChart();
+  const known = chart.data && Object.hasOwn(chart.data.leads, assistantId) ? chart.data.leads[assistantId] : undefined;
+  const page = useQuery({ queryKey: assistantKeys.page(assistantId), queryFn: () => fetchAssistantPage(assistantId), retry: false, enabled: presence === "present" });
+
+  return (
+    <div className="flex h-full flex-col bg-[var(--color-bg)]" data-testid="assistant-page">
+      <PageHead
+        title={page.data?.name ?? known?.name ?? "Assistant"}
+        sub={page.data ? subline(page.data) : undefined}
+        testId="assistant-header"
+        titleTestId="assistant-title"
+        actions={
+          <Link
+            to="/org"
+            aria-label="Back to Org"
+            data-testid="assistant-back"
+            className="inline-flex h-8 items-center gap-1 rounded-[var(--radius-button,8px)] bg-white/[0.13] px-3 text-[13px] font-medium text-white hover:bg-white/[0.24] pointer-coarse:min-h-[44px]"
+          >
+            <ArrowLeft size={14} aria-hidden="true" />
+            <span className="hidden sm:inline">Org</span>
+          </Link>
+        }
+      />
+      <div className="flex-1 overflow-y-auto">
+        {presence === "loading" && <Note testId="assistant-page-loading">Loading…</Note>}
+        {presence === "absent" && (
+          <div className="page-container w-full" style={{ padding: "32px 0" }}>
+            <LeadwrightNotSetUp testId="assistant-page-not-installed" subject="this assistant" />
+          </div>
+        )}
+        {presence === "broken" && (
+          <Note error testId="assistant-page-broken">
+            Couldn't load your organization: {chart.error instanceof Error ? chart.error.message : "unknown error"}
+          </Note>
+        )}
+        {presence === "present" && <AssistantContent page={page} />}
+      </div>
+    </div>
+  );
+}
