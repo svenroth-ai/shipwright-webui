@@ -1,0 +1,103 @@
+{
+  "run_id": "iterate-2026-12-01-14b-assistant-page",
+  "date": "2026-12-01T00:52:08.845116Z",
+  "event_at": "2026-12-01T00:50:32.539369+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "prior_source": "history",
+  "branch": "iterate/campaign-14B-assistant-page",
+  "spec": ".shipwright/planning/iterate/2026-12-01-14b-assistant-page.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-01-14b-assistant-page",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC1: twelve finished outputs -> five newest on the page, More dialog lists all twelve",
+        "disposition": "tested",
+        "evidence": "client AssistantPage.test.tsx (5/12 + dialog + focus return); server org-assistant.test.ts (12 sorted newest first); e2e assistant-page.spec.ts (F0.5 9/9)"
+      },
+      {
+        "behavior": "AC2: skill name opens SKILL.md read-only via skill show, loading state first",
+        "disposition": "tested",
+        "evidence": "AssistantPage.test.tsx viewer test; org-assistant.test.ts skill show reply/refusals; real-CLI probe (iterate spec Confidence Calibration)"
+      },
+      {
+        "behavior": "AC3: control hint only when not under control, pending state, never blocks",
+        "disposition": "tested",
+        "evidence": "AssistantPage.test.tsx hint/ok tests; org-assistant.test.ts control-status; real-CLI probe underControl false"
+      },
+      {
+        "behavior": "No id reaches the CLI unless a non-archived chart assistant; option-like ids 400",
+        "disposition": "tested",
+        "evidence": "org-assistant.test.ts (--config, -x, nobody, archived; runCli not called)"
+      },
+      {
+        "behavior": "Reply for another command or id, or malformed, is 502 leadwright_reply_invalid",
+        "disposition": "tested",
+        "evidence": "org-assistant.test.ts wrong-id and malformed reply tests"
+      },
+      {
+        "behavior": "No host path, lines or CLI free text reaches the browser; reason only as a slug",
+        "disposition": "tested",
+        "evidence": "org-assistant.test.ts refusal-scrub and non-slug reason tests"
+      },
+      {
+        "behavior": "Damaged outputs empty only What it finished; Org pages unaffected; only the JSON path shown",
+        "disposition": "tested",
+        "evidence": "org-assistant.test.ts damaged-outputs test; real-file probe 2"
+      },
+      {
+        "behavior": "Setup pre-flight receives only schemaVersion + assistants (never outputs/outputsInvalid)",
+        "disposition": "tested",
+        "evidence": "leadwright-proposal-merge.test.ts keys+digest test; verdict.test.ts"
+      },
+      {
+        "behavior": "Presence gating: absent shows the not-set-up sentence, broken shows an error; unknown only on unknown_lead/invalid_lead_id",
+        "disposition": "tested",
+        "evidence": "AssistantPage.test.tsx presence, unknown and symlink_forbidden tests; e2e unknown assistant"
+      },
+      {
+        "behavior": "Server types mirrored verbatim on the client",
+        "disposition": "tested",
+        "evidence": "org-assistant-schema-sync.test.ts (falsified once)"
+      },
+      {
+        "behavior": "Phone layout stacks columns and the back arrow returns to /org",
+        "disposition": "tested",
+        "evidence": "e2e assistant-page.spec.ts phone test (390x844)"
+      },
+      {
+        "behavior": "Plain words for CLI failure codes and reasons",
+        "disposition": "tested",
+        "evidence": "assistantApi.test.ts cliErrorText cases"
+      }
+    ],
+    "counts": {
+      "testable": 12,
+      "tested": 12,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 3,
+      "covered_acs": 3
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "tests_run": 9,
+    "exit_code": 0,
+    "justification": "Isolated Playwright stack (client/e2e/isolated-stack.mjs, temp HOME and leads root, no Leadwright checkout) drove the Org page and the new assistant page: card name -> page, five of twelve finished + More dialog with twelve, phone layout stacks and back arrow returns, control read shows the neutral not-configured line, unknown assistant; 9/9 passed. The CLI reads were probed against Leadwright main's real CLI separately (iterate spec, Confidence Calibration)."
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_auth",
+    "touches_billing",
+    "touches_shared_infra"
+  ]
+}

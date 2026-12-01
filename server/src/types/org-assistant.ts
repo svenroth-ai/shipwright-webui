@@ -1,0 +1,69 @@
+/*
+ * types/org-assistant.ts — canonical shapes of the assistant page's three
+ * reads (assistant-sessions WU 14B, AS-9). Verbatim client mirror:
+ * `client/src/lib/assistantApi.ts` (CLAUDE.md DO-NOT #7), guarded by
+ * `org-assistant-schema-sync.test.ts`.
+ *
+ *   GET /api/org/leads/:id/page            -> AssistantPageView (B1's reader)
+ *   GET /api/org/leads/:id/skill           -> AssistantSkillView (`leadwright skill show`)
+ *   GET /api/org/leads/:id/control-status  -> AssistantControlView (`leadwright skill control-status`)
+ */
+
+/** Another assistant named on the page: its id and display name. */
+export interface AssistantRefView {
+  id: string;
+  name: string;
+}
+
+/** The wake: exactly one of `schedule` (a cron) or `event` is set. `from`
+ *  names the assistant an `output_approved` event listens to. */
+export interface AssistantWakeView {
+  schedule: string | null;
+  event: string | null;
+  from: AssistantRefView | null;
+}
+
+/** One finished output (approved or rejected), newest first. */
+export interface AssistantOutputView {
+  id: string;
+  name: string;
+  ref: string | null;
+  status: "approved" | "rejected";
+  at: string;
+  reason: string | null;
+}
+
+export interface AssistantPageView {
+  id: string;
+  name: string;
+  skill: string;
+  /** null: reports to the operator. */
+  reportsTo: AssistantRefView | null;
+  manages: AssistantRefView[];
+  stage: "watches" | "proposes" | "acts";
+  status: "active" | "inactive";
+  wake: AssistantWakeView;
+  output: string;
+  /** null: the operator approves ("you"). */
+  approver: AssistantRefView | null;
+  readRoots: string[];
+  writeRoots: string[];
+  /** USD per rolling 7 days; null: no limit set. */
+  budgetUsd: number | null;
+  /** Every approved or rejected output, newest first (the page shows 5, More all). */
+  finished: AssistantOutputView[];
+  /** Set when the outputs in Leadwright's state file could not be read; `finished` is then empty. */
+  finishedError: string | null;
+}
+
+/** The skill's SKILL.md text, read through the Leadwright CLI. */
+export interface AssistantSkillView {
+  skill: string;
+  text: string;
+}
+
+/** `control.py check` through the Leadwright CLI (decision 7: a hint, never a block). */
+export interface AssistantControlView {
+  underControl: boolean;
+  changedSinceControl: boolean;
+}

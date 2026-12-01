@@ -12,6 +12,7 @@
  */
 
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import type { LeadCadenceView, LeadRoleView, LeadRosterEntry } from "../../lib/orgApi";
 import { fetchLeadLearnings } from "../../lib/orgApi";
@@ -40,9 +41,11 @@ function cadenceText(cadence: LeadCadenceView): string {
 /**
  * `reportsToName` is the parent assistant's display name, resolved by the
  * caller from the roster (assistant-sessions WU B2); the raw id is the
- * fallback when the parent is not on the roster.
+ * fallback when the parent is not on the roster. `pageHref` (WU 14B) turns
+ * the name into a link to the assistant's own page; the caller must render
+ * the card inside a router when it passes one.
  */
-export function LeadCard({ lead, reportsToName }: { lead: LeadRosterEntry; reportsToName?: string }) {
+export function LeadCard({ lead, reportsToName, pageHref }: { lead: LeadRosterEntry; reportsToName?: string; pageHref?: string }) {
   const badge = statusBadge(lead.now);
   const usageNote = usageNoteText(lead.usage);
   const [learningsOpen, setLearningsOpen] = useState(false);
@@ -56,7 +59,13 @@ export function LeadCard({ lead, reportsToName }: { lead: LeadRosterEntry; repor
           <span className="av2">{AVATAR_ICON}</span>
           <span>
             <span className="nm2" style={{ display: "block" }}>
-              {lead.name}
+              {pageHref === undefined ? (
+                lead.name
+              ) : (
+                <Link to={pageHref} className="hover:underline" data-testid="lead-page-link">
+                  {lead.name}
+                </Link>
+              )}
             </span>
             <span className="ro2" data-testid="lead-reports-to">
               {lead.domain} — reports to {lead.reportsTo === null ? "you" : (reportsToName ?? lead.reportsTo)}

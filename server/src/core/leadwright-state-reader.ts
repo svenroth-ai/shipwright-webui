@@ -35,8 +35,8 @@
  * a new write is a new inode — the key changes even inside one mtime tick.
  * WU B2: (1) racy-git rule — a file modified within RACY_WINDOW_MS of the
  * read is never cached, so two same-size in-place writes in one timestamp
- * tick cannot share a key; (2) only the consumed slice (schemaVersion +
- * assistants) is kept, so message bodies and runtime are never held;
+ * tick cannot share a key; (2) only the consumed slices (schemaVersion +
+ * assistants; outputs since WU 14B) are kept, so message bodies and runtime are never held;
  * (3) an open failing with EPERM/EBUSY/EACCES while Leadwright renames the
  * file is retried briefly (~150 ms in all) before it is `read_failed`;
  * (4) a `read_failed` detail is the error CODE only, never Node's message
@@ -48,6 +48,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { SchemaValidator, findUnsupportedKeywords } from "./json-schema-subset.js";
+import { outputsSlice, type LeadwrightOutput } from "./leadwright-state-outputs.js";
 
 export const LEADWRIGHT_STATE_FILE = "leadwright.json";
 export const LEADWRIGHT_STATE_SCHEMA_VERSION = 1;
@@ -81,10 +82,10 @@ export interface LeadwrightAssistant {
 export interface LeadwrightState {
   schemaVersion: 1;
   assistants?: Record<string, LeadwrightAssistant>;
-  // Outside the validated slice: typed `unknown` so a caller that wants one of
-  // these must validate it first (doubt review). Extend the slice in
-  // `validateParsed` and narrow the type together.
-  outputs?: unknown;
+  /** WU 14B: validated on its own (`leadwright-state-outputs.ts`); broken -> `outputsInvalid`. */
+  outputs?: Record<string, LeadwrightOutput>;
+  outputsInvalid?: string;
+  // Outside the validated slices: typed `unknown`, validate before use (doubt review).
   messages?: unknown;
   items?: unknown;
   watchedBy?: unknown;
@@ -204,9 +205,9 @@ function validateParsed(parsed: unknown): LeadwrightStateResult {
   if (!verdict.ok) {
     return { ok: false, reason: "invalid", detail: `${verdict.path}: ${verdict.message}`.slice(0, 300) };
   }
+  if ("outputs" in doc) Object.assign(slice, outputsSlice(getValidator(), doc.schemaVersion, doc.outputs));
   // The result is cached and shared by every caller: freeze it so no caller
-  // can poison the cache by mutating the state (external code review). Only
-  // the validated slice is kept (WU B2).
+  // can poison the cache by mutating the state (external code review).
   return { ok: true, state: deepFreeze(slice) as unknown as LeadwrightState };
 }
 

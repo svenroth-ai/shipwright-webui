@@ -1,0 +1,78 @@
+/*
+ * AssistantSettings — the assistant page's Settings sheet (assistant-sessions
+ * WU 14B, AS-9, mockup 07 markers 1-3): one row per wizard setting, read
+ * from Leadwright's state file. Each Edit is placed now and wired by WU 9B
+ * (the same wizard step as a dialog); stage and status have no Edit here.
+ */
+
+import type { ReactNode } from "react";
+
+import type { AssistantPageView, AssistantWakeView } from "../../../lib/assistantApi";
+import { LaterButton, Sheet } from "./assistantBits";
+
+const EVENT_TEXT: Record<string, string> = {
+  triage_entry: "When a triage entry arrives",
+  campaign_stopped: "When a campaign stops",
+  watched_session_stopped: "When a watched session stops",
+  task_done: "When a task is done",
+  file_changed: "When a watched file or folder changes",
+};
+
+export function wakeText(wake: AssistantWakeView): string {
+  if (wake.schedule !== null) return `On a schedule (${wake.schedule})`;
+  if (wake.event === "output_approved") return `When ${wake.from?.name ?? "another assistant"}'s output is approved`;
+  if (wake.event !== null) return EVENT_TEXT[wake.event] ?? `On the event ${wake.event}`;
+  return "not set";
+}
+
+function rootsText(roots: string[], none: string): string {
+  return roots.length === 0 ? none : `${roots.join(", ")}, and its own folder`;
+}
+
+const STAGES = ["watches", "proposes", "acts"] as const;
+
+function Row({ label, value, edit, muted = false }: { label: string; value: ReactNode; edit?: string; muted?: boolean }) {
+  return (
+    <div className="logentry" data-testid="assistant-setting" data-setting={label}>
+      <span className="w-[96px] shrink-0 text-[12px] text-[var(--muted)]">{label}</span>
+      <span className={`min-w-0 flex-1 break-words text-[13px] ${muted ? "text-[var(--muted)]" : "text-[var(--ink)]"}`}>{value}</span>
+      {edit !== undefined && <LaterButton label="Edit" ariaLabel={`Edit ${edit}`} testId={`assistant-edit-${edit.replace(/\s+/g, "-")}`} />}
+    </div>
+  );
+}
+
+export function AssistantSettings({ view }: { view: AssistantPageView }) {
+  const watches = view.stage === "watches";
+  return (
+    <Sheet title="Settings" caption="each Edit opens that wizard step" testId="assistant-settings">
+      <Row label="Wakes" value={wakeText(view.wake)} edit="wakes" />
+      <Row label="Hands on" value={<b>{view.output}</b>} edit="hands on" />
+      <Row
+        label="Approved by"
+        value={watches ? "Nobody: it only watches" : (view.approver?.name ?? "You")}
+        muted={watches}
+        edit="approved by"
+      />
+      <Row
+        label="Stage"
+        value={
+          <span role="group" aria-label="Stage" className="inline-flex gap-1" data-testid="assistant-stage">
+            {STAGES.map((stage) => (
+              <span
+                key={stage}
+                aria-current={stage === view.stage ? "true" : undefined}
+                className={`rounded-full px-2 py-0.5 text-[12px] ${stage === view.stage ? "bg-[var(--accent)] text-white" : "text-[var(--muted)]"}`}
+              >
+                {stage}
+              </span>
+            ))}
+          </span>
+        }
+      />
+      <Row label="Reads" value={rootsText(view.readRoots, "Only its own folder")} edit="reads" />
+      <Row label="Writes" value={rootsText(view.writeRoots, "Only its own folder")} edit="writes" />
+      <Row label="Budget" value={view.budgetUsd === null ? "No limit set" : `$${view.budgetUsd} per 7 days`} edit="budget" />
+      <Row label="Status" value={view.status === "active" ? "Active" : "Inactive"} />
+    </Sheet>
+  );
+}

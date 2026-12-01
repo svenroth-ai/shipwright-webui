@@ -138,6 +138,7 @@ describe("OrgPage — presence-state branches", () => {
     expect(screen.queryByTestId("org-inventory-link")).toBeNull();
   });
 
+  // @covers FR-01.71
   it("renders chart -> shared docs -> lead list, in that fixed order, once present (AC-1)", async () => {
     mockedPresence.mockReturnValue("present");
     mockedChart.mockReturnValue(chartQuery({ data: CHART, isSuccess: true }));
@@ -158,6 +159,8 @@ describe("OrgPage — presence-state branches", () => {
     expect(sharedDocs.compareDocumentPosition(leadList) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByTestId("lead-card")).toHaveLength(1);
     expect(screen.getByTestId("org-inventory-link")).toHaveAttribute("href", "/org/inventory");
+    // WU 14B: the lead card's name opens that assistant's own page.
+    expect(screen.getByTestId("lead-page-link")).toHaveAttribute("href", "/org/assistants/acme-lead");
   });
 
   it("opens the Activity modal on click when the roster has at least one lead", async () => {

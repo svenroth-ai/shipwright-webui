@@ -1,0 +1,80 @@
+/*
+ * external/org/assistant-page-view.ts — projects one assistant of
+ * Leadwright's state file (read by `core/leadwright-state-reader.ts`, WU B1)
+ * onto the assistant page's view (assistant-sessions WU 14B, AS-9).
+ *
+ * Same chart rules as `assistants-view.ts`: `reports_to` goes through
+ * `chartParent` (an archived or unknown parent reads as the operator) and
+ * `manages` is derived from the other non-archived records, never stored.
+ * "What it finished" = every output of this assistant whose status is
+ * `approved` or `rejected`, newest first; drafts and proposed outputs are
+ * still open, so they belong to "Waiting for you" (WU 14D), not here.
+ */
+
+import type { LeadwrightAssistant, LeadwrightState } from "../../core/leadwright-state-reader.js";
+import type { AssistantOutputView, AssistantPageView, AssistantRefView, AssistantWakeView } from "../../types/org-assistant.js";
+import { allAssistants, chartAssistants, chartParent, ORG_ROOT } from "./assistants-view.js";
+
+function ref(state: LeadwrightState, id: string): AssistantRefView {
+  const assistants = allAssistants(state);
+  return { id, name: Object.hasOwn(assistants, id) ? assistants[id].name : id };
+}
+
+function wakeView(state: LeadwrightState, a: LeadwrightAssistant): AssistantWakeView {
+  const wake = a.wake as { schedule?: unknown; event?: { type?: unknown; from?: unknown } };
+  if (typeof wake.schedule === "string") return { schedule: wake.schedule, event: null, from: null };
+  const type = typeof wake.event?.type === "string" ? wake.event.type : null;
+  const from = typeof wake.event?.from === "string" ? ref(state, wake.event.from) : null;
+  return { schedule: null, event: type, from };
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+}
+
+function budgetUsd(a: LeadwrightAssistant): number | null {
+  const usd = (a.budget as { usd?: unknown } | undefined)?.usd;
+  return typeof usd === "number" && Number.isFinite(usd) ? usd : null;
+}
+
+/** Approved and rejected outputs of `id`, newest first (ties: id, for a stable order). */
+export function finishedOutputs(state: LeadwrightState, id: string): AssistantOutputView[] {
+  const done: Array<AssistantOutputView & { t: number }> = [];
+  for (const [outputId, o] of Object.entries(state.outputs ?? {})) {
+    if (o.assistant !== id || (o.status !== "approved" && o.status !== "rejected")) continue;
+    done.push({ id: outputId, name: o.name, ref: o.ref ?? null, status: o.status, at: o.at, reason: o.reason ?? null, t: Date.parse(o.at) });
+  }
+  done.sort((x, y) => y.t - x.t || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+  return done.map(({ t: _t, ...view }) => view);
+}
+
+/** The page view of `id`, or null when it is not a non-archived assistant. */
+export function toAssistantPageView(state: LeadwrightState, id: string): AssistantPageView | null {
+  const assistants = allAssistants(state);
+  if (!Object.hasOwn(assistants, id)) return null;
+  const a = assistants[id];
+  if (a.status === "archived") return null;
+  const parent = chartParent(state, a);
+  const manages = chartAssistants(state)
+    .filter(([, other]) => chartParent(state, other) === id)
+    .map(([otherId, other]) => ({ id: otherId, name: other.name }))
+    .sort((x, y) => (x.id < y.id ? -1 : 1));
+  const approver = a.approver === undefined || a.approver === ORG_ROOT ? null : ref(state, a.approver);
+  return {
+    id,
+    name: a.name,
+    skill: a.skill,
+    reportsTo: parent === null ? null : ref(state, parent),
+    manages,
+    stage: a.stage ?? "watches",
+    status: a.status === "inactive" ? "inactive" : "active",
+    wake: wakeView(state, a),
+    output: a.output.name,
+    approver,
+    readRoots: stringList(a.readRoots),
+    writeRoots: stringList(a.writeRoots),
+    budgetUsd: budgetUsd(a),
+    finished: state.outputsInvalid === undefined ? finishedOutputs(state, id) : [],
+    finishedError: state.outputsInvalid ?? null,
+  };
+}

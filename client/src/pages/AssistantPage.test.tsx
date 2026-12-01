@@ -1,0 +1,212 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import AssistantPage from "./AssistantPage";
+import { fetchLeadLearnings, fetchLeadsRoster, fetchOrgChart, LeadwrightAbsentError } from "../lib/orgApi";
+import { fetchAssistantControl, fetchAssistantPage, fetchAssistantSkillText, type AssistantPageView } from "../lib/assistantApi";
+import { ApiError } from "../lib/externalApi";
+
+vi.mock("../lib/orgApi", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/orgApi")>();
+  return { ...actual, fetchOrgChart: vi.fn(), fetchLeadsRoster: vi.fn(), fetchLeadLearnings: vi.fn() };
+});
+vi.mock("../lib/assistantApi", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/assistantApi")>();
+  return { ...actual, fetchAssistantPage: vi.fn(), fetchAssistantSkillText: vi.fn(), fetchAssistantControl: vi.fn() };
+});
+
+const chart = vi.mocked(fetchOrgChart);
+const roster = vi.mocked(fetchLeadsRoster);
+const learnings = vi.mocked(fetchLeadLearnings);
+const page = vi.mocked(fetchAssistantPage);
+const skill = vi.mocked(fetchAssistantSkillText);
+const control = vi.mocked(fetchAssistantControl);
+
+function finished(n: number): AssistantPageView["finished"] {
+  return Array.from({ length: n }, (_, i) => ({
+    id: `o${n - i}`,
+    name: "content plan",
+    ref: `plan-${n - i}.md`,
+    status: i === 2 ? ("rejected" as const) : ("approved" as const),
+    at: `2026-11-${String(n - i).padStart(2, "0")}T08:00:00Z`,
+    reason: i === 2 ? "too much video" : null,
+  }));
+}
+
+function view(over: Partial<AssistantPageView> = {}): AssistantPageView {
+  return {
+    id: "planner",
+    name: "Content planner",
+    skill: "content-planner",
+    reportsTo: null,
+    manages: [
+      { id: "writer", name: "Content writer" },
+      { id: "publisher", name: "Content publisher" },
+    ],
+    stage: "proposes",
+    status: "active",
+    wake: { schedule: "0 8 * * 1-5", event: null, from: null },
+    output: "content plan",
+    approver: null,
+    readRoots: [],
+    writeRoots: ["C:/content/drafts"],
+    budgetUsd: 20,
+    finished: finished(12),
+    finishedError: null,
+    ...over,
+  };
+}
+
+function setup({ pageView = view(), underControl = false }: { pageView?: AssistantPageView; underControl?: boolean } = {}) {
+  chart.mockResolvedValue({
+    version: 1,
+    po: "you",
+    leads: { planner: { domain: "planner", name: "Content planner", reports_to: null, manages: [], skill: "content-planner", stage: "proposes", status: "active", output: "content plan" } },
+  });
+  roster.mockResolvedValue({ leads: [] });
+  learnings.mockResolvedValue("- A post says what you gain.\n");
+  page.mockResolvedValue(pageView);
+  control.mockResolvedValue({ underControl, changedSinceControl: false });
+  skill.mockResolvedValue("# Content planner\n\nPlans the week.");
+}
+
+function renderPage(path = "/org/assistants/planner") {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/org/assistants/:assistantId" element={<AssistantPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
+  // @covers FR-01.71
+  it("given twelve finished outputs, shows five on the page and all twelve in the More dialog", async () => {
+    setup();
+    renderPage();
+    const section = await screen.findByTestId("assistant-finished");
+    await waitFor(() => expect(within(section).getAllByTestId("assistant-finished-row")).toHaveLength(5));
+    expect(within(section).getByText("last 5 of 12")).toBeTruthy();
+    fireEvent.click(within(section).getByTestId("assistant-finished-more"));
+    const dialog = await screen.findByTestId("assistant-finished-dialog");
+    expect(within(dialog).getAllByTestId("assistant-finished-row")).toHaveLength(12);
+    expect(within(dialog).getByText(/too much video/)).toBeTruthy();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("assistant-finished-dialog")).toBeNull());
+    expect(document.activeElement).toBe(within(section).getByTestId("assistant-finished-more"));
+  });
+
+  // @covers FR-01.71
+  it("shows no More button when five or fewer outputs are finished, and says so when none are", async () => {
+    setup({ pageView: view({ finished: finished(3) }) });
+    const { unmount } = renderPage();
+    const section = await screen.findByTestId("assistant-finished");
+    expect(within(section).getAllByTestId("assistant-finished-row")).toHaveLength(3);
+    expect(within(section).queryByTestId("assistant-finished-more")).toBeNull();
+    unmount();
+    setup({ pageView: view({ finished: [] }) });
+    renderPage();
+    expect(await screen.findByTestId("assistant-finished-empty")).toBeTruthy();
+  });
+
+  // @covers FR-01.71
+  it("opens the SKILL.md read-only in the existing viewer when the skill name is clicked, with a loading state first", async () => {
+    setup();
+    let resolve: (text: string) => void = () => undefined;
+    skill.mockReturnValue(new Promise<string>((r) => (resolve = r)));
+    renderPage();
+    const link = await screen.findByTestId("assistant-skill-link");
+    expect(link.textContent).toBe("/content-planner");
+    expect(screen.queryByText(/Open SKILL\.md/)).toBeNull();
+    fireEvent.click(link);
+    const viewer = await screen.findByTestId("org-doc-viewer-modal");
+    expect(within(viewer).getByText("content-planner/SKILL.md")).toBeTruthy();
+    expect(within(viewer).getByTestId("org-doc-viewer-loading")).toBeTruthy();
+    resolve("# Content planner\n\nPlans the week.");
+    expect(await within(viewer).findByText("Plans the week.")).toBeTruthy();
+    expect(skill).toHaveBeenCalledWith("planner");
+    expect(within(viewer).queryByRole("textbox")).toBeNull();
+  });
+
+  // @covers FR-01.71
+  it("shows the control hint for a skill not under control, after a pending state", async () => {
+    setup({ underControl: false });
+    let resolve: (v: { underControl: boolean; changedSinceControl: boolean }) => void = () => undefined;
+    control.mockReturnValue(new Promise((r) => (resolve = r)));
+    renderPage();
+    expect(await screen.findByTestId("assistant-control-pending")).toBeTruthy();
+    resolve({ underControl: false, changedSinceControl: false });
+    const hint = await screen.findByTestId("assistant-control-hint");
+    expect(hint.textContent).toContain("Better put the skill under control");
+    expect((screen.getByTestId("assistant-control-fix") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  // @covers FR-01.71
+  it("does not show the control hint for a skill under control", async () => {
+    setup({ underControl: true });
+    renderPage();
+    expect(await screen.findByTestId("assistant-control-ok")).toBeTruthy();
+    expect(screen.queryByTestId("assistant-control-hint")).toBeNull();
+  });
+
+  // @covers FR-01.71
+  it("names the settings, places every Edit disabled, and heads the page with whom it reports to and steers", async () => {
+    setup();
+    renderPage();
+    const settings = await screen.findByTestId("assistant-settings");
+    expect(within(settings).getByText("On a schedule (0 8 * * 1-5)")).toBeTruthy();
+    expect(within(settings).getByText("You")).toBeTruthy();
+    expect(within(settings).getByText("Only its own folder")).toBeTruthy();
+    expect(within(settings).getByText("$20 per 7 days")).toBeTruthy();
+    const edits = within(settings).getAllByRole("button");
+    expect(edits.length).toBe(6);
+    for (const edit of edits) expect((edit as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("assistant-skill-edit") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("assistant-fold") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("assistant-title").textContent).toBe("Content planner");
+    expect(screen.getByText("Reports to you · steers Content writer and Content publisher")).toBeTruthy();
+    expect(screen.getByTestId("assistant-back").getAttribute("href")).toBe("/org");
+    expect(screen.getByTestId("assistant-waiting-placeholder")).toBeTruthy();
+    expect(await screen.findByText("A post says what you gain.")).toBeTruthy();
+  });
+
+  // @covers FR-01.71
+  it("shows only the not-set-up sentence when Leadwright is absent, and an error (not that sentence) when broken", async () => {
+    chart.mockRejectedValue(new LeadwrightAbsentError());
+    const { unmount } = renderPage();
+    expect(await screen.findByTestId("assistant-page-not-installed")).toBeTruthy();
+    expect(page).not.toHaveBeenCalled();
+    unmount();
+    chart.mockRejectedValue(new ApiError("leadwright_state_invalid", 502, {}));
+    renderPage();
+    expect(await screen.findByTestId("assistant-page-broken")).toBeTruthy();
+    expect(screen.queryByTestId("assistant-page-not-installed")).toBeNull();
+  });
+
+  // @covers FR-01.71
+  it("says an assistant that is not on the org chart is not there", async () => {
+    setup();
+    page.mockRejectedValue(new ApiError("unknown_lead", 403, {}));
+    renderPage("/org/assistants/old");
+    expect(await screen.findByTestId("assistant-page-unknown")).toBeTruthy();
+  });
+
+  // @covers FR-01.71
+  it("reports a refused read that is not about chart membership as an error, not as an unknown assistant", async () => {
+    setup();
+    page.mockRejectedValue(new ApiError("symlink_forbidden", 403, {}));
+    renderPage();
+    expect(await screen.findByTestId("assistant-page-error")).toBeTruthy();
+    expect(screen.queryByTestId("assistant-page-unknown")).toBeNull();
+  });
+});

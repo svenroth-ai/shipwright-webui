@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-01-14b-assistant-page",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T00:06:45.063737+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-11-30T23:55:44.539073+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] <no review returned: openai package not installed>\n\n[openai] 1. **Dependency · High**  \n   **Finding.** The mini-plan relies on `skill show`, `skill control-status`, and the shared CLI client without recording the merged Leadwright contracts or identifying which WebUI change makes the client available. Matching the response’s `command` field cannot establish which payloads and exit outcomes the routes should accept.  \n   **Suggestion.** Before claiming 14B, verify LW 0B and LW 8 on Leadwright `origin/main` and record the source files, command arguments, response fields, and exit outcomes in the iterate spec. Resolve the B2 and parallel 4A1 dependency against the available client implementation.\n\n2. **Security · High**  \n   **Finding.** The plan calls `requireChartLead` before CLI reads, but it does not say whether that guard authorizes the specific assistant or how the route selects the skill. A caller-supplied skill identifier could bypass the page’s assistant scope.  \n   **Suggestion.** Resolve the requested assistant within the caller’s authorized chart using B1, apply the non-archived rule, and derive the skill identifier from that record for both CLI calls. Test that an unauthorized assistant ID triggers no CLI call. Return only the fields the browser needs and keep raw CLI errors server-side.\n\n3. **Edge-case · Medium**  \n   **Finding.** The control hint has a pending state, but the plan leaves the failure state undefined. A failed or malformed CLI reply could make an unknown status look like confirmed control or confirmed lack of control.  \n   **Suggestion.** Show the hint only on a validated “not under control” result. Give failed status reads a distinct unavailable state. Test both valid outcomes and a CLI failure.\n\n4. **Risk · Medium**  \n   **Finding.** The entry point says the Org lead-card name links to the assistant page, while the page projection accepts only non-archived assistants. If the card is shared with ordinary leads, an unconditional link would send users to a page that cannot resolve the re […truncated]",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/external/org/assistant-page-view.ts",
+          "line": null,
+          "finding": "finishedOutputs returns every approved/rejected output; GET /page sends the whole list and the More dialog renders it; Leadwright's outputs map only grows.",
+          "suggestion": "Cap on the server (newest N plus total) before outputs reach the hundreds. Carried over to WU 14D's live spec.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/org/assistant/AssistantSections.tsx",
+          "line": null,
+          "finding": "A failed roster query shows 'not measured', indistinguishable from an assistant not on the roster.",
+          "suggestion": "Add a roster.isError branch. Carried over to WU 14D's live spec.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/org/assistant/AssistantSections.tsx",
+          "line": null,
+          "finding": "learnings.isError is checked before data, so a failed background refetch hides cached learnings (shared key with LeadCard).",
+          "suggestion": "Render data when defined; error only without data. Carried over to WU 14C's live spec.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/routes/org-assistant.ts",
+          "line": null,
+          "finding": "pickSkill forwards reply.skill without checking it against the state file's assistant.skill (client does not use it).",
+          "suggestion": "Drop skill from AssistantSkillView or check it. Carried over to WU 9B's live spec.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-01T03:12:48.827467+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "boundary & contract / concurrency",
+          "file": "server/src/routes/org-assistant.ts:114",
+          "line": null,
+          "finding": "Claim under doubt: The two CLI reads need no guard beyond the host allowlist because they are read-only — orgWriteGuard returns next() for GET (org-write-guard.ts:19-22) and isAllowedOrgRouteHost checks the bind host, so any cross-site page can trigger GET /skill and /control-status, each spawning node bin/leadwright.mjs (control-status also Python), uncoalesced and uncapped (up to 45 s each). Addressed: no data leaks (same-origin read rule holds; ids limited to non-archived chart members, fixed argv); carried as a MUST item to WU 14A (the next unit on the org routes): refuse cross-site/same-site Sec-Fetch-Site on process-spawning GETs and allow one in-flight read per (command,id) with a global cap.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract (leak to browser)",
+          "file": "server/src/core/leadwright-state-outputs.ts:35",
+          "line": null,
+          "finding": "Claim under doubt: Only a JSON path, never file content, reaches the browser from a broken outputs slice — The path is built from the file's own keys, so an invalid outputs key can echo an arbitrary string. Addressed: carried to WU 14A (fixed token or path truncated at /outputs).",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling (B1 seam)",
+          "file": "server/src/routes/org-assistant.ts:88",
+          "line": null,
+          "finding": "Claim under doubt: The gate and the page view read the same state — gateDeps drops deps.openSync, so with an injected reader the gate and /page read through different readers (production passes none, so they agree). Addressed: carried to WU 14A.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "presence gating (broken != absent)",
+          "file": "client/src/pages/AssistantPage.tsx",
+          "line": null,
+          "finding": "Claim under doubt: An absent file never shows as an error on the page — A /page 404 leadwright_absent after presence was cached as present shows a generic error, not the not-set-up sentence (short-lived mislabel). Addressed: carried to WU 14A.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-01T03:19:05.369468+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-12-01T00:11:11.238636+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] <no review returned: openai package not installed>\n\n[openai] - **Category** bug\n- **Severity** medium\n- **File:line** `client/src/components/org/assistant/AssistantJob.tsx:28`\n- **Finding** The control-status result stays fresh for five minutes. If an operator puts the skill under control through Leadwright and reopens the assistant page within that window, the cached result still shows “Better put the skill under control.” The reverse change can leave the hint hidden.\n- **Suggestion** Revalidate control status when the page is opened and show the pending state until the check completes. Keep focus-triggered refetching disabled if CLI startup cost is a concern.\n\n- **Category** bug\n- **Severity** low\n- **File:line** `client/src/components/org/assistant/AssistantFinished.tsx:111`\n- **Finding** The More button sits outside the Radix dialog root, so Radix has no trigger to restore focus to. Closing the dialog with Escape or Close can leave keyboard focus on the document body.\n- **Suggestion** Put the More button inside the dialog root as a `Dialog.Trigger`, or explicitly restore focus to it on close. Add a keyboard test that verifies focus returns to More.\n\n**Overall assessment** Ship-with-fixes. The five-of-twelve and read-only viewer behaviors are implemented and asserted in the supplied tests. Workspace access was blocked, so I could not run those tests or independently verify the merged Leadwright contract.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T03:09:34.936255+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantFinished.tsx",
+          "reason": "Five newest on the page, all in the More dialog; tests cover 12 -> 5 and 12.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantJob.tsx",
+          "reason": "Skill name opens OrgDocViewerModal via /skill (skill show through B2's client), loading first, read-only.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantJob.tsx",
+          "reason": "Hint only when underControl is false; neutral line otherwise; nothing blocked.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T23:57:27.913512+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-11-30T23:55:13.999711+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

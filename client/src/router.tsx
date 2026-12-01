@@ -10,6 +10,7 @@ import SettingsPage from './pages/SettingsPage';
 import DiagnosticsPage from './pages/DiagnosticsPage';
 import OrgPage from './pages/OrgPage';
 import LeadInventoryPage from './pages/LeadInventoryPage';
+import AssistantPage from './pages/AssistantPage';
 import PreviewPage from './pages/PreviewPage';
 import IntentWizardPage from './components/wizard/IntentWizard/IntentWizardPage';
 import FirstContact from './components/wizard/IntentWizard/FirstContact';
@@ -63,6 +64,9 @@ export const router = createBrowserRouter([
       // second Design Check this iterate's Tier-2 pass did not run. The
       // header link is this page's real, permanent nav entry.
       { path: 'org/inventory', element: <LeadInventoryPage /> },
+      // assistant-sessions WU 14B — one assistant's page, reached from its
+      // lead card on the Org page (no `handle.nav`, same reason as above).
+      { path: 'org/assistants/:assistantId', element: <AssistantPage /> },
       { path: 'settings', element: <SettingsPage />, handle: { nav: { label: 'Settings', order: 4 } } },
       { path: 'diagnostics', element: <DiagnosticsPage />, handle: { nav: { label: 'Diagnostics', order: 5 } } },
     ],

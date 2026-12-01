@@ -1,0 +1,5 @@
+{"verdict":"PASS","summary":"Objections addressed in commit after 4a3abc2d1: one medium (reader outputs leaked into the setup pre-flight input and digest) and two lows (status-based unknown classification, unchecked reason pass-through). Slice rule, cache, freezing, argv safety and reply binding held under attack.",
+"doubts":[
+{"severity":"medium","lens":"hidden coupling","claim_under_doubt":"outputs/outputsInvalid only affect the new assistant page","disproof_attempt":"mergeLeadProposal now sends only {schemaVersion, assistants}; test pins the keys and the digest","file":"server/src/external/org/leadwright-proposal-merge.ts:67"},
+{"severity":"low","lens":"boundary","claim_under_doubt":"a 400/403 from /page means not on the chart","disproof_attempt":"classified by error code unknown_lead / invalid_lead_id; symlink_forbidden test shows the error state","file":"client/src/pages/AssistantPage.tsx:78"},
+{"severity":"low","lens":"boundary","claim_under_doubt":"only named reasons reach the browser","disproof_attempt":"reason forwarded only when it matches /^[a-z0-9-]{1,64}$/; test drops a path-like reason","file":"server/src/routes/org-assistant.ts:68"}]}

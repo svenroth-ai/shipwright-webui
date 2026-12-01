@@ -47,7 +47,14 @@ function input(overrides: Partial<MergeLeadProposalInput> = {}): MergeLeadPropos
 describe("mergeLeadProposal", () => {
   // @covers FR-01.71
   it("sends the leadwright.json document as the proposal's assistants", () => {
-    expect(mergeLeadProposal(input()).assistants).toBe(STATE);
+    expect(mergeLeadProposal(input()).assistants).toEqual({ schemaVersion: STATE.schemaVersion, assistants: STATE.assistants });
+  });
+
+  // @covers FR-01.71
+  it("sends only schemaVersion and assistants, never the reader's outputs or its WebUI-only outputsInvalid", () => {
+    const withOutputs = mergeLeadProposal(input({ state: { ...STATE, outputs: {}, outputsInvalid: "invalid at /outputs/o1" } }));
+    expect(Object.keys(withOutputs.assistants as object).sort()).toEqual(["assistants", "schemaVersion"]);
+    expect(computeProposalDigest(withOutputs)).toBe(computeProposalDigest(mergeLeadProposal(input())));
   });
 
   // @covers FR-01.71
