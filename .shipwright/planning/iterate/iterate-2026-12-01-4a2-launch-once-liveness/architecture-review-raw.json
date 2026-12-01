@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** Yes, a start-once record on the task row is needed, but the periodic sweep and the stored interrupted state are standing machinery the problem does not need \u2014 Option A with the sweep removed is the smallest thing that would do.\n\n2. **The smallest thing that would do.** The start record on the task row (who/when/which server), written under the existing file lock as a CAS before spawn \u2014 this is already a carried MUST and is the only piece that genuinely must persist. Everything else derives on demand: liveness reads PTY-alive + transcript-presence; \"interrupted\" is *not* stored but computed (PTY gone while a start record exists), so a server restart or reaper kill is detected the moment anyone asks \u2014 no 60-second timer, no per-task interrupted field to keep coherent with reality. The inbox notice fires when the board or liveness route first observes the derived interrupted state, not from a poller. The reaper grace change and hint item are edits to existing machinery and stand.\n\n3. **What it costs to keep.** As proposed: a new persisted field (interrupted) that every future change to the start/kill/reap paths must reason about keeping truthful, plus a background sweep that must be understood, tested, and that silently stops working if it dies. Revised: only the start record \u2014 which the start route, the create gate, and resume already have to read anyway.\n\n4. **What it forecloses.** Storing `interrupted` bakes in a specific notion of interruption at a moment in time; if Leadwright's daemon later wants a richer history (died at, died how), the boolean field must be migrated. Derived-on-read forecloses nothing \u2014 the derivation point is one function.\n\n5. **Findings**\n\n- Category: proportionality\n- Severity: medium\n- Finding: The 60 s in-process sweep exists only to mark sessions interrupted when their server dies, but a dead server's PTYs are gone, and PTY-alive is already a liveness input \u2014 the sweep's output is fully derivable at read time. It is a standing timer whose only product is a cached fact, and a timer nobody watches will eventually be broken and unnoticed.\n- Suggestion: Drop the sweep and the stored interrupted field. Compute interrupted at liveness-read and board-render time from the start record + PTY lookup + transcript presence (server-restart case falls out because the PTY map is empty after restart). Emit the inbox hint from that derivation path.\n\n- Category: simpler-alternative\n- Severity: low\n- Finding: Option B's per-task lease file adds a new on-disk artifact class (one file per assistant task, with its own locking) to solve what the existing task row under the existing lock already solves; the row CAS is strictly smaller.\n- Suggestion: Take Option A's record-on-the-row for start-once; do not introduce lease files. Option C leaves the cross-process double-start MUST unsolved; D leaves the stuck-task MUST unsolved \u2014 both carried review findings, so neither is viable.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Decision.** Use option A\u2019s durable start record, and fold interruption detection and idle warnings into existing activity.\n2. **Smallest thing that would do.** Reserve the start on the existing task row under its shared lock before spawning. Reconcile liveness on board and status reads, persist confirmed interruptions on that row, and use the existing reaper pass to issue a notice before the longer assistant idle deadline.\n3. **Cost to keep.** WebUI owns the reservation and liveness rules, including distinguishing a dead PTY owner from one hosted by another WebUI process. Interruption becomes visible on the next relevant read.\n4. **What it forecloses.** Automatic restart or takeover after PTY loss. Any future takeover would require an explicit change to the start contract.\n\nCategory: simpler-alternative  \nSeverity: medium  \nFinding: The 60-second sweep adds a recurring reconciliation path for an unattended update deadline the brief does not require.  \nSuggestion: Drop the sweep and persist confirmed interruption through the existing board read and the proposed status read.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-01-4a2-launch-once-liveness",
+    "at": "2026-12-01T06:40:44.632002+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

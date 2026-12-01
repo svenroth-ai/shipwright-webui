@@ -1,0 +1,404 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-01-4a2-launch-once-liveness",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T06:50:10.606346+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "releaseStartSlot` restoring the slot \"by runId\" on spawn failure is correct for a clean spawn failure, but the plan doesn't distinguish spawn failed from spawned but CLI round-trip outcome unknown (the 4A1 carried item `reply_for_other_command outcomeUnknown` shows this state exists). If claude.exe actually started but the reply was lost/ambiguous, releasing the slot lets a second server (or a retry) spawn a second `claude --session-id <uuid>` — the exact double-start this unit exists to prevent — and also races the live process's transcript.",
+          "suggestion": "On outcome-unknown, do not release. Keep the slot, record the row as running (owner = this pid), and let liveness / the exit listener resolve it (interrupted or running). Only release when the spawn provably did not produce a process (ENOENT/exec error before fork).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "recordInterrupted` CAS re-checks \"no pty appeared\" under the lock, but not the `done`/task-status precedence: a task the operator marked done (or the CLI reported done) whose pty then exits would be recorded interrupted, contradicting the brief's \"task done\" liveness state and the board chip.",
+          "suggestion": "Add the not-done check to the same CAS re-check, and define liveness precedence explicitly (done > interrupted > running > waiting_for_you > did_not_start).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Boot + 60 s sweep marks rows interrupted after a WebUI restart. But during the 60 s window (and for the pid-reuse case the plan already flags), `running_elsewhere` requires trusting that the other instance shares the same registryDir and will also sweep/record. If the other instance is an older build (no row-record support), an interrupted row is never written and the task strands again — the MUST stays open in mixed-version deployments.",
+          "suggestion": "Document/handle mixed-version sharing: either version the row record and fail the start route with a clear code when the row is unreadable/foreign, or note the deployment constraint (both servers on this build) explicitly in the spec/ADR.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The carried medium from the 4A1 doubt review — per-process operator-route audit rotation over a shared `registryDir` (one server rotates away another's audit; restart loops erase history) — is in the same shared-registryDir scenario this unit's CAS work targets, but the mini-plan doesn't address or disposition it. Since the plan already adds lock-critical row writes, the audit fix is cheap to fold in.",
+          "suggestion": "Either fix it here (per-process audit file or lock-guarded rotation) or record an explicit disposition (\"deferred to WU X\") in the iterate spec so it doesn't silently drop.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The reaper gives Claude-program ptys 48 h, and a \"waiting for you\" session idle-past-12 h only gets a hint. But \"waiting for you\" means the session is blocked on user input with no assistant progress — 48 h of grace may exceed any reasonable operator expectation, and the hint-at-12 h gives no path to act (the resume/restart is only via the start route).",
+          "suggestion": "Consider a shorter grace specifically for the waiting_for_you state, or make the hint item actionable (link/indicator that the start route will resume in place). Not blocking; record as a follow-up if out of scope.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The spec lists `client/src/components/terminal/useAutoLaunch.ts` as likely touched; the plan asserts the launch-once mirror \"is already server-side, proved with tests\" with no client change. That's plausible given 4A1's `hadDataWritten`/`ptyReused`, but the AC \"browser opening it later attaches to the same process and sends no second launch\" should be verified against the client ref's actual conditions (e.g., does `ptyReused: true` alone suppress the ref, or only when the attach response carries it before the auto-launch effect runs — a timing race on slow attach).",
+          "suggestion": "Add an explicit client-side integration test (attach-then-auto-launch ordering), or cite the exact client line proving no change is needed; if a race exists, the client touch is in scope.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "The new persisted `assistantSession` record includes `interruptReason` and `owner` info, and the liveness route (GET, presence-gated) exposes state. Ensure no env-derived paths, OS account names, or leadsRoot fragments leak into `interruptReason` or liveness bodies — the 4A1 carried item about log hygiene applies to every new field.",
+          "suggestion": "Constrain `interruptReason` to a fixed enum of codes; add a test that the liveness/409 bodies contain no path or account strings.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "The high-severity cross-repo ordering note (no WebUI release with 4A1/4A2 may ship to a daemon-running operator before LW 4B) isn't restated in the mini-plan's risks. It's a release-gate constraint, not a code change, but this unit makes the 409-on-ordinary-launch behavior more entrenched.",
+          "suggestion": "Keep the constraint visible in this unit's release notes/ADR as the 4A1 review required.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-01T06:48:59.813473+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: edge-case — Severity: high**\n  **Finding:** `releaseStartSlot` restoring the slot \"by runId\" on spawn failure is correct for a clean spawn failure, but the plan doesn't distinguish *spawn failed* from *spawned but CLI round-trip outcome unknown* (the 4A1 carried item `reply_for_other_command outcomeUnknown` shows this state exists). If claude.exe actually started but the reply was lost/ambiguous, releasing the slot lets a second server (or a retry) spawn a second `claude --session-id <uuid>` — the exact double-start this unit exists to prevent — and also races the live process's transcript.\n  **Suggestion:** On outcome-unknown, do not release. Keep the slot, record the row as running (owner = this pid), and let liveness / the exit listener resolve it (interrupted or running). Only release when the spawn provably did not produce a process (ENOENT/exec error before fork).\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** `recordInterrupted` CAS re-checks \"no pty appeared\" under the lock, but not the `done`/task-status precedence: a task the operator marked done (or the CLI reported done) whose pty then exits would be recorded interrupted, contradicting the brief's \"task done\" liveness state and the board chip.\n  **Suggestion:** Add the not-done check to the same CAS re-check, and define liveness precedence explicitly (done > interrupted > running > waiting_for_you > did_not_start).\n\n- **Category: risk — Severity: medium**\n  **Finding:** Boot + 60 s sweep marks rows interrupted after a WebUI restart. But during the 60 s window (and for the pid-reuse case the plan already flags), `running_elsewhere` requires trusting that the *other* instance shares the same registryDir and will also sweep/record. If the other instance is an older build (no row-record support), an interrupted row is never written and the task strands again — the MUST stays open in mixed-version deployments.\n  **Suggestion:** Document/handle mixed-versio […truncated]\n\n[openai] 1. **Category** risk · **Severity** high  \n   **Finding.** The start slot is persisted before the PTY exists, but the proposed liveness writers can mark that same slot interrupted during the gap. The `runId` check still passes because the reservation and the interruption refer to the same run. A retry could then reserve a second run while the first request is about to spawn.  \n   **Suggestion.** Give the reservation an explicit `starting` phase. While its owner can still spawn, treat it as occupied. Tie the transition to `started` and any exit or rollback to the same `runId`. Verify that a liveness GET and a competing POST during the pre-spawn window result in exactly one spawn.\n\n2. **Category** dependency · **Severity** high  \n   **Finding.** The sweep only considers rows with `assistantSession`. Tasks already started under 4A1 can have a transcript and `awaiting_external_start` without that record. Those are precisely the sessions that can become stranded after an upgrade restart.  \n   **Suggestion.** Reconcile legacy rows using the existing assistant ownership and launch evidence. Preserve a verified live PTY, classify a previously started session with no live owner as interrupted, and keep fresh claims eligible for their first start. Test the upgrade path with persisted 4A1 rows.\n\n3. **Category** edge-case · **Severity** medium  \n   **Finding.** An existing transcript cannot establish that a resumed process started successfully. A permission or trust prompt can also remain on screen past the 120-second deadline, and its text may remain in the mirror after the prompt is answered. The proposed observations can therefore produce stale or contradictory states.  \n   **Suggestion.** Define precedence explicitly. A currently active prompt takes priority over the no-turn timeout. Track transcript progress from a per-run baseline, and test prompt appearance, timeout while the prompt is active, prompt clearance, and resume with an unchanged transcript. Apply  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/liveness-route.ts",
+          "line": 135,
+          "finding": "An unknown-owner session is a dead end, yet the inbox tells the operator to start it again and names the assistant 'unknown'.",
+          "suggestion": "Give unresumable records their own notice text; never name 'unknown'; add a test.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/session-run.ts",
+          "line": 118,
+          "finding": "A recorded interruption outranks a Claude pty that still runs in this server.",
+          "suggestion": "Check runsHere before the recorded interruption.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/start-route.ts",
+          "line": 228,
+          "finding": "A spawn that throws after node-pty created a process leaves SPAWNED_RUNS unset, so its exit is never recorded.",
+          "suggestion": "Set SPAWNED_RUNS in the catch when a pty exists.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/external/assistant-start/start-once.test.ts",
+          "line": 1,
+          "finding": "No test for an old run's exit or a release/interrupt against a row holding a newer runId.",
+          "suggestion": "Add one small test each.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/terminal/pty-manager.assistant-session.test.ts",
+          "line": 182,
+          "finding": "setup() twice in one test leaks one temp folder.",
+          "suggestion": "Track all folders and remove them in afterEach.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "server/src/external/assistant-start/session-run.ts",
+          "line": 68,
+          "finding": "STARTS_IN_FLIGHT and SPAWNED_RUNS are mutable module singletons.",
+          "suggestion": "Create them in wireAssistantStart and inject them.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/start-route.ts",
+          "line": 158,
+          "finding": "Resume-or-fresh depends on the session watcher index, which may lag right after boot.",
+          "suggestion": "Decide by a direct existence check of the transcript.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/external/assistant-start/wiring.ts",
+          "line": 136,
+          "finding": "inboxNotices reads leadwright.json synchronously on every inbox poll.",
+          "suggestion": "Cache by mtime.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-01T07:01:25.889333+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "5cebf800e024b07e29d3be377d46e20e62488924"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "concurrency",
+          "file": "server/src/terminal/pty-manager.ts",
+          "line": 587,
+          "finding": "Claim under doubt: start once per session — A killed pty whose exit fires after a new start runs cleanup by taskId (removes the new entry) and the listener reads the new run id, marking a running session interrupted; the next start runs a second claude on the same uuid.",
+          "suggestion": "cleanup only its own entry; key the run by the pty; refuse a start while a killed pty has not exited.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "merge",
+          "file": "server/src/core/sdk-sessions-store.ts",
+          "line": 571,
+          "finding": "Claim under doubt: a failed write is taken back — After a failed persist the baseline is stale while memory holds the merged disk value, so a later unrelated save writes another server's old record back as a local change.",
+          "suggestion": "advance the baseline to disk for the touched row after a failed write.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary",
+          "file": "server/src/external/assistant-start/task-claim-on-disk.ts",
+          "line": 28,
+          "finding": "Claim under doubt: a row with a record stays the assistant's — The create gate's on-disk fallback reads only claimedBy and leadTaskKind, so a stale server can create a shell for a released task another server ran.",
+          "suggestion": "parse assistantSession in the on-disk reader.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "reversibility",
+          "file": "server/src/external/assistant-start/wiring.ts",
+          "line": 129,
+          "finding": "Claim under doubt: every death is recorded — A failed exit-listener write is never retried; other servers read running_elsewhere until the owner restarts or reads that task.",
+          "suggestion": "retry the write, or assess own records in the notices.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "reversibility",
+          "file": "server/src/external/assistant-start/liveness-route.ts",
+          "line": 113,
+          "finding": "Claim under doubt: a restart killed the old sessions — After a hard server kill a ConPTY child may survive; the boot pass records owner_gone and a resume can run beside it.",
+          "suggestion": "record the claude child pid, or name the residual in the ADR.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-01T07:28:19.829801+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "7942fccdc770aea01f6165c8c3d487af9ef30834"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 10,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec / edge-case",
+          "file": "server/src/external/assistant-start/liveness-route.ts — `assistantSessionNotices` (`if (record === undefined || ... || task.claimedBy === undefined) continue;`)",
+          "line": null,
+          "finding": "Two gaps against the ACs. (1) An interrupted session whose claim Leadwright has since released gets a board chip (TaskCardAssistantPill renders the chip without an owner) but no inbox row, though the AC says \"the inbox lists it\". (2) An idle claude-program pty started before WU 4A2 (legacy row, no `assistantSession` record — exactly the population 4A1 leaves behind) gets a reaper hint but never appears in the inbox, so the \"hint item first\" AC silently fails for those sessions.",
+          "suggestion": "For the idle notice, key off `ptyManager.idleHint(taskId)` plus the assistant classification (claimed-by-assistant OR has a record), not just the record; decide explicitly whether released-claim interrupted rows belong in the inbox and document it either way.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/external/assistant-start/session-run.ts — `recordInterrupted` / `releaseStartSlot",
+          "line": null,
+          "finding": "claimStartSlot` carefully rolls the in-memory row back when `persist` throws after `underLock` mutated the merged map (memory/disk divergence), but `recordInterrupted` and `releaseStartSlot` have no such rollback. If the rename/write fails after the callback ran, this server's memory says \"interrupted\" (or \"not started\") while disk says otherwise; the next unrelated persist then writes the unrolled-back state, or — worse for `releaseStartSlot` — a later persist resurrects a start-record that was never taken back on disk, making another server refuse a legitimate retry.",
+          "suggestion": "Capture prior values in `recordInterrupted`/`releaseStartSlot` and restore in-memory on a thrown persist, mirroring `claimStartSlot`'s `restore` path.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/external/assistant-start/session-run.ts — `assessLiveness",
+          "line": null,
+          "finding": "When the record's `owner.instance` equals this server but the existing pty is a non-claude program (e.g., a pre-claim shell survived — 4A1's `shell_terminal_open` case), the answer is `interrupted/process_exited` even though a live pty occupies the task; the exit listener also ignores it, so nothing reconciles. The create gate makes this rare, but the `start_in_terminal` path deliberately leaves old shells alive.",
+          "suggestion": "Have the exit listener (or sweep) mark such rows `interrupted` too, or at least note the residual next to the `shell_terminal_open` 409.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "server/src/external/assistant-start/start-route.ts — response shape change",
+          "line": null,
+          "finding": "The POST no longer ever returns `stateSaved: false`; a failed record-write now 503s before spawning, and the success body adds `mode`. Any 4A1-era caller (the LW daemon pre-4B, harness consumers) that distinguished `stateSaved:false` from failure now sees a different contract, and the carried cross-repo ordering constraint (no release to a daemon-running operator before LW 4B) now also covers the GET route the daemon does not yet call.",
+          "suggestion": "Confirm the LW daemon tolerates the new `503 state_not_saved` / `mode` field, and keep the LW-4B ordering note visible in this unit's ADR.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/external/assistant-start/wiring.ts — `sweepInterrupted` at boot",
+          "line": null,
+          "finding": "The boot sweep is fire-and-forget with no ordering guarantee against `store.load()`; if wiring runs before the store has loaded the task list, `store.list()` is empty and restart-interrupted sessions are not recorded until some other path (GET, exit, next restart) touches them.",
+          "suggestion": "Await (or chain) the sweep after the store load completes, or re-run it on first inbox/liveness request if the boot pass recorded zero.  Tests are genuinely behavioral: the two-server start-once test uses the real store and lockfile, the CAS-loser test injects the rival record under the lock, and the reaper tests use a manual scheduler that would catch an off-by-one. The harness `persist` fake is thinner than the real store's merge (it doesn't simulate a re-read changing the row between assessment and CAS except via `beforeLock`), but the real-store tests cover that gap. `screenWaitsForYou` heuristics are version-drift-prone, acknowledged in the plan.  Overall assessment: ship-with-fixes — the core start-once CAS, liveness states, and reaper grace are correctly implemented and well tested; the fixes are the inbox-notice gaps and the missing in-memory rollback on failed persists.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "security",
+          "file": "line — `server/src/external/assistant-start/session-run.ts",
+          "line": 214,
+          "finding": "The legacy migration assigns the current claimant as the owner of an existing transcript without evidence of who started it. An ordinary browser-launched task that is later claimed by an assistant can match the sweep’s `awaiting_external_start` and `launchedAt` checks. The sweep then writes an interrupted assistant record, and the next start request accepts the ordinary transcript for `--resume`. The same path can misattribute a 4A1 transcript if its claim changed before migration.",
+          "suggestion": "Migrate these rows as interrupted with unknown ownership, and allow resume only when a trusted start record identifies the same assistant.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "line — `server/src/external/assistant-start/session-run.ts",
+          "line": 118,
+          "finding": "Liveness checks whether a JSONL file exists. A file containing only startup metadata satisfies that check, so a live CLI with no first transcript turn can report `running` indefinitely. The test models the timeout by removing the file, which misses this case.",
+          "suggestion": "Use the transcript parser to detect a first turn and test a metadata-only JSONL file after the timeout.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "line — `server/src/external/assistant-start/session-run.ts",
+          "line": 113,
+          "finding": "The `not_started` check runs before the local Claude PTY check. A 4A1 launch whose state save failed can have a live Claude PTY with neither `launchedAt` nor `assistantSession`. Liveness reports `not_started` even though the process is available for browser attachment.",
+          "suggestion": "Evaluate the live Claude PTY first and apply the timeout only when a start timestamp is available. Add a route test with a live Claude PTY and no saved launch fields.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "line — `server/src/external/assistant-start/liveness-route.ts",
+          "line": 134,
+          "finding": "Releasing the claim suppresses the idle hint even though it leaves the assistant PTY on the same reaper timer. The session can still be closed at the longer deadline without the required inbox warning.",
+          "suggestion": "Emit the idle notice for a live PTY with a reaper hint regardless of current claim status, and use the session record for attribution.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "line — `server/src/terminal/pty-manager.assistant-session.test.ts",
+          "line": 159,
+          "finding": "The ordinary-launch test writes a hard-coded command directly to `PtyManager` and checks the writer latch. It would still pass if the browser sent two launch commands or the real launch path dropped the configured tool list.",
+          "suggestion": "Exercise the browser launch and reattach path with a nonempty tool list, and assert that the expected command reaches the PTY exactly once.  Overall assessment — ship-with-fixes. The persisted launch reservation is a sound approach, but legacy transcript ownership and liveness need fixes before shipping. Workspace commands were blocked, so this review used the supplied diff and specification context. I could not independently read the referenced brief or spike files or run the tests.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-01T06:54:44.215572+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: spec / edge-case\n  Severity: medium\n  File: server/src/external/assistant-start/liveness-route.ts — `assistantSessionNotices` (`if (record === undefined || ... || task.claimedBy === undefined) continue;`)\n  Finding: Two gaps against the ACs. (1) An interrupted session whose claim Leadwright has since released gets a board chip (TaskCardAssistantPill renders the chip without an owner) but no inbox row, though the AC says \"the inbox lists it\". (2) An idle claude-program pty started before WU 4A2 (legacy row, no `assistantSession` record — exactly the population 4A1 leaves behind) gets a reaper hint but never appears in the inbox, so the \"hint item first\" AC silently fails for those sessions.\n  Suggestion: For the idle notice, key off `ptyManager.idleHint(taskId)` plus the assistant classification (claimed-by-assistant OR has a record), not just the record; decide explicitly whether released-claim interrupted rows belong in the inbox and document it either way.\n\n- Category: bug\n  Severity: medium\n  File: server/src/external/assistant-start/session-run.ts — `recordInterrupted` / `releaseStartSlot`\n  Finding: `claimStartSlot` carefully rolls the in-memory row back when `persist` throws after `underLock` mutated the merged map (memory/disk divergence), but `recordInterrupted` and `releaseStartSlot` have no such rollback. If the rename/write fails after the callback ran, this server's memory says \"interrupted\" (or \"not started\") while disk says otherwise; the next unrelated persist then writes the unrolled-back state, or — worse for `releaseStartSlot` — a later persist resurrects a start-record that was never taken back on disk, making another server refuse a legitimate retry.\n  Suggestion: Capture prior values in `recordInterrupted`/`releaseStartSlot` and restore in-memory on a thrown persist, mirroring `claimStartSlot`'s `restore` path.\n\n- Category: edge-case\n  Severity: low\n  File: server/src/external/assistant-start/session-run.ts  […truncated]\n\n[openai] - **Category: security**\n  **Severity: high**\n  **File:line — `server/src/external/assistant-start/session-run.ts:214`**\n  **Finding:** The legacy migration assigns the current claimant as the owner of an existing transcript without evidence of who started it. An ordinary browser-launched task that is later claimed by an assistant can match the sweep’s `awaiting_external_start` and `launchedAt` checks. The sweep then writes an interrupted assistant record, and the next start request accepts the ordinary transcript for `--resume`. The same path can misattribute a 4A1 transcript if its claim changed before migration.\n  **Suggestion:** Migrate these rows as interrupted with unknown ownership, and allow resume only when a trusted start record identifies the same assistant.\n\n- **Category: spec**\n  **Severity: medium**\n  **File:line — `server/src/external/assistant-start/session-run.ts:118`**\n  **Finding:** Liveness checks whether a JSONL file exists. A file containing only startup metadata satisfies that check, so a live CLI with no first transcript turn can report `running` indefinitely. The test models the timeout by removing the file, which misses this case.\n  **Suggestion:** Use the transcript parser to detect a first turn and test a metadata-only JSONL file after the timeout.\n\n- **Category: regression**\n  **Severity: medium**\n  **File:line — `server/src/external/assistant-start/session-run.ts:113`**\n  **Finding:** The `not_started` check runs before the local Claude PTY check. A 4A1 launch whose state save failed can have a live Claude PTY with neither `launchedAt` nor `assistantSession`. Liveness reports `not_started` even though the process is available for browser attachment.\n  **Suggestion:** Evaluate the live Claude PTY first and apply the timeout only when a start timestamp is available. Add a route test with a live Claude PTY and no saved launch fields.\n\n- **Category: spec**\n  **Severity: medium**\n  **File:line — `server/src/external/assistant-st […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T06:55:46.667382+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "e96f2b4bb64bf13bcb8b66bb35756e891d62935e"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T06:43:46.978771+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T06:40:25.852648+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

@@ -1,0 +1,1 @@
+{"stage":"spec-compliance","verdict":"PASS","spec_citations":[],"summary":"Every acceptance criterion in the 4A2 unit spec, both spike-verdict states, all 7 frozen criteria and both carried MUSTs are present and do what they say. Non-blocking: record deferred items and residuals at finalization; update the mini-plan for the dropped 60 s sweep."}

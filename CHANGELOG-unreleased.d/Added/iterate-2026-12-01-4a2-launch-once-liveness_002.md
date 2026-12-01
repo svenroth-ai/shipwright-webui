@@ -1,0 +1,1 @@
+Assistant session liveness (GET .../start-in-terminal): running, waiting for you, did not start, running elsewhere, interrupted or done; an interrupted session shows on the board and in the inbox and resumes from its transcript on a new start by the same assistant
