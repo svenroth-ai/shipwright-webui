@@ -13,7 +13,9 @@
  *   GET /api/org/leads/:leadId/control-status
  *     `leadwright skill control-status <id>` -> `{ underControl,
  *     changedSinceControl }` (decision 7: a hint, never a block). The CLI's
- *     `lines` and `skillDir` are not forwarded (they name host paths).
+ *     `lines` and `skillDir` are not forwarded (they name host paths the
+ *     operator never chose). The page's `readRoots` / `writeRoots` ARE shown
+ *     on purpose: they are the wizard setting the operator chose.
  *
  * Same `/api/org/leads/:leadId/*` family as the learnings and audit reads,
  * so an assistant id can never collide with a later collection route.

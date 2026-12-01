@@ -37,7 +37,11 @@ export type OutputsSlice =
 export function outputsSlice(validator: SchemaValidator, schemaVersion: unknown, outputs: unknown): OutputsSlice {
   try {
     const verdict = validator.validate({ schemaVersion, outputs });
-    if (!verdict.ok) return { outputsInvalid: `${verdict.path}: ${verdict.message}`.slice(0, 300) };
+    // Only the JSON path reaches the browser: a schema message can echo the offending value.
+    if (!verdict.ok) {
+      console.warn(`[leadwright-state] outputs invalid at ${verdict.path}: ${verdict.message}`);
+      return { outputsInvalid: `invalid at ${verdict.path}`.slice(0, 300) };
+    }
   } catch {
     return { outputsInvalid: "schema_unavailable" };
   }

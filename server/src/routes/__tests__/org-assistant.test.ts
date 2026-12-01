@@ -217,7 +217,7 @@ describe("GET /api/org/leads/:leadId/skill — `leadwright skill show`", () => {
 
 describe("GET /api/org/leads/:leadId/control-status — `leadwright skill control-status`", () => {
   // @covers FR-01.71
-  it("returns underControl, changedSinceControl and lines for a skill not under control and for one under control", async () => {
+  it("returns underControl and changedSinceControl (never lines or skillDir) for a skill not under control and for one under control", async () => {
     write();
     const off = scripted([{ stdout: controlReply(false), code: 0 }]);
     const res = await app({ runCli: off.runCli }).request("/api/org/leads/planner/control-status");
