@@ -1,0 +1,128 @@
+{
+  "run_id": "iterate-2026-12-01-9a-wizard",
+  "date": "2026-12-01T23:50:18.139787Z",
+  "event_at": "2026-12-01T23:50:07.602806+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "prior_source": "keyword",
+  "branch": "iterate/campaign-9A-wizard",
+  "spec": ".shipwright/planning/iterate/campaigns/assistant-sessions/sub-iterates/9A-wizard.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-01-9a-wizard",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC1: proposes + wake 'Content plan approved - Content planner' creates proposes, wake.event output_approved from content-planner, approver you",
+        "disposition": "tested",
+        "evidence": "assistantWizardState.test.ts AC1 record; AssistantWizard.test.tsx Finish posts the record; org-assistant-wizard.test.ts record passthrough to state create --stdin; Confidence probe 3 (Leadwright parser + label)"
+      },
+      {
+        "behavior": "AC2: watches greys the approver and does not send it",
+        "disposition": "tested",
+        "evidence": "assistantWizardState.test.ts watches; AssistantWizard.test.tsx approver disabled in watches"
+      },
+      {
+        "behavior": "AC3a: synchronous skill check result shows before any task exists, with a pending state",
+        "disposition": "tested",
+        "evidence": "AssistantWizard.test.tsx sync check test (no skill-check-task call); org-assistant-wizard.test.ts skill check runs no operator CLI"
+      },
+      {
+        "behavior": "AC3b: a running intent task blocks Finish (re-pick same skill, Back during create, one failed read)",
+        "disposition": "tested",
+        "evidence": "AssistantWizard.test.tsx cannot-finish, Back-before-reply, one-failed-read tests; assistantWizardState.test.ts finishCheck/reducer/taskPollingStopped"
+      },
+      {
+        "behavior": "First assistant: absent state + contract-v1 CLI offers create; broken never absent; availability error offers retry",
+        "disposition": "tested",
+        "evidence": "org-assistant-wizard.test.ts create-availability states; AssistantWizardPage.test.tsx gating; OrgPage.test.tsx first-assistant link; Confidence probe 1 (real contract)"
+      },
+      {
+        "behavior": "Operator writes behind the operator-route guard with the secret on stdin; extra record keys, oversize bodies refused before the CLI",
+        "disposition": "tested",
+        "evidence": "org-assistant-wizard.test.ts guard refusal, extra key 400, 64 KB 413"
+      },
+      {
+        "behavior": "Reads refuse cross-site/same-site, missing client header and HEAD bypass; skill check single-flight with cap 2",
+        "disposition": "tested",
+        "evidence": "org-assistant-wizard.test.ts plan-review and code-review hardening describes"
+      },
+      {
+        "behavior": "Refusal and outcome copy: network vs refusal vs applied vs outcome unknown; no stderr, host path or CLI actual in replies",
+        "disposition": "tested",
+        "evidence": "assistantWizardApi.test.ts; org-assistant-wizard.test.ts 422 vs code-only, transport_failed, reply_invalid, refused failed, contract mismatch"
+      },
+      {
+        "behavior": "CLI reply projections: purpose 80 words, CAP/SCN/NG max 5, changed max 20, no-intent skill empty, host paths dropped",
+        "disposition": "tested",
+        "evidence": "org-assistant-wizard.test.ts skill check projection and no-intent tests; Confidence probe 1 (real wake options projection)"
+      },
+      {
+        "behavior": "Re-vendored Leadwright schemas: maxItems in the subset validator, beat-step output effect, wizard commands in the contract",
+        "disposition": "tested",
+        "evidence": "json-schema-subset.test.ts maxItems; leadwright-beat-step.test.ts; leadwright-cli-client.contract.test.ts; vendored drift test against leadwright origin/main 03c35ea, re-run 2026-12-02 after the beat-output and CLI-contract re-vendor (28/28 with SHIPWRIGHT_LEADWRIGHT_CHECKOUT on an origin/main export)"
+      },
+      {
+        "behavior": "Server view types mirrored on the client",
+        "disposition": "tested",
+        "evidence": "org-assistant-wizard-schema-sync.test.ts"
+      },
+      {
+        "behavior": "learnings_path is relative to the assistant's own folder",
+        "disposition": "tested",
+        "evidence": "assistantWizardState.test.ts AC1 record learnings_path"
+      },
+      {
+        "behavior": "Org page New assistant CTA opens the wizard; skill check without a Leadwright checkout says not configured",
+        "disposition": "tested",
+        "evidence": "e2e 106-new-assistant-wizard.spec.ts + org-page.spec.ts (F0.5, 8 passed)"
+      },
+      {
+        "behavior": "Real state create / skill check-task create against Leadwright's CLI",
+        "disposition": "untestable",
+        "reason_code": "requires-prod-credential",
+        "reason": "Leadwright accepts the operator secret only from the account's real home; covered by faked route tests and the Leadwright parser round trip"
+      }
+    ],
+    "counts": {
+      "testable": 13,
+      "tested": 13,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 4,
+      "covered_acs": 4
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "tests_run": 8,
+    "exit_code": 0,
+    "justification": "Isolated Playwright stack (client/e2e/isolated-stack.mjs, temp HOME and leads root, no Leadwright checkout) drove the Org page New assistant CTA into the wizard, step 1 to the skill check with the existing assistant's skill offered, and the not-configured check with Finish unreachable; plus the Org page presence specs. The CLI paths were probed against Leadwright origin/main 03c35ea separately (ADR Confidence Calibration)."
+  },
+  "declared_removals": [
+    {
+      "path": "client/src/components/wizard/LeadSetupWizard/",
+      "reason": "legacy seven-question lead wizard replaced by the new assistant wizard"
+    },
+    {
+      "path": "server/src/routes/org-lead-setup-wizard.ts",
+      "reason": "legacy wizard routes removed with the wizard"
+    },
+    {
+      "path": "server/src/core/leadwright-preflight-transport.ts",
+      "reason": "legacy pre-flight transport removed with the wizard"
+    }
+  ],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_auth",
+    "touches_billing",
+    "touches_migrations",
+    "touches_public_api"
+  ]
+}
