@@ -1,0 +1,1 @@
+Assistant page (campaign assistant-sessions 14B): each assistant has its own read-only page, opened from its name on the Org page, showing its skill (the name opens the SKILL.md), a hint when the skill is not under control, its settings, what it is doing now, what it learned, and what it finished (the last five, with More for all)

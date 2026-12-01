@@ -54,6 +54,7 @@ const TITLE_BAR_ROUTES: Record<string, string[]> = {
   'DiagnosticsPage.tsx': ['pages/DiagnosticsPage.tsx'],
   'InboxPage.tsx': ['pages/InboxPage.tsx'],
   'LeadInventoryPage.tsx': ['pages/LeadInventoryPage.tsx'],
+  'AssistantPage.tsx': ['pages/AssistantPage.tsx'],
   'OrgPage.tsx': ['pages/OrgPage.tsx'],
   'ProjectsPage.tsx': ['pages/ProjectsPage.tsx'],
   'SettingsPage.tsx': ['pages/SettingsPage.tsx'],

@@ -1,0 +1,4 @@
+{"run_id": "iterate-2026-12-01-14b-assistant-page",
+ "goal": "Add the read-only assistant page (campaign assistant-sessions unit 14B): header with the skill name as a link to its SKILL.md, the control hint, settings rows, Doing now, What it learned, and What it finished with a More dialog.",
+ "reason": "AS-9 of the assistant-sessions brief: the operator needs one page per assistant that shows what it does, how it is set up and what it finished, before the edit dialogs (9B) and the item actions (14D) land on it.",
+ "ref": ".shipwright/planning/campaigns/2026-11-29-assistant-sessions-BRIEF.md (unit WU 14B, AS-9); mockup 07-assistant.html (PR #639)"}

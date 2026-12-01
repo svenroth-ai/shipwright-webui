@@ -1,0 +1,11 @@
+{"items": [
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given an assistant that has finished twelve outputs, when the operator opens that assistant's page, then the page lists the five newest under What it finished, and More opens a dialog that lists all twelve.",
+   "files": ["client/src/pages/AssistantPage.tsx", "server/src/routes/org-assistant.ts"]},
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given the assistant page, when the operator clicks the skill name in the header, then the skill's instructions open read-only in the existing document viewer, with a loading state while Leadwright reads it.",
+   "files": ["client/src/pages/AssistantPage.tsx", "server/src/routes/org-assistant.ts"]},
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given an assistant whose skill is not under control, when its page loads, then the hint Better put the skill under control shows; given a skill that is under control, the hint does not show, and nothing is ever blocked by it.",
+   "files": ["client/src/pages/AssistantPage.tsx", "server/src/routes/org-assistant.ts"]}
+]}

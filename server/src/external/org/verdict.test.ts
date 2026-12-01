@@ -60,7 +60,7 @@ describe("verdictCore", () => {
     expect(deps.runLeadwrightPreflightFn).toHaveBeenCalledTimes(1);
     const [checkoutRoot, proposal] = (deps.runLeadwrightPreflightFn as ReturnType<typeof vi.fn>).mock.calls[0];
     expect(checkoutRoot).toBe("/leadwright");
-    expect(proposal.assistants).toBe(STATE);
+    expect(proposal.assistants).toEqual({ schemaVersion: STATE.schemaVersion, assistants: STATE.assistants });
     expect(proposal.orgChart.leads).toEqual({ "new-lead": VALID_LEAD });
     expect(proposal.charters).toEqual([{ leadId: "new-lead", content: "# New Lead" }]);
     expect(proposal.daemonConfig).toMatchObject({ leadsRoot: "/leads", webuiBaseUrl: "http://localhost:5173" });
