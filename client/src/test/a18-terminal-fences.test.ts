@@ -125,12 +125,14 @@ describe("A18 fence — replay is cell-state-snapshot ONLY, chunked path retired
 });
 
 describe("A18 fence — pty spawn target is a whitelisted SHELL, never claude (rule 1 / ADR-067)", () => {
+  // @covers FR-01.10
   it("ShellKind is the closed { pwsh | cmd | posix } set", () => {
     expect(shellKind).toMatch(
       /export type ShellKind\s*=\s*"pwsh"\s*\|\s*"cmd"\s*\|\s*"posix"/,
     );
   });
 
+  // @covers FR-01.10
   it("the spawn whitelist contains only shells and never `claude`", () => {
     const block = shellKind.slice(
       shellKind.indexOf("const WHITELIST"),
@@ -145,6 +147,7 @@ describe("A18 fence — pty spawn target is a whitelisted SHELL, never claude (r
     }
   });
 
+  // @covers FR-01.10
   it("rule 1's one exception: `claude` is a spawn target only with an argv array (`claudeArgs`, the assistant start route)", () => {
     expect(ptyManager).toMatch(/isClaude\s*\?\s*!isClaudeProgram\(opts\.shell\)\s*:\s*!isWhitelistedShell\(opts\.shell\)/);
     expect(ptyManager).toMatch(/const isClaude = opts\.claudeArgs !== undefined;/);

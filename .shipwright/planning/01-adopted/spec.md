@@ -23,7 +23,7 @@ Functional Requirements are **capability-level** and grouped by feature area (th
 | ID | Area | Name | Priority | Description | Basis | Layers |
 |----|------|------|----------|-------------|--------|--------|
 | FR-01.01 | BRD | Task board (multi-project kanban) | Must | The landing kanban board: every task across all projects as cards grouped by state (active / idle / done / failed), newest first, with a sortable List view. A sidebar button creates a new Pipeline, Iterate, or Task. Each card has a state icon, actions menu, and launch button; clicking opens its detail. A multi-phase Run shows its child steps inline with a progress bar.<br>**Updates:** Gained: priority/domain/blocked-by badges, a project colour pill, Move-to-Backlog and Re-open, the single-session Run card and its design-gate panel, every launch state made visible/recoverable, and a lead-agent-work surface (toolbar robot and bell filters over the closed lead-tag vocabulary and an in-place card expander, FR-04.11); a claim filter (an independent toolbar filter for claimed tasks, FR-04.22); and one purple assistant pill per card naming whose session it is (the assistant holding the task, else the one that created it, with the claim's since-when; none on the operator's own tasks), which replaced the earlier bot glyph and grey claim chip. | code | (inferred) |
-| FR-01.10 | BRD | Launch / resume / relaunch a task | Must | Launch, resume, or relaunch a task. Clicking Launch / Resume / Relaunch runs the pre-built command straight inside the task's embedded terminal once it is ready, so the user no longer has to copy and paste it (they still can). A launch is either a freeform action or a specific pipeline phase; the app refuses to mix the two, and rejects a phase launch whose session identity does not match. While a task is claimed by another agent, launch/resume/relaunch is refused for anyone but the claim holder (matching claim token, claimed within the last 24h), re-checked fresh from disk on every attempt so a long-running webui process still sees a claim written by another process. A claim-holder's own launch command carries an explicit tool allow-list and non-interactive permission mode (never OS-level containment); a manual/human launch is always unaffected.<br>**Updates:** Gained one-click auto-execution into the embedded terminal (copying is no longer required), plus Start-Campaign and every launch state made visible and recoverable; the claim-holder launch exception (FR-04.22); and the claim-holder permission perimeter described above (FR-04.22, iterate-2026-09-06-claim-launch-permission-perimeter). A task claimed by one of Leadwright's assistants is started by the Command Center itself, on Leadwright's request or the operator's, as a Claude Code session in the task's terminal, using only what Leadwright answers and only after checking it; such a task never gets a plain shell or an ordinary launch. | code | (inferred) |
+| FR-01.10 | BRD | Launch / resume / relaunch a task | Must | Launch, resume, or relaunch a task. Clicking Launch / Resume / Relaunch runs the pre-built command straight inside the task's embedded terminal once it is ready, so the user no longer has to copy and paste it (they still can). A launch is either a freeform action or a specific pipeline phase; the app refuses to mix the two, and rejects a phase launch whose session identity does not match. While a task is claimed by another agent, launch/resume/relaunch is refused for anyone but the claim holder (matching claim token, claimed within the last 24h), re-checked fresh from disk on every attempt so a long-running webui process still sees a claim written by another process. A claim-holder's own launch command carries an explicit tool allow-list and non-interactive permission mode (never OS-level containment); a manual/human launch is always unaffected.<br>**Updates:** Gained one-click auto-execution into the embedded terminal (copying is no longer required), plus Start-Campaign and every launch state made visible and recoverable; the claim-holder launch exception (FR-04.22); and the claim-holder permission perimeter described above (FR-04.22). A task claimed by one of Leadwright's assistants is started by the Command Center itself, on Leadwright's request or the operator's, as a Claude Code session in the task's terminal, using only what Leadwright answers and only after checking it; such a task never gets a plain shell or an ordinary launch. | code | (inferred) |
 
 ### Area TSK — Task Detail, Mission & Transcript
 
@@ -331,15 +331,16 @@ _Source legend per bullet: **(E)** = enrichment.json acceptance_draft; **(T)** =
   settings, when its start is requested, then it is refused with a message
   telling the operator to trust the leads folder once, and no terminal is
   started.
-- (E) **(iterate-2026-12-01-4a1-start-route)** Given an assistant task
-  starts, then its terminal runs Claude Code directly without a shell, with
-  the tool list, the allow list, the default permission mode, the strict
-  tool-server setting and the settings file Leadwright named and never the
-  restricted mode; the session's environment carries the Leadwright command,
-  the leads folder, the task id and the session-hook switch, the assistant's
-  name only for Claude Code itself, and neither the operator's secret nor
-  the daemon's token; and a task text with percent signs, ampersands, pipes,
-  carets, quotes and angle brackets reaches Claude Code unchanged.
+- (E) **(iterate-2026-12-01-4a1-start-route)** Given an assistant task is
+  started, when its terminal opens, then it runs Claude Code directly
+  without a shell, with the tool list, the allow list, the default
+  permission mode, the strict tool-server setting and the settings file
+  Leadwright named and never the restricted mode; the session's environment
+  carries the Leadwright command, the leads folder, the task id and the
+  session-hook switch, the assistant's name only for Claude Code itself, and
+  neither the operator's secret nor the daemon's token; and a task text with
+  percent signs, ampersands, pipes, carets, quotes and angle brackets
+  reaches Claude Code unchanged.
 - (E) **(iterate-2026-12-01-4a1-start-route)** Given a task claimed by one
   of Leadwright's assistants has no running terminal, when a browser
   attaches to its terminal, prewarms it or pastes an image into it, or asks
