@@ -101,6 +101,9 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     const dialog = await screen.findByTestId("assistant-finished-dialog");
     expect(within(dialog).getAllByTestId("assistant-finished-row")).toHaveLength(12);
     expect(within(dialog).getByText(/too much video/)).toBeTruthy();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("assistant-finished-dialog")).toBeNull());
+    expect(document.activeElement).toBe(within(section).getByTestId("assistant-finished-more"));
   });
 
   // @covers FR-01.71

@@ -6,7 +6,6 @@
  * this component only cuts the first five.
  */
 
-import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
@@ -40,9 +39,21 @@ function OutputRow({ output }: { output: AssistantOutputView }) {
   );
 }
 
-function FinishedDialog({ view, open, onOpenChange }: { view: AssistantPageView; open: boolean; onOpenChange: (open: boolean) => void }) {
+/** "More…" and its dialog: the button is the Radix trigger, so closing returns focus to it. */
+function FinishedMore({ view }: { view: AssistantPageView }) {
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root>
+      <div className="flex justify-end px-4 py-2.5">
+        <Dialog.Trigger asChild>
+          <button
+            type="button"
+            data-testid="assistant-finished-more"
+            className="rounded-[var(--radius-button,8px)] border border-[var(--line)] px-3 py-1 text-[12.5px] text-[var(--ink)] hover:bg-[var(--inset)] pointer-coarse:min-h-[44px]"
+          >
+            More…
+          </button>
+        </Dialog.Trigger>
+      </div>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
         <Dialog.Content
@@ -79,7 +90,6 @@ function FinishedDialog({ view, open, onOpenChange }: { view: AssistantPageView;
 }
 
 export function AssistantFinished({ view }: { view: AssistantPageView }) {
-  const [moreOpen, setMoreOpen] = useState(false);
   const total = view.finished.length;
   const caption = total > FINISHED_ON_PAGE ? `last ${FINISHED_ON_PAGE} of ${total}` : undefined;
 
@@ -94,21 +104,9 @@ export function AssistantFinished({ view }: { view: AssistantPageView }) {
           {view.finished.slice(0, FINISHED_ON_PAGE).map((output) => (
             <OutputRow key={output.id} output={output} />
           ))}
-          {total > FINISHED_ON_PAGE && (
-            <div className="flex justify-end px-4 py-2.5">
-              <button
-                type="button"
-                onClick={() => setMoreOpen(true)}
-                data-testid="assistant-finished-more"
-                className="rounded-[var(--radius-button,8px)] border border-[var(--line)] px-3 py-1 text-[12.5px] text-[var(--ink)] hover:bg-[var(--inset)] pointer-coarse:min-h-[44px]"
-              >
-                More…
-              </button>
-            </div>
-          )}
+          {total > FINISHED_ON_PAGE && <FinishedMore view={view} />}
         </>
       )}
-      {moreOpen && <FinishedDialog view={view} open={moreOpen} onOpenChange={setMoreOpen} />}
     </Sheet>
   );
 }

@@ -24,8 +24,10 @@ function ControlHint({ id }: { id: string }) {
     queryKey: assistantKeys.control(id),
     queryFn: () => fetchAssistantControl(id),
     retry: false,
-    // Each read starts a Leadwright process (~1.1 s): no refetch on focus; 9B's Fix invalidates the key.
-    staleTime: 5 * 60_000,
+    // Re-checked every time the page opens (the operator may have changed the
+    // skill in between), but not on window focus: each read starts a
+    // Leadwright process (~1-2 s). 9B's Fix invalidates the key.
+    staleTime: 0,
     refetchOnWindowFocus: false,
   });
 
