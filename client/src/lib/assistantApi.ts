@@ -83,6 +83,7 @@ export const assistantKeys = {
 /** Plain words for Leadwright's named refusal reasons (`error.reason`); the CLI's own text stays on the server. */
 const REASON_TEXT: Record<string, string> = {
   "skill-check-root-unset": "control checks are not set up in Leadwright",
+  "skill-not-found": "the skill has no SKILL.md in Leadwright's skill folders",
   "skill-md-too-large": "the SKILL.md is larger than Leadwright shows (128 KiB)",
   "skill-outside-roots": "the skill lies outside the skill folders Leadwright allows",
   "skill-roots-empty": "no skill folders are set up in Leadwright",
@@ -94,6 +95,7 @@ export function cliErrorText(err: unknown): string {
   if (err.code === "leadwright_not_configured") return "the Leadwright checkout is not configured for the Command Center";
   if (err.code === "leadwright_transport_failed") return "Leadwright did not answer";
   if (err.code === "leadwright_contract_mismatch") return "this Leadwright speaks another version of its command line";
+  if (err.code === "invalid_state") return "Leadwright's state file is damaged, so Leadwright will not read it";
   const reason = err.payload.reason;
   return typeof reason === "string" ? (REASON_TEXT[reason] ?? `${err.code} (${reason})`) : err.code;
 }

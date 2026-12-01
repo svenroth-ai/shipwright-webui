@@ -34,6 +34,8 @@ describe("assistantApi (assistant-sessions WU 14B)", () => {
     expect(cliErrorText(new ApiError("leadwright_transport_failed", 502, {}))).toBe("Leadwright did not answer");
     expect(cliErrorText(new ApiError("leadwright_contract_mismatch", 502, {}))).toMatch(/another version/);
     expect(cliErrorText(new ApiError("busy", 409, {}))).toBe("busy");
+    expect(cliErrorText(new ApiError("invalid_state", 409, {}))).toMatch(/state file is damaged/);
+    expect(cliErrorText(new ApiError("not_found", 404, { reason: "skill-not-found" }))).toMatch(/no SKILL\.md/);
     expect(cliErrorText(new ApiError("leadwright_failed", 502, { reason: "skill-check-root-unset" }))).toBe("control checks are not set up in Leadwright");
     expect(cliErrorText(new ApiError("leadwright_failed", 502, { reason: "new-reason" }))).toBe("leadwright_failed (new-reason)");
     expect(cliErrorText(new Error("boom"))).toBe("boom");
