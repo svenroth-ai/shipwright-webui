@@ -355,6 +355,17 @@ describe("code-review hardening — client header, refused writes keep their out
   });
 
   // @covers FR-01.73
+  it("a HEAD (answered by the GET handlers) gets the same checks: no header or cross-site starts nothing", async () => {
+    const { router, runCli, checkContract } = setup({ readState: () => ABSENT });
+    for (const url of ["/api/org/assistants/skill-check?target=planner", "/api/org/assistants/create-availability"]) {
+      expect((await router.request(url, { method: "HEAD" })).status).toBe(403);
+      expect((await router.request(url, { method: "HEAD", headers: { "sec-fetch-site": "cross-site", [WIZARD_CLIENT_HEADER]: "wizard" } })).status).toBe(403);
+    }
+    expect(runCli).not.toHaveBeenCalled();
+    expect(checkContract).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.73
   it("a create Leadwright refused with exit failed and no `applied` says the outcome is unknown, never its message", async () => {
     const { app, runOperatorCli } = setup();
     runOperatorCli.mockResolvedValueOnce({ kind: "refused", exit: "failed", reply: { contractVersion: 1, ok: false, command: "state create", error: { code: "failed", message: "C:\\x broke" } } } as never);

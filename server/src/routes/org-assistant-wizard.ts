@@ -128,15 +128,18 @@ function projected<T>(c: Context, label: string, outcome: LeadwrightCliOutcome, 
   return c.json(view, 200);
 }
 
-/**
- * Every GET here spawns a Leadwright process. A browser marks a request a
- * page on another site made (an <img>, a link prefetch) as `cross-site` or
- * `same-site`; those are refused before anything runs. Non-browser callers
- * send no such header and stay as the host check above lets them.
- */
+/** The header the wizard client sends on every call (client/src/lib/assistantWizardApi.ts). */
 export const WIZARD_CLIENT_HEADER = "x-shipwright-client";
+const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+/**
+ * Every read here (GET, and HEAD, which Hono answers with the GET handler)
+ * spawns a Leadwright process. A read a browser marks `cross-site` or
+ * `same-site` (an <img>, a link prefetch) is refused, and so is any read
+ * without the wizard client's header, whoever the caller; both before
+ * anything runs. Writes are the operator-route guard's job.
+ */
 const sameSiteReadsOnly: MiddlewareHandler = async (c, next) => {
-  if (c.req.method === "GET") {
+  if (!WRITE_METHODS.has(c.req.method)) {
     const site = c.req.header("sec-fetch-site");
     if (site === "cross-site" || site === "same-site") return c.json({ error: "cross_site_read_refused" }, 403);
     // A browser sends no Sec-Fetch-Site to a plain-http origin (a Tailscale address): a custom header,
