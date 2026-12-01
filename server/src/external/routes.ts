@@ -233,7 +233,7 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
     orgWithDecisionsLock,
     store,
     leadwrightCheckoutRoot,
-    webuiBaseUrl,
+    webuiBaseUrl, operatorRouteGuard: args.assistantStart?.operatorRouteGuard, // WU 14A: the archived restore
   });
 
   return app;

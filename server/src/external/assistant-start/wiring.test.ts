@@ -14,6 +14,7 @@ import { resolveTrustedOrigins } from "../../lib/resolveTrustedOrigins.js";
 import { PtyCreateRefusedError } from "../../terminal/pty-create-gate.js";
 import { PtyManager, type PtyHandleApi } from "../../terminal/pty-manager.js";
 import { createTaskClaimOnDisk, readTaskFile } from "./task-claim-on-disk.js";
+import { Hono } from "hono";
 import { wireAssistantStart } from "./wiring.js";
 
 let dir: string;
@@ -34,6 +35,24 @@ function wired() {
   wireAssistantStart({ store: store as never, ptyManager: mgr, policy: resolveTrustedOrigins({}), dataDir: dir, leadsRoot: path.join(dir, "leads"), leadwrightCheckoutRoot: undefined, readState: () => state, audit: () => {} });
   return mgr;
 }
+
+describe("the operator-route guard as wired (WU 14A)", () => {
+  // @covers FR-01.71
+  it("hands out the one guard the start route uses, auditing into the one sink it was given", async () => {
+    const entries: unknown[] = [];
+    const store = { get: () => undefined, refreshRowFromDisk: vi.fn(), patch: vi.fn(), persist: vi.fn() };
+    const wiring = wireAssistantStart({
+      store: store as never, ptyManager: new PtyManager({ spawn: () => fakePty() }), policy: resolveTrustedOrigins({}), dataDir: dir,
+      leadsRoot: path.join(dir, "leads"), leadwrightCheckoutRoot: undefined, readState: () => state, audit: (e) => entries.push(e),
+    });
+    const app = new Hono();
+    app.post("/restore", wiring.operatorRouteGuard, (c) => c.text("ran"));
+    expect((await app.request("/restore", { method: "POST", headers: { "Sec-Fetch-Site": "cross-site" } })).status).toBe(403);
+    const ok = await app.request("/restore", { method: "POST", headers: { "Sec-Fetch-Site": "same-origin", Origin: "http://localhost:5173" } });
+    expect(ok.status).toBe(200);
+    expect(entries).toHaveLength(2);
+  });
+});
 
 describe("pty create gate as wired", () => {
   // @covers FR-01.10

@@ -1,0 +1,1 @@
+Org page: the chart shows who steers whom as a tree under you, keeps inactive assistants as grey dashed nodes and marks the assistants that wake on them; archived assistants are listed behind a link and Restore brings one back inactive, after a confirmation naming its stage and subscribers (campaign assistant-sessions 14A)

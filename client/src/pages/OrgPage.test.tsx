@@ -23,6 +23,11 @@ vi.mock("../hooks/useOrgChartPresence");
 vi.mock("../hooks/useOrgChart");
 vi.mock("../hooks/useOrgRoster");
 vi.mock("../hooks/useOrgThreads");
+// WU 14A: the archived list reads its own query; empty here (OrgArchivedList.test.tsx covers it).
+vi.mock("../hooks/useOrgArchived", () => ({
+  ORG_ARCHIVED_QUERY_KEY: ["org", "archived"],
+  useOrgArchived: () => ({ data: { archived: [] }, isError: false, error: null }),
+}));
 
 const mockedPresence = vi.mocked(useOrgChartPresence);
 const mockedChart = vi.mocked(useOrgChart);
@@ -38,7 +43,7 @@ const CHART: OrgChartView = {
       name: "Acme Lead",
       reports_to: null,
       manages: [],
-      skill: "acme-lead", stage: "watches", status: "active", output: "acme-lead output",
+      skill: "acme-lead", stage: "watches", status: "active", output: "acme-lead output", wake: { schedule: "0 * * * *", event: null, from: null },
     },
   },
 };
@@ -120,6 +125,9 @@ describe("OrgPage — presence-state branches", () => {
     mockedRoster.mockReturnValue(rosterQuery());
     renderPage();
     expect(screen.getByTestId("org-page-not-installed")).toBeInTheDocument();
+    // WU 14A AC: the named not-set-up state, never an empty chart or an archived link.
+    expect(screen.queryByTestId("org-chart")).toBeNull();
+    expect(screen.queryByTestId("org-archived")).toBeNull();
     // WU B1 AC: a direct /org visit with Leadwright absent shows ONLY the
     // "not set up" state: no New lead / Last night links.
     expect(screen.queryByTestId("org-new-lead-button")).toBeNull();
@@ -161,6 +169,8 @@ describe("OrgPage — presence-state branches", () => {
     expect(screen.getByTestId("org-inventory-link")).toHaveAttribute("href", "/org/inventory");
     // WU 14B: the lead card's name opens that assistant's own page.
     expect(screen.getByTestId("lead-page-link")).toHaveAttribute("href", "/org/assistants/acme-lead");
+    // WU 14A: the chart node is one link to the same page.
+    expect(screen.getByTestId("org-chart-node")).toHaveAttribute("href", "/org/assistants/acme-lead");
   });
 
   it("opens the Activity modal on click when the roster has at least one lead", async () => {

@@ -1,0 +1,4 @@
+{"run_id": "iterate-2026-12-01-14a-org-page",
+ "goal": "Redraw the Org page chart as a tree of assistants on a light grey surface (campaign assistant-sessions unit 14A): every node names its stage, state and one line and opens its page; inactive ones are grey and dashed; archived ones sit behind a link and come back through Restore, which confirms stage and subscribers first.",
+ "reason": "AS-8 and AS-18 of the assistant-sessions brief: the operator needs to see who steers whom, which assistants sleep, and to bring an archived assistant back without editing Leadwright files; the 14B doubt review also asks that every page read that runs Leadwright refuses foreign sites and cannot be flooded.",
+ "ref": ".shipwright/planning/campaigns/2026-11-29-assistant-sessions-BRIEF.md (unit WU 14A, AS-8, AS-18); mockup 06-org.html (PR #639)"}

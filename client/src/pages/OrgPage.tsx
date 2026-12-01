@@ -10,6 +10,12 @@
  * entries filter on, so a direct `/org` visit and the nav entry agree. The
  * header's "Last night" / "New lead" links render only when `present`
  * (assistant-sessions WU B1).
+ *
+ * WU 14A (AS-8, AS-18): the chart is the "Who steers whom" tree on the light
+ * grey surface; archived assistants are off it and sit behind the
+ * "n archived assistants" link right below it, each with Restore. Both
+ * render only when `present`; absent keeps the named not-set-up state,
+ * never an empty chart.
  */
 
 import { useState } from "react";
@@ -17,6 +23,7 @@ import { Link } from "react-router-dom";
 
 import { PageHead } from "../components/common/PageHead";
 import { OrgChart } from "../components/org/OrgChart";
+import { OrgArchivedList } from "../components/org/OrgArchivedList";
 import { OrgSharedDocs } from "../components/org/OrgSharedDocs";
 import { LeadCard } from "../components/org/LeadCard";
 import { OrgThreadList } from "../components/org/OrgThread";
@@ -140,6 +147,7 @@ function OrgPageContent() {
   return (
     <div className="page-container w-full" style={{ paddingBottom: "24px" }}>
       <OrgChart chart={chart} roster={roster.leads} />
+      <OrgArchivedList />
       <OrgSharedDocs />
       <div className="leadlist" data-testid="org-lead-list" style={{ padding: "0 18px 18px" }}>
         {roster.leads.map((lead) => (

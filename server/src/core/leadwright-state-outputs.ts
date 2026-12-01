@@ -33,14 +33,19 @@ export type OutputsSlice =
   | { outputs: Record<string, LeadwrightOutput> }
   | { outputsInvalid: string };
 
+/** What the browser is told about a damaged outputs subtree: never a key from the file. */
+export const OUTPUTS_INVALID_TEXT = "invalid at /outputs";
+
 /** Validates `{ schemaVersion, outputs }` against the root schema. Never throws. */
 export function outputsSlice(validator: SchemaValidator, schemaVersion: unknown, outputs: unknown): OutputsSlice {
   try {
     const verdict = validator.validate({ schemaVersion, outputs });
-    // Only the JSON path reaches the browser: a schema message can echo the offending value.
+    // Only a fixed text reaches the browser (WU 14A, from the 14B doubt review): a schema
+    // message can echo the offending value, and the path below /outputs is built from the
+    // file's own keys, which can be any string. The full path and message go to the log.
     if (!verdict.ok) {
-      console.warn(`[leadwright-state] outputs invalid at ${verdict.path}: ${verdict.message}`);
-      return { outputsInvalid: `invalid at ${verdict.path}`.slice(0, 300) };
+      console.warn(`[leadwright-state] outputs invalid at ${verdict.path.slice(0, 300)}: ${verdict.message.slice(0, 300)}`);
+      return { outputsInvalid: OUTPUTS_INVALID_TEXT };
     }
   } catch {
     return { outputsInvalid: "schema_unavailable" };

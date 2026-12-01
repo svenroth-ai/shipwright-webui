@@ -1,0 +1,14 @@
+{"items": [
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given an inactive assistant, when the operator opens the Org page, then that assistant stays in the org chart as a grey node with a dashed border, and every assistant that wakes on its output says it wakes on an inactive assistant.",
+   "files": ["client/src/components/org/OrgChart.tsx", "client/src/pages/OrgPage.tsx", "server/src/external/org/assistants-view.ts"]},
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given an archived assistant, when the operator opens the Org page, then it is missing from the org chart and is listed behind the link naming how many assistants are archived, and pressing Restore there brings it back into the chart as an inactive, grey node with its old stage.",
+   "files": ["client/src/components/org/OrgArchivedList.tsx", "server/src/routes/org-archived.ts"]},
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given an archived assistant whose old stage is acts or proposes, when the operator presses Restore, then before anything changes a confirmation names that stage and the assistants that wake on its output, and the assistant comes back only after the operator confirms; every Restore button shows a pending state while Leadwright answers.",
+   "files": ["client/src/components/org/OrgArchivedList.tsx", "server/src/routes/org-archived.ts"]},
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given a request from another website or another local port, when it asks the Command Center for a page part that makes it run Leadwright, then it is refused before anything runs; and many requests for the same assistant at once share one Leadwright run while too many runs at once are refused with a busy answer.",
+   "files": ["server/src/routes/org-cli-read-gate.ts", "server/src/routes/org-assistant.ts"]}
+]}

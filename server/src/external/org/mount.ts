@@ -32,6 +32,8 @@ export interface MountOrgRoutersDeps {
    *  the verdict/commit routes; unset ⇒ those two fail closed. */
   leadwrightCheckoutRoot?: string;
   webuiBaseUrl?: string;
+  /** WU 14A: the operator-route guard for the archived restore (unset: that route answers 503). */
+  operatorRouteGuard?: OrgApiRouterDeps["operatorRouteGuard"];
 }
 
 /** FR-04.38 — mounted only when `honoHost` + `leadsRoot` are both provided. */
@@ -45,6 +47,7 @@ export function mountOrgRouters(app: Hono, deps: MountOrgRoutersDeps): void {
     store,
     leadwrightCheckoutRoot,
     webuiBaseUrl,
+    operatorRouteGuard,
   } = deps;
   if (!honoHost || !leadsRoot) return;
 
@@ -71,6 +74,7 @@ export function mountOrgRouters(app: Hono, deps: MountOrgRoutersDeps): void {
       store,
       leadwrightCheckoutRoot,
       webuiBaseUrl,
+      operatorRouteGuard,
     }),
   );
 }
