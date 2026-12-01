@@ -92,6 +92,15 @@ describe("Inbox fold reminder (WU 10)", () => {
   });
 
   // @covers FR-01.71
+  it("stays quiet when the server is bound beyond loopback and refuses every Org route", async () => {
+    reminders.mockRejectedValue(new ApiError("host_not_allowed", 403, { error: "host_not_allowed" }));
+    renderInbox();
+    expect(await screen.findByTestId("inbox-empty")).toBeTruthy();
+    await waitFor(() => expect(reminders).toHaveBeenCalled());
+    expect(screen.queryByTestId("inbox-fold-reminders")).toBeNull();
+  });
+
+  // @covers FR-01.71
   it("adds no banner of its own when the request never reached the server", async () => {
     reminders.mockRejectedValue(new TypeError("Failed to fetch"));
     renderInbox();

@@ -195,7 +195,8 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
     // lib/assistant-org.ts assistantLearningsRelPath; found by WU 10's real-CLI probe), so this read does too.
     // No absolute-path check here: the reader's schema already refuses a drive letter, a leading slash or
     // backslash and `..` in learnings_path, and leadLearningsReadCore's path guards confine the read to leadsRoot.
-    const result = leadLearningsReadCore(leadDeps, leadId, `${leadId}/${learningsPath}`);
+    // Leadwright also turns backslashes into `/` (assistantLearningsRelPath), so both name the same file on any host.
+    const result = leadLearningsReadCore(leadDeps, leadId, `${leadId}/${learningsPath.replace(/\\/g, "/")}`);
     if (result.kind === "json") {
       return c.json(result.body, result.status);
     }

@@ -23,13 +23,24 @@ import { fetchFoldReminders, learningKeys, type LearningFoldReminderView } from 
 
 /** Re-read with the rest of the Inbox: a tick or a page visit can open a reminder at any time. */
 const POLL_MS = 30_000;
+/**
+ * Answers that mean "no Leadwright surface here", not "Leadwright is broken": no state file, or a server bound beyond
+ * loopback/Tailscale, where every /api/org route answers host_not_allowed. The Inbox polls this for every user, so
+ * neither may turn into a standing warning, and polling stops.
+ */
+const QUIET = new Set(["leadwright_absent", "host_not_allowed"]);
 
 export function useFoldReminders(): { reminders: LearningFoldReminderView[]; error: unknown; isPending: boolean } {
-  const query = useQuery({ queryKey: learningKeys.reminders, queryFn: fetchFoldReminders, retry: false, refetchInterval: POLL_MS });
-  // Only an answer from the server counts: absent hides everything, any other refusal is said. A request that never
-  // reached the server (offline) is the rest of the Inbox's problem too and adds no banner of its own.
+  const query = useQuery({
+    queryKey: learningKeys.reminders,
+    queryFn: fetchFoldReminders,
+    retry: false,
+    refetchInterval: (q) => (q.state.error instanceof ApiError && QUIET.has(q.state.error.code) ? false : POLL_MS),
+  });
+  // Only an answer from the server counts: a quiet answer hides everything, any other refusal is said. A request that
+  // never reached the server (offline) is the rest of the Inbox's problem too and adds no banner of its own.
   const refused = query.error instanceof ApiError;
-  const answered = query.error instanceof ApiError && query.error.code !== "leadwright_absent";
+  const answered = query.error instanceof ApiError && !QUIET.has(query.error.code);
   return {
     // A server refusal (absent, broken) drops the reminders React Query kept from the last good read; offline keeps them.
     reminders: refused ? [] : (query.data?.reminders ?? []),
