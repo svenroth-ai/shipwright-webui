@@ -191,7 +191,12 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
     if (typeof learningsPath !== "string") {
       return c.json({ error: "unknown_lead", detail: "leadId is not a chart entry" }, 403);
     }
-    const result = leadLearningsReadCore(leadDeps, leadId, learningsPath);
+    // Leadwright resolves learnings_path below the assistant's own folder <leadsRoot>/<id>/ (its
+    // lib/assistant-org.ts assistantLearningsRelPath; found by WU 10's real-CLI probe), so this read does too.
+    if (/^([a-zA-Z]:|[\/])/.test(learningsPath)) {
+      return c.json({ error: "path_traversal", detail: "learnings_path must be relative to the assistant's folder" }, 400);
+    }
+    const result = leadLearningsReadCore(leadDeps, leadId, `${leadId}/${learningsPath}`);
     if (result.kind === "json") {
       return c.json(result.body, result.status);
     }

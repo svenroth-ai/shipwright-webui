@@ -62,13 +62,15 @@ describe("createOrgApiRouter — per-lead Docs-block reads", () => {
     });
 
     // @covers FR-01.71
-    it("serves the file the assistant's learnings_path names, never the guessed <id>/learnings.md (WU B2)", async () => {
+    it("serves the file the assistant's learnings_path names below its own folder, never the guessed <id>/learnings.md (WU B2, WU 10)", async () => {
       writeAssistants(leadsRoot, {
         "acme-lead": makeAssistant("acme-lead", { name: "Acme Lead", learnings_path: "notes/acme.md" }),
       });
+      mkdirSync(path.join(leadsRoot, "acme-lead", "notes"), { recursive: true });
+      writeFileSync(path.join(leadsRoot, "acme-lead", "notes", "acme.md"), "the named file", "utf8");
+      // Resolved below the assistant's folder, as Leadwright does (WU 10): never <leadsRoot>/notes/acme.md.
       mkdirSync(path.join(leadsRoot, "notes"), { recursive: true });
-      mkdirSync(path.join(leadsRoot, "acme-lead"), { recursive: true });
-      writeFileSync(path.join(leadsRoot, "notes", "acme.md"), "the named file", "utf8");
+      writeFileSync(path.join(leadsRoot, "notes", "acme.md"), "the leads-root file", "utf8");
       writeFileSync(path.join(leadsRoot, "acme-lead", "learnings.md"), "the guessed default", "utf8");
       const app = createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" });
       const res = await app.request("/api/org/leads/acme-lead/learnings");

@@ -226,7 +226,7 @@ describe("POST /api/org/leads/:leadId/learnings/fold — `leadwright learning fo
 
 describe("GET /api/org/learning-fold-reminders — the Inbox's fold reminder", () => {
   const item = (assistant: string, state: string, at = "2026-12-01T08:00:00Z", extra: Record<string, unknown> = {}) => ({
-    rev: 1, kind: "learning_fold", assistant, ref: `${assistant}/learnings.md`, at, state, ...extra,
+    rev: 1, kind: "learning_fold", assistant, ref: "learnings.md", at, state, ...extra,
   });
   const reminders = () => createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" }).request("/api/org/learning-fold-reminders");
 

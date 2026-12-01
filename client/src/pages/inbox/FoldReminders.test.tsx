@@ -4,7 +4,7 @@
  * from Leadwright's open fold items, which Leadwright keeps open exactly while
  * an assistant has five or more unfolded lines.
  */
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -28,8 +28,7 @@ vi.mock("../../hooks/useLaunchTask", () => ({ useLaunchTask: vi.fn(() => ({ muta
 
 const reminders = vi.mocked(fetchFoldReminders);
 
-function renderInbox() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderInbox(qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={["/inbox"]}>
@@ -74,6 +73,22 @@ describe("Inbox fold reminder (WU 10)", () => {
     reminders.mockRejectedValue(new ApiError("leadwright_state_invalid", 502, { error: "leadwright_state_invalid" }));
     renderInbox();
     expect((await screen.findByTestId("inbox-fold-reminders-error")).textContent).toMatch(/state file could not be read/);
+  });
+
+  // @covers FR-01.71
+  it("drops a reminder it showed once Leadwright's state is gone or broken on the next read", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    reminders.mockResolvedValue({ reminders: [{ itemId: "item-1", assistantId: "planner", assistantName: "Content planner", at: "2026-12-01T08:00:00Z" }] });
+    renderInbox(qc);
+    await screen.findByTestId("inbox-fold-reminder-planner");
+    reminders.mockRejectedValue(new ApiError("leadwright_absent", 404, { error: "leadwright_absent" }));
+    await act(async () => qc.refetchQueries());
+    await waitFor(() => expect(screen.queryByTestId("inbox-fold-reminder-planner")).toBeNull());
+    expect(screen.getByTestId("inbox-header-count").textContent).toBe("(0 open)");
+    reminders.mockRejectedValue(new ApiError("leadwright_state_invalid", 502, { error: "leadwright_state_invalid" }));
+    await act(async () => qc.refetchQueries());
+    expect(await screen.findByTestId("inbox-fold-reminders-error")).toBeTruthy();
+    expect(screen.queryByTestId("inbox-fold-reminder-planner")).toBeNull();
   });
 
   // @covers FR-01.71

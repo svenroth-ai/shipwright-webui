@@ -40,7 +40,8 @@ export function makeAssistant(id: string, overrides: Partial<AssistantFixture> =
     wake: { schedule: "0 * * * *" },
     output: { name: `${id} output` },
     budget: { window: "rolling-7d" },
-    learnings_path: `${id}/learnings.md`,
+    // Relative to the assistant's own folder <leadsRoot>/<id>/, as Leadwright resolves it (WU 10).
+    learnings_path: "learnings.md",
     max_concurrent_tasks: 1,
     model: "balanced",
     status: "active",

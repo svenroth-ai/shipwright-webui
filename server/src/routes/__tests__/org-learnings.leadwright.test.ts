@@ -45,9 +45,9 @@ afterEach(() => {
 /** A leads folder with one assistant and `n` learnings lines (Leadwright resolves learnings_path below `<leadsRoot>/<id>/`). */
 function setUp(n: number): Hono {
   writeLeadwrightState(root, leadwrightStateDoc({ planner: makeAssistant("planner", { name: "Content planner" }) }));
-  mkdirSync(path.join(root, "planner", "planner"), { recursive: true });
+  mkdirSync(path.join(root, "planner"), { recursive: true });
   const lines = Array.from({ length: n }, (_, i) => `- 2026-11-0${i + 1}: learned thing ${i + 1} → task-${i + 1}`);
-  writeFileSync(path.join(root, "planner", "planner", "learnings.md"), `${lines.join("\n")}\n`);
+  writeFileSync(path.join(root, "planner", "learnings.md"), `${lines.join("\n")}\n`);
   const app = new Hono();
   registerLearningRoutes(app, { leadsRoot: root, leadwrightCheckoutRoot: checkout });
   registerLearningFoldRoute(app, {

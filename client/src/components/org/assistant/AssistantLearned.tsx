@@ -29,7 +29,7 @@ import { Sheet, SheetNote } from "./assistantBits";
 /** Plain words for a refused fold; the CLI's own text stays on the server. */
 export function foldErrorText(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.code === "conflict") return "The list changed since you saw it. It has been read again: fold again if it still holds.";
+    if (err.code === "conflict") return "The list changed since you saw it, so nothing was folded. Fold again once the list below is current.";
     if (err.code === "operator_route_refused") return "The Command Center refused to fold from this address: open it from one of its trusted addresses.";
     if (err.code === "operator_secret_unavailable") return "Leadwright's operator secret is not available to the Command Center.";
     if (err.code === "busy") return "Leadwright is busy with the learnings file. Try again in a moment.";
@@ -64,7 +64,9 @@ function RawLearnings({ id, reason }: { id: string; reason: string }) {
         <div className="max-h-[320px] overflow-y-auto px-4 pb-3 text-[13px]" data-testid="assistant-learned-text">
           <DocumentMarkdown text={raw.data} />
         </div>
-      ) : null}
+      ) : (
+        <SheetNote testId="assistant-learned-error">The learnings file could not be read either ({cliErrorText(raw.error)}).</SheetNote>
+      )}
     </>
   );
 }
@@ -89,7 +91,8 @@ export function AssistantLearned({ id }: { id: string }) {
     },
   });
 
-  const data = list.data;
+  // A failed re-read keeps React Query's old list: never show it as current, never fold its (possibly stale) hash.
+  const data = list.isError ? undefined : list.data;
   // Off while a fold runs AND while the list is being read again: the hash on screen may be stale until it arrives.
   const canFold = data !== undefined && data.unfolded > 0 && !fold.isPending && !list.isFetching;
   const caption = data === undefined ? undefined : data.unfolded === 0 ? "all folded" : `${data.unfolded} not folded yet`;

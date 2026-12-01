@@ -104,6 +104,20 @@ describe("AssistantLearned — Fold into the skill (WU 10)", () => {
   });
 
   // @covers FR-01.71
+  it("after a 412 whose re-read fails, never offers the old hash: Fold stays off and the file is shown read-only", async () => {
+    list.mockResolvedValueOnce(view(false)).mockRejectedValue(new ApiError("leadwright_transport_failed", 502, { error: "leadwright_transport_failed" }));
+    fold.mockRejectedValue(new ApiError("conflict", 412, { error: "conflict" }));
+    raw.mockResolvedValue("- A post says what you gain." + String.fromCharCode(10));
+    renderLearned();
+    await screen.findByText("5 not folded yet");
+    fireEvent.click(screen.getByTestId("assistant-fold"));
+    expect(await screen.findByTestId("assistant-learned-list-error")).toBeTruthy();
+    expect(screen.queryByText("5 not folded yet")).toBeNull();
+    expect((screen.getByTestId("assistant-fold") as HTMLButtonElement).disabled).toBe(true);
+    expect(fold).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.71
   it("keeps Fold off when nothing is left to fold, and says when there is nothing learned", async () => {
     list.mockResolvedValue(view(true, 3));
     renderLearned();
@@ -119,6 +133,15 @@ describe("AssistantLearned — Fold into the skill (WU 10)", () => {
     expect((await screen.findByTestId("assistant-learned-list-error")).textContent).toMatch(/not configured/);
     expect(await screen.findByText("A post says what you gain.")).toBeTruthy();
     expect((screen.getByTestId("assistant-fold") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  // @covers FR-01.71
+  it("says when the file cannot be read either", async () => {
+    list.mockRejectedValue(new ApiError("leadwright_not_configured", 503, { error: "leadwright_not_configured" }));
+    raw.mockRejectedValue(new ApiError("symlink_forbidden", 403, { error: "symlink_forbidden" }));
+    renderLearned();
+    expect((await screen.findByTestId("assistant-learned-error")).textContent).toMatch(/could not be read either/);
+    expect(screen.queryByTestId("assistant-learned-empty")).toBeNull();
   });
 
   // @covers FR-01.71
