@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-01-14a-org-page",
+  "date": "2026-12-01",
+  "section": "Iterate — feature: Org page tree, archived assistants and restore (campaign assistant-sessions 14A)",
+  "title": "Org chart as a tree, archived list with preview-then-restore, and a site guard plus limiter on every Leadwright-spawning org GET",
+  "context": "AS-8 and AS-18 ask for a who-steers-whom tree with inactive assistants kept grey and archived ones listed apart, restorable after a confirmation above watches. The 14B doubt review found any website could make the server spawn Leadwright through the org GETs, unbounded.",
+  "decision": "New /api/org/archived (reader), /:leadId/restore-preview (state restore --preview) and POST /:leadId/restore (--if-match rev, operator secret on stdin, existing operator-route guard exported by the start wiring). Spawning GETs refuse Sec-Fetch-Site cross-site/same-site only, share one run per (command,id), cap 4 -> 429. Chart view gains wake.",
+  "consequences": "A plain-http cross-site page can still fill the 4 slots (429, no write); the subscriber set is not bound by If-Match (Leadwright contract change, carried over). Restore uses the rev read with the preview; 412 and not_archived refresh every view. Any new spawning org GET must join the gate (classification test).",
+  "rationale": "Missing Fetch Metadata passes per operator decision 2026-12-01 (plain http over Tailscale). Preview before confirm lets Leadwright, not the WebUI, name stage and subscribers. One guard instance keeps one audit sink. Reviews: architecture internal approve; opus plan, external plan/architecture (openai revise), external code (glm high: secure-context gate removed), code (opus) approve.",
+  "rejected": "Folding archived into /org-chart (chart consumers assume chart-only); wake as a boolean (the line needs schedule/event/from); merging preview and restore; a client isSecureContext gate (contradicts the plain-http decision); re-vendoring the schema here (9A owns it).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ""
+}

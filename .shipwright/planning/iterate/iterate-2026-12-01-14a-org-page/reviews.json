@@ -105,51 +105,211 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/routes/org-archived.ts",
+          "line": 148,
+          "finding": "A 502 after a restore whose write likely went through (reply invalid, failed, transport failed) does not refresh the views, so the assistant still looks archived until the next Restore answers 409.",
+          "suggestion": "Add outcomeUnknown to the reply-invalid body and refresh the three query keys when outcomeUnknown is true.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/org/OrgArchivedList.tsx",
+          "line": 48,
+          "finding": "A 409 invalid_state on restore always says the state file is damaged, even when the record merely stopped being archived in a race.",
+          "suggestion": "Map invalid_state on restore to the changed-since text and refresh.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/routes/org-assistant.ts",
+          "line": 95,
+          "finding": "cliRead re-derives the expected command string, duplicating expectedCommand in the client, which already refuses a reply for another command.",
+          "suggestion": "Keep only the id check.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/routes.ts",
+          "line": 236,
+          "finding": "operatorRouteGuard shares a line with webuiBaseUrl, unlike the rest of the call.",
+          "suggestion": "Own line.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-01T06:55:38.995282+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "code-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "c896030ff76ca0e373144c997dfd67be57568030"
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "server/src/core/leadwright-process.ts",
+          "line": 97,
+          "finding": "Claim under doubt: the limiter never exceeds 4 concurrent children — On timeout runLeadwrightProcess resolves before the child exits, and a Python grandchild of control-status is not killed, so the cap counts runs, not OS processes.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "server/src/routes/org-archived.ts",
+          "line": 114,
+          "finding": "Claim under doubt: a stale preview always ends in 412 — A caller joining a shared preview run reads a newer rev than the run's stage; closed in practice because an archived assistant is read-only until restore.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "reversibility",
+          "file": "server/src/routes/org-archived.ts",
+          "line": 144,
+          "finding": "Claim under doubt: the client re-reads all views after any stale or unknown outcome — A failed reply with applied true is sent without outcomeUnknown, so the page does not re-read until the next Restore gets 409.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-01T07:06:40.184832+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "doubt-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "d40b8130ef3a3738addd5b21ebfbe82b86f4be45"
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "status": "completed",
+      "findings_count": 9,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "spec |",
+          "file": "client/src/components/org/OrgArchivedList.tsx (the `secure` computation, ~line 150 of the new file)",
+          "line": null,
+          "finding": "Restore is hard-disabled whenever `window.isSecureContext === false`. The operator decision of 2026-12-01 explicitly made plain http over Tailscale the supported deployment and says the server should refuse only an explicit cross-site/same-site `Sec-Fetch-Site` (and the code comment \"Fetch Metadata… a browser sends only to HTTPS or localhost\" is factually wrong — Sec-Fetch-Site/Origin are sent over plain http too). On a `http://100.x.x.x` Tailscale origin, `isSecureContext` is false, so the operator gets Restore permanently disabled in the deployment this unit was approved for, even though the server-side guard would accept the request.",
+          "suggestion": "Drop the `isSecureContext` gate (or reduce it to an advisory note) and rely on the server-side guard; if a client-side pre-check is kept, base it on nothing stronger than the server's own rule (explicit Sec-Fetch-Site refusal), which the browser enforces regardless of scheme.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test |",
+          "file": "client/src/components/org/OrgArchivedList.test.tsx — \"on a page that is not a secure context…\" test",
+          "line": null,
+          "finding": "The test encodes the same wrong assumption (plain http ⇒ restore impossible), so it locks in the high-severity behavior above rather than catching it. If the gate is removed per the operator decision, this test must be rewritten.",
+          "suggestion": "Test the server-refusal path instead: simulate a 403 `operator_route_refused` / `cross_site_refused` and assert the plain-words error, which is the behavior the deployment actually exercises.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "client/src/components/org/OrgArchivedList.tsx — error branch at top of component",
+          "line": null,
+          "finding": "archived.error.message` is rendered verbatim (\"Couldn't read the archived assistants: leadwright_state_invalid\"). Every other failure path goes through `restoreErrorText`/`cliErrorText` plain-words mapping; here the raw server code leaks to the operator. The test even asserts the raw code string.",
+          "suggestion": "Route this through `cliErrorText(archived.error)` (or `restoreErrorText`) so the archived-list load failure reads in plain words like the restore failures do.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression |",
+          "file": "client/src/components/org/OrgChart.tsx (full rewrite)",
+          "line": null,
+          "finding": "The rewrite removes the `org-chart-add-lead` ghost card and the `.lcard`/`org-chart-lead-card` chart markup (now only in the separate `org-lead-list` section). Any test or caller outside this diff still referencing `org-chart-add-lead` or the old chart testids would break; the diff updates the OrgPage tests it touched but nothing verifies no other test file references the removed testids.",
+          "suggestion": "Grep the repo for `org-chart-add-lead` and the removed class/testid usages before merging; the spec's mockup does drop the ghost card, so removal itself is fine if no other consumer exists.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "server/src/routes/org-archived.ts — `restore-preview` handler",
+          "line": null,
+          "finding": "The `rev` returned in the preview is read from the state file before the CLI preview runs; if the file changes between the reader call and the CLI reply, the client will restore with a stale rev and get a 412 — acceptable, but note the preview's `stage`/`subscribers` come from the CLI while `rev` comes from the pre-CLI read, so the confirmation can show a mixed snapshot.",
+          "suggestion": "If the CLI preview reply carries a rev, prefer it; otherwise this is a known race already surfaced to the operator as a 412 \"changed since the confirmation\" — acceptable, but worth a comment.  What is solid: the carried-over MUST is implemented well — `cliReadSiteGuard` matches the operator decision exactly (missing Sec-Fetch-Site passes, only explicit cross-site/same-site refused), the limiter coalesces per (command,id) with a global cap and the tests genuinely exercise coalescing, joining, cap refusal, and failure-sharing. The restore route wires the shared operator-route guard, fails closed with 503 when unwired, keeps the secret off argv (verified by test), validates the reply, and the client uses the preview's rev (not the list's) with a 412 path tested. Chart cycle/loop edge cases and the archived-parent, inactive-subscriber, and not-configured ACs are all covered by real behavioral tests.  Overall: ship-with-fixes — the restore-unsafe-on-plain-http gate contradicts the approved deployment and the operator decision, and should be removed or made advisory before merging; the rest are small.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/routes/org-archived.ts",
+          "line": 136,
+          "finding": "Restore checks only the archived assistant’s revision. Another assistant can start or stop subscribing after the preview without changing that revision. The restore can then succeed even though the operator confirmed a different subscriber list.",
+          "suggestion": "Have the CLI return a preview precondition covering the stage and subscriber set, then validate it atomically during restore. If it fails, prompt the operator to review a fresh preview.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "client/src/components/org/OrgChart.tsx",
+          "line": 43,
+          "finding": "The chart’s wake line interpolates `source.output`, although the specification excludes output text from chart nodes. The chart test explicitly expects the output name, so it enforces the mismatch.",
+          "suggestion": "Describe the wake condition using the upstream assistant’s name, such as “Wakes when Content planner’s output is approved,” and update the test.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "client/src/styles/org.css",
+          "line": 28,
+          "finding": "Above the mobile breakpoint, `justify-content: center` can push the first branches past the left edge when the tree is wider than its scroll container. Scrolling right can reveal the last branch, but the clipped branches to the left remain unreachable.",
+          "suggestion": "Give the tree an inner wrapper sized to its content and at least as wide as the viewport. Center the operator and branches inside that wrapper so the full chart stays scrollable.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "server/src/routes/org-cli-read-gate.ts",
+          "line": 34,
+          "finding": "The guard rejects every header value outside `same-origin` and `none`. The operator decision limits refusals to explicit `cross-site` and `same-site` values, so an unrecognized value is incorrectly rejected.",
+          "suggestion": "Check for the two explicit refusal values and add an unrecognized value to the pass-through test.  Overall assessment: ship-with-fixes. Prioritize binding restore to the subscriber list the operator confirmed and keeping wide charts navigable. This review was limited to the supplied diff because workspace commands were blocked, so the CLI contract and test execution remain unverified.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-01T06:50:55.756006+00:00",
+      "disposition": "accepted-and-fixed: drop isSecureContext gate (glm high, contradicts operator decision 2026-12-01) and rewrite its test; archived-list error without raw code; wake line names the source, not its output; wide tree no longer clips left; site guard refuses only cross-site/same-site (tested). rejected-with-reason: subscriber set not bound by If-Match (needs a Leadwright contract change, carried over); preview rev read before the CLI (412 covers the race, comment added); removed org-chart-add-lead testid has no other consumer (grep).",
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] **Findings**\n\n- Category: spec | Severity: high\n  File: client/src/components/org/OrgArchivedList.tsx (the `secure` computation, ~line 150 of the new file)\n  Finding: Restore is hard-disabled whenever `window.isSecureContext === false`. The operator decision of 2026-12-01 explicitly made plain http over Tailscale the supported deployment and says the *server* should refuse only an explicit cross-site/same-site `Sec-Fetch-Site` (and the code comment \"Fetch Metadata… a browser sends only to HTTPS or localhost\" is factually wrong — Sec-Fetch-Site/Origin are sent over plain http too). On a `http://100.x.x.x` Tailscale origin, `isSecureContext` is false, so the operator gets Restore permanently disabled in the deployment this unit was approved for, even though the server-side guard would accept the request.\n  Suggestion: Drop the `isSecureContext` gate (or reduce it to an advisory note) and rely on the server-side guard; if a client-side pre-check is kept, base it on nothing stronger than the server's own rule (explicit Sec-Fetch-Site refusal), which the browser enforces regardless of scheme.\n\n- Category: test | Severity: medium\n  File: client/src/components/org/OrgArchivedList.test.tsx — \"on a page that is not a secure context…\" test\n  Finding: The test encodes the same wrong assumption (plain http ⇒ restore impossible), so it locks in the high-severity behavior above rather than catching it. If the gate is removed per the operator decision, this test must be rewritten.\n  Suggestion: Test the server-refusal path instead: simulate a 403 `operator_route_refused` / `cross_site_refused` and assert the plain-words error, which is the behavior the deployment actually exercises.\n\n- Category: edge-case | Severity: low\n  File: client/src/components/org/OrgArchivedList.tsx — error branch at top of component\n  Finding: `archived.error.message` is rendered verbatim (\"Couldn't read the archived assistants: leadwright_state_invalid\"). Every other failure path goes throug […truncated]\n\n[openai] - **Category:** bug  \n  **Severity:** medium  \n  **File:** `server/src/routes/org-archived.ts:136`  \n  **Finding:** Restore checks only the archived assistant’s revision. Another assistant can start or stop subscribing after the preview without changing that revision. The restore can then succeed even though the operator confirmed a different subscriber list.  \n  **Suggestion:** Have the CLI return a preview precondition covering the stage and subscriber set, then validate it atomically during restore. If it fails, prompt the operator to review a fresh preview.\n\n- **Category:** spec  \n  **Severity:** low  \n  **File:** `client/src/components/org/OrgChart.tsx:43`  \n  **Finding:** The chart’s wake line interpolates `source.output`, although the specification excludes output text from chart nodes. The chart test explicitly expects the output name, so it enforces the mismatch.  \n  **Suggestion:** Describe the wake condition using the upstream assistant’s name, such as “Wakes when Content planner’s output is approved,” and update the test.\n\n- **Category:** edge-case  \n  **Severity:** medium  \n  **File:** `client/src/styles/org.css:28`  \n  **Finding:** Above the mobile breakpoint, `justify-content: center` can push the first branches past the left edge when the tree is wider than its scroll container. Scrolling right can reveal the last branch, but the clipped branches to the left remain unreachable.  \n  **Suggestion:** Give the tree an inner wrapper sized to its content and at least as wide as the viewport. Center the operator and branches inside that wrapper so the full chart stays scrollable.\n\n- **Category:** spec  \n  **Severity:** low  \n  **File:** `server/src/routes/org-cli-read-gate.ts:34`  \n  **Finding:** The guard rejects every header value outside `same-origin` and `none`. The operator decision limits refusals to explicit `cross-site` and `same-site` values, so an unrecognized value is incorrectly rejected.  \n  **Suggestion:** Check for the two explic […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-01T06:50:29.737275+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "spec-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "044e874632a0c5ba8ecf4c4b7629758e0184069c"
     },
     "plan_internal": {
       "review_type": "plan_internal",

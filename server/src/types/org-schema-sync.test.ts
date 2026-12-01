@@ -194,7 +194,7 @@ describe("org-schema sync — flat interfaces", () => {
     "RestorePreviewView",
     "RestoreResultView",
   ])(
-    "%s: server canonical and client mirror declare the same field set",
+    "%s: server canonical and client mirror declare the same field set @FR-01.71",
     (name) => {
       assertFieldSetsMatch(
         name,

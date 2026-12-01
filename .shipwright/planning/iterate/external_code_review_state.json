@@ -1,25 +1,21 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-01T01:03:37.884998+00:00",
+  "timestamp": "2026-12-01T06:50:55.768725+00:00",
   "provider": "codex",
-  "findings_count": 0,
+  "findings_count": 9,
   "self_review_fallback_ran": false,
-  "reason": "findings could not be itemized from the reviewer's prose \u2014 the count (0) is NOT a clean-review result",
+  "reason": "accepted-and-fixed: drop isSecureContext gate (glm high, contradicts operator decision 2026-12-01) and rewrite its test; archived-list error without raw code; wake line names the source, not its output; wide tree no longer clips left; site guard refuses only cross-site/same-site (tested). rejected-with-reason: subscriber set not bound by If-Match (needs a Leadwright contract change, carried over); preview rev read before the CLI (412 covers the race, comment added); removed org-chart-add-lead testid has no other consumer (grep).",
   "review_mode": "code",
   "marker_schema": 4,
   "verdicts": {
-    "glm": "unavailable",
+    "glm": "revise",
     "openai": "revise"
   },
   "contradiction": {
     "detected": false,
-    "comparable": false,
-    "requires_resolution": true,
-    "reason": "only one reviewer answered \u2014 glm did not (glm=unavailable, openai=revise)"
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
   },
-  "contradiction_resolution": null,
-  "partial": true,
-  "missing_legs": [
-    "glm"
-  ]
+  "contradiction_resolution": null
 }

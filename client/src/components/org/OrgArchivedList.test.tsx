@@ -185,6 +185,7 @@ describe("OrgArchivedList (WU 14A, AS-18)", () => {
     expect(keys).toEqual(expect.arrayContaining(['["org","archived"]', '["org","chart"]', '["org","leads-roster"]']));
   });
 
+  // @covers FR-01.71
   it("maps the server's refusals to plain words", () => {
     expect(restoreErrorText(new ApiError("operator_route_refused", 403, { reason: "sec_fetch_site_not_same_origin" }))).toMatch(/HTTPS/);
     expect(restoreErrorText(new ApiError("operator_route_refused", 403, {}))).toMatch(/its own page/);
