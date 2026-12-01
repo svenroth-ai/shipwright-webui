@@ -40,93 +40,98 @@
       "findings": [
         {
           "severity": "low",
-          "category": "readability",
-          "file": "server/src/routes/__tests__/org-assistant.test.ts",
-          "line": 220,
-          "finding": "Test title still says lines are returned.",
-          "suggestion": "Rename.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "security",
-          "file": "server/src/routes/org-assistant.ts",
-          "line": 16,
-          "finding": "Host-path rationale inconsistent with readRoots/writeRoots shown on the page.",
-          "suggestion": "Say the roots are shown on purpose.",
+          "category": "performance",
+          "file": "server/src/external/org/assistant-page-view.ts",
+          "line": null,
+          "finding": "finishedOutputs returns every approved/rejected output; GET /page sends the whole list and the More dialog renders it; Leadwright's outputs map only grows.",
+          "suggestion": "Cap on the server (newest N plus total) before outputs reach the hundreds. Carried over to WU 14D's live spec.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
-          "file": "server/src/core/leadwright-state-outputs.ts",
-          "line": 40,
-          "finding": "Validator message reaches the browser verbatim and may echo a value.",
-          "suggestion": "Send only the JSON path; log the message.",
+          "file": "client/src/components/org/assistant/AssistantSections.tsx",
+          "line": null,
+          "finding": "A failed roster query shows 'not measured', indistinguishable from an assistant not on the roster.",
+          "suggestion": "Add a roster.isError branch. Carried over to WU 14D's live spec.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
-          "category": "readability",
-          "file": "client/src/components/org/assistant/assistantBits.tsx",
-          "line": 20,
-          "finding": "Disabled placeholders are not keyboard-focusable.",
-          "suggestion": "Acceptable as placeholder; 9B replaces them.",
+          "category": "correctness",
+          "file": "client/src/components/org/assistant/AssistantSections.tsx",
+          "line": null,
+          "finding": "learnings.isError is checked before data, so a failed background refetch hides cached learnings (shared key with LeadCard).",
+          "suggestion": "Render data when defined; error only without data. Carried over to WU 14C's live spec.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/routes/org-assistant.ts",
+          "line": null,
+          "finding": "pickSkill forwards reply.skill without checking it against the state file's assistant.skill (client does not use it).",
+          "suggestion": "Drop skill from AssistantSkillView or check it. Carried over to WU 9B's live spec.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-01T00:22:52.423150+00:00",
+      "completed_at": "2026-12-01T03:12:48.827467+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "f2f0ffb770ab9bcb7c28a760f459f6b9d6fe7eef"
+      "model_tier": "opus"
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 3,
+      "findings_count": 4,
       "findings": [
         {
           "severity": "medium",
-          "category": "hidden coupling",
-          "file": "server/src/external/org/leadwright-proposal-merge.ts:67",
+          "category": "boundary & contract / concurrency",
+          "file": "server/src/routes/org-assistant.ts:114",
           "line": null,
-          "finding": "Claim under doubt: outputs/outputsInvalid only affect the new assistant page — mergeLeadProposal now sends only {schemaVersion, assistants}; test pins the keys and the digest",
+          "finding": "Claim under doubt: The two CLI reads need no guard beyond the host allowlist because they are read-only — orgWriteGuard returns next() for GET (org-write-guard.ts:19-22) and isAllowedOrgRouteHost checks the bind host, so any cross-site page can trigger GET /skill and /control-status, each spawning node bin/leadwright.mjs (control-status also Python), uncoalesced and uncapped (up to 45 s each). Addressed: no data leaks (same-origin read rule holds; ids limited to non-archived chart members, fixed argv); carried as a MUST item to WU 14A (the next unit on the org routes): refuse cross-site/same-site Sec-Fetch-Site on process-spawning GETs and allow one in-flight read per (command,id) with a global cap.",
           "suggestion": null,
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "boundary",
-          "file": "client/src/pages/AssistantPage.tsx:78",
+          "category": "boundary & contract (leak to browser)",
+          "file": "server/src/core/leadwright-state-outputs.ts:35",
           "line": null,
-          "finding": "Claim under doubt: a 400/403 from /page means not on the chart — classified by error code unknown_lead / invalid_lead_id; symlink_forbidden test shows the error state",
+          "finding": "Claim under doubt: Only a JSON path, never file content, reaches the browser from a broken outputs slice — The path is built from the file's own keys, so an invalid outputs key can echo an arbitrary string. Addressed: carried to WU 14A (fixed token or path truncated at /outputs).",
           "suggestion": null,
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "boundary",
-          "file": "server/src/routes/org-assistant.ts:68",
+          "category": "hidden coupling (B1 seam)",
+          "file": "server/src/routes/org-assistant.ts:88",
           "line": null,
-          "finding": "Claim under doubt: only named reasons reach the browser — reason forwarded only when it matches /^[a-z0-9-]{1,64}$/; test drops a path-like reason",
+          "finding": "Claim under doubt: The gate and the page view read the same state — gateDeps drops deps.openSync, so with an injected reader the gate and /page read through different readers (production passes none, so they agree). Addressed: carried to WU 14A.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "presence gating (broken != absent)",
+          "file": "client/src/pages/AssistantPage.tsx",
+          "line": null,
+          "finding": "Claim under doubt: An absent file never shows as an error on the page — A /page 404 leadwright_absent after presence was cached as present shows a generic error, not the not-set-up sentence (short-lived mislabel). Addressed: carried to WU 14A.",
           "suggestion": null,
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-01T00:33:33.173464+00:00",
+      "completed_at": "2026-12-01T03:19:05.369468+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "4a3abc2d1641cafa6631958be817e1e1547f98c5"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -153,34 +158,32 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-01T00:12:16.699575+00:00",
+      "completed_at": "2026-12-01T03:09:34.936255+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "419a36318b283bcb71e33221546c3919a324058e",
       "ac_verdicts": [
         {
           "ac": "item-1",
           "verdict": "matches",
-          "diff_location": "client/src/components/org/assistant/AssistantFinished.tsx:94-111",
-          "reason": "5 on the page, all in the More dialog, newest first.",
+          "diff_location": "client/src/components/org/assistant/AssistantFinished.tsx",
+          "reason": "Five newest on the page, all in the More dialog; tests cover 12 -> 5 and 12.",
           "weakens": false
         },
         {
           "ac": "item-2",
           "verdict": "matches",
-          "diff_location": "client/src/components/org/assistant/AssistantJob.tsx:72-93",
-          "reason": "Skill name opens OrgDocViewerModal read-only via skill show, loading state first.",
+          "diff_location": "client/src/components/org/assistant/AssistantJob.tsx",
+          "reason": "Skill name opens OrgDocViewerModal via /skill (skill show through B2's client), loading first, read-only.",
           "weakens": false
         },
         {
           "ac": "item-3",
           "verdict": "matches",
-          "diff_location": "client/src/components/org/assistant/AssistantJob.tsx:46-60",
-          "reason": "Hint only when not under control; nothing gated.",
+          "diff_location": "client/src/components/org/assistant/AssistantJob.tsx",
+          "reason": "Hint only when underControl is false; neutral line otherwise; nothing blocked.",
           "weakens": false
         }
       ]
