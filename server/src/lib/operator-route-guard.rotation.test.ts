@@ -3,7 +3,7 @@
  * bounded although refused calls are audited too (assistant-sessions WU 4A1,
  * carried over from WU B2's doubt review). Writes only to a temp folder.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -42,6 +42,30 @@ describe("operator-route audit rotation", () => {
     // The newest entry is in the live file, every line is whole JSON.
     const lines = readFileSync(file, "utf8").trim().split("\n");
     expect(JSON.parse(lines[lines.length - 1]).at).toBe(entry(99).at);
+  });
+
+  // @covers FR-01.71
+  it("a new sink moves the previous run's file to .1 and starts counting from an empty live file", () => {
+    const file = path.join(dir, OPERATOR_ROUTE_AUDIT_FILE);
+    writeFileSync(file, "x".repeat(10_000)); // a previous run's large file
+    const sink = fileOperatorRouteAudit(dir, 2_000);
+    sink(entry(1));
+    expect(statSync(`${file}.1`).size).toBe(10_000);
+    expect(readFileSync(file, "utf8").trim().split("\n")).toHaveLength(1);
+  });
+
+  // @covers FR-01.71
+  it("a failed rotation throws (the guard answers 503) and is tried again on the next call", () => {
+    const file = path.join(dir, OPERATOR_ROUTE_AUDIT_FILE);
+    writeFileSync(file, "old\n");
+    mkdirSync(path.join(`${file}.1`, "occupied"), { recursive: true }); // a rename onto a non-empty folder fails
+    const sink = fileOperatorRouteAudit(dir, 2_000);
+    expect(() => sink(entry(1))).toThrow();
+    expect(readFileSync(file, "utf8")).toBe("old\n"); // nothing written past the failed rotation
+    rmSync(`${file}.1`, { recursive: true, force: true });
+    sink(entry(2));
+    expect(readFileSync(`${file}.1`, "utf8")).toBe("old\n");
+    expect(JSON.parse(readFileSync(file, "utf8").trim()).at).toBe(entry(2).at);
   });
 
   // @covers FR-01.71
