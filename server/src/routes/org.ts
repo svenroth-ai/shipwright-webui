@@ -24,6 +24,9 @@
  *   has a skill, not a charter, and Leadwright reads no charter file.)
  *   GET /api/org/leads/:leadId/{page,skill,control-status} — the assistant
  *     page's reads (WU 14B, `org-assistant.ts`).
+ *   GET /api/org/domains — the shared domain vocabulary.
+ *   (The new-assistant wizard's `/api/org/assistants*` routes are their own
+ *   router, `org-assistant-wizard.ts`, mounted next to this one: WU 9A.)
  *   POST /api/org/leads/:leadId/beat-register/release,
  *   POST /api/org/decisions/countersign — the second and third browser
  *     writes; see `org-writes.ts`, which owns both (split out once this
@@ -48,9 +51,8 @@ import type { BeatRegisterLockOptions } from "../external/org/beat-register-rele
 import { requireChartLead } from "./org-chart-lead-guard.js";
 import { registerOrgWriteActions } from "./org-writes.js";
 import { orgWriteGuard } from "./org-write-guard.js";
-import { registerLeadSetupWizardRoutes } from "./org-lead-setup-wizard.js";
 import { registerAssistantPageRoutes } from "./org-assistant.js";
-import type { TaskDomainLookup } from "../external/org/domains.js";
+import { domainsCore, type TaskDomainLookup } from "../external/org/domains.js";
 import type { LeadsRosterResponse } from "../types/org.js";
 
 const NO_TASKS: TaskTitleLookup = { get: () => undefined };
@@ -72,9 +74,8 @@ export interface OrgApiRouterDeps {
    *  taskIds instead of a real title. Also backs (W14)
    *  `GET /api/org/domains`' task-domain aggregation. */
   store?: TaskTitleLookup & TaskDomainLookup;
-  /** iterate-2026-09-07-leadwright-setup-wizard (W14) — see OrgRouterDeps. */
+  /** The configured Leadwright checkout (the assistant page's CLI reads). */
   leadwrightCheckoutRoot?: string;
-  webuiBaseUrl?: string;
 }
 
 export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
@@ -222,11 +223,10 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
   });
   // assistant-sessions WU 14B — the assistant page's reads (see org-assistant.ts).
   registerAssistantPageRoutes(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot });
-  registerLeadSetupWizardRoutes(app, {
-    leadsRoot,
-    leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot,
-    webuiBaseUrl: deps.webuiBaseUrl ?? "http://localhost:5173",
-    store: deps.store,
+  // The shared domain vocabulary (the New Issue form's domain select).
+  app.get("/api/org/domains", (c) => {
+    const result = domainsCore({ leadsRoot, store: deps.store ?? { list: () => [] } });
+    return c.json(result.body, result.status);
   });
 
   return app;

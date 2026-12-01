@@ -8,8 +8,10 @@
  * error naming the failure (AC-7, never a blank/broken screen); `absent` →
  * the "not installed" empty state (AC-6b) — this is the SAME hook the nav
  * entries filter on, so a direct `/org` visit and the nav entry agree. The
- * header's "Last night" / "New lead" links render only when `present`
- * (assistant-sessions WU B1).
+ * header's "Last night" / "New assistant" links render only when `present`
+ * (assistant-sessions WU B1). The one exception (WU 9A): with no state file
+ * but a Leadwright CLI that answers contract version 1, the "not set up"
+ * state offers to create the first assistant (`FirstAssistantLink`).
  */
 
 import { useState } from "react";
@@ -22,6 +24,7 @@ import { LeadCard } from "../components/org/LeadCard";
 import { OrgThreadList } from "../components/org/OrgThread";
 import { AuditTimelineModal } from "../components/org/AuditTimelineModal";
 import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
+import { FirstAssistantLink } from "../components/org/FirstAssistantLink";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgRoster } from "../hooks/useOrgRoster";
@@ -66,7 +69,7 @@ export default function OrgPage() {
                   data-testid="org-new-lead-button"
                   className="rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] px-3 py-1.5 text-[13px] font-medium text-[var(--color-text)] hover:bg-[var(--color-muted-bg,#ede8e1)]"
                 >
-                  New lead
+                  New assistant
                 </Link>
               </>
             ) : null}
@@ -89,6 +92,7 @@ export default function OrgPage() {
         {presence === "absent" && (
           <div className="page-container w-full" style={{ padding: "32px 0" }}>
             <LeadwrightNotSetUp testId="org-page-not-installed" subject="your organization" />
+            <FirstAssistantLink />
           </div>
         )}
         {presence === "broken" && <OrgPageErrorState />}

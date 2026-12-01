@@ -91,7 +91,6 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
     orgLstatSync,
     orgWithDecisionsLock,
     leadwrightCheckoutRoot,
-    webuiBaseUrl,
     codexWatcher,
     getCodexIntegrationMode, getCodextenderPort,
   } = args;
@@ -233,7 +232,7 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
     orgWithDecisionsLock,
     store,
     leadwrightCheckoutRoot,
-    webuiBaseUrl,
+    assistantWizard: args.assistantWizard, // WU 9A
   });
 
   return app;

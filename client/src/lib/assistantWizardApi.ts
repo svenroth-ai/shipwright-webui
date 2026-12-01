@@ -1,0 +1,154 @@
+/*
+ * assistantWizardApi.ts — the new-assistant wizard's calls (assistant-sessions
+ * WU 9A, AS-13) over `/api/org/assistants*`. Every write goes through
+ * Leadwright's CLI on the server; the browser never sees the operator secret.
+ *
+ * Every interface below is a VERBATIM mirror of
+ * `server/src/types/org-assistant-wizard.ts` (canonical) — CLAUDE.md DO-NOT #7,
+ * guarded by `server/src/types/org-assistant-wizard-schema-sync.test.ts`.
+ */
+
+import { ApiError, decodeApiError } from "./externalApi";
+import { ORG_API } from "./orgApi";
+
+export interface CreateAvailabilityView {
+  availability: "present" | "cli_ready" | "absent" | "broken";
+  reason: string | null;
+}
+
+export interface WakeOptionView {
+  type: string;
+  from: string | null;
+  label: string;
+  sourceStatus: string | null;
+}
+
+export interface WakeOptionsView {
+  options: WakeOptionView[];
+}
+
+export interface IntentItemView {
+  id: string;
+  text: string;
+}
+
+export interface IntentView {
+  purpose: string;
+  capabilities: IntentItemView[];
+  scenarios: IntentItemView[];
+  nonGoals: IntentItemView[];
+}
+
+export interface SkillCheckView {
+  skill: string;
+  durationMs: number;
+  intent: IntentView;
+  underControl: boolean;
+  changedSinceControl: boolean;
+}
+
+export interface CheckTaskCreatedView {
+  taskId: string;
+  skill: string;
+  assistant: string;
+}
+
+export interface CheckTaskResultView {
+  taskId: string;
+  status: "pending" | "done" | "failed";
+  intent: IntentView | null;
+  changed: string[];
+  skillCommit: string | null;
+  resultProblem: boolean;
+}
+
+export interface AssistantCreatedView {
+  id: string;
+  name: string;
+  stage: string;
+  status: string;
+}
+
+const BASE = `${ORG_API}/assistants`;
+
+/** A fetch that never reached the server (offline, server down): the only case that says "couldn't reach". */
+export class NetworkError extends Error {
+  constructor() {
+    super("network");
+    this.name = "NetworkError";
+  }
+}
+
+async function call(url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, { cache: "no-store", ...init });
+  } catch {
+    throw new NetworkError();
+  }
+}
+
+async function json<T>(r: Response): Promise<T> {
+  if (!r.ok) throw await decodeApiError(r);
+  return (await r.json()) as T;
+}
+
+const postJson = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export async function fetchCreateAvailability(): Promise<CreateAvailabilityView> {
+  return json(await call(`${BASE}/create-availability`));
+}
+
+export async function fetchWakeOptions(): Promise<WakeOptionsView> {
+  return json(await call(`${BASE}/wake-options`));
+}
+
+export async function fetchSkillCheck(target: string): Promise<SkillCheckView> {
+  return json(await call(`${BASE}/skill-check?target=${encodeURIComponent(target)}`));
+}
+
+export async function postSkillCheckTask(skill: string): Promise<CheckTaskCreatedView> {
+  return json(await call(`${BASE}/skill-check-task`, postJson({ skill })));
+}
+
+export async function fetchSkillCheckTask(taskId: string): Promise<CheckTaskResultView> {
+  return json(await call(`${BASE}/skill-check-task/${encodeURIComponent(taskId)}`));
+}
+
+export async function postCreateAssistant(id: string, record: Record<string, unknown>): Promise<AssistantCreatedView> {
+  return json(await call(BASE, postJson({ id, record })));
+}
+
+/**
+ * Plain words for a failed call. Only a real network failure says the server
+ * could not be reached; a server that answered and refused says so and that
+ * nothing was written (WU B2 review carry-over).
+ */
+export function wizardErrorText(err: unknown, write = false): string {
+  if (err instanceof NetworkError) return "Couldn't reach the server. Check that the Command Center is running, then try again.";
+  if (!(err instanceof ApiError)) return "Something went wrong. Try again.";
+  const p = err.payload;
+  if (p.outcomeUnknown === true) return "Leadwright did not answer clearly, so it is not known whether this was applied. Reload the Org page before trying again.";
+  // Only a refusal the server gave before anything ran (a 4xx) is known to have written nothing.
+  const nothingWritten = write && err.status < 500 ? " Nothing was written." : "";
+  switch (err.code) {
+    case "leadwright_not_configured":
+      return "Leadwright is not configured on this server (no Leadwright checkout is set).";
+    case "operator_route_refused":
+      return "This action is only allowed from the Command Center page itself, opened over https or localhost." + nothingWritten;
+    case "operator_secret_unavailable":
+      return "Leadwright's operator secret could not be read on the server. Run `leadwright secrets init` once." + nothingWritten;
+    case "validation":
+      return `Leadwright refused it: ${typeof p.message === "string" && p.message ? p.message : "a value is not valid"}.${nothingWritten}`;
+    case "leadwright_transport_failed":
+    case "leadwright_failed":
+      return "Leadwright did not answer clearly. Try again.";
+    case "busy":
+      return "Leadwright is busy right now; nothing was written. Try again in a moment.";
+    default:
+      return `The server refused (${err.code}${typeof p.reason === "string" ? `, ${p.reason}` : ""}).${nothingWritten}`;
+  }
+}

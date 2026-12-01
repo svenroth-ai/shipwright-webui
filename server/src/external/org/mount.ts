@@ -28,10 +28,11 @@ export interface MountOrgRoutersDeps {
    *  intersected here rather than widened so each router still only
    *  declares the method it actually calls. */
   store?: OrgApiRouterDeps["store"] & OrgRouterDeps["store"];
-  /** iterate-2026-09-07-leadwright-setup-wizard (W14) — passed through to
-   *  the verdict/commit routes; unset ⇒ those two fail closed. */
+  /** The configured Leadwright checkout, passed through to the org routes
+   *  that call Leadwright; unset ⇒ those fail closed. */
   leadwrightCheckoutRoot?: string;
-  webuiBaseUrl?: string;
+  /** assistant-sessions WU 9A — the new-assistant wizard (`routes/org-assistant-wizard.ts`); absent: not mounted. */
+  assistantWizard?: Hono;
 }
 
 /** FR-04.38 — mounted only when `honoHost` + `leadsRoot` are both provided. */
@@ -44,7 +45,6 @@ export function mountOrgRouters(app: Hono, deps: MountOrgRoutersDeps): void {
     orgWithDecisionsLock,
     store,
     leadwrightCheckoutRoot,
-    webuiBaseUrl,
   } = deps;
   if (!honoHost || !leadsRoot) return;
 
@@ -56,8 +56,6 @@ export function mountOrgRouters(app: Hono, deps: MountOrgRoutersDeps): void {
       leadsRouteSecret,
       lstatSync: orgLstatSync,
       withDecisionsLock: orgWithDecisionsLock,
-      leadwrightCheckoutRoot,
-      webuiBaseUrl: webuiBaseUrl ?? "http://localhost:5173",
       store,
     }),
   );
@@ -70,7 +68,7 @@ export function mountOrgRouters(app: Hono, deps: MountOrgRoutersDeps): void {
       withDecisionsLock: orgWithDecisionsLock,
       store,
       leadwrightCheckoutRoot,
-      webuiBaseUrl,
     }),
   );
+  if (deps.assistantWizard) app.route("/", deps.assistantWizard);
 }

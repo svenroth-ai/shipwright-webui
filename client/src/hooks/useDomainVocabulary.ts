@@ -7,7 +7,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 
-import { fetchDomains } from "../lib/leadSetupWizardApi";
+import { fetchDomains } from "../lib/domainsApi";
 
 export const DOMAIN_VOCABULARY_QUERY_KEY = ["org", "domains"] as const;
 

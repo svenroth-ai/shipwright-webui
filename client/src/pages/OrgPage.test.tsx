@@ -126,6 +126,25 @@ describe("OrgPage — presence-state branches", () => {
     expect(screen.queryByTestId("org-inventory-link")).toBeNull();
   });
 
+  // @covers FR-01.73
+  it("absent but the Leadwright CLI answers contract version 1: offers to create the first assistant, and only that (WU 9A)", async () => {
+    mockedPresence.mockReturnValue("absent");
+    mockedChart.mockReturnValue(chartQuery());
+    mockedRoster.mockReturnValue(rosterQuery());
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ availability: "cli_ready", reason: null }) })));
+    try {
+      renderPage();
+      expect(screen.getByTestId("org-first-assistant-pending")).toBeInTheDocument();
+      const link = await screen.findByTestId("org-first-assistant-link");
+      expect(link).toHaveAttribute("href", "/org/new-lead");
+      expect(screen.getByTestId("org-page-not-installed")).toBeInTheDocument();
+      expect(screen.queryByTestId("org-new-lead-button")).toBeNull();
+      expect(screen.queryByTestId("org-inventory-link")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   // @covers FR-01.71
   it("shows a page-level error naming the failure when broken, not a blank/broken screen (AC-7)", () => {
     mockedPresence.mockReturnValue("broken");

@@ -1,0 +1,207 @@
+/*
+ * AssistantWizard.test.tsx — the new-assistant wizard end to end in jsdom
+ * against a stubbed fetch (assistant-sessions WU 9A, AS-13): the synchronous
+ * skill check shows before any task exists, a running intent task blocks
+ * Finish, watches greys the approver, and Finish sends the record to
+ * `POST /api/org/assistants` with pending and error states.
+ */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { AssistantWizard } from "./AssistantWizard";
+
+const TASK_ID = "0b3c9a8e-0000-4000-8000-000000000001";
+const CHECK = {
+  skill: "content-publisher",
+  durationMs: 900,
+  intent: {
+    purpose: "Publishes the approved content plan.",
+    capabilities: [{ id: "CAP-1", text: "Publish: one post per item" }],
+    scenarios: [{ id: "SCN-1", text: "After the plan is approved" }],
+    nonGoals: [{ id: "NG-1", text: "Write a draft itself" }],
+  },
+  underControl: false,
+  changedSinceControl: false,
+};
+const CHART = { version: 1, po: "you", leads: { "content-planner": { domain: "content-planner", name: "Content planner", reports_to: null, manages: [], skill: "content-planner", stage: "acts", status: "active", output: "content plan" } } };
+
+type Route = { status: number; body: unknown } | (() => { status: number; body: unknown } | Promise<{ status: number; body: unknown }>);
+
+function stubFetch(routes: Record<string, Route>) {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push({ url, init });
+    // The longest matching prefix wins (`.../skill-check-task/<id>` over `.../skill-check`).
+    const key = Object.keys(routes)
+      .filter((k) => `${init?.method ?? "GET"} ${url}`.startsWith(k))
+      .sort((a, b) => b.length - a.length)[0];
+    if (!key) return { ok: false, status: 404, json: async () => ({ error: "not_stubbed" }) };
+    const r = routes[key];
+    const { status, body } = typeof r === "function" ? await r() : r;
+    return { ok: status < 300, status, json: async () => body };
+  });
+  vi.stubGlobal("fetch", fetchFn);
+  return calls;
+}
+
+function renderWizard() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <AssistantWizard />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const next = () => fireEvent.click(screen.getByTestId("assistant-wizard-next"));
+
+async function walkToCheck() {
+  fireEvent.change(screen.getByTestId("assistant-wizard-purpose"), { target: { value: "Publish the approved plan" } });
+  next();
+  fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
+  fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "C:\\skills\\content-publisher" } });
+  next();
+  await screen.findByTestId("assistant-wizard-check-result");
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("AssistantWizard — step 3, the skill check", () => {
+  // @covers FR-01.73
+  it("shows the synchronous check result before any task exists, with a pending state while it runs", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const calls = stubFetch({
+      "GET /api/org/org-chart": { status: 200, body: CHART },
+      "GET /api/org/assistants/skill-check": async () => {
+        await gate;
+        return { status: 200, body: CHECK };
+      },
+    });
+    renderWizard();
+    fireEvent.change(screen.getByTestId("assistant-wizard-purpose"), { target: { value: "Publish" } });
+    next();
+    fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
+    fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "C:\\skills\\content-publisher" } });
+    next();
+    expect(await screen.findByTestId("assistant-wizard-check-pending")).toBeInTheDocument();
+    release();
+    expect(await screen.findByTestId("assistant-wizard-check-result")).toHaveTextContent("Publishes the approved content plan.");
+    expect(screen.getByTestId("assistant-wizard-ng-NG-1")).toBeChecked();
+    expect(calls.some((c) => c.url.includes("skill-check-task"))).toBe(false);
+    expect(calls.find((c) => c.url.includes("skill-check?"))?.url).toContain(encodeURIComponent("C:\\skills\\content-publisher"));
+  });
+
+  // @covers FR-01.73
+  it("while the intent task runs the wizard cannot finish", async () => {
+    stubFetch({
+      "GET /api/org/org-chart": { status: 200, body: CHART },
+      "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
+      "POST /api/org/assistants/skill-check-task": { status: 200, body: { taskId: TASK_ID, skill: "content-publisher", assistant: "content-publisher" } },
+      [`GET /api/org/assistants/skill-check-task/${TASK_ID}`]: { status: 200, body: { taskId: TASK_ID, status: "pending", intent: null, changed: [], skillCommit: null, resultProblem: false } },
+      "GET /api/org/assistants/wake-options": { status: 200, body: { options: [] } },
+    });
+    renderWizard();
+    await walkToCheck();
+    fireEvent.click(screen.getByTestId("assistant-wizard-intent-task-create"));
+    await waitFor(() => expect(screen.getByTestId("assistant-wizard-intent-task")).toHaveAttribute("data-status", "pending"));
+    next();
+    fireEvent.change(screen.getByTestId("assistant-wizard-output"), { target: { value: "published post" } });
+    next();
+    fireEvent.change(screen.getByTestId("assistant-wizard-name"), { target: { value: "Content publisher" } });
+    expect(screen.getByTestId("assistant-wizard-next")).toBeDisabled();
+    expect(screen.getByTestId("assistant-wizard-blocker")).toHaveTextContent(/still running/);
+  });
+
+  // @covers FR-01.73
+  it("the intent task targets the chosen assistant, warns it may change that skill, and the operator can stop waiting", async () => {
+    const chart = { ...CHART, leads: { "content-planner": { ...CHART.leads["content-planner"], skill: "planning-skill" } } };
+    const calls = stubFetch({
+      "GET /api/org/org-chart": { status: 200, body: chart },
+      "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
+      "POST /api/org/assistants/skill-check-task": { status: 200, body: { taskId: TASK_ID, skill: "content-planner", assistant: "content-planner" } },
+      [`GET /api/org/assistants/skill-check-task/${TASK_ID}`]: { status: 200, body: { taskId: TASK_ID, status: "pending", intent: null, changed: [], skillCommit: null, resultProblem: false } },
+    });
+    renderWizard();
+    fireEvent.change(screen.getByTestId("assistant-wizard-purpose"), { target: { value: "Plan" } });
+    next();
+    fireEvent.click((await screen.findAllByTestId("assistant-wizard-skill-opt"))[0]);
+    next();
+    await screen.findByTestId("assistant-wizard-check-result");
+    expect(screen.getByTestId("assistant-wizard-intent-task-owner")).toHaveTextContent("content-planner uses today");
+    fireEvent.click(screen.getByTestId("assistant-wizard-intent-task-create"));
+    await waitFor(() => expect(screen.getByTestId("assistant-wizard-intent-task")).toHaveAttribute("data-status", "pending"));
+    const post = calls.find((c) => c.init?.method === "POST" && c.url.endsWith("/skill-check-task"));
+    expect(JSON.parse(String(post?.init?.body))).toEqual({ skill: "content-planner" });
+    fireEvent.click(screen.getByTestId("assistant-wizard-intent-task-detach"));
+    expect(screen.getByTestId("assistant-wizard-intent-task-create")).toBeInTheDocument();
+  });
+});
+
+describe("AssistantWizard — step 4 and Finish", () => {
+  // @covers FR-01.73
+  it("watches greys the approver; proposes + 'Content plan approved — Content planner' creates with approver you", async () => {
+    const calls = stubFetch({
+      "GET /api/org/org-chart": { status: 200, body: CHART },
+      "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
+      "GET /api/org/assistants/wake-options": {
+        status: 200,
+        body: { options: [{ type: "output_approved", from: "content-planner", label: "Content plan approved — Content planner", sourceStatus: "active" }] },
+      },
+      "POST /api/org/assistants": { status: 200, body: { id: "content-publisher", name: "Content publisher", stage: "proposes", status: "active" } },
+    });
+    renderWizard();
+    await walkToCheck();
+    next();
+    expect(screen.getByTestId("assistant-wizard-approver")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("assistant-wizard-stage-proposes"));
+    expect(screen.getByTestId("assistant-wizard-approver")).not.toBeDisabled();
+    fireEvent.click(screen.getByTestId("assistant-wizard-wake-event"));
+    await waitFor(() => expect(screen.getByTestId("assistant-wizard-event")).not.toBeDisabled());
+    fireEvent.change(screen.getByTestId("assistant-wizard-event"), { target: { value: "output_approved|content-planner" } });
+    fireEvent.change(screen.getByTestId("assistant-wizard-output"), { target: { value: "published post" } });
+    next();
+    fireEvent.change(screen.getByTestId("assistant-wizard-name"), { target: { value: "Content publisher" } });
+    next();
+    expect(await screen.findByTestId("assistant-wizard-created")).toHaveTextContent("Content publisher is set up");
+    const post = calls.find((c) => c.init?.method === "POST" && c.url === "/api/org/assistants");
+    const sent = JSON.parse(String(post?.init?.body)) as { id: string; record: Record<string, unknown> };
+    expect(sent.id).toBe("content-publisher");
+    expect(sent.record).toMatchObject({ stage: "proposes", approver: "you", wake: { event: { type: "output_approved", from: "content-planner" } }, skill: "content-publisher" });
+  });
+
+  // @covers FR-01.73
+  it("a refusal says nothing was written; only a network failure says the server could not be reached", async () => {
+    let fail: "refuse" | "network" = "refuse";
+    stubFetch({
+      "GET /api/org/org-chart": { status: 200, body: CHART },
+      "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
+      "GET /api/org/assistants/wake-options": { status: 200, body: { options: [] } },
+      "POST /api/org/assistants": () => {
+        if (fail === "network") throw new TypeError("Failed to fetch");
+        return { status: 409, body: { error: "invalid_state" } };
+      },
+    });
+    renderWizard();
+    await walkToCheck();
+    next();
+    fireEvent.change(screen.getByTestId("assistant-wizard-output"), { target: { value: "published post" } });
+    next();
+    fireEvent.change(screen.getByTestId("assistant-wizard-name"), { target: { value: "Content publisher" } });
+    next();
+    const refused = await screen.findByTestId("assistant-wizard-finish-error");
+    expect(refused).toHaveTextContent("The server refused (invalid_state). Nothing was written.");
+    expect(refused).not.toHaveTextContent(/reach/);
+    expect(refused).toHaveTextContent("Nothing was written.");
+    fail = "network";
+    next();
+    await waitFor(() => expect(screen.getByTestId("assistant-wizard-finish-error")).toHaveTextContent("Couldn't reach the server"));
+  });
+});

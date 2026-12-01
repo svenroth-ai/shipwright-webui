@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/svenroth-ai/leadwright/schemas/leadwright-state.schema.json",
   "title": "LeadwrightState",
-  "description": "Leadwright's own state: assistants, outputs, messages, items, watch assignments and runtime counters. Lives at <leadsRoot>/leadwright.json; a missing file is an empty store, and a zero-length file is damage (a lost write), never an empty store. Leadwright is the only writer (under a lock on the sibling file leadwright.json.lock-target); every other reader validates against this mirror. Not enforced by this mirror, only by Leadwright: readRoots, writeRoots and watchPaths are absolute paths on the host OS (lib/path-fully-qualified.ts); budget.pause_at is below budget.hard_stop_at; and the rules across records (no reporting loop, approver is \"you\" or the assistant's reports_to and never itself, no assistant wakes on its own output, trustApprovals and every referenced assistant exist, a non-archived assistant references no archived one, a message names an existing output in about and an existing message in replyTo and is not to its sender, and an output_approval or message item names an existing output or message) live in lib/leadwright-state-validate.ts. GENERATED from lib/leadwright-state-schema.ts by scripts/generate-leadwright-state-schema.ts; do not hand-edit.",
+  "description": "Leadwright's own state: assistants, outputs, messages, items, watch assignments and runtime counters. Lives at <leadsRoot>/leadwright.json; a missing file is an empty store, and a zero-length file is damage (a lost write), never an empty store. Leadwright is the only writer (under a lock on the sibling file leadwright.json.lock-target); every other reader validates against this mirror. Not enforced by this mirror, only by Leadwright: readRoots, writeRoots, watchPaths and watchedProjects are absolute paths on the host OS (lib/path-fully-qualified.ts); budget.pause_at is below budget.hard_stop_at; and the rules across records (no reporting loop, approver is \"you\" or the assistant's reports_to and never itself, no assistant wakes on its own output, trustApprovals and every referenced assistant exist, a non-archived assistant references no archived one, a message names an existing output in about and an existing message in replyTo and is not to its sender, and an output_approval or message item names an existing output or message) live in lib/leadwright-state-validate.ts. GENERATED from lib/leadwright-state-schema.ts by scripts/generate-leadwright-state-schema.ts; do not hand-edit.",
   "type": "object",
   "properties": {
     "schemaVersion": {
@@ -312,6 +312,15 @@
                 "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
               }
             },
+            "watchedProjects": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+              },
+              "maxItems": 20
+            },
             "pluginDirs": {
               "type": "array",
               "items": {
@@ -583,6 +592,15 @@
                 "minLength": 1,
                 "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
               }
+            },
+            "watchedProjects": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+              },
+              "maxItems": 20
             },
             "pluginDirs": {
               "type": "array",
@@ -894,7 +912,8 @@
                 "message",
                 "brake",
                 "interrupted",
-                "learning_fold"
+                "learning_fold",
+                "card_proposal"
               ]
             },
             "assistant": {
@@ -955,7 +974,8 @@
                 "message",
                 "brake",
                 "interrupted",
-                "learning_fold"
+                "learning_fold",
+                "card_proposal"
               ]
             },
             "assistant": {

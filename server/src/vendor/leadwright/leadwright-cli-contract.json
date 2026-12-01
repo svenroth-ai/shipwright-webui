@@ -15,7 +15,12 @@
     "contract": "read, no file touched; contractVersion, secretsContractVersion and this command list, for a caller to check before its first write",
     "state list": "every assistant; read",
     "state get <id>": "one assistant with the ones reporting to it (manages) and the ones waking on its output (subscribers); read",
-    "state create <id> --stdin": "operator only; stdin.record is the assistant without rev",
+    "state create <id> --stdin": "operator only; stdin.record is the assistant without rev; one call stores it and prepares its working folder <leadsRoot>/<id>/work (workDir), a folder that is a link or lies outside the leads root refuses the create",
+    "state update <id> --group <skill|approver|wake-output|stage|roots|budget|status> --if-match <rev> --stdin": "operator only; one edit dialog: stdin.change may name only that group's fields (skill; approver; wake and output; stage; readRoots and writeRoots; budget; status), anything else is validation; status follows set-status's rules; a stale revision is a conflict carrying the record as it is now",
+    "wake options <id>": "read; the wake picker: one output_approved event per other assistant that is not archived (label 'output approved - assistant', its status) and the fixed events; never the assistant's own output",
+    "wake options --new": "read; the same picker for an assistant not created yet: every non-archived assistant's output and the fixed events",
+    "skill check-task create <assistant|skill> [--control on]": "operator only; writes a draft board task of kind skill-check (leadTaskKind, skillCheckSkill, domain = the assistant) into the task list for the skill check's model step; a skill name stands for the one non-archived assistant with that skill; refused when another assistant's skill lies inside the skill's folder, is the same folder under another name, or cannot be resolved (error.reason skill-nested; task-launch-spec checks it again at the start), for a user skill, or for an archived assistant; --control on asks the session to put the skill under control at the end; audited",
+    "skill check-task result <taskId>": "read; status pending until the task is done (failed when its launch failed or the session handed off as failed or escalated; a task released back to draft stays pending); then the session's result file skill-check-results/<taskId>.json in the assistant's working folder: findings, intent, changed, skillCommit (and whether that commit exists), or resultProblem when the file is missing or malformed",
     "state update <id> --if-match <rev> --stdin": "operator only; stdin.change holds only the fields to change; null clears an optional field and is refused on a field with a default; status goes through set-status and restore",
     "state set-status <id> <active|inactive|archived> [--if-match <rev>]": "operator only; an archived assistant comes back only through restore",
     "state restore <id> [--if-match <rev>]": "operator only; sets inactive and keeps the stage",
@@ -28,9 +33,9 @@
     "skill output-check <id> <ref>": "read; runs the assistant's declared output check script (output.check, inside its skill folder; .py or .js/.mjs/.cjs) with the output reference as its one argument: exit 0 passed, 1 not passed (its stdout says why), anything else a failed run",
     "skill requirements <id|folder>": "read; derive_requirements.py drafts the skill's requirements (one AC per rule line) and classify_acs.py sorts them and lists the questions to ask; SC's own JSON (draft, classified, grill); nothing is written into the skill",
     "skill trace <id|folder>": "read; trace_check.py on the skill's baseline/trace.json (runs the skill's own tests): SC's status JSON (counts, per-AC status) and holds; no trace.json: validation with error.reason skill-trace-missing",
-    "skill enforce <id|folder>": "read; the skill's hooks in the skill-check tool's rule file (enforce.py list): enabled, id, say, tool, match",
-    "skill control-on <id>": "operator; control.py on, the Fix behind the control hint: puts the skill under control (writes its baseline/approved.json and README.md) when every instruction has a passing check and the owner confirmed its intent; else underControl false with the reasons; audited; never run automatically",
-    "skill enforce-switch <id> on|off [hook]": "operator; enforce.py on|off for the skill's hooks (all, or one hook id) in the skill-check tool's rule file; no such hook: not-found with error.reason enforce-rule-not-found; audited",
+    "skill enforce <id|folder>": "read; the skill's hooks in the skill-check tool's rule file (enforce.py list): enabled, id, say, tool, match; a line of another skill that cannot be read is skipped and counted in unreadable, one of this skill's fails the listing; refused as validation with error.reason enforce-name-ambiguous when another assistant's skill folder has the same name (the tool keys hooks by that name)",
+    "skill control-on <id>": "operator; control.py on, the Fix behind the control hint: puts the skill under control (writes its baseline/approved.json and README.md) when every instruction has a passing check and the owner confirmed its intent; else underControl false with the reasons and changed false (audited as unchanged); audited; never run automatically",
+    "skill enforce-switch <id> on|off [hook]": "operator; enforce.py on|off for the skill's hooks (all, or one hook id) in the skill-check tool's rule file; no such hook: not-found with error.reason enforce-rule-not-found; serialised by a Leadwright lock, and when the tool rewrote its rule file on a not-found or a failure the previous file is put back and the message says so; enforce-name-ambiguous as for skill enforce; audited",
     "learning list <id>": "read; every non-blank line of the assistant's learnings file with its number, hash and folded flag; unfolded, listHash (the fold's If-Match), and remind (5 or more lines not folded yet); while remind holds, exactly one learning_fold item of the assistant is open",
     "learning edit <id> --line <n> --if-match <hash> --stdin": "operator only; stdin.text holds the line's new words, the date, tags and pointer stay; a line that changed since it was listed is a conflict carrying the current lines",
     "learning remove <id> --line <n> --if-match <hash>": "operator only; removes that line; a line that changed since it was listed is a conflict carrying the current lines",
@@ -42,7 +47,7 @@
     "message reply <message id> --text <text>": "an assistant's own task only, the message's recipient; goes back to its sender with the same topic; the original becomes answered once the reply is sent",
     "message list [--unread] [--assistant <id>]": "read; --assistant: messages it sent or received; --unread: only sent messages addressed to it (or to anyone); listing marks nothing read; inside a session only the calling assistant's own messages (--assistant naming another is denied, a refused caller is denied)",
     "inbox list": "read; the open items, oldest first",
-    "task-launch-spec <taskId> --webui-checkout <folder>": "the launcher only (denied inside an assistant session); for a task claimed by an active assistant: writes the task's guard settings into <leadsRoot>/.task-settings/ and returns the launch (cwd, settingsPath, tools, allowedTools, permissionMode default, extraArgs, pluginDirs, env, claudeOnlyEnv, firstPromptLine; for an acts assistant's task also controlHint, control.py check run before the start, which never refuses it); an unclaimed task, a claimedBy that is not an active assistant, or a skill that does not resolve under skillRoots is refused and no guard file is written",
+    "task-launch-spec <taskId> --webui-checkout <folder>": "the launcher only (denied inside an assistant session); for a task claimed by an active assistant: writes the task's guard settings into <leadsRoot>/.task-settings/ and returns the launch (cwd, settingsPath, tools, allowedTools, permissionMode default, extraArgs, pluginDirs, env, claudeOnlyEnv, firstPromptLine; for an acts assistant's task also controlHint: the stored answer of control.py check with its freshness; the launch never runs or waits for the check, a missing or stale answer starts one background refresh per assistant, and the hint never refuses the launch); an unclaimed task, a claimedBy that is not an active assistant, or a skill that does not resolve under skillRoots is refused and no guard file is written",
     "secrets <init|rotate [operator|daemon]|status>": "the credentials of schemas/secrets-contract.json; its reply also carries secretsContractVersion"
   },
   "evolution": [
@@ -225,6 +230,9 @@
             },
             "additionalProperties": {}
           },
+          "workDir": {
+            "type": "string"
+          },
           "changed": {
             "type": "boolean"
           }
@@ -235,7 +243,253 @@
           "command",
           "id",
           "assistant",
+          "workDir",
           "changed"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "wake options"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "event": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": {}
+                },
+                "label": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sourceStatus": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "event",
+                "label",
+                "source"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "options"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "skill check-task create"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "skill": {
+            "type": "string"
+          },
+          "control": {
+            "type": "boolean"
+          },
+          "assistant": {
+            "type": "string"
+          },
+          "resultPath": {
+            "type": "string"
+          },
+          "task": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "taskId",
+          "skill",
+          "control",
+          "assistant",
+          "resultPath",
+          "task"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "skill check-task result"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "skill": {
+            "type": "string"
+          },
+          "control": {
+            "type": "boolean"
+          },
+          "assistant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "handoff": {
+            "anyOf": [
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "done",
+              "failed"
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "findings": {
+                    "type": "array",
+                    "items": {}
+                  },
+                  "intent": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "changed": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "skillCommit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "findings",
+                  "intent",
+                  "changed",
+                  "skillCommit"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resultProblem": {
+            "type": "string"
+          },
+          "skillCommitFound": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "taskId",
+          "skill",
+          "control",
+          "assistant",
+          "state",
+          "handoff",
+          "status",
+          "result"
         ],
         "additionalProperties": {}
       },
@@ -974,6 +1228,11 @@
               ],
               "additionalProperties": {}
             }
+          },
+          "unreadable": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -984,7 +1243,8 @@
           "skill",
           "skillDir",
           "durationMs",
-          "rules"
+          "rules",
+          "unreadable"
         ],
         "additionalProperties": {}
       },
@@ -1028,6 +1288,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "changed": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1039,7 +1302,8 @@
           "skillDir",
           "durationMs",
           "underControl",
-          "lines"
+          "lines",
+          "changed"
         ],
         "additionalProperties": {}
       },
@@ -1907,13 +2171,102 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "cachedAt": {
+                    "type": "string"
+                  },
+                  "freshness": {
+                    "type": "string",
+                    "enum": [
+                      "fresh",
+                      "stale"
+                    ]
+                  },
+                  "refresh": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "started",
+                      "already-running",
+                      "could-not-start",
+                      "not-cacheable",
+                      "cooling-down"
+                    ]
+                  },
+                  "lastRefreshError": {
+                    "type": "object",
+                    "properties": {
+                      "reason": {
+                        "type": "string"
+                      },
+                      "message": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason",
+                      "message",
+                      "at"
+                    ],
+                    "additionalProperties": {}
                   }
                 },
                 "required": [
                   "underControl",
                   "changedSinceControl",
                   "lines",
-                  "durationMs"
+                  "durationMs",
+                  "cachedAt",
+                  "freshness",
+                  "refresh"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "freshness": {
+                    "type": "string",
+                    "const": "missing"
+                  },
+                  "refresh": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "started",
+                      "already-running",
+                      "could-not-start",
+                      "not-cacheable",
+                      "cooling-down"
+                    ]
+                  },
+                  "lastRefreshError": {
+                    "type": "object",
+                    "properties": {
+                      "reason": {
+                        "type": "string"
+                      },
+                      "message": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason",
+                      "message",
+                      "at"
+                    ],
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "freshness",
+                  "refresh"
                 ],
                 "additionalProperties": {}
               },

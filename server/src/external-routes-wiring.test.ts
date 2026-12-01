@@ -107,11 +107,10 @@ describe("buildExternalRoutesArgs", () => {
     expect((d.ptyManager as unknown as { kill: ReturnType<typeof vi.fn> }).kill).toHaveBeenCalledWith("t1");
   });
 
-  it("carries leadsRoot / leadsRouteSecret / leadwrightCheckoutRoot from config, and a webuiBaseUrl", () => {
+  it("carries leadsRoot / leadsRouteSecret / leadwrightCheckoutRoot from config", () => {
     const args = buildExternalRoutesArgs(deps());
     expect(args.leadsRoot).toBe("/abs/leads");
     expect(args.leadsRouteSecret).toBe("secret");
     expect(args.leadwrightCheckoutRoot).toBe("/abs/leadwright");
-    expect(args.webuiBaseUrl).toMatch(/^http:\/\/localhost:\d+$/);
   });
 });

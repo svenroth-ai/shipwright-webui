@@ -4,6 +4,8 @@
  * out (iterate-2026-09-07-leadwright-setup-wizard) to keep index.ts under
  * the bloat ceiling — pure object construction, no new behavior.
  */
+import path from "node:path";
+
 import { getProfilesDir, loadProfile as loadProfileReal } from "./core/profile-loader.js";
 import { createPreviewProfileResolver, type ResolvedPreviewProfile } from "./core/custom-profile-loader.js";
 import type { ProjectManager } from "./core/project-manager.js";
@@ -18,6 +20,8 @@ import type { CreateExternalRoutesArgs } from "./external/create-external-routes
 import type { CodexTaskWatcher } from "./core/codex-task-watcher.js";
 import type { TrustedOriginPolicy } from "./lib/resolveTrustedOrigins.js";
 import { wireAssistantStart } from "./external/assistant-start/wiring.js";
+import { createOperatorRouteGuard, fileOperatorRouteAudit } from "./lib/operator-route-guard.js";
+import { createAssistantWizardRouter } from "./routes/org-assistant-wizard.js";
 
 export interface ExternalRoutesWiringDeps {
   sdkSessionsStore: SdkSessionsStore;
@@ -56,6 +60,9 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     getCodextenderPort,
     trustedOriginPolicy,
   } = deps;
+
+  // ONE audit sink for every operator route: each sink rotates the file on its first write.
+  const operatorAudit = trustedOriginPolicy ? fileOperatorRouteAudit(config.registryDir) : undefined;
 
   const previewProfiles = createPreviewProfileResolver({
     bundled: (n) => loadProfileReal(n, getProfilesDir()) as ResolvedPreviewProfile | null,
@@ -112,7 +119,6 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     leadsRouteSecret: config.leadsRouteSecret,
     // iterate-2026-09-07-leadwright-setup-wizard (W14)
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
-    webuiBaseUrl: `http://localhost:${process.env.VITE_PORT ?? "5173"}`,
     codexWatcher,
     getCodexIntegrationMode,
     getCodextenderPort,
@@ -126,7 +132,19 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
           leadsRoot: config.leadsRoot,
           leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
           jsonlExistsOnDisk: async (uuid) => (await sessionWatcher.findByUuid(uuid)) !== null,
+          audit: operatorAudit,
         })
       : undefined,
+    // WU 9A — the new-assistant wizard; its two operator calls sit behind the same guard and audit.
+    assistantWizard:
+      trustedOriginPolicy && operatorAudit
+        ? createAssistantWizardRouter({
+            honoHost,
+            leadsRoot: config.leadsRoot,
+            leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
+            sdkSessionsPath: path.join(config.registryDir, "sdk-sessions.json"),
+            operatorGuard: createOperatorRouteGuard({ policy: trustedOriginPolicy, audit: operatorAudit }),
+          })
+        : undefined,
   };
 }

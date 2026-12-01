@@ -7,9 +7,9 @@
  * write — the org chart, the daemon config and a lead's charter — are no
  * longer read by Leadwright (LW 0A2, LW 0B), and leadwright.json itself is
  * written only through the CLI. A write to any of them answers 409
- * "moved to leadwright.json" and touches nothing:
- *   - POST /api/{external/,}org/leads/commit (the legacy lead setup wizard's
- *     Finish; see commit.ts),
+ * "moved to leadwright.json" and touches nothing (the legacy wizard's
+ * frozen Finish route is gone since WU 9A; the new wizard creates through
+ * `leadwright state create`, routes/org-assistant-wizard.ts):
  *   - PUT /api/external/org/file for one of the targets below (file-write.ts).
  * The shared organisation documents (conventions, principal, AGENTS,
  * decision log, proposed decisions) are unchanged; learnings edits move to
