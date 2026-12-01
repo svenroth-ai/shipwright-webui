@@ -37,7 +37,8 @@ export function restoreErrorText(err: unknown): string {
       return "it changed since this list was read; the list is up to date now, try again";
     }
     if (err.code === "operator_route_refused" && err.payload.reason === "sec_fetch_site_not_same_origin") {
-      return "restoring needs the Command Center opened over HTTPS or on localhost; this browser sends no proof that the request comes from its own page";
+      // The server's operator-route guard decides (WU 4A3 owns its rule); the page only names its reason.
+      return "this browser sent no proof that the request comes from the Command Center's own page; open it over HTTPS or on localhost";
     }
     if (err.code === "operator_route_refused") return "the Command Center accepts a restore only from its own page in this browser (opened over HTTPS or localhost)";
     if (err.code === "operator_route_unavailable") return "restoring is not available on this Command Center";
@@ -109,7 +110,8 @@ export function OrgArchivedList() {
   if (archived.isError) {
     return (
       <p className="org-archived" role="alert" data-testid="org-archived-error">
-        Couldn't read the archived assistants: {archived.error instanceof Error ? archived.error.message : "unknown error"}
+        {/* The page itself names a broken state file; here only a short line, never a raw server code. */}
+        Couldn't read the archived assistants. Reload the page to try again.
       </p>
     );
   }
@@ -160,9 +162,6 @@ export function OrgArchivedList() {
     setConfirm({ assistant, preview });
   };
 
-  // The operator-route guard needs Fetch Metadata, which a browser sends only to HTTPS or localhost:
-  // on plain http the restore would be refused after a preview had already run Leadwright.
-  const secure = typeof window === "undefined" || window.isSecureContext !== false;
   const label = `${list.length} archived assistant${list.length === 1 ? "" : "s"}`;
   return (
     <div className="org-archived" data-testid="org-archived">
@@ -176,11 +175,6 @@ export function OrgArchivedList() {
           {label}
         </button>
       )}
-      {open && list.length > 0 && !secure && (
-        <p className="org-archived-note" data-testid="org-archived-insecure">
-          Restoring needs the Command Center opened over HTTPS or on localhost.
-        </p>
-      )}
       {open && list.length > 0 && (
         <ul className="org-archived-list" data-testid="org-archived-list">
           {list.map((a) => {
@@ -192,7 +186,7 @@ export function OrgArchivedList() {
                 <button
                   type="button"
                   className="org-btn"
-                  disabled={!secure || busy !== null || confirm !== null}
+                  disabled={busy !== null || confirm !== null}
                   aria-busy={mine !== null}
                   onClick={() => void start(a)}
                   data-testid="org-archived-restore"

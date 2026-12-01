@@ -161,20 +161,15 @@ describe("OrgArchivedList (WU 14A, AS-18)", () => {
   });
 
   // @covers FR-01.71
-  it("on a page that is not a secure context (plain http), Restore is disabled with the reason and nothing runs", async () => {
+  it("leaves Restore to the server's guard: a refused preview is named on the row and nothing is restored", async () => {
     list.mockResolvedValue({ archived: ARCHIVED });
-    // jsdom does not define isSecureContext (the component reads "undefined" as secure); define it for this test.
-    Object.defineProperty(window, "isSecureContext", { value: false, configurable: true });
-    try {
-      renderList();
-      await openList();
-      expect(screen.getByTestId("org-archived-insecure")).toHaveTextContent("HTTPS or on localhost");
-      expect(within(row("planner")).getByTestId("org-archived-restore")).toBeDisabled();
-      fireEvent.click(within(row("planner")).getByTestId("org-archived-restore"));
-      expect(preview).not.toHaveBeenCalled();
-    } finally {
-      delete (window as { isSecureContext?: boolean }).isSecureContext;
-    }
+    preview.mockRejectedValue(new ApiError("cross_site_refused", 403, { error: "cross_site_refused" }));
+    renderList();
+    await openList();
+    expect(within(row("planner")).getByTestId("org-archived-restore")).toBeEnabled();
+    fireEvent.click(within(row("planner")).getByTestId("org-archived-restore"));
+    expect(await within(row("planner")).findByTestId("org-archived-restore-error")).toHaveTextContent(/.+/);
+    expect(restore).not.toHaveBeenCalled();
   });
 
   it("maps the server's refusals to plain words", () => {
@@ -189,6 +184,8 @@ describe("OrgArchivedList (WU 14A, AS-18)", () => {
   it("says plainly when the archived list cannot be read", async () => {
     list.mockRejectedValue(new ApiError("leadwright_state_invalid", 502, {}));
     renderList();
-    expect(await screen.findByTestId("org-archived-error")).toHaveTextContent("leadwright_state_invalid");
+    const error = await screen.findByTestId("org-archived-error");
+    expect(error).toHaveTextContent("Couldn't read the archived assistants");
+    expect(error).not.toHaveTextContent("leadwright_state_invalid");
   });
 });

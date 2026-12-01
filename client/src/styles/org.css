@@ -26,6 +26,8 @@
 .org-page .ax-you b { display: block; font-size: 14px; }
 .org-page .ax-you-r { display: block; font-size: 11.5px; color: #57534e; }
 .org-page .ax-tree ul { position: relative; display: flex; justify-content: center; margin: 0; padding: 20px 0 0; list-style: none; }
+/* A tree wider than the sheet grows to its content and scrolls; centred inside, it never clips on the left. */
+.org-page .ax-tree > .ax-lvl { width: max-content; min-width: 100%; }
 .org-page .ax-tree li { position: relative; display: flex; flex-direction: column; align-items: center; padding: 20px 6px 0; }
 .org-page .ax-tree li::before, .org-page .ax-tree li::after {
   content: ""; position: absolute; top: 0; right: 50%; width: 50%; height: 20px; border-top: 2px solid var(--g300);

@@ -93,7 +93,7 @@ describe("OrgChart (WU 14A, AS-8)", () => {
     expect(planner.getByTestId("org-chart-node-state")).toHaveTextContent("resting");
     expect(planner.getByTestId("org-chart-node-line")).toHaveTextContent("Wakes every 1 hr");
     expect(within(node("writer")).getByTestId("org-chart-node-state")).toHaveTextContent("working");
-    expect(within(node("writer")).getByTestId("org-chart-node-line")).toHaveTextContent("Wakes on: Content plan approved — Content planner");
+    expect(within(node("writer")).getByTestId("org-chart-node-line")).toHaveTextContent("Wakes when Content planner's output is approved");
     expect(within(node("triage")).getByTestId("org-chart-node-state")).toHaveTextContent("needs attention");
     expect(within(node("triage")).getByTestId("org-chart-node-line")).toHaveTextContent("Wakes on: triage entry");
   });

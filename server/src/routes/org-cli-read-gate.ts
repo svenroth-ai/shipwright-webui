@@ -12,10 +12,10 @@
  *   - `cliReadSiteGuard` refuses a request the browser marks
  *     `Sec-Fetch-Site: cross-site` or `same-site` (another website, another
  *     localhost port) with 403 `cross_site_refused` before the handler runs.
- *     Same rule and same answer as `orgWriteGuard` for writes: `same-origin`
- *     and `none` (typed into the address bar) pass, and so does a request
- *     with no Fetch Metadata at all (a non-browser caller, or a plain-http
- *     LAN origin a browser sends no metadata to). Not an authentication.
+ *     Exactly those two values (operator decision 2026-12-01, plain http over
+ *     Tailscale): `same-origin`, `none`, any other value, and a request with
+ *     no Fetch Metadata at all (a non-browser caller, or a plain-http origin a
+ *     browser sends no metadata to) pass. Not an authentication.
  *   - `createCliReadLimiter` coalesces: while one run for a (command, id)
  *     key is in flight, a second request for the same key shares its result
  *     instead of starting another child. Distinct keys run in parallel up to
@@ -30,7 +30,7 @@ import type { MiddlewareHandler } from "hono";
 
 export const cliReadSiteGuard: MiddlewareHandler = async (c, next) => {
   const site = c.req.header("sec-fetch-site");
-  if (site !== undefined && site !== "same-origin" && site !== "none") return c.json({ error: "cross_site_refused" }, 403);
+  if (site === "cross-site" || site === "same-site") return c.json({ error: "cross_site_refused" }, 403);
   return next();
 };
 

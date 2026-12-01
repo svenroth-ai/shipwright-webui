@@ -40,7 +40,7 @@ export function wakeLine(lead: OrgChartLeadView, chart: OrgChartView, entry: Lea
   if (from !== null) {
     const source = Object.hasOwn(chart.leads, from) ? chart.leads[from] : undefined;
     if (source?.status === "inactive") return { text: "Wakes on an inactive assistant", warn: true };
-    if (source) return { text: `Wakes on: ${source.output} approved — ${source.name}`, warn: false };
+    if (source) return { text: `Wakes when ${source.name}'s output is approved`, warn: false };
     // Not on the chart: archived (or gone), so it will not wake this one either.
     return { text: "Wakes on an assistant that is not on the chart", warn: true };
   }

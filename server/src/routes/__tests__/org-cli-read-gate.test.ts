@@ -86,7 +86,7 @@ describe("cliReadSiteGuard — no Leadwright run for another site", () => {
   it("lets the page's own request, a typed address and a caller without Fetch Metadata through", async () => {
     const guarded = new Hono();
     guarded.get("/x", cliReadSiteGuard, (c) => c.text("ran"));
-    for (const headers of [{ "Sec-Fetch-Site": "same-origin" }, { "Sec-Fetch-Site": "none" }, {}]) {
+    for (const headers of [{ "Sec-Fetch-Site": "same-origin" }, { "Sec-Fetch-Site": "none" }, { "Sec-Fetch-Site": "some-future-value" }, {}]) {
       expect((await guarded.request("/x", { headers })).status).toBe(200);
     }
   });

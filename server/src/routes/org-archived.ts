@@ -109,6 +109,8 @@ export function registerArchivedRoutes(app: Hono, deps: ArchivedRouteDeps): void
     if (!read.ok) return read.response;
     const body: RestorePreviewView = {
       id,
+      // From the reader's check just before the CLI ran (the preview reply carries no rev). A write in
+      // between makes the restore answer 412, which the page shows as "changed, try again".
       rev: (gate.state.assistants ?? {})[id].rev,
       stage: read.value.stage,
       subscribers: read.value.subscribers.map((sid) => ({ id: sid, name: nameOf(gate.state, sid) })),
