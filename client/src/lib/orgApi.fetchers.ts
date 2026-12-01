@@ -16,6 +16,9 @@ import type {
   LeadsRosterResponse,
   OrgThreadsResponse,
   AuditLogPage,
+  ArchivedAssistantsResponse,
+  RestorePreviewView,
+  RestoreResultView,
 } from "./orgApi";
 
 /** Thrown by {@link fetchOrgChart} when Leadwright is confirmed absent
@@ -109,4 +112,29 @@ export async function fetchLeadAuditLog(
   );
   if (!r.ok) throw await decodeApiError(r);
   return (await r.json()) as AuditLogPage;
+}
+
+/** `GET /api/org/archived` — the archived assistants, off the chart (WU 14A, AS-18). */
+export async function fetchArchivedAssistants(): Promise<ArchivedAssistantsResponse> {
+  const r = await fetch(`${ORG_API}/archived`, { cache: "no-store" });
+  if (!r.ok) throw await decodeApiError(r);
+  return (await r.json()) as ArchivedAssistantsResponse;
+}
+
+/** `GET /api/org/archived/:id/restore-preview` — Leadwright's own preview: the stage it comes back with and its subscribers. */
+export async function fetchRestorePreview(id: string): Promise<RestorePreviewView> {
+  const r = await fetch(`${ORG_API}/archived/${encodeURIComponent(id)}/restore-preview`, { cache: "no-store" });
+  if (!r.ok) throw await decodeApiError(r);
+  return (await r.json()) as RestorePreviewView;
+}
+
+/** `POST /api/org/archived/:id/restore` — restores the record the list showed (`rev`); a newer one answers 412. */
+export async function restoreAssistant(id: string, rev: number): Promise<RestoreResultView> {
+  const r = await fetch(`${ORG_API}/archived/${encodeURIComponent(id)}/restore`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rev }),
+  });
+  if (!r.ok) throw await decodeApiError(r);
+  return (await r.json()) as RestoreResultView;
 }

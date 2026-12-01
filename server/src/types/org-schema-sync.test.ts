@@ -187,6 +187,12 @@ describe("org-schema sync — flat interfaces", () => {
     "BeatRegisterEntryView",
     "OrgThreadRoundView",
     "OrgThreadCardView",
+    "OrgChartWakeView",
+    "ArchivedAssistantView",
+    "ArchivedAssistantsResponse",
+    "RestoreSubscriberView",
+    "RestorePreviewView",
+    "RestoreResultView",
   ])(
     "%s: server canonical and client mirror declare the same field set",
     (name) => {

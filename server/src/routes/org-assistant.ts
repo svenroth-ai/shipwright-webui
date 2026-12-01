@@ -20,6 +20,11 @@
  * Same `/api/org/leads/:leadId/*` family as the learnings and audit reads,
  * so an assistant id can never collide with a later collection route.
  *
+ * Both CLI reads sit behind `org-cli-read-gate.ts` (WU 14A, from the 14B
+ * doubt review): a cross-site or same-site request is refused before any
+ * process starts, one run per (command, id) is shared by concurrent callers,
+ * and past a small global cap the answer is 429 `leadwright_busy`.
+ *
  * Contract consumed: Leadwright `lib/leadwright-cli-contract.ts` +
  * `lib/leadwright-cli-contract-skill.ts` (origin/main a846823, units 0B and
  * 8), contractVersion 1, through WU B2's one client
@@ -42,6 +47,7 @@ import { leadwrightCliHttp, runLeadwrightCli, type LeadwrightCliReply } from "..
 import { stateFailureResponse } from "../external/org/assistants-view.js";
 import { toAssistantPageView } from "../external/org/assistant-page-view.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
+import { cliReadKey, cliReadSiteGuard, createCliReadLimiter, type CliReadLimiter } from "./org-cli-read-gate.js";
 import type { AssistantControlView, AssistantSkillView } from "../types/org-assistant.js";
 
 export interface AssistantPageRouteDeps {
@@ -51,34 +57,46 @@ export interface AssistantPageRouteDeps {
   leadwrightCheckoutRoot?: string;
   /** Test seam: the CLI client call. */
   runCli?: typeof runLeadwrightCli;
+  /** Shared with the other org routes that read through the CLI (`org.ts` builds one); default: its own. */
+  cliReads?: CliReadLimiter;
 }
 
 const REASON_SLUG = /^[a-z0-9-]{1,64}$/;
 
 type CliRead<T> = { ok: true; value: T } | { ok: false; response: Response };
 
-async function cliRead<T>(
+export interface CliReadDeps {
+  leadsRoot: string;
+  leadwrightCheckoutRoot?: string;
+  runCli?: typeof runLeadwrightCli;
+  cliReads: CliReadLimiter;
+}
+
+/** One CLI read through the limiter; maps every failure to the browser's answer. Exported for WU 14A's restore preview. */
+export async function cliRead<T>(
   c: Context,
-  deps: AssistantPageRouteDeps,
+  deps: CliReadDeps,
   args: string[],
   pick: (reply: LeadwrightCliReply) => T | null,
 ): Promise<CliRead<T>> {
   const run = deps.runCli ?? runLeadwrightCli;
-  const outcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot });
+  const slot = await deps.cliReads.run(cliReadKey(args), () => run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot }));
+  if (!slot.ok) return { ok: false, response: c.json({ error: "leadwright_busy", retryable: true }, 429) };
+  const outcome = slot.value;
   if (outcome.kind !== "ok") {
     const http = leadwrightCliHttp(outcome);
     const rawReason = outcome.kind === "refused" ? outcome.reply.error?.reason : undefined;
     // Leadwright's reasons are slugs; anything else (a path, a sentence) stays server-side.
     const reason = typeof rawReason === "string" && REASON_SLUG.test(rawReason) ? rawReason : undefined;
-    if (outcome.kind === "refused") console.warn(`[org-assistant] leadwright ${args.slice(0, 2).join(" ")} refused: ${String(outcome.reply.error?.message ?? "").slice(0, 300)}`);
+    if (outcome.kind === "refused") console.warn(`[org-cli-read] leadwright ${args.slice(0, 2).join(" ")} refused: ${String(outcome.reply.error?.message ?? "").slice(0, 300)}`);
     const body = { error: http.body.error, ...(typeof reason === "string" ? { reason } : {}) };
     return { ok: false, response: c.json(body, http.status) };
   }
-  const command = `${args[0]} ${args[1]}`;
+  const command = args.includes("--preview") ? `${args[0]} ${args[1]} --preview` : `${args[0]} ${args[1]}`;
   const sameTarget = outcome.reply.command === command && outcome.reply.id === args[2];
   const value = sameTarget ? pick(outcome.reply) : null;
   if (value === null) {
-    console.warn(`[org-assistant] leadwright ${command} gave an unexpected reply`);
+    console.warn(`[org-cli-read] leadwright ${command} gave an unexpected reply`);
     return { ok: false, response: c.json({ error: "leadwright_reply_invalid" }, 502) };
   }
   return { ok: true, value };
@@ -95,7 +113,9 @@ function pickControl(reply: LeadwrightCliReply): AssistantControlView | null {
 }
 
 export function registerAssistantPageRoutes(app: Hono, deps: AssistantPageRouteDeps): void {
-  const gateDeps = { leadsRoot: deps.leadsRoot };
+  // The chart-membership gate reads leadwright.json through the same (injectable) open as the page read.
+  const gateDeps = { leadsRoot: deps.leadsRoot, openSync: deps.openSync };
+  const readDeps: CliReadDeps = { ...deps, cliReads: deps.cliReads ?? createCliReadLimiter() };
 
   app.get("/api/org/leads/:leadId/page", async (c) => {
     const id = c.req.param("leadId");
@@ -111,19 +131,19 @@ export function registerAssistantPageRoutes(app: Hono, deps: AssistantPageRouteD
     return c.json(view, 200);
   });
 
-  app.get("/api/org/leads/:leadId/skill", async (c) => {
+  app.get("/api/org/leads/:leadId/skill", cliReadSiteGuard, async (c) => {
     const id = c.req.param("leadId");
     const gate = requireChartLead(c, id, gateDeps);
     if (!gate.ok) return gate.response;
-    const read = await cliRead(c, deps, ["skill", "show", id], pickSkill);
+    const read = await cliRead(c, readDeps, ["skill", "show", id], pickSkill);
     return read.ok ? c.json(read.value, 200) : read.response;
   });
 
-  app.get("/api/org/leads/:leadId/control-status", async (c) => {
+  app.get("/api/org/leads/:leadId/control-status", cliReadSiteGuard, async (c) => {
     const id = c.req.param("leadId");
     const gate = requireChartLead(c, id, gateDeps);
     if (!gate.ok) return gate.response;
-    const read = await cliRead(c, deps, ["skill", "control-status", id], pickControl);
+    const read = await cliRead(c, readDeps, ["skill", "control-status", id], pickControl);
     return read.ok ? c.json(read.value, 200) : read.response;
   });
 }
