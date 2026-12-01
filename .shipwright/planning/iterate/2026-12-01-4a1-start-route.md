@@ -109,6 +109,7 @@ CommandLineToArgvW parser); the live transcript comparison is WU 4A3's (below).
   route uses exactly what Leadwright answers and pins `permissionMode: "default"`.
 - `claim-holder-gate.ts` still allows an unclaimed task on the ordinary launch; the
   start route refuses one itself.
+- The unit text says the browser path runs "with the operator secret"; Leadwright's `task-launch-spec` takes no secret and refuses `--stdin` (`daemon/leadwright-cli.ts` `runTaskLaunchSpec`), so the browser path is authorised by the org write guard and the operator-route guard alone.
 - The unit text names `server/src/external/tasks/*` and `prompt-quiet.ts`; the route
   lives in `server/src/external/assistant-start/` and the prompt-quiet move is moot.
 

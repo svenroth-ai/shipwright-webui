@@ -68,7 +68,7 @@ function harness(over: { task?: Partial<ExternalTask>; state?: LeadwrightStateRe
     folderTrust: () => (over.trusted === false ? { trusted: false, reason: "untrusted" } : { trusted: true, by: fx.leadsRoot }),
     now: () => new Date("2026-12-01T10:00:00Z"),
   });
-  const post = (headers: Record<string, string>) => app.request(URL, { method: "POST", headers });
+  const post = (headers: Record<string, string>, body?: string) => app.request(URL, { method: "POST", headers, body });
   return { post, spawn, store, runCli, verifyToken, row: () => row };
 }
 
@@ -206,6 +206,18 @@ describe("start route: the start", () => {
     expect(opts.env.SHIPWRIGHT_LEADS_ROUTE_SECRET).toBeUndefined();
     expect(h.row()).toMatchObject({ state: "awaiting_external_start", launchedAt: "2026-12-01T10:00:00.000Z" });
     expect(h.store.persist).toHaveBeenCalled();
+  });
+
+  // @covers FR-01.10
+  it("ignores a request body that names another settings file, kind or tool list", async () => {
+    const h = harness();
+    const body = JSON.stringify({ settingsPath: "C:/evil.json", kind: "skill-check", tools: ["Bash"], permissionMode: "bypassPermissions" });
+    const res = await h.post(BROWSER, body);
+    expect((await res.json()).kind).toBe("task");
+    const argv: string[] = h.spawn.mock.calls[0][1].claudeArgs;
+    expect(argv[argv.indexOf("--settings") + 1]).toBe(fx.settingsPath);
+    expect(argv[argv.indexOf("--tools") + 1]).toContain("AskUserQuestion");
+    expect(argv).not.toContain("bypassPermissions");
   });
 
   // @covers FR-01.10

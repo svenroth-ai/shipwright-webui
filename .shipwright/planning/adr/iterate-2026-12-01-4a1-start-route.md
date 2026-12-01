@@ -119,3 +119,11 @@ codex leg `approve` ("Choose A"; no findings), glm leg unavailable (not a reject
 5. Performance Basics — pass: the gate costs a stat per attach (parse only when sdk-sessions.json changed); two CLI spawns per start.
 6. Naming & Structure — pass: one folder `external/assistant-start/`, every new file under 300 lines; grandfathered files not grown (pty-manager 1329, ws-upgrade-handler 733, index 958).
 7. Affected Boundaries — pass: producers/consumers listed in the iterate spec; round trips probed (argv through node-pty to a CommandLineToArgvW parser; daemon config discovery; sdk-sessions.json fields through validateExternalTask).
+
+## External-Code-Review-Findings (codex leg; glm unavailable)
+| Severity | Finding | Disposition |
+|---|---|---|
+| high | browser path never reads or passes the operator secret | rejected-with-reason: Leadwright origin/main `daemon/leadwright-cli.ts` `runTaskLaunchSpec` accepts only `--webui-checkout` and `--config` and refuses any other flag, `--stdin` included, as `usage`; `task-launch-spec` takes no operator secret. The browser path is authorised by the guards; the unit text's "with the operator secret" has no counterpart in the contract (gap recorded in the iterate spec) |
+| medium | route mounted with the Tailscale decision open | rejected-with-reason: the orchestrator's instruction is to keep the rule and document it; plain-http Tailscale is refused (fails safe) and stays an OPEN operator decision |
+| medium | argv test cannot prove the transcript, kill-tree, digit checks | accepted: carried over to 4A3's live gate |
+| low | no test sends a conflicting body | accepted-and-fixed: `start-route.test.ts` "ignores a request body ..." |
