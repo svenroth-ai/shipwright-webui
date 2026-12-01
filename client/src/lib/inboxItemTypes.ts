@@ -112,6 +112,8 @@ export interface AssistantSessionInboxItem extends InboxItemBase {
   kind: "assistant_session";
   assistant: string | null;
   noticeKind: "interrupted" | "idle";
+  /** An interrupted session a new start can resume (false: who started it is unknown, or another assistant holds the task). */
+  resumable: boolean;
   at: string;
 }
 

@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LeadwrightCliOutcome } from "../../core/leadwright-cli-client.js";
 import type { LeadwrightStateResult } from "../../core/leadwright-state-reader.js";
 import { ASSISTANT, TASK_ID, makeLeadsFixture, specReply, type LeadsFixture } from "./assistant-start.test-fixtures.js";
-import { BROWSER, TOKEN, harness as harnessFor } from "./start-route.test-harness.js";
+import { BROWSER, TOKEN, harness as harnessFor } from "./start-route.test-fixtures.js";
 
 let fx: LeadsFixture;
 beforeEach(() => {

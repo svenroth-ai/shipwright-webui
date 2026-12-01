@@ -1,5 +1,5 @@
 /*
- * start-route.test-harness.ts — the start route with every collaborator faked
+ * start-route.test-fixtures.ts — the start route with every collaborator faked
  * except the auth chain (the real org write guard and operator-route guard)
  * and the launch spec check (real, on a throwaway leads folder). No process
  * is started: the pty manager is a recorder. Shared by start-route.test.ts and

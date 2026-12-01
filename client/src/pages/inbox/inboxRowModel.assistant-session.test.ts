@@ -17,6 +17,7 @@ const item = (over: Partial<AssistantSessionInboxItem> = {}): AssistantSessionIn
   taskTitle: "Weekly plan",
   assistant: "planner",
   noticeKind: "interrupted",
+  resumable: true,
   at: "2026-12-01T10:00:00.000Z",
   ...over,
 });
@@ -32,6 +33,14 @@ describe("inbox: assistant session notices", () => {
     expect(m.text).toMatch(/not started again by itself/);
     expect(m.answeredInTerminal).toBe(false);
     expect(inboxItemKey(item())).toBe("as-t1");
+  });
+
+  // @covers FR-01.10
+  it("an interrupted session no assistant can resume says to finish or close the task, never to start it again", () => {
+    const m = inboxRowModel(item({ assistant: null, resumable: false }));
+    expect(m.text).toMatch(/cannot be resumed here/);
+    expect(m.text).toMatch(/Finish or close the task\.$/);
+    expect(m.text).not.toMatch(/start it again|unknown/);
   });
 
   // @covers FR-01.10

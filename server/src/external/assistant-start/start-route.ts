@@ -228,8 +228,9 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         deps.ptyManager.spawn(taskId, { cwd: plan.cwd, claude: { program: exe.file, args: argv }, env: claudeEnv(plan, process.env, agreement.configPath) });
         SPAWNED_RUNS.set(taskId, claim.record.runId);
       } catch (err) {
-        // Take the record back only when no process came up (a throw after node-pty started one keeps it).
-        if (deps.ptyManager.get(taskId) === undefined) await releaseStartSlot(deps.store, taskId, claim.record.runId, claim.prior).catch((e: unknown) => console.warn(`[assistant-start] task ${taskId}: failed start not taken back: ${(e as Error).message}`));
+        // Take the record back only when no process came up (a throw after node-pty started one keeps it, and its exit is this run's).
+        if (deps.ptyManager.get(taskId) !== undefined) SPAWNED_RUNS.set(taskId, claim.record.runId);
+        else await releaseStartSlot(deps.store, taskId, claim.record.runId, claim.prior).catch((e: unknown) => console.warn(`[assistant-start] task ${taskId}: failed start not taken back: ${(e as Error).message}`));
         if (err instanceof PtySpawnFailedError && err.isLikelyCwdError) {
           console.warn(`[assistant-start] ${err.message}`);
           return c.json({ error: "task_cwd_unusable" }, 409);

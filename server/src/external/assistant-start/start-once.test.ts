@@ -12,13 +12,13 @@ import * as fsp from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as lockfile from "proper-lockfile";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SdkSessionsStore, type ExternalTask, type SdkSessionsStoreDeps } from "../../core/sdk-sessions-store.js";
 import type { AssistantSessionRecord } from "../../core/task-assistant-session.js";
 import { ASSISTANT, TASK_ID, makeLeadsFixture, type LeadsFixture } from "./assistant-start.test-fixtures.js";
-import { THIS_SERVER, claimStartSlot } from "./session-run.js";
-import { TOKEN, harness as harnessFor } from "./start-route.test-harness.js";
+import { THIS_SERVER, claimStartSlot, recordInterrupted, releaseStartSlot } from "./session-run.js";
+import { TOKEN, harness as harnessFor } from "./start-route.test-fixtures.js";
 
 let fx: LeadsFixture;
 beforeEach(() => {
@@ -111,6 +111,20 @@ describe("start once: the route", () => {
     const h = harness({ transcript: true, task: { state: "awaiting_external_start", launchedAt: "2026-12-01T09:00:00.000Z" } });
     expect(await (await h.post(daemon)).json()).toMatchObject({ error: "session_already_exists" });
     expect(h.spawn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.10
+  it("a late write for an older run (rollback or interruption) leaves a row holding a newer run untouched", async () => {
+    let row = { taskId: "t1", state: "awaiting_external_start", launchedAt: "2026-12-01T10:00:00.000Z", assistantSession: record({ runId: "run-2" }) } as ExternalTask;
+    const store = { persist: vi.fn(async (underLock?: (m: Map<string, ExternalTask>) => void) => {
+      const m = new Map([["t1", { ...row }]]);
+      underLock?.(m);
+      row = m.get("t1")!;
+    }) };
+    await releaseStartSlot(store, "t1", "run-1", { state: "draft", launchedAt: undefined, assistantSession: undefined });
+    expect(await recordInterrupted(store, "t1", "run-1", "process_exited", new Date())).toBe(false);
+    expect(row.assistantSession).toEqual(record({ runId: "run-2" }));
+    expect(row.state).toBe("awaiting_external_start");
   });
 
   // @covers FR-01.10

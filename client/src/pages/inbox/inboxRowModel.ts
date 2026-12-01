@@ -122,9 +122,11 @@ export function inboxRowModel(item: InboxItem): InboxRowModel {
       const who = item.assistant ?? "An assistant";
       const when = formatAt(item.at);
       const text =
-        item.noticeKind === "interrupted"
-          ? `${who}'s session for "${item.taskTitle}" was interrupted${when}. It is not started again by itself: start it again from Leadwright or the task.`
-          : `${who}'s session for "${item.taskTitle}" has been idle with no one watching. It will be closed${when} unless you open the task.`;
+        item.noticeKind === "idle"
+          ? `${who}'s session for "${item.taskTitle}" has been idle with no one watching. It will be closed${when} unless you open the task.`
+          : item.resumable
+            ? `${who}'s session for "${item.taskTitle}" was interrupted${when}. It is not started again by itself: start it again from Leadwright or the task.`
+            : `The session for "${item.taskTitle}" was interrupted${when}. It cannot be resumed here: who started it is not known, or another assistant holds the task. Finish or close the task.`;
       return {
         filter: "notices",
         chip: { label: item.noticeKind === "interrupted" ? "interrupted" : "idle", tone: "notice" },

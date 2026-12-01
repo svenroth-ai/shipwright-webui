@@ -115,14 +115,15 @@ describe("idle reaper: an assistant's pty", () => {
 });
 
 describe("exit listener and launch once", () => {
-  let dir: string | undefined;
+  const dirs: string[] = [];
   afterEach(() => {
-    if (dir) rmSync(dir, { recursive: true, force: true });
-    dir = undefined;
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+    SPAWNED_RUNS.delete("t1");
   });
 
   function setup(task: Partial<ExternalTask>) {
-    dir = mkdtempSync(path.join(tmpdir(), "wu4a2-exit-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "wu4a2-exit-"));
+    dirs.push(dir);
     let exit: (() => void) | undefined;
     const pty = { onData: () => ({ dispose() {} }), onExit: (cb: () => void) => ((exit = cb), { dispose() {} }), write() {}, resize() {}, kill() {} } as unknown as PtyHandleApi;
     const mgr = new PtyManager({ spawn: () => pty });
@@ -169,6 +170,16 @@ describe("exit listener and launch once", () => {
     h.exit();
     await vi.waitFor(() => expect(h.row().assistantSession?.interruptReason).toBe("process_exited"));
     expect(h.row().assistantSession?.runId).toBe("r1");
+  });
+
+  // @covers FR-01.10
+  it("an older run's pty exiting after a newer start writes nothing", async () => {
+    const h = setup({ assistantSession: { ...record, runId: "r2" } });
+    h.mgr.spawn("t1", { cwd: "/tmp", claude: { program: "C:/bin/claude.exe", args: [] } });
+    SPAWNED_RUNS.set("t1", "r1"); // this pty was spawned for run r1; the row already holds r2
+    h.exit();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(h.row().assistantSession).toEqual({ ...record, runId: "r2" });
   });
 
   // @covers FR-01.10

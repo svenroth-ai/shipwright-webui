@@ -87,9 +87,11 @@ describe("liveness: the answers", () => {
 
   // @covers FR-01.10
   it("a recorded interruption, a done task and a never-started task answer as such; a shell is not a session", () => {
-    expect(assess({ row: { ...started, assistantSession: record({ interruptedAt: "x", interruptReason: "owner_gone" }) } })).toEqual({ liveness: "interrupted", reason: "owner_gone", recorded: true });
+    expect(assess({ row: { ...started, assistantSession: record({ interruptedAt: "x", interruptReason: "owner_gone" }) }, ptyProgram: undefined })).toEqual({ liveness: "interrupted", reason: "owner_gone", recorded: true });
     expect(assess({ row: { ...started, state: "done" } })).toEqual({ liveness: "done" });
     expect(assess({ row: { state: "draft" }, ptyProgram: undefined })).toEqual({ liveness: "not_started" });
+    // A Claude Code pty running here outranks an interruption another server's boot pass recorded:
+    expect(assess({ row: { ...started, assistantSession: record({ interruptedAt: new Date(T0).toISOString(), interruptReason: "owner_unknown" }) } })).toEqual({ liveness: "running" });
     // A live Claude Code pty with no saved start (a WU 4A1 start whose save failed) is running, not "not started":
     expect(assess({ row: { state: "draft" }, transcriptExists: false, now: T0 + 10 * DID_NOT_START_MS })).toEqual({ liveness: "running" });
     expect(assess({ ptyProgram: "pwsh.exe" }).liveness).toBe("interrupted");
@@ -235,8 +237,17 @@ describe("liveness: restart sweep and inbox", () => {
     const released = { ...interrupted, taskId: "d", claimedBy: undefined } as ExternalTask;
     const notices = assistantSessionNotices({ list: () => [interrupted, idle, done, released] }, { idleHint: (id) => (id === "b" ? T0 : null) });
     expect(notices).toEqual([
-      { kind: "assistant_session", taskId: "a", sessionUuid: "s-a", taskTitle: "A", assistant: ASSISTANT, noticeKind: "interrupted", at: "2026-12-01T10:00:00.000Z" },
-      { kind: "assistant_session", taskId: "b", sessionUuid: "s-b", taskTitle: "B", assistant: ASSISTANT, noticeKind: "idle", at: new Date(T0).toISOString() },
+      { kind: "assistant_session", taskId: "a", sessionUuid: "s-a", taskTitle: "A", assistant: ASSISTANT, noticeKind: "interrupted", resumable: true, at: "2026-12-01T10:00:00.000Z" },
+      { kind: "assistant_session", taskId: "b", sessionUuid: "s-b", taskTitle: "B", assistant: ASSISTANT, noticeKind: "idle", resumable: true, at: new Date(T0).toISOString() },
     ]);
+  });
+
+  // @covers FR-01.10
+  it("an interruption no assistant can resume (unknown starter, or another assistant's) is not resumable and never names \"unknown\"", () => {
+    const at = "2026-12-01T10:00:00.000Z";
+    const unknown = { taskId: "a", sessionUuid: "s-a", title: "A", state: "awaiting_external_start", claimedBy: ASSISTANT, assistantSession: record({ assistant: "unknown", interruptedAt: at, interruptReason: "owner_unknown" }) } as ExternalTask;
+    const other = { ...unknown, taskId: "b", assistantSession: record({ assistant: "writer", interruptedAt: at }) } as ExternalTask;
+    const notices = assistantSessionNotices({ list: () => [unknown, other] }, { idleHint: () => null });
+    expect(notices.map((n) => [n.kind === "assistant_session" && n.assistant, n.kind === "assistant_session" && n.resumable])).toEqual([[null, false], ["writer", false]]);
   });
 });

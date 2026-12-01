@@ -29,8 +29,10 @@ WU 4A1 starts an assistant task's Claude Code session server-side. Three gaps re
   or trust dialog in the bottom 20 lines of the headless mirror) / did_not_start (no transcript
   120 s after start) / running_elsewhere (owner pid alive, other instance) / interrupted / done.
 - **Interrupted is recorded** on the row (`recordInterrupted`, CAS by runId, re-checked under the
-  lock that no pty appeared) by: the pty exit listener (new `PtyManager.setExitListener`), a boot +
-  60 s sweep (rows with a record), the GET liveness route, the start route.
+  lock that no pty appeared) by: the pty exit listener (new `PtyManager.setExitListener`, only for
+  the run its pty was spawned for), one boot pass (rows with a record, and 4A1-era rows with an
+  unknown starter that no assistant may resume), the GET liveness route, the start route. The
+  standing 60 s sweep of the first draft was dropped after the external reviews.
 - **Restart on request only**: the start route accepts an interrupted row; with a transcript it
   resumes (`claude --resume <uuid>` + the same freshly checked perimeter, no name, no prompt),
   without one it starts fresh. The WebUI never restarts by itself.

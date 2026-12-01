@@ -115,8 +115,9 @@ export function assessLiveness(input: LivenessInput): LivenessReport {
   const { row } = input;
   if (row.state === "done") return { liveness: "done" };
   const record = row.assistantSession;
-  if (record?.interruptedAt !== undefined) return { liveness: "interrupted", reason: record.interruptReason ?? "process_exited", recorded: true };
+  // A Claude Code pty for the task in this server outranks a recorded interruption (another server's boot pass cannot see it).
   const runsHere = input.ptyProgram !== undefined && input.isClaudeProgram(input.ptyProgram);
+  if (record?.interruptedAt !== undefined && !runsHere) return { liveness: "interrupted", reason: record.interruptReason ?? "process_exited", recorded: true };
   if (record === undefined && row.launchedAt === undefined && !runsHere) return { liveness: "not_started" };
   if (runsHere) {
     if (screenWaitsForYou(input.screen)) return { liveness: "waiting_for_you" };
