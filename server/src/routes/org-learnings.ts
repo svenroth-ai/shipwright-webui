@@ -64,6 +64,8 @@ export function pickLearningList(reply: LeadwrightCliReply): LearningListView | 
   if (!Array.isArray(lines) || !isCount(unfolded) || typeof listHash !== "string" || !LIST_HASH_RE.test(listHash) || typeof remind !== "boolean") return null;
   const picked = lines.map(pickLine);
   if (picked.some((line) => line === null)) return null;
+  // Leadwright listed the lines but could not reconcile its reminder item: the Inbox may lag. Server log only.
+  if (typeof reply.reminderError === "string") console.warn(`[org-learnings] Leadwright could not update the fold reminder: ${reply.reminderError.slice(0, 200)}`);
   return { lines: picked as LearningLineView[], unfolded, listHash, remind };
 }
 

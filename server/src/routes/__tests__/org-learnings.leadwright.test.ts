@@ -9,7 +9,7 @@
  * `secrets init`. No daemon, no assistant, nothing under the real home.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Hono } from "hono";
@@ -71,6 +71,17 @@ describe.skipIf(!live)("learnings routes against the real Leadwright CLI (set SH
     expect(await reminderCount()).toBe(1);
     const four = setUp(4);
     expect((await list(four)).remind).toBe(false);
+    expect(await reminderCount()).toBe(0);
+  }, 60_000);
+
+  // @covers FR-01.71
+  it("an open reminder closes once the lines drop back to four", async () => {
+    const app = setUp(5);
+    await list(app);
+    expect(await reminderCount()).toBe(1);
+    const file = path.join(root, "planner", "learnings.md");
+    writeFileSync(file, readFileSync(file, "utf8").split("\n").slice(1).join("\n"));
+    expect((await list(app)).unfolded).toBe(4);
     expect(await reminderCount()).toBe(0);
   }, 60_000);
 

@@ -193,9 +193,8 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
     }
     // Leadwright resolves learnings_path below the assistant's own folder <leadsRoot>/<id>/ (its
     // lib/assistant-org.ts assistantLearningsRelPath; found by WU 10's real-CLI probe), so this read does too.
-    if (/^([a-zA-Z]:|[\/])/.test(learningsPath)) {
-      return c.json({ error: "path_traversal", detail: "learnings_path must be relative to the assistant's folder" }, 400);
-    }
+    // No absolute-path check here: the reader's schema already refuses a drive letter, a leading slash or
+    // backslash and `..` in learnings_path, and leadLearningsReadCore's path guards confine the read to leadsRoot.
     const result = leadLearningsReadCore(leadDeps, leadId, `${leadId}/${learningsPath}`);
     if (result.kind === "json") {
       return c.json(result.body, result.status);

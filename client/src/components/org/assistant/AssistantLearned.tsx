@@ -77,10 +77,10 @@ export function AssistantLearned({ id }: { id: string }) {
   const list = useQuery({ queryKey: learningKeys.list(id), queryFn: () => fetchLearningList(id), retry: false, staleTime: 30_000 });
   const [done, setDone] = useState<string | null>(null);
   const fold = useMutation({
-    mutationFn: (listHash: string) => foldLearnings(id, listHash),
+    // `count` is what the operator saw when clicking, not whatever the cache holds when the reply arrives.
+    mutationFn: ({ listHash }: { listHash: string; count: number }) => foldLearnings(id, listHash),
     onMutate: () => setDone(null),
-    onSuccess: (reply: LearningListView) => {
-      const before = list.data?.unfolded ?? 0;
+    onSuccess: (reply: LearningListView, { count: before }) => {
       qc.setQueryData(learningKeys.list(id), reply);
       setDone(`Folded ${before === 1 ? "1 line" : `${before} lines`}. They stay in the list and no longer count toward the reminder.`);
     },
@@ -118,7 +118,7 @@ export function AssistantLearned({ id }: { id: string }) {
           className="btn-primary pointer-coarse:min-h-[44px]"
           disabled={!canFold}
           aria-busy={fold.isPending || undefined}
-          onClick={() => data !== undefined && fold.mutate(data.listHash)}
+          onClick={() => data !== undefined && fold.mutate({ listHash: data.listHash, count: data.unfolded })}
           data-testid="assistant-fold"
         >
           {fold.isPending ? "Folding…" : "Fold into the skill"}

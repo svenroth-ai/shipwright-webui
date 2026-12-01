@@ -127,8 +127,8 @@ describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU
   // @covers FR-01.71
   it("mounts the fold route on the start router behind the operator-route guard, and both routes share ONE audit file", async () => {
     const registryDir = mkdtempSync(path.join(tmpdir(), "wu10-wiring-"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      vi.spyOn(console, "warn").mockImplementation(() => {});
       const args = buildExternalRoutesArgs(
         deps({
           ptyManager: new PtyManager({ spawn: () => ({}) as never }),
@@ -150,6 +150,7 @@ describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU
       expect(lines.map((l) => JSON.parse(l).path)).toEqual(["/api/org/leads/planner/learnings/fold", START_ROUTE.replace(":id", "t1")]);
       expect(existsSync(path.join(registryDir, `${OPERATOR_ROUTE_AUDIT_FILE}.1`))).toBe(false);
     } finally {
+      warn.mockRestore();
       rmSync(registryDir, { recursive: true, force: true });
     }
   });
