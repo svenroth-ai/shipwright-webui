@@ -1,0 +1,198 @@
+{
+  "unattended": true,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.10",
+      "files": [
+        "server/src/external/assistant-start/start-route.ts"
+      ],
+      "new_text": "Given an assistant task was started in its terminal by the Command Center, when the operator's browser later opens that task, then it attaches to the same running session and sends no second launch.",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.10",
+      "files": [
+        "server/src/terminal/pty-manager.ts"
+      ],
+      "new_text": "Given an ordinary task the operator launches from the browser, when the launch runs, then the command is typed into the task's terminal exactly once and the command and its tool list are unchanged.",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.10",
+      "files": [
+        "server/src/external/assistant-start/session-run.ts"
+      ],
+      "new_text": "Given two Command Center servers share one task list, or one server restarts after a start, when the start of the same assistant task is requested again, then exactly one session is started and every other request is refused as already started.",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.10",
+      "files": [
+        "server/src/external/assistant-start/liveness-route.ts"
+      ],
+      "new_text": "Given an assistant task's session stops before the task is done, because its terminal was closed or reaped, Claude Code exited or the Command Center restarted, when anyone asks whether the session runs, then the answer is interrupted, the board shows the session as interrupted, the inbox lists it, and the Command Center never starts it again by itself; a new start request resumes it from its transcript with the same checked settings.",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.10",
+      "files": [
+        "server/src/external/assistant-start/session-run.ts"
+      ],
+      "new_text": "Given an assistant task's session sits on a Claude Code permission prompt or the folder trust dialog, when anyone asks whether the session runs, then the answer is waiting for you; given no first transcript turn arrived within two minutes of the start, the answer is did not start; neither is reported as running.",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.10",
+      "files": [
+        "server/src/terminal/idle-reaper.ts"
+      ],
+      "new_text": "Given an assistant task's session has been idle with no browser watching for twelve hours, when the idle limit passes, then the session is not closed yet: an inbox notice names the time it will be closed, and it is closed only after the longer grace of forty-eight hours.",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.10",
+      "files": [
+        "server/src/external/tasks/fork.ts"
+      ],
+      "new_text": "Given a task claimed by one of Leadwright's assistants, when a fork of that task is requested, then it is refused with the reason, because the fork would continue the assistant's session without Leadwright's settings.",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.10.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.10.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.10.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.10.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.10.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.10.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.10.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 7,
+    "auto": 7,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-01-4a2-launch-once-liveness",
+  "bind_id": "assistant-sessions--4A2@2026-11-29T22:13:55.999704+00:00",
+  "exemption_check": "tested against the current diff (34 file(s), 2 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      "client/src/components/external/TaskCardAssistantPill.tsx",
+      "client/src/components/external/TaskCardSessionInterrupted.test.tsx",
+      "client/src/lib/assistantSession.ts",
+      "client/src/lib/externalApi.ts",
+      "client/src/lib/inboxItemTypes.ts",
+      "client/src/pages/inbox/InboxCard.exhaustive.type.test.ts",
+      "client/src/pages/inbox/InboxCard.tsx",
+      "client/src/pages/inbox/inboxRowModel.assistant-session.test.ts",
+      "client/src/pages/inbox/inboxRowModel.ts",
+      "server/src/core/sdk-sessions-store.ts",
+      "server/src/core/sdk-sessions-validate.ts",
+      "server/src/core/task-assistant-session.ts",
+      "server/src/core/task-lead-kind.ts",
+      "server/src/external-routes-wiring.ts",
+      "server/src/external/assistant-start/assistant-task-ownership.test.ts",
+      "server/src/external/assistant-start/claude-launch.ts",
+      "server/src/external/assistant-start/liveness-route.ts",
+      "server/src/external/assistant-start/liveness.test.ts",
+      "server/src/external/assistant-start/session-run.ts",
+      "server/src/external/assistant-start/start-once.test.ts",
+      "server/src/external/assistant-start/start-route.test-harness.ts",
+      "server/src/external/assistant-start/start-route.test.ts",
+      "server/src/external/assistant-start/start-route.ts",
+      "server/src/external/assistant-start/wiring.ts",
+      "server/src/external/inbox/_types.ts",
+      "server/src/external/inbox/routes.ts",
+      "server/src/external/routes.ts",
+      "server/src/external/tasks/fork.ts",
+      "server/src/external/tasks/routes.ts",
+      "server/src/terminal/idle-reaper.ts",
+      "server/src/terminal/pty-manager.assistant-session.test.ts",
+      "server/src/terminal/pty-manager.ts"
+    ],
+    "ignored": 2
+  }
+}

@@ -79,4 +79,14 @@ export type AggregatedEntry =
       taskTitle: string;
       errorText: string;
       bestEffort: true;
+    }
+  | {
+      /** WU 4A2 — an assistant's session was interrupted, or is idle and will be closed at `at`. */
+      kind: "assistant_session";
+      taskId: string;
+      sessionUuid: string;
+      taskTitle: string;
+      assistant: string | null;
+      noticeKind: "interrupted" | "idle";
+      at: string;
     };

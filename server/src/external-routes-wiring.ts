@@ -126,6 +126,7 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
           leadsRoot: config.leadsRoot,
           leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
           jsonlExistsOnDisk: async (uuid) => (await sessionWatcher.findByUuid(uuid)) !== null,
+          sweepAtBoot: true, // WU 4A2: sessions a restart interrupted reach the board
         })
       : undefined,
   };

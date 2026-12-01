@@ -550,8 +550,8 @@ export class SdkSessionsStore {
     return mergeRefreshRowFromDisk(this.deps, this.path, CURRENT_SCHEMA_VERSION, validateExternalTask, taskId, this.sessions, this.baseline, this.deletedSinceBaseline);
   }
 
-  /** Merge under the lock (F08 header note) + atomically flush. `await` after any mutation. */
-  async persist(): Promise<void> {
+  /** Merge under the lock (F08 header note) + atomically flush. `await` after any mutation. `underLock` (WU 4A2 compare-and-set) sees the merged rows before the write. */
+  async persist(underLock?: (sessions: Map<string, ExternalTask>) => void): Promise<void> {
     ensureFileReady(this.deps, this.path); // parent dir + file must exist before locking (proper-lockfile lstats)
 
     const release = this.deps.lock ? await this.deps.lock(this.path) : null;
@@ -568,9 +568,9 @@ export class SdkSessionsStore {
       if (release) {
         const rr = await reReadDisk(this.deps, this.path, CURRENT_SCHEMA_VERSION, validateExternalTask);
         if (rr.kind === "future") throw new Error("sdk-sessions.json on disk has a newer schemaVersion than this build supports — refusing to overwrite (version mismatch)");
-        if (rr.kind === "ok") this.sessions = mergeSessions(this.baseline, this.sessions, rr.disk, this.deletedSinceBaseline);
-        // rr.kind === "corrupt": keep this.sessions (full-write recover)
+        if (rr.kind === "ok") this.sessions = mergeSessions(this.baseline, this.sessions, rr.disk, this.deletedSinceBaseline); // "corrupt": keep this.sessions (full-write recover)
       }
+      underLock?.(this.sessions);
 
       // Snapshot EXACTLY what we write (immune to concurrent mutation during the
       // await) + which deletes this write reconciles — both captured pre-await.

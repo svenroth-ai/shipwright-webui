@@ -21,10 +21,11 @@ export type AssistantTaskVerdict =
 
 export type ReadStateFn = (leadsRoot: string) => LeadwrightStateResult;
 
-type TaskFields = Pick<ExternalTask, "claimedBy" | "leadTaskKind">;
+type TaskFields = Pick<ExternalTask, "claimedBy" | "leadTaskKind" | "assistantSession">;
 
 export function classifyAssistantTask(task: TaskFields, leadsRoot: string, read: ReadStateFn = readLeadwrightState): AssistantTaskVerdict {
-  const marked = task.claimedBy !== undefined || task.leadTaskKind !== undefined;
+  // WU 4A2: a row with an assistant's session record stays the assistant's after its claim is released.
+  const marked = task.claimedBy !== undefined || task.leadTaskKind !== undefined || task.assistantSession !== undefined;
   if (!marked) return { kind: "not_assistant" };
   const state = read(leadsRoot);
   if (!state.ok) {
@@ -35,6 +36,7 @@ export function classifyAssistantTask(task: TaskFields, leadsRoot: string, read:
   const assistants = state.state.assistants ?? {};
   if (id !== undefined && Object.hasOwn(assistants, id)) return { kind: "assistant", assistant: id };
   if (task.leadTaskKind !== undefined) return { kind: "assistant", assistant: null };
+  if (task.assistantSession !== undefined) return { kind: "assistant", assistant: task.assistantSession.assistant };
   return { kind: "not_assistant" };
 }
 

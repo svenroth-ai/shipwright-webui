@@ -1,0 +1,224 @@
+/*
+ * liveness.test.ts — is an assistant's session running, waiting for you,
+ * not started, or interrupted (assistant-sessions WU 4A2, brief 4b; spike WU
+ * S liveness verdicts). Pure assessment, the GET route (real auth chain),
+ * the restart sweep and the inbox notices. No process is started.
+ */
+import { Hono } from "hono";
+import { describe, expect, it, vi } from "vitest";
+
+import type { DaemonTokenCheck } from "../../core/leadwright-daemon-token.js";
+import type { LeadwrightStateResult } from "../../core/leadwright-state-reader.js";
+import type { ExternalTask } from "../../core/sdk-sessions-store.js";
+import type { AssistantSessionRecord } from "../../core/task-assistant-session.js";
+import { createOperatorRouteGuard } from "../../lib/operator-route-guard.js";
+import { resolveTrustedOrigins } from "../../lib/resolveTrustedOrigins.js";
+import { orgWriteGuard } from "../../routes/org-write-guard.js";
+import { isClaudeProgram } from "../../terminal/shell-kind.js";
+import { ASSISTANT, SESSION_UUID, TASK_ID } from "./assistant-start.test-fixtures.js";
+import { assistantSessionNotices, createLivenessRouter, sweepInterrupted } from "./liveness-route.js";
+import { DID_NOT_START_MS, STARTS_IN_FLIGHT, THIS_SERVER, assessLiveness, screenWaitsForYou } from "./session-run.js";
+import { createStartAuth } from "./start-auth.js";
+
+const T0 = Date.parse("2026-12-01T10:00:00Z");
+const CLAUDE = "C:/bin/claude.exe";
+const record = (over: Partial<AssistantSessionRecord> = {}): AssistantSessionRecord => ({
+  runId: "run-1",
+  assistant: ASSISTANT,
+  mode: "start",
+  startedAt: new Date(T0).toISOString(),
+  owner: { pid: THIS_SERVER.pid, instance: THIS_SERVER.instance },
+  ...over,
+});
+const started = { state: "awaiting_external_start" as const, launchedAt: new Date(T0).toISOString(), assistantSession: record() };
+const assess = (over: Partial<Parameters<typeof assessLiveness>[0]> = {}) =>
+  assessLiveness({ row: started, ptyProgram: CLAUDE, isClaudeProgram, screen: "● Working…", transcriptExists: true, now: T0 + 1000, ...over });
+
+const PERMISSION_PROMPT = [
+  "● Bash(printf x > .claude/settings.local.json)",
+  "",
+  " Bash command",
+  "   printf x > .claude/settings.local.json",
+  " Do you want to proceed?",
+  " ❯ 1. Yes",
+  "   2. No, and tell Claude what to do differently (esc)",
+].join("\n");
+const TRUST_DIALOG = [" Accessing workspace:", " Quick safety check: Is this a project you created or one you trust? ...", " ❯ No, exit", "   Yes, I trust this folder", " Enter to confirm · Esc to cancel"].join("\n");
+
+describe("liveness: the answers", () => {
+  // @covers FR-01.10
+  it("a session running here is running", () => {
+    expect(assess()).toEqual({ liveness: "running" });
+  });
+
+  // @covers FR-01.10
+  it.each([
+    ["a CLI permission prompt", PERMISSION_PROMPT],
+    ["the folder-trust dialog", TRUST_DIALOG],
+  ])("a session sitting on %s is waiting for you, never running", (_n, screen) => {
+    expect(assess({ screen })).toEqual({ liveness: "waiting_for_you" });
+  });
+
+  // @covers FR-01.10
+  it("an AskUserQuestion menu or ordinary output is not a permission prompt", () => {
+    expect(screenWaitsForYou("❯ 1. Red        2. Green\nEnter to select · ↑/↓ to navigate · Esc to cancel")).toBe(false);
+    expect(screenWaitsForYou(null)).toBe(false);
+    // The model's own prose with the same words, no CLI menu under it:
+    expect(screenWaitsForYou("● Do you want to proceed with the second post as well? I can draft it next.")).toBe(false);
+  });
+
+  // @covers FR-01.10
+  it("no transcript within the timeout is 'did not start'; before the timeout it is running", () => {
+    expect(assess({ transcriptExists: false, now: T0 + DID_NOT_START_MS })).toEqual({ liveness: "did_not_start" });
+    expect(assess({ transcriptExists: false, now: T0 + DID_NOT_START_MS - 1 })).toEqual({ liveness: "running" });
+  });
+
+  // @covers FR-01.10
+  it("the pty of a started session vanished in this server: interrupted", () => {
+    expect(assess({ ptyProgram: undefined })).toEqual({ liveness: "interrupted", reason: "process_exited", recorded: false });
+  });
+
+  // @covers FR-01.10
+  it("the server that ran it is gone (restart): interrupted; another live server runs it: running elsewhere", () => {
+    const other = { ...started, assistantSession: record({ owner: { pid: 4242, instance: "other" } }) };
+    expect(assess({ row: other, ptyProgram: undefined, isPidAlive: () => false })).toEqual({ liveness: "interrupted", reason: "owner_gone", recorded: false });
+    expect(assess({ row: other, ptyProgram: undefined, isPidAlive: () => true })).toEqual({ liveness: "running_elsewhere" });
+  });
+
+  // @covers FR-01.10
+  it("a recorded interruption, a done task and a never-started task answer as such; a shell is not a session", () => {
+    expect(assess({ row: { ...started, assistantSession: record({ interruptedAt: "x", interruptReason: "owner_gone" }) } })).toEqual({ liveness: "interrupted", reason: "owner_gone", recorded: true });
+    expect(assess({ row: { ...started, state: "done" } })).toEqual({ liveness: "done" });
+    expect(assess({ row: { state: "draft" } })).toEqual({ liveness: "not_started" });
+    expect(assess({ ptyProgram: "pwsh.exe" }).liveness).toBe("interrupted");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GET route, sweep, inbox
+// ---------------------------------------------------------------------------
+
+const TOKEN = "T".repeat(43);
+const URL = `/api/external/tasks/${TASK_ID}/start-in-terminal`;
+
+function harness(over: { task?: Partial<ExternalTask>; state?: LeadwrightStateResult; pty?: string; screen?: string; transcript?: boolean; idleHint?: number | null } = {}) {
+  let row = { taskId: TASK_ID, sessionUuid: SESSION_UUID, title: "Weekly plan", state: "draft", claimedBy: ASSISTANT, ...over.task } as ExternalTask;
+  const store = {
+    get: (id: string) => (id === TASK_ID ? row : undefined),
+    list: () => [row],
+    refreshRowFromDisk: vi.fn(async () => row),
+    persist: vi.fn(async (underLock?: (m: Map<string, ExternalTask>) => void) => {
+      const m = new Map([[TASK_ID, row]]);
+      underLock?.(m);
+      row = m.get(TASK_ID)!;
+    }),
+  };
+  const ptyManager = {
+    get: () => (over.pty ? ({ shell: over.pty } as never) : undefined),
+    peekTerminalText: () => over.screen ?? null,
+    idleHint: () => over.idleHint ?? null,
+  };
+  const verifyToken = (presented: string): DaemonTokenCheck => (presented === TOKEN ? { ok: true } : { ok: false, reason: "token_mismatch", message: "no" });
+  const policy = resolveTrustedOrigins({}, vi.fn(() => ""));
+  const auth = createStartAuth({ verifyToken, browserGuards: [orgWriteGuard, createOperatorRouteGuard({ policy, audit: () => {} })] });
+  const deps = {
+    store,
+    ptyManager,
+    leadsRoot: "/leads",
+    readState: () => over.state ?? ({ ok: true, state: { schemaVersion: 1, assistants: { [ASSISTANT]: {} as never } } } as LeadwrightStateResult),
+    jsonlExistsOnDisk: async () => over.transcript ?? true,
+    now: () => new Date(T0 + 1000),
+  };
+  const app = new Hono().route("/", createLivenessRouter({ ...deps, auth }));
+  const get = (headers: Record<string, string>) => app.request(URL, { method: "GET", headers });
+  return { get, store, deps, row: () => row };
+}
+
+describe("liveness: GET .../start-in-terminal", () => {
+  const daemon = { "x-leadwright-daemon-token": TOKEN };
+
+  // @covers FR-01.10
+  it("answers the daemon and the operator's own page; a cross-site page and a wrong token are refused", async () => {
+    const h = harness({ task: started, pty: CLAUDE });
+    expect(await (await h.get(daemon)).json()).toMatchObject({ taskId: TASK_ID, liveness: "running", mode: "start", interruptedAt: null, idleCloseAt: null });
+    expect((await h.get({ "sec-fetch-site": "same-origin", origin: "http://localhost:5173", "user-agent": "t" })).status).toBe(200);
+    expect((await h.get({ "sec-fetch-site": "cross-site", origin: "http://evil.example" })).status).toBe(403);
+    expect((await h.get({ "x-leadwright-daemon-token": "x".repeat(43) })).status).toBe(403);
+  });
+
+  // @covers FR-01.10
+  it("a vanished pty is reported interrupted and recorded on the row, which the board reads", async () => {
+    const h = harness({ task: started });
+    const body = await (await h.get(daemon)).json();
+    expect(body).toMatchObject({ liveness: "interrupted", reason: "process_exited", recorded: true, interruptedAt: "2026-12-01T10:00:01.000Z" });
+    expect(h.row().assistantSession).toMatchObject({ runId: "run-1", interruptedAt: "2026-12-01T10:00:01.000Z", interruptReason: "process_exited" });
+    expect(h.row().state).toBe("awaiting_external_start");
+  });
+
+  // @covers FR-01.10
+  it("presence gating: no leadwright.json is 404, a broken one 503, a task that is no assistant's 409", async () => {
+    expect((await harness({ state: { ok: false, reason: "absent" } }).get(daemon)).status).toBe(404);
+    expect((await harness({ state: { ok: false, reason: "invalid", detail: "x" } as LeadwrightStateResult }).get(daemon)).status).toBe(503);
+    const res = await harness({ task: { claimedBy: undefined, launchedAt: "2026-12-01T09:00:00Z", state: "awaiting_external_start" } }).get(daemon);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "not_an_assistant_task" });
+  });
+
+  // @covers FR-01.10
+  it("reports the idle reaper's hint with the time it will close the session", async () => {
+    const h = harness({ task: started, pty: CLAUDE, idleHint: T0 + 3_600_000 });
+    expect((await (await h.get(daemon)).json()).idleCloseAt).toBe("2026-12-01T11:00:00.000Z");
+  });
+});
+
+describe("liveness: the pre-spawn window and rows without a record", () => {
+  const daemon = { "x-leadwright-daemon-token": TOKEN };
+
+  // @covers FR-01.10
+  it("a start this server is making right now (record written, no pty yet) reads running and is never recorded interrupted", async () => {
+    const h = harness({ task: started });
+    STARTS_IN_FLIGHT.add(TASK_ID);
+    try {
+      expect((await (await h.get(daemon)).json()).liveness).toBe("running");
+      expect(await sweepInterrupted(h.deps)).toBe(0);
+      expect(h.row().assistantSession?.interruptedAt).toBeUndefined();
+    } finally {
+      STARTS_IN_FLIGHT.delete(TASK_ID);
+    }
+  });
+
+  // @covers FR-01.10
+  it("a row WU 4A1 started (no record) is reported but not recorded by a read; the boot pass records it", async () => {
+    const legacy = { state: "awaiting_external_start" as const, launchedAt: new Date(T0).toISOString() };
+    const h = harness({ task: legacy });
+    expect(await (await h.get(daemon)).json()).toMatchObject({ liveness: "interrupted", reason: "owner_unknown", recorded: false });
+    expect(h.row().assistantSession).toBeUndefined();
+    expect(await sweepInterrupted(h.deps)).toBe(1);
+    expect(h.row().assistantSession).toMatchObject({ assistant: ASSISTANT, interruptReason: "owner_unknown" });
+  });
+});
+
+describe("liveness: restart sweep and inbox", () => {
+  // @covers FR-01.10
+  it("the sweep records a started session whose server is gone, and leaves a running one alone", async () => {
+    const gone = harness({ task: { ...started, assistantSession: record({ owner: { pid: 999_999_999, instance: "before-restart" } }) } });
+    expect(await sweepInterrupted(gone.deps)).toBe(1);
+    expect(gone.row().assistantSession).toMatchObject({ interruptReason: "owner_gone" });
+    const running = harness({ task: started, pty: CLAUDE });
+    expect(await sweepInterrupted(running.deps)).toBe(0);
+    expect(running.row().assistantSession?.interruptedAt).toBeUndefined();
+  });
+
+  // @covers FR-01.10
+  it("the inbox lists an interrupted session and an idle one the reaper will close; nothing for a done task or a released claim", () => {
+    const interrupted = { taskId: "a", sessionUuid: "s-a", title: "A", state: "awaiting_external_start", claimedBy: ASSISTANT, assistantSession: record({ interruptedAt: "2026-12-01T10:00:00.000Z" }) } as ExternalTask;
+    const idle = { taskId: "b", sessionUuid: "s-b", title: "B", state: "awaiting_external_start", claimedBy: ASSISTANT, assistantSession: record() } as ExternalTask;
+    const done = { ...interrupted, taskId: "c", state: "done" } as ExternalTask;
+    const released = { ...interrupted, taskId: "d", claimedBy: undefined } as ExternalTask;
+    const notices = assistantSessionNotices({ list: () => [interrupted, idle, done, released] }, { idleHint: (id) => (id === "b" ? T0 : null) });
+    expect(notices).toEqual([
+      { kind: "assistant_session", taskId: "a", sessionUuid: "s-a", taskTitle: "A", assistant: ASSISTANT, noticeKind: "interrupted", at: "2026-12-01T10:00:00.000Z" },
+      { kind: "assistant_session", taskId: "b", sessionUuid: "s-b", taskTitle: "B", assistant: ASSISTANT, noticeKind: "idle", at: new Date(T0).toISOString() },
+    ]);
+  });
+});

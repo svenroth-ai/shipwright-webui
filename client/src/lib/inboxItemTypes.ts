@@ -104,7 +104,19 @@ export interface CodexErrorInboxItem extends InboxItemCommon {
   errorText: string;
 }
 
+/** WU 4A2 — mirrors the server's `assistant_session` AggregatedEntry kind
+ *  (`server/src/external/assistant-start/liveness-route.ts`): an assistant's
+ *  session was interrupted (`at` = when), or is idle and will be closed at
+ *  `at`. Informational; the WebUI never starts it again by itself. */
+export interface AssistantSessionInboxItem extends InboxItemBase {
+  kind: "assistant_session";
+  assistant: string | null;
+  noticeKind: "interrupted" | "idle";
+  at: string;
+}
+
 export type InboxItem =
+  | AssistantSessionInboxItem
   | AskToolInboxItem
   | TextQuestionInboxItem
   | TerminalPromptInboxItem

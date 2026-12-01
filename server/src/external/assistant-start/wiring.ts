@@ -12,6 +12,13 @@
  *     SAME TrustedOriginPolicy object the CORS middleware uses, its audit in
  *     the WebUI's data folder, after the org write guard.
  *
+ *   - WU 4A2: mounts the liveness read (GET on the start route's path, same
+ *     auth), records an interrupted session when its pty exits (the pty
+ *     manager's exit listener) and, when `sweepAtBoot` is set, once at boot
+ *     (a WebUI restart kills every pty), and returns the
+ *     inbox's `assistant_session` notices (presence-gated: none without a
+ *     usable leadwright.json).
+ *
  * When the policy trusts any Origin (HONO_HOST, or the `open` network
  * profile) the operator-route guard reduces to the Sec-Fetch-Site check; that
  * is logged once here, at startup (WU B2 carry-over).
@@ -22,21 +29,25 @@ import { fileURLToPath } from "node:url";
 import { verifyDaemonToken } from "../../core/leadwright-daemon-token.js";
 import { readLeadwrightState } from "../../core/leadwright-state-reader.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
+import type { AggregatedEntry } from "../inbox/_types.js";
 import { createOperatorRouteGuard, fileOperatorRouteAudit, type OperatorRouteAuditSink } from "../../lib/operator-route-guard.js";
 import type { TrustedOriginPolicy } from "../../lib/resolveTrustedOrigins.js";
 import { orgWriteGuard } from "../../routes/org-write-guard.js";
 import type { PtyManager } from "../../terminal/pty-manager.js";
+import { isClaudeProgram } from "../../terminal/shell-kind.js";
 import { classifyAssistantTask, shellRefusalFor, type ReadStateFn } from "./assistant-task.js";
 import { resolveClaudeExecutable } from "./claude-launch.js";
 import { createStartAuth } from "./start-auth.js";
-import { createStartRouter, type StartStore } from "./start-route.js";
+import { assistantSessionNotices, createLivenessRouter, sweepInterrupted, type LivenessStore } from "./liveness-route.js";
+import { SPAWNED_RUNS, STARTS_IN_FLIGHT, recordInterrupted } from "./session-run.js";
+import { createStartRouter } from "./start-route.js";
 import { createTaskClaimOnDisk, type TaskClaimFields } from "./task-claim-on-disk.js";
 
 /** The checkout this server runs from: server/{src,dist}/external/assistant-start -> four levels up. */
 export const WEBUI_CHECKOUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 
 export interface AssistantStartWiringDeps {
-  store: StartStore & { get(taskId: string): ExternalTask | undefined };
+  store: LivenessStore;
   ptyManager: PtyManager;
   policy: TrustedOriginPolicy;
   /** The WebUI's data folder (`config.registryDir`): audit file, task list. */
@@ -48,12 +59,18 @@ export interface AssistantStartWiringDeps {
   audit?: OperatorRouteAuditSink;
   /** The claim fields on disk (default: read from `<dataDir>/sdk-sessions.json`). */
   claimOnDisk?: (taskId: string) => TaskClaimFields | null | undefined;
+  /** WU 4A2 — record interrupted sessions once at boot (a restart kills every pty); off in tests. */
+  sweepAtBoot?: boolean;
 }
 
 export interface AssistantStartWiring {
   router: ReturnType<typeof createStartRouter>;
   /** 409 code for the ordinary launch: an assistant's task, or a claimed task while Leadwright's state is unusable. */
   launchRefusal: (task: ExternalTask) => string | null;
+  /** WU 4A2 — the liveness read (GET .../start-in-terminal). */
+  livenessRouter: ReturnType<typeof createLivenessRouter>;
+  /** WU 4A2 — inbox rows for interrupted and idle assistant sessions. */
+  inboxNotices: () => AggregatedEntry[];
 }
 
 export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantStartWiring {
@@ -99,5 +116,23 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
     const kind = verdictOf(task).kind;
     return kind === "assistant" ? "assistant_task_uses_start_route" : kind === "unknown" ? "leadwright_state_unusable" : null;
   };
-  return { router, launchRefusal };
+
+  const liveness = { store: deps.store, ptyManager: deps.ptyManager, leadsRoot: deps.leadsRoot, readState, jsonlExistsOnDisk: deps.jsonlExistsOnDisk };
+  const livenessRouter = createLivenessRouter({ ...liveness, auth });
+  // Claude Code's process is gone (closed, reaped, exited): a started, unfinished session is interrupted.
+  deps.ptyManager.setExitListener((taskId, program) => {
+    const runId = SPAWNED_RUNS.get(taskId);
+    SPAWNED_RUNS.delete(taskId);
+    const task = deps.store.get(taskId);
+    // Only the run this pty was spawned for: a late exit never marks a newer start.
+    if (!isClaudeProgram(program) || runId === undefined || task === undefined || task.state === "done") return;
+    void recordInterrupted(deps.store, taskId, runId, "process_exited", new Date(), () => deps.ptyManager.get(taskId) === undefined && !STARTS_IN_FLIGHT.has(taskId)).catch((err: unknown) =>
+      console.warn(`[assistant-start] task ${taskId}: interrupted session not recorded: ${(err as Error).message}`),
+    );
+  });
+  if (deps.sweepAtBoot === true) {
+    void sweepInterrupted(liveness).catch((err: unknown) => console.warn(`[assistant-start] interrupted-session sweep failed: ${(err as Error).message}`));
+  }
+  const inboxNotices = (): AggregatedEntry[] => (readState(deps.leadsRoot).ok ? assistantSessionNotices(deps.store, deps.ptyManager) : []);
+  return { router, launchRefusal, livenessRouter, inboxNotices };
 }

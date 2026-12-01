@@ -14,6 +14,7 @@
  * bloat ceiling.
  */
 
+import type { TaskAssistantSessionFields } from "./task-assistant-session.js";
 import type { TaskTriageLink } from "./task-triage-link.js";
 
 export type LeadTaskKind = "task" | "skill-check";
@@ -34,4 +35,4 @@ export function readTaskLeadKindFields(src: Record<string, unknown>): TaskLeadKi
 }
 
 /** The ExternalTask fields that live outside the grandfathered store module. */
-export interface ExternalTaskSideFields extends TaskTriageLink, TaskLeadKindFields {}
+export interface ExternalTaskSideFields extends TaskTriageLink, TaskLeadKindFields, TaskAssistantSessionFields {}
