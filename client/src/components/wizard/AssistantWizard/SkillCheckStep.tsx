@@ -22,13 +22,14 @@ import { useCreateCheckTask, useSkillCheck } from "./useAssistantWizardQueries";
 interface SkillCheckStepProps {
   answers: AssistantWizardAnswers;
   dispatch: (a: AssistantWizardAction) => void;
-  task: { data: CheckTaskResultView | undefined; error: unknown; pollingStopped?: boolean };
+  task: { data: CheckTaskResultView | undefined; error: unknown; pollingStopped?: boolean; refetch?: () => void };
+  /** Owned by the wizard root so a reply after leaving this step still records the task. */
+  createTask: ReturnType<typeof useCreateCheckTask>;
 }
 
-export function SkillCheckStep({ answers, dispatch, task }: SkillCheckStepProps) {
+export function SkillCheckStep({ answers, dispatch, task, createTask }: SkillCheckStepProps) {
   const target = skillCheckTarget(answers.skillChoice);
   const check = useSkillCheck(target);
-  const createTask = useCreateCheckTask();
   const data = check.data;
 
   useEffect(() => {
@@ -84,7 +85,7 @@ function IntentTaskBox({
   task,
   createTask,
   skill,
-}: SkillCheckStepProps & { createTask: ReturnType<typeof useCreateCheckTask>; skill: string }) {
+}: SkillCheckStepProps & { skill: string }) {
   // A skill name stands for the one assistant that has it; the wizard already knows which one was picked.
   const owner = answers.skillChoice?.kind === "assistant" ? answers.skillChoice.assistantId : null;
   const taskTarget = owner ?? skill;
@@ -102,7 +103,7 @@ function IntentTaskBox({
           className="aw-link"
           data-testid="assistant-wizard-intent-task-create"
           disabled={createTask.isPending}
-          onClick={() => createTask.mutate(taskTarget, { onSuccess: (r) => dispatch({ t: "set", patch: { checkTaskId: r.taskId } }) })}
+          onClick={() => createTask.mutate(taskTarget)}
         >
           {createTask.isPending ? "Creating the task…" : "Run the intent step as a task"}
         </button>
@@ -138,6 +139,11 @@ function IntentTaskBox({
           {task.data.resultProblem ? <p className="aw-error">Its result file is missing or could not be read.</p> : null}
         </>
       ) : null}
+      {task.pollingStopped && status !== "done" && status !== "failed" ? (
+        <button type="button" className="aw-link" data-testid="assistant-wizard-intent-task-reread" onClick={() => task.refetch?.()}>
+          Read its state again
+        </button>
+      ) : null}{" "}
       {task.pollingStopped && status !== "done" && status !== "failed" ? (
         <button
           type="button"

@@ -44,8 +44,13 @@ export function useSkillCheck(target: string | null) {
   });
 }
 
-export function useCreateCheckTask() {
-  return useMutation({ mutationFn: (skill: string) => postSkillCheckTask(skill) });
+/**
+ * Creates the intent task. `onCreated` is the hook-level success handler, so
+ * the task id is kept even when step 3 has unmounted before the reply came
+ * (a per-call `mutate` callback is skipped then). Lives in the wizard root.
+ */
+export function useCreateCheckTask(onCreated: (taskId: string) => void) {
+  return useMutation({ mutationFn: (skill: string) => postSkillCheckTask(skill), onSuccess: (r) => onCreated(r.taskId) });
 }
 
 /** Reads that may fail in a row before polling stops (the operator can still stop waiting). */

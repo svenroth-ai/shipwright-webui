@@ -19,7 +19,7 @@ import { SkillCheckStep } from "./SkillCheckStep";
 import { SkillStep, type ExistingAssistant } from "./SkillStep";
 import { WakeStep } from "./WakeStep";
 import { INITIAL_STATE, assistantWizardReducer, deriveRows } from "./assistantWizardState";
-import { taskPollingStopped, useCheckTaskResult, useCreateAssistant } from "./useAssistantWizardQueries";
+import { taskPollingStopped, useCheckTaskResult, useCreateAssistant, useCreateCheckTask } from "./useAssistantWizardQueries";
 import "./assistant-wizard.css";
 
 export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: boolean }) {
@@ -29,6 +29,7 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
   // With leadwright.json absent (first assistant) the chart read is a 404: no assistants yet.
   const assistants: ExistingAssistant[] = Object.entries(chart.data?.leads ?? {}).map(([id, l]) => ({ id, name: l.name, skill: l.skill }));
   const task = useCheckTaskResult(state.answers.checkTaskId);
+  const createTask = useCreateCheckTask((taskId) => dispatch({ t: "set", patch: { checkTaskId: taskId } }));
   const create = useCreateAssistant();
   const a = state.answers;
 
@@ -62,7 +63,14 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
       body = <SkillStep answers={a} dispatch={dispatch} assistants={assistants} />;
       break;
     case 2:
-      body = <SkillCheckStep answers={a} dispatch={dispatch} task={{ data: task.data, error: task.error, pollingStopped: taskPollingStopped(task.isError, task.errorUpdateCount) }} />;
+      body = (
+        <SkillCheckStep
+          answers={a}
+          dispatch={dispatch}
+          createTask={createTask}
+          task={{ data: task.data, error: task.error, pollingStopped: taskPollingStopped(task.isError, task.errorUpdateCount), refetch: () => void task.refetch() }}
+        />
+      );
       break;
     case 3:
       body = <WakeStep answers={a} dispatch={dispatch} />;

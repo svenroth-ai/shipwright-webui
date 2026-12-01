@@ -156,6 +156,40 @@ describe("AssistantWizard — step 3, the skill check", () => {
   });
 });
 
+describe("AssistantWizard — leaving step 3 while the intent task is being created", () => {
+  // @covers FR-01.73
+  it("Back before the create reply still records the task, and Finish waits for it", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    stubFetch({
+      "GET /api/org/org-chart": { status: 200, body: CHART },
+      "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
+      "POST /api/org/assistants/skill-check-task": async () => {
+        await gate;
+        return { status: 200, body: { taskId: TASK_ID, skill: "content-publisher", assistant: "content-publisher" } };
+      },
+      [`GET /api/org/assistants/skill-check-task/${TASK_ID}`]: { status: 200, body: { taskId: TASK_ID, status: "pending", intent: null, changed: [], skillCommit: null, resultProblem: false } },
+      "GET /api/org/assistants/wake-options": { status: 200, body: { options: [] } },
+    });
+    renderWizard();
+    await walkToCheck();
+    fireEvent.click(screen.getByTestId("assistant-wizard-intent-task-create"));
+    await waitFor(() => expect(screen.getByTestId("assistant-wizard-next")).toBeDisabled());
+    fireEvent.click(screen.getByTestId("assistant-wizard-back"));
+    release();
+    await waitFor(() => expect(screen.getByTestId("assistant-wizard-step-skill")).toBeInTheDocument());
+    await new Promise((r) => setTimeout(r, 20));
+    next();
+    await waitFor(() => expect(screen.getByTestId("assistant-wizard-intent-task")).toHaveAttribute("data-status", "pending"));
+    next();
+    fireEvent.change(screen.getByTestId("assistant-wizard-output"), { target: { value: "published post" } });
+    next();
+    fireEvent.change(screen.getByTestId("assistant-wizard-name"), { target: { value: "Content publisher" } });
+    expect(screen.getByTestId("assistant-wizard-next")).toBeDisabled();
+    expect(screen.getByTestId("assistant-wizard-blocker")).toHaveTextContent(/still running/);
+  });
+});
+
 describe("AssistantWizard — step 4 and Finish", () => {
   // @covers FR-01.73
   it("watches greys the approver; proposes + 'Content plan approved — Content planner' creates with approver you", async () => {
