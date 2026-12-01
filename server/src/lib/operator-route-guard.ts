@@ -32,7 +32,7 @@
  * separate OS user or a peer-process check) is a later item, recorded in
  * the WU B2 decision.
  */
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, renameSync, statSync } from "node:fs";
 import path from "node:path";
 
 import type { MiddlewareHandler } from "hono";
@@ -62,11 +62,27 @@ function clip(value: string | undefined): string | null {
   return value === undefined ? null : value.slice(0, MAX_HEADER_CHARS);
 }
 
-/** The default sink: one JSON line per call in the WebUI's own data folder. */
-export function fileOperatorRouteAudit(dataDir: string): OperatorRouteAuditSink {
+/** Size at which the audit file is rotated to `<file>.1` (the previous `.1` is replaced). */
+export const OPERATOR_ROUTE_AUDIT_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * The default sink: one JSON line per call in the WebUI's own data folder.
+ * Refused calls are audited too, so a foreign page could grow the file with
+ * no-cors requests (WU B2 doubt review); WU 4A1 bounds it: once the file
+ * reaches `maxBytes` it is renamed to `<file>.1` before the next line, so at
+ * most two files of about `maxBytes` each exist.
+ */
+export function fileOperatorRouteAudit(dataDir: string, maxBytes = OPERATOR_ROUTE_AUDIT_MAX_BYTES): OperatorRouteAuditSink {
   const file = path.join(dataDir, OPERATOR_ROUTE_AUDIT_FILE);
   return (entry) => {
     mkdirSync(dataDir, { recursive: true });
+    let size = 0;
+    try {
+      size = statSync(file).size;
+    } catch {
+      size = 0; // no file yet
+    }
+    if (size >= maxBytes) renameSync(file, `${file}.1`);
     appendFileSync(file, `${JSON.stringify(entry)}\n`, "utf8");
   };
 }

@@ -22,13 +22,17 @@
  * arrives. WU 4A1+: run that check before any other write command too.
  *
  * Child env: `leadsRoot` becomes LEADWRIGHT_LEADS_ROOT; the session identity
- * variables are dropped on every spawn (`leadwrightChildEnv`).
+ * variables are dropped on every spawn (`leadwrightChildEnv`). With
+ * `leadsRoot` set, the daemon config the child will load must agree with it
+ * (and with `sdkSessionsPath` when given) or nothing runs (WU 4A1,
+ * `leadwright-cli-env.ts`). A success reply must name the command asked.
  * The browser never sees stderr, a process reason or the secret (scrubbed);
  * a successful reply is returned whole, and the consuming route projects
  * the fields it shows (WU 4A1+, e.g. never `env` of `task-launch-spec`).
  */
 import path from "node:path";
 
+import { checkLeadwrightConfigAgreement, leadwrightChildEnv, type ConfigAgreementDeps } from "./leadwright-cli-env.js";
 import { runLeadwrightProcess, type LeadwrightProcessOptions } from "./leadwright-process.js";
 import { readOperatorSecret, type OperatorSecretDeps } from "./leadwright-operator-secret.js";
 
@@ -67,6 +71,8 @@ export type LeadwrightCliOutcome =
   | { kind: "not_configured" }
   | { kind: "secret_unavailable"; reason: string; message: string }
   | { kind: "contract_mismatch"; expected: number; actual: unknown }
+  /** The daemon config the CLI would load names another leads folder or task list (nothing ran). */
+  | { kind: "config_mismatch"; reason: string }
   /** `outcomeUnknown`: the child ran but gave no usable reply (killed at the
    *  deadline or output cap, or no JSON), so a write may have been applied:
    *  re-read before retrying. */
@@ -80,16 +86,18 @@ export interface RunLeadwrightCliOptions extends LeadwrightProcessOptions {
   /** The WebUI's leads folder (`config.leadsRoot`); passed to the child as
    *  LEADWRIGHT_LEADS_ROOT. */
   leadsRoot?: string;
+  /** The WebUI's task list; with `leadsRoot`, the CLI must read this one. */
+  sdkSessionsPath?: string;
+  configDeps?: ConfigAgreementDeps;
 }
 
-const SESSION_IDENTITY_VARS = ["LEADWRIGHT_TASK_ID", "LEADWRIGHT_ASSISTANT", "LEADWRIGHT_CONFIG"] as const;
+export { leadwrightChildEnv };
 
-/** The server's env minus the session identity (the WebUI is never an assistant), plus the leads folder. */
-export function leadwrightChildEnv(options: { leadsRoot?: string }, base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...base };
-  if (options.leadsRoot !== undefined) env.LEADWRIGHT_LEADS_ROOT = options.leadsRoot;
-  for (const name of SESSION_IDENTITY_VARS) delete env[name];
-  return env;
+/** The `command` a success reply must carry: `state update` for `state update x`, `contract` for `contract`. */
+function expectedCommand(args: string[]): string {
+  const [group, sub] = args;
+  if (sub === undefined || sub.startsWith("-") || !["state", "watch", "skill", "learning", "output", "message", "inbox"].includes(group)) return group;
+  return group === "state" && sub === "restore" && args.includes("--preview") ? "state restore --preview" : `${group} ${sub}`;
 }
 
 const EXIT_NAMES = new Map<number, LeadwrightCliExitName>(
@@ -135,13 +143,21 @@ async function runCli(
 ): Promise<LeadwrightCliOutcome> {
   const command = args.join(" ").slice(0, 80);
   const label = `leadwright ${command}`;
+  const env = leadwrightChildEnv(options);
+  if (options.leadsRoot !== undefined) {
+    const agreement = checkLeadwrightConfigAgreement(
+      { checkoutRoot, leadsRoot: options.leadsRoot, childEnv: env, sdkSessionsPath: options.sdkSessionsPath },
+      options.configDeps,
+    );
+    if (!agreement.ok) return { kind: "config_mismatch", reason: agreement.reason };
+  }
   const run = await runLeadwrightProcess(
     {
       command: options.nodePath ?? process.execPath,
       args: [leadwrightCliEntry(checkoutRoot), ...args, ...(stdinObject !== undefined ? ["--stdin"] : [])],
       cwd: checkoutRoot,
       stdinText: stdinObject !== undefined ? JSON.stringify(stdinObject) : undefined,
-      env: leadwrightChildEnv(options),
+      env,
     },
     label,
     options,
@@ -162,9 +178,12 @@ async function runCli(
     return { kind: "contract_mismatch", expected: LEADWRIGHT_CLI_CONTRACT_VERSION, actual: reply.contractVersion };
   }
   if (run.exitCode === 0) {
-    return reply.ok
-      ? { kind: "ok", reply }
-      : { kind: "transport_failed", reason: `${label} exited 0 with a refusal`, outcomeUnknown: true };
+    if (!reply.ok) return { kind: "transport_failed", reason: `${label} exited 0 with a refusal`, outcomeUnknown: true };
+    // The secrets commands keep their own reply shape; every other success must name the command asked.
+    if (args[0] !== "secrets" && reply.command !== expectedCommand(args)) {
+      return { kind: "transport_failed", reason: `${label} answered for '${String(reply.command)}'`, outcomeUnknown: true };
+    }
+    return { kind: "ok", reply };
   }
   if (reply.ok) {
     return { kind: "transport_failed", reason: `${label} exited ${String(run.exitCode)} with a success reply`, outcomeUnknown: true };
@@ -223,9 +242,6 @@ export async function runLeadwrightOperatorCli(
   if (!checkoutRoot) return { kind: "not_configured" };
   const contract = await checkLeadwrightCliContract(checkoutRoot, options);
   if (contract.kind !== "ok") return contract;
-  if (contract.reply.command !== "contract") {
-    return { kind: "transport_failed", reason: "leadwright contract answered for another command", outcomeUnknown: false };
-  }
   if (contract.reply.secretsContractVersion !== LEADWRIGHT_SECRETS_CONTRACT_VERSION) {
     return { kind: "contract_mismatch", expected: LEADWRIGHT_SECRETS_CONTRACT_VERSION, actual: contract.reply.secretsContractVersion };
   }

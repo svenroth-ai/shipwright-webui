@@ -605,7 +605,7 @@ if (isMainModule) {
             snapshotStore,
             ptyManager,
             honoHost,
-            config,
+            config, trustedOriginPolicy: corsOriginPolicy, // WU 4A1: the CORS policy object itself
             codexWatcher: codexTaskWatcher,
             // Codextender B.6 — fresh reads, never cached on the task.
             getCodexIntegrationMode: async () => (await readSettings()).codexIntegrationMode,

@@ -65,10 +65,10 @@ describe("the child's environment", () => {
 
   // @covers FR-01.71
   it("an operator call drops the session identity variables, so the CLI never treats the operator as an assistant", async () => {
-    const saved = { ...process.env };
-    process.env.LEADWRIGHT_TASK_ID = "t1";
-    process.env.LEADWRIGHT_ASSISTANT = "planner";
-    process.env.LEADWRIGHT_CONFIG = "/x/daemon-config.json";
+    // vi.stubEnv keeps Node's own env object (WU B2 3f-bis: `process.env = saved` replaced it for the worker).
+    vi.stubEnv("LEADWRIGHT_TASK_ID", "t1");
+    vi.stubEnv("LEADWRIGHT_ASSISTANT", "planner");
+    vi.stubEnv("LEADWRIGHT_CONFIG", "/x/daemon-config.json");
     try {
       const { spawn, calls } = scriptedSpawn([contractReply(), { stdout: { contractVersion: 1, ok: true, command: "state set-status" }, code: 0 }]);
       await runLeadwrightOperatorCli(CHECKOUT, ["state", "set-status", "planner", "inactive"], {
@@ -83,7 +83,7 @@ describe("the child's environment", () => {
       expect(env.LEADWRIGHT_LEADS_ROOT).toBe("/leads");
       expect(JSON.stringify(env)).not.toContain(SECRET);
     } finally {
-      process.env = saved;
+      vi.unstubAllEnvs();
     }
   });
 });

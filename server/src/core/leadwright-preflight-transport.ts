@@ -24,6 +24,7 @@
 import { spawn as realSpawn } from "node:child_process";
 import path from "node:path";
 
+import { leadwrightChildEnv } from "./leadwright-cli-env.js";
 import { runLeadwrightProcess } from "./leadwright-process.js";
 import { resolveSpawn as realResolveSpawn, type ResolvedSpawn } from "./win32-spawn.js";
 import type { PreflightResult, PreflightStdinInput } from "../types/leadwright-preflight.js";
@@ -42,6 +43,8 @@ export interface RunLeadwrightPreflightOptions {
   timeoutMs?: number;
   /** Caps total collected stdout+stderr bytes. Default: 10 MiB. */
   maxOutputBytes?: number;
+  /** The WebUI's leads folder, passed as LEADWRIGHT_LEADS_ROOT (WU 4A1: same child env as the CLI client). */
+  leadsRoot?: string;
 }
 
 const LABEL = "leadwright check-setup";
@@ -83,6 +86,8 @@ export async function runLeadwrightPreflight(
       cwd: checkoutRoot,
       stdinText: JSON.stringify(proposal),
       windowsVerbatimArguments: resolved.windowsVerbatimArguments,
+      // Never the server's session identity variables (WU B2 3f-bis review).
+      env: leadwrightChildEnv({ leadsRoot: options.leadsRoot }),
     },
     LABEL,
     { spawn: options.spawn, timeoutMs: options.timeoutMs, maxOutputBytes: options.maxOutputBytes },

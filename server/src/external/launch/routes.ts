@@ -21,7 +21,7 @@
 
 import { Hono } from "hono";
 
-import { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
+import { SdkSessionsStore, type ExternalTask } from "../../core/sdk-sessions-store.js";
 import type { RunConfigReadResult } from "../../core/run-config-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import { withLiveSession } from "../_shared/helpers.js";
@@ -52,6 +52,8 @@ export interface LaunchRouterDeps {
   /** Codextender Part B.6 — fresh settings reads for the runtime chokepoint. */
   getCodexIntegrationMode?: () => Promise<"light" | "codextender" | undefined>;
   getCodextenderPort?: () => Promise<number | undefined>;
+  /** WU 4A1 — an assistant's task starts only through its start route (assistant-start/). */
+  isAssistantTask?: (task: ExternalTask) => boolean;
 }
 
 export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
@@ -97,6 +99,9 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     // re-run `load()` (a guarded no-op after the first call).
     const freshTask = await store.refreshRowFromDisk(task.taskId);
     if (freshTask) task = freshTask;
+    if (deps.isAssistantTask?.(task)) {
+      return c.json({ error: "assistant_task_uses_start_route", detail: "an assistant's task starts only through its start route" }, 409);
+    }
 
     const bodyClaimToken =
       typeof body.claimToken === "string" ? body.claimToken : undefined;

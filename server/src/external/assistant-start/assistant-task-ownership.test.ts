@@ -1,0 +1,106 @@
+/*
+ * assistant-task-ownership.test.ts — the WebUI keeps the task fields
+ * Leadwright writes for its assistants, and the ordinary launch never types
+ * a command for an assistant's task (assistant-sessions WU 4A1).
+ */
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { Hono } from "hono";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
+import { validateExternalTask } from "../../core/sdk-sessions-validate.js";
+import { SessionWatcher } from "../../core/session-watcher.js";
+import { buildSpawnEnv } from "../../terminal/spawn-env.js";
+import { createExternalRoutes } from "../routes.js";
+
+const BASE = {
+  taskId: "task-1",
+  sessionUuid: "3c9e3e11-4b53-424e-8062-f9f5a24f6b68",
+  cwd: "/x",
+  pluginDirs: [],
+  state: "draft",
+  title: "Demo",
+  projectId: "proj-1",
+  createdAt: "2026-12-01T09:00:00Z",
+  inbox: { pendingToolUseIds: [], dismissedToolUseIds: [], lastProcessedByteOffset: 0 },
+};
+
+describe("Leadwright's task fields survive a WebUI load", () => {
+  // @covers FR-01.10
+  it("keeps leadTaskKind, skillCheckSkill and skillCheckControl", () => {
+    const task = validateExternalTask("task-1", { ...BASE, leadTaskKind: "skill-check", skillCheckSkill: "content-plan", skillCheckControl: true }, 4);
+    expect(task).toMatchObject({ leadTaskKind: "skill-check", skillCheckSkill: "content-plan", skillCheckControl: true });
+  });
+
+  // @covers FR-01.10
+  it("drops a malformed value per field, never the task", () => {
+    const task = validateExternalTask("task-1", { ...BASE, leadTaskKind: "other", skillCheckSkill: "", skillCheckControl: "yes" }, 4);
+    expect(task).not.toBeNull();
+    expect(task).not.toHaveProperty("leadTaskKind");
+    expect(task).not.toHaveProperty("skillCheckSkill");
+    expect(task).not.toHaveProperty("skillCheckControl");
+  });
+});
+
+describe("ordinary launch of an assistant's task", () => {
+  let projectsDir: string;
+  afterEach(() => rmSync(projectsDir, { recursive: true, force: true }));
+
+  async function appWith(isAssistantTask?: (t: { claimedBy?: string }) => boolean) {
+    projectsDir = mkdtempSync(path.join(tmpdir(), "wu4a1-launch-"));
+    const files = new Map<string, string>();
+    const store = new SdkSessionsStore("/store/sdk-sessions.json", {
+      readFile: async (p) => {
+        const hit = files.get(p);
+        if (hit === undefined) throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+        return hit;
+      },
+      writeFile: async (p, data) => void files.set(p, data),
+      existsSync: (p) => files.has(p),
+      mkdirSync: () => {},
+      ensureFile: () => {},
+    });
+    await store.load();
+    const app = new Hono();
+    const assistantStart = isAssistantTask ? { router: new Hono() as never, isAssistantTask } : undefined;
+    app.route("/", createExternalRoutes({ store, watcher: new SessionWatcher({ projectsDir }), ptyManager: { get: () => undefined }, assistantStart }));
+    const created = await app.request("/api/external/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "t", cwd: projectsDir }),
+    });
+    const { task } = (await created.json()) as { task: { taskId: string } };
+    const launch = () =>
+      app.request(`/api/external/tasks/${task.taskId}/launch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dryRun: true }),
+      });
+    return { launch };
+  }
+
+  // @covers FR-01.10
+  it("is refused with 409: it starts only through its start route", async () => {
+    const { launch } = await appWith(() => true);
+    const res = await launch();
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe("assistant_task_uses_start_route");
+  });
+
+  // @covers FR-01.10
+  it("a task that is not an assistant's launches as before", async () => {
+    const { launch } = await appWith(() => false);
+    expect((await launch()).status).toBe(200);
+  });
+});
+
+describe("spawn env", () => {
+  // @covers FR-01.10
+  it("a caller value of undefined removes an inherited variable from the child", () => {
+    const env = buildSpawnEnv({ SHIPWRIGHT_LEADS_ROUTE_SECRET: "s", KEEP: "k" }, { SHIPWRIGHT_LEADS_ROUTE_SECRET: undefined });
+    expect(env).not.toHaveProperty("SHIPWRIGHT_LEADS_ROUTE_SECRET");
+    expect(env.KEEP).toBe("k");
+  });
+});

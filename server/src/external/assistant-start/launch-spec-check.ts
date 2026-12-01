@@ -1,0 +1,203 @@
+/*
+ * launch-spec-check.ts — checks Leadwright's `task-launch-spec` reply before
+ * anything is started (assistant-sessions WU 4A1, brief 3b; spike WU S).
+ *
+ * Contract consumed (Leadwright origin/main 1eb60d0, LW 4C, read-only):
+ * command `node <checkout>/bin/leadwright.mjs task-launch-spec <taskId>
+ * --webui-checkout <folder>`, reply schema entry `task-launch-spec` of
+ * `schemas/leadwright-cli-contract.json` (vendored): `{contractVersion: 1, ok:
+ * true, command: "task-launch-spec", taskId, kind: "task"|"skill-check",
+ * assistant, skill, cwd, settingsPath, settingsDir, tools[], allowedTools[],
+ * permissionMode: "default", extraArgs[], pluginDirs[], env{}, claudeOnlyEnv{},
+ * firstPromptLine, controlHint?}` (the brief listed neither `taskId`,
+ * `skill` nor `cwd`; the code has them). Leadwright `daemon/leadwright-cli-
+ * task-launch.ts` builds it; `lib/task-launch-spec.ts` holds the perimeter.
+ *
+ * The start route trusts this reply, never the request body; this module is
+ * where the WebUI checks that the reply stays inside the perimeter it agreed
+ * to. Every check fails closed:
+ *   - the reply is for this task and names the task's own claimer, an id
+ *     of `[a-z0-9-]` only (spike 5b);
+ *   - `cwd` is `<leadsRoot>/<assistant>/work` and `settingsDir` is
+ *     `<leadsRoot>/.task-settings` (real paths, not links), and the
+ *     `--settings` file is a regular file directly inside that folder;
+ *   - tools and allow rules are plain tool names (never an option);
+ *     `permissionMode` is `default` (never dontAsk, spike 2b); `extraArgs`
+ *     is exactly `--strict-mcp-config --setting-sources user` (pinned: a
+ *     Leadwright that widens the perimeter needs a WebUI change first);
+ *     every plugin folder is an existing absolute folder;
+ *   - `env` holds only the five Leadwright session variables of brief 3b,
+ *     for this task and this leads folder; `claudeOnlyEnv` holds exactly
+ *     LEADWRIGHT_ASSISTANT for this assistant;
+ *   - `firstPromptLine` is ONE skill call `/<skill>` or `/<plugin>:<skill>`
+ *     followed by text, on one line (no control character could submit early).
+ */
+import { lstat as realLstat, realpath as realRealpath, stat as realStat } from "node:fs/promises";
+import path from "node:path";
+
+import { samePlace } from "../../core/leadwright-cli-env.js";
+
+export const ASSISTANT_ID_RE = /^[a-z0-9-]+$/;
+export const PINNED_EXTRA_ARGS = ["--strict-mcp-config", "--setting-sources", "user"] as const;
+const TOOL_NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
+const SKILL_CALL_RE = /^\/[A-Za-z0-9][A-Za-z0-9._-]*(?::[A-Za-z0-9][A-Za-z0-9._-]*)?$/;
+// C0, DEL, C1 controls and the line/paragraph separators (written as escapes).
+// eslint-disable-next-line no-control-regex
+const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+const MAX_PROMPT_CHARS = 16_000;
+const ENV_ALLOWED = new Set(["LEADWRIGHT_CLI", "LEADWRIGHT_LEADS_ROOT", "LEADWRIGHT_CONFIG", "LEADWRIGHT_TASK_ID", "LEADWRIGHT_NO_SESSION_HOOK"]);
+const ENV_REQUIRED = ["LEADWRIGHT_CLI", "LEADWRIGHT_LEADS_ROOT", "LEADWRIGHT_TASK_ID"] as const;
+
+export interface LaunchPlan {
+  taskId: string;
+  kind: "task" | "skill-check";
+  assistant: string;
+  cwd: string;
+  settingsPath: string;
+  tools: string[];
+  allowedTools: string[];
+  extraArgs: string[];
+  pluginDirs: string[];
+  env: Record<string, string>;
+  claudeOnlyEnv: { LEADWRIGHT_ASSISTANT: string };
+  firstPromptLine: string;
+}
+
+export type LaunchSpecCheck = { ok: true; plan: LaunchPlan } | { ok: false; problem: string };
+
+export interface LaunchSpecFsDeps {
+  realpath?: (p: string) => Promise<string>;
+  lstat?: (p: string) => Promise<{ isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }>;
+  stat?: (p: string) => Promise<{ isDirectory(): boolean }>;
+  platform?: NodeJS.Platform;
+}
+
+class Refused extends Error {}
+const refuse = (problem: string): never => {
+  throw new Refused(problem);
+};
+
+function stringList(value: unknown, what: string): string[] {
+  if (!Array.isArray(value) || value.length === 0) return refuse(`${what} is not a non-empty list`);
+  for (const v of value) if (typeof v !== "string" || !TOOL_NAME_RE.test(v)) refuse(`${what} holds '${String(v)}', which is not a tool name`);
+  return value as string[];
+}
+
+function plainString(value: unknown, what: string): string {
+  if (typeof value !== "string" || value === "" || CONTROL_RE.test(value)) return refuse(`${what} is not a plain one-line string`);
+  return value;
+}
+
+export interface LaunchSpecExpectation {
+  taskId: string;
+  claimedBy: string;
+  leadsRoot: string;
+  /** When set, env LEADWRIGHT_CLI must name this file (`<checkout>/bin/leadwright.mjs`). */
+  leadwrightCli?: string;
+  /** When set, the daemon config the WebUI's own CLI call loaded (null: none); env LEADWRIGHT_CONFIG must be absent or name it. */
+  configPath?: string | null;
+}
+
+/** Checks a `task-launch-spec` success reply against the task and the WebUI's leads folder. */
+export async function checkLaunchSpec(reply: Record<string, unknown>, expect: LaunchSpecExpectation, deps: LaunchSpecFsDeps = {}): Promise<LaunchSpecCheck> {
+  const realpath = deps.realpath ?? realRealpath;
+  const lstat = deps.lstat ?? realLstat;
+  const stat = deps.stat ?? realStat;
+  const same = (a: string, b: string) => samePlace(a, b, deps.platform ?? process.platform);
+  const real = async (p: string, what: string): Promise<string> => {
+    if (!path.isAbsolute(p)) refuse(`${what} '${p}' is not an absolute path`);
+    try {
+      return await realpath(p);
+    } catch {
+      return refuse(`${what} '${p}' does not exist`);
+    }
+  };
+  try {
+    if (reply.taskId !== expect.taskId) refuse(`the reply is for task '${String(reply.taskId)}', not '${expect.taskId}'`);
+    const assistant = plainString(reply.assistant, "assistant");
+    if (!ASSISTANT_ID_RE.test(assistant)) refuse(`assistant '${assistant}' is not an id of [a-z0-9-]`);
+    if (assistant !== expect.claimedBy) refuse(`Leadwright launches for '${assistant}', but the task is claimed by '${expect.claimedBy}'`);
+    if (reply.kind !== "task" && reply.kind !== "skill-check") refuse(`kind '${String(reply.kind)}' is unknown`);
+
+    const cwd = await real(plainString(reply.cwd, "cwd"), "cwd");
+    if (!same(cwd, await real(path.join(expect.leadsRoot, assistant, "work"), "the assistant's working folder"))) {
+      refuse(`cwd '${cwd}' is not the assistant's own working folder`);
+    }
+    const settingsDirGiven = plainString(reply.settingsDir, "settingsDir");
+    const settingsDir = await real(settingsDirGiven, "settingsDir");
+    if ((await lstat(settingsDirGiven)).isSymbolicLink()) refuse(`settingsDir '${settingsDirGiven}' is a link`);
+    if (!same(settingsDir, await real(path.join(expect.leadsRoot, ".task-settings"), "the task settings folder"))) {
+      refuse(`settingsDir '${settingsDir}' is not Leadwright's task settings folder in the leads folder`);
+    }
+    const settingsGiven = plainString(reply.settingsPath, "settingsPath");
+    const settingsStat = await lstat(settingsGiven).catch(() => refuse(`settingsPath '${settingsGiven}' does not exist`));
+    if (settingsStat.isSymbolicLink() || !settingsStat.isFile()) refuse(`settingsPath '${settingsGiven}' is not a regular file`);
+    const settingsPath = await real(settingsGiven, "settingsPath");
+    if (!same(path.dirname(settingsPath), settingsDir)) refuse(`settingsPath '${settingsPath}' is outside Leadwright's task settings folder`);
+
+    const tools = stringList(reply.tools, "tools");
+    const allowedTools = stringList(reply.allowedTools, "allowedTools");
+    if (reply.permissionMode !== "default") refuse(`permissionMode '${String(reply.permissionMode)}' is not 'default'`);
+    const extra = reply.extraArgs;
+    if (!Array.isArray(extra) || extra.length !== PINNED_EXTRA_ARGS.length || extra.some((v, i) => v !== PINNED_EXTRA_ARGS[i])) {
+      refuse(`extraArgs ${JSON.stringify(extra)} are not exactly ${PINNED_EXTRA_ARGS.join(" ")}`);
+    }
+    if (!Array.isArray(reply.pluginDirs)) refuse("pluginDirs is not a list");
+    const pluginDirs: string[] = [];
+    for (const dir of reply.pluginDirs as unknown[]) {
+      const resolved = await real(plainString(dir, "a plugin folder"), "plugin folder");
+      if (!(await stat(resolved)).isDirectory()) refuse(`plugin folder '${resolved}' is not a folder`);
+      pluginDirs.push(resolved);
+    }
+
+    const rawEnv = reply.env;
+    if (typeof rawEnv !== "object" || rawEnv === null || Array.isArray(rawEnv)) return refuse("env is not an object");
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(rawEnv)) {
+      if (!ENV_ALLOWED.has(key)) refuse(`env names '${key}', which is not a Leadwright session variable`);
+      env[key] = plainString(value, `env ${key}`);
+    }
+    for (const key of ENV_REQUIRED) if (env[key] === undefined) refuse(`env lacks ${key}`);
+    if (env.LEADWRIGHT_TASK_ID !== expect.taskId) refuse("env LEADWRIGHT_TASK_ID is not this task");
+    if (!same(env.LEADWRIGHT_LEADS_ROOT, expect.leadsRoot)) refuse("env LEADWRIGHT_LEADS_ROOT is not the WebUI's leads folder");
+    if (env.LEADWRIGHT_NO_SESSION_HOOK !== undefined && env.LEADWRIGHT_NO_SESSION_HOOK !== "1") refuse("env LEADWRIGHT_NO_SESSION_HOOK is not '1'");
+    // The session's own CLI calls must reach the same Leadwright and the same config (plan review).
+    if (expect.leadwrightCli !== undefined && !same(env.LEADWRIGHT_CLI, expect.leadwrightCli)) refuse("env LEADWRIGHT_CLI is not the configured Leadwright checkout's CLI");
+    if (expect.configPath !== undefined && env.LEADWRIGHT_CONFIG !== undefined && (expect.configPath === null || !same(env.LEADWRIGHT_CONFIG, expect.configPath))) {
+      refuse("env LEADWRIGHT_CONFIG names another daemon config than the one the WebUI checked");
+    }
+
+    const only = reply.claudeOnlyEnv;
+    if (typeof only !== "object" || only === null || Array.isArray(only)) return refuse("claudeOnlyEnv is not an object");
+    const onlyKeys = Object.keys(only);
+    if (onlyKeys.length !== 1 || (only as Record<string, unknown>).LEADWRIGHT_ASSISTANT !== assistant) {
+      refuse("claudeOnlyEnv is not exactly LEADWRIGHT_ASSISTANT for this assistant");
+    }
+
+    const prompt = reply.firstPromptLine;
+    if (typeof prompt !== "string" || prompt.length > MAX_PROMPT_CHARS || CONTROL_RE.test(prompt)) refuse("firstPromptLine is not one line of text");
+    const head = (prompt as string).split(" ", 1)[0];
+    if (!SKILL_CALL_RE.test(head)) refuse(`firstPromptLine does not start with one skill call (it starts '${head.slice(0, 80)}')`);
+
+    return {
+      ok: true,
+      plan: {
+        taskId: expect.taskId,
+        kind: reply.kind as LaunchPlan["kind"],
+        assistant,
+        cwd,
+        settingsPath,
+        tools,
+        allowedTools,
+        extraArgs: [...PINNED_EXTRA_ARGS],
+        pluginDirs,
+        env,
+        claudeOnlyEnv: { LEADWRIGHT_ASSISTANT: assistant },
+        firstPromptLine: prompt as string,
+      },
+    };
+  } catch (err) {
+    if (err instanceof Refused) return { ok: false, problem: err.message };
+    return { ok: false, problem: `the launch could not be checked: ${(err as Error).message}` };
+  }
+}

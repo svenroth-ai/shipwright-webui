@@ -122,12 +122,14 @@ export function makePtyManager(
   // EXCLUDES **/*.test.ts, so a mock missing a real method fails at RUNTIME,
   // never at typecheck — keep this fixture in step with PtyManager by hand.
   const forceRedraw = vi.fn();
+  // WU 4A1 — the pty create gate (pty-create-gate.ts); false = a shell may be created.
+  const refusesShellCreate = vi.fn(() => false);
 
   const m = {
     get, spawn, attach, subscribeForConnection,
     pauseForConn, resumeForConn,
     serializeMirrorIfLive, detachAndCount, flushMirrorSnapshot,
-    getRole, write, writeMouseReport, resize, forceRedraw,
+    getRole, write, writeMouseReport, resize, forceRedraw, refusesShellCreate,
     __mocks: {
       get, spawn, attach, subscribeForConnection,
       pauseForConn, resumeForConn,

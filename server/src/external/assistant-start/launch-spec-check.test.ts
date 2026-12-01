@@ -1,0 +1,116 @@
+/*
+ * launch-spec-check.test.ts — Leadwright's launch answer must stay inside the
+ * perimeter before anything starts (assistant-sessions WU 4A1). Runs on a
+ * throwaway leads folder in the OS temp folder.
+ */
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { ASSISTANT, TASK_ID, makeLeadsFixture, specReply, type LeadsFixture } from "./assistant-start.test-fixtures.js";
+import { checkLaunchSpec } from "./launch-spec-check.js";
+
+let fx: LeadsFixture;
+beforeEach(() => {
+  fx = makeLeadsFixture();
+});
+afterEach(() => fx.cleanup());
+
+const expectation = () => ({ taskId: TASK_ID, claimedBy: ASSISTANT, leadsRoot: fx.leadsRoot });
+
+describe("checkLaunchSpec", () => {
+  // @covers FR-01.10
+  it("accepts Leadwright's answer for this task and keeps only its values", async () => {
+    const res = await checkLaunchSpec(specReply(fx), expectation());
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.plan.assistant).toBe(ASSISTANT);
+    expect(res.plan.tools).toContain("AskUserQuestion");
+    expect(res.plan.allowedTools).toContain("Agent");
+    expect(res.plan.extraArgs).toEqual(["--strict-mcp-config", "--setting-sources", "user"]);
+    expect(res.plan.claudeOnlyEnv).toEqual({ LEADWRIGHT_ASSISTANT: ASSISTANT });
+    expect(res.plan.env.LEADWRIGHT_NO_SESSION_HOOK).toBe("1");
+  });
+
+  // @covers FR-01.10
+  it("refuses a settings file outside Leadwright's task settings folder", async () => {
+    const outside = path.join(fx.root, "elsewhere.json");
+    writeFileSync(outside, "{}");
+    const res = await checkLaunchSpec(specReply(fx, { settingsPath: outside }), expectation());
+    expect(res).toMatchObject({ ok: false });
+    if (!res.ok) expect(res.problem).toMatch(/outside Leadwright's task settings folder/);
+  });
+
+  // @covers FR-01.10
+  it("refuses a settings folder that is not <leadsRoot>/.task-settings, even when the file sits inside it", async () => {
+    const other = path.join(fx.root, "other-settings");
+    mkdirSync(other);
+    const file = path.join(other, "x.json");
+    writeFileSync(file, "{}");
+    const res = await checkLaunchSpec(specReply(fx, { settingsDir: other, settingsPath: file }), expectation());
+    expect(res).toMatchObject({ ok: false });
+    if (!res.ok) expect(res.problem).toMatch(/not Leadwright's task settings folder/);
+  });
+
+  // @covers FR-01.10
+  it("refuses a settings file that is a link pointing out of the folder", async () => {
+    const target = path.join(fx.root, "target.json");
+    writeFileSync(target, "{}");
+    const link = path.join(fx.settingsDir, "linked.json");
+    try {
+      symlinkSync(target, link, "file");
+    } catch {
+      return; // no symlink privilege on this Windows account: the lstat rule is still pinned by the other cases
+    }
+    const res = await checkLaunchSpec(specReply(fx, { settingsPath: link }), expectation());
+    expect(res).toMatchObject({ ok: false });
+  });
+
+  // @covers FR-01.10
+  it.each([
+    ["a working folder other than the assistant's own", { cwd: "OTHER" }, /working folder/],
+    ["an environment variable outside the Leadwright session set", { env: { NODE_OPTIONS: "--require x" } }, /not a Leadwright session variable/],
+    ["an extra command option", { extraArgs: ["--strict-mcp-config", "--setting-sources", "user", "--dangerously-skip-permissions"] }, /extraArgs/],
+    ["the dontAsk permission mode", { permissionMode: "dontAsk" }, /permissionMode/],
+    ["a tool name that is an option", { tools: ["Bash", "--restricted"] }, /not a tool name/],
+    ["a first line that is not a skill call", { firstPromptLine: "please do X" }, /skill call/],
+    ["a first line with a line break", { firstPromptLine: "/content:plan a\rb" }, /one line/],
+    ["the assistant name in the shell-only env", { claudeOnlyEnv: { LEADWRIGHT_ASSISTANT: ASSISTANT, PATH: "x" } }, /claudeOnlyEnv/],
+    ["another assistant than the claimer", { assistant: "writer", claudeOnlyEnv: { LEADWRIGHT_ASSISTANT: "writer" } }, /claimed by/],
+    ["another task", { taskId: "other-task" }, /reply is for task/],
+  ])("refuses %s", async (_n, override, problem) => {
+    const patch: Record<string, unknown> = { ...override };
+    if (patch.cwd === "OTHER") {
+      const other = mkdtempSync(path.join(tmpdir(), "wu4a1-other-"));
+      patch.cwd = other;
+      try {
+        const res = await checkLaunchSpec(specReply(fx, patch), expectation());
+        expect(res).toMatchObject({ ok: false });
+        if (!res.ok) expect(res.problem).toMatch(problem);
+      } finally {
+        rmSync(other, { recursive: true, force: true });
+      }
+      return;
+    }
+    if (patch.env !== undefined) patch.env = { ...(specReply(fx).env as Record<string, string>), ...(patch.env as Record<string, string>) };
+    const res = await checkLaunchSpec(specReply(fx, patch), expectation());
+    expect(res).toMatchObject({ ok: false });
+    if (!res.ok) expect(res.problem).toMatch(problem);
+  });
+
+  // @covers FR-01.10
+  it("refuses an env whose task id or leads folder is not this task's", async () => {
+    const base = specReply(fx).env as Record<string, string>;
+    for (const env of [{ ...base, LEADWRIGHT_TASK_ID: "x" }, { ...base, LEADWRIGHT_LEADS_ROOT: fx.root }]) {
+      expect(await checkLaunchSpec(specReply(fx, { env }), expectation())).toMatchObject({ ok: false });
+    }
+  });
+
+  // @covers FR-01.10
+  it("keeps a watched task's missing session-hook switch missing", async () => {
+    const { LEADWRIGHT_NO_SESSION_HOOK: _drop, ...env } = specReply(fx).env as Record<string, string>;
+    const res = await checkLaunchSpec(specReply(fx, { env }), expectation());
+    expect(res.ok && res.plan.env.LEADWRIGHT_NO_SESSION_HOOK).toBe(undefined);
+  });
+});

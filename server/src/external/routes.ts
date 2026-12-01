@@ -93,8 +93,7 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
     leadwrightCheckoutRoot,
     webuiBaseUrl,
     codexWatcher,
-    getCodexIntegrationMode,
-    getCodextenderPort,
+    getCodexIntegrationMode, getCodextenderPort,
   } = args;
   // iterate-2026-05-08 v0.8.7 AC-1 — runtime guard (external code review
   // openai medium): TypeScript-only requirement is bypassable in plain
@@ -149,9 +148,10 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
       jsonlExistsOnDisk: async (uuid) =>
         (await watcher.findByUuid(uuid)) !== null,
       getCodexIntegrationMode,
-      getCodextenderPort,
+      getCodextenderPort, isAssistantTask: args.assistantStart?.isAssistantTask, // WU 4A1: no ordinary launch for an assistant's task
     }),
   );
+  if (args.assistantStart) app.route("/", args.assistantStart.router); // WU 4A1: POST .../start-in-terminal (assistant-start/)
   // CLAUDE.md rule 4 — STATELESS byte-offset; multi-tab works by construction.
   app.route("/", createTranscriptRouter({ store, watcher, ptyManager }));
   app.route("/", createSessionInfoRouter({ store, watcher, getProjectById }));

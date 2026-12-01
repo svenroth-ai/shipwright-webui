@@ -1,0 +1,58 @@
+/*
+ * start-auth.ts — who may start an assistant task (assistant-sessions WU 4A1,
+ * brief 2b.3 and 5c).
+ *
+ * Two callers, decided by the presence of Leadwright's daemon token header:
+ *   - Leadwright's daemon sends `x-leadwright-daemon-token`; the token is
+ *     verified against `daemon.token` (re-read every call, timing-safe,
+ *     core/leadwright-daemon-token.ts). A wrong token, or a token file that
+ *     cannot be used, is refused (403); it never falls back to the browser
+ *     path. The daemon path needs no content type: the route reads no body.
+ *   - Otherwise it is the operator's own browser page: first the org write
+ *     guard (refuses a cross-site / same-site request, requires a JSON
+ *     content type on POST; the cheaper refusal first, WU B2 doubt review),
+ *     then the operator-route guard (WU B2: `Sec-Fetch-Site: same-origin`
+ *     AND an Origin the server's CORS policy trusts, both required, every
+ *     call audited with its User-Agent). The policy is the SAME object the
+ *     CORS middleware uses (server/src/index.ts).
+ *
+ * Open operator decision, kept as the brief says: browsers send
+ * Sec-Fetch-Site only to secure origins (HTTPS or localhost), so a phone on
+ * plain-http Tailscale is refused by the operator-route guard.
+ *
+ * Neither path is an authentication against a process of the same OS user:
+ * such a process can read the token file or forge both browser headers
+ * (recorded in WU B2's ADR and LW T's ADR).
+ */
+import type { MiddlewareHandler } from "hono";
+import { every } from "hono/combine";
+
+import { DAEMON_TOKEN_HEADER, type DaemonTokenCheck } from "../../core/leadwright-daemon-token.js";
+
+export type StartCaller = "daemon" | "operator";
+
+/** Which caller passed `createStartAuth` (only meaningful after it). */
+export const startCallerOf = (header: string | undefined): StartCaller => (header !== undefined ? "daemon" : "operator");
+
+export interface StartAuthDeps {
+  verifyToken: (presented: string) => DaemonTokenCheck;
+  /** The browser chain: orgWriteGuard, then the operator-route guard. */
+  browserGuards: MiddlewareHandler[];
+}
+
+/** The caller is the daemon when the token header is present and verified, else the operator's browser. */
+export function createStartAuth(deps: StartAuthDeps): MiddlewareHandler {
+  return async (c, next) => {
+    const presented = c.req.header(DAEMON_TOKEN_HEADER);
+    if (presented !== undefined) {
+      const check = deps.verifyToken(presented);
+      if (!check.ok) {
+        // The message may name the token file and the account: server log only.
+        console.warn(`[assistant-start] daemon token refused (${check.reason}): ${check.message}`);
+        return c.json({ error: "daemon_token_refused", reason: check.reason }, 403);
+      }
+      return next();
+    }
+    return every(...deps.browserGuards)(c, next);
+  };
+}

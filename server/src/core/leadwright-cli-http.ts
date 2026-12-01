@@ -31,6 +31,10 @@ export function leadwrightCliHttp(outcome: LeadwrightCliOutcome): LeadwrightCliH
       return { status: 503, body: { error: "operator_secret_unavailable", reason: outcome.reason } };
     case "contract_mismatch":
       return { status: 502, body: { error: "leadwright_contract_mismatch", expected: outcome.expected, actual: outcome.actual } };
+    case "config_mismatch":
+      // The reason names folders: server log only.
+      console.warn(`[leadwright-cli] ${outcome.reason.slice(0, 500)}`);
+      return { status: 409, body: { error: "leadwright_config_mismatch" } };
     case "transport_failed":
       // The reason (stderr, paths) stays in the server log, never the browser.
       console.warn(`[leadwright-cli] ${outcome.reason.slice(0, 500)}`);

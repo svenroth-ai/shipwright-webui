@@ -30,7 +30,8 @@ import type { SnapshotRecord, SnapshotStore } from "./snapshot-store.js";
 import { writeSnapshotPreservingLarger } from "./snapshot-preserve.js";
 import { BackpressureTelemetry, type BackpressureNotice } from "./backpressure-telemetry.js";
 import { ChunkedPtyWriter, type ChunkWriteScheduler } from "./pty-write-chunker.js";
-import { inferShellKind, isWhitelistedShell, type ShellKind } from "./shell-kind.js";
+import { inferShellKind, isClaudeProgram, isWhitelistedShell, type ShellKind } from "./shell-kind.js";
+import { PtyCreateRefusedError, type PtyCreateGate } from "./pty-create-gate.js";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -88,6 +89,12 @@ export interface PtySpawnOpts {
    * passing it here would be safe but not beneficial for those tasks.
    */
   env?: Record<string, string | undefined>;
+  /**
+   * assistant-sessions WU 4A1 — run Claude Code itself with this argv instead
+   * of a shell; `shell` must then be a `claude` / `claude.exe` path. Set ONLY
+   * by the assistant start route, never gated by the create gate.
+   */
+  claudeArgs?: string[];
 }
 
 export interface AttachResult {
@@ -343,6 +350,7 @@ export class PtyManager {
   private readonly snapshotStore: SnapshotStore | undefined;
   private readonly headlessMirrorEnabled: boolean;
   private readonly expectedTerminalVersion: string;
+  private createGate: PtyCreateGate | null = null;
   private readonly watchdogStuckThresholdBytes: number;
   private readonly watchdogStuckDurationMs: number;
   private readonly watchdogIntervalMs: number;
@@ -434,12 +442,25 @@ export class PtyManager {
     return this.entries.get(taskId)?.lastDataAt ?? null;
   }
 
+  /** WU 4A1 — asked before a SHELL pty is created (see pty-create-gate.ts). */
+  setCreateGate(gate: PtyCreateGate | null): void {
+    this.createGate = gate;
+  }
+
+  /** True when no pty exists for the task and the create gate refuses a shell for it. */
+  refusesShellCreate(taskId: string): boolean {
+    return !this.entries.has(taskId) && (this.createGate?.(taskId) ?? null) !== null;
+  }
+
   /** Idempotent ensure-or-create. */
   spawn(taskId: string, opts: PtySpawnOpts): PtyHandleMeta {
     const existing = this.entries.get(taskId);
     if (existing) return existing.meta;
 
-    if (!isWhitelistedShell(opts.shell)) {
+    const isClaude = opts.claudeArgs !== undefined;
+    const refusal = isClaude ? null : (this.createGate?.(taskId) ?? null);
+    if (refusal !== null) throw new PtyCreateRefusedError(taskId, refusal);
+    if (isClaude ? !isClaudeProgram(opts.shell) : !isWhitelistedShell(opts.shell)) {
       throw new PtySpawnRejectedError(opts.shell);
     }
     const meta: PtyHandleMeta = {
@@ -453,7 +474,7 @@ export class PtyManager {
     // cleanly; no entry is registered yet, so a failed spawn leaks nothing.
     let pty: PtyHandleApi;
     try {
-      pty = this.spawnFn(opts.shell, [], {
+      pty = this.spawnFn(opts.shell, opts.claudeArgs ?? [], {
         cwd: opts.cwd,
         cols: opts.cols ?? 120,
         rows: opts.rows ?? 30,
@@ -479,7 +500,8 @@ export class PtyManager {
       dataSubs: new Set(),
       connSubs: new Map(),
       writer: null,
-      hadDataWritten: false,
+      // A started Claude Code is "launched": the client's one-shot auto-launch guard reads this (ptyReused).
+      hadDataWritten: isClaude,
       lastResizeCols: null,
       lastResizeRows: null,
       pendingByConn: new Map(),

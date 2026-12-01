@@ -16,6 +16,8 @@ import type { PtyManager } from "./terminal/pty-manager.js";
 import type { ServerConfig } from "./config.js";
 import type { CreateExternalRoutesArgs } from "./external/create-external-routes-args.js";
 import type { CodexTaskWatcher } from "./core/codex-task-watcher.js";
+import type { TrustedOriginPolicy } from "./lib/resolveTrustedOrigins.js";
+import { wireAssistantStart } from "./external/assistant-start/wiring.js";
 
 export interface ExternalRoutesWiringDeps {
   sdkSessionsStore: SdkSessionsStore;
@@ -32,6 +34,10 @@ export interface ExternalRoutesWiringDeps {
   /** Codextender integration Part B.6 — see `CreateExternalRoutesArgs`. */
   getCodexIntegrationMode?: () => Promise<"light" | "codextender" | undefined>;
   getCodextenderPort?: () => Promise<number | undefined>;
+  /** WU 4A1 — the SAME policy object the CORS middleware uses (index.ts); the
+   *  assistant start route's operator-route guard is built on it. Without it
+   *  the start route is not mounted. */
+  trustedOriginPolicy?: TrustedOriginPolicy;
 }
 
 export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateExternalRoutesArgs {
@@ -48,6 +54,7 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     codexWatcher,
     getCodexIntegrationMode,
     getCodextenderPort,
+    trustedOriginPolicy,
   } = deps;
 
   const previewProfiles = createPreviewProfileResolver({
@@ -109,5 +116,17 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     codexWatcher,
     getCodexIntegrationMode,
     getCodextenderPort,
+    // WU 4A1 — also installs the pty create gate on the real ptyManager (assistant-start/wiring.ts).
+    assistantStart: trustedOriginPolicy
+      ? wireAssistantStart({
+          store: sdkSessionsStore,
+          ptyManager,
+          policy: trustedOriginPolicy,
+          dataDir: config.registryDir,
+          leadsRoot: config.leadsRoot,
+          leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
+          jsonlExistsOnDisk: async (uuid) => (await sessionWatcher.findByUuid(uuid)) !== null,
+        })
+      : undefined,
   };
 }
