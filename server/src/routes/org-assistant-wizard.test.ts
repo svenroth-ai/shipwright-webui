@@ -146,10 +146,19 @@ describe("GET /api/org/assistants/skill-check — the synchronous check, no task
   // @covers FR-01.73
   it("a reply without the intent is 502 leadwright_reply_invalid, never an empty check", async () => {
     const { app, runCli } = setup();
-    runCli.mockResolvedValueOnce(ok({ skill: "x", durationMs: 1, intent: {}, control: { underControl: true, changedSinceControl: false } }));
+    runCli.mockResolvedValueOnce(ok({ skill: "x", durationMs: 1, intent: "none", control: { underControl: true, changedSinceControl: false } }));
     const res = await app.request("/api/org/assistants/skill-check?target=planner");
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: "leadwright_reply_invalid" });
+  });
+
+  // @covers FR-01.73
+  it("a skill with no intent written yet (parts left out) shows an empty intent instead of failing the check", async () => {
+    const { app, runCli } = setup();
+    runCli.mockResolvedValueOnce(ok({ skill: "x", durationMs: 1, intent: {}, control: { underControl: false, changedSinceControl: false } }));
+    const res = await app.request("/api/org/assistants/skill-check?target=planner");
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { intent: unknown }).intent).toEqual({ purpose: "", capabilities: [], scenarios: [], nonGoals: [] });
   });
 });
 

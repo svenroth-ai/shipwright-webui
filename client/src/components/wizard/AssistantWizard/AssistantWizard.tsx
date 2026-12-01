@@ -19,7 +19,7 @@ import { SkillCheckStep } from "./SkillCheckStep";
 import { SkillStep, type ExistingAssistant } from "./SkillStep";
 import { WakeStep } from "./WakeStep";
 import { INITIAL_STATE, assistantWizardReducer, deriveRows } from "./assistantWizardState";
-import { useCheckTaskResult, useCreateAssistant } from "./useAssistantWizardQueries";
+import { taskPollingStopped, useCheckTaskResult, useCreateAssistant } from "./useAssistantWizardQueries";
 import "./assistant-wizard.css";
 
 export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: boolean }) {
@@ -62,7 +62,7 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
       body = <SkillStep answers={a} dispatch={dispatch} assistants={assistants} />;
       break;
     case 2:
-      body = <SkillCheckStep answers={a} dispatch={dispatch} task={{ data: task.data, error: task.error }} />;
+      body = <SkillCheckStep answers={a} dispatch={dispatch} task={{ data: task.data, error: task.error, pollingStopped: taskPollingStopped(task.isError, task.errorUpdateCount) }} />;
       break;
     case 3:
       body = <WakeStep answers={a} dispatch={dispatch} />;

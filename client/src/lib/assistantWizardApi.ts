@@ -147,7 +147,7 @@ export function wizardErrorText(err: unknown, write = false): string {
     case "leadwright_failed":
       return "Leadwright did not answer clearly. Try again.";
     case "busy":
-      return "Leadwright is busy right now; nothing was written. Try again in a moment.";
+      return `Leadwright is busy right now.${nothingWritten} Try again in a moment.`;
     default:
       return `The server refused (${err.code}${typeof p.reason === "string" ? `, ${p.reason}` : ""}).${nothingWritten}`;
   }

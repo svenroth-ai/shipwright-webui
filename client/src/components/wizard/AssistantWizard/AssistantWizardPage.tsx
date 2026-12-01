@@ -33,7 +33,15 @@ export default function AssistantWizardPage() {
           Checking whether Leadwright can create the first assistant…
         </span>
       ) : null}
-      {presence === "absent" && !availability.isPending && availability.data?.availability !== "broken" ? (
+      {presence === "absent" && availability.isError ? (
+        <span style={muted} role="alert" data-testid="lead-setup-cli-error">
+          Could not ask the server whether Leadwright is installed.{" "}
+          <button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 600, textDecoration: "underline", cursor: "pointer" }} onClick={() => void availability.refetch()}>
+            Ask again
+          </button>
+        </span>
+      ) : null}
+      {presence === "absent" && availability.isSuccess && availability.data.availability !== "broken" ? (
         <LeadwrightNotSetUp testId="lead-setup-not-installed" subject="your organization" />
       ) : null}
       {presence === "broken" || availability.data?.availability === "broken" ? <LeadSetupBrokenState /> : null}

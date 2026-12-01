@@ -11,7 +11,7 @@ import AssistantWizardPage from "./AssistantWizardPage";
 import type { OrgChartPresence } from "../../../hooks/useOrgChartPresence";
 
 let presence: OrgChartPresence = "present";
-let availability: { isPending: boolean; data?: { availability: string; reason: string | null } } = { isPending: true };
+let availability: { isPending: boolean; isSuccess?: boolean; isError?: boolean; data?: { availability: string; reason: string | null } } = { isPending: true };
 const enabledCalls: boolean[] = [];
 
 vi.mock("./AssistantWizard", () => ({
@@ -55,10 +55,19 @@ describe("AssistantWizardPage — presence gating with the first-assistant excep
   // @covers FR-01.73
   it("absent with no usable CLI: only the 'not set up' state", () => {
     presence = "absent";
-    availability = { isPending: false, data: { availability: "absent", reason: "leadwright_not_configured" } };
+    availability = { isPending: false, isSuccess: true, data: { availability: "absent", reason: "leadwright_not_configured" } };
     render(<AssistantWizardPage />);
     expect(screen.getByTestId("lead-setup-not-installed")).toBeInTheDocument();
     expect(screen.queryByTestId("mock-assistant-wizard")).toBeNull();
+  });
+
+  // @covers FR-01.73
+  it("absent but the availability could not be asked: a retry, never 'not set up'", () => {
+    presence = "absent";
+    availability = { isPending: false, isError: true };
+    render(<AssistantWizardPage />);
+    expect(screen.getByTestId("lead-setup-cli-error")).toBeInTheDocument();
+    expect(screen.queryByTestId("lead-setup-not-installed")).toBeNull();
   });
 
   // @covers FR-01.73

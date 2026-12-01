@@ -56,7 +56,13 @@ function items(raw: unknown, prefix: "CAP" | "SCN" | "NG"): IntentItemView[] | n
   return out;
 }
 
-export function intentView(raw: unknown): IntentView | null {
+/**
+ * `lenient`: the synchronous check of a skill that has no intent written yet
+ * may leave parts out; those read as empty instead of failing the whole check.
+ */
+export function intentView(raw: unknown, lenient = false): IntentView | null {
+  if (!isRecord(raw)) return null;
+  if (lenient) raw = { purpose: "", capabilities: [], scenarios: [], non_goals: [], ...raw };
   if (!isRecord(raw) || typeof raw.purpose !== "string") return null;
   const capabilities = items(raw.capabilities, "CAP");
   const scenarios = items(raw.scenarios, "SCN");
@@ -81,7 +87,7 @@ export function wakeOptionsView(reply: LeadwrightCliReply): WakeOptionView[] | n
 
 /** `skill check <id|folder>` -> the synchronous check result. */
 export function skillCheckView(reply: LeadwrightCliReply): SkillCheckView | null {
-  const intent = intentView(reply.intent);
+  const intent = intentView(reply.intent, true);
   const control = reply.control;
   if (intent === null || typeof reply.skill !== "string" || typeof reply.durationMs !== "number" || !isRecord(control)) return null;
   if (typeof control.underControl !== "boolean" || typeof control.changedSinceControl !== "boolean") return null;

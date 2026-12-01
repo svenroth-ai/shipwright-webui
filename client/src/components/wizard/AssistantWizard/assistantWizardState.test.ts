@@ -80,7 +80,7 @@ describe("finishCheck — when Finish may run", () => {
 
 describe("reducer", () => {
   // @covers FR-01.73
-  it("derives the id from the name until the operator edits it; a new skill drops the old check and task", () => {
+  it("derives the id from the name until the operator edits it; a new skill drops the old check but never the intent task", () => {
     let s = assistantWizardReducer(INITIAL_STATE, { t: "setName", name: "Content Planner!" });
     expect(s.answers.id).toBe("content-planner");
     s = assistantWizardReducer(s, { t: "setId", id: "planner" });
@@ -88,7 +88,11 @@ describe("reducer", () => {
     expect(s.answers.id).toBe("planner");
     s = assistantWizardReducer({ ...s, answers: { ...s.answers, checkedSkill: "x", checkTaskId: "t" } }, { t: "pickSkill", choice: { kind: "folder", folder: "/s" } });
     expect(s.answers.checkedSkill).toBeNull();
-    expect(s.answers.checkTaskId).toBeNull();
+    expect(s.answers.checkTaskId).toBe("t");
+    // Re-picking the same skill keeps the check too.
+    const same = assistantWizardReducer({ ...s, answers: { ...s.answers, checkedSkill: "x" } }, { t: "pickSkill", choice: { kind: "folder", folder: "/s" } });
+    expect(same.answers.checkedSkill).toBe("x");
+    expect(finishCheck({ ...READY, checkTaskId: "t" }, [], "pending").ok).toBe(false);
     expect(slugify("  --Ab C--  ")).toBe("ab-c");
   });
 });
@@ -101,5 +105,15 @@ describe("budgetUsd — only a plain positive decimal is a cap", () => {
     expect(budgetUsd(" 12.50 ")).toBe(12.5);
     for (const bad of ["1e999", "0x10", "0", "-5", "abc", "1e3"]) expect(budgetUsd(bad)).toBeNull();
     expect(finishCheck({ ...READY, budgetUsd: "1e999" }, [], undefined).ok).toBe(false);
+  });
+});
+
+describe("taskPollingStopped — when the operator may stop waiting for an unreadable task", () => {
+  // @covers FR-01.73
+  it("only after reads failed three times and the last read failed", async () => {
+    const { taskPollingStopped } = await import("./useAssistantWizardQueries");
+    expect(taskPollingStopped(true, 1)).toBe(false);
+    expect(taskPollingStopped(true, 3)).toBe(true);
+    expect(taskPollingStopped(false, 5)).toBe(false);
   });
 });

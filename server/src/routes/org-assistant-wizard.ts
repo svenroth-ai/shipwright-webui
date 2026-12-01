@@ -135,7 +135,7 @@ const sameSiteReadsOnly: MiddlewareHandler = async (c, next) => {
 /** An assistant id, or an absolute folder path (never something the CLI could read as an option). */
 export function isSkillCheckTarget(target: string): boolean {
   if (target === "" || target.length > 1000 || target.startsWith("-") || CONTROL_RE.test(target)) return false;
-  return ASSISTANT_ID_RE.test(target) || path.isAbsolute(target);
+  return ASSISTANT_ID_RE.test(target) || path.win32.isAbsolute(target) || path.posix.isAbsolute(target);
 }
 
 export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hono {

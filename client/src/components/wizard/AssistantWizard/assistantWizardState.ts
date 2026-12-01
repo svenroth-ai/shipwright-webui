@@ -123,8 +123,10 @@ export function assistantWizardReducer(state: AssistantWizardState, action: Assi
     case "set":
       return { ...state, answers: { ...a, ...action.patch } };
     case "pickSkill":
-      // A different skill invalidates the check and its task.
-      return { ...state, answers: { ...a, skillChoice: action.choice, checkedSkill: null, keptNonGoals: [], checkTaskId: null } };
+      // A different skill invalidates the check. The intent task is never dropped here: it belongs to this
+      // wizard session, and Finish waits for it whatever skill is picked afterwards (AS-13).
+      if (skillCheckTarget(action.choice) === skillCheckTarget(a.skillChoice)) return { ...state, answers: { ...a, skillChoice: action.choice } };
+      return { ...state, answers: { ...a, skillChoice: action.choice, checkedSkill: null, keptNonGoals: [] } };
     case "checked":
       return { ...state, answers: { ...a, checkedSkill: action.skill, keptNonGoals: a.checkedSkill === action.skill ? a.keptNonGoals : action.nonGoals } };
     case "setName":
@@ -171,7 +173,7 @@ export interface FinishCheck {
  */
 export function finishCheck(a: AssistantWizardAnswers, existingIds: readonly string[], taskStatus: string | undefined): FinishCheck {
   const no = (blocker: string): FinishCheck => ({ ok: false, blocker });
-  if (a.checkTaskId !== null && taskStatus !== "done" && taskStatus !== "failed") return no("The skill check's intent step is still running. Finish waits for it.");
+  if (a.checkTaskId !== null && taskStatus !== "done" && taskStatus !== "failed") return no("The skill check's intent step is still running. Finish waits for it (step 3 shows its state).");
   if (a.checkedSkill === null) return no("Run the skill check first (step 3).");
   if (!a.name.trim()) return no("Give it a name.");
   if (!ASSISTANT_ID_RE.test(a.id)) return no("The id must be lowercase letters, digits and hyphens.");

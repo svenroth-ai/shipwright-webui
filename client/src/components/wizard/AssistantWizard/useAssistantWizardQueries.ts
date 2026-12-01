@@ -51,6 +51,11 @@ export function useCreateCheckTask() {
 /** Reads that may fail in a row before polling stops (the operator can still stop waiting). */
 export const CHECK_TASK_MAX_FAILED_READS = 3;
 
+/** Polling has given up: the last read failed and reads failed often enough. */
+export function taskPollingStopped(isError: boolean, errorUpdateCount: number): boolean {
+  return isError && errorUpdateCount >= CHECK_TASK_MAX_FAILED_READS;
+}
+
 /**
  * Polls the intent task until it is done or failed, or until reads failed
  * three times. A task that committed an upgrade to the skill makes the
@@ -70,7 +75,7 @@ export function useCheckTaskResult(taskId: string | null) {
     refetchInterval: (query) => {
       const status = query.state.data?.status;
       if (status === "done" || status === "failed") return false;
-      return query.state.errorUpdateCount >= CHECK_TASK_MAX_FAILED_READS ? false : CHECK_TASK_POLL_MS;
+      return taskPollingStopped(query.state.status === "error", query.state.errorUpdateCount) ? false : CHECK_TASK_POLL_MS;
     },
   });
 }

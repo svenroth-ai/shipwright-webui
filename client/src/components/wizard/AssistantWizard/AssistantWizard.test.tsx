@@ -118,16 +118,27 @@ describe("AssistantWizard — step 3, the skill check", () => {
     fireEvent.change(screen.getByTestId("assistant-wizard-name"), { target: { value: "Content publisher" } });
     expect(screen.getByTestId("assistant-wizard-next")).toBeDisabled();
     expect(screen.getByTestId("assistant-wizard-blocker")).toHaveTextContent(/still running/);
+    // A running task offers no way around the block.
+    fireEvent.click(screen.getByTestId("assistant-wizard-back"));
+    fireEvent.click(screen.getByTestId("assistant-wizard-back"));
+    expect(screen.queryByTestId("assistant-wizard-intent-task-detach")).toBeNull();
+    // Re-picking the same skill folder in step 2 does not drop the task either.
+    fireEvent.click(screen.getByTestId("assistant-wizard-back"));
+    fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "C:\\skills\\content-publisher" } });
+    next();
+    next();
+    next();
+    expect(screen.getByTestId("assistant-wizard-blocker")).toHaveTextContent(/still running/);
   });
 
   // @covers FR-01.73
-  it("the intent task targets the chosen assistant, warns it may change that skill, and the operator can stop waiting", async () => {
+  it("the intent task targets the chosen assistant, warns it may change that skill, and one failed read does not let it go", async () => {
     const chart = { ...CHART, leads: { "content-planner": { ...CHART.leads["content-planner"], skill: "planning-skill" } } };
     const calls = stubFetch({
       "GET /api/org/org-chart": { status: 200, body: chart },
       "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
       "POST /api/org/assistants/skill-check-task": { status: 200, body: { taskId: TASK_ID, skill: "content-planner", assistant: "content-planner" } },
-      [`GET /api/org/assistants/skill-check-task/${TASK_ID}`]: { status: 200, body: { taskId: TASK_ID, status: "pending", intent: null, changed: [], skillCommit: null, resultProblem: false } },
+      [`GET /api/org/assistants/skill-check-task/${TASK_ID}`]: { status: 502, body: { error: "leadwright_transport_failed" } },
     });
     renderWizard();
     fireEvent.change(screen.getByTestId("assistant-wizard-purpose"), { target: { value: "Plan" } });
@@ -137,11 +148,11 @@ describe("AssistantWizard — step 3, the skill check", () => {
     await screen.findByTestId("assistant-wizard-check-result");
     expect(screen.getByTestId("assistant-wizard-intent-task-owner")).toHaveTextContent("content-planner uses today");
     fireEvent.click(screen.getByTestId("assistant-wizard-intent-task-create"));
-    await waitFor(() => expect(screen.getByTestId("assistant-wizard-intent-task")).toHaveAttribute("data-status", "pending"));
+    // One failed read is not "cannot be read": only polling that gave up offers to stop waiting.
+    await screen.findByText(/Finish waits until the intent step/);
+    expect(screen.queryByTestId("assistant-wizard-intent-task-detach")).toBeNull();
     const post = calls.find((c) => c.init?.method === "POST" && c.url.endsWith("/skill-check-task"));
     expect(JSON.parse(String(post?.init?.body))).toEqual({ skill: "content-planner" });
-    fireEvent.click(screen.getByTestId("assistant-wizard-intent-task-detach"));
-    expect(screen.getByTestId("assistant-wizard-intent-task-create")).toBeInTheDocument();
   });
 });
 

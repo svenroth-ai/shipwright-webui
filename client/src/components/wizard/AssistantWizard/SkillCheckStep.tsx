@@ -22,7 +22,7 @@ import { useCreateCheckTask, useSkillCheck } from "./useAssistantWizardQueries";
 interface SkillCheckStepProps {
   answers: AssistantWizardAnswers;
   dispatch: (a: AssistantWizardAction) => void;
-  task: { data: CheckTaskResultView | undefined; error: unknown };
+  task: { data: CheckTaskResultView | undefined; error: unknown; pollingStopped?: boolean };
 }
 
 export function SkillCheckStep({ answers, dispatch, task }: SkillCheckStepProps) {
@@ -46,7 +46,7 @@ export function SkillCheckStep({ answers, dispatch, task }: SkillCheckStepProps)
       hint="It reads the skill and shows what it does in the skill check's own terms. Nothing is saved until you finish."
       onBack={() => dispatch({ t: "back" })}
       onNext={() => dispatch({ t: "next" })}
-      nextDisabled={!data}
+      nextDisabled={!data || createTask.isPending}
     >
       {check.isPending && target !== null ? (
         <p className="aw-pending" role="status" data-testid="assistant-wizard-check-pending">
@@ -138,14 +138,14 @@ function IntentTaskBox({
           {task.data.resultProblem ? <p className="aw-error">Its result file is missing or could not be read.</p> : null}
         </>
       ) : null}
-      {status !== "done" && status !== "failed" ? (
+      {task.pollingStopped && status !== "done" && status !== "failed" ? (
         <button
           type="button"
           className="aw-link"
           data-testid="assistant-wizard-intent-task-detach"
           onClick={() => dispatch({ t: "set", patch: { checkTaskId: null } })}
         >
-          Stop waiting for it (the task stays on the board)
+          Its state cannot be read: stop waiting for it (the task stays on the board)
         </button>
       ) : null}
     </div>

@@ -43,6 +43,7 @@ test.describe("New-assistant wizard", () => {
     await expect(page.getByTestId("assistant-wizard-step-skill")).toBeVisible();
     // The existing assistant's skill is offered without typing anything.
     await expect(page.getByTestId("assistant-wizard-skill-opt")).toHaveCount(1);
+    await expect(page.getByTestId("assistant-wizard-skill-opt")).toContainText("content-planner");
     await page.getByTestId("assistant-wizard-skill-opt").first().click();
     await page.getByTestId("assistant-wizard-next").click();
 
