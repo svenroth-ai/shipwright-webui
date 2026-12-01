@@ -180,6 +180,15 @@ describe("POST /api/org/archived/:id/restore — `leadwright state restore` with
   });
 
   // @covers FR-01.71
+  it("a failure Leadwright says was applied is answered as an unknown outcome, so the page re-reads", async () => {
+    const failed = { ...refusal("failed"), command: "state restore", error: { code: "failed", message: "x", applied: true } };
+    const { runOperatorCli } = scripted([contractReply(), { stdout: failed, code: 1 }]);
+    const res = await app({ runOperatorCli }).request("/api/org/archived/planner/restore", restoreBody(7));
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "leadwright_failed", outcomeUnknown: true });
+  });
+
+  // @covers FR-01.71
   it("on the real /api/org router without a wired guard, the restore runs nothing and answers 503", async () => {
     const res = await createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1", leadwrightCheckoutRoot: CHECKOUT }).request(
       "/api/org/archived/planner/restore",

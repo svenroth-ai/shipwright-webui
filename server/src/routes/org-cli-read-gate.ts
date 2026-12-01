@@ -23,7 +23,10 @@
  *     `leadwright_busy` (retryable) instead of queueing children.
  *
  * Only reads go through the limiter: a write must never be answered with
- * another caller's result.
+ * another caller's result. The cap counts runs, not OS processes: a timed-out
+ * run frees its slot when its promise settles, before the killed child has
+ * exited, and a Python grandchild of control-status is bounded by
+ * Leadwright's own timeout, not by this gate.
  */
 
 import type { MiddlewareHandler } from "hono";

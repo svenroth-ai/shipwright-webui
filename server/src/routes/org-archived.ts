@@ -110,7 +110,9 @@ export function registerArchivedRoutes(app: Hono, deps: ArchivedRouteDeps): void
     const body: RestorePreviewView = {
       id,
       // From the reader's check just before the CLI ran (the preview reply carries no rev). A write in
-      // between makes the restore answer 412, which the page shows as "changed, try again".
+      // between makes the restore answer 412, which the page shows as "changed, try again". A caller that
+      // joined a shared preview run may hold a newer rev than the run's stage; that is safe only because
+      // Leadwright keeps an archived assistant read-only until `state restore` (contract v1).
       rev: (gate.state.assistants ?? {})[id].rev,
       stage: read.value.stage,
       subscribers: read.value.subscribers.map((sid) => ({ id: sid, name: nameOf(gate.state, sid) })),
@@ -141,7 +143,8 @@ export function registerArchivedRoutes(app: Hono, deps: ArchivedRouteDeps): void
       if (outcome.kind === "refused") console.warn(`[org-archived] leadwright state restore refused: ${String(outcome.reply.error?.message ?? "").slice(0, 300)}`);
       const rawReason = http.body.reason ?? (outcome.kind === "refused" ? outcome.reply.error?.reason : undefined);
       const reason = typeof rawReason === "string" && REASON_SLUG.test(rawReason) ? rawReason : undefined;
-      const unknown = http.body.outcomeUnknown === true ? { outcomeUnknown: true } : {};
+      // A failure Leadwright says was applied changed the file too: the page must re-read either way.
+      const unknown = http.body.outcomeUnknown === true || http.body.applied === true ? { outcomeUnknown: true } : {};
       return c.json({ error: http.body.error, ...(reason !== undefined ? { reason } : {}), ...unknown }, http.status);
     }
     const assistant = outcome.reply.assistant as { status?: unknown; stage?: unknown } | undefined;
