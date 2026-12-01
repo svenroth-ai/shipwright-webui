@@ -4,12 +4,19 @@
  * factory extracted from index.ts (bloat-ceiling split) had zero direct
  * coverage — only exercised transitively by booting the whole server.
  */
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, it, expect, vi } from "vitest";
 
 import { buildExternalRoutesArgs } from "./external-routes-wiring.js";
 import type { ExternalRoutesWiringDeps } from "./external-routes-wiring.js";
 import type { ProjectManager } from "./core/project-manager.js";
 import type { ServerConfig } from "./config.js";
+import { START_ROUTE } from "./external/assistant-start/start-route.js";
+import { OPERATOR_ROUTE_AUDIT_FILE } from "./lib/operator-route-guard.js";
+import { resolveTrustedOrigins } from "./lib/resolveTrustedOrigins.js";
+import { PtyManager } from "./terminal/pty-manager.js";
 
 function deps(overrides: Partial<ExternalRoutesWiringDeps> = {}): ExternalRoutesWiringDeps {
   const projectManager = {
@@ -113,5 +120,37 @@ describe("buildExternalRoutesArgs", () => {
     expect(args.leadsRouteSecret).toBe("secret");
     expect(args.leadwrightCheckoutRoot).toBe("/abs/leadwright");
     expect(args.webuiBaseUrl).toMatch(/^http:\/\/localhost:\d+$/);
+  });
+});
+
+describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU 4A1 + WU 10)", () => {
+  // @covers FR-01.71
+  it("mounts the fold route on the start router behind the operator-route guard, and both routes share ONE audit file", async () => {
+    const registryDir = mkdtempSync(path.join(tmpdir(), "wu10-wiring-"));
+    try {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const args = buildExternalRoutesArgs(
+        deps({
+          ptyManager: new PtyManager({ spawn: () => ({}) as never }),
+          sdkSessionsStore: { get: () => undefined } as never,
+          config: { leadsRoot: path.join(registryDir, "leads"), registryDir, leadwrightCheckoutRoot: undefined } as unknown as ServerConfig,
+          trustedOriginPolicy: resolveTrustedOrigins({}),
+          honoHost: "127.0.0.1",
+        }),
+      );
+      const router = args.assistantStart!.router;
+      const headers = { "content-type": "application/json", origin: "http://localhost:5173", "user-agent": "test" };
+      const fold = await router.request("/api/org/leads/planner/learnings/fold", { method: "POST", headers, body: JSON.stringify({ listHash: "0123456789abcdef" }) });
+      expect(fold.status).toBe(403);
+      expect(await fold.json()).toEqual({ error: "operator_route_refused", reason: "sec_fetch_site_not_same_origin" });
+      const start = await router.request(START_ROUTE.replace(":id", "t1"), { method: "POST", headers, body: "{}" });
+      expect(start.status).toBe(403);
+      // One sink: the second route's first write did not move the first one's live file to `.1`.
+      const lines = readFileSync(path.join(registryDir, OPERATOR_ROUTE_AUDIT_FILE), "utf8").trim().split("\n");
+      expect(lines.map((l) => JSON.parse(l).path)).toEqual(["/api/org/leads/planner/learnings/fold", START_ROUTE.replace(":id", "t1")]);
+      expect(existsSync(path.join(registryDir, `${OPERATOR_ROUTE_AUDIT_FILE}.1`))).toBe(false);
+    } finally {
+      rmSync(registryDir, { recursive: true, force: true });
+    }
   });
 });

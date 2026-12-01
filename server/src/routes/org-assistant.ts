@@ -38,7 +38,7 @@
 import type { Context, Hono } from "hono";
 
 import { readLeadwrightState, type LeadwrightStateReadDeps } from "../core/leadwright-state-reader.js";
-import { leadwrightCliHttp, runLeadwrightCli, type LeadwrightCliReply } from "../core/leadwright-cli-client.js";
+import { leadwrightCliHttp, runLeadwrightCli, type LeadwrightCliOutcome, type LeadwrightCliReply } from "../core/leadwright-cli-client.js";
 import { stateFailureResponse } from "../external/org/assistants-view.js";
 import { toAssistantPageView } from "../external/org/assistant-page-view.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
@@ -55,7 +55,7 @@ export interface AssistantPageRouteDeps {
 
 const REASON_SLUG = /^[a-z0-9-]{1,64}$/;
 
-type CliRead<T> = { ok: true; value: T } | { ok: false; response: Response };
+export type CliRead<T> = { ok: true; value: T } | { ok: false; response: Response };
 
 async function cliRead<T>(
   c: Context,
@@ -64,7 +64,22 @@ async function cliRead<T>(
   pick: (reply: LeadwrightCliReply) => T | null,
 ): Promise<CliRead<T>> {
   const run = deps.runCli ?? runLeadwrightCli;
-  const outcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot });
+  return answerCliOutcome(c, await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot }), args, pick);
+}
+
+/**
+ * The browser's answer to one CLI call `<group> <sub> <id> ...`: a refusal as
+ * its status, error code and slug reason only (the message stays in the
+ * server log); a success only when the reply names that command and id and
+ * `pick` finds its fields (502 `leadwright_reply_invalid` otherwise). Shared
+ * with WU 10's learnings routes (`org-learnings.ts`).
+ */
+export function answerCliOutcome<T>(
+  c: Context,
+  outcome: LeadwrightCliOutcome,
+  args: string[],
+  pick: (reply: LeadwrightCliReply) => T | null,
+): CliRead<T> {
   if (outcome.kind !== "ok") {
     const http = leadwrightCliHttp(outcome);
     const rawReason = outcome.kind === "refused" ? outcome.reply.error?.reason : undefined;

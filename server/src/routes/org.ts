@@ -24,6 +24,8 @@
  *   has a skill, not a charter, and Leadwright reads no charter file.)
  *   GET /api/org/leads/:leadId/{page,skill,control-status} — the assistant
  *     page's reads (WU 14B, `org-assistant.ts`).
+ *   POST /api/org/leads/:leadId/learnings/list, GET /api/org/learning-fold-reminders
+ *     — WU 10, `org-learnings.ts`.
  *   POST /api/org/leads/:leadId/beat-register/release,
  *   POST /api/org/decisions/countersign — the second and third browser
  *     writes; see `org-writes.ts`, which owns both (split out once this
@@ -50,6 +52,7 @@ import { registerOrgWriteActions } from "./org-writes.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 import { registerLeadSetupWizardRoutes } from "./org-lead-setup-wizard.js";
 import { registerAssistantPageRoutes } from "./org-assistant.js";
+import { registerLearningRoutes } from "./org-learnings.js";
 import type { TaskDomainLookup } from "../external/org/domains.js";
 import type { LeadsRosterResponse } from "../types/org.js";
 
@@ -222,6 +225,8 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
   });
   // assistant-sessions WU 14B — the assistant page's reads (see org-assistant.ts).
   registerAssistantPageRoutes(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot });
+  // assistant-sessions WU 10 — the learnings list and the Inbox's fold reminders (the fold itself: org-learnings.ts).
+  registerLearningRoutes(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot });
   registerLeadSetupWizardRoutes(app, {
     leadsRoot,
     leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot,

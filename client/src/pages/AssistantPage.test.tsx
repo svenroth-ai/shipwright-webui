@@ -7,10 +7,15 @@ import AssistantPage from "./AssistantPage";
 import { fetchLeadLearnings, fetchLeadsRoster, fetchOrgChart, LeadwrightAbsentError } from "../lib/orgApi";
 import { fetchAssistantControl, fetchAssistantPage, fetchAssistantSkillText, type AssistantPageView } from "../lib/assistantApi";
 import { ApiError } from "../lib/externalApi";
+import { fetchLearningList } from "../lib/learningsApi";
 
 vi.mock("../lib/orgApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/orgApi")>();
   return { ...actual, fetchOrgChart: vi.fn(), fetchLeadsRoster: vi.fn(), fetchLeadLearnings: vi.fn() };
+});
+vi.mock("../lib/learningsApi", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/learningsApi")>();
+  return { ...actual, fetchLearningList: vi.fn() };
 });
 vi.mock("../lib/assistantApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/assistantApi")>();
@@ -20,6 +25,7 @@ vi.mock("../lib/assistantApi", async (importOriginal) => {
 const chart = vi.mocked(fetchOrgChart);
 const roster = vi.mocked(fetchLeadsRoster);
 const learnings = vi.mocked(fetchLeadLearnings);
+const learningList = vi.mocked(fetchLearningList);
 const page = vi.mocked(fetchAssistantPage);
 const skill = vi.mocked(fetchAssistantSkillText);
 const control = vi.mocked(fetchAssistantControl);
@@ -67,6 +73,7 @@ function setup({ pageView = view(), underControl = false }: { pageView?: Assista
   });
   roster.mockResolvedValue({ leads: [] });
   learnings.mockResolvedValue("- A post says what you gain.\n");
+  learningList.mockResolvedValue({ lines: [{ line: 1, text: "- A post says what you gain.", folded: false, valid: true }], unfolded: 1, listHash: "0123456789abcdef", remind: false });
   page.mockResolvedValue(pageView);
   control.mockResolvedValue({ underControl, changedSinceControl: false });
   skill.mockResolvedValue("# Content planner\n\nPlans the week.");
@@ -172,7 +179,6 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     expect(edits.length).toBe(6);
     for (const edit of edits) expect((edit as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId("assistant-skill-edit") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId("assistant-fold") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId("assistant-title").textContent).toBe("Content planner");
     expect(screen.getByText("Reports to you · steers Content writer and Content publisher")).toBeTruthy();
     expect(screen.getByTestId("assistant-back").getAttribute("href")).toBe("/org");

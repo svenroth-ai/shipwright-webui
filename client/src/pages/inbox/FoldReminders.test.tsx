@@ -1,0 +1,86 @@
+/*
+ * FoldReminders.test.tsx — the Inbox's reminder to fold what an assistant
+ * learned (assistant-sessions WU 10, AS-16, decision 10). The reminders come
+ * from Leadwright's open fold items, which Leadwright keeps open exactly while
+ * an assistant has five or more unfolded lines.
+ */
+import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import InboxPage from "../InboxPage";
+import { fetchFoldReminders } from "../../lib/learningsApi";
+import { ApiError } from "../../lib/externalApi";
+
+vi.mock("../../lib/learningsApi", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../lib/learningsApi")>();
+  return { ...actual, fetchFoldReminders: vi.fn() };
+});
+vi.mock("../../hooks/useExternalInbox", () => ({ useExternalInbox: vi.fn(() => ({ data: [], isLoading: false })) }));
+vi.mock("../../hooks/useExternalTasks", () => ({ useExternalTasks: vi.fn(() => ({ data: [], isLoading: false })) }));
+vi.mock("../../hooks/useReminders", async (orig) => ({
+  ...(await orig<typeof import("../../hooks/useReminders")>()),
+  useRemindersDue: vi.fn(() => ({ data: { projects: [] }, isLoading: false, isError: false, refetch: vi.fn() })),
+}));
+vi.mock("../../hooks/useProjects", () => ({ useProjects: vi.fn(() => ({ data: [], isLoading: false })) }));
+vi.mock("../../hooks/useLaunchTask", () => ({ useLaunchTask: vi.fn(() => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false })) }));
+
+const reminders = vi.mocked(fetchFoldReminders);
+
+function renderInbox() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={["/inbox"]}>
+        <InboxPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("Inbox fold reminder (WU 10)", () => {
+  // @covers FR-01.71
+  it("given an assistant with five unfolded lines, shows the reminder with a link to its page and counts it as open", async () => {
+    reminders.mockResolvedValue({ reminders: [{ itemId: "item-1", assistantId: "planner", assistantName: "Content planner", at: "2026-12-01T08:00:00Z" }] });
+    renderInbox();
+    const row = await screen.findByTestId("inbox-fold-reminder-planner");
+    expect(row.textContent).toContain("Content planner has learned five or more things that are not folded into its skill yet.");
+    expect(screen.getByTestId("inbox-fold-reminder-open-planner").getAttribute("href")).toBe("/org/assistants/planner");
+    expect(screen.getByTestId("inbox-header-count").textContent).toBe("(1 open)");
+    expect(screen.queryByTestId("inbox-empty")).toBeNull();
+  });
+
+  // @covers FR-01.71
+  it("given four unfolded lines (no open fold item), shows no reminder and the empty Inbox", async () => {
+    reminders.mockResolvedValue({ reminders: [] });
+    renderInbox();
+    expect(await screen.findByTestId("inbox-empty")).toBeTruthy();
+    expect(screen.queryByTestId("inbox-fold-reminders")).toBeNull();
+    expect(screen.getByTestId("inbox-header-count").textContent).toBe("(0 open)");
+  });
+
+  // @covers FR-01.71
+  it("shows nothing at all without Leadwright, and says so when its state file is broken (broken is not absent)", async () => {
+    reminders.mockRejectedValue(new ApiError("leadwright_absent", 404, { error: "leadwright_absent" }));
+    const { unmount } = renderInbox();
+    expect(await screen.findByTestId("inbox-empty")).toBeTruthy();
+    expect(screen.queryByTestId("inbox-fold-reminders-error")).toBeNull();
+    unmount();
+    reminders.mockRejectedValue(new ApiError("leadwright_state_invalid", 502, { error: "leadwright_state_invalid" }));
+    renderInbox();
+    expect((await screen.findByTestId("inbox-fold-reminders-error")).textContent).toMatch(/state file could not be read/);
+  });
+
+  // @covers FR-01.71
+  it("adds no banner of its own when the request never reached the server", async () => {
+    reminders.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderInbox();
+    expect(await screen.findByTestId("inbox-empty")).toBeTruthy();
+    expect(screen.queryByTestId("inbox-fold-reminders")).toBeNull();
+  });
+});

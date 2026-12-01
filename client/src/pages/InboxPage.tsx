@@ -37,6 +37,7 @@ import { countByFilter, filterGroups, type InboxFilter } from "./inbox/inboxRowM
 import { NewReminderDialog } from "../components/reminders/NewReminderDialog";
 import { ReminderBanners } from "./inbox/ReminderBanners";
 import { MailFailedBanner } from "./inbox/MailFailedBanner";
+import { FoldReminders, useFoldReminders } from "./inbox/FoldReminders";
 import { ReminderStartDialog } from "./inbox/ReminderStartDialog";
 import { useInboxData } from "./inbox/useInboxData";
 import { mergeReminders, useInboxReminders } from "./inbox/useInboxReminders";
@@ -64,7 +65,9 @@ export default function InboxPage() {
     () => mergeReminders(sessionGroups, reminders.entries, projectsById),
     [sessionGroups, reminders.entries, projectsById],
   );
-  const openCount = sessionCount + reminders.entries.length;
+  // Assistant learnings waiting for a fold (assistant-sessions WU 10): not tied to a project, shown above the groups.
+  const folds = useFoldReminders();
+  const openCount = sessionCount + reminders.entries.length + folds.reminders.length;
   const isLoading = sessionsLoading || reminders.isLoading;
   const nameOf = (id: string): string => projectsById.get(id)?.name ?? id;
   const { ui: reminderUi, startModal } = useReminderActions();
@@ -154,6 +157,7 @@ export default function InboxPage() {
           {/* What is wrong with the reminder answer, never as "nothing due" (mockup page 06). */}
           <ReminderBanners problems={reminders.problems} nameOf={nameOf} onRetry={reminders.refetch} />
           <MailFailedBanner />
+          <FoldReminders reminders={folds.reminders} error={folds.error} />
           {created && (
             <div className="inbox-banner is-ok" role="status" data-testid="inbox-reminder-created">
               <div className="inbox-banner-body">
@@ -165,7 +169,7 @@ export default function InboxPage() {
             </div>
           )}
 
-          {!isLoading && projectGroups.length === 0 && !reminders.problems.any && (
+          {!isLoading && projectGroups.length === 0 && !reminders.problems.any && folds.reminders.length === 0 && (
             // A07 teaching empty state — copy lifted VERBATIM from the approved
             // prototype (Spec/prototype/screens/inbox.js). One sentence + exactly
             // one action (go to the board, where the running work lives). The
