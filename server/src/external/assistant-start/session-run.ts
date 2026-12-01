@@ -61,6 +61,9 @@ export const DID_NOT_START_MS = 120_000;
 /** This server process; `instance` tells it apart from a later process with the same pid. */
 export const THIS_SERVER = { pid: process.pid, instance: randomUUID() } as const;
 
+/** The assistant of a session whose start is not known (recorded by the boot pass); never resumed. */
+export const UNKNOWN_ASSISTANT = "unknown";
+
 /** Tasks whose start route request runs in this server right now (record written, pty maybe not yet). */
 export const STARTS_IN_FLIGHT = new Set<string>();
 
@@ -114,7 +117,7 @@ export function assessLiveness(input: LivenessInput): LivenessReport {
   const record = row.assistantSession;
   if (record?.interruptedAt !== undefined) return { liveness: "interrupted", reason: record.interruptReason ?? "process_exited", recorded: true };
   const runsHere = input.ptyProgram !== undefined && input.isClaudeProgram(input.ptyProgram);
-  if (record === undefined && row.launchedAt === undefined) return { liveness: "not_started" };
+  if (record === undefined && row.launchedAt === undefined && !runsHere) return { liveness: "not_started" };
   if (runsHere) {
     if (screenWaitsForYou(input.screen)) return { liveness: "waiting_for_you" };
     const startedAt = Date.parse(record?.startedAt ?? row.launchedAt ?? "");
@@ -191,11 +194,33 @@ function restore(row: ExternalTask, prior: Prior): void {
   else row.assistantSession = prior.assistantSession;
 }
 
+/** Run a row write; when the write fails, put the row back in memory so no later save writes it. */
+async function writeRow(store: RunStore, taskId: string, change: (row: ExternalTask) => boolean): Promise<boolean> {
+  let touched: ExternalTask | undefined;
+  let prior: Prior | undefined;
+  try {
+    await store.persist((sessions) => {
+      const row = sessions.get(taskId);
+      if (row === undefined) return;
+      const before: Prior = { state: row.state, launchedAt: row.launchedAt, assistantSession: row.assistantSession };
+      if (change(row)) {
+        touched = row;
+        prior = before;
+      }
+    });
+  } catch (err) {
+    if (touched !== undefined && prior !== undefined) restore(touched, prior);
+    throw err;
+  }
+  return touched !== undefined;
+}
+
 /** The spawn failed: put the row back as it was, if the record is still this run's. */
 export async function releaseStartSlot(store: RunStore, taskId: string, runId: string, prior: Prior): Promise<void> {
-  await store.persist((sessions) => {
-    const row = sessions.get(taskId);
-    if (row?.assistantSession?.runId === runId) restore(row, prior);
+  await writeRow(store, taskId, (row) => {
+    if (row.assistantSession?.runId !== runId) return false;
+    restore(row, prior);
+    return true;
   });
 }
 
@@ -204,16 +229,16 @@ export async function releaseStartSlot(store: RunStore, taskId: string, runId: s
  * the run that was assessed (or, for a session started before WU 4A2, still
  * none), the task is not done and `stillGone()` still holds under the lock
  * (a start may have created the process meanwhile): a newer start is never marked.
+ * A row with no record gets one whose assistant is "unknown": who started that
+ * transcript is not known (an ordinary launch, or another claimant), so no
+ * assistant ever resumes it.
  */
 export async function recordInterrupted(store: RunStore, taskId: string, expectedRunId: string | undefined, reason: AssistantInterruptReason, now: Date, stillGone: () => boolean = () => true): Promise<boolean> {
-  let marked = false;
-  await store.persist((sessions) => {
-    const row = sessions.get(taskId);
-    if (row === undefined || row.state === "done" || row.assistantSession?.interruptedAt !== undefined) return;
-    if (row.assistantSession?.runId !== expectedRunId || !stillGone()) return;
-    const base = row.assistantSession ?? { runId: randomUUID(), assistant: row.claimedBy ?? "unknown", mode: "start" as const, startedAt: row.launchedAt ?? now.toISOString(), owner: { pid: 0, instance: "unknown" } };
+  return writeRow(store, taskId, (row) => {
+    if (row.state === "done" || row.assistantSession?.interruptedAt !== undefined) return false;
+    if (row.assistantSession?.runId !== expectedRunId || !stillGone()) return false;
+    const base = row.assistantSession ?? { runId: randomUUID(), assistant: UNKNOWN_ASSISTANT, mode: "start" as const, startedAt: row.launchedAt ?? now.toISOString(), owner: { pid: 0, instance: "unknown" } };
     row.assistantSession = { ...base, interruptedAt: now.toISOString(), interruptReason: reason };
-    marked = true;
+    return true;
   });
-  return marked;
 }

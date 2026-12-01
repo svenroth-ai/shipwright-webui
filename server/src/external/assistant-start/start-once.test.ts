@@ -114,6 +114,13 @@ describe("start once: the route", () => {
   });
 
   // @covers FR-01.10
+  it("a session the boot pass recorded with an unknown starter is never resumed", async () => {
+    const h = harness({ transcript: true, task: { state: "awaiting_external_start", launchedAt: "2026-12-01T09:00:00.000Z", assistantSession: record({ assistant: "unknown", interruptedAt: "2026-12-01T09:30:00.000Z", interruptReason: "owner_unknown" }) } });
+    expect((await (await h.post(daemon)).json()).error).toBe("session_of_another_assistant");
+    expect(h.spawn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.10
   it("another assistant's interrupted session is never resumed by a new claimant", async () => {
     const h = harness({ transcript: true, task: { state: "awaiting_external_start", launchedAt: "2026-12-01T09:00:00.000Z", assistantSession: record({ assistant: "writer", interruptedAt: "2026-12-01T09:30:00.000Z" }) } });
     const res = await h.post(daemon);

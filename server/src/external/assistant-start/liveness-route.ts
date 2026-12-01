@@ -130,10 +130,11 @@ export function assistantSessionNotices(store: Pick<LivenessStore, "list">, ptyM
   const out: AggregatedEntry[] = [];
   for (const task of store.list()) {
     const record = task.assistantSession;
-    // Released claim: Leadwright decides what happens to the task; nothing to start again from here.
-    if (record === undefined || task.state === "done" || task.claimedBy === undefined) continue;
-    const base = { kind: "assistant_session" as const, taskId: task.taskId, sessionUuid: task.sessionUuid, taskTitle: task.title, assistant: task.claimedBy ?? null };
+    if (record === undefined || task.state === "done") continue;
+    const base = { kind: "assistant_session" as const, taskId: task.taskId, sessionUuid: task.sessionUuid, taskTitle: task.title, assistant: record.assistant };
     if (record.interruptedAt !== undefined) {
+      // Released claim: Leadwright decides what happens to the task; nothing to start again from here (the board still shows it).
+      if (task.claimedBy === undefined) continue;
       out.push({ ...base, noticeKind: "interrupted", at: record.interruptedAt });
       continue;
     }

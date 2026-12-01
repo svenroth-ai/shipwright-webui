@@ -89,7 +89,9 @@ describe("liveness: the answers", () => {
   it("a recorded interruption, a done task and a never-started task answer as such; a shell is not a session", () => {
     expect(assess({ row: { ...started, assistantSession: record({ interruptedAt: "x", interruptReason: "owner_gone" }) } })).toEqual({ liveness: "interrupted", reason: "owner_gone", recorded: true });
     expect(assess({ row: { ...started, state: "done" } })).toEqual({ liveness: "done" });
-    expect(assess({ row: { state: "draft" } })).toEqual({ liveness: "not_started" });
+    expect(assess({ row: { state: "draft" }, ptyProgram: undefined })).toEqual({ liveness: "not_started" });
+    // A live Claude Code pty with no saved start (a WU 4A1 start whose save failed) is running, not "not started":
+    expect(assess({ row: { state: "draft" }, transcriptExists: false, now: T0 + 10 * DID_NOT_START_MS })).toEqual({ liveness: "running" });
     expect(assess({ ptyProgram: "pwsh.exe" }).liveness).toBe("interrupted");
   });
 });
@@ -194,7 +196,23 @@ describe("liveness: the pre-spawn window and rows without a record", () => {
     expect(await (await h.get(daemon)).json()).toMatchObject({ liveness: "interrupted", reason: "owner_unknown", recorded: false });
     expect(h.row().assistantSession).toBeUndefined();
     expect(await sweepInterrupted(h.deps)).toBe(1);
-    expect(h.row().assistantSession).toMatchObject({ assistant: ASSISTANT, interruptReason: "owner_unknown" });
+    // Who started that transcript is unknown (an ordinary launch, or another claimant): no assistant may resume it.
+    expect(h.row().assistantSession).toMatchObject({ assistant: "unknown", interruptReason: "owner_unknown" });
+  });
+});
+
+describe("liveness: a failed write", () => {
+  // @covers FR-01.10
+  it("an interruption that cannot be saved is taken back in memory too", async () => {
+    const h = harness({ task: started });
+    const original = h.store.persist.getMockImplementation()!;
+    h.store.persist.mockImplementationOnce(async (underLock) => {
+      await original(underLock);
+      throw new Error("disk full");
+    });
+    await sweepInterrupted(h.deps);
+    expect(h.row().assistantSession?.interruptedAt).toBeUndefined();
+    expect(h.row().assistantSession?.runId).toBe("run-1");
   });
 });
 
