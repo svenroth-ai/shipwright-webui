@@ -146,3 +146,13 @@ Asymptote reached: two consecutive no-finding probes. Not probed (carried to 4A3
 | `WEBUI_CHECKOUT` comment says two levels | accepted-and-fixed |
 | `sdk-sessions.json` path built in two places | rejected-with-reason: both are `<registryDir>/sdk-sessions.json` (`index.ts` builds the store from the same `config.registryDir`); threading it through costs a line in the baselined `index.ts` |
 | import order in `start-route.ts` | accepted-and-fixed |
+
+## Stage-3 Doubt Review (doubt-reviewer, opus) — advisory, 1 medium + 3 low
+| Doubt | Disposition |
+|---|---|
+| medium: `sessionName` strips leading dashes once (`- --x` -> `--x`) | accepted-and-fixed: `/^[-\s]+/`, test for `- --dangerously-skip-permissions` |
+| low: a transient read error of `sdk-sessions.json` falls back to the stale row | accepted-and-fixed: one retry, then no shell while Leadwright is set up |
+| low: a relative `LEADWRIGHT_DAEMON_CONFIG` inherited by the session resolves against another cwd | accepted-and-fixed: the session gets the checked config's absolute path, or none |
+| low: paths in error bodies | accepted-and-fixed for `task_cwd_unusable` (server log only); `folder_untrusted` keeps the leads folder on purpose — it is the operator's instruction. Self-Review item 3 reads: no secret in responses; paths only in that operator hint |
+
+Also found at F0: the client's A18 fence read the shell whitelist from `pty-manager.ts`, which the first refactor commit moved to `shell-kind.ts`; the fence now reads `shell-kind.ts` and pins the one `claudeArgs` exception.

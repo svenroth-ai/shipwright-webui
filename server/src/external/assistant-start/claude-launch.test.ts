@@ -102,6 +102,7 @@ describe("claudeArgv", () => {
     expect(roundTrip).toEqual(argv);
     expect(roundTrip).not.toContain("--dangerously-skip-permissions");
     expect(sessionName("--resume abc")).toBe("resume abc");
+    expect(sessionName("- --dangerously-skip-permissions")).toBe("dangerously-skip-permissions");
     expect(() => assertArgvSurvivesWindows(['"a b"'])).toThrow();
   });
 
@@ -133,6 +134,14 @@ describe("claudeEnv", () => {
     }
     expect(Object.hasOwn(env, "ANTHROPIC_API_KEY")).toBe(false);
     expect(Object.hasOwn(env, "PATH")).toBe(false);
+  });
+
+  // @covers FR-01.10
+  it("points the session's own CLI calls at the checked daemon config by an absolute path, or at none", () => {
+    expect(claudeEnv(plan, { LEADWRIGHT_DAEMON_CONFIG: "rel/cfg.json" }, "C:/leads/daemon-config.json").LEADWRIGHT_DAEMON_CONFIG).toBe("C:/leads/daemon-config.json");
+    const none = claudeEnv(plan, { LEADWRIGHT_DAEMON_CONFIG: "rel/cfg.json" }, null);
+    expect(Object.hasOwn(none, "LEADWRIGHT_DAEMON_CONFIG")).toBe(true);
+    expect(none.LEADWRIGHT_DAEMON_CONFIG).toBeUndefined();
   });
 
   // @covers FR-01.10

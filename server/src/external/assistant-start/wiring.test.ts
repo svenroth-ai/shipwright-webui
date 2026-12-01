@@ -57,6 +57,12 @@ describe("pty create gate as wired", () => {
   });
 
   // @covers FR-01.10
+  it("refuses a shell while the task list cannot be read and Leadwright is set up", () => {
+    const mgr = wired(); // no sdk-sessions.json written
+    expect(mgr.refusesShellCreate("t1")).toBe(true);
+  });
+
+  // @covers FR-01.10
   it("still creates a shell for an ordinary task", () => {
     writeTasks({ t1: { taskId: "t1" } });
     const mgr = wired();

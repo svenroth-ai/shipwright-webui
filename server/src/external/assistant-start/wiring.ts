@@ -68,7 +68,11 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
     const fromMemory = shellRefusalFor(verdictOf(task));
     if (fromMemory !== null) return fromMemory;
     const disk = claimOnDisk(taskId);
-    return disk ? shellRefusalFor(verdictOf(disk)) : null;
+    if (disk === undefined) {
+      // The task list cannot be read right now: no shell while Leadwright is set up (the attach goes replay-only).
+      return readState(deps.leadsRoot).ok ? "the task list cannot be read right now; an assistant's task gets no plain shell" : null;
+    }
+    return disk === null ? null : shellRefusalFor(verdictOf(disk));
   });
 
   if (deps.policy.mode === "any") {

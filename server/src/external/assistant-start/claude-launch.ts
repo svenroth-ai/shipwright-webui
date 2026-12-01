@@ -70,7 +70,7 @@ export function resolveClaudeExecutable(deps?: ResolveClaudeBinDeps): ClaudeExec
  * read as an option).
  */
 export function sessionName(title: string): string {
-  const flat = title.replace(CONTROL_RUN, " ").replace(/"/g, "'").replace(/\s+/g, " ").trim().replace(/^-+\s*/, "");
+  const flat = title.replace(CONTROL_RUN, " ").replace(/"/g, "'").replace(/\s+/g, " ").trim().replace(/^[-\s]+/, "");
   return (flat === "" ? "assistant task" : flat).slice(0, MAX_NAME_CHARS);
 }
 
@@ -111,8 +111,10 @@ export function claudeArgv(plan: LaunchPlan, sessionUuid: string, title: string)
 }
 
 /** The caller env layer for the pty: set what the plan names, remove the rest of the session vars and the credentials. */
-export function claudeEnv(plan: LaunchPlan, serverEnv: NodeJS.ProcessEnv = process.env): Record<string, string | undefined> {
+export function claudeEnv(plan: LaunchPlan, serverEnv: NodeJS.ProcessEnv = process.env, daemonConfig?: string | null): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = {};
+  // The session's own CLI calls must find the config the WebUI checked, from any cwd: absolute, or none (doubt review).
+  if (daemonConfig !== undefined) env.LEADWRIGHT_DAEMON_CONFIG = daemonConfig ?? undefined;
   for (const key of Object.keys(serverEnv)) if (CREDENTIAL_NAME_RE.test(key) && !CLAUDE_LOGIN_VARS.has(key.toUpperCase())) env[key] = undefined;
   for (const key of SESSION_VARS) env[key] = plan.env[key];
   for (const key of STRIPPED_FROM_SESSION) env[key] = undefined;

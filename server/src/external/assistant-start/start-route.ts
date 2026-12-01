@@ -188,9 +188,12 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       }
       try {
         // ptyManager.spawn() with claudeArgs runs Claude Code itself with an argv array: no shell parses anything.
-        deps.ptyManager.spawn(taskId, { cwd: plan.cwd, shell: exe.file, claudeArgs: argv, env: claudeEnv(plan) });
+        deps.ptyManager.spawn(taskId, { cwd: plan.cwd, shell: exe.file, claudeArgs: argv, env: claudeEnv(plan, process.env, agreement.configPath) });
       } catch (err) {
-        if (err instanceof PtySpawnFailedError && err.isLikelyCwdError) return c.json({ error: "task_cwd_unusable", detail: err.message }, 409);
+        if (err instanceof PtySpawnFailedError && err.isLikelyCwdError) {
+          console.warn(`[assistant-start] ${err.message}`);
+          return c.json({ error: "task_cwd_unusable" }, 409);
+        }
         console.warn(`[assistant-start] spawn failed for ${taskId}: ${(err as Error).message}`);
         return c.json({ error: "pty_spawn_failed" }, 500);
       }

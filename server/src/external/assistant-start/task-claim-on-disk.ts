@@ -11,9 +11,10 @@
  *
  * Read synchronously, parsed once per file version (size + mtime), so an
  * attach costs a stat while nothing changed. Only the three fields the
- * classification needs are kept. A file that cannot be read or parsed yields
- * `undefined` and the caller falls back to the in-memory row (the store itself
- * cannot work with such a file either).
+ * classification needs are kept. A read is tried twice (Leadwright replaces
+ * the file by rename; Windows can answer EPERM/EBUSY for a moment). A file
+ * that still cannot be read or parsed yields `undefined`; the gate then
+ * refuses a shell while Leadwright is set up (doubt review: fail closed).
  */
 import { readFileSync as realReadFileSync, statSync as realStatSync } from "node:fs";
 
@@ -33,7 +34,7 @@ export function createTaskClaimOnDisk(file: string, deps: TaskClaimDiskDeps = {}
   let key = "";
   let rows: Map<string, TaskClaimFields> | null = null;
 
-  const load = (): Map<string, TaskClaimFields> | null => {
+  const loadOnce = (): Map<string, TaskClaimFields> | null => {
     let version: string;
     try {
       const s = stat(file);
@@ -62,6 +63,8 @@ export function createTaskClaimOnDisk(file: string, deps: TaskClaimDiskDeps = {}
       return null;
     }
   };
+
+  const load = (): Map<string, TaskClaimFields> | null => loadOnce() ?? loadOnce();
 
   return (taskId) => {
     const map = load();

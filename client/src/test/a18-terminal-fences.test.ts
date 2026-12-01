@@ -64,6 +64,11 @@ const ptyManager = readFileSync(
   path.join(repoRoot, "server/src/terminal/pty-manager.ts"),
   "utf8",
 );
+// The whitelist and ShellKind moved out of pty-manager.ts (assistant-sessions WU 4A1 refactor).
+const shellKind = readFileSync(
+  path.join(repoRoot, "server/src/terminal/shell-kind.ts"),
+  "utf8",
+);
 
 describe("A18 fence — xterm + addons are EXACT-pinned (rule 22 / ADR-097/098)", () => {
   // The 6.0.0 family, verbatim. A caret (^) or a bumped version fails: the
@@ -121,15 +126,15 @@ describe("A18 fence — replay is cell-state-snapshot ONLY, chunked path retired
 
 describe("A18 fence — pty spawn target is a whitelisted SHELL, never claude (rule 1 / ADR-067)", () => {
   it("ShellKind is the closed { pwsh | cmd | posix } set", () => {
-    expect(ptyManager).toMatch(
+    expect(shellKind).toMatch(
       /export type ShellKind\s*=\s*"pwsh"\s*\|\s*"cmd"\s*\|\s*"posix"/,
     );
   });
 
   it("the spawn whitelist contains only shells and never `claude`", () => {
-    const block = ptyManager.slice(
-      ptyManager.indexOf("const WHITELIST"),
-      ptyManager.indexOf("]", ptyManager.indexOf("const WHITELIST")),
+    const block = shellKind.slice(
+      shellKind.indexOf("const WHITELIST"),
+      shellKind.indexOf("]", shellKind.indexOf("const WHITELIST")),
     );
     expect(block.length).toBeGreaterThan(0);
     expect(block.toLowerCase()).not.toContain("claude");
@@ -138,5 +143,10 @@ describe("A18 fence — pty spawn target is a whitelisted SHELL, never claude (r
     for (const shell of ["pwsh", "cmd", "bash", "zsh", "sh", "fish"]) {
       expect(block).toContain(`"${shell}"`);
     }
+  });
+
+  it("rule 1's one exception: `claude` is a spawn target only with an argv array (`claudeArgs`, the assistant start route)", () => {
+    expect(ptyManager).toMatch(/isClaude\s*\?\s*!isClaudeProgram\(opts\.shell\)\s*:\s*!isWhitelistedShell\(opts\.shell\)/);
+    expect(ptyManager).toMatch(/const isClaude = opts\.claudeArgs !== undefined;/);
   });
 });
