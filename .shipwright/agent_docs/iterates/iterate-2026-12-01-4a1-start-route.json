@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-01-4a1-start-route",
-  "date": "2026-12-01T02:27:28.975287Z",
+  "date": "2026-12-01T04:03:30.958832Z",
   "event_at": "2026-12-01T02:02:10.655536+00:00",
   "type": "feature",
   "complexity": "medium",
@@ -83,7 +83,12 @@
     "runner": "npm.cmd --prefix client run test:e2e:chromium -- client/e2e/flows/43-launch-button-variants.spec.ts client/e2e/flows/30-launch-copy.spec.ts client/e2e/flows/75-launch-matrix-and-session-persistence.spec.ts client/e2e/flows/C5-embedded-terminal-split-smoke.spec.ts client/e2e/flows/leadwright-gate-org-presence.spec.ts client/e2e/flows/org-page.spec.ts",
     "justification": "Isolated Playwright stack (client/e2e/isolated-stack.mjs, ephemeral HOME and data dirs) drove ordinary tasks' launch buttons, launch copy, the launch matrix with session persistence, the embedded terminal split, the Leadwright presence gate and the Org page: 22/22 passed. The assistant start itself is server-only (36 route tests over HTTP); 73-embedded-terminal was left out: its three gitignore tests are stale against main's data_not_in_repo 409 (a35305a26) and its fixture tasks trip the stack's contamination guard."
   },
-  "declared_removals": [],
+  "declared_removals": [
+    {
+      "path": "server/src/routes/__tests__/org-assistant.test.ts",
+      "reason": "14B's assertion that a reply naming another command answers leadwright_reply_invalid is replaced: since WU 4A1 the CLI client refuses that reply first (leadwright_transport_failed); the route's own check stays covered by a reply for another assistant"
+    }
+  ],
   "exemptions": {
     "count": 0,
     "items": []
