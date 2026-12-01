@@ -106,97 +106,98 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 4,
+      "findings_count": 1,
       "findings": [
         {
           "severity": "low",
-          "category": "correctness",
-          "file": "server/src/routes/org-archived.ts",
-          "line": 148,
-          "finding": "A 502 after a restore whose write likely went through (reply invalid, failed, transport failed) does not refresh the views, so the assistant still looks archived until the next Restore answers 409.",
-          "suggestion": "Add outcomeUnknown to the reply-invalid body and refresh the three query keys when outcomeUnknown is true.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/org/OrgArchivedList.tsx",
-          "line": 48,
-          "finding": "A 409 invalid_state on restore always says the state file is damaged, even when the record merely stopped being archived in a race.",
-          "suggestion": "Map invalid_state on restore to the changed-since text and refresh.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "server/src/routes/org-assistant.ts",
-          "line": 95,
-          "finding": "cliRead re-derives the expected command string, duplicating expectedCommand in the client, which already refuses a reply for another command.",
-          "suggestion": "Keep only the id check.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
+          "category": "testing",
           "file": "server/src/external/routes.ts",
           "line": 236,
-          "finding": "operatorRouteGuard shares a line with webuiBaseUrl, unlike the rest of the call.",
-          "suggestion": "Own line.",
+          "finding": "3f-bis Stage-2 re-review at 93178335 (opus). No test checks that the production chain passes the operator-route guard through to the restore route (external/routes.ts args.assistantStart?.operatorRouteGuard -> mount.ts -> createOrgApiRouter -> registerArchivedRoutes). wiring.test.ts checks the guard object alone; org-archived.test.ts injects a guard and on the real router covers only the unwired 503 case; the e2e spec covers only 'not configured'. If a hand-off dropped the property, restore would answer 503 operator_route_unavailable in production with every test green. Fails closed, so not a security hole, but the feature would silently stop working.",
+          "suggestion": "Add one test through createExternalRoutes (or mountOrgRouters) with a stub assistantStart.operatorRouteGuard that records the call; assert POST /api/org/archived/:id/restore reaches it and does not answer 503.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-01T06:55:38.995282+00:00",
+      "completed_at": "2026-12-01T23:42:02.745715+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "c896030ff76ca0e373144c997dfd67be57568030"
+      "reviewed_commit": "93178335183aa7234b70559da25f28d0abaf1a22",
+      "reviewer_notes": "Checked and sound: cliReadSiteGuard refuses only explicit cross-site/same-site (missing header passes, tested) in front of all three Leadwright-spawning GETs, with a classification test; createCliReadLimiter coalesces same-key callers before the cap, caps distinct keys at 4 with 429 leadwright_busy, only the registering run removes its key, rejections reach joined callers and free the slot, one limiter per router; restore behind orgWriteGuard plus the operator-route guard, 503 when unwired, secret on stdin only (tested not in argv), id validated before any CLI run, rev a safe integer >= 1, only slug reasons reach the browser, applied/unexpected exit-0 returned as outcomeUnknown; B2's client enforces expectedCommand incl. state restore --preview; outputsInvalid returns fixed text."
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 3,
+      "findings_count": 6,
       "findings": [
         {
           "severity": "low",
-          "category": "concurrency",
-          "file": "server/src/core/leadwright-process.ts",
-          "line": 97,
-          "finding": "Claim under doubt: the limiter never exceeds 4 concurrent children — On timeout runLeadwrightProcess resolves before the child exits, and a Python grandchild of control-status is not killed, so the cap counts runs, not OS processes.",
-          "suggestion": null,
+          "category": "concurrency & ordering",
+          "file": "server/src/routes/org-archived.ts",
+          "line": 104,
+          "finding": "Claim under doubt: The restore preview's stage and rev describe the same record, so a watches-stage restore can safely skip the confirmation — Caller A starts --preview run P1 at stage watches rev 5; before P1 settles the assistant is restored, set to acts and archived again (rev 8); caller B reads rev 8 and joins P1, gets {stage: watches, rev: 8}, and the client restores without the confirmation required for proposes/acts. Window is one CLI run; the record comes back inactive.",
+          "suggestion": "In restore-preview, check that the gate's state stage equals the preview's stage (409/retry when they differ), or re-read the rev after the run settles and refuse when it changed.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "concurrency",
-          "file": "server/src/routes/org-archived.ts",
-          "line": 114,
-          "finding": "Claim under doubt: a stale preview always ends in 412 — A caller joining a shared preview run reads a newer rev than the run's stage; closed in practice because an archived assistant is read-only until restore.",
-          "suggestion": null,
+          "category": "boundary & contract",
+          "file": "client/src/components/org/OrgArchivedList.tsx",
+          "line": 1840,
+          "finding": "Claim under doubt: Presence gating never confuses an absent state file with a broken one — OrgArchivedList checks only archived.isError and shows 'Couldn't read the archived assistants' for a 404 leadwright_absent (file removed after the chart loaded), the same mix-up 14B fixed on AssistantPage.",
+          "suggestion": "Render nothing or the not-set-up sentence for an ApiError with code leadwright_absent, with a unit test.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/routes/org-cli-read-gate.ts",
+          "line": 3767,
+          "finding": "Claim under doubt: The concurrent Leadwright CLI process count is bounded (cap 4) and same-key requests coalesce — Limiter check-and-insert is synchronous; only skill, control-status and restore-preview GETs spawn the CLI and all use guard and limiter. Outside the bound: the restore POST (two processes, behind the operator guard) and timed-out runs / Python grandchildren.",
+          "suggestion": "Optional: state in the org.ts header that the bound covers GET reads only.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/routes/org-cli-read-gate.ts",
+          "line": 3749,
+          "finding": "Claim under doubt: A GET is never refused only for a missing Sec-Fetch-Site, while cross-site and same-site are refused — Guard refuses exactly cross-site/same-site and lets an absent header through (also for HEAD); a cross-site <img> to a plain-http Tailscale origin passes, bounded by the limiter. Operator decision 2026-12-01.",
+          "suggestion": "Nothing beyond the accepted decision.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
           "category": "reversibility",
           "file": "server/src/routes/org-archived.ts",
-          "line": 144,
-          "finding": "Claim under doubt: the client re-reads all views after any stale or unknown outcome — A failed reply with applied true is sent without outcomeUnknown, so the page does not re-read until the next Restore gets 409.",
-          "suggestion": null,
+          "line": 3563,
+          "finding": "Claim under doubt: Restore cannot run without preview + If-Match rev, and the operator secret never leaks — Server needs only a safe-integer rev >= 1 (preview enforced in the UI only, behind the operator guard); secret only in the --stdin object, stderr and reply scrubbed, browser gets slug-filtered codes only; 503 without a wired guard.",
+          "suggestion": "None required; spec may state preview-before-restore is UI-only.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/routes/org-archived.ts",
+          "line": 3577,
+          "finding": "Claim under doubt: A stale or concurrent restore cannot silently overwrite — Two tabs with the same rev: Leadwright's restoreApply runs inside updateRecord(ifMatch), the second gets 412 or a not-archived error, the client refreshes; a malformed exit-0 reply answers 502 outcomeUnknown and the client re-reads.",
+          "suggestion": "None.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-01T07:06:40.184832+00:00",
+      "completed_at": "2026-12-01T23:44:51.686398+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "d40b8130ef3a3738addd5b21ebfbe82b86f4be45"
+      "reviewed_commit": "93178335183aa7234b70559da25f28d0abaf1a22"
     },
     "external_code": {
       "review_type": "external_code",
@@ -302,14 +303,44 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-01T06:50:29.737275+00:00",
+      "completed_at": "2026-12-01T23:41:59.459512+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "044e874632a0c5ba8ecf4c4b7629758e0184069c"
+      "reviewed_commit": "93178335183aa7234b70559da25f28d0abaf1a22",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/OrgChart.tsx:2154-2159,2228",
+          "reason": "Inactive nodes get is-off; wakeLine names a wake on an inactive assistant from wake.from projected by chartWake.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/OrgArchivedList.tsx:1862-1868,1897-1909",
+          "reason": "GET /api/org/archived lists archived assistants off the chart; a successful restore reloads the chart, where the node shows inactive.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/OrgArchivedList.tsx:1877-1895,1794-1829",
+          "reason": "Preview always first; dialog names stage and subscribers for proposes/acts; only Confirm calls the POST restore; busy buttons disabled.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-cli-read-gate.ts:3749-3785",
+          "reason": "cliReadSiteGuard refuses cross-site/same-site with 403; the shared limiter coalesces per (command, id) and answers 429 leadwright_busy past 4 runs.",
+          "weakens": false
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",
