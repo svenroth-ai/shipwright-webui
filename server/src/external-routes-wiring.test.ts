@@ -107,7 +107,7 @@ describe("buildExternalRoutesArgs", () => {
     expect((d.ptyManager as unknown as { kill: ReturnType<typeof vi.fn> }).kill).toHaveBeenCalledWith("t1");
   });
 
-  it("carries leadsRoot / leadsRouteSecret / leadwrightCheckoutRoot from config", () => {
+  it("carries leadsRoot / leadsRouteSecret / leadwrightCheckoutRoot from config", () => { // @covers FR-01.73
     const args = buildExternalRoutesArgs(deps());
     expect(args.leadsRoot).toBe("/abs/leads");
     expect(args.leadsRouteSecret).toBe("secret");

@@ -30,7 +30,7 @@ describe("beat-step.schema.json fidelity (read fresh off disk, not a byte-diff)"
     expect(properties.band.enum).toEqual([...BEAT_STEP_BANDS]);
   });
 
-  it("effect is a 4-variant oneOf with the expected required fields per kind", () => {
+  it("effect is a 4-variant oneOf with the expected required fields per kind", () => { // @covers FR-01.71
     const schema = readSchema();
     const properties = schema.properties as Record<string, { oneOf?: Array<{ required: string[] }> }>;
     const variants = properties.effect.oneOf!;
@@ -56,7 +56,7 @@ describe("isValidBeatStep — fixture accept/reject", () => {
     ).toBe(true);
   });
 
-  it("accepts a valid output-effect step and rejects one without an outputId (Leadwright 98c4d44)", () => {
+  it("accepts a valid output-effect step and rejects one without an outputId (Leadwright 98c4d44)", () => { // @covers FR-01.71
     expect(isValidBeatStep({ ...base, effect: { kind: "output", outputId: "o-1" } })).toBe(true);
     expect(isValidBeatStep({ ...base, effect: { kind: "output", outputId: "" } })).toBe(false);
   });
