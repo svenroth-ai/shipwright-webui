@@ -1,0 +1,1 @@
+Start route for Leadwright assistant tasks: the server starts a claimed task as Claude Code in its terminal from Leadwright's launch spec, with no shell, and keeps ordinary shells and launches off such tasks

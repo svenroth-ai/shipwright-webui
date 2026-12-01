@@ -1,0 +1,49 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 1,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "status": "error",
+      "reason": "openai package not installed"
+    },
+    "openai": {
+      "feedback": "1. **Dependency \u00b7 High \u2014 The plan leaves the merged Leadwright contract unverified.** It assumes `<leadsRoot>/.task-settings` and a launch-spec shape without naming the merged source that defines them. **Suggestion** \u2014 Verify LW 4C and LW T on Leadwright `origin/main` before claiming the iterate. Record the source files, command and reply shape, token contract, and settings root. Derive the claim-holder comparison from that contract, including the expected identity for each auth path.\n\n2. **Security \u00b7 High \u2014 The browser route can act with the operator secret under a wildcard Origin policy.** In open network mode, an unrelated site served by the same WebUI origin could meet the same-origin check if it can reach the route, and a wildcard policy also removes the explicit Origin allowlist as a defense. Plain HTTP Tailscale has the opposite problem because genuine browser requests can lack `Sec-Fetch-Site`. **Suggestion** \u2014 Require an explicit trusted Origin for operator actions, including in open mode, and document HTTPS as the supported Tailscale browser path unless the operator approves a different policy. Test wildcard mode, missing headers, and invalid daemon credentials on the mounted route.\n\n3. **Risk \u00b7 High \u2014 A claim re-read and an idempotent spawn leave duplicate-start and partial-start behavior undefined.** Two requests can both pass the re-read, and a status update can fail after Claude has already started. **Suggestion** \u2014 Serialize the final claim check, PTY acquisition, and status update per task. Give a second request an explicit already-started or conflict result, define cleanup if the status update fails, and test concurrent requests and a failed update. If claims can change independently in Leadwright, identify what guarantees claim ownership through spawn or document the remaining race.\n\n4. **Risk \u00b7 Medium \u2014 The shared PTY gate does not establish how persisted tasks and existing PTYs are handled.** A classification that depends on new task fields can miss older assistant tasks. An existing shell PTY can also be returned by idempotent spawn or reached by a Resume/Reopen action even when new shell creation is blocked. **Suggestion** \u2014 Define classification for legacy records, reject or explicitly replace an incompatible existing PTY, and verify Resume/Reopen and retry alongside prewarm and WebSocket attach. Include an ordinary terminal regression test.\n\n5. **Security \u00b7 Medium \u2014 An allowlist for launch-spec fields does not control inherited environment variables.** The proposed `undefined` deletion behavior leaves secret removal dependent on each caller remembering every applicable key. **Suggestion** \u2014 Make the assistant launch path explicitly remove the operator secret and daemon token from the final merged child environment using the merged secrets contract. Test with both secrets present in the server environment and verify they are absent from the spawned process and browser response.\n\n6. **Edge-case \u00b7 Medium \u2014 The Windows argv test does not prove what Claude records.** The acceptance criteria also need to reconcile the required `/<plugin>:<skill> ` prefix with the byte-for-byte assertion for the task text. **Suggestion** \u2014 Define the exact expected first transcript message, including the prefix and any approved newline normalization. Use a fake PTY executable for CI argument and environment tests, and hand the transcript, digit-answer, and kill-tree checks explicitly to the gated 4A3 verification.\n\nDirect argv launch and a shared PTY creation gate are sound choices. The review is based on the supplied specification and mini-plan because workspace reads were blocked, so the merged contracts and cited implementation details still need verification.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "partially_degraded": true,
+  "partially_degraded_legs": [
+    "glm"
+  ],
+  "missing_legs": [
+    "glm"
+  ],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-01-4a1-start-route",
+    "at": "2026-12-01T00:49:15.420464+00:00"
+  },
+  "verdicts": {
+    "glm": "unavailable",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "error",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": false,
+    "requires_resolution": true,
+    "reason": "only one reviewer answered \u2014 glm did not (glm=unavailable, openai=revise)"
+  }
+}

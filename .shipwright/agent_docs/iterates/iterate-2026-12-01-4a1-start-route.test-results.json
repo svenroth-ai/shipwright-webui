@@ -1,0 +1,120 @@
+{
+  "last_updated": "2026-09-19",
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-01-4a1-start-route",
+    "date": "2026-12-01",
+    "unit": {
+      "status": "passed",
+      "passed": 11081,
+      "skipped": 21,
+      "total": 11102
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "design_fidelity": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [
+      "two flaky tests unrelated to this diff failed once under host load (server two-process-lock falsification control; client standaloneView 30s timeout) and passed on rerun at the same HEAD; the staged report carries the rerun"
+    ],
+    "surface_verification": {
+      "surface": "api",
+      "tests_run": 36,
+      "exit_code": 0,
+      "runner": "node server/node_modules/vitest/vitest.mjs run --root server src/external/assistant-start/start-route.test.ts src/external/assistant-start/wiring.test.ts src/external/assistant-start/assistant-task-ownership.test.ts",
+      "justification": "Server-only unit: the start route, the ordinary launch refusal and the pty create gate were driven over HTTP through the Hono app (app.request) with a real PtyManager and temp data dirs; 36/36 passed. No UI in this unit."
+    },
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC1 FR-01.10: daemon token or operator page starts a claimed assistant task from Leadwright's answer only; request body ignored",
+          "disposition": "tested",
+          "evidence": "start-route.test.ts 'the start' + 'a request body never changes the launch'"
+        },
+        {
+          "behavior": "AC2 FR-01.10: refusals (no/wrong token, untrusted page, unclaimed, other claimer, not set up, done, live terminal, transcript exists) start nothing",
+          "disposition": "tested",
+          "evidence": "start-route.test.ts refusals; start-auth via assistant-task.test.ts"
+        },
+        {
+          "behavior": "AC3 FR-01.10: launch answer outside the perimeter (settings file, cwd, env, option, first line, CLI path, config) refused",
+          "disposition": "tested",
+          "evidence": "launch-spec-check.test.ts"
+        },
+        {
+          "behavior": "AC4 FR-01.10: untrusted working folder refused with the trust-once message (plain path and realpath)",
+          "disposition": "tested",
+          "evidence": "assistant-task.test.ts folder trust; start-route.test.ts folder_untrusted"
+        },
+        {
+          "behavior": "AC5 FR-01.10: claude.exe runs without a shell, argv survives the Windows join, env carries Leadwright vars, no secret/credential, absolute daemon config",
+          "disposition": "tested",
+          "evidence": "claude-launch.test.ts; ConPTY argv round-trip probe (ADR Confidence Calibration)"
+        },
+        {
+          "behavior": "AC6 FR-01.10: attach, prewarm, paste-image and ordinary launch create no shell for an assistant task, incl. a stale row and an unreadable task list",
+          "disposition": "tested",
+          "evidence": "pty-manager.create-gate.test.ts; wiring.test.ts (real PtyManager + on-disk claim reader + temp sdk-sessions.json); assistant-task-ownership.test.ts",
+          "category": "integration"
+        },
+        {
+          "behavior": "AC7 FR-01.71: a disagreeing daemon config or a reply for another command is never success",
+          "disposition": "tested",
+          "evidence": "leadwright-cli-env.test.ts; leadwright-cli-client tests"
+        },
+        {
+          "behavior": "AC8 FR-01.71: operator-route audit rotates at 5 MiB",
+          "disposition": "tested",
+          "evidence": "operator-route-guard.rotation.test.ts"
+        },
+        {
+          "behavior": "A18 fence: shell whitelist never contains claude; claudeArgs is the one exception",
+          "disposition": "tested",
+          "evidence": "client a18-terminal-fences.test.ts"
+        },
+        {
+          "behavior": "live claude transcript byte-for-byte comparison of the first prompt line",
+          "disposition": "untestable",
+          "reason_code": "requires-prod-credential",
+          "reason": "needs an authenticated claude CLI; owned by WU 4A3's live gate, never CI"
+        }
+      ],
+      "counts": {
+        "testable": 9,
+        "tested": 9,
+        "untestable": 1,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 8,
+        "covered_acs": 8
+      }
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-01-4a1-start-route",
+    "commit": "df1bd06d0d369c3e8296616dfcd19023787a9a58",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

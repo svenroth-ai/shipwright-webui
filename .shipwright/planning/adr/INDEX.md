@@ -76,3 +76,4 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [Reject a proposed entry, with an audit record (W3, campaign shadow-proposals-webui)](iterate-2026-11-23-w3-reject-audit-reject-with-record.md)
 - [Edit the proposed line before countersigning](iterate-2026-11-23-w4-edit-before-approve-edit-line.md)
 - [ADR (iterate-2026-11-29-s-spike-server-pty): assistant-sessions spike — verify before building](iterate-2026-11-29-s-spike-server-pty.md)
+- [ADR (iterate-2026-12-01-4a1-start-route): the server starts a Leadwright assistant's task as Claude Code, no shell](iterate-2026-12-01-4a1-start-route.md)

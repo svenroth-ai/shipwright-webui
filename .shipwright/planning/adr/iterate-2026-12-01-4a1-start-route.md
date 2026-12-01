@@ -114,7 +114,7 @@ codex leg `approve` ("Choose A"; no findings), glm leg unavailable (not a reject
 ## Self-Review
 1. Spec Compliance — pass: every unit AC (as rewritten by the spike) and the eight frozen ACs map to a test; prompt-quiet move recorded as moot.
 2. Error Handling — pass: every refusal returns before a pty exists; a spawn failure maps to 409/500; a failed save after the start is reported, not fatal.
-3. Security Basics — pass: no body read, token timing-safe and re-read, guards on the CORS policy object, argv without a shell, credentials stripped, no secret or path in responses.
+3. Security Basics — pass: no body read, token timing-safe and re-read, guards on the CORS policy object, argv without a shell, credentials stripped, no secret in responses; the only path in a response is the leads folder in the `folder_untrusted` hint the operator needs (doubt review).
 4. Test Quality — pass: real guards and real launch-spec check in the route test, node-pty's own argsToCommandLine in the argv round trip, temp folders only.
 5. Performance Basics — pass: the gate costs a stat per attach (parse only when sdk-sessions.json changed); two CLI spawns per start.
 6. Naming & Structure — pass: one folder `external/assistant-start/`, every new file under 300 lines; grandfathered files not grown (pty-manager 1329, ws-upgrade-handler 733, index 958).

@@ -1,0 +1,61 @@
+{
+ "section": "4A1",
+ "review": [
+  {
+   "finding": "WS upgrade asks the create gate twice; a PtyCreateRefusedError from spawn is not mapped",
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/terminal/routes.ts",
+   "line": 504,
+   "suggestion": "handle PtyCreateRefusedError in the upgrade catch"
+  },
+  {
+   "finding": "start route never checks task.state done",
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/external/assistant-start/start-route.ts",
+   "line": 122,
+   "suggestion": "refuse done with 409 launch_invalid_state"
+  },
+  {
+   "finding": "unknown verdict refused with misleading assistant_task_uses_start_route",
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/external/launch/routes.ts",
+   "line": 102,
+   "suggestion": "answer 503 leadwright_state_unusable for unknown"
+  },
+  {
+   "finding": "route's config-agreement refusal does not log its reason",
+   "severity": "low",
+   "category": "readability",
+   "file": "server/src/external/assistant-start/start-route.ts",
+   "line": 162,
+   "suggestion": "console.warn the reason"
+  },
+  {
+   "finding": "WEBUI_CHECKOUT comment says two levels, code goes up four",
+   "severity": "low",
+   "category": "readability",
+   "file": "server/src/external/assistant-start/wiring.ts",
+   "line": 35,
+   "suggestion": "fix the comment"
+  },
+  {
+   "finding": "sdk-sessions.json path built independently in wiring and index.ts",
+   "severity": "low",
+   "category": "architecture",
+   "file": "server/src/external/assistant-start/wiring.ts",
+   "line": 63,
+   "suggestion": "pass the store's path through"
+  },
+  {
+   "finding": "imports out of order in start-route.ts",
+   "severity": "low",
+   "category": "readability",
+   "file": "server/src/external/assistant-start/start-route.ts",
+   "line": 47,
+   "suggestion": "group builtins, packages, locals"
+  }
+ ]
+}

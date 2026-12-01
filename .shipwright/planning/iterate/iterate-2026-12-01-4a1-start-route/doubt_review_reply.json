@@ -1,0 +1,41 @@
+{
+ "stage": "doubt",
+ "doubts": [
+  {
+   "claim_under_doubt": "sessionName leaves no leading dash",
+   "disproof_attempt": "'- --x' stripped once becomes '--x'",
+   "severity": "medium",
+   "lens": "boundary",
+   "file": "server/src/external/assistant-start/claude-launch.ts",
+   "line": 73,
+   "what_would_resolve_it": "strip /^[-\\s]+/ and test"
+  },
+  {
+   "claim_under_doubt": "no shell for a claimed task when the row is stale",
+   "disproof_attempt": "transient read error falls back to the stale memory row",
+   "severity": "low",
+   "lens": "concurrency",
+   "file": "server/src/external/assistant-start/task-claim-on-disk.ts",
+   "line": 41,
+   "what_would_resolve_it": "retry and fail closed while Leadwright is set up"
+  },
+  {
+   "claim_under_doubt": "session CLI loads the checked daemon config",
+   "disproof_attempt": "relative LEADWRIGHT_DAEMON_CONFIG inherited by the pty resolves against another cwd",
+   "severity": "low",
+   "lens": "boundary",
+   "file": "server/src/external/assistant-start/claude-launch.ts",
+   "line": 114,
+   "what_would_resolve_it": "set it to the absolute checked path or delete it"
+  },
+  {
+   "claim_under_doubt": "no path in responses",
+   "disproof_attempt": "task_cwd_unusable detail carries the work path; folder_untrusted names leadsRoot",
+   "severity": "low",
+   "lens": "boundary",
+   "file": "server/src/external/assistant-start/start-route.ts",
+   "line": 193,
+   "what_would_resolve_it": "drop detail or narrow the ADR wording"
+  }
+ ]
+}
