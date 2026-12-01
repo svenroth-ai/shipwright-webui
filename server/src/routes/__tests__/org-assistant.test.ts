@@ -199,6 +199,14 @@ describe("GET /api/org/leads/:leadId/skill — `leadwright skill show`", () => {
   });
 
   // @covers FR-01.71
+  it("drops a refusal reason that is not a slug", async () => {
+    write();
+    const odd = scripted([{ stdout: { ...refusal("denied"), command: "skill show", error: { code: "denied", message: "x", reason: "C:/skills is outside" } }, code: 5 }]);
+    const res = await app({ runCli: odd.runCli }).request("/api/org/leads/planner/skill");
+    expect(await res.json()).toEqual({ error: "denied" });
+  });
+
+  // @covers FR-01.71
   it("refuses a reply that answers for another assistant", async () => {
     write();
     const other = scripted([{ stdout: { ...skillReply, id: "writer" }, code: 0 }]);

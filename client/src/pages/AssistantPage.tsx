@@ -75,7 +75,8 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
 function AssistantContent({ page }: { page: UseQueryResult<AssistantPageView> }) {
   if (page.isPending) return <Note testId="assistant-page-loading">Loading…</Note>;
   if (page.isError) {
-    const gone = page.error instanceof ApiError && (page.error.status === 403 || page.error.status === 400);
+    // Keyed on the code, not the status: a 403 symlink_forbidden is broken, not absent.
+    const gone = page.error instanceof ApiError && (page.error.code === "unknown_lead" || page.error.code === "invalid_lead_id");
     return gone ? (
       <Note testId="assistant-page-unknown">This assistant is not on the org chart.</Note>
     ) : (

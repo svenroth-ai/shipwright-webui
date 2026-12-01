@@ -64,7 +64,10 @@ export function computeProposalDigest(proposal: PreflightStdinInput): string {
 export function mergeLeadProposal(input: MergeLeadProposalInput): PreflightStdinInput {
   const { state, leadsRoot, webuiBaseUrl, leadId, lead, daemonConfigAdditions, charterContent } = input;
   return {
-    assistants: state,
+    // Only the slice the pre-flight checks: the reader also carries `outputs`
+    // and the WebUI-only `outputsInvalid` (WU 14B), which Leadwright's closed
+    // root schema would refuse as an unknown property.
+    assistants: { schemaVersion: state.schemaVersion, assistants: state.assistants },
     orgChart: { version: 2, po: ORG_ROOT, leads: { [leadId]: lead } },
     charters: [{ leadId, content: charterContent ?? "" }],
     daemonConfig: {

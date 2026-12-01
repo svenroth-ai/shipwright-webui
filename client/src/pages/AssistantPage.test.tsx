@@ -200,4 +200,13 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     renderPage("/org/assistants/old");
     expect(await screen.findByTestId("assistant-page-unknown")).toBeTruthy();
   });
+
+  // @covers FR-01.71
+  it("reports a refused read that is not about chart membership as an error, not as an unknown assistant", async () => {
+    setup();
+    page.mockRejectedValue(new ApiError("symlink_forbidden", 403, {}));
+    renderPage();
+    expect(await screen.findByTestId("assistant-page-error")).toBeTruthy();
+    expect(screen.queryByTestId("assistant-page-unknown")).toBeNull();
+  });
 });

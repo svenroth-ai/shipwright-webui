@@ -53,6 +53,8 @@ export interface AssistantPageRouteDeps {
   runCli?: typeof runLeadwrightCli;
 }
 
+const REASON_SLUG = /^[a-z0-9-]{1,64}$/;
+
 type CliRead<T> = { ok: true; value: T } | { ok: false; response: Response };
 
 async function cliRead<T>(
@@ -65,7 +67,9 @@ async function cliRead<T>(
   const outcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot });
   if (outcome.kind !== "ok") {
     const http = leadwrightCliHttp(outcome);
-    const reason = outcome.kind === "refused" ? outcome.reply.error?.reason : undefined;
+    const rawReason = outcome.kind === "refused" ? outcome.reply.error?.reason : undefined;
+    // Leadwright's reasons are slugs; anything else (a path, a sentence) stays server-side.
+    const reason = typeof rawReason === "string" && REASON_SLUG.test(rawReason) ? rawReason : undefined;
     if (outcome.kind === "refused") console.warn(`[org-assistant] leadwright ${args.slice(0, 2).join(" ")} refused: ${String(outcome.reply.error?.message ?? "").slice(0, 300)}`);
     const body = { error: http.body.error, ...(typeof reason === "string" ? { reason } : {}) };
     return { ok: false, response: c.json(body, http.status) };
