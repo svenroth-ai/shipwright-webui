@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/svenroth-ai/leadwright/schemas/beat-output.schema.json",
   "title": "BeatOutput",
-  "description": "A beat's output.json: one effect, or an envelope of effects applied in order: the first 20 are taken, the rest dropped and audited by count (at most 5 cards created). GENERATED from lib/beat-output-envelope.ts by scripts/generate-beat-step-schema.ts — do not hand-edit.",
+  "description": "A beat's output.json: one effect, or an envelope of effects applied in order: the first 20 are taken, the rest dropped and audited by count (at most 5 cards created; per kind at most 5 decision, 3 propose_output, 10 approve_output). GENERATED from lib/beat-output-envelope.ts by scripts/generate-beat-step-schema.ts — do not hand-edit.",
   "oneOf": [
     {
       "oneOf": [
@@ -62,6 +62,29 @@
             "kind",
             "name",
             "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "approve_output"
+            },
+            "output": {
+              "type": "string",
+              "minLength": 1,
+              "description": "the id of the proposed output to approve (a key of leadwright.json's outputs)"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "description": "why, for the operator who confirms it"
+            }
+          },
+          "required": [
+            "kind",
+            "output"
           ],
           "additionalProperties": false
         }
@@ -135,6 +158,29 @@
                   "kind",
                   "name",
                   "ref"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "approve_output"
+                  },
+                  "output": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "the id of the proposed output to approve (a key of leadwright.json's outputs)"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "why, for the operator who confirms it"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "output"
                 ],
                 "additionalProperties": false
               }

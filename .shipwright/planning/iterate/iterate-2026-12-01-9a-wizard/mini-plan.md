@@ -6,6 +6,7 @@ The legacy seven-question lead wizard writes the old org-chart files, which are 
 ## Consumed contract (read from leadwright origin/main, vendored byte-for-byte)
 - `server/src/vendor/leadwright/leadwright-cli-contract.json` (contract version 1): `wake options --new`, `skill check <id|folder>`, `skill check-task create <assistant|skill>` (operator), `skill check-task result <taskId>`, `state create <id> --stdin` (operator, stdin `{record}`), `contract`.
 - `leadwright-state.schema.json`, `beat-step.schema.json`, new `beat-output.schema.json` re-vendored (WU 9A owns the re-vendor). The state schema now uses `maxItems`, so the server's JSON-schema subset validator learns `maxItems`; the beat-step mirror learns the `output` effect variant.
+- Re-vendor at finalization (2026-12-02): leadwright origin/main moved after the first vendor (output approve/reject/confirm, item approve/decline, state trust set/clear; beat-output gained the `approve_output` effect and per-kind caps). `beat-output.schema.json` and `leadwright-cli-contract.json` re-copied byte-for-byte from origin/main; the state and beat-step schemas still matched. Additive only, contract version stays 1, no WebUI code change needed.
 
 ## Approach
 1. Server: one new router `routes/org-assistant-wizard.ts` under the plain `/api/org/assistants/*` family:

@@ -136,3 +136,7 @@ deleted tests). Details: `self-review-payload.json` in the run directory.
 - Probe 4: no-intent skill reply -> empty intent instead of 502 (route test). No finding.
 - Edge cases not probed: real `state create` / `check-task create` (needs the operator's real secrets), a running
   intent task (would start an assistant).
+
+## Re-vendor at finalization (2026-12-02)
+
+Leadwright origin/main moved after 9A first vendored its schemas (output approval and item approve/decline, trust set/clear, the `approve_output` beat effect). `beat-output.schema.json` and `leadwright-cli-contract.json` were re-copied byte-for-byte from origin/main; `leadwright-state.schema.json` and `beat-step.schema.json` still matched. The changes are additive, the contract version stays 1, and no WebUI type or route changed. The drift and contract tests pass against an export of origin/main (`SHIPWRIGHT_LEADWRIGHT_CHECKOUT` set).

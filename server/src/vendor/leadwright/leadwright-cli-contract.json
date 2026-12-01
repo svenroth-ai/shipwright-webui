@@ -40,13 +40,20 @@
     "learning edit <id> --line <n> --if-match <hash> --stdin": "operator only; stdin.text holds the line's new words, the date, tags and pointer stay; a line that changed since it was listed is a conflict carrying the current lines",
     "learning remove <id> --line <n> --if-match <hash>": "operator only; removes that line; a line that changed since it was listed is a conflict carrying the current lines",
     "learning fold <id> --if-match <listHash>": "operator only; every line not folded yet counts as folded from now on (the lines stay in the file; folding them into the skill goes through the skill check); the open learning_fold item is approved",
-    "output propose --name <output> --ref <ref> [--task <taskId>] [--status draft|proposed] [--id <draft id>]": "an assistant's own task only; stores its declared output as proposed (default) or draft; approved or rejected is denied (only the approver sets them); a proposed output whose approver is the operator gets an open output_approval item; --task defaults to the session's task, another must be one the assistant claimed; --id proposes an existing draft of its own",
+    "output propose --name <output> --ref <ref> [--task <taskId>] [--status draft|proposed] [--id <draft id>]": "an assistant's own task only; stores its declared output as proposed (default) or draft; approved or rejected is denied (only the approver sets them); a proposed output gets an open output_approval item (whoever its approver is); the same assistant, output, task, ref and status asked again returns the output it already made (idempotent); --task defaults to the session's task, another must be one the assistant claimed; --id proposes an existing draft of its own",
     "output status <id>": "read; one output (a publishing skill publishes only when status is approved)",
     "output list [--assistant <id>]": "read; every output, or one assistant's",
     "message send --to <id> --text <text> [--about <output id>]": "an assistant's own task only; stored only (waking and delivery come later): sent from an acts assistant, proposed with an open message item from a proposes one, denied from a watches one; round counts the messages of the pair and topic (the output it is about, else general)",
     "message reply <message id> --text <text>": "an assistant's own task only, the message's recipient; goes back to its sender with the same topic; the original becomes answered once the reply is sent",
     "message list [--unread] [--assistant <id>]": "read; --assistant: messages it sent or received; --unread: only sent messages addressed to it (or to anyone); listing marks nothing read; inside a session only the calling assistant's own messages (--assistant naming another is denied, a refused caller is denied)",
     "inbox list": "read; the open items, oldest first",
+    "output approve <id> [--reason <text>]": "the operator (operator secret) or the assistant named as approver of the output's creator, from its own task; never the creator itself (denied and audited). The operator's approve sets approved; an assistant's approve opens one assistant_approval item for the operator and the output stays proposed (result awaiting-operator), unless the operator trusts that approver for that assistant (then approved). A fourth approve or reject of one pair without an approval in between opens a brake item instead (result braked). Approved appends an output_approved event to the daemon config's eventJournalPath (event; eventSkipped when there is none), from which every assistant waking on that output is woken once",
+    "output reject <id> --reason <text>": "the operator, or the creator's approver from its own task; sets rejected with the reason and closes the output's open items; counts a round like approve",
+    "output confirm <id> [--reason <text>]": "operator only; confirms the open assistant_approval item of that output: the output becomes approved (approvedBy the approving assistant) and the output_approved event is appended",
+    "item approve <item id> [--reason <text>]": "operator only; output_approval: approves the output; assistant_approval: confirms it; message: the proposed message is sent (a reply marks the message it answers answered); card_proposal: creates the card a proposes beat asked for, under the acts rules (at most 5 per beat, budget gate, the assistant's action and working folder); other kinds are refused (validation)",
+    "item decline <item id> --reason <text>": "operator only; output_approval: rejects the output; assistant_approval: declines the item, the output stays proposed; message: refused (its round stays counted); card_proposal: closed, no card",
+    "state trust set <id> --approver <approver>": "operator only; the operator trusts that approver's approvals of this assistant's outputs (they no longer wait for a confirm); the approver must be the assistant's approver; succeeds with a warning when fewer than 10 of its approvals were confirmed unchanged",
+    "state trust clear <id> --approver <approver>": "operator only; switches the trust off again",
     "task-launch-spec <taskId> --webui-checkout <folder>": "the launcher only (denied inside an assistant session); for a task claimed by an active assistant: writes the task's guard settings into <leadsRoot>/.task-settings/ and returns the launch (cwd, settingsPath, tools, allowedTools, permissionMode default, extraArgs, pluginDirs, env, claudeOnlyEnv, firstPromptLine; for an acts assistant's task also controlHint: the stored answer of control.py check with its freshness; the launch never runs or waits for the check, a missing or stale answer starts one background refresh per assistant, and the hint never refuses the launch); an unclaimed task, a claimedBy that is not an active assistant, or a skill that does not resolve under skillRoots is refused and no guard file is written",
     "secrets <init|rotate [operator|daemon]|status>": "the credentials of schemas/secrets-contract.json; its reply also carries secretsContractVersion"
   },
@@ -2058,6 +2065,446 @@
           "ok",
           "command",
           "items"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "output approve"
+          },
+          "id": {
+            "type": "string"
+          },
+          "output": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected",
+              "awaiting-operator",
+              "braked"
+            ]
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eventSkipped": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "output",
+          "result",
+          "item",
+          "event"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "output reject"
+          },
+          "id": {
+            "type": "string"
+          },
+          "output": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected",
+              "awaiting-operator",
+              "braked"
+            ]
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eventSkipped": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "output",
+          "result",
+          "item",
+          "event"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "output confirm"
+          },
+          "id": {
+            "type": "string"
+          },
+          "output": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected",
+              "awaiting-operator",
+              "braked"
+            ]
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eventSkipped": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "output",
+          "result",
+          "item",
+          "event"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "item approve"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "item": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "output": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "result": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "answered": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "card": {
+            "type": "string"
+          },
+          "event": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eventSkipped": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "kind",
+          "item",
+          "event"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "item decline"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "item": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "output": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "result": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "answered": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "card": {
+            "type": "string"
+          },
+          "event": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eventSkipped": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "kind",
+          "item",
+          "event"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "state trust set"
+          },
+          "id": {
+            "type": "string"
+          },
+          "approver": {
+            "type": "string"
+          },
+          "trusted": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "assistant": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "confirmedUnchanged": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "approver",
+          "trusted",
+          "changed",
+          "assistant",
+          "confirmedUnchanged"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "state trust clear"
+          },
+          "id": {
+            "type": "string"
+          },
+          "approver": {
+            "type": "string"
+          },
+          "trusted": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "assistant": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "confirmedUnchanged": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "approver",
+          "trusted",
+          "changed",
+          "assistant",
+          "confirmedUnchanged"
         ],
         "additionalProperties": {}
       },
