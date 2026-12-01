@@ -156,3 +156,13 @@ Asymptote reached: two consecutive no-finding probes. Not probed (carried to 4A3
 | low: paths in error bodies | accepted-and-fixed for `task_cwd_unusable` (server log only); `folder_untrusted` keeps the leads folder on purpose — it is the operator's instruction. Self-Review item 3 reads: no secret in responses; paths only in that operator hint |
 
 Also found at F0: the client's A18 fence read the shell whitelist from `pty-manager.ts`, which the first refactor commit moved to `shell-kind.ts`; the fence now reads `shell-kind.ts` and pins the one `claudeArgs` exception.
+
+## CI repair after the PR opened (orchestrator, 2026-12-01)
+| Finding | Disposition |
+|---|---|
+| 9 start-route tests 409 on ubuntu | fixed: the tests used `C:/...` paths, which are relative on POSIX, so the launch-spec check refused them (`not an absolute path`); fixtures now build absolute temp paths. Production code already decides by `path.isAbsolute`, correct on both platforms |
+| CodeQL js/clear-text-logging (cli-http x2, start-route) | fixed: config disagreement and transport failures carry a code (`leads_root_differs`, `task_list_differs`, `daemon_config_unreadable`; `not_run`, `no_json_reply`, ...); only the code is logged. Accepted cost: stderr of a failed CLI call is no longer in the server log; run the CLI by hand to see it |
+| CodeQL js/file-system-race (claim reader, audit rotation) | fixed: open once, size and mtime from `fstat` on that descriptor, read or write through it |
+| Semgrep spawn-shell-true (`shell: exe.file`) | fixed by an API change, no suppression: `PtySpawnOpts` is either `{shell}` or `{claude: {program, args}}`; the start route no longer names claude.exe as a shell |
+| carried: gate opens on an unreadable task list when leadwright.json is broken | fixed: a shell only when Leadwright is `absent` |
+| carried: two failed reads make an ordinary task replay-only during Leadwright's rename | fixed: the last list that parsed is used. Residual: a claim written in the same rename window as two failed reads is seen on the next attach |
