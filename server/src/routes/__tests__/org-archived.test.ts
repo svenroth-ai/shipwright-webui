@@ -176,7 +176,7 @@ describe("POST /api/org/archived/:id/restore — `leadwright state restore` with
     expect(calls).toHaveLength(0);
     const odd = await app({ runOperatorCli }).request("/api/org/archived/planner/restore", restoreBody(7));
     expect(odd.status).toBe(502);
-    expect(await odd.json()).toEqual({ error: "leadwright_reply_invalid" });
+    expect(await odd.json()).toEqual({ error: "leadwright_reply_invalid", outcomeUnknown: true });
   });
 
   // @covers FR-01.71

@@ -92,11 +92,10 @@ export async function cliRead<T>(
     const body = { error: http.body.error, ...(typeof reason === "string" ? { reason } : {}) };
     return { ok: false, response: c.json(body, http.status) };
   }
-  const command = args.includes("--preview") ? `${args[0]} ${args[1]} --preview` : `${args[0]} ${args[1]}`;
-  const sameTarget = outcome.reply.command === command && outcome.reply.id === args[2];
-  const value = sameTarget ? pick(outcome.reply) : null;
+  // B2's client already refuses a reply for another command (expectedCommand); the id is checked here.
+  const value = outcome.reply.id === args[2] ? pick(outcome.reply) : null;
   if (value === null) {
-    console.warn(`[org-cli-read] leadwright ${command} gave an unexpected reply`);
+    console.warn(`[org-cli-read] leadwright ${args.slice(0, 2).join(" ")} gave an unexpected reply`);
     return { ok: false, response: c.json({ error: "leadwright_reply_invalid" }, 502) };
   }
   return { ok: true, value };

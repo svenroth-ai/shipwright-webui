@@ -147,7 +147,8 @@ export function registerArchivedRoutes(app: Hono, deps: ArchivedRouteDeps): void
     const assistant = outcome.reply.assistant as { status?: unknown; stage?: unknown } | undefined;
     if (outcome.reply.id !== id || assistant?.status !== "inactive" || !isStage(assistant.stage ?? "watches")) {
       console.warn("[org-archived] leadwright state restore gave an unexpected reply");
-      return c.json({ error: "leadwright_reply_invalid" }, 502);
+      // Exit 0 means the write most likely happened: the page must re-read rather than trust its old list.
+      return c.json({ error: "leadwright_reply_invalid", outcomeUnknown: true }, 502);
     }
     const result: RestoreResultView = { id, status: "inactive", stage: (assistant.stage ?? "watches") as AssistantStage };
     return c.json(result, 200);

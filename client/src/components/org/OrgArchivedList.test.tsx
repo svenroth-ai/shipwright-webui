@@ -172,6 +172,19 @@ describe("OrgArchivedList (WU 14A, AS-18)", () => {
     expect(restore).not.toHaveBeenCalled();
   });
 
+  // @covers FR-01.71
+  it("re-reads every view after a restore whose outcome is unknown", async () => {
+    list.mockResolvedValue({ archived: ARCHIVED });
+    preview.mockResolvedValue({ id: "reader", rev: 2, stage: "watches", subscribers: [] });
+    restore.mockRejectedValue(new ApiError("leadwright_reply_invalid", 502, { error: "leadwright_reply_invalid", outcomeUnknown: true }));
+    const { invalidate } = renderList();
+    await openList();
+    fireEvent.click(within(row("reader")).getByTestId("org-archived-restore"));
+    await within(row("reader")).findByTestId("org-archived-restore-error");
+    const keys = invalidate.mock.calls.map(([arg]) => JSON.stringify((arg as { queryKey: unknown }).queryKey));
+    expect(keys).toEqual(expect.arrayContaining(['["org","archived"]', '["org","chart"]', '["org","leads-roster"]']));
+  });
+
   it("maps the server's refusals to plain words", () => {
     expect(restoreErrorText(new ApiError("operator_route_refused", 403, { reason: "sec_fetch_site_not_same_origin" }))).toMatch(/HTTPS/);
     expect(restoreErrorText(new ApiError("operator_route_refused", 403, {}))).toMatch(/its own page/);

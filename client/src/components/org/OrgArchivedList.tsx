@@ -120,9 +120,11 @@ export function OrgArchivedList() {
 
   const fail = (id: string, err: unknown) => {
     setErrors((e) => ({ ...e, [id]: restoreErrorText(err) }));
-    // A stale view (changed, or already restored by someone else): refresh the list, the chart and the roster,
-    // so a fresh Restore starts with a fresh preview and the confirmation never shows an old picture.
-    if (err instanceof ApiError && (err.status === 412 || err.code === "not_archived" || err.code === "unknown_lead")) {
+    // A stale view (changed, or already restored by someone else), a refusal Leadwright based on its current
+    // file, or a restore whose outcome is unknown: refresh the list, the chart and the roster, so a fresh
+    // Restore starts with a fresh preview and the confirmation never shows an old picture.
+    const stale = err instanceof ApiError && (err.status === 412 || ["not_archived", "unknown_lead", "invalid_state"].includes(err.code));
+    if (stale || (err instanceof ApiError && err.payload.outcomeUnknown === true)) {
       for (const queryKey of [ORG_ARCHIVED_QUERY_KEY, ORG_CHART_QUERY_KEY, ORG_ROSTER_QUERY_KEY]) void queryClient.invalidateQueries({ queryKey });
     }
   };
