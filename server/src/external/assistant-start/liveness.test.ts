@@ -215,6 +215,8 @@ describe("liveness: a failed write", () => {
     await sweepInterrupted(h.deps);
     expect(h.row().assistantSession?.interruptedAt).toBeUndefined();
     expect(h.row().assistantSession?.runId).toBe("run-1");
+    // ...and the row is read from disk again, so the store's merge baseline never turns a foreign change into ours.
+    expect(h.store.refreshRowFromDisk).toHaveBeenCalledWith(TASK_ID);
   });
 });
 

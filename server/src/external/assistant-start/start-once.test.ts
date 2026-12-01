@@ -42,7 +42,7 @@ describe("start once: the route", () => {
   it("records the start on the row under the lock before the process exists", async () => {
     const h = harness();
     let rowAtSpawn: ExternalTask | undefined;
-    h.spawn.mockImplementationOnce(() => void (rowAtSpawn = structuredClone(h.row())));
+    h.spawn.mockImplementationOnce(() => ((rowAtSpawn = structuredClone(h.row())), { shell: "claude.exe" } as never));
     expect((await h.post(daemon)).status).toBe(200);
     expect(rowAtSpawn).toMatchObject({ state: "awaiting_external_start", assistantSession: { mode: "start", owner: THIS_SERVER } });
   });

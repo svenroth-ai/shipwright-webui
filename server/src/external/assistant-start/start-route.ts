@@ -53,7 +53,7 @@ import type { ReadStateFn } from "./assistant-task.js";
 import { claudeArgv, claudeEnv, type ClaudeExecutable } from "./claude-launch.js";
 import { checkFolderTrust, type FolderTrust } from "./folder-trust.js";
 import { ASSISTANT_ID_RE, checkLaunchSpec, type LaunchSpecFsDeps } from "./launch-spec-check.js";
-import { SPAWNED_RUNS, STARTS_IN_FLIGHT, assessLiveness, claimStartSlot, recordInterrupted, releaseStartSlot, slotOf, type RunStore } from "./session-run.js";
+import { SPAWNED_RUNS, STARTS_IN_FLIGHT, STOP_WAIT_MS, assessLiveness, claimStartSlot, recordInterrupted, releaseStartSlot, slotOf, type RunStore } from "./session-run.js";
 import { startCallerOf } from "./start-auth.js";
 
 export const START_ROUTE = "/api/external/tasks/:id/start-in-terminal";
@@ -65,7 +65,7 @@ export interface StartStore extends RunStore {
 
 export interface StartRouteDeps {
   store: StartStore;
-  ptyManager: Pick<PtyManager, "get" | "spawn">;
+  ptyManager: Pick<PtyManager, "get" | "spawn"> & Partial<Pick<PtyManager, "stoppingSince">>;
   auth: MiddlewareHandler;
   leadsRoot: string;
   leadwrightCheckoutRoot: string | undefined;
@@ -95,7 +95,11 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
   // A shell opened before the claim is the operator's: never killed here (plan review).
   const liveTerminal = (taskId: string) => {
     const live = deps.ptyManager.get(taskId);
-    if (live === undefined) return null;
+    if (live === undefined) {
+      // A killed terminal whose process has not exited yet: a second Claude Code on the same session must not start beside it.
+      const since = deps.ptyManager.stoppingSince?.(taskId) ?? null;
+      return since !== null && now().getTime() - since < STOP_WAIT_MS ? { error: "terminal_stopping", message: "the task's terminal is still closing; start again in a moment" } : null;
+    }
     return isClaudeProgram(live.shell)
       ? { error: "terminal_already_running" }
       : { error: "shell_terminal_open", message: "the task has a shell terminal from before the assistant claimed it; close that terminal, then start again" };
@@ -225,11 +229,12 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       if (!claim.ok) return c.json({ error: claim.error }, claim.error === "task_not_found" ? 404 : 409);
       try {
         // `claude` runs Claude Code itself with an argv array: no shell is started and none parses anything.
-        deps.ptyManager.spawn(taskId, { cwd: plan.cwd, claude: { program: exe.file, args: argv }, env: claudeEnv(plan, process.env, agreement.configPath) });
-        SPAWNED_RUNS.set(taskId, claim.record.runId);
+        const spawned = deps.ptyManager.spawn(taskId, { cwd: plan.cwd, claude: { program: exe.file, args: argv }, env: claudeEnv(plan, process.env, agreement.configPath) });
+        SPAWNED_RUNS.set(spawned, claim.record.runId);
       } catch (err) {
         // Take the record back only when no process came up (a throw after node-pty started one keeps it, and its exit is this run's).
-        if (deps.ptyManager.get(taskId) !== undefined) SPAWNED_RUNS.set(taskId, claim.record.runId);
+        const came = deps.ptyManager.get(taskId);
+        if (came !== undefined) SPAWNED_RUNS.set(came, claim.record.runId);
         else await releaseStartSlot(deps.store, taskId, claim.record.runId, claim.prior).catch((e: unknown) => console.warn(`[assistant-start] task ${taskId}: failed start not taken back: ${(e as Error).message}`));
         if (err instanceof PtySpawnFailedError && err.isLikelyCwdError) {
           console.warn(`[assistant-start] ${err.message}`);

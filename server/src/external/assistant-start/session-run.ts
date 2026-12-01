@@ -67,8 +67,11 @@ export const UNKNOWN_ASSISTANT = "unknown";
 /** Tasks whose start route request runs in this server right now (record written, pty maybe not yet). */
 export const STARTS_IN_FLIGHT = new Set<string>();
 
-/** taskId -> the run whose pty this server spawned: an exit marks only its own run, never a newer start. */
-export const SPAWNED_RUNS = new Map<string, string>();
+/** pty (its meta object) -> the run it was spawned for: an exit marks only its own run, never a newer start. */
+export const SPAWNED_RUNS = new WeakMap<object, string>();
+
+/** How long a start waits for a killed pty of the task to exit before it may start again. */
+export const STOP_WAIT_MS = 30_000;
 
 export type Liveness = "not_started" | "running" | "waiting_for_you" | "did_not_start" | "running_elsewhere" | "interrupted" | "done";
 
@@ -140,6 +143,12 @@ export function assessLiveness(input: LivenessInput): LivenessReport {
 
 export interface RunStore {
   persist(underLock?: (sessions: Map<string, ExternalTask>) => void): Promise<void>;
+  /** After a failed write: the row and the store's merge baseline from disk again (no foreign change read back as ours). */
+  refreshRowFromDisk?(taskId: string): Promise<unknown>;
+}
+
+async function resync(store: RunStore, taskId: string): Promise<void> {
+  await store.refreshRowFromDisk?.(taskId).catch(() => undefined);
 }
 
 type Prior = Pick<ExternalTask, "state" | "launchedAt" | "assistantSession">;
@@ -182,6 +191,7 @@ export async function claimStartSlot(store: RunStore, taskId: string, assistant:
   } catch (err) {
     // Not written: take the change back in memory too, so no later save writes a start that never happened.
     if (touched !== undefined && prior !== undefined) restore(touched, prior);
+    await resync(store, taskId);
     throw err;
   }
   return result;
@@ -211,6 +221,7 @@ async function writeRow(store: RunStore, taskId: string, change: (row: ExternalT
     });
   } catch (err) {
     if (touched !== undefined && prior !== undefined) restore(touched, prior);
+    await resync(store, taskId);
     throw err;
   }
   return touched !== undefined;

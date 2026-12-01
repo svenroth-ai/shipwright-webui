@@ -42,6 +42,7 @@ export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; 
   };
   const spawn = vi.fn(() => {
     if (over.spawnThrows) throw over.spawnThrows;
+    return { shell: fx.claudeExe } as never; // the pty's meta (the start route keys its run by it)
   });
   const ptyManager = { get: () => (over.ptyLive ? ({ shell: typeof over.ptyLive === "string" ? over.ptyLive : fx.claudeExe } as never) : undefined), spawn };
   const cfg = path.join(fx.leadsRoot, "daemon-config.json");

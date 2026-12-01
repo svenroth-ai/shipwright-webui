@@ -118,15 +118,15 @@ describe("exit listener and launch once", () => {
   const dirs: string[] = [];
   afterEach(() => {
     for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-    SPAWNED_RUNS.delete("t1");
   });
 
   function setup(task: Partial<ExternalTask>) {
     const dir = mkdtempSync(path.join(tmpdir(), "wu4a2-exit-"));
     dirs.push(dir);
-    let exit: (() => void) | undefined;
-    const pty = { onData: () => ({ dispose() {} }), onExit: (cb: () => void) => ((exit = cb), { dispose() {} }), write() {}, resize() {}, kill() {} } as unknown as PtyHandleApi;
-    const mgr = new PtyManager({ spawn: () => pty });
+    // One exit callback per spawned pty (exits[0] is the first process, exits[1] the next).
+    const exits: Array<() => void> = [];
+    const pty = () => ({ onData: () => ({ dispose() {} }), onExit: (cb: () => void) => (exits.push(cb), { dispose() {} }), write() {}, resize() {}, kill() {} }) as unknown as PtyHandleApi;
+    const mgr = new PtyManager({ spawn: () => pty() });
     let row = { taskId: "t1", sessionUuid: "u", title: "x", state: "awaiting_external_start", claimedBy: "planner", ...task } as ExternalTask;
     const store = {
       get: (id: string) => (id === "t1" ? row : undefined),
@@ -140,7 +140,7 @@ describe("exit listener and launch once", () => {
     };
     const state: LeadwrightStateResult = { ok: true, state: { schemaVersion: 1, assistants: { planner: {} as never } } };
     wireAssistantStart({ store, ptyManager: mgr, policy: resolveTrustedOrigins({}), dataDir: dir, leadsRoot: path.join(dir, "leads"), leadwrightCheckoutRoot: undefined, readState: () => state, audit: () => {}, claimOnDisk: () => null });
-    return { mgr, exit: () => exit?.(), row: () => row, store };
+    return { mgr, exit: (i = exits.length - 1) => exits[i]?.(), row: () => row, store };
   }
   const record = { runId: "r1", assistant: "planner", mode: "start" as const, startedAt: "2026-12-01T10:00:00.000Z", owner: { pid: THIS_SERVER.pid, instance: THIS_SERVER.instance } };
 
@@ -165,8 +165,7 @@ describe("exit listener and launch once", () => {
   // @covers FR-01.10
   it("Claude Code exiting before the task is done records the session interrupted", async () => {
     const h = setup({ assistantSession: record });
-    h.mgr.spawn("t1", { cwd: "/tmp", claude: { program: "C:/bin/claude.exe", args: [] } });
-    SPAWNED_RUNS.set("t1", "r1"); // as the start route does after its spawn
+    SPAWNED_RUNS.set(h.mgr.spawn("t1", { cwd: "/tmp", claude: { program: "C:/bin/claude.exe", args: [] } }), "r1"); // as the start route does
     h.exit();
     await vi.waitFor(() => expect(h.row().assistantSession?.interruptReason).toBe("process_exited"));
     expect(h.row().assistantSession?.runId).toBe("r1");
@@ -175,11 +174,29 @@ describe("exit listener and launch once", () => {
   // @covers FR-01.10
   it("an older run's pty exiting after a newer start writes nothing", async () => {
     const h = setup({ assistantSession: { ...record, runId: "r2" } });
-    h.mgr.spawn("t1", { cwd: "/tmp", claude: { program: "C:/bin/claude.exe", args: [] } });
-    SPAWNED_RUNS.set("t1", "r1"); // this pty was spawned for run r1; the row already holds r2
+    SPAWNED_RUNS.set(h.mgr.spawn("t1", { cwd: "/tmp", claude: { program: "C:/bin/claude.exe", args: [] } }), "r1"); // spawned for r1; the row holds r2
     h.exit();
     await new Promise((r) => setTimeout(r, 10));
     expect(h.row().assistantSession).toEqual({ ...record, runId: "r2" });
+  });
+
+  // @covers FR-01.10
+  it("a killed pty exiting late, after a new start: the new pty stays, its run is not marked, and a start waits meanwhile", async () => {
+    const h = setup({ assistantSession: record });
+    const claude = { cwd: "/tmp", claude: { program: "C:/bin/claude.exe", args: [] } };
+    SPAWNED_RUNS.set(h.mgr.spawn("t1", claude), "r1");
+    const killed = h.mgr.kill("t1"); // its process has not exited yet (kill() tears down synchronously, then waits)
+    expect(h.mgr.get("t1")).toBeUndefined();
+    expect(h.mgr.stoppingSince("t1")).not.toBeNull(); // the start route answers terminal_stopping now
+    const next = h.mgr.spawn("t1", claude);
+    SPAWNED_RUNS.set(next, "r2");
+    h.exit(0); // the old process exits only now
+    await killed;
+    await new Promise((r) => setTimeout(r, 10));
+    expect(h.mgr.get("t1")).toBe(next);
+    expect(h.mgr.stoppingSince("t1")).toBeNull();
+    // r1's exit: a pty of the task runs again, so the check under the lock leaves the record as it is.
+    expect(h.row().assistantSession).toEqual(record);
   });
 
   // @covers FR-01.10
@@ -191,12 +208,10 @@ describe("exit listener and launch once", () => {
   // @covers FR-01.10
   it("a done task, or a shell exiting, records nothing", async () => {
     const done = setup({ assistantSession: record, state: "done" });
-    done.mgr.spawn("t1", { cwd: "/tmp", claude: { program: "C:/bin/claude.exe", args: [] } });
-    SPAWNED_RUNS.set("t1", "r1");
+    SPAWNED_RUNS.set(done.mgr.spawn("t1", { cwd: "/tmp", claude: { program: "C:/bin/claude.exe", args: [] } }), "r1");
     done.exit();
     const shell = setup({ claimedBy: undefined, state: "draft" });
     shell.mgr.spawn("t1", { cwd: "/tmp", shell: "bash" });
-    SPAWNED_RUNS.delete("t1");
     shell.exit();
     await new Promise((r) => setTimeout(r, 10));
     expect(done.store.persist).not.toHaveBeenCalled();

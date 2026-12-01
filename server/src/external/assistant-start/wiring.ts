@@ -40,6 +40,8 @@ import { resolveClaudeExecutable } from "./claude-launch.js";
 import { createStartAuth } from "./start-auth.js";
 import { assistantSessionNotices, createLivenessRouter, sweepInterrupted, type LivenessStore } from "./liveness-route.js";
 import { SPAWNED_RUNS, STARTS_IN_FLIGHT, recordInterrupted } from "./session-run.js";
+
+const EXIT_RETRY_MS = 2_000;
 import { createStartRouter } from "./start-route.js";
 import { createTaskClaimOnDisk, type TaskClaimFields } from "./task-claim-on-disk.js";
 
@@ -120,15 +122,16 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
   const liveness = { store: deps.store, ptyManager: deps.ptyManager, leadsRoot: deps.leadsRoot, readState, jsonlExistsOnDisk: deps.jsonlExistsOnDisk };
   const livenessRouter = createLivenessRouter({ ...liveness, auth });
   // Claude Code's process is gone (closed, reaped, exited): a started, unfinished session is interrupted.
-  deps.ptyManager.setExitListener((taskId, program) => {
-    const runId = SPAWNED_RUNS.get(taskId);
-    SPAWNED_RUNS.delete(taskId);
+  deps.ptyManager.setExitListener((taskId, meta) => {
+    // Only the run this very pty was spawned for: a late exit never marks a newer start.
+    const runId = SPAWNED_RUNS.get(meta);
     const task = deps.store.get(taskId);
-    // Only the run this pty was spawned for: a late exit never marks a newer start.
-    if (!isClaudeProgram(program) || runId === undefined || task === undefined || task.state === "done") return;
-    void recordInterrupted(deps.store, taskId, runId, "process_exited", new Date(), () => deps.ptyManager.get(taskId) === undefined && !STARTS_IN_FLIGHT.has(taskId)).catch((err: unknown) =>
-      console.warn(`[assistant-start] task ${taskId}: interrupted session not recorded: ${(err as Error).message}`),
-    );
+    if (!isClaudeProgram(meta.shell) || runId === undefined || task === undefined || task.state === "done") return;
+    const record = () => recordInterrupted(deps.store, taskId, runId, "process_exited", new Date(), () => deps.ptyManager.get(taskId) === undefined && !STARTS_IN_FLIGHT.has(taskId));
+    // One retry: an unrecorded exit would read "running elsewhere" on other servers until this one restarts.
+    void record()
+      .catch(() => new Promise((r) => setTimeout(r, EXIT_RETRY_MS)).then(record))
+      .catch((err: unknown) => console.warn(`[assistant-start] task ${taskId}: interrupted session not recorded: ${(err as Error).message}`));
   });
   if (deps.sweepAtBoot === true) {
     void sweepInterrupted(liveness).catch((err: unknown) => console.warn(`[assistant-start] interrupted-session sweep failed: ${(err as Error).message}`));
