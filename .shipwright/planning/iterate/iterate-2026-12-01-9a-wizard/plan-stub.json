@@ -1,0 +1,4 @@
+{"run_id": "iterate-2026-12-01-9a-wizard",
+ "goal": "Replace the frozen lead wizard with a five-step new-assistant wizard that creates assistants through Leadwright's CLI, including the first one when no state file exists yet.",
+ "reason": "The legacy wizard wrote files Leadwright no longer reads and its Finish was frozen since WU B2, so the operator could not create an assistant from the Command Center.",
+ "ref": "Campaign assistant-sessions WU 9A (AS-13), brief 2026-11-29-assistant-sessions-BRIEF.md rev 3; mini-plan .shipwright/planning/iterate/iterate-2026-12-01-9a-wizard/mini-plan.md"}

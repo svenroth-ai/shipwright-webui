@@ -1,0 +1,375 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-01-9a-wizard",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T07:07:46.564075+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 11,
+      "findings": [
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "validate `target` server-side against a strict allowlist (existing assistant IDs, plus skill folders resolved from a server-known root or Leadwright's own state, never raw client paths). Record the constraint in the route contract and add a test asserting `?target=../../etc` (and absolute paths outside the allowlist) are rejected before the CLI is invoked.  2. Category: risk — Severity: medium Step 2 deletes `server/src/core/leadwright-preflight-transport.ts` plus the verdict/commit routes. The brief's hard rules name that transport as the mechanism for WebUI→Leadwright writes (\"every WRITE goes through the Leadwright CLI with the transport of leadwright-preflight-transport.ts\"), so deleting it reads as superseding a standing rule rather than refactoring dead code — the spec/mini-plan disagreement should be recorded explicitly per the brief's \"the code wins and the iterate spec records the gap\" rule. Also verify no other consumer (14A's task paths, other org routes, tests) imports the transport or its types before deleting; `leadwrightCliHttp` / `runLeadwrightOperatorCli` must demonstrably cover the exit-code/no-output/unparsable branches the deleted transport handled.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "run a consumer grep, add it to the plan, and state in the iterate spec that `runLeadwrightOperatorCli`/`leadwrightCliHttp` are the designated successors of the preflight transport.  3. Category: edge-case — Severity: medium AC3 says the wizard cannot finish while an intent task is running, with polling. Nothing handles the case where the task never completes (CLI lost, task wedged, operator restarts). The operator is stuck on step 3 with no stated recovery: no timeout, no \"abandon task\" action, and the plan says the task is optional. Also unstated: what happens on page reload mid-task — is the taskId re-discoverable, or is the task orphaned (a Leadwright-side task that can never be resolved from the UI)?",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "define a \"leave it running / finish without it\" affordance (since the task is optional) or at minimum a documented recovery path, and state whether task state survives reload.  4. Category: edge-case — Severity: low The synchronous `skill check` runs on entering step 3 \"automatically,\" but step 2 can select a skill and step 3 can be revisited (back navigation). No re-entry behavior is defined: does re-entering step 3 re-run the check (CLI cost, flicker), cache, or show stale results against a changed skill? Same for wake-options if the stage/output selection depends on it.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "key the cached check result to the selected skill target and re-run only on change.  5. Category: risk — Severity: low `GET create-availability` shells out to `node bin/leadwright.mjs contract` on the configured checkout. If the Org page and the wizard page both call it on every load, a slow or broken Node spawn now sits on the main navigation path (previously only the wizard's Finish paid that cost). A hung CLI with no timeout blocks the page render behind the guard.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "confirm the CLI client has a spawn timeout; if not, add one and map timeout → `broken`, not `absent`.  6. Category: dependency — Severity: low The re-vendor adds `beat-output.schema.json` and a new `controlHint` shape from LW 9, but the plan's consumer list only exercises `state create` returning `workDir` implicitly. Confirm the wizard surfaces or safely ignores the new `workDir`/`controlHint` fields per mockup 9 (the brief's carried-over section implies they matter for post-create UX); a schema-sync test that only checks the vendored files load isn't enough if the client types silently drop the new fields.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "add an explicit assertion that the create response's `workDir`/`controlHint` are either surfaced or deliberately omitted, documented in the spec.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The plan lists `skill check-task create <assistant|skill>` but says the command requires an existing assistant that owns the skill. Under that prerequisite, the first-assistant flow cannot run the intent check before creation. Deferring the check until after creation changes the approved sequence and leaves the new-skill path outside the Finish-blocking behavior.",
+          "suggestion": "Verify the accepted targets and result shape against merged LW 9, then exercise the command with an empty store and a new skill. If LW 9 cannot check that skill before creation, resolve the upstream dependency or explicitly revise the wizard scope before implementation.  2. Approach · High",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The wizard asks what the assistant should do and which NG items should stay, but the plan leaves both answers without a defined effect. The operator can make choices that appear to configure the assistant even though those choices may be lost at Finish.",
+          "suggestion": "Trace both inputs through the check, task result, and create payload. Define where the confirmed purpose and selected NG items take effect. If the merged contract cannot represent them, resolve that gap with Leadwright or get approval to change the flow. Test the effect of those choices as well as the stage and wake payload.  3. Dependency · Medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The plan deletes `leadwright-preflight-transport.ts` while the specification requires its transport behavior for every Leadwright write. The re-vendor plan also omits the required loader and type updates for `leadTaskKind`, `skillCheckSkill`, and `skillCheckControl`.",
+          "suggestion": "Trace the shared CLI runner’s callers before removing the legacy verdict path. Preserve the common invocation behavior in one place, including configured-checkout resolution, fail-closed behavior, and exit handling. Add the loader and type changes to the re-vendor step and verify that all three task fields survive loading.  4. Edge-case · Medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Polling and a Finish guard leave a race when the operator goes back, changes the skill, and an earlier check or task result arrives late. That result could overwrite the current review or clear the wrong pending state.",
+          "suggestion": "Bind each check and task result to the inputs that launched it. Invalidate the review when those inputs change, ignore stale responses, and test a late result after changing the selected skill.  5. Security · Medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The skill-check endpoint accepts a client-supplied absolute folder, which lets a caller ask the server to inspect a local path. Projecting host paths out of successful responses leaves error responses to consider, especially the proposed 422 exception for CLI messages.",
+          "suggestion": "Apply the intended local-filesystem authorization policy before invoking the CLI and test an out-of-scope folder. Map validation failures to client-safe field errors or codes, including when CLI output contains a path or echoes input.  The CLI-backed wizard and separate first-assistant availability check are sound. Resolve the pre-create intent and operator-input gaps before implementation, then verify the transport and loader changes against the merged source, which I could not inspect because local command execution was blocked.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-01T06:50:44.575638+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Review Findings\n\n**1. Category: security — Severity: high**\n`GET skill-check?target=` forwards a client-controlled `target` to `leadwright skill check <id|folder>`, and the known-gaps section confirms the wizard accepts \"an absolute folder\" as a skill target. A browser-supplied arbitrary path reaches a CLI read executed by the server, letting any authenticated user read any directory the server can (file listings, content projections). Same concern applies to any create record field that carries a folder path (step 2 \"new one\").\n**Suggestion:** validate `target` server-side against a strict allowlist (existing assistant IDs, plus skill folders resolved from a server-known root or Leadwright's own state, never raw client paths). Record the constraint in the route contract and add a test asserting `?target=../../etc` (and absolute paths outside the allowlist) are rejected before the CLI is invoked.\n\n**2. Category: risk — Severity: medium**\nStep 2 deletes `server/src/core/leadwright-preflight-transport.ts` plus the verdict/commit routes. The brief's hard rules name that transport as *the* mechanism for WebUI→Leadwright writes (\"every WRITE goes through the Leadwright CLI with the transport of leadwright-preflight-transport.ts\"), so deleting it reads as superseding a standing rule rather than refactoring dead code — the spec/mini-plan disagreement should be recorded explicitly per the brief's \"the code wins and the iterate spec records the gap\" rule. Also verify no other consumer (14A's task paths, other org routes, tests) imports the transport or its types before deleting; `leadwrightCliHttp` / `runLeadwrightOperatorCli` must demonstrably cover the exit-code/no-output/unparsable branches the deleted transport handled.\n**Suggestion:** run a consumer grep, add it to the plan, and state in the iterate spec that `runLeadwrightOperatorCli`/`leadwrightCliHttp` are the designated successors of the preflight transport.\n\n**3. Category: edge-case — Severity: medi […truncated]\n\n[openai] 1. **Dependency · High**  \n   **Finding:** The plan lists `skill check-task create <assistant|skill>` but says the command requires an existing assistant that owns the skill. Under that prerequisite, the first-assistant flow cannot run the intent check before creation. Deferring the check until after creation changes the approved sequence and leaves the new-skill path outside the Finish-blocking behavior.  \n   **Suggestion:** Verify the accepted targets and result shape against merged LW 9, then exercise the command with an empty store and a new skill. If LW 9 cannot check that skill before creation, resolve the upstream dependency or explicitly revise the wizard scope before implementation.\n\n2. **Approach · High**  \n   **Finding:** The wizard asks what the assistant should do and which NG items should stay, but the plan leaves both answers without a defined effect. The operator can make choices that appear to configure the assistant even though those choices may be lost at Finish.  \n   **Suggestion:** Trace both inputs through the check, task result, and create payload. Define where the confirmed purpose and selected NG items take effect. If the merged contract cannot represent them, resolve that gap with Leadwright or get approval to change the flow. Test the effect of those choices as well as the stage and wake payload.\n\n3. **Dependency · Medium**  \n   **Finding:** The plan deletes `leadwright-preflight-transport.ts` while the specification requires its transport behavior for every Leadwright write. The re-vendor plan also omits the required loader and type updates for `leadTaskKind`, `skillCheckSkill`, and `skillCheckControl`.  \n   **Suggestion:** Trace the shared CLI runner’s callers before removing the legacy verdict path. Preserve the common invocation behavior in one place, including configured-checkout resolution, fail-closed behavior, and exit handling. Add the loader and type changes to the re-vendor step and verify that all three task fields […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T07:22:33.891856+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "db81b107eddce8fa70aaffda6c4aae7372833f48"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency",
+          "file": "client/src/components/wizard/AssistantWizard/useAssistantWizardQueries.ts",
+          "line": 60,
+          "finding": "Claim under doubt: Finish cannot run while an intent task is known to be running — errorUpdateCount never resets, so three scattered failed reads plus one more stop polling and offer stop waiting while the last good read said pending",
+          "suggestion": "count failures in a row, reset on a good read (fixed in a186a9e8)",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "reversibility",
+          "file": "client/src/lib/assistantWizardApi.ts",
+          "line": 135,
+          "finding": "Claim under doubt: a successful write is never reported as nothing was written — a failed exit with applied true is shown as try again; the retry's id-exists refusal then says nothing was written; the org chart is not refreshed",
+          "suggestion": "copy for applied true and refresh the org chart on applied/outcomeUnknown (fixed in a186a9e8)",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "contract",
+          "file": "server/src/core/leadwright-cli-client.ts",
+          "line": 185,
+          "finding": "Claim under doubt: a write's outcome is reported faithfully — a contract mismatch in the reply to the write itself is reported without outcomeUnknown",
+          "suggestion": "mark it outcomeUnknown for writes (fixed in a186a9e8)",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "server/src/routes/org-assistant-wizard.ts",
+          "line": 219,
+          "finding": "Claim under doubt: at most two skill checks run at once — on timeout only the node CLI is killed; on Windows its test processes may keep running, so the cap is best effort",
+          "suggestion": "accepted as a known gap (Leadwright bounds control.py at 120 s)",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "blast-radius",
+          "file": "server/src/routes/org-assistant-wizard.ts",
+          "line": 117,
+          "finding": "Claim under doubt: only fixed fields reach the browser — a contract mismatch's actual came unchecked from CLI stdout",
+          "suggestion": "send only error and outcomeUnknown for non-refusal failures (fixed in a186a9e8)",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-01T07:28:18.201737+00:00",
+      "disposition": "advisory OBJECT; 4 objections fixed in a186a9e8 (after the reviewed commit, so 3f-bis re-reviews), 1 accepted as a known gap",
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewed_commit": "db81b107eddce8fa70aaffda6c4aae7372833f48"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 12,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "spec |",
+          "file": "server/src/core/leadwright-cli-client.contract.test.ts (new assertions), server/src/types/leadwright-beat-step.test.ts, server/src/core/json-schema-subset.ts",
+          "line": null,
+          "finding": "The RE-VENDOR item is not in this diff. The new tests assert the vendored `leadwright-cli-contract.json` contains `wake options --new`, `skill check-task create|result`, `state create <id> --stdin`, and that the beat-step schema has a 4-variant `output` effect — but no file under `server/src/vendor/leadwright/` is touched. If the vendored copies are still at the pre-LW-3/LW-9 revision, these tests fail (and the `maxItems` support exists only for a `watchedProjects` cap that is never actually validated against the real vendored state schema). The WU loader/type adjustment keeping `leadTaskKind` / `skillCheckSkill` / `skillCheckControl` loading is also absent.",
+          "suggestion": "Include the byte-for-byte re-vendor from leadwright origin/main (03c35ea): `leadwright-cli-contract.json`, `leadwright-state.schema.json`, `beat-step.schema.json`, `beat-output.schema.json`, plus the WU loader/type and drift-test adjustments, in this same change set.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "regression |",
+          "file": "client/src/lib/leadSetupWizardApi.ts (deleted), client/src/router.tsx",
+          "line": null,
+          "finding": "The legacy `LeadSetupWizard` component directory (`client/src/components/wizard/LeadSetupWizard/`, incl. `useLeadwrightCommit` and `VerdictStep.tsx`) is not deleted anywhere in the diff, yet its API module `leadSetupWizardApi.ts` (which those components import for `LEAD_ID_RE`? no — they imported verdict/commit/types from it) is removed. If any of those files remain on disk, the client build breaks; the spec explicitly requires deleting `useLeadwrightCommit` and replacing the whole wizard.",
+          "suggestion": "Delete the `LeadSetupWizard/` component files (or confirm they were already removed) in this change; a dangling import of the deleted module is a compile failure.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec |",
+          "file": "client/src/components/wizard/AssistantWizard/IntentPanel.tsx (\"Leadwright does not store these choices yet\"), server/src/routes/org-assistant-wizard.ts (WIZARD_RECORD_KEYS)",
+          "line": null,
+          "finding": "The NG-n \"operator ticks which stay\" acceptance is only cosmetic: `keptNonGoals` never leaves the client — it is not in `buildAssistantRecord`, not in `WIZARD_RECORD_KEYS`, so the operator's kept/dropped non-goals are silently discarded at Finish. The gap is acknowledged in a UI string but is not part of the stated spec carve-outs (only `purpose` is recorded as a gap).",
+          "suggestion": "Either include the kept non-goals in the created record's shape (if LW 9's contract supports it) or record this as an explicit spec gap in the iterate spec rather than only in UI copy.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": "server/src/routes/org-assistant-wizard.ts:95 (`isSkillCheckTarget`), client/src/components/wizard/AssistantWizard/assistantWizardState.ts (`isAbsolutePath`)",
+          "line": null,
+          "finding": "Client and server disagree on absolute paths: the client accepts Windows drive/UNC paths (`WINDOWS_DRIVE_RE`/`UNC_RE`), but the server validates with `path.isAbsolute`, which on a POSIX host rejects `C:\\skills\\...` — the exact path the client tests and placeholder steer the operator toward. On a Linux-hosted server the check 400s on a path the wizard called valid.",
+          "suggestion": "Validate on the server with the same platform-aware rule (win32 `path.isAbsolute` via `path.win32.isAbsolute || path.posix.isAbsolute`), or at least accept drive-letter/UNC forms explicitly.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": "client/src/components/wizard/AssistantWizard/AssistantWizardPage.tsx (absent branch)",
+          "line": null,
+          "finding": "If `create-availability` fails at the network level (query error, `data` undefined, `isPending` false), the page renders `LeadwrightNotSetUp` (\"not set up\") — a transient failure is reported as Leadwright being absent, and there is no retry. Same in `FirstAssistantLink` (renders nothing on error, which is acceptable, but the wizard page misstates the state).",
+          "suggestion": "Distinguish `availability.isError` from a real `absent` answer and offer a retry line instead of the \"not set up\" notice.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug |",
+          "file": "client/src/components/wizard/AssistantWizard/PlaceStep.tsx (finishCheck blocker), SkillCheckStep.tsx (`assistant-wizard-intent-task-detach`)",
+          "line": null,
+          "finding": "If the intent-task polling gives up after 3 failed reads (or the server stays unreachable), `task.data` stays at the last `pending` snapshot and Finish is blocked with \"still running\" — but the only \"stop waiting\" control lives on step 3; step 5 gives no escape and doesn't tell the operator to go back.",
+          "suggestion": "Surface the read-failure state on step 5 (or reuse the detach action there) so the operator can unblock Finish without knowing the control is two steps back.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "client/e2e/flows/106-new-assistant-wizard.spec.ts:34–36",
+          "line": null,
+          "finding": "The happy-path skill-check E2E never exercises a configured Leadwright (acknowledged in the header), and the client jsdom tests stub `fetch` wholesale — so nothing anywhere tests the actual `skill check` CLI arg assembly against a real or faked `runLeadwrightCli` beyond the server unit tests' `mock.calls` assertions (which do cover this). The e2e's main risk: it writes `leadwrightStateJson({ \"content-planner\": ... })` with `skill`/`stage` fields and expects one `assistant-wizard-skill-opt`; if the org-chart projection doesn't carry `skill` per lead, this test fails for the wrong reason. Acceptable as smoke, but it would pass with a wizard that renders any radio list.",
+          "suggestion": "Assert the option's label text (e.g. contains \"content-planner\") so the test fails if the chart projection drops the `skill` field.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug |",
+          "file": "client/src/lib/assistantWizardApi.ts (`wizardErrorText`, \"busy\" case)",
+          "line": null,
+          "finding": "The `busy` message (\"nothing was written. Try again in a moment.\") is also used for the read-only synchronous skill check (429 from the concurrency cap), where \"nothing was written\" is confusing.",
+          "suggestion": "Make the busy copy write-aware like the other branches.  Overall assessment: The core flow (five steps, sync check, task-gated Finish, operator-secret CLI writes, broken≠absent gating) is well built and thoroughly tested, but the change is not complete as delivered: the mandated re-vendor of the Leadwright schemas is missing from the diff (its own new tests depend on it) and the legacy wizard's component files / `useLeadwrightCommit` deletion isn't shown — ship-with-fixes after confirming those two.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec ·",
+          "file": "server/src/core/leadwright-cli-client.contract.test.ts",
+          "line": 67,
+          "finding": "The diff adds assertions for the LW 9 commands without updating the vendored contract those assertions read. It also omits the required LW 3 schema files, the drift-test update, and the task loader changes for `leadTaskKind`, `skillCheckSkill`, and `skillCheckControl`.",
+          "suggestion": "Re-vendor all four required files byte-for-byte from Leadwright `origin/main` at `03c35ea` or later. Update the drift test and task loader, and verify that a persisted skill-check task retains all three fields when loaded.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec ·",
+          "file": "client/src/components/wizard/AssistantWizard/SkillCheckStep.tsx",
+          "line": 145,
+          "finding": "“Stop waiting” clears `checkTaskId` while leaving the task running on the board. Finish then becomes available because its guard only checks a retained task ID. The test at `AssistantWizard.test.tsx:150` exercises detaching but stops before checking whether Finish is still blocked.",
+          "suggestion": "Keep tracking the task until it reaches a terminal state. If cancellation is supported, wait for confirmation before enabling Finish. Extend the test through step 5.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug ·",
+          "file": "client/src/components/wizard/AssistantWizard/SkillCheckStep.tsx",
+          "line": 113,
+          "finding": "Next stays enabled while task creation is pending. If the operator advances before the POST returns, step 3 unmounts and TanStack Query can skip the per-call `onSuccess` callback. Leadwright can create the task while the wizard loses its ID and allows Finish.",
+          "suggestion": "Own task creation and its pending state at the wizard level. Block Finish from the moment task creation is submitted until it fails definitively or the returned task reaches a terminal state.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec ·",
+          "file": "client/src/components/wizard/AssistantWizard/IntentPanel.tsx",
+          "line": 49,
+          "finding": "Ticking non-goals changes local checkbox state only. Neither the intent-task request nor Finish consumes those choices, so the operator cannot determine which non-goals stay. The completed intent result also renders without selection controls.",
+          "suggestion": "Apply the selected non-goals to the final intent through a supported Leadwright CLI operation. If the merged contract cannot express the selection, resolve that contract gap before presenting the checkboxes as a way to keep non-goals.  Overall assessment: ship-with-fixes. The CLI-backed design is workable, but the required re-vendor is missing and two wizard paths let the operator finish while an intent task is still running. The workspace command was blocked, so this assessment is based on the supplied diff.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-01T07:07:15.310392+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] **Findings**\n\n- Category: spec | Severity: high\n  File: server/src/core/leadwright-cli-client.contract.test.ts (new assertions), server/src/types/leadwright-beat-step.test.ts, server/src/core/json-schema-subset.ts\n  Finding: The RE-VENDOR item is not in this diff. The new tests assert the vendored `leadwright-cli-contract.json` contains `wake options --new`, `skill check-task create|result`, `state create <id> --stdin`, and that the beat-step schema has a 4-variant `output` effect — but no file under `server/src/vendor/leadwright/` is touched. If the vendored copies are still at the pre-LW-3/LW-9 revision, these tests fail (and the `maxItems` support exists only for a `watchedProjects` cap that is never actually validated against the real vendored state schema). The WU loader/type adjustment keeping `leadTaskKind` / `skillCheckSkill` / `skillCheckControl` loading is also absent.\n  Suggestion: Include the byte-for-byte re-vendor from leadwright origin/main (03c35ea): `leadwright-cli-contract.json`, `leadwright-state.schema.json`, `beat-step.schema.json`, `beat-output.schema.json`, plus the WU loader/type and drift-test adjustments, in this same change set.\n\n- Category: regression | Severity: high\n  File: client/src/lib/leadSetupWizardApi.ts (deleted), client/src/router.tsx\n  Finding: The legacy `LeadSetupWizard` component directory (`client/src/components/wizard/LeadSetupWizard/*`, incl. `useLeadwrightCommit` and `VerdictStep.tsx`) is not deleted anywhere in the diff, yet its API module `leadSetupWizardApi.ts` (which those components import for `LEAD_ID_RE`? no — they imported verdict/commit/types from it) is removed. If any of those files remain on disk, the client build breaks; the spec explicitly requires deleting `useLeadwrightCommit` and replacing the whole wizard.\n  Suggestion: Delete the `LeadSetupWizard/` component files (or confirm they were already removed) in this change; a dangling import of the deleted module is a compile failure.\n\n- Categor […truncated]\n\n[openai] - **Category:** spec · **Severity:** high  \n  **File:line:** `server/src/core/leadwright-cli-client.contract.test.ts:67`  \n  **Finding:** The diff adds assertions for the LW 9 commands without updating the vendored contract those assertions read. It also omits the required LW 3 schema files, the drift-test update, and the task loader changes for `leadTaskKind`, `skillCheckSkill`, and `skillCheckControl`.  \n  **Suggestion:** Re-vendor all four required files byte-for-byte from Leadwright `origin/main` at `03c35ea` or later. Update the drift test and task loader, and verify that a persisted skill-check task retains all three fields when loaded.\n\n- **Category:** spec · **Severity:** high  \n  **File:line:** `client/src/components/wizard/AssistantWizard/SkillCheckStep.tsx:145`  \n  **Finding:** “Stop waiting” clears `checkTaskId` while leaving the task running on the board. Finish then becomes available because its guard only checks a retained task ID. The test at `AssistantWizard.test.tsx:150` exercises detaching but stops before checking whether Finish is still blocked.  \n  **Suggestion:** Keep tracking the task until it reaches a terminal state. If cancellation is supported, wait for confirmation before enabling Finish. Extend the test through step 5.\n\n- **Category:** bug · **Severity:** high  \n  **File:line:** `client/src/components/wizard/AssistantWizard/SkillCheckStep.tsx:113`  \n  **Finding:** Next stays enabled while task creation is pending. If the operator advances before the POST returns, step 3 unmounts and TanStack Query can skip the per-call `onSuccess` callback. Leadwright can create the task while the wizard loses its ID and allows Finish.  \n  **Suggestion:** Own task creation and its pending state at the wizard level. Block Finish from the moment task creation is submitted until it fails definitively or the returned task reaches a terminal state.\n\n- **Category:** spec · **Severity:** medium  \n  **File:line:** `client/src/components/wizard/Assi […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T07:12:05.651250+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "aa1577ad4bfdc9d85e2c1e35ef95f905bb0438a5"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T06:50:44.166791+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T06:49:14.990511+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
