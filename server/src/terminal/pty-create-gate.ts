@@ -9,7 +9,7 @@
  * a shell created there would carry none of the assistant's environment and
  * the start route's own spawn would then be silently ignored. The gate is
  * asked before a SHELL pty is created; a non-null answer is the refusal
- * reason. The start route's own Claude Code spawn (`claudeArgs`) is never
+ * reason. The start route's own Claude Code spawn (`PtySpawnOpts.claude`) is never
  * gated.
  */
 

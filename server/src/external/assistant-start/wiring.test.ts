@@ -13,7 +13,7 @@ import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import { resolveTrustedOrigins } from "../../lib/resolveTrustedOrigins.js";
 import { PtyCreateRefusedError } from "../../terminal/pty-create-gate.js";
 import { PtyManager, type PtyHandleApi } from "../../terminal/pty-manager.js";
-import { createTaskClaimOnDisk } from "./task-claim-on-disk.js";
+import { createTaskClaimOnDisk, readTaskFile } from "./task-claim-on-disk.js";
 import { wireAssistantStart } from "./wiring.js";
 
 let dir: string;
@@ -63,6 +63,37 @@ describe("pty create gate as wired", () => {
   });
 
   // @covers FR-01.10
+  it("refuses a shell when the task list cannot be read and leadwright.json is broken (broken is not absent)", () => {
+    const store = { get: () => ({ taskId: "t1" }) as ExternalTask, refreshRowFromDisk: vi.fn(), patch: vi.fn(), persist: vi.fn() };
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const mk = (s: LeadwrightStateResult) => {
+      const mgr = new PtyManager({ spawn: () => fakePty() });
+      wireAssistantStart({ store: store as never, ptyManager: mgr, policy: resolveTrustedOrigins({}), dataDir: dir, leadsRoot: dir, leadwrightCheckoutRoot: undefined, readState: () => s, audit: () => {} });
+      return mgr;
+    };
+    expect(mk({ ok: false, reason: "invalid", detail: "x" }).refusesShellCreate("t1")).toBe(true);
+    expect(mk({ ok: false, reason: "absent" }).refusesShellCreate("t1")).toBe(false);
+  });
+
+  // @covers FR-01.10
+  it("an ordinary task keeps its shell when one read of the task list fails after a good one", () => {
+    writeTasks({ t1: { taskId: "t1" } });
+    let fail = 0;
+    const claimOnDisk = createTaskClaimOnDisk(path.join(dir, "sdk-sessions.json"), (f, from) => {
+      if (fail-- > 0) throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+      return readTaskFile(f, from);
+    });
+    const memory = { taskId: "t1" } as ExternalTask;
+    const store = { get: () => memory, refreshRowFromDisk: vi.fn(), patch: vi.fn(), persist: vi.fn() };
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const mgr = new PtyManager({ spawn: () => fakePty() });
+    wireAssistantStart({ store: store as never, ptyManager: mgr, policy: resolveTrustedOrigins({}), dataDir: dir, leadsRoot: dir, leadwrightCheckoutRoot: undefined, readState: () => state, audit: () => {}, claimOnDisk });
+    expect(mgr.refusesShellCreate("t1")).toBe(false);
+    fail = 1;
+    expect(mgr.refusesShellCreate("t1")).toBe(false);
+  });
+
+  // @covers FR-01.10
   it("still creates a shell for an ordinary task", () => {
     writeTasks({ t1: { taskId: "t1" } });
     const mgr = wired();
@@ -73,24 +104,48 @@ describe("pty create gate as wired", () => {
 
 describe("createTaskClaimOnDisk", () => {
   // @covers FR-01.10
-  it("re-reads only when the file changed, and answers undefined for an unusable file", () => {
+  it("re-reads only when the file changed, and answers undefined for a file that never parsed", () => {
     const file = path.join(dir, "sdk-sessions.json");
     let reads = 0;
     let body = JSON.stringify({ sessions: { t1: { claimedBy: "planner", leadTaskKind: "bogus" } } });
-    let mtimeMs = 1;
-    const read = createTaskClaimOnDisk(file, {
-      statSync: () => ({ size: body.length, mtimeMs }),
-      readFileSync: () => {
-        reads++;
-        return body;
-      },
+    let version = "1";
+    const read = createTaskClaimOnDisk(file, (_f, ifChangedFrom) => {
+      if (version === ifChangedFrom) return { version, text: null };
+      reads++;
+      return { version, text: body };
     });
     expect(read("t1")).toEqual({ claimedBy: "planner" });
     expect(read("t2")).toBeNull();
     expect(reads).toBe(1);
-    body = "{broken";
-    mtimeMs = 2;
-    expect(read("t1")).toBeUndefined();
     expect(createTaskClaimOnDisk(path.join(dir, "missing.json"))("t1")).toBeUndefined();
+    body = "{broken";
+    version = "2";
+    expect(createTaskClaimOnDisk(file, () => ({ version, text: body }))("t1")).toBeUndefined();
+  });
+
+  // @covers FR-01.10
+  it("keeps the last good list while Leadwright's rename makes the file briefly unreadable", () => {
+    const file = path.join(dir, "sdk-sessions.json");
+    writeTasks({ t1: { taskId: "t1" } });
+    let failures = 0;
+    const read = createTaskClaimOnDisk(file, (f, from) => {
+      if (failures > 0) {
+        failures--;
+        throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+      }
+      return readTaskFile(f, from);
+    });
+    expect(read("t1")).toEqual({});
+    failures = 2; // both tries of one lookup fail
+    expect(read("t1")).toEqual({});
+  });
+
+  // @covers FR-01.10
+  it("reads the real file through one descriptor", () => {
+    writeTasks({ t1: { taskId: "t1", claimedBy: "planner" } });
+    const file = path.join(dir, "sdk-sessions.json");
+    const first = readTaskFile(file, "");
+    expect(first.text).toContain("planner");
+    expect(readTaskFile(file, first.version).text).toBeNull();
   });
 });

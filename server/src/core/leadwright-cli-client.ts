@@ -32,7 +32,7 @@
  */
 import path from "node:path";
 
-import { checkLeadwrightConfigAgreement, leadwrightChildEnv, type ConfigAgreementDeps } from "./leadwright-cli-env.js";
+import { checkLeadwrightConfigAgreement, leadwrightChildEnv, type ConfigAgreementDeps, type ConfigMismatchCode } from "./leadwright-cli-env.js";
 import { runLeadwrightProcess, type LeadwrightProcessOptions } from "./leadwright-process.js";
 import { readOperatorSecret, type OperatorSecretDeps } from "./leadwright-operator-secret.js";
 
@@ -65,6 +65,9 @@ export interface LeadwrightCliReply {
   [key: string]: unknown;
 }
 
+/** Why a call did not end in a usable reply; logged instead of the reason, which carries stderr and paths. */
+export type TransportFailure = "not_run" | "no_json_reply" | "refusal_with_exit_0" | "reply_for_other_command" | "success_with_nonzero_exit";
+
 export type LeadwrightCliOutcome =
   | { kind: "ok"; reply: LeadwrightCliReply }
   | { kind: "refused"; exit: Exclude<LeadwrightCliExitName, "ok">; reply: LeadwrightCliReply }
@@ -72,11 +75,11 @@ export type LeadwrightCliOutcome =
   | { kind: "secret_unavailable"; reason: string; message: string }
   | { kind: "contract_mismatch"; expected: number; actual: unknown }
   /** The daemon config the CLI would load names another leads folder or task list (nothing ran). */
-  | { kind: "config_mismatch"; reason: string }
+  | { kind: "config_mismatch"; code: ConfigMismatchCode; reason: string }
   /** `outcomeUnknown`: the child ran but gave no usable reply (killed at the
    *  deadline or output cap, or no JSON), so a write may have been applied:
    *  re-read before retrying. */
-  | { kind: "transport_failed"; reason: string; outcomeUnknown: boolean };
+  | { kind: "transport_failed"; code: TransportFailure; reason: string; outcomeUnknown: boolean };
 
 export interface RunLeadwrightCliOptions extends LeadwrightProcessOptions {
   /** Fields of the one stdin object (`record`, `change`, `text`, ...). */
@@ -149,7 +152,7 @@ async function runCli(
       { checkoutRoot, leadsRoot: options.leadsRoot, childEnv: env, sdkSessionsPath: options.sdkSessionsPath },
       options.configDeps,
     );
-    if (!agreement.ok) return { kind: "config_mismatch", reason: agreement.reason };
+    if (!agreement.ok) return { kind: "config_mismatch", code: agreement.code, reason: agreement.reason };
   }
   const run = await runLeadwrightProcess(
     {
@@ -162,7 +165,7 @@ async function runCli(
     label,
     options,
   );
-  if (!run.ran) return { kind: "transport_failed", reason: run.reason, outcomeUnknown: run.mayHaveRun };
+  if (!run.ran) return { kind: "transport_failed", code: "not_run", reason: run.reason, outcomeUnknown: run.mayHaveRun };
 
   const reply = parseReply(run.stdout);
   if (reply === null) {
@@ -170,6 +173,7 @@ async function runCli(
     const stderr = (secret ? run.stderr.split(secret).join("[operator secret]") : run.stderr).trim().slice(0, 500);
     return {
       kind: "transport_failed",
+      code: "no_json_reply",
       reason: `${label} gave no JSON reply (exit ${String(run.exitCode)})${stderr ? `: ${stderr}` : ""}`,
       outcomeUnknown: true,
     };
@@ -178,15 +182,15 @@ async function runCli(
     return { kind: "contract_mismatch", expected: LEADWRIGHT_CLI_CONTRACT_VERSION, actual: reply.contractVersion };
   }
   if (run.exitCode === 0) {
-    if (!reply.ok) return { kind: "transport_failed", reason: `${label} exited 0 with a refusal`, outcomeUnknown: true };
+    if (!reply.ok) return { kind: "transport_failed", code: "refusal_with_exit_0", reason: `${label} exited 0 with a refusal`, outcomeUnknown: true };
     // The secrets commands keep their own reply shape; every other success must name the command asked.
     if (args[0] !== "secrets" && reply.command !== expectedCommand(args)) {
-      return { kind: "transport_failed", reason: `${label} answered for '${String(reply.command)}'`, outcomeUnknown: true };
+      return { kind: "transport_failed", code: "reply_for_other_command", reason: `${label} answered for '${String(reply.command)}'`, outcomeUnknown: true };
     }
     return { kind: "ok", reply };
   }
   if (reply.ok) {
-    return { kind: "transport_failed", reason: `${label} exited ${String(run.exitCode)} with a success reply`, outcomeUnknown: true };
+    return { kind: "transport_failed", code: "success_with_nonzero_exit", reason: `${label} exited ${String(run.exitCode)} with a success reply`, outcomeUnknown: true };
   }
   // An undocumented exit (or a kill) is failed, and so is an error.code that is unknown,
   // names another exit, or is missing (only secrets answer "error as text", contract notes).

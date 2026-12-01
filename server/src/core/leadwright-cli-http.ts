@@ -5,6 +5,7 @@
  * the client re-exports it, so no import site changes.
  */
 import type { LeadwrightCliOutcome, LeadwrightCliReply } from "./leadwright-cli-client.js";
+import { configMismatchLog } from "./leadwright-cli-env.js";
 
 export interface LeadwrightCliHttp {
   status: 200 | 403 | 404 | 409 | 412 | 422 | 500 | 502 | 503;
@@ -32,12 +33,12 @@ export function leadwrightCliHttp(outcome: LeadwrightCliOutcome): LeadwrightCliH
     case "contract_mismatch":
       return { status: 502, body: { error: "leadwright_contract_mismatch", expected: outcome.expected, actual: outcome.actual } };
     case "config_mismatch":
-      // The reason names folders: server log only.
-      console.warn(`[leadwright-cli] ${outcome.reason.slice(0, 500)}`);
+      // The reason names folders taken from the environment: neither the browser nor the log gets it.
+      console.warn(`[leadwright-cli] ${configMismatchLog(outcome.code)}`);
       return { status: 409, body: { error: "leadwright_config_mismatch" } };
     case "transport_failed":
-      // The reason (stderr, paths) stays in the server log, never the browser.
-      console.warn(`[leadwright-cli] ${outcome.reason.slice(0, 500)}`);
+      // The reason (stderr, paths) is neither answered nor logged; the code says which step failed.
+      console.warn(`[leadwright-cli] the call failed (${outcome.code})${outcome.outcomeUnknown ? "; it may have run" : ""}`);
       return { status: 502, body: { error: "leadwright_transport_failed", outcomeUnknown: outcome.outcomeUnknown } };
     case "refused":
       break;

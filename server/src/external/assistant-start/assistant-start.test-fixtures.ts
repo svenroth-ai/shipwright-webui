@@ -18,6 +18,11 @@ export interface LeadsFixture {
   settingsDir: string;
   settingsPath: string;
   pluginDir: string;
+  /** Absolute on every platform (a bare `C:/...` is relative on POSIX). */
+  lwRoot: string;
+  webuiRoot: string;
+  sdkSessionsPath: string;
+  claudeExe: string;
   cleanup(): void;
 }
 
@@ -32,7 +37,11 @@ export function makeLeadsFixture(): LeadsFixture {
   mkdirSync(pluginDir, { recursive: true });
   const settingsPath = path.join(settingsDir, "task-abc123.settings.json");
   writeFileSync(settingsPath, JSON.stringify({ disableAllHooks: false, hooks: {} }));
-  return { root, leadsRoot, workDir, settingsDir, settingsPath, pluginDir, cleanup: () => rmSync(root, { recursive: true, force: true }) };
+  const lwRoot = path.join(root, "lw");
+  const webuiRoot = path.join(root, "webui");
+  const sdkSessionsPath = path.join(root, "data", "sdk-sessions.json");
+  const claudeExe = path.join(root, "bin", "claude.exe");
+  return { root, leadsRoot, workDir, settingsDir, settingsPath, pluginDir, lwRoot, webuiRoot, sdkSessionsPath, claudeExe, cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }
 
 /** A success reply of `leadwright task-launch-spec <TASK_ID>` for the fixture. */
@@ -54,7 +63,7 @@ export function specReply(fx: LeadsFixture, overrides: Record<string, unknown> =
     extraArgs: ["--strict-mcp-config", "--setting-sources", "user"],
     pluginDirs: [fx.pluginDir],
     env: {
-      LEADWRIGHT_CLI: "C:/lw/bin/leadwright.mjs",
+      LEADWRIGHT_CLI: path.join(fx.lwRoot, "bin", "leadwright.mjs"),
       LEADWRIGHT_LEADS_ROOT: fx.leadsRoot,
       LEADWRIGHT_CONFIG: path.join(fx.leadsRoot, "daemon-config.json"),
       LEADWRIGHT_TASK_ID: TASK_ID,

@@ -55,7 +55,15 @@ export interface ConfigAgreementInput {
   sdkSessionsPath?: string;
 }
 
-export type ConfigAgreement = { ok: true; configPath: string | null } | { ok: false; reason: string };
+/** Which side disagrees. The only part of a refusal that is logged: the reason text names paths taken from the environment. */
+export type ConfigMismatchCode = "daemon_config_unreadable" | "leads_root_differs" | "task_list_differs";
+
+export type ConfigAgreement = { ok: true; configPath: string | null } | { ok: false; code: ConfigMismatchCode; reason: string };
+
+/** The server-log line for a refusal: the code and where to look, never the env-derived paths. */
+export function configMismatchLog(code: ConfigMismatchCode): string {
+  return `the Leadwright daemon config disagrees with the WebUI (${code}); compare SHIPWRIGHT_LEADS_ROOT and LEADWRIGHT_DAEMON_CONFIG with the config's leadsRoot and sdkSessionsPath`;
+}
 
 function nonBlank(v: string | undefined): string | undefined {
   return v !== undefined && v.trim() !== "" ? v : undefined;
@@ -87,7 +95,7 @@ export function checkLeadwrightConfigAgreement(input: ConfigAgreementInput, deps
     try {
       data = JSON.parse(read(where, "utf8").replace(/^\uFEFF/, ""));
     } catch {
-      return { ok: false, reason: `the Leadwright daemon config '${where}' cannot be read or parsed` };
+      return { ok: false, code: "daemon_config_unreadable", reason: `the Leadwright daemon config '${where}' cannot be read or parsed` };
     }
     if (typeof data === "object" && data !== null && !Array.isArray(data)) config = data as Record<string, unknown>;
   }
@@ -95,6 +103,7 @@ export function checkLeadwrightConfigAgreement(input: ConfigAgreementInput, deps
   if (named !== undefined && (typeof named !== "string" || !samePlace(resolveIn(named), resolveIn(input.leadsRoot), platform))) {
     return {
       ok: false,
+      code: "leads_root_differs",
       reason: `the Leadwright daemon config '${where}' names the leads folder '${String(named)}', but the WebUI reads '${input.leadsRoot}'; the CLI would write a leadwright.json the WebUI never reads (set SHIPWRIGHT_LEADS_ROOT or the config's leadsRoot so both agree)`,
     };
   }
@@ -105,6 +114,7 @@ export function checkLeadwrightConfigAgreement(input: ConfigAgreementInput, deps
     if (typeof theirs !== "string" || !samePlace(resolveIn(theirs), input.sdkSessionsPath, platform)) {
       return {
         ok: false,
+        code: "task_list_differs",
         reason: `Leadwright reads the task list '${String(theirs)}'${where === null ? " (no daemon config)" : ` (daemon config '${where}')`}, but the WebUI keeps it at '${input.sdkSessionsPath}'`,
       };
     }

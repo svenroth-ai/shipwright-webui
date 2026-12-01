@@ -120,6 +120,12 @@ describe("transport failures", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const outcome = await runLeadwrightCli(CHECKOUT, ["state", "create", "p"], { spawn: spawn as never });
     expect(leadwrightCliHttp(outcome)).toEqual({ status: 502, body: { error: "leadwright_transport_failed", outcomeUnknown: true } });
+    // The log names the failed step, never stderr or a path (CodeQL js/clear-text-logging).
+    expect(warn.mock.calls.flat().join(" ")).toContain("no_json_reply");
+    expect(warn.mock.calls.flat().join(" ")).not.toMatch(/Users|stack trace/);
+    expect(leadwrightCliHttp({ kind: "config_mismatch", code: "task_list_differs", reason: "C:/secret/place" })).toEqual({ status: 409, body: { error: "leadwright_config_mismatch" } });
+    expect(warn.mock.calls.flat().join(" ")).toContain("task_list_differs");
+    expect(warn.mock.calls.flat().join(" ")).not.toContain("secret/place");
     warn.mockRestore();
   });
 

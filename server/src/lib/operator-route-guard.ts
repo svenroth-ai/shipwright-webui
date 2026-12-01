@@ -32,7 +32,7 @@
  * separate OS user or a peer-process check) is a later item, recorded in
  * the WU B2 decision.
  */
-import { appendFileSync, mkdirSync, renameSync, statSync } from "node:fs";
+import { closeSync, fstatSync, mkdirSync, openSync, renameSync, writeSync } from "node:fs";
 import path from "node:path";
 
 import type { MiddlewareHandler } from "hono";
@@ -76,14 +76,20 @@ export function fileOperatorRouteAudit(dataDir: string, maxBytes = OPERATOR_ROUT
   const file = path.join(dataDir, OPERATOR_ROUTE_AUDIT_FILE);
   return (entry) => {
     mkdirSync(dataDir, { recursive: true });
-    let size = 0;
+    const line = `${JSON.stringify(entry)}\n`;
+    // The size comes from the descriptor the line is written to, never a stat of the path before the open.
+    let fd = openSync(file, "a");
     try {
-      size = statSync(file).size;
-    } catch {
-      size = 0; // no file yet
+      if (fstatSync(fd).size >= maxBytes) {
+        closeSync(fd);
+        fd = -1;
+        renameSync(file, `${file}.1`);
+        fd = openSync(file, "a");
+      }
+      writeSync(fd, line);
+    } finally {
+      if (fd !== -1) closeSync(fd);
     }
-    if (size >= maxBytes) renameSync(file, `${file}.1`);
-    appendFileSync(file, `${JSON.stringify(entry)}\n`, "utf8");
   };
 }
 

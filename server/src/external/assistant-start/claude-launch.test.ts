@@ -3,6 +3,8 @@
  * (assistant-sessions WU 4A1): argv from the checked launch spec, the session
  * env, and no shell between the task text and Claude Code.
  */
+import path from "node:path";
+
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // node-pty's own Windows command-line builder: what a Windows pty really runs.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -116,7 +118,7 @@ describe("claudeEnv", () => {
   // @covers FR-01.10
   it("sets the Leadwright session variables and the assistant name, and removes the leads-route secret", () => {
     const env = claudeEnv(plan);
-    expect(env.LEADWRIGHT_CLI).toBe("C:/lw/bin/leadwright.mjs");
+    expect(env.LEADWRIGHT_CLI).toBe(path.join(fx.lwRoot, "bin", "leadwright.mjs"));
     expect(env.LEADWRIGHT_NO_SESSION_HOOK).toBe("1");
     expect(env.LEADWRIGHT_TASK_ID).toBe(TASK_ID);
     expect(env.LEADWRIGHT_ASSISTANT).toBe(ASSISTANT);

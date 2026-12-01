@@ -59,7 +59,7 @@ CommandLineToArgvW parser); the live transcript comparison is WU 4A3's (below).
 ## Design Notes
 
 - **Claude Code without a shell** (doubt review on the spike). The task's pty runs
-  `claude.exe` itself (`PtySpawnOpts.claudeArgs`), argv array, no `cmd /c`; on Windows
+  `claude.exe` itself (`PtySpawnOpts.claude`), argv array, no `cmd /c`; on Windows
   only a real `.exe` is accepted (a `.cmd` shim would hand the argv to cmd.exe).
   `LEADWRIGHT_ASSISTANT` sits in that process's env, which is the claude env; no shell
   env exists. node-pty joins argv into one Windows command line and does NOT re-quote

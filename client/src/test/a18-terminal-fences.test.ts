@@ -148,8 +148,8 @@ describe("A18 fence — pty spawn target is a whitelisted SHELL, never claude (r
   });
 
   // @covers FR-01.10
-  it("rule 1's one exception: `claude` is a spawn target only with an argv array (`claudeArgs`, the assistant start route)", () => {
-    expect(ptyManager).toMatch(/isClaude\s*\?\s*!isClaudeProgram\(opts\.shell\)\s*:\s*!isWhitelistedShell\(opts\.shell\)/);
-    expect(ptyManager).toMatch(/const isClaude = opts\.claudeArgs !== undefined;/);
+  it("rule 1's one exception: `claude` is a spawn target only with an argv array (`PtySpawnOpts.claude`, the assistant start route)", () => {
+    expect(ptyManager).toMatch(/isClaude\s*\?\s*!isClaudeProgram\(program\)\s*:\s*!isWhitelistedShell\(program\)/);
+    expect(ptyManager).toMatch(/const isClaude = opts\.claude !== undefined;/);
   });
 });

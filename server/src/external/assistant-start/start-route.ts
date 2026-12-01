@@ -37,7 +37,7 @@ import path from "node:path";
 import { Hono, type MiddlewareHandler } from "hono";
 
 import { checkLeadwrightCliContract, leadwrightCliEntry, runLeadwrightCli, type RunLeadwrightCliOptions } from "../../core/leadwright-cli-client.js";
-import { checkLeadwrightConfigAgreement, leadwrightChildEnv } from "../../core/leadwright-cli-env.js";
+import { checkLeadwrightConfigAgreement, configMismatchLog, leadwrightChildEnv } from "../../core/leadwright-cli-env.js";
 import { leadwrightCliHttp } from "../../core/leadwright-cli-http.js";
 import { DAEMON_TOKEN_HEADER } from "../../core/leadwright-daemon-token.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
@@ -161,7 +161,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         options.configDeps,
       );
       if (!agreement.ok) {
-        console.warn(`[assistant-start] ${agreement.reason}`);
+        console.warn(`[assistant-start] ${configMismatchLog(agreement.code)}`);
         return c.json({ error: "leadwright_config_mismatch" }, 409);
       }
       const expectation = { taskId, claimedBy, leadsRoot: deps.leadsRoot, leadwrightCli: leadwrightCliEntry(deps.leadwrightCheckoutRoot), configPath: agreement.configPath };
@@ -187,8 +187,8 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         return c.json({ error: "launch_spec_refused" }, 409);
       }
       try {
-        // ptyManager.spawn() with claudeArgs runs Claude Code itself with an argv array: no shell parses anything.
-        deps.ptyManager.spawn(taskId, { cwd: plan.cwd, shell: exe.file, claudeArgs: argv, env: claudeEnv(plan, process.env, agreement.configPath) });
+        // `claude` runs Claude Code itself with an argv array: no shell is started and none parses anything.
+        deps.ptyManager.spawn(taskId, { cwd: plan.cwd, claude: { program: exe.file, args: argv }, env: claudeEnv(plan, process.env, agreement.configPath) });
       } catch (err) {
         if (err instanceof PtySpawnFailedError && err.isLikelyCwdError) {
           console.warn(`[assistant-start] ${err.message}`);

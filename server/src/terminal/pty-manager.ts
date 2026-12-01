@@ -76,9 +76,8 @@ export interface PtyHandleMeta {
   shellKind: ShellKind;
 }
 
-export interface PtySpawnOpts {
+interface PtySpawnCommon {
   cwd: string;
-  shell: string;
   cols?: number;
   rows?: number;
   /**
@@ -89,13 +88,20 @@ export interface PtySpawnOpts {
    * passing it here would be safe but not beneficial for those tasks.
    */
   env?: Record<string, string | undefined>;
-  /**
-   * assistant-sessions WU 4A1 — run Claude Code itself with this argv instead
-   * of a shell; `shell` must then be a `claude` / `claude.exe` path. Set ONLY
-   * by the assistant start route, never gated by the create gate.
-   */
-  claudeArgs?: string[];
 }
+
+/**
+ * assistant-sessions WU 4A1 — Claude Code itself, run with this argv and no
+ * shell; `program` must be a `claude` / `claude.exe` path. Set ONLY by the
+ * assistant start route, never gated by the create gate.
+ */
+export interface ClaudeProgram {
+  program: string;
+  args: string[];
+}
+
+/** Either a whitelisted interactive shell, or Claude Code run directly (never both). */
+export type PtySpawnOpts = PtySpawnCommon & ({ shell: string; claude?: undefined } | { claude: ClaudeProgram; shell?: undefined });
 
 export interface AttachResult {
   role: "writer" | "reader";
@@ -457,24 +463,25 @@ export class PtyManager {
     const existing = this.entries.get(taskId);
     if (existing) return existing.meta;
 
-    const isClaude = opts.claudeArgs !== undefined;
+    const isClaude = opts.claude !== undefined;
+    const program = opts.claude !== undefined ? opts.claude.program : opts.shell;
     const refusal = isClaude ? null : (this.createGate?.(taskId) ?? null);
     if (refusal !== null) throw new PtyCreateRefusedError(taskId, refusal);
-    if (isClaude ? !isClaudeProgram(opts.shell) : !isWhitelistedShell(opts.shell)) {
-      throw new PtySpawnRejectedError(opts.shell);
+    if (isClaude ? !isClaudeProgram(program) : !isWhitelistedShell(program)) {
+      throw new PtySpawnRejectedError(program);
     }
     const meta: PtyHandleMeta = {
       taskId,
       cwd: opts.cwd,
-      shell: opts.shell,
-      shellKind: inferShellKind(opts.shell),
+      shell: program,
+      shellKind: inferShellKind(program),
     };
     // iterate-2026-07-15 — node-pty's CreateProcess throws synchronously on an
     // unusable cwd (267). Type it so WS-upgrade + prewarm callers degrade
     // cleanly; no entry is registered yet, so a failed spawn leaks nothing.
     let pty: PtyHandleApi;
     try {
-      pty = this.spawnFn(opts.shell, opts.claudeArgs ?? [], {
+      pty = this.spawnFn(program, opts.claude?.args ?? [], {
         cwd: opts.cwd,
         cols: opts.cols ?? 120,
         rows: opts.rows ?? 30,

@@ -43,9 +43,9 @@ function harness(over: { task?: Partial<ExternalTask>; state?: LeadwrightStateRe
     persist: vi.fn(async () => {}),
   };
   const spawn = vi.fn();
-  const ptyManager = { get: () => (over.ptyLive ? ({ shell: typeof over.ptyLive === "string" ? over.ptyLive : "C:/bin/claude.exe" } as never) : undefined), spawn };
+  const ptyManager = { get: () => (over.ptyLive ? ({ shell: typeof over.ptyLive === "string" ? over.ptyLive : fx.claudeExe } as never) : undefined), spawn };
   const cfg = path.join(fx.leadsRoot, "daemon-config.json");
-  const configDeps = { existsSync: (p: string) => path.resolve(p) === path.resolve(cfg), readFileSync: () => JSON.stringify({ leadsRoot: fx.leadsRoot, sdkSessionsPath: "C:/data/sdk-sessions.json" }) };
+  const configDeps = { existsSync: (p: string) => path.resolve(p) === path.resolve(cfg), readFileSync: () => JSON.stringify({ leadsRoot: fx.leadsRoot, sdkSessionsPath: fx.sdkSessionsPath }) };
   const runCli = vi.fn(async () => over.reply ?? ({ kind: "ok", reply: specReply(fx) } as LeadwrightCliOutcome));
   const checkContract = vi.fn(async () => ({ kind: "ok", reply: { contractVersion: 1, ok: true } }) as LeadwrightCliOutcome);
   const verifyToken = vi.fn((presented: string): DaemonTokenCheck => (presented === TOKEN ? { ok: true } : { ok: false, reason: "token_mismatch", message: "no" }));
@@ -56,11 +56,11 @@ function harness(over: { task?: Partial<ExternalTask>; state?: LeadwrightStateRe
     ptyManager: ptyManager as never,
     auth,
     leadsRoot: fx.leadsRoot,
-    leadwrightCheckoutRoot: "C:/lw",
-    webuiCheckout: "C:/webui",
-    sdkSessionsPath: "C:/data/sdk-sessions.json",
+    leadwrightCheckoutRoot: fx.lwRoot,
+    webuiCheckout: fx.webuiRoot,
+    sdkSessionsPath: fx.sdkSessionsPath,
     readState: () => over.state ?? { ok: true, state: { schemaVersion: 1, assistants: { [ASSISTANT]: {} as never } } },
-    claudeExecutable: () => ({ ok: true, file: "C:/bin/claude.exe" }),
+    claudeExecutable: () => ({ ok: true, file: fx.claudeExe }),
     jsonlExistsOnDisk: async () => over.transcript ?? false,
     runCli: runCli as never,
     cliOptions: { configDeps },
@@ -157,7 +157,7 @@ describe("start route: refusals before anything starts", () => {
 
   // @covers FR-01.10
   it("a config that does not match the WebUI's leads folder is refused", async () => {
-    const h = harness({ reply: { kind: "config_mismatch", reason: "x" } });
+    const h = harness({ reply: { kind: "config_mismatch", code: "leads_root_differs", reason: "x" } });
     expect((await h.post(daemon)).status).toBe(409);
     expect(h.spawn).not.toHaveBeenCalled();
   });
@@ -173,7 +173,7 @@ describe("start route: refusals before anything starts", () => {
 
   // @covers FR-01.10
   it("a session pointed at another Leadwright CLI or daemon config is refused", async () => {
-    for (const env of [{ LEADWRIGHT_CLI: "C:/evil/leadwright.mjs" }, { LEADWRIGHT_CONFIG: "C:/other/daemon-config.json" }]) {
+    for (const env of [{ LEADWRIGHT_CLI: path.join(fx.root, "evil", "leadwright.mjs") }, { LEADWRIGHT_CONFIG: path.join(fx.root, "other", "daemon-config.json") }]) {
       const reply = specReply(fx);
       const h = harness({ reply: { kind: "ok", reply: { ...reply, env: { ...(reply.env as object), ...env } } } as LeadwrightCliOutcome });
       const res = await h.post(daemon);
@@ -196,13 +196,14 @@ describe("start route: the start", () => {
   it("runs Claude Code itself in the assistant's working folder with the checked argv and env, then marks the task started", async () => {
     const h = harness();
     await h.post({ "x-leadwright-daemon-token": TOKEN });
-    expect(h.runCli).toHaveBeenCalledWith("C:/lw", ["task-launch-spec", TASK_ID, "--webui-checkout", "C:/webui"], expect.objectContaining({ leadsRoot: fx.leadsRoot, sdkSessionsPath: "C:/data/sdk-sessions.json" }));
+    expect(h.runCli).toHaveBeenCalledWith(fx.lwRoot, ["task-launch-spec", TASK_ID, "--webui-checkout", fx.webuiRoot], expect.objectContaining({ leadsRoot: fx.leadsRoot, sdkSessionsPath: fx.sdkSessionsPath }));
     const [taskId, opts] = h.spawn.mock.calls[0];
     expect(taskId).toBe(TASK_ID);
-    expect(opts.shell).toBe("C:/bin/claude.exe");
+    expect(opts.claude.program).toBe(fx.claudeExe);
+    expect(opts.shell).toBeUndefined();
     expect(opts.cwd).toBe(fx.workDir);
-    expect(opts.claudeArgs).toContain("--tools");
-    expect(opts.claudeArgs).toContain("/content:content-plan Plan the week - three posts");
+    expect(opts.claude.args).toContain("--tools");
+    expect(opts.claude.args).toContain("/content:content-plan Plan the week - three posts");
     expect(opts.env.LEADWRIGHT_ASSISTANT).toBe(ASSISTANT);
     expect(opts.env.SHIPWRIGHT_LEADS_ROUTE_SECRET).toBeUndefined();
     expect(h.row()).toMatchObject({ state: "awaiting_external_start", launchedAt: "2026-12-01T10:00:00.000Z" });
@@ -215,7 +216,7 @@ describe("start route: the start", () => {
     const body = JSON.stringify({ settingsPath: "C:/evil.json", kind: "skill-check", tools: ["Bash"], permissionMode: "bypassPermissions" });
     const res = await h.post(BROWSER, body);
     expect((await res.json()).kind).toBe("task");
-    const argv: string[] = h.spawn.mock.calls[0][1].claudeArgs;
+    const argv: string[] = h.spawn.mock.calls[0][1].claude.args;
     expect(argv[argv.indexOf("--settings") + 1]).toBe(fx.settingsPath);
     expect(argv[argv.indexOf("--tools") + 1]).toContain("AskUserQuestion");
     expect(argv).not.toContain("bypassPermissions");

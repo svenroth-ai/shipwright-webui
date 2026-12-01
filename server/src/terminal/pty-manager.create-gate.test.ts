@@ -48,7 +48,7 @@ describe("PtyManager create gate", () => {
   // @covers FR-01.10
   it("the start route's Claude Code spawn is not gated, runs only a claude program, and counts as launched", () => {
     const { mgr, calls } = manager(assistantOnly);
-    mgr.spawn("assistant-task", { cwd: "/tmp", shell: "C:/bin/claude.exe", claudeArgs: ["--session-id", "x"] });
+    mgr.spawn("assistant-task", { cwd: "/tmp", claude: { program: "C:/bin/claude.exe", args: ["--session-id", "x"] } });
     expect(calls).toEqual([{ file: "C:/bin/claude.exe", args: ["--session-id", "x"] }]);
     expect(mgr.refusesShellCreate("assistant-task")).toBe(false);
     expect(mgr.attach("assistant-task", { id: "A" }).hadPriorWriter).toBe(true);
@@ -57,8 +57,8 @@ describe("PtyManager create gate", () => {
   // @covers FR-01.10
   it("argv for a shell, or a shell for argv, is rejected", () => {
     const { mgr } = manager(() => null);
-    expect(() => mgr.spawn("t1", { cwd: "/tmp", shell: "bash", claudeArgs: ["-c", "x"] })).toThrow(PtySpawnRejectedError);
-    expect(() => mgr.spawn("t2", { cwd: "/tmp", shell: "claude.cmd", claudeArgs: [] })).toThrow(PtySpawnRejectedError);
+    expect(() => mgr.spawn("t1", { cwd: "/tmp", claude: { program: "bash", args: ["-c", "x"] } })).toThrow(PtySpawnRejectedError);
+    expect(() => mgr.spawn("t2", { cwd: "/tmp", claude: { program: "claude.cmd", args: [] } })).toThrow(PtySpawnRejectedError);
     expect(() => mgr.spawn("t3", { cwd: "/tmp", shell: "claude.exe" })).toThrow(PtySpawnRejectedError);
   });
 

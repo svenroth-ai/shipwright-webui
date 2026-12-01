@@ -3,7 +3,7 @@
  * (assistant-sessions WU 4A1, brief 3b; spike WU S and its doubt review).
  *
  * No shell. The pty runs Claude Code itself with an argv array
- * (`PtySpawnOpts.claudeArgs`), so no shell parses the task title or text:
+ * (`PtySpawnOpts.claude`), so no shell parses the task title or text:
  * `% & | ^ " < >` reach the CLI unchanged (the spike's `cmd /d /c "set
  * VAR=..&& claude .."` form would have run them through cmd.exe, and the
  * shared escapers in core/shell-quote.ts miss cmd metacharacters and the

@@ -72,7 +72,7 @@ export function quotePathForShell(absPath: string, kind: ShellKind): string {
 /**
  * assistant-sessions WU 4A1 — the one program besides a whitelisted shell a
  * pty may run: Claude Code itself, started with an argv array (no shell
- * parses the task text). Only `PtySpawnOpts.claudeArgs` reaches it.
+ * parses the task text). Only `PtySpawnOpts.claude` reaches it.
  */
 export function isClaudeProgram(target: string): boolean {
   const b = basenameLower(target);
