@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-01-4a1-start-route",
-  "date": "2026-12-01T02:04:17.088135Z",
+  "date": "2026-12-01T02:23:14.749260Z",
   "event_at": "2026-12-01T02:02:10.655536+00:00",
   "type": "feature",
   "complexity": "medium",
@@ -40,7 +40,7 @@
       {
         "behavior": "AC6 FR-01.10: attach, prewarm, paste-image and ordinary launch create no shell for an assistant task, incl. a stale row and an unreadable task list",
         "disposition": "tested",
-        "evidence": "pty-manager.create-gate.test.ts; wiring.test.ts (real PtyManager + on-disk claim reader + temp sdk-sessions.json); assistant-task-ownership.test.ts",
+        "evidence": "pty-manager.create-gate.test.ts; wiring.test.ts (real PtyManager + on-disk claim reader + temp sdk-sessions.json); assistant-task-ownership.test.ts; e2e launch/terminal flows for ordinary tasks 22/22 (F0.5)",
         "category": "integration"
       },
       {
@@ -77,11 +77,11 @@
     }
   },
   "surface_verification": {
-    "surface": "api",
-    "tests_run": 36,
+    "surface": "web",
+    "tests_run": 22,
     "exit_code": 0,
-    "runner": "node server/node_modules/vitest/vitest.mjs run --root server src/external/assistant-start/start-route.test.ts src/external/assistant-start/wiring.test.ts src/external/assistant-start/assistant-task-ownership.test.ts",
-    "justification": "Server-only unit: the start route, the ordinary launch refusal and the pty create gate were driven over HTTP through the Hono app (app.request) with a real PtyManager and temp data dirs; 36/36 passed. No UI in this unit."
+    "runner": "node client/e2e/isolated-stack.mjs --project=chromium e2e/flows/43-launch-button-variants.spec.ts e2e/flows/30-launch-copy.spec.ts e2e/flows/75-launch-matrix-and-session-persistence.spec.ts e2e/flows/C5-embedded-terminal-split-smoke.spec.ts e2e/flows/leadwright-gate-org-presence.spec.ts e2e/flows/org-page.spec.ts",
+    "justification": "Isolated Playwright stack (client/e2e/isolated-stack.mjs, ephemeral HOME and data dirs) drove ordinary tasks' launch buttons, launch copy, the launch matrix with session persistence, the embedded terminal split, the Leadwright presence gate and the Org page: 22/22 passed. The assistant start itself is server-only (36 route tests over HTTP); 73-embedded-terminal was left out: its three gitignore tests are stale against main's data_not_in_repo 409 (a35305a26) and its fixture tasks trip the stack's contamination guard."
   },
   "declared_removals": [],
   "exemptions": {
