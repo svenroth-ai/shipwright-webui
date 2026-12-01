@@ -17,7 +17,8 @@
  * Refusals, each before any terminal exists:
  *   404 task_not_found · 404 leadwright_not_set_up (no leadwright.json;
  *   presence gating) · 503 leadwright_state_unusable (broken is not absent) ·
- *   409 task_not_claimed · 409 claimed_by_non_assistant · 409
+ *   409 launch_invalid_state (a done task, as the ordinary launch) · 409
+ *   task_not_claimed · 409 claimed_by_non_assistant · 409
  *   start_in_progress · 409 terminal_already_running · 409
  *   session_already_exists (a transcript exists: resuming an assistant's
  *   session is not built yet, brief 4b) · 409 folder_untrusted (spike 1:
@@ -31,11 +32,14 @@
  * after an ordinary launch; liveness ("waiting for you", "did not start") and
  * the reaper are WU 4A2.
  */
-import { Hono } from "hono";
+import { realpathSync } from "node:fs";
+import path from "node:path";
+import { Hono, type MiddlewareHandler } from "hono";
 
 import { checkLeadwrightCliContract, leadwrightCliEntry, runLeadwrightCli, type RunLeadwrightCliOptions } from "../../core/leadwright-cli-client.js";
 import { checkLeadwrightConfigAgreement, leadwrightChildEnv } from "../../core/leadwright-cli-env.js";
 import { leadwrightCliHttp } from "../../core/leadwright-cli-http.js";
+import { DAEMON_TOKEN_HEADER } from "../../core/leadwright-daemon-token.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import { PtySpawnFailedError, type PtyManager } from "../../terminal/pty-manager.js";
 import { isClaudeProgram } from "../../terminal/shell-kind.js";
@@ -44,10 +48,6 @@ import { claudeArgv, claudeEnv, type ClaudeExecutable } from "./claude-launch.js
 import { checkFolderTrust, type FolderTrust } from "./folder-trust.js";
 import { ASSISTANT_ID_RE, checkLaunchSpec, type LaunchSpecFsDeps } from "./launch-spec-check.js";
 import { startCallerOf } from "./start-auth.js";
-import { DAEMON_TOKEN_HEADER } from "../../core/leadwright-daemon-token.js";
-import type { MiddlewareHandler } from "hono";
-import { realpathSync } from "node:fs";
-import path from "node:path";
 
 export const START_ROUTE = "/api/external/tasks/:id/start-in-terminal";
 
@@ -121,6 +121,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
     try {
       const task = (await deps.store.refreshRowFromDisk(taskId)) ?? deps.store.get(taskId);
       if (task === undefined) return c.json({ error: "task_not_found" }, 404);
+      if (task.state === "done") return c.json({ error: "launch_invalid_state", state: task.state }, 409);
       const claimedBy = task.claimedBy;
       if (claimedBy === undefined) return c.json({ error: "task_not_claimed" }, 409);
       if (!ASSISTANT_ID_RE.test(claimedBy) || !Object.hasOwn(state.state.assistants ?? {}, claimedBy)) {
@@ -159,7 +160,10 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         { checkoutRoot: deps.leadwrightCheckoutRoot, leadsRoot: deps.leadsRoot, childEnv: leadwrightChildEnv({ leadsRoot: deps.leadsRoot }), sdkSessionsPath: deps.sdkSessionsPath },
         options.configDeps,
       );
-      if (!agreement.ok) return c.json({ error: "leadwright_config_mismatch" }, 409);
+      if (!agreement.ok) {
+        console.warn(`[assistant-start] ${agreement.reason}`);
+        return c.json({ error: "leadwright_config_mismatch" }, 409);
+      }
       const expectation = { taskId, claimedBy, leadsRoot: deps.leadsRoot, leadwrightCli: leadwrightCliEntry(deps.leadwrightCheckoutRoot), configPath: agreement.configPath };
       const checked = await checkLaunchSpec(outcome.reply, expectation, deps.specFs);
       if (!checked.ok) {

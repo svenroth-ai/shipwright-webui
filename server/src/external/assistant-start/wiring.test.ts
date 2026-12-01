@@ -45,6 +45,18 @@ describe("pty create gate as wired", () => {
   });
 
   // @covers FR-01.10
+  it("the ordinary launch is refused for an assistant's task, and names an unusable Leadwright state as such", () => {
+    writeTasks({});
+    const memory = { claimedBy: "planner" } as ExternalTask;
+    const store = { get: () => memory, refreshRowFromDisk: vi.fn(), patch: vi.fn(), persist: vi.fn() };
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const base = { store: store as never, ptyManager: new PtyManager({ spawn: () => fakePty() }), policy: resolveTrustedOrigins({}), dataDir: dir, leadsRoot: dir, leadwrightCheckoutRoot: undefined, audit: () => {} };
+    expect(wireAssistantStart({ ...base, readState: () => state }).launchRefusal(memory)).toBe("assistant_task_uses_start_route");
+    expect(wireAssistantStart({ ...base, readState: () => ({ ok: false, reason: "invalid", detail: "x" }) }).launchRefusal(memory)).toBe("leadwright_state_unusable");
+    expect(wireAssistantStart({ ...base, readState: () => state }).launchRefusal({} as ExternalTask)).toBeNull();
+  });
+
+  // @covers FR-01.10
   it("still creates a shell for an ordinary task", () => {
     writeTasks({ t1: { taskId: "t1" } });
     const mgr = wired();

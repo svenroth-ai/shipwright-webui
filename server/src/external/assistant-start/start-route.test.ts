@@ -131,6 +131,7 @@ describe("start route: refusals before anything starts", () => {
     ["Leadwright is not set up (no leadwright.json)", { state: { ok: false, reason: "absent" } as LeadwrightStateResult }, 404, "leadwright_not_set_up"],
     ["Leadwright's state file is broken", { state: { ok: false, reason: "invalid", detail: "x" } as LeadwrightStateResult }, 503, "leadwright_state_unusable"],
     ["the task is not claimed", { task: { claimedBy: undefined } }, 409, "task_not_claimed"],
+    ["the task is done", { task: { state: "done" } }, 409, "launch_invalid_state"],
     ["a lead, not an assistant, claimed it", { task: { claimedBy: "cto-lead" } }, 409, "claimed_by_non_assistant"],
     ["the task already has a terminal", { ptyLive: true }, 409, "terminal_already_running"],
     ["a shell from before the claim is open", { ptyLive: "pwsh.exe" }, 409, "shell_terminal_open"],

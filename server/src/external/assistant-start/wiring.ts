@@ -6,7 +6,7 @@
  *   - Installs the pty create gate: no shell pty is created for an
  *     assistant's task (WS attach, prewarm, paste-image), see
  *     terminal/pty-create-gate.ts and assistant-task.ts.
- *   - Returns the launch route's refusal check (`isAssistantTask`): the
+ *   - Returns the launch route's refusal check (`launchRefusal`): the
  *     ordinary launch never types a command for an assistant's task.
  *   - Returns the start router, with the operator-route guard built on the
  *     SAME TrustedOriginPolicy object the CORS middleware uses, its audit in
@@ -32,7 +32,7 @@ import { createStartAuth } from "./start-auth.js";
 import { createStartRouter, type StartStore } from "./start-route.js";
 import { createTaskClaimOnDisk, type TaskClaimFields } from "./task-claim-on-disk.js";
 
-/** The checkout this server runs from (server/src or server/dist -> two levels up). */
+/** The checkout this server runs from: server/{src,dist}/external/assistant-start -> four levels up. */
 export const WEBUI_CHECKOUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 
 export interface AssistantStartWiringDeps {
@@ -52,7 +52,8 @@ export interface AssistantStartWiringDeps {
 
 export interface AssistantStartWiring {
   router: ReturnType<typeof createStartRouter>;
-  isAssistantTask: (task: ExternalTask) => boolean;
+  /** 409 code for the ordinary launch: an assistant's task, or a claimed task while Leadwright's state is unusable. */
+  launchRefusal: (task: ExternalTask) => string | null;
 }
 
 export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantStartWiring {
@@ -89,5 +90,9 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
     claudeExecutable: () => resolveClaudeExecutable(),
     jsonlExistsOnDisk: deps.jsonlExistsOnDisk,
   });
-  return { router, isAssistantTask: (task) => verdictOf(task).kind !== "not_assistant" };
+  const launchRefusal = (task: ExternalTask): string | null => {
+    const kind = verdictOf(task).kind;
+    return kind === "assistant" ? "assistant_task_uses_start_route" : kind === "unknown" ? "leadwright_state_unusable" : null;
+  };
+  return { router, launchRefusal };
 }

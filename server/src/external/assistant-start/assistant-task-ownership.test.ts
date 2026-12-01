@@ -48,7 +48,7 @@ describe("ordinary launch of an assistant's task", () => {
   let projectsDir: string;
   afterEach(() => rmSync(projectsDir, { recursive: true, force: true }));
 
-  async function appWith(isAssistantTask?: (t: { claimedBy?: string }) => boolean) {
+  async function appWith(launchRefusal?: (t: { claimedBy?: string }) => string | null) {
     projectsDir = mkdtempSync(path.join(tmpdir(), "wu4a1-launch-"));
     const files = new Map<string, string>();
     const store = new SdkSessionsStore("/store/sdk-sessions.json", {
@@ -64,7 +64,7 @@ describe("ordinary launch of an assistant's task", () => {
     });
     await store.load();
     const app = new Hono();
-    const assistantStart = isAssistantTask ? { router: new Hono() as never, isAssistantTask } : undefined;
+    const assistantStart = launchRefusal ? { router: new Hono() as never, launchRefusal } : undefined;
     app.route("/", createExternalRoutes({ store, watcher: new SessionWatcher({ projectsDir }), ptyManager: { get: () => undefined }, assistantStart }));
     const created = await app.request("/api/external/tasks", {
       method: "POST",
@@ -83,7 +83,7 @@ describe("ordinary launch of an assistant's task", () => {
 
   // @covers FR-01.10
   it("is refused with 409: it starts only through its start route", async () => {
-    const { launch } = await appWith(() => true);
+    const { launch } = await appWith(() => "assistant_task_uses_start_route");
     const res = await launch();
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe("assistant_task_uses_start_route");
@@ -91,7 +91,7 @@ describe("ordinary launch of an assistant's task", () => {
 
   // @covers FR-01.10
   it("a task that is not an assistant's launches as before", async () => {
-    const { launch } = await appWith(() => false);
+    const { launch } = await appWith(() => null);
     expect((await launch()).status).toBe(200);
   });
 });

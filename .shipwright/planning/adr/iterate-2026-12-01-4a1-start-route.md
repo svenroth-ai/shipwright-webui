@@ -127,3 +127,22 @@ codex leg `approve` ("Choose A"; no findings), glm leg unavailable (not a reject
 | medium | route mounted with the Tailscale decision open | rejected-with-reason: the orchestrator's instruction is to keep the rule and document it; plain-http Tailscale is refused (fails safe) and stays an OPEN operator decision |
 | medium | argv test cannot prove the transcript, kill-tree, digit checks | accepted: carried over to 4A3's live gate |
 | low | no test sends a conflicting body | accepted-and-fixed: `start-route.test.ts` "ignores a request body ..." |
+
+## Confidence Calibration
+| Probe | Result |
+|---|---|
+| 1. Real ConPTY argv round trip: `@lydell/node-pty` spawns `node.exe` (a real MSVCRT-argv executable, standing in for `claude.exe`) with three argv sets — the task text with `% & \| ^ " < >` and a trailing backslash, an escaped quote, `%USERPROFILE%`, a spaced argument, an empty argument, `trailing\`, non-ASCII — and the child writes `process.argv` to a file | no finding: all three sets arrived byte for byte |
+| 2. Gate cost on the operator's real `sdk-sessions.json` (2.6 MB, read only): `createTaskClaimOnDisk` cold and warm | no finding: 12.9 ms first parse, 0.011 ms per later call (stat only) |
+
+Asymptote reached: two consecutive no-finding probes. Not probed (carried to 4A3's live gate, never CI): a real `claude.exe` writing the transcript's first user message; kill-tree of the claude pty; a digit answer; the trust dialog absent under a trusted `<leadsRoot>`; a real Leadwright `task-launch-spec` round trip (the reply shape is pinned by the vendored contract and LW 4C's own tests).
+
+## Stage-2 Code Review (code-reviewer, opus) — PASS, 7 low
+| Finding | Disposition |
+|---|---|
+| WS upgrade asks the gate twice; a refusal from `spawn` after a claim landed in between rejects the upgrade as an error | rejected-with-reason: the two reads are in one synchronous tick (only another process can change the file between them); the result fails closed (no shell, the client reconnects into replay-only); `ws-upgrade-handler.ts` has 2 lines left under its baseline |
+| start route does not refuse a done task | accepted-and-fixed: 409 `launch_invalid_state`, as the ordinary launch |
+| a broken state answers the ordinary launch with `assistant_task_uses_start_route` | accepted-and-fixed: `launchRefusal` returns `leadwright_state_unusable` for that case |
+| config-agreement refusal not logged | accepted-and-fixed |
+| `WEBUI_CHECKOUT` comment says two levels | accepted-and-fixed |
+| `sdk-sessions.json` path built in two places | rejected-with-reason: both are `<registryDir>/sdk-sessions.json` (`index.ts` builds the store from the same `config.registryDir`); threading it through costs a line in the baselined `index.ts` |
+| import order in `start-route.ts` | accepted-and-fixed |

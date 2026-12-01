@@ -148,7 +148,7 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
       jsonlExistsOnDisk: async (uuid) =>
         (await watcher.findByUuid(uuid)) !== null,
       getCodexIntegrationMode,
-      getCodextenderPort, isAssistantTask: args.assistantStart?.isAssistantTask, // WU 4A1: no ordinary launch for an assistant's task
+      getCodextenderPort, launchRefusal: args.assistantStart?.launchRefusal, // WU 4A1: no ordinary launch for an assistant's task
     }),
   );
   if (args.assistantStart) app.route("/", args.assistantStart.router); // WU 4A1: POST .../start-in-terminal (assistant-start/)
