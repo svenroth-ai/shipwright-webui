@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-01-14b-assistant-page",
+  "date": "2026-12-01",
+  "section": "Iterate — feature: read-only assistant page (campaign assistant-sessions 14B)",
+  "title": "One read-only page per assistant; CLI reads under /api/org/leads/:leadId, outputs validated as their own slice",
+  "context": "AS-9 asks for a page per assistant (mockup 07): skill link to SKILL.md, a control hint, settings, doing now, waiting, learned, finished. The SKILL.md and control state only exist behind Leadwright's CLI (skill show, skill control-status); outputs live in leadwright.json, which B1's reader did not consume.",
+  "decision": "Routes /api/org/leads/:leadId/{page,skill,control-status} behind requireChartLead, so no id reaches the CLI unless it is a chart assistant; B2's client unchanged, the route checks reply command and id. Only error code and a slug reason reach the browser. The reader validates outputs as a separate slice; the setup pre-flight gets only schemaVersion+assistants. Edits, Fix, Fold placed disabled.",
+  "consequences": "Damaged outputs empty only What it finished. Each control read starts a Leadwright process (~1-2 s): re-read on page open, not on focus. The finished list is unpaged (accepted for v1). 9B wires Edits/Fix and invalidates assistantKeys; 14D fills Waiting; 10 wires Fold; archived pages stay refused (14A).",
+  "rationale": "Same /leads/:leadId family as learnings and audit avoids a namespace that would collide with 14A collections. A separate outputs slice keeps B1's rule that damage outside the consumed slice never blanks the Org pages. Plan review (opus, external) and doubt review drove the path scrub, the reply-id check and the pre-flight slice.",
+  "rejected": "A new /api/org/assistants/:id namespace; forwarding the CLI's lines, skillDir or refusal text; extending the B2 client in parallel with 4A1; validating outputs inside the assistants verdict; an Open SKILL.md button.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ""
+}

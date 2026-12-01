@@ -138,6 +138,7 @@ describe("OrgPage — presence-state branches", () => {
     expect(screen.queryByTestId("org-inventory-link")).toBeNull();
   });
 
+  // @covers FR-01.71
   it("renders chart -> shared docs -> lead list, in that fixed order, once present (AC-1)", async () => {
     mockedPresence.mockReturnValue("present");
     mockedChart.mockReturnValue(chartQuery({ data: CHART, isSuccess: true }));
