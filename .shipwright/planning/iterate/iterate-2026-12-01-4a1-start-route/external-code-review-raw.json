@@ -1,0 +1,49 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 1,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "status": "error",
+      "reason": "openai package not installed"
+    },
+    "openai": {
+      "feedback": "- **Category** spec \u00b7 **Severity** high  \n  **File:line** `server/src/external/assistant-start/wiring.ts:80`  \n  **Finding** The browser path passes the request guards, then uses the same `runLeadwrightCli` call as the daemon path. No production code reads `operator.secret` for this route or passes it to Leadwright on stdin. The browser test succeeds without an operator secret, so it pins the incomplete authorization flow.  \n  **Suggestion** Keep daemon-token verification for daemon requests and use the exit-code-aware operator CLI path for guarded browser requests. Test that a missing operator secret prevents the PTY spawn and that a configured secret reaches the CLI only on stdin.\n\n- **Category** spec \u00b7 **Severity** medium  \n  **File:line** `server/src/external/assistant-start/start-auth.ts:19`  \n  **Finding** The route is mounted with the Tailscale transport decision still open. A real browser on plain HTTP Tailscale cannot meet the `Sec-Fetch-Site` requirement, and the new test confirms refusal using synthetic headers. The carry-over requires an operator decision and a real phone-browser check before mounting.  \n  **Suggestion** Resolve the transport decision with the operator and verify the supported path from a phone. If HTTPS is selected, keep the strict header requirement and verify the route through the HTTPS endpoint.\n\n- **Category** test \u00b7 **Severity** medium  \n  **File:line** `server/src/external/assistant-start/claude-launch.test.ts:97`  \n  **Finding** The metacharacter test round-trips argv through a test parser. It cannot catch Claude Code interpreting the prompt differently or writing different bytes to the transcript. The diff also supplies no evidence of the required process-tree and digit-answer checks for the direct-spawn design.  \n  **Suggestion** Keep the argv test and record the transcript, process-tree, and digit-answer checks through the WU 4A3 live gate once it is available, outside CI.\n\n- **Category** test \u00b7 **Severity** low  \n  **File:line** `server/src/external/assistant-start/start-route.test.ts:73`  \n  **Finding** The request helper sends only headers, so no route test exercises the acceptance criterion that conflicting body values are ignored. An implementation that uses body overrides only when those fields are present could pass every current route test.  \n  **Suggestion** Send a body with a conflicting settings path, kind, and tool list, then assert that the PTY arguments and returned kind come from the CLI reply.\n\n**Ship-with-fixes.** Direct argv is consistent with the shell-free launch requirement. Browser authorization and the required validation remain incomplete. This assessment is based on the supplied diff because workspace command execution was blocked.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "partially_degraded": true,
+  "partially_degraded_legs": [
+    "glm"
+  ],
+  "missing_legs": [
+    "glm"
+  ],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-01-4a1-start-route",
+    "at": "2026-12-01T01:02:01.517444+00:00"
+  },
+  "verdicts": {
+    "glm": "unavailable",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "error",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": false,
+    "requires_resolution": true,
+    "reason": "only one reviewer answered \u2014 glm did not (glm=unavailable, openai=revise)"
+  }
+}

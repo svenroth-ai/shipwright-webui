@@ -240,8 +240,9 @@ const sendReplaySnapshot = (
 export function buildWsHandlers(
   ctx: ValidatedWsUpgradeContext,
 ): WSEvents<WebSocket> {
+  // WU 4A1 — an assistant task's pty is created only by its start route (pty-create-gate.ts).
   const isReplayOnly =
-    ctx.task.state === "done" || ctx.task.state === "launch_failed";
+    ctx.task.state === "done" || ctx.task.state === "launch_failed" || ctx.ptyManager.refusesShellCreate(ctx.taskId);
 
   if (isReplayOnly) {
     return buildReplayOnlyHandlers(ctx);

@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-01-4a1-start-route",
+  "date": "2026-12-01",
+  "section": "Iterate — feature: assistant start route",
+  "title": "Server starts a Leadwright assistant's task as Claude Code, no shell",
+  "context": "Leadwright's assistants claim tasks that must run as interactive Claude Code sessions inside Leadwright's guard; until now only the browser typed a command into a shell pty, and the spike showed a server-typed shell command would pass the task text through cmd's parser.",
+  "decision": "POST /api/external/tasks/:id/start-in-terminal checks Leadwright's task-launch-spec answer and spawns claude.exe with an argv array in the task's pty; the WebUI owns an assistant task's pty (no shell, no ordinary launch). Narrow exception to CLAUDE.md rules 1, 17 and 19.",
+  "consequences": "Assistant tasks start without a browser; web tools, Bash and default-mode permission prompts are accepted residual risk; plain-http Tailscale stays refused pending an operator decision.",
+  "rationale": "Argv to the real executable is the only server-side form in which no shell parses free text, and one gate in PtyManager covers every shell-creating site.",
+  "rejected": "A shell pty with a server-typed command after the prompt-quiet rule; the gate at each spawn site; stripping LEADWRIGHT_DAEMON_CONFIG for an explicit --config.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-01-4a1-start-route.md"
+}

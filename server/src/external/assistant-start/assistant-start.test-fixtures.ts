@@ -1,0 +1,76 @@
+/*
+ * assistant-start.test-fixtures.ts — a throwaway leads folder in the OS temp
+ * folder (never the real ~/.claude/leads) and a `task-launch-spec` reply as
+ * Leadwright origin/main 1eb60d0 (LW 4C) prints it for that folder.
+ */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+export const TASK_ID = "7d4c0e6a-1111-4222-8333-944455556666";
+export const SESSION_UUID = "0f9c2a5e-aaaa-4bbb-8ccc-dddddddddddd";
+export const ASSISTANT = "planner";
+
+export interface LeadsFixture {
+  root: string;
+  leadsRoot: string;
+  workDir: string;
+  settingsDir: string;
+  settingsPath: string;
+  pluginDir: string;
+  /** Absolute on every platform (a bare `C:/...` is relative on POSIX). */
+  lwRoot: string;
+  webuiRoot: string;
+  sdkSessionsPath: string;
+  claudeExe: string;
+  cleanup(): void;
+}
+
+export function makeLeadsFixture(): LeadsFixture {
+  const root = mkdtempSync(path.join(tmpdir(), "wu4a1-"));
+  const leadsRoot = path.join(root, "leads");
+  const workDir = path.join(leadsRoot, ASSISTANT, "work");
+  const settingsDir = path.join(leadsRoot, ".task-settings");
+  const pluginDir = path.join(root, "skills-repo", "content");
+  mkdirSync(workDir, { recursive: true });
+  mkdirSync(settingsDir, { recursive: true });
+  mkdirSync(pluginDir, { recursive: true });
+  const settingsPath = path.join(settingsDir, "task-abc123.settings.json");
+  writeFileSync(settingsPath, JSON.stringify({ disableAllHooks: false, hooks: {} }));
+  const lwRoot = path.join(root, "lw");
+  const webuiRoot = path.join(root, "webui");
+  const sdkSessionsPath = path.join(root, "data", "sdk-sessions.json");
+  const claudeExe = path.join(root, "bin", "claude.exe");
+  return { root, leadsRoot, workDir, settingsDir, settingsPath, pluginDir, lwRoot, webuiRoot, sdkSessionsPath, claudeExe, cleanup: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+/** A success reply of `leadwright task-launch-spec <TASK_ID>` for the fixture. */
+export function specReply(fx: LeadsFixture, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contractVersion: 1,
+    ok: true,
+    command: "task-launch-spec",
+    taskId: TASK_ID,
+    kind: "task",
+    assistant: ASSISTANT,
+    skill: "content-plan",
+    cwd: fx.workDir,
+    settingsPath: fx.settingsPath,
+    settingsDir: fx.settingsDir,
+    tools: ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "AskUserQuestion", "Skill", "Task", "WebFetch", "WebSearch"],
+    allowedTools: ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "Skill", "Task", "Agent", "WebFetch", "WebSearch"],
+    permissionMode: "default",
+    extraArgs: ["--strict-mcp-config", "--setting-sources", "user"],
+    pluginDirs: [fx.pluginDir],
+    env: {
+      LEADWRIGHT_CLI: path.join(fx.lwRoot, "bin", "leadwright.mjs"),
+      LEADWRIGHT_LEADS_ROOT: fx.leadsRoot,
+      LEADWRIGHT_CONFIG: path.join(fx.leadsRoot, "daemon-config.json"),
+      LEADWRIGHT_TASK_ID: TASK_ID,
+      LEADWRIGHT_NO_SESSION_HOOK: "1",
+    },
+    claudeOnlyEnv: { LEADWRIGHT_ASSISTANT: ASSISTANT },
+    firstPromptLine: "/content:content-plan Plan the week - three posts",
+    ...overrides,
+  };
+}

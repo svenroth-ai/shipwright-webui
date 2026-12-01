@@ -94,7 +94,7 @@ export async function verdictCore(deps: VerdictCoreDeps, requestBody: unknown): 
   });
   const proposalDigest = computeProposalDigest(proposal);
 
-  const transportResult = await deps.runLeadwrightPreflightFn(deps.leadwrightCheckoutRoot, proposal);
+  const transportResult = await deps.runLeadwrightPreflightFn(deps.leadwrightCheckoutRoot, proposal, { leadsRoot: deps.leadsRoot });
 
   return { status: 200, body: { ...transportResult, proposalDigest } };
 }

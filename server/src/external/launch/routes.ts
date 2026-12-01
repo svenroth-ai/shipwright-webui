@@ -21,7 +21,7 @@
 
 import { Hono } from "hono";
 
-import { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
+import { SdkSessionsStore, type ExternalTask } from "../../core/sdk-sessions-store.js";
 import type { RunConfigReadResult } from "../../core/run-config-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import { withLiveSession } from "../_shared/helpers.js";
@@ -52,6 +52,8 @@ export interface LaunchRouterDeps {
   /** Codextender Part B.6 — fresh settings reads for the runtime chokepoint. */
   getCodexIntegrationMode?: () => Promise<"light" | "codextender" | undefined>;
   getCodextenderPort?: () => Promise<number | undefined>;
+  /** WU 4A1 — the refusal code for a task the ordinary launch must not start (an assistant's, or Leadwright's state unusable), else null. */
+  launchRefusal?: (task: ExternalTask) => string | null;
 }
 
 export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
@@ -97,6 +99,8 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     // re-run `load()` (a guarded no-op after the first call).
     const freshTask = await store.refreshRowFromDisk(task.taskId);
     if (freshTask) task = freshTask;
+    const assistantRefusal = deps.launchRefusal?.(task) ?? null;
+    if (assistantRefusal !== null) return c.json({ error: assistantRefusal }, 409);
 
     const bodyClaimToken =
       typeof body.claimToken === "string" ? body.claimToken : undefined;

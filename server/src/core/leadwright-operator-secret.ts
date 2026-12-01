@@ -80,9 +80,18 @@ export function resolveSecretsDir(deps: OperatorSecretDeps = {}): DirResult {
 
 /** Reads and checks `operator.secret`. Never throws, never caches. */
 export function readOperatorSecret(deps: OperatorSecretDeps = {}): OperatorSecretResult {
+  return readLeadwrightSecretFile(OPERATOR_SECRET_FILE, "operator secret", deps);
+}
+
+/**
+ * Reads one of the two credential files of the secrets contract
+ * (`operator.secret`, `daemon.token`, WU 4A1) from the folder in effect.
+ * Same rules for both: a missing, unreadable or malformed file denies.
+ */
+export function readLeadwrightSecretFile(fileName: string, label: string, deps: OperatorSecretDeps = {}): OperatorSecretResult {
   const dir = resolveSecretsDir(deps);
   if (!dir.ok) return dir;
-  const file = path.join(dir.dir, OPERATOR_SECRET_FILE);
+  const file = path.join(dir.dir, fileName);
   let raw: string;
   try {
     raw = (deps.readFileSync ?? realReadFileSync)(file, "utf8");
@@ -92,11 +101,11 @@ export function readOperatorSecret(deps: OperatorSecretDeps = {}): OperatorSecre
       const account = (deps.username ?? (() => os.userInfo().username))();
       return { ok: false, reason: "permission", message: `${file} cannot be opened by the account ${account}` };
     }
-    return { ok: false, reason: "missing", message: "the Leadwright operator secret is not set up (run leadwright secrets init)" };
+    return { ok: false, reason: "missing", message: `the Leadwright ${label} is not set up (run leadwright secrets init)` };
   }
   const value = raw.endsWith("\r\n") ? raw.slice(0, -2) : raw.endsWith("\n") ? raw.slice(0, -1) : raw;
   if (!SECRET_RE.test(value)) {
-    return { ok: false, reason: "malformed", message: "the Leadwright operator secret file holds something other than one secret" };
+    return { ok: false, reason: "malformed", message: `the Leadwright ${label} file holds something other than one secret` };
   }
   return { ok: true, secret: value };
 }

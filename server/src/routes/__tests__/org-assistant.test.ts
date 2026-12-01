@@ -177,12 +177,17 @@ describe("GET /api/org/leads/:leadId/skill — `leadwright skill show`", () => {
   });
 
   // @covers FR-01.71
-  it("refuses a reply for another command or without the text (502 leadwright_reply_invalid)", async () => {
+  it("refuses a reply for another command, another assistant or without the text (502)", async () => {
     write();
     const other = scripted([{ stdout: { ...skillReply, command: "state get" }, code: 0 }]);
     const res = await app({ runCli: other.runCli }).request("/api/org/leads/planner/skill");
     expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: "leadwright_reply_invalid" });
+    // Since WU 4A1 the CLI client itself refuses a reply naming another command (outcome unknown), before this route's check.
+    expect(await res.json()).toEqual({ error: "leadwright_transport_failed" });
+    const otherId = scripted([{ stdout: { ...skillReply, id: "someone-else" }, code: 0 }]);
+    const wrongTarget = await app({ runCli: otherId.runCli }).request("/api/org/leads/planner/skill");
+    expect(wrongTarget.status).toBe(502);
+    expect(await wrongTarget.json()).toEqual({ error: "leadwright_reply_invalid" });
     const noText = scripted([{ stdout: { ...skillReply, text: 7 }, code: 0 }]);
     expect((await app({ runCli: noText.runCli }).request("/api/org/leads/planner/skill")).status).toBe(502);
   });

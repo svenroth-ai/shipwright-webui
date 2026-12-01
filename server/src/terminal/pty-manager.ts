@@ -30,6 +30,8 @@ import type { SnapshotRecord, SnapshotStore } from "./snapshot-store.js";
 import { writeSnapshotPreservingLarger } from "./snapshot-preserve.js";
 import { BackpressureTelemetry, type BackpressureNotice } from "./backpressure-telemetry.js";
 import { ChunkedPtyWriter, type ChunkWriteScheduler } from "./pty-write-chunker.js";
+import { inferShellKind, isClaudeProgram, isWhitelistedShell, type ShellKind } from "./shell-kind.js";
+import { PtyCreateRefusedError, type PtyCreateGate } from "./pty-create-gate.js";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -64,7 +66,8 @@ export type PtySpawnFn = (
   },
 ) => PtyHandleApi;
 
-export type ShellKind = "pwsh" | "cmd" | "posix";
+export type { ShellKind } from "./shell-kind.js";
+export { quotePathForShell } from "./shell-kind.js";
 
 export interface PtyHandleMeta {
   taskId: string;
@@ -73,9 +76,8 @@ export interface PtyHandleMeta {
   shellKind: ShellKind;
 }
 
-export interface PtySpawnOpts {
+interface PtySpawnCommon {
   cwd: string;
-  shell: string;
   cols?: number;
   rows?: number;
   /**
@@ -87,6 +89,19 @@ export interface PtySpawnOpts {
    */
   env?: Record<string, string | undefined>;
 }
+
+/**
+ * assistant-sessions WU 4A1 — Claude Code itself, run with this argv and no
+ * shell; `program` must be a `claude` / `claude.exe` path. Set ONLY by the
+ * assistant start route, never gated by the create gate.
+ */
+export interface ClaudeProgram {
+  program: string;
+  args: string[];
+}
+
+/** Either a whitelisted interactive shell, or Claude Code run directly (never both). */
+export type PtySpawnOpts = PtySpawnCommon & ({ shell: string; claude?: undefined } | { claude: ClaudeProgram; shell?: undefined });
 
 export interface AttachResult {
   role: "writer" | "reader";
@@ -168,67 +183,6 @@ export class PtySpawnFailedError extends Error {
   get isLikelyCwdError(): boolean {
     return this.code === 267 || /\b(ENOENT|ENOTDIR)\b/.test(this.message);
   }
-}
-
-// ---------------------------------------------------------------------------
-// Whitelist + shell-kind inference
-// ---------------------------------------------------------------------------
-
-const WHITELIST = new Set([
-  "pwsh",
-  "pwsh.exe",
-  "powershell",
-  "powershell.exe",
-  "cmd",
-  "cmd.exe",
-  "bash",
-  "bash.exe",
-  "zsh",
-  "sh",
-  "fish",
-]);
-
-function basenameLower(target: string): string {
-  // Handle both "/" and "\\" so a Windows path passed on a POSIX host
-  // still normalizes correctly during tests.
-  const lastSlash = Math.max(
-    target.lastIndexOf("/"),
-    target.lastIndexOf("\\"),
-  );
-  const base = lastSlash === -1 ? target : target.slice(lastSlash + 1);
-  return base.toLowerCase();
-}
-
-function inferShellKind(target: string): ShellKind {
-  const b = basenameLower(target);
-  if (b === "pwsh" || b === "pwsh.exe" || b === "powershell" || b === "powershell.exe") {
-    return "pwsh";
-  }
-  if (b === "cmd" || b === "cmd.exe") {
-    return "cmd";
-  }
-  return "posix";
-}
-
-function isWhitelistedShell(target: string): boolean {
-  return WHITELIST.has(basenameLower(target));
-}
-
-// ---------------------------------------------------------------------------
-// quotePathForShell — used by image-paste route so paths with spaces work.
-// ---------------------------------------------------------------------------
-
-export function quotePathForShell(absPath: string, kind: ShellKind): string {
-  if (kind === "pwsh") {
-    // PowerShell single-quoted strings: only ' itself needs escaping (doubled).
-    return "'" + absPath.replace(/'/g, "''") + "'";
-  }
-  if (kind === "cmd") {
-    // cmd.exe: double-quoted, " escaped as "" (de-facto rule for argv parsing).
-    return '"' + absPath.replace(/"/g, '""') + '"';
-  }
-  // POSIX: single-quoted; close-quote, escaped quote, re-open-quote.
-  return "'" + absPath.replace(/'/g, "'\\''") + "'";
 }
 
 // ---------------------------------------------------------------------------
@@ -402,6 +356,7 @@ export class PtyManager {
   private readonly snapshotStore: SnapshotStore | undefined;
   private readonly headlessMirrorEnabled: boolean;
   private readonly expectedTerminalVersion: string;
+  private createGate: PtyCreateGate | null = null;
   private readonly watchdogStuckThresholdBytes: number;
   private readonly watchdogStuckDurationMs: number;
   private readonly watchdogIntervalMs: number;
@@ -493,26 +448,40 @@ export class PtyManager {
     return this.entries.get(taskId)?.lastDataAt ?? null;
   }
 
+  /** WU 4A1 — asked before a SHELL pty is created (see pty-create-gate.ts). */
+  setCreateGate(gate: PtyCreateGate | null): void {
+    this.createGate = gate;
+  }
+
+  /** True when no pty exists for the task and the create gate refuses a shell for it. */
+  refusesShellCreate(taskId: string): boolean {
+    return !this.entries.has(taskId) && (this.createGate?.(taskId) ?? null) !== null;
+  }
+
   /** Idempotent ensure-or-create. */
   spawn(taskId: string, opts: PtySpawnOpts): PtyHandleMeta {
     const existing = this.entries.get(taskId);
     if (existing) return existing.meta;
 
-    if (!isWhitelistedShell(opts.shell)) {
-      throw new PtySpawnRejectedError(opts.shell);
+    const isClaude = opts.claude !== undefined;
+    const program = opts.claude !== undefined ? opts.claude.program : opts.shell;
+    const refusal = isClaude ? null : (this.createGate?.(taskId) ?? null);
+    if (refusal !== null) throw new PtyCreateRefusedError(taskId, refusal);
+    if (isClaude ? !isClaudeProgram(program) : !isWhitelistedShell(program)) {
+      throw new PtySpawnRejectedError(program);
     }
     const meta: PtyHandleMeta = {
       taskId,
       cwd: opts.cwd,
-      shell: opts.shell,
-      shellKind: inferShellKind(opts.shell),
+      shell: program,
+      shellKind: inferShellKind(program),
     };
     // iterate-2026-07-15 — node-pty's CreateProcess throws synchronously on an
     // unusable cwd (267). Type it so WS-upgrade + prewarm callers degrade
     // cleanly; no entry is registered yet, so a failed spawn leaks nothing.
     let pty: PtyHandleApi;
     try {
-      pty = this.spawnFn(opts.shell, [], {
+      pty = this.spawnFn(program, opts.claude?.args ?? [], {
         cwd: opts.cwd,
         cols: opts.cols ?? 120,
         rows: opts.rows ?? 30,
@@ -538,7 +507,8 @@ export class PtyManager {
       dataSubs: new Set(),
       connSubs: new Map(),
       writer: null,
-      hadDataWritten: false,
+      // A started Claude Code is "launched": the client's one-shot auto-launch guard reads this (ptyReused).
+      hadDataWritten: isClaude,
       lastResizeCols: null,
       lastResizeRows: null,
       pendingByConn: new Map(),

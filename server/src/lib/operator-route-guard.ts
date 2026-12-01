@@ -32,7 +32,7 @@
  * separate OS user or a peer-process check) is a later item, recorded in
  * the WU B2 decision.
  */
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, renameSync } from "node:fs";
 import path from "node:path";
 
 import type { MiddlewareHandler } from "hono";
@@ -62,12 +62,39 @@ function clip(value: string | undefined): string | null {
   return value === undefined ? null : value.slice(0, MAX_HEADER_CHARS);
 }
 
-/** The default sink: one JSON line per call in the WebUI's own data folder. */
-export function fileOperatorRouteAudit(dataDir: string): OperatorRouteAuditSink {
+/** Size at which the audit file is rotated to `<file>.1` (the previous `.1` is replaced). */
+export const OPERATOR_ROUTE_AUDIT_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * The default sink: one JSON line per call in the WebUI's own data folder.
+ * Refused calls are audited too, so a foreign page could grow the file with
+ * no-cors requests (WU B2 doubt review); WU 4A1 bounds it.
+ *
+ * The sink counts the bytes it wrote; it never asks the file system for a
+ * size and then acts on the path (CodeQL js/file-system-race). Its first
+ * write starts a new live file (the previous run's file becomes `<file>.1`),
+ * so the count is exact from then on; once it reaches `maxBytes` the live
+ * file is renamed to `<file>.1` before the next line. At most two files of
+ * at most `maxBytes` plus one line exist. The cost: every server start moves
+ * the previous run's audit to `.1` and drops the `.1` before it. A failed
+ * write or rename throws, so the guard answers 503 (fail closed).
+ */
+export function fileOperatorRouteAudit(dataDir: string, maxBytes = OPERATOR_ROUTE_AUDIT_MAX_BYTES): OperatorRouteAuditSink {
   const file = path.join(dataDir, OPERATOR_ROUTE_AUDIT_FILE);
+  let written: number | null = null; // null: this sink has not started its live file yet
   return (entry) => {
     mkdirSync(dataDir, { recursive: true });
-    appendFileSync(file, `${JSON.stringify(entry)}\n`, "utf8");
+    if (written === null || written >= maxBytes) {
+      try {
+        renameSync(file, `${file}.1`);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err; // no live file yet: nothing to move
+      }
+      written = 0;
+    }
+    const line = `${JSON.stringify(entry)}\n`;
+    appendFileSync(file, line, "utf8");
+    written += Buffer.byteLength(line, "utf8");
   };
 }
 

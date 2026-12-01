@@ -163,7 +163,10 @@ export function buildSpawnEnv(
   if (callerEnv) {
     for (const [k, v] of Object.entries(callerEnv)) {
       if (optedOut && k === "CLAUDE_CODE_NO_FLICKER") continue;
-      env[k] = v;
+      // An explicit `undefined` removes an inherited variable (WU 4A1: e.g. no
+      // LEADWRIGHT_NO_SESSION_HOOK for a watched assistant task), never "undefined".
+      if (v === undefined) delete env[k];
+      else env[k] = v;
     }
   }
   // WebUI-spawn marker (W1, iterate-2026-07-09; design:

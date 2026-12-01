@@ -29,7 +29,9 @@ const SERVER_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
  * the operator-secret reader, which reads the daemon config's `secretsDir`
  * only, as Leadwright's secrets contract prescribes.
  */
-const LEGACY_WRITE_MODULES = ["core/leadwright-operator-secret.ts", "external/org/legacy-write-freeze.ts"];
+// core/leadwright-cli-env.ts (WU 4A1) reads the daemon config the CLI child will load, only to
+// refuse a call whose config names another leads folder or task list; it never reads assistants from it.
+const LEGACY_WRITE_MODULES = ["core/leadwright-cli-env.ts", "core/leadwright-operator-secret.ts", "external/org/legacy-write-freeze.ts"];
 
 function isTestFile(rel: string): boolean {
   return (

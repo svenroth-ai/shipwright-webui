@@ -4,6 +4,7 @@
  * (iterate-2026-09-07-leadwright-setup-wizard) to keep routes.ts under the
  * bloat ceiling — this is a pure type declaration, no runtime code.
  */
+import type { AssistantStartWiring } from "./assistant-start/wiring.js";
 import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import type { SessionWatcher } from "../core/session-watcher.js";
 import type { PreviewSessionManager, PreviewProfile } from "../core/preview-session-manager.js";
@@ -126,4 +127,11 @@ export interface CreateExternalRoutesArgs {
    */
   getCodexIntegrationMode?: () => Promise<"light" | "codextender" | undefined>;
   getCodextenderPort?: () => Promise<number | undefined>;
+  /**
+   * assistant-sessions WU 4A1 — the assistant start route and the launch
+   * route's "is this an assistant's task?" refusal, built by
+   * `assistant-start/wiring.ts`. Optional: tests and legacy callers omit it
+   * and get neither (the launch route then refuses nothing extra).
+   */
+  assistantStart?: AssistantStartWiring;
 }

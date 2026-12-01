@@ -1,0 +1,280 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-01-4a1-start-route",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T01:00:21.871875+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "codex",
+      "completed_at": "2026-12-01T00:51:42.048540+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] <no review returned: openai package not installed>\n\n[openai] 1. **Dependency · High — The plan leaves the merged Leadwright contract unverified.** It assumes `<leadsRoot>/.task-settings` and a launch-spec shape without naming the merged source that defines them. **Suggestion** — Verify LW 4C and LW T on Leadwright `origin/main` before claiming the iterate. Record the source files, command and reply shape, token contract, and settings root. Derive the claim-holder comparison from that contract, including the expected identity for each auth path.\n\n2. **Security · High — The browser route can act with the operator secret under a wildcard Origin policy.** In open network mode, an unrelated site served by the same WebUI origin could meet the same-origin check if it can reach the route, and a wildcard policy also removes the explicit Origin allowlist as a defense. Plain HTTP Tailscale has the opposite problem because genuine browser requests can lack `Sec-Fetch-Site`. **Suggestion** — Require an explicit trusted Origin for operator actions, including in open mode, and document HTTPS as the supported Tailscale browser path unless the operator approves a different policy. Test wildcard mode, missing headers, and invalid daemon credentials on the mounted route.\n\n3. **Risk · High — A claim re-read and an idempotent spawn leave duplicate-start and partial-start behavior undefined.** Two requests can both pass the re-read, and a status update can fail after Claude has already started. **Suggestion** — Serialize the final claim check, PTY acquisition, and status update per task. Give a second request an explicit already-started or conflict result, define cleanup if the status update fails, and test concurrent requests and a failed update. If claims can change independently in Leadwright, identify what guarantees claim ownership through spawn or document the remaining race.\n\n4. **Risk · Medium — The shared PTY gate does not establish how persisted tasks and existing PTYs are handled.** A classification that depends on new task […truncated]",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/task-claim-on-disk.ts",
+          "line": 67,
+          "finding": "Last-good-map fallback has no time bound and applies to every failure kind; a persistently unreadable or unparseable sdk-sessions.json keeps the gate on a stale map, so a later claim is missed and a shell is allowed (memory-row check first; start route then answers 409 shell_terminal_open).",
+          "suggestion": "Bound the fallback by age (2-5 s) or to EPERM/EBUSY/ENOENT, then fall through to the fail-closed branch; add a test. Carried to WU 4A2.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/external/assistant-start/start-route.ts",
+          "line": 142,
+          "finding": "Start-route and start-auth log lines still print env- or Leadwright-derived paths and the OS account name; the folder_untrusted 409 body echoes leadsRoot.",
+          "suggestion": "Log fixed codes only; paths behind an explicit debug flag. Carried to WU 4A2.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/leadwright-cli-client.ts",
+          "line": 185,
+          "finding": "reply_for_other_command maps read-only commands to outcomeUnknown: true.",
+          "suggestion": "outcomeUnknown false for read-only commands. Carried to WU 4A2.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/terminal/routes.ts",
+          "line": 377,
+          "finding": "paste-image into a claude pty writes a POSIX-quoted path; shellKind 'posix' for a non-shell.",
+          "suggestion": "Plain path or skip for claude ptys; non-shell kind. Carried to WU 4A2.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/routes.ts",
+          "line": 151,
+          "finding": "Statements packed onto shared lines to stay under the bloat ceiling, hiding a route mount.",
+          "suggestion": "Restore separate lines; move mounting into a helper if the ceiling forces it. Carried to WU 4A2.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-01T04:44:17.853383+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency/ordering",
+          "file": "server/src/external/assistant-start/start-route.ts:54-126",
+          "line": null,
+          "finding": "Claim under doubt: An assistant task is started at most once. — inFlight, liveTerminal and session_already_exists are per-process; two WebUI servers sharing registryDir can both spawn claude.exe with the same --session-id for one claimed task. Addressed: carried to WU 4A2 (launch-once liveness) as a MUST - CAS the row (awaiting_external_start or launchedAt) under the store lock before spawn.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "concurrency / reversibility",
+          "file": "server/src/lib/operator-route-guard.ts:82-99",
+          "line": null,
+          "finding": "Claim under doubt: Audit rotation keeps at most two bounded files and preserves the previous run. — Per-process counter plus rotate-on-first-write in a shared registryDir lets one server rotate away another's audit; restart loops erase earlier runs. Addressed: carried to WU 4A2 (per-process file name or lock, no rotate-on-first-write of a foreign file).",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "server/src/core/leadwright-cli-env.ts:131-179",
+          "line": null,
+          "finding": "Claim under doubt: Config-agreement check only refuses real misconfiguration. — No realpath; junction/subst/8.3 names give leadwright_config_mismatch on 14B routes too, log lacks which key. Carried to WU 4A2.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "diagnosability",
+          "file": "server/src/core/leadwright-cli-http.ts:227-230",
+          "line": null,
+          "finding": "Claim under doubt: Code-only CLI failure logging loses nothing. — Child stderr no longer reaches any log. Carried to WU 4A2 (local scrubbed diagnostics file).",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "server/src/core/leadwright-cli-client.ts:110-114",
+          "line": null,
+          "finding": "Claim under doubt: expectedCommand matches every success reply. — Hard-coded group list; a future two-word group would be reported as failed after a write. Carried to WU 4A2 (derive from vendored contract commands).",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling (fail-open)",
+          "file": "server/src/external-routes-wiring.ts:120-130",
+          "line": null,
+          "finding": "Claim under doubt: Create gate is always installed. — Installed only when trustedOriginPolicy is passed. Carried to WU 4A2 (install unconditionally or throw).",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-01T04:46:27.965137+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "codex",
+      "completed_at": "2026-12-01T01:03:37.861272+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] <no review returned: openai package not installed>\n\n[openai] - **Category** spec · **Severity** high  \n  **File:line** `server/src/external/assistant-start/wiring.ts:80`  \n  **Finding** The browser path passes the request guards, then uses the same `runLeadwrightCli` call as the daemon path. No production code reads `operator.secret` for this route or passes it to Leadwright on stdin. The browser test succeeds without an operator secret, so it pins the incomplete authorization flow.  \n  **Suggestion** Keep daemon-token verification for daemon requests and use the exit-code-aware operator CLI path for guarded browser requests. Test that a missing operator secret prevents the PTY spawn and that a configured secret reaches the CLI only on stdin.\n\n- **Category** spec · **Severity** medium  \n  **File:line** `server/src/external/assistant-start/start-auth.ts:19`  \n  **Finding** The route is mounted with the Tailscale transport decision still open. A real browser on plain HTTP Tailscale cannot meet the `Sec-Fetch-Site` requirement, and the new test confirms refusal using synthetic headers. The carry-over requires an operator decision and a real phone-browser check before mounting.  \n  **Suggestion** Resolve the transport decision with the operator and verify the supported path from a phone. If HTTPS is selected, keep the strict header requirement and verify the route through the HTTPS endpoint.\n\n- **Category** test · **Severity** medium  \n  **File:line** `server/src/external/assistant-start/claude-launch.test.ts:97`  \n  **Finding** The metacharacter test round-trips argv through a test parser. It cannot catch Claude Code interpreting the prompt differently or writing different bytes to the transcript. The diff also supplies no evidence of the required process-tree and digit-answer checks for the direct-spawn design.  \n  **Suggestion** Keep the argv test and record the transcript, process-tree, and digit-answer checks through the WU 4A3 live gate once it is available, outside CI.\n\n- **Category** test · **Severity** low   […truncated]",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T04:38:48.082526+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-start/start-route.ts",
+          "reason": "Launch values only from task-launch-spec; no body read.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-start/start-route.ts",
+          "reason": "All refusals before any spawn, tested.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-start/launch-spec-check.ts",
+          "reason": "Perimeter pinned; 409 launch_spec_refused.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-start/folder-trust.ts",
+          "reason": "Untrusted folder refused with the trust-once message.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-start/claude-launch.ts",
+          "reason": "Direct claude.exe argv, no shell, no secrets in env.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/terminal/pty-manager.ts",
+          "reason": "Create gate refuses shells for assistant tasks on attach, prewarm, paste; launch 409.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/core/leadwright-cli-client.ts",
+          "reason": "config_mismatch before spawn; foreign-command reply is outcomeUnknown.",
+          "weakens": false
+        },
+        {
+          "ac": "item-8",
+          "verdict": "matches",
+          "diff_location": "server/src/lib/operator-route-guard.ts",
+          "reason": "In-memory byte count, rotation to .1, bounded, fail-closed 503.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T00:52:39.569792+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T00:51:40.132120+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

@@ -65,10 +65,10 @@ describe("the child's environment", () => {
 
   // @covers FR-01.71
   it("an operator call drops the session identity variables, so the CLI never treats the operator as an assistant", async () => {
-    const saved = { ...process.env };
-    process.env.LEADWRIGHT_TASK_ID = "t1";
-    process.env.LEADWRIGHT_ASSISTANT = "planner";
-    process.env.LEADWRIGHT_CONFIG = "/x/daemon-config.json";
+    // vi.stubEnv keeps Node's own env object (WU B2 3f-bis: `process.env = saved` replaced it for the worker).
+    vi.stubEnv("LEADWRIGHT_TASK_ID", "t1");
+    vi.stubEnv("LEADWRIGHT_ASSISTANT", "planner");
+    vi.stubEnv("LEADWRIGHT_CONFIG", "/x/daemon-config.json");
     try {
       const { spawn, calls } = scriptedSpawn([contractReply(), { stdout: { contractVersion: 1, ok: true, command: "state set-status" }, code: 0 }]);
       await runLeadwrightOperatorCli(CHECKOUT, ["state", "set-status", "planner", "inactive"], {
@@ -83,7 +83,7 @@ describe("the child's environment", () => {
       expect(env.LEADWRIGHT_LEADS_ROOT).toBe("/leads");
       expect(JSON.stringify(env)).not.toContain(SECRET);
     } finally {
-      process.env = saved;
+      vi.unstubAllEnvs();
     }
   });
 });
@@ -120,6 +120,12 @@ describe("transport failures", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const outcome = await runLeadwrightCli(CHECKOUT, ["state", "create", "p"], { spawn: spawn as never });
     expect(leadwrightCliHttp(outcome)).toEqual({ status: 502, body: { error: "leadwright_transport_failed", outcomeUnknown: true } });
+    // The log names the failed step, never stderr or a path (CodeQL js/clear-text-logging).
+    expect(warn.mock.calls.flat().join(" ")).toContain("no_json_reply");
+    expect(warn.mock.calls.flat().join(" ")).not.toMatch(/Users|stack trace/);
+    expect(leadwrightCliHttp({ kind: "config_mismatch", code: "task_list_differs", reason: "C:/secret/place" })).toEqual({ status: 409, body: { error: "leadwright_config_mismatch" } });
+    expect(warn.mock.calls.flat().join(" ")).toContain("task_list_differs");
+    expect(warn.mock.calls.flat().join(" ")).not.toContain("secret/place");
     warn.mockRestore();
   });
 
