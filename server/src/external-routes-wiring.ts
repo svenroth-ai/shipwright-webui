@@ -17,7 +17,9 @@ import type { ServerConfig } from "./config.js";
 import type { CreateExternalRoutesArgs } from "./external/create-external-routes-args.js";
 import type { CodexTaskWatcher } from "./core/codex-task-watcher.js";
 import type { TrustedOriginPolicy } from "./lib/resolveTrustedOrigins.js";
-import { wireAssistantStart } from "./external/assistant-start/wiring.js";
+import { wireAssistantStart, type AssistantStartWiring } from "./external/assistant-start/wiring.js";
+import { fileOperatorRouteAudit } from "./lib/operator-route-guard.js";
+import { registerLearningFoldRoute } from "./routes/org-learnings.js";
 
 export interface ExternalRoutesWiringDeps {
   sdkSessionsStore: SdkSessionsStore;
@@ -117,17 +119,37 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     getCodexIntegrationMode,
     getCodextenderPort,
     // WU 4A1 — also installs the pty create gate on the real ptyManager (assistant-start/wiring.ts).
-    assistantStart: trustedOriginPolicy
-      ? wireAssistantStart({
-          store: sdkSessionsStore,
-          ptyManager,
-          policy: trustedOriginPolicy,
-          dataDir: config.registryDir,
-          leadsRoot: config.leadsRoot,
-          leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
-          jsonlExistsOnDisk: async (uuid) => (await sessionWatcher.findByUuid(uuid)) !== null,
-          sweepAtBoot: true, // WU 4A2: sessions a restart interrupted reach the board
-        })
-      : undefined,
+    assistantStart: trustedOriginPolicy ? wireOperatorRoutes(deps, trustedOriginPolicy) : undefined,
   };
+}
+
+/**
+ * The routes that act with Leadwright's operator secret: WU 4A1's start
+ * route and WU 10's fold route. They share ONE operator-route audit sink: a
+ * second sink over the same file would move the first one's live file to
+ * `.1` on its first write (`fileOperatorRouteAudit`). The fold route rides on
+ * the start router, which `external/routes.ts` already mounts.
+ */
+function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOriginPolicy): AssistantStartWiring {
+  const { config, sdkSessionsStore, ptyManager, sessionWatcher, honoHost } = deps;
+  const audit = fileOperatorRouteAudit(config.registryDir);
+  const start = wireAssistantStart({
+    store: sdkSessionsStore,
+    ptyManager,
+    policy,
+    dataDir: config.registryDir,
+    audit,
+    leadsRoot: config.leadsRoot,
+    leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
+    jsonlExistsOnDisk: async (uuid) => (await sessionWatcher.findByUuid(uuid)) !== null,
+    sweepAtBoot: true, // WU 4A2: sessions a restart interrupted reach the board
+  });
+  registerLearningFoldRoute(start.router, {
+    leadsRoot: config.leadsRoot,
+    honoHost,
+    leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
+    // The start route's own guard (WU 4A2 returns it): same policy, same audit sink.
+    operatorGuard: start.operatorRouteGuard,
+  });
+  return start;
 }

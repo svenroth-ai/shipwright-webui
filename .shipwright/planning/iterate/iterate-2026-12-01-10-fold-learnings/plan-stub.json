@@ -1,0 +1,4 @@
+{"run_id": "iterate-2026-12-01-10-fold-learnings",
+ "goal": "Wire Fold into the skill on the assistant page through the Leadwright learnings command line, show the lines with their folded state, and remind the operator in the Inbox while an assistant has five or more unfolded lines (campaign assistant-sessions unit 10).",
+ "reason": "AS-16 and decision 10 of the assistant-sessions brief: learnings are folded only on the operator's click, and the Inbox reminds from five lines.",
+ "ref": ".shipwright/planning/campaigns/2026-11-29-assistant-sessions-BRIEF.md (unit WU 10, AS-16, decision 10); Leadwright #161 (learning list and fold); mockup 07-assistant.html (PR #639)"}

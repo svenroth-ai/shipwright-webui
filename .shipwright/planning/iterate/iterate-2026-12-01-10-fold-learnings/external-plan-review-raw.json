@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n1. **Category: dependency / Severity: high**\n   The spec's cross-repo wait protocol requires the consumed contract from leadwright origin/main to be *named* (file, command, output shape) in the iterate spec \u2014 e.g., the exact `learning list` / `learning fold` output format, exit codes, and `--if-match` semantics. The mini-plan relies on these shapes (lines, folded state, `listHash`, refusal codes, \"the 5-line threshold stays Leadwright's\") but nowhere pins them to a concrete merged contract. If LW 10's actual output differs (e.g., no `listHash` field, different exit code for fold refusal), the whole `--if-match` mechanism and 412 handling are speculative.\n   **Suggestion:** Add a \"Consumed contract\" section citing the leadwright file/command and the exact response shape, and re-verify before implementation. If `listHash` isn't actually in the CLI output, the design needs rework.\n\n2. **Category: edge-case / Severity: high**\n   The inbox reminder depends on the `learning_fold` item existing in `leadwright.json` \u2014 but per the plan, that item is only *reconciled* when `learning list` runs, which happens only when someone opens the assistant page. The acceptance criterion \"given 5 unfolded lines, the inbox shows the reminder\" will fail in the common case: a user goes straight to the inbox without ever visiting the assistant page, no item exists, no reminder shows.\n   **Suggestion:** Decide explicitly: either (a) the reminder GET route is enough and the acceptance test must first trigger a list, or (b) something (inbox fetch, or the assistant session completion path) must run the reconciliation. State which in the plan; this is the single most likely acceptance failure.\n\n3. **Category: risk / Severity: medium**\n   `POST /learnings/list` spawns the CLI and reconciles state; if the client calls it on every assistant page render, that's a CLI process spawn (with its latency) per page view, behind `orgWriteGuard`. Concurrent invocations for the same lead could also race inside Leadwright's item reconciliation.\n   **Suggestion:** Confirm the client calls list only on mount/after-fold (with the `[\"org\",\"lead-learnings\",id]` cache governing reuse), and check whether the CLI handles concurrent `list`/`fold` invocations for one lead; if not, serialize or accept the 412 path.\n\n4. **Category: edge-case / Severity: medium**\n   The plan handles 412 (\"a 412 is read again and said\") but doesn't address the inverse race: two users viewing the same assistant page, both click Fold, second gets 412 \u2014 fine. But what about a fold *succeeding* while a stale list render is on screen (WebSocket/other tab)? \"Read again and said\" covers it only if the client re-fetches on invalidation globally, not just from the clicker's session.\n   **Suggestion:** Ensure the invalidation of `[\"org\",\"lead-learnings\",id]` happens for all sessions (broadcast), or at minimum that the reminder component refetches when its query is invalidated by any actor. Low effort, but worth naming.\n\n5. **Category: security / Severity: medium**\n   The plan correctly keeps the operator secret on stdin, but with two operator routes (`fold` here, presumably one from 14B) sharing \"ONE shared operator-route audit sink,\" confirm the audit log doesn't capture CLI argv (the fold command line contains `--if-match <hash>` \u2014 harmless \u2014 but verify the audit helper doesn't log env or the whole spawn object). Also verify the reply projection (`answerCliOutcome`) doesn't leak CLI stderr verbatim to the browser \u2014 refusals should map to the enumerated slug reasons only, and anything unmapped should be a generic failure, since stderr can contain host paths or daemon messages.\n   **Suggestion:** Add one test: unmapped/refusalfallback CLI error yields no stderr content in the response body.\n\n6. **Category: approach / Severity: low**\n   `GET /learning-fold-reminders` filters items by lead, but the inbox mockup implies reminders across leads. The plan's `FoldReminders.tsx` sits \"above the project groups\" \u2014 if the GET returns all open `learning_fold` items, each needs a link to its own assistant page. Trivial, but the plan doesn't state the response is a list keyed by lead id vs. a single reminder.\n   **Suggestion:** Pin the response shape as an array of `{leadId, ...}` in the types file.\n\n7. **Category: risk / Severity: low**\n   \"If Leadwright cannot list, the file is shown read-only\" \u2014 the file's learned-lines rendering (B1 reader output) may not match the CLI's line decomposition, so the user could see a different set of lines than what Fold would fold. This is an acceptable degraded mode, but the \"5 lines\" criterion can't be evaluated from the file alone if the threshold stays in Leadwright.\n   **Suggestion:** In degraded mode, hide Fold (already planned) and hide the reminder count rather than computing a threshold client-side.\n\n## Overall Assessment\n\nThe approach is fundamentally sound and shows good security hygiene (secret on stdin, `--if-match` optimistic concurrency, fail-closed transport, scoped reader). The two blockers are process-level rather than architectural: pin the consumed LW 10 contract by name, and resolve who reconciles the `learning_fold` item so the inbox reminder can actually appear without a prior assistant-page visit.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** dependency \u00b7 **Severity** high  \n   **Finding.** The mini-plan omits the required Leadwright `origin/main` merge check and the source locations for the contract it consumes. It assumes `--if-match`, a `412` mapping, and an item shape that the plan does not substantiate.  \n   **Suggestion.** Before claiming the unit, confirm LW 10 is merged and cite the command implementation, response and item schemas, and exit-code mappings in the iterate spec. Confirm B2 exposes the outcomes the routes need.\n\n2. **Category** approach \u00b7 **Severity** high  \n   **Finding.** The inbox only reads persisted reminders, while the assistant page\u2019s `learning list` call is the only reconciliation trigger described. If the fifth line is recorded without creating the item, an operator opening the inbox first sees no reminder. The same gap can leave a stale reminder if a successful fold does not clear the item.  \n   **Suggestion.** Verify which upstream operations create and clear the item. If `learning list` is the sole reconciler, specify when it runs so an inbox-first visit sees the correct state. Test four and five unfolded lines without first visiting the assistant page, and verify the reminder clears after Fold.\n\n3. **Category** risk \u00b7 **Severity** medium  \n   **Finding.** Replacing the existing read with a write-guarded CLI call introduces a state-changing command into the assistant page\u2019s query lifecycle. If normal focus refetches or retries are inherited, they can spawn repeated CLI calls. A viewer denied access to the POST also depends on the fallback for basic page access.  \n   **Suggestion.** Specify when the list POST runs and how retries and refetches are configured. Test that a viewer denied by the write guard still sees the existing read-only learnings with Fold disabled.\n\n4. **Category** edge-case \u00b7 **Severity** medium  \n   **Finding.** Invalidating the query after success or `412` can leave the previous lines and hash visible while the refresh runs. If Fold is re-enabled as soon as the mutation settles, another click can submit the stale hash.  \n   **Suggestion.** Keep Fold disabled until a fresh list arrives after either outcome. If the refresh fails, keep the available list read-only and surface the refresh failure.\n\nThe CLI-backed Fold and state-backed inbox are sound in principle. Shell execution was blocked during this review, so the cited contracts remain unverified and the reminder lifecycle needs to be established before implementation.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-01-10-fold-learnings",
+    "at": "2026-12-01T06:45:27.706820+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "Reviewing this diff against the spec (WU 10, FR-01.71), I looked at both ACs, the guard/wiring story, the client, and the tests.\n\n**Findings**\n\n- Category: edge-case \u2014 Severity: low \u2014 `client/src/pages/InboxPage.tsx:67-69`\n  The Inbox's empty state and open count don't wait on the fold-reminders query. `isLoading` is only sessions/reminders, so on a truly empty Inbox the empty state (and \"(0 open)\") can flash before `useFoldReminders` resolves, then be replaced by a reminder. Cosmetic, one-frame race, but a user with exactly one fold reminder may briefly see \"nothing open\".\n  Suggestion: include `folds.isPending` in `isLoading` (or gate the empty state on the fold query having answered once).\n\n- Category: edge-case \u2014 Severity: low \u2014 `client/src/components/org/assistant/AssistantLearned.tsx:54-66` (`RawLearnings`)\n  When the CLI list fails and the raw-file fetch also fails with a non-404 error (500, offline), only the \"Leadwright could not list\u2026\" note renders \u2014 the raw data is `undefined` and nothing says the file read failed either. The old `AssistantLearned` (removed from `AssistantSections.tsx`) had an explicit error branch. Not user-breaking (Fold is off, reason shown), but the reason is now misleading (\"Fold is off\" implies the file is readable).\n  Suggestion: add an error note for the raw read inside `RawLearnings`.\n\n- Category: edge-case \u2014 Severity: low \u2014 `server/src/routes/org-learnings.ts:73` (`foldReminders` sort)\n  `Date.parse(a.at) - Date.parse(b.at)` returns `NaN` for an unparseable `at` (the vendored `Item` may not enforce a strict date-time). A `NaN` comparator result makes the sort order unspecified (though still stable in practice for \u2264 small N). No user-visible failure.\n  Suggestion: coerce to `Date.parse(x) || 0` if the vendored schema doesn't pin `at` to date-time.\n\n**Things I checked and found sound**\n\n- AC1/AC2 are genuinely implemented and the tests validate behavior, not just invocation: the fold test asserts the exact hash sent, the pending/`aria-busy` state, invalidation keys, and that `fold` is never called without a click; the 412 test asserts the button stays disabled until the fresh list arrives. Server tests check the secret goes to stdin only, the CLI message/host path never reaches the body, and guards refuse before any spawn. The gated real-CLI test covers the 5-vs-4 threshold and the full round trip including 412 on a stale hash.\n- Security: fold is behind host allowlist + orgWriteGuard + operator-route guard with one shared audit sink (explicitly tested for no `.1` rotation); list is a POST behind the write guard; ids gated before spawning; secret never in argv or response.\n- The `items` slice is validated independently of `outputs`, and a damaged items subtree only breaks the reminder route (tested: org chart still 200).\n- `answerCliOutcome` refactor preserves `cliRead`'s behavior (the call is now a pass-through), no regression to WU 14B routes.\n- Removed `AssistantLearned` export from `AssistantSections.tsx` is compensated by the new module and `AssistantPage.tsx` re-imports it; the stale `assistant-learned-text`/`assistant-fold` testids from 14B are preserved where relevant.\n\nAll three findings are low-severity polish, none block. This is a carefully executed unit.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "- **Category:** spec \u00b7 **Severity:** medium \u00b7 **File:** `client/src/pages/inbox/FoldReminders.tsx:33`  \n  **Finding:** React Query retains the last successful response after a failed poll. If Leadwright\u2019s state file disappears, a `404 leadwright_absent` suppresses the error banner but leaves the cached reminders visible and counted as open. A damaged-state response likewise leaves old reminders visible beneath a banner saying reminders are unavailable.  \n  **Suggestion:** Return an empty reminder list on server errors, including `leadwright_absent`. Add tests that load a reminder successfully, then refetch after the state disappears or becomes invalid.\n\n- **Category:** bug \u00b7 **Severity:** medium \u00b7 **File:** `client/src/components/org/assistant/AssistantLearned.tsx:94`  \n  **Finding:** If Fold returns `412` and the subsequent list refresh fails, React Query retains the stale list. Once fetching stops, Fold becomes enabled with the same rejected hash, and the message claims the list was read again. The same failure also prevents the read-only fallback from appearing.  \n  **Suggestion:** Require a successful list query before enabling Fold, and show the read-only fallback when a refresh fails. Update the conflict message to say the list was refreshed only after a successful read.\n\n- **Category:** regression \u00b7 **Severity:** medium \u00b7 **File:** `client/src/components/org/assistant/AssistantLearned.tsx:60`  \n  **Finding:** The fallback uses the existing raw endpoint, which the real-CLI probe found resolves `learnings_path` relative to a different directory than Leadwright. With the probe\u2019s `planner/learnings.md` configuration, the fallback reads from `<leadsRoot>/planner/learnings.md` while the actual file is at `<leadsRoot>/planner/planner/learnings.md`. If the CLI is unavailable, the fallback can turn that `404` into \u201cNothing learned yet\u201d even when the assistant has learnings.  \n  **Suggestion:** Make the fallback resolve the path using Leadwright\u2019s assistant-relative semantics and the existing file-access safeguards. Test it with the same directory layout as the real-CLI fixture.\n\n**Overall assessment:** ship-with-fixes. The core click-to-fold flow is in place, but failed refreshes can leave stale reminders or an actionable stale hash, and the fallback can hide existing learnings.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-01-10-fold-learnings",
+    "at": "2026-12-01T06:50:31.211392+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

@@ -27,16 +27,13 @@
  *                                 (checked before the schema so a newer file
  *                                 is refused by name, not as a vague mismatch)
  *
- * mtime cache: the parsed, validated result is cached per absolute path and
- * keyed by the file's (mtimeMs, ctimeMs, size, ino). A read whose fstat
- * matches returns the cached result without reading or parsing the bytes;
- * any change re-reads. Failures are cached the same way, so a broken file is
- * not re-parsed on every request either. Leadwright writes by tmp+rename, so
- * a new write is a new inode — the key changes even inside one mtime tick.
- * WU B2: (1) racy-git rule — a file modified within RACY_WINDOW_MS of the
- * read is never cached, so two same-size in-place writes in one timestamp
- * tick cannot share a key; (2) only the consumed slices (schemaVersion +
- * assistants; outputs since WU 14B) are kept, so message bodies and runtime are never held;
+ * mtime cache: the parsed, validated result is cached per absolute path and keyed by the file's (mtimeMs,
+ * ctimeMs, size, ino). A read whose fstat matches returns the cached result without reading or parsing the
+ * bytes; any change re-reads. Failures are cached the same way, so a broken file is not re-parsed on every
+ * request either. Leadwright writes by tmp+rename, so a new write is a new inode (a new key in one mtime tick).
+ * WU B2: (1) racy-git rule — a file modified within RACY_WINDOW_MS of the read is never cached, so two
+ * same-size in-place writes in one timestamp tick cannot share a key; (2) only the consumed slices
+ * (schemaVersion + assistants; outputs since WU 14B; items since WU 10) are kept, so message bodies and runtime are never held;
  * (3) an open failing with EPERM/EBUSY/EACCES while Leadwright renames the
  * file is retried briefly (~150 ms in all) before it is `read_failed`;
  * (4) a `read_failed` detail is the error CODE only, never Node's message
@@ -48,6 +45,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { SchemaValidator, findUnsupportedKeywords } from "./json-schema-subset.js";
+import { itemsSlice, type LeadwrightItem } from "./leadwright-state-items.js";
 import { outputsSlice, type LeadwrightOutput } from "./leadwright-state-outputs.js";
 
 export const LEADWRIGHT_STATE_FILE = "leadwright.json";
@@ -82,12 +80,13 @@ export interface LeadwrightAssistant {
 export interface LeadwrightState {
   schemaVersion: 1;
   assistants?: Record<string, LeadwrightAssistant>;
-  /** WU 14B: validated on its own (`leadwright-state-outputs.ts`); broken -> `outputsInvalid`. */
+  /** WU 14B / WU 10: each validated on its own (`leadwright-state-{outputs,items}.ts`); broken -> `*Invalid`. */
   outputs?: Record<string, LeadwrightOutput>;
   outputsInvalid?: string;
+  items?: Record<string, LeadwrightItem>;
+  itemsInvalid?: string;
   // Outside the validated slices: typed `unknown`, validate before use (doubt review).
   messages?: unknown;
-  items?: unknown;
   watchedBy?: unknown;
   runtime?: unknown;
 }
@@ -206,6 +205,7 @@ function validateParsed(parsed: unknown): LeadwrightStateResult {
     return { ok: false, reason: "invalid", detail: `${verdict.path}: ${verdict.message}`.slice(0, 300) };
   }
   if ("outputs" in doc) Object.assign(slice, outputsSlice(getValidator(), doc.schemaVersion, doc.outputs));
+  if ("items" in doc) Object.assign(slice, itemsSlice(getValidator(), doc.schemaVersion, doc.items)); // WU 10
   // The result is cached and shared by every caller: freeze it so no caller
   // can poison the cache by mutating the state (external code review).
   return { ok: true, state: deepFreeze(slice) as unknown as LeadwrightState };
