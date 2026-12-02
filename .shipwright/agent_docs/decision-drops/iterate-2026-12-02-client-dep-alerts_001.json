@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-02-client-dep-alerts",
+  "date": "2026-12-02",
+  "section": "Iterate — bug: client dependency advisories",
+  "title": "Patch client advisories in range; pin katex by override, keep mermaid 11",
+  "context": "npm audit on client/ reported 5 findings: react-router and vite (high), katex and mermaid (low). react-router and vite had in-range fixes; katex is only reachable through mermaid 11, which declares katex ^0.16.47 (vulnerable).",
+  "decision": "Bump react-router/react-router-dom to 7.18.7 and vite to 6.4.6 inside their declared ranges, and add an npm override katex ^0.18.2 (resolves 0.18.10). mermaid stays on 11.17.2; operator chose the override over the mermaid 12 major.",
+  "consequences": "npm audit reports 0 vulnerabilities. katex runs outside mermaid's declared range, verified against the one API mermaid calls. The nested commander 15 of katex needs Node 22.12 and gives an expected EBADENGINE warning on Node 20 CI; only katex's CLI uses it.",
+  "rationale": "Smallest change that closes every advisory with no visible behaviour change; no source file touched.",
+  "rejected": "mermaid 12 major bump (diagram look and visual baselines could shift); leaving the two low findings open. Remove the katex override once mermaid declares katex >=0.18.2.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ""
+}

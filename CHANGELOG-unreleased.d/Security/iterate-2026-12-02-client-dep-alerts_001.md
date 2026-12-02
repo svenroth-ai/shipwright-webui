@@ -1,0 +1,1 @@
+Client dependency advisories closed: react-router and react-router-dom 7.18.4 -> 7.18.7, vite 6.4.3 -> 6.4.6, and katex pinned to ^0.18.2 via an npm override (0.16.47 -> 0.18.10) under mermaid 11. npm audit on client/ reports 0 vulnerabilities.
