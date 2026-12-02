@@ -94,7 +94,9 @@ describe("AssistantWizard — step 3, the skill check", () => {
     expect(await screen.findByTestId("assistant-wizard-check-pending")).toBeInTheDocument();
     release();
     expect(await screen.findByTestId("assistant-wizard-check-result")).toHaveTextContent("Publishes the approved content plan.");
-    expect(screen.getByTestId("assistant-wizard-ng-NG-1")).toBeChecked();
+    // The NG ticks come from the "checked" dispatch in an effect after the result renders, so wait
+    // for them (a slow coverage run in CI saw the render in between).
+    await waitFor(() => expect(screen.getByTestId("assistant-wizard-ng-NG-1")).toBeChecked());
     expect(calls.some((c) => c.url.includes("skill-check-task"))).toBe(false);
     expect(calls.find((c) => c.url.includes("skill-check?"))?.url).toContain(encodeURIComponent("C:\\skills\\content-publisher"));
     // The server starts a Leadwright process only for the wizard client's own header.
