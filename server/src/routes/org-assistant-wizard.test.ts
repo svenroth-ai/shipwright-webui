@@ -205,6 +205,44 @@ describe("skill-check task — the intent/upgrade step as a board task", () => {
   });
 });
 
+describe("WU 9B — the assistant page reuses the wizard's routes", () => {
+  // @covers FR-01.71
+  it("the control hint's Fix asks for the task with control on, for the assistant named", async () => {
+    const { app, runOperatorCli } = setup();
+    runOperatorCli.mockResolvedValueOnce(ok({ taskId: "0b3c9a8e-0000-4000-8000-000000000002", skill: "content-planner", assistant: "planner", resultPath: "C:/x", task: {}, control: true }));
+    const res = await app.request("/api/org/assistants/skill-check-task", post({ skill: "planner", control: true }));
+    expect(res.status).toBe(200);
+    expect(runOperatorCli.mock.calls[0][1]).toEqual(["skill", "check-task", "create", "planner", "--control", "on"]);
+    expect((await app.request("/api/org/assistants/skill-check-task", post({ skill: "planner", control: "on" }))).status).toBe(400);
+    expect(runOperatorCli).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.71
+  it("the wake Edit's picker is `wake options <id>`, and only a reply for that assistant is believed", async () => {
+    const { app, runCli } = setup();
+    runCli.mockResolvedValueOnce(ok({ id: "planner", options: [{ event: { type: "task_done" }, label: "A task is done", source: null }] }));
+    const res = await app.request("/api/org/assistants/wake-options?for=planner");
+    expect(res.status).toBe(200);
+    expect(runCli.mock.calls[0][1]).toEqual(["wake", "options", "planner"]);
+    runCli.mockResolvedValueOnce(ok({ id: "someone", options: [] }));
+    expect((await app.request("/api/org/assistants/wake-options?for=planner")).status).toBe(502);
+    expect((await app.request("/api/org/assistants/wake-options?for=--new")).status).toBe(400);
+    expect(runCli).toHaveBeenCalledTimes(2);
+  });
+
+  // @covers FR-01.71
+  it("a readable skill check records the skill in the ledger the skill Edit reads; an unreadable one does not", async () => {
+    const record = vi.fn();
+    const { app, runCli } = setup({ skillCheckLedger: { record, has: () => false } });
+    runCli.mockResolvedValueOnce(ok({ skill: "planner-v2", durationMs: 1, intent: {}, control: { underControl: false, changedSinceControl: false } }));
+    expect((await app.request("/api/org/assistants/skill-check?target=planner")).status).toBe(200);
+    expect(record).toHaveBeenCalledWith("planner-v2");
+    runCli.mockResolvedValueOnce(ok({ skill: "other", durationMs: 1, intent: "none", control: {} }));
+    expect((await app.request("/api/org/assistants/skill-check?target=writer")).status).toBe(502);
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("POST /api/org/assistants — Finish = `state create <id> --stdin` with the operator secret", () => {
   const RECORD = {
     name: "Content publisher",

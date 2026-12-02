@@ -2,29 +2,24 @@
  * assistantBits — small pieces the assistant page's sections share
  * (assistant-sessions WU 14B).
  *
- * `LaterButton` places a control the approved mockup shows whose action
- * lands in a later unit (the Edit dialogs and the control Fix: WU 9B; Fold:
- * WU 10). It is rendered disabled and says so, so the layout is final now and
- * no click ever pretends to do something.
+ * `EditButton` opens one Edit dialog (WU 9B, AS-14); it replaced 14B's
+ * disabled placeholder, which a keyboard could not reach.
  */
 
 import type { ReactNode } from "react";
 import { Pencil } from "lucide-react";
 
-export const LATER_TITLE = "Not available yet: this arrives with a later update";
-
-export function LaterButton({ label, ariaLabel, testId, icon = label === "Edit" }: { label: string; ariaLabel: string; testId: string; icon?: boolean }) {
+export function EditButton({ ariaLabel, testId, onClick }: { ariaLabel: string; testId: string; onClick: () => void }) {
   return (
     <button
       type="button"
-      disabled
-      aria-label={`${ariaLabel} (not available yet)`}
-      title={LATER_TITLE}
+      aria-label={ariaLabel}
       data-testid={testId}
-      className="inline-flex items-center gap-1 rounded-[var(--radius-button,8px)] border border-[var(--line)] px-2 py-0.5 text-[12px] text-[var(--muted)] opacity-70 pointer-coarse:min-h-[44px]"
+      onClick={onClick}
+      className="inline-flex items-center gap-1 rounded-[var(--radius-button,8px)] border border-[var(--line)] px-2 py-0.5 text-[12px] text-[var(--ink)] hover:bg-[var(--inset)] pointer-coarse:min-h-[44px]"
     >
-      {icon && <Pencil size={11} aria-hidden="true" />}
-      <span>{label}</span>
+      <Pencil size={11} aria-hidden="true" />
+      <span>Edit</span>
     </button>
   );
 }

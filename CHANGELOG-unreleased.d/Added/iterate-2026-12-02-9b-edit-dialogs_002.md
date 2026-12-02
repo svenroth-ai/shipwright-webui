@@ -1,0 +1,1 @@
+Assistant page: the hint to put a skill under control now has a working Fix, which puts a skill-check task with control on onto the board; without control checks set up in Leadwright the page explains why there is nothing to fix.

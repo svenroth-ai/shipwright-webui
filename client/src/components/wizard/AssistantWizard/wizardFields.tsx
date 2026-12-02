@@ -1,0 +1,203 @@
+/*
+ * wizardFields — the fields of the new-assistant wizard's steps 4 and 5, as
+ * pieces both the wizard (WU 9A) and the assistant page's Edit dialogs (WU
+ * 9B, AS-14: "every setting has an Edit that opens the same wizard step")
+ * render. Each takes the wizard's answers and a patch setter, so a dialog
+ * keeps its own copy of the answers and the wizard keeps its reducer.
+ */
+import type { UseQueryResult } from "@tanstack/react-query";
+
+import { wizardErrorText, type WakeOptionsView } from "../../../lib/assistantWizardApi";
+import { SCHEDULE_OPTIONS, type AssistantWizardAnswers, type Stage } from "./assistantWizardState";
+
+type Set = (patch: Partial<AssistantWizardAnswers>) => void;
+
+const STAGES: Stage[] = ["watches", "proposes", "acts"];
+
+/** The schedule key of a cron the four presets do not cover (an Edit keeps it unless the operator picks another). */
+export const CURRENT_SCHEDULE_KEY = "current";
+
+const eventKey = (type: string, from: string | null) => `${type}|${from ?? ""}`;
+
+/** Wakes: exactly one of a schedule or an event from Leadwright's picker. */
+export function WakeFields({
+  answers,
+  set,
+  options,
+  currentCron,
+}: {
+  answers: AssistantWizardAnswers;
+  set: Set;
+  options: UseQueryResult<WakeOptionsView>;
+  /** An Edit's cron that is none of the presets: offered as "Keep the current schedule". */
+  currentCron?: string | null;
+}) {
+  const selectedEvent = answers.wakeEvent ? eventKey(answers.wakeEvent.type, answers.wakeEvent.from) : "";
+  const picked = answers.wakeEvent;
+  const pickedListed = picked === null || (options.data?.options ?? []).some((o) => eventKey(o.type, o.from) === selectedEvent);
+  return (
+    <fieldset className="aw-fs">
+      <legend>Wakes</legend>
+      <label className="aw-row">
+        <input type="radio" name="aw-wake" data-testid="assistant-wizard-wake-schedule" checked={answers.wakeKind === "schedule"} onChange={() => set({ wakeKind: "schedule" })} />
+        <span>On a schedule</span>
+        <select
+          aria-label="Schedule"
+          data-testid="assistant-wizard-schedule"
+          disabled={answers.wakeKind !== "schedule"}
+          value={answers.scheduleKey}
+          onChange={(e) => set({ scheduleKey: e.target.value })}
+        >
+          {currentCron ? <option value={CURRENT_SCHEDULE_KEY}>Keep the current schedule ({currentCron})</option> : null}
+          {SCHEDULE_OPTIONS.map((s) => (
+            <option key={s.key} value={s.key}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="aw-row">
+        <input type="radio" name="aw-wake" data-testid="assistant-wizard-wake-event" checked={answers.wakeKind === "event"} onChange={() => set({ wakeKind: "event" })} />
+        <span>When something happens</span>
+        <select
+          aria-label="Event"
+          data-testid="assistant-wizard-event"
+          disabled={answers.wakeKind !== "event" || !options.data}
+          value={selectedEvent}
+          onChange={(e) => {
+            const o = options.data?.options.find((x) => eventKey(x.type, x.from) === e.target.value);
+            set({ wakeEvent: o ? { type: o.type, from: o.from, label: o.label } : null });
+          }}
+        >
+          <option value="">Pick an event</option>
+          {/* An Edit's current event that the picker no longer offers stays visible until another is picked. */}
+          {!pickedListed && picked ? <option value={selectedEvent}>{picked.label}</option> : null}
+          {options.data?.options.map((o) => (
+            <option key={eventKey(o.type, o.from)} value={eventKey(o.type, o.from)}>
+              {o.label}
+              {o.sourceStatus === "inactive" ? " (wakes on an inactive assistant)" : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+      {options.isPending ? (
+        <p className="aw-pending" role="status" data-testid="assistant-wizard-wake-pending">
+          Asking Leadwright which events it can wake on…
+        </p>
+      ) : null}
+      {options.isError ? (
+        <p className="aw-error" role="alert" data-testid="assistant-wizard-wake-error">
+          {wizardErrorText(options.error)} A schedule still works.
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** Hands on: the one output it declares. */
+export function OutputField({ answers, set }: { answers: AssistantWizardAnswers; set: Set }) {
+  return (
+    <>
+      <label className="aw-label" htmlFor="assistant-wizard-output">
+        Output (the one thing it hands on)
+      </label>
+      <input
+        id="assistant-wizard-output"
+        className="wz-input wz-line"
+        data-testid="assistant-wizard-output"
+        placeholder="content plan"
+        value={answers.outputName}
+        onChange={(e) => set({ outputName: e.target.value })}
+      />
+    </>
+  );
+}
+
+export function StageField({ answers, set }: { answers: AssistantWizardAnswers; set: Set }) {
+  return (
+    <div className="aw-row" role="radiogroup" aria-label="Stage">
+      <span className="aw-label">Stage</span>
+      {STAGES.map((s) => (
+        <button
+          type="button"
+          key={s}
+          role="radio"
+          aria-checked={answers.stage === s}
+          className={answers.stage === s ? "aw-seg on" : "aw-seg"}
+          data-testid={`assistant-wizard-stage-${s}`}
+          onClick={() => set({ stage: s })}
+        >
+          {s}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Approved by: you, or the assistant above it; greyed in watches (nobody approves there). */
+export function ApproverField({ answers, set, superiorName }: { answers: AssistantWizardAnswers; set: Set; superiorName?: string | null }) {
+  const watches = answers.stage === "watches";
+  return (
+    <label className="aw-row">
+      <span className="aw-label">Approved by</span>
+      <select
+        aria-label="Approved by"
+        data-testid="assistant-wizard-approver"
+        disabled={watches}
+        aria-disabled={watches}
+        value={answers.approver}
+        onChange={(e) => set({ approver: e.target.value === "superior" ? "superior" : "you" })}
+      >
+        <option value="you">You</option>
+        {superiorName !== null ? <option value="superior">{superiorName ? `${superiorName}, the assistant above it` : "The assistant above it"}</option> : null}
+      </select>
+      <span className="aw-muted">never itself</span>
+    </label>
+  );
+}
+
+/** May read / may write: one absolute folder per line. */
+export function RootsFields({ answers, set }: { answers: AssistantWizardAnswers; set: Set }) {
+  return (
+    <>
+      <label className="aw-label" htmlFor="assistant-wizard-read-roots">
+        May read (one absolute folder per line)
+      </label>
+      <textarea
+        id="assistant-wizard-read-roots"
+        className="wz-input aw-small"
+        data-testid="assistant-wizard-read-roots"
+        value={answers.readRoots}
+        onChange={(e) => set({ readRoots: e.target.value })}
+      />
+      <label className="aw-label" htmlFor="assistant-wizard-write-roots">
+        May write (one absolute folder per line)
+      </label>
+      <textarea
+        id="assistant-wizard-write-roots"
+        className="wz-input aw-small"
+        data-testid="assistant-wizard-write-roots"
+        value={answers.writeRoots}
+        onChange={(e) => set({ writeRoots: e.target.value })}
+      />
+    </>
+  );
+}
+
+export function BudgetField({ answers, set }: { answers: AssistantWizardAnswers; set: Set }) {
+  return (
+    <>
+      <label className="aw-label" htmlFor="assistant-wizard-budget">
+        Weekly budget in USD (empty: no cap)
+      </label>
+      <input
+        id="assistant-wizard-budget"
+        className="wz-input wz-line"
+        data-testid="assistant-wizard-budget"
+        inputMode="decimal"
+        value={answers.budgetUsd}
+        onChange={(e) => set({ budgetUsd: e.target.value })}
+      />
+    </>
+  );
+}

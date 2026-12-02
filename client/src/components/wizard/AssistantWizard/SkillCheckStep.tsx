@@ -10,10 +10,17 @@
  * assistant that already has the skill, so for a skill no assistant has yet
  * the CLI refuses it and this step says so; the intent step then runs from
  * the assistant's page once it exists.
+ *
+ * WU 9B (from the 9A review): a create whose outcome is unknown keeps the
+ * button disabled and points to the board (a second click could make a
+ * second task); "stop waiting" is offered whenever the task is not done or
+ * failed, not only after failed reads, so a task that stays pending never
+ * blocks Finish for good; a task created for another skill than the one
+ * checked now says which skill it is for.
  */
 import { useEffect } from "react";
 
-import { wizardErrorText, type CheckTaskResultView } from "../../../lib/assistantWizardApi";
+import { wizardErrorText, writeOutcomeUnknown, type CheckTaskResultView } from "../../../lib/assistantWizardApi";
 import { IntentPanel } from "./IntentPanel";
 import { WizardStep } from "./WizardStep";
 import { skillCheckTarget, type AssistantWizardAction, type AssistantWizardAnswers } from "./assistantWizardState";
@@ -89,14 +96,17 @@ function IntentTaskBox({
   // A skill name stands for the one assistant that has it; the wizard already knows which one was picked.
   const owner = answers.skillChoice?.kind === "assistant" ? answers.skillChoice.assistantId : null;
   const taskTarget = owner ?? skill;
-  if (answers.checkTaskId === null && answers.detachedTaskId !== null) {
+  // A task the operator stopped waiting for counts only for its own skill; another skill gets its own create.
+  if (answers.checkTaskId === null && answers.detachedTaskId !== null && (answers.checkTaskSkill === null || answers.checkTaskSkill === skill)) {
     return (
       <div className="aw-box" data-testid="assistant-wizard-intent-task" data-status="detached">
-        <p>An intent task for this skill is already on the board; the wizard no longer waits for it.</p>
+        <p>An intent task for /{answers.checkTaskSkill ?? skill} is already on the board; the wizard no longer waits for it.</p>
       </div>
     );
   }
   if (answers.checkTaskId === null) {
+    // The create may have made a task: never invite a second one; the board shows it.
+    const unknown = createTask.isError && writeOutcomeUnknown(createTask.error);
     return (
       <div className="aw-box" data-testid="assistant-wizard-intent-task">
         <p>The intent step reads the skill with a model, improves its intent and fits it to how assistants run. It runs as a task on the board.</p>
@@ -109,22 +119,29 @@ function IntentTaskBox({
           type="button"
           className="aw-link"
           data-testid="assistant-wizard-intent-task-create"
-          disabled={createTask.isPending}
+          disabled={createTask.isPending || unknown}
           onClick={() => createTask.mutate(taskTarget)}
         >
           {createTask.isPending ? "Creating the task…" : "Run the intent step as a task"}
         </button>
         {createTask.isError ? (
           <p className="aw-error" role="alert" data-testid="assistant-wizard-intent-task-error">
-            {wizardErrorText(createTask.error, true)}
+            {wizardErrorText(createTask.error, true, "Look for the task on the board")}
           </p>
         ) : null}
       </div>
     );
   }
   const status = task.data?.status;
+  const waiting = status !== "done" && status !== "failed";
+  const otherSkill = answers.checkTaskSkill !== null && answers.checkTaskSkill !== skill ? answers.checkTaskSkill : null;
   return (
     <div className="aw-box" data-testid="assistant-wizard-intent-task" data-status={status ?? "unknown"}>
+      {otherSkill !== null ? (
+        <p className="aw-muted" data-testid="assistant-wizard-intent-task-other-skill">
+          This intent task is for /{otherSkill}, not for the skill checked above.
+        </p>
+      ) : null}
       {status === undefined && !task.error ? <p role="status">Asking Leadwright about the intent step…</p> : null}
       {task.error ? <p className="aw-error">{wizardErrorText(task.error)} Finish waits until the intent step&apos;s state is known.</p> : null}
       {status === "pending" ? <p role="status">The intent step is running as a task on the board. Finish waits until it is done.</p> : null}
@@ -151,14 +168,14 @@ function IntentTaskBox({
           Read its state again
         </button>
       ) : null}{" "}
-      {task.pollingStopped && status !== "done" && status !== "failed" ? (
+      {waiting ? (
         <button
           type="button"
           className="aw-link"
           data-testid="assistant-wizard-intent-task-detach"
           onClick={() => dispatch({ t: "set", patch: { checkTaskId: null, detachedTaskId: answers.checkTaskId } })}
         >
-          Its state cannot be read: stop waiting for it (the task stays on the board)
+          {task.pollingStopped ? "Its state cannot be read: stop waiting for it" : "Stop waiting for it"} (the task stays on the board)
         </button>
       ) : null}
     </div>

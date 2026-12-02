@@ -203,4 +203,19 @@ describe("OrgArchivedList (WU 14A, AS-18)", () => {
     expect(error).toHaveTextContent("Couldn't read the archived assistants");
     expect(error).not.toHaveTextContent("leadwright_state_invalid");
   });
+
+  // @covers FR-01.71
+  it("a preview that raced a change reads as changed, try again", () => {
+    expect(restoreErrorText(new ApiError("changed_meanwhile", 409, { retryable: true }))).toMatch(/changed since/);
+  });
+
+  // @covers FR-01.71
+  it("shows nothing, not an error, when Leadwright's state file is gone (absent is not broken)", async () => {
+    list.mockRejectedValue(new ApiError("leadwright_absent", 404, {}));
+    renderList();
+    await waitFor(() => expect(list).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByTestId("org-archived-error")).toBeNull();
+    expect(screen.queryByTestId("org-archived-link")).toBeNull();
+  });
 });

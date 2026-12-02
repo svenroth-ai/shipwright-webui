@@ -1,0 +1,17 @@
+{"items": [
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given the operator changes when an assistant wakes in the Edit dialog on its page and another writer changed that assistant first, when the operator saves, then Leadwright refuses the stale change, the dialog says so with 412 and shows the assistant's settings as they are now, and nothing the operator typed is written.",
+   "files": ["server/src/routes/org-assistant-edit.ts", "client/src/components/org/assistant/AssistantEditDialog.tsx", "client/src/components/org/assistant/AssistantSettings.tsx"]},
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given the operator picks another skill for an assistant in the Edit dialog of its job, when the skill check has not run on that skill or its result has not been accepted, then the dialog cannot save, and the Command Center refuses a skill change for a skill it has not checked.",
+   "files": ["server/src/routes/org-assistant-edit.ts", "client/src/components/org/assistant/AssistantSkillEdit.tsx"]},
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given the assistant page hints that the skill is not under control, when the operator clicks Fix, then Leadwright creates a skill-check task with control on for that assistant and the page says it is on the board; when control checks are not set up in Leadwright, Fix is not offered and the page says why.",
+   "files": ["client/src/components/org/assistant/AssistantControlFix.tsx", "client/src/components/org/assistant/AssistantJob.tsx", "server/src/routes/org-assistant-wizard.ts"]},
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given the skill check's model step was asked for and Leadwright's answer could not be read, when the operator looks at the button again, then it stays disabled and points to the board instead of inviting a second task; given the step is still waiting, the operator can stop waiting at any time.",
+   "files": ["client/src/components/wizard/AssistantWizard/SkillCheckStep.tsx"]},
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given a skill check runs longer than its time limit, when the Command Center gives up on it, then the whole process tree of the check is ended, not only the Leadwright command.",
+   "files": ["server/src/core/leadwright-process.ts"]}
+]}

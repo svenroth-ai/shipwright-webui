@@ -24,6 +24,7 @@ const setTrust = vi.mocked(setApproverTrust);
 function view(over: Partial<AssistantPageView> = {}): AssistantPageView {
   return {
     id: "writer",
+    rev: 2,
     name: "Content writer",
     skill: "content-writer",
     reportsTo: { id: "planner", name: "Content planner" },

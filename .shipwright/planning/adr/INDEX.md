@@ -81,3 +81,4 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [iterate-2026-12-01-9a-wizard — new-assistant wizard through the Leadwright CLI](iterate-2026-12-01-9a-wizard-new-assistant-wizard.md)
 - [Watcher answer route: one answer into a watched Claude Code session](iterate-2026-12-02-11-answer-route-watcher-answer-route.md)
 - [Start contract file, WebUI live-test gate, plain-http operator guard, task-store fixes](iterate-2026-12-02-4a3-start-contract-live-start-contract-and-live-gate.md)
+- [Assistant settings edited per Leadwright group, with If-Match and a check-first skill change](iterate-2026-12-02-9b-edit-dialogs-assistant-edit-dialogs.md)

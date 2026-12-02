@@ -71,7 +71,7 @@ export function mountOrgRouters(app: Hono, deps: MountOrgRoutersDeps): void {
       withDecisionsLock: orgWithDecisionsLock,
       store,
       leadwrightCheckoutRoot,
-        operatorRouteGuard,
+      operatorRouteGuard,
     }),
   );
   if (deps.assistantWizard) app.route("/", deps.assistantWizard);

@@ -9,11 +9,21 @@
  *     `leadwright contract` decides between `cli_ready` (contract version 1:
  *     the first `state create` makes the file) and `absent`. Broken is never
  *     absent.
- *   GET  /api/org/assistants/wake-options        `wake options --new` (read)
+ *   GET  /api/org/assistants/wake-options[?for=<id>]
+ *     `wake options --new` (read); with `for`, `wake options <id>`: the picker
+ *     of an existing assistant's wake Edit, without its own output (WU 9B)
  *   GET  /api/org/assistants/skill-check?target= `skill check <id|folder>` (read,
- *     synchronous, no task; the target is an assistant id or an absolute folder)
- *   POST /api/org/assistants/skill-check-task    `skill check-task create <skill>`
- *     (operator: the intent/upgrade step as a board task)
+ *     synchronous, no task; the target is an assistant id or an absolute folder).
+ *     Leadwright itself confines a folder target to the daemon config's
+ *     skillRoots (contract: "a skill folder given by absolute path inside
+ *     skillRoots"; outside is denied, reason skill-outside-roots), so a caller
+ *     cannot make it run the tests of an arbitrary folder. A readable result
+ *     is recorded in the skill-check ledger (`core/skill-check-ledger.ts`):
+ *     the assistant page's skill Edit sets only a skill checked here (WU 9B).
+ *   POST /api/org/assistants/skill-check-task    `skill check-task create <skill> [--control on]`
+ *     (operator: the intent/upgrade step as a board task; body `{ skill,
+ *     control? }`, where `skill` is a skill name or an assistant id; `control:
+ *     true` is the control hint's Fix on the assistant page, WU 9B)
  *   GET  /api/org/assistants/skill-check-task/:taskId `skill check-task result` (read)
  *   POST /api/org/assistants                     `state create <id> --stdin` (operator)
  *
@@ -51,6 +61,7 @@ import {
   type LeadwrightCliReply,
 } from "../core/leadwright-cli-client.js";
 import { readLeadwrightState, type LeadwrightStateResult } from "../core/leadwright-state-reader.js";
+import type { SkillCheckLedger } from "../core/skill-check-ledger.js";
 import { isAllowedOrgRouteHost } from "../external/org/_helpers.js";
 import { stateFailureResponse } from "../external/org/assistants-view.js";
 import {
@@ -67,9 +78,9 @@ export const ASSISTANT_ID_RE = /^(?!you$)[a-z0-9][a-z0-9-]*$/;
 /** Leadwright's SKILL_NAME_RE (lib/leadwright-state-schema.ts). */
 export const SKILL_NAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?(\/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$/;
 const TASK_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const REASON_SLUG = /^[a-z0-9-]{1,64}$/;
+export const REASON_SLUG = /^[a-z0-9-]{1,64}$/;
 // oxlint-disable-next-line no-control-regex -- control characters are what is refused
-const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
+export const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
 /** The record fields the wizard sets; anything else is refused before the CLI runs. */
 export const WIZARD_RECORD_KEYS = new Set([
   "name", "skill", "reports_to", "stage", "wake", "output", "approver", "readRoots", "writeRoots", "budget",
@@ -94,10 +105,11 @@ export interface AssistantWizardRouteDeps {
   runCli?: typeof runLeadwrightCli;
   runOperatorCli?: typeof runLeadwrightOperatorCli;
   checkContract?: typeof checkLeadwrightCliContract;
+  /** Records every skill a check reported (WU 9B); shared with the skill Edit route. */
+  skillCheckLedger?: SkillCheckLedger;
 }
 
-/** The browser's answer for a call that did not end in a usable reply. */
-/** `keepValidationMessage` is set for the two writes (create, check-task create). */
+/** The browser's answer for a call that did not end in a usable reply; `keepValidationMessage` is set for the two writes (create, check-task create). */
 function failure(c: Context, label: string, outcome: Exclude<LeadwrightCliOutcome, { kind: "ok" }>, keepValidationMessage = false): Response {
   const http = leadwrightCliHttp(outcome);
   if (outcome.kind === "refused") {
@@ -204,10 +216,14 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
   });
 
   app.get("/api/org/assistants/wake-options", async (c) => {
+    const forId = c.req.query("for");
+    if (forId !== undefined && !ASSISTANT_ID_RE.test(forId)) return c.json({ error: "invalid_assistant_id" }, 400);
     const broken = brokenState(c);
     if (broken) return broken;
-    const outcome = await runCli(deps.leadwrightCheckoutRoot, ["wake", "options", "--new"], cliOptions);
+    const outcome = await runCli(deps.leadwrightCheckoutRoot, ["wake", "options", forId ?? "--new"], cliOptions);
     return projected(c, "wake options", outcome, (r) => {
+      // An existing assistant's picker must be the one Leadwright answered for that assistant.
+      if (forId !== undefined && r.id !== forId) return null;
       const options = wakeOptionsView(r);
       return options === null ? null : { options };
     });
@@ -225,16 +241,24 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
       skillChecks.set(target, running);
       void running.finally(() => skillChecks.delete(target)).catch(() => {});
     }
-    return projected(c, "skill check", await running, skillCheckView);
+    return projected(c, "skill check", await running, (reply) => {
+      const view = skillCheckView(reply);
+      // Only a check that came back readable counts as "the skill went through the check" (AS-14).
+      if (view !== null && SKILL_NAME_RE.test(view.skill)) deps.skillCheckLedger?.record(view.skill);
+      return view;
+    });
   });
 
   app.post("/api/org/assistants/skill-check-task", capBody, deps.operatorGuard, async (c) => {
-    const body = (await c.req.json().catch(() => null)) as { skill?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as { skill?: unknown; control?: unknown } | null;
     const skill = body?.skill;
     if (typeof skill !== "string" || !SKILL_NAME_RE.test(skill)) return c.json({ error: "invalid_skill" }, 400);
+    const control = body?.control;
+    if (control !== undefined && typeof control !== "boolean") return c.json({ error: "invalid_control" }, 400);
     const broken = brokenState(c);
     if (broken) return broken;
-    const outcome = await runOperatorCli(deps.leadwrightCheckoutRoot, ["skill", "check-task", "create", skill], operatorOptions);
+    const args = ["skill", "check-task", "create", skill, ...(control === true ? ["--control", "on"] : [])];
+    const outcome = await runOperatorCli(deps.leadwrightCheckoutRoot, args, operatorOptions);
     return projected(c, "skill check-task create", outcome, checkTaskCreatedView, true);
   });
 

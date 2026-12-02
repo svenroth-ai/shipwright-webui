@@ -68,6 +68,7 @@ export function toAssistantPageView(state: LeadwrightState, id: string): Assista
   const approver = a.approver === undefined || a.approver === ORG_ROOT ? null : ref(state, a.approver);
   return {
     id,
+    rev: a.rev,
     name: a.name,
     skill: a.skill,
     reportsTo: parent === null ? null : ref(state, parent),

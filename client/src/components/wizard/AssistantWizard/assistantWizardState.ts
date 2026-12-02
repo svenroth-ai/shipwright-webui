@@ -49,6 +49,8 @@ export interface AssistantWizardAnswers {
   keptNonGoals: string[];
   /** The intent/upgrade task, once created. */
   checkTaskId: string | null;
+  /** The skill that task was created for (WU 9B): a later skill pick does not silently adopt it. */
+  checkTaskSkill: string | null;
   /** A task the operator stopped waiting for: it stays on the board, and no second one is offered. */
   detachedTaskId: string | null;
   wakeKind: "schedule" | "event";
@@ -80,6 +82,7 @@ export const INITIAL_STATE: AssistantWizardState = {
     checkedSkill: null,
     keptNonGoals: [],
     checkTaskId: null,
+    checkTaskSkill: null,
     detachedTaskId: null,
     wakeKind: "schedule",
     scheduleKey: SCHEDULE_OPTIONS[0].key,
@@ -190,12 +193,20 @@ export function finishCheck(a: AssistantWizardAnswers, existingIds: readonly str
 }
 
 /** The `state create` record (the assistant without rev). */
+/**
+ * The record's `wake`: the picked schedule's cron, or the picked event. `currentCron` is an Edit's
+ * cron that none of the presets covers, kept while its key is `current` (WU 9B).
+ */
+export function buildWake(a: AssistantWizardAnswers, currentCron: string | null = null): { schedule: string } | { event: { type: string; from?: string } } {
+  if (a.wakeKind === "event" && a.wakeEvent !== null) {
+    return { event: a.wakeEvent.from !== null ? { type: a.wakeEvent.type, from: a.wakeEvent.from } : { type: a.wakeEvent.type } };
+  }
+  if (a.scheduleKey === "current" && currentCron) return { schedule: currentCron };
+  return { schedule: (SCHEDULE_OPTIONS.find((s) => s.key === a.scheduleKey) ?? SCHEDULE_OPTIONS[0]).cron };
+}
+
 export function buildAssistantRecord(a: AssistantWizardAnswers): { id: string; record: Record<string, unknown> } {
-  const schedule = SCHEDULE_OPTIONS.find((s) => s.key === a.scheduleKey) ?? SCHEDULE_OPTIONS[0];
-  const wake =
-    a.wakeKind === "schedule" || a.wakeEvent === null
-      ? { schedule: schedule.cron }
-      : { event: a.wakeEvent.from !== null ? { type: a.wakeEvent.type, from: a.wakeEvent.from } : { type: a.wakeEvent.type } };
+  const wake = buildWake(a);
   const record: Record<string, unknown> = {
     name: a.name.trim(),
     skill: a.checkedSkill,
