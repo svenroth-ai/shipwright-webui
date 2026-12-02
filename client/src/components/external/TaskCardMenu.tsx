@@ -16,6 +16,7 @@
  * handler doesn't double-fire. Testids preserved verbatim from TaskCard.tsx
  * (task-card-menu/-edit/-backlog/-close/-delete) for existing specs.
  */
+import type { ReactNode } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
 
@@ -34,6 +35,8 @@ interface TaskCardMenuProps {
    *  non-drag a11y path for DnD). Omitted ⇒ the "Move to…" submenu is hidden. */
   currentColumn?: BoardColumn;
   onMoveColumn?: (column: BoardColumn) => void;
+  /** GitHub #660 — the "Task state…" submenu (own hooks, so this menu stays hook-free). */
+  stateSubmenu?: ReactNode;
 }
 
 const ITEM_CLASS =
@@ -56,6 +59,7 @@ export function TaskCardMenu({
   onDelete,
   currentColumn,
   onMoveColumn,
+  stateSubmenu,
 }: TaskCardMenuProps) {
   return (
     <DropdownMenu.Root>
@@ -121,6 +125,7 @@ export function TaskCardMenu({
               </DropdownMenu.Portal>
             </DropdownMenu.Sub>
           )}
+          {stateSubmenu}
           {/* iterate-2026-05-17-move-to-backlog (FR-01.32): In-Progress → draft. */}
           {canMoveToBacklog && (
             <DropdownMenu.Item

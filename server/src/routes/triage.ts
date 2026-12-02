@@ -28,7 +28,7 @@ import {
   type CampaignRef,
 } from "../core/triage-enrich.js";
 import { readAllItems, findItemById, filterTriage } from "../core/triage-store.js";
-import { readBoardItems } from "../core/triage-board-read.js";
+import { isBoardVisible, readBoardItems } from "../core/triage-board-read.js";
 import {
   parsePromoteBody,
   parseDismissSnoozeBody,
@@ -240,7 +240,7 @@ export function createTriageRoutes(deps: TriageRoutesDeps): Hono {
       readBoardItems(pathRes.absolute, projectId),
       currentWriteAvailability(),
     ]);
-    const items = board.items;
+    const items = c.req.query("status") === "all" ? board.items : board.items.filter(isBoardVisible);
     enrichWithCampaignRefs(items, projectId, deps.listCampaignRefs);
     enrichPendingDelivery(items, pathRes.absolute);
     return c.json({ items, origin: { ...board.origin, write } });

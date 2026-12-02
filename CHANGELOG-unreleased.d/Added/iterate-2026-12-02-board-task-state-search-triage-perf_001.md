@@ -1,0 +1,1 @@
+Board: a user-maintained Task state (Settings → Task states; defaults Paused, Under review, Blocked, Waiting) shown as a badge on each card, settable from the Edit dialog or the card menu, next to the technical Session state.
