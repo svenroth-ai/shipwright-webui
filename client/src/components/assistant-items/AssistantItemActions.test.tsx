@@ -12,7 +12,7 @@ import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-route
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AssistantItemActions } from "./AssistantItemActions";
-import { decisionErrorText, itemSentence, unavailableNote } from "./assistantItemModel";
+import { decisionErrorText, itemSentence, mayHaveRun, unavailableNote } from "./assistantItemModel";
 import { approveItem, declineItem, itemKeys, type AssistantItemView, type ItemDecisionView } from "../../lib/itemsApi";
 import { assistantKeys } from "../../lib/assistantApi";
 import { ApiError } from "../../lib/externalApi";
@@ -181,6 +181,39 @@ describe("AssistantItemActions (WU 14D, AS-19)", () => {
     approve.mockResolvedValueOnce(decided("approved"));
     fireEvent.click(screen.getByTestId("row-approve"));
     await waitFor(() => expect(qc.getQueryData<{ items: AssistantItemView[] }>(itemKeys.list)?.items).toEqual([]));
+  });
+
+  // @covers FR-01.71
+  it("a dropped connection or an unexplained 5xx may hide a write and holds; a definite refusal does not", () => {
+    expect(mayHaveRun(new TypeError("Failed to fetch"))).toBe(true);
+    expect(mayHaveRun(new SyntaxError("Unexpected end of JSON input"))).toBe(true);
+    expect(mayHaveRun(new ApiError("http_502", 502, {}))).toBe(true);
+    expect(mayHaveRun(new ApiError("leadwright_reply_invalid", 502, { outcomeUnknown: true }))).toBe(true);
+    expect(mayHaveRun(new ApiError("operator_secret_unavailable", 503, {}))).toBe(false);
+    expect(mayHaveRun(new ApiError("invalid_state", 409, {}))).toBe(false);
+    expect(mayHaveRun(new ApiError("conflict", 412, {}))).toBe(false);
+  });
+
+  // @covers FR-01.71
+  it("another item's confirmed decision does not end a hold: only a real read of the list does", async () => {
+    approve.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    approve.mockResolvedValueOnce({ ...decided("approved"), id: "item-2" });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    qc.setQueryData(itemKeys.list, { items: [item(), item({ itemId: "item-2" })] });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <AssistantItemActions item={item()} tone="dark" testIdBase="a" />
+          <AssistantItemActions item={item({ itemId: "item-2" })} tone="dark" testIdBase="b" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByTestId("a-approve"));
+    await screen.findByTestId("a-held");
+    fireEvent.click(screen.getByTestId("b-approve"));
+    await waitFor(() => expect(qc.getQueryData<{ items: AssistantItemView[] }>(itemKeys.list)?.items.map((i) => i.itemId)).toEqual(["item-1"]));
+    expect((screen.getByTestId("a-approve") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("a-held")).toBeTruthy();
   });
 
   // @covers FR-01.71

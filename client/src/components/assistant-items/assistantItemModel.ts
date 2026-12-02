@@ -102,6 +102,20 @@ export function itemSentence(item: AssistantItemView): string {
 /** True when the server said the write may have run (a lost or unreadable reply): re-read before a retry. */
 export const outcomeUnknown = (err: unknown): boolean => err instanceof ApiError && err.payload.outcomeUnknown === true;
 
+/** Server errors raised before the CLI ran: definite, nothing was written. */
+const REFUSED_BEFORE_CLI = new Set(["operator_secret_unavailable", "leadwright_absent", "leadwright_not_configured"]);
+
+/**
+ * True unless the failure is a definite refusal: the server's own lost-reply signal, anything that is not an
+ * answer from the server (a dropped connection, an unreadable body) and an unexplained 5xx (a proxy or gateway)
+ * may all hide a write that ran. The buttons then wait for a read of the list (WU 14D doubt review).
+ */
+export function mayHaveRun(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return true;
+  if (outcomeUnknown(err)) return true;
+  return err.status >= 500 && !REFUSED_BEFORE_CLI.has(err.code);
+}
+
 /** Plain words for a refused or lost decision. Leadwright's own sentence is shown only for its refusals; the server
  *  passes that sentence through as the CLI wrote it (it drops `current` and `problems`), so it can name a host path of
  *  the operator's own machine, shown to the operator only. */

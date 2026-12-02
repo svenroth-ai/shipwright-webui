@@ -1,0 +1,12 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "irreversible operator decisions through the Leadwright CLI, shared async client state, sandboxed agent-authored HTML",
+  "doubts": [
+    {"severity": "medium", "lens": "concurrency & ordering", "claim_under_doubt": "no second decision while an earlier outcome is unknown", "disproof_attempt": "A dropped connection, an unexplained gateway 5xx or an unreadable body never sets the hold, because only the server's outcomeUnknown does.", "file": "client/src/components/assistant-items/assistantItemModel.ts:103", "what_would_resolve_it": "Treat every failure that is not a definite refusal as may-have-run."},
+    {"severity": "medium", "lens": "hidden coupling", "claim_under_doubt": "the hold lasts until a successful read", "disproof_attempt": "setQueryData from another item's success bumps dataUpdatedAt and ends the hold with no real read.", "file": "client/src/components/assistant-items/AssistantItemActions.tsx:87-108", "what_would_resolve_it": "Keep updatedAt on the local edit, and test it."},
+    {"severity": "low", "lens": "boundary & contract", "claim_under_doubt": "a reply that does not say what was asked is never success", "disproof_attempt": "pickConfirm accepts any result string.", "file": "server/src/routes/org-approvals.ts:222-228", "what_would_resolve_it": "Pin the result, or rebut."},
+    {"severity": "low", "lens": "boundary & contract", "claim_under_doubt": "the reply describes the asked item", "disproof_attempt": "The nested item is not tied to the requested id.", "file": "server/src/routes/org-approvals.ts:214-217", "what_would_resolve_it": "Compare the ids, or note it."}
+  ],
+  "summary": "4 doubts. The 2 medium ones are on the hold. The 2 low ones are on the reply projection. Claims 2 (sandbox) and 4 (no write path) survived."
+}

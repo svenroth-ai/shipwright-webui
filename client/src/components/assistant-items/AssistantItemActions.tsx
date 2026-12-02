@@ -16,8 +16,9 @@
  * secret never reaches the browser: the server passes it to the CLI.
  *
  * While a decision runs every button of the item is disabled and says so.
- * Afterwards (success or not) the list is read again. A lost reply
- * (`outcomeUnknown`) may have decided the item anyway, so Approve and Decline
+ * Afterwards (success or not) the list is read again. A lost reply (the
+ * server's `outcomeUnknown`, a dropped connection, an unexplained 5xx:
+ * `mayHaveRun`) may have decided the item anyway, so Approve and Decline
  * stay held, in every place the item is shown (the hold is kept per item, not
  * per button set), until a read of the list has SUCCEEDED after that reply;
  * while the re-read fails they stay held and "Check again" re-reads (never
@@ -27,7 +28,7 @@
  * (`assistantItemModel.ts`).
  */
 import { useCallback, useEffect, useId, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from "react";
-import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import * as Popover from "@radix-ui/react-popover";
 import { Check, MessageSquare, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -36,7 +37,7 @@ import { assistantKeys } from "../../lib/assistantApi";
 import { approveItem, declineItem, itemKeys, type AssistantItemView, type AssistantItemsView } from "../../lib/itemsApi";
 import { buildTaskTerminalDeepLink } from "../../lib/taskDeepLink";
 import { MENU_CONTENT } from "../triage/triageMenuStyles";
-import { canApprove, canDecline, canDiscuss, decisionErrorText, outcomeUnknown, unavailableNote } from "./assistantItemModel";
+import { canApprove, canDecline, canDiscuss, decisionErrorText, mayHaveRun, unavailableNote } from "./assistantItemModel";
 
 /** Leadwright's reason limit (the route refuses longer ones with 400). */
 const REASON_MAX = 2000;
@@ -59,17 +60,22 @@ const LOOK = {
 
 type Decision = { verb: "approve" } | { verb: "decline"; reason: string };
 
-/** Item id -> when a decision on it came back with a lost reply. Shared by every button set of that item. */
-const heldSince = new Map<string, number>();
-const heldListeners = new Set<() => void>();
-function setHeld(itemId: string, at: number | null): void {
-  if (at === null) heldSince.delete(itemId);
-  else heldSince.set(itemId, at);
-  heldListeners.forEach((l) => l());
+/** Per query client (the one that holds the item list): item id -> when a decision on it may have run unseen.
+ *  Shared by every button set of that item. */
+type Holds = { since: Map<string, number>; listeners: Set<() => void> };
+const holdsByClient = new WeakMap<QueryClient, Holds>();
+function holdsOf(qc: QueryClient): Holds {
+  let h = holdsByClient.get(qc);
+  if (h === undefined) {
+    h = { since: new Map(), listeners: new Set() };
+    holdsByClient.set(qc, h);
+  }
+  return h;
 }
-function subscribeHeld(onChange: () => void): () => void {
-  heldListeners.add(onChange);
-  return () => heldListeners.delete(onChange);
+function setHeld(h: Holds, itemId: string, at: number | null): void {
+  if (at === null) h.since.delete(itemId);
+  else h.since.set(itemId, at);
+  h.listeners.forEach((l) => l());
 }
 
 /** Keeps a click or Enter/Space on an action from also opening the row's sheet. */
@@ -83,7 +89,17 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
   const [reason, setReason] = useState("");
   const reasonId = useId();
   // When a reply was lost: hold Approve and Decline until the list has been read successfully since then.
-  const heldAt = useSyncExternalStore(subscribeHeld, () => heldSince.get(item.itemId) ?? null);
+  const holds = holdsOf(qc);
+  const heldAt = useSyncExternalStore(
+    useCallback(
+      (onChange: () => void) => {
+        holds.listeners.add(onChange);
+        return () => holds.listeners.delete(onChange);
+      },
+      [holds],
+    ),
+    () => holds.since.get(item.itemId) ?? null,
+  );
   const listReadAt = useSyncExternalStore(
     useCallback((onChange: () => void) => qc.getQueryCache().subscribe(onChange), [qc]),
     () => qc.getQueryState(itemKeys.list)?.dataUpdatedAt ?? 0,
@@ -91,8 +107,8 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
   const held = heldAt !== null && listReadAt <= heldAt;
   // A successful read since the lost reply ends the hold for every button set of this item.
   useEffect(() => {
-    if (heldAt !== null && listReadAt > heldAt) setHeld(item.itemId, null);
-  }, [heldAt, listReadAt, item.itemId]);
+    if (heldAt !== null && listReadAt > heldAt) setHeld(holds, item.itemId, null);
+  }, [holds, heldAt, listReadAt, item.itemId]);
 
   // One key per item: the Inbox row, its sheet and the assistant page disable together while any of them decides.
   const mutationKey = ["item-decision", item.itemId] as const;
@@ -100,15 +116,21 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
   const decide = useMutation({
     mutationKey,
     mutationFn: (d: Decision) => (d.verb === "approve" ? approveItem(item.itemId) : declineItem(item.itemId, d.reason)),
-    onMutate: () => setHeld(item.itemId, null),
+    onMutate: () => setHeld(holds, item.itemId, null),
     onSuccess: () => {
       setDeclineOpen(false);
       setReason("");
       // Decided: drop it from the cached list now (the re-read below confirms it; a failed re-read cannot revive it).
-      qc.setQueryData<AssistantItemsView>(itemKeys.list, (old) => (old === undefined ? old : { ...old, items: old.items.filter((i) => i.itemId !== item.itemId) }));
+      // `updatedAt` keeps the last READ time: a local edit must not end another item's hold (only a real read does).
+      const readAt = qc.getQueryState(itemKeys.list)?.dataUpdatedAt;
+      qc.setQueryData<AssistantItemsView>(
+        itemKeys.list,
+        (old) => (old === undefined ? old : { ...old, items: old.items.filter((i) => i.itemId !== item.itemId) }),
+        { updatedAt: readAt },
+      );
     },
     onError: (err) => {
-      if (outcomeUnknown(err)) setHeld(item.itemId, Date.now());
+      if (mayHaveRun(err)) setHeld(holds, item.itemId, Date.now());
     },
     // Read the list (and the assistant's page: an approved output moves to "What it finished") again before the
     // buttons come back, also after a failure: a lost reply may have decided the item anyway.

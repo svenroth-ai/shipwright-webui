@@ -175,27 +175,162 @@
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/assistant-items/assistantItemModel.ts:103",
+          "line": null,
+          "finding": "Claim under doubt: no second decision while an earlier outcome is unknown — A dropped connection, an unexplained gateway 5xx or an unreadable body never sets the hold, because only the server's outcomeUnknown does.",
+          "suggestion": "Treat every failure that is not a definite refusal as may-have-run.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "hidden coupling",
+          "file": "client/src/components/assistant-items/AssistantItemActions.tsx:87-108",
+          "line": null,
+          "finding": "Claim under doubt: the hold lasts until a successful read — setQueryData from another item's success bumps dataUpdatedAt and ends the hold with no real read.",
+          "suggestion": "Keep updatedAt on the local edit, and test it.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/routes/org-approvals.ts:222-228",
+          "line": null,
+          "finding": "Claim under doubt: a reply that does not say what was asked is never success — pickConfirm accepts any result string.",
+          "suggestion": "Pin the result, or rebut.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/routes/org-approvals.ts:214-217",
+          "line": null,
+          "finding": "Claim under doubt: the reply describes the asked item — The nested item is not tied to the requested id.",
+          "suggestion": "Compare the ids, or note it.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-02T15:16:26.219186+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "doubt-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "c576ee2c478c647e155b167a5713aac9d486f7db"
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
+      "status": "completed",
+      "findings_count": 10,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/assistant-items/AssistantItemActions.tsx (~lines 70–90, `heldSince` is `useState` per component instance)",
+          "line": null,
+          "finding": "The \"held after `outcomeUnknown`\" guarantee is per-component-instance. When the Inbox row and its detail sheet (or the assistant page) render `AssistantItemActions` for the same item simultaneously, a lost reply in one instance holds only that instance's Approve/Decline; the other instance's buttons stay enabled, so the operator can re-send the decision from the sibling without the required successful re-read. The mutation itself is shared via `mutationKey`, but `heldSince` is not.",
+          "suggestion": "Derive \"held\" from shared state — e.g. store `heldSince` in the query cache (a small meta entry keyed by item id, or a module-level map) that all instances read via `useSyncExternalStore`, so the hold applies to every instance of the item's actions.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "server/src/routes/org-approvals.ts (pickTrust, `trusted !== requested`)",
+          "line": null,
+          "finding": "Requiring the reply's `trusted` to equal the requested value breaks the legitimate idempotent case: `state trust clear` on an already-untrusted lead plausibly replies `trusted: false, changed: false` (the CLI reports final state; `changed` exists precisely to distinguish this). That success is now returned as 502 `leadwright_reply_invalid` with `outcomeUnknown: true`, holding the operator's buttons for a write that did exactly what was asked.",
+          "suggestion": "Accept a reply when either `trusted === requested` or `changed === false` (and `trusted === !requested` matches current state); only mismatched changed replies are 502. Verify against the vendored CLI contract's `state trust clear` semantics first.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/external/design-review/serve.ts (CSP for non-index files: no `frame-ancestors`)",
+          "line": null,
+          "finding": "Non-`index.html` artifacts (screens, `app.js`) now ship `Content-Security-Policy: sandbox allow-scripts allow-modals` with no `frame-ancestors`, so any third-party site can frame them. The comment argues an opaque viewer frames them, but dropping the directive entirely removes the previous third-party framing block that existed for all responses. On a tailscale-hosted instance (non-443 https per the 4A3 residual), other tailnet peers could embed these artifacts.",
+          "suggestion": "Keep a `frame-ancestors` on every response; for screens, something like `frame-ancestors 'self' 'null'` is not expressible — so keep `'self'` plus allow the sandboxed viewer case (e.g. `frame-ancestors 'self' http://localhost: https://.ts.net` or accept and ADR the residual explicitly).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/src/pages/inbox/AssistantItems.tsx (removed exports `itemSentence`, local `useAssistantItems` redefined as a re-export)",
+          "line": null,
+          "finding": "itemSentence` (and the shape of `useAssistantItems`) were previously exported from `./AssistantItems`; the diff moves them without a compat shim. Any file outside this diff that imports `itemSentence` from `pages/inbox/AssistantItems` will now fail to compile. Also, the re-export means callers who mock `pages/inbox/AssistantItems`' `useAssistantItems` (as its own tests do via `itemsApi`) may behave differently than callers who imported the hook directly before.",
+          "suggestion": "Grep the client for `from \"./AssistantItems\"` / `from \"../../pages/inbox/AssistantItems\"` and repoint any remaining importers to `assistantItemModel`/`useAssistantItems` before shipping.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/assistant-items/AssistantItemActions.tsx (held + `refetchInterval: false`)",
+          "line": null,
+          "finding": "If the re-read after a lost reply fails with a QUIET error (`leadwright_absent`, `host_not_allowed`), polling stops (`refetchInterval: false`) and only the manual \"Check again\" button can clear the hold. That is defensible, but the held message (\"Checking whether it was decided…\") then persists indefinitely with no indication polling stopped.",
+          "suggestion": "When held and the list query is not polling, change the held message to say so and point at \"Check again\" as the only way forward (a one-line copy change).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/external/design-review/__tests__/serve.test.ts (bridge storage test via `vm.runInNewContext`)",
+          "line": null,
+          "finding": "The vm test is a reasonable smoke, but `vm.runInNewContext` supplies `window` as a fresh object without `document`, `location`, etc.; the bridge only touches `window.parent.postMessage` and storage, so it passes — but it would also pass if the bridge broke the viewer's unguarded storage usage in the real browser (the stand-in lacks e.g. `Storage` prototype semantics, index assignment, `JSON` round-tripping guarantees beyond what's asserted). The E2E overlay flow is the real guard; fine, but don't treat this as proving the viewer works with the stand-in.",
+          "suggestion": "If an existing E2E flow exercises the design viewer with draft-in-localStorage, add an assertion there that the draft survives within a session (in-memory stand-in) so a real-browser regression is caught.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/assistant-items/AssistantItemActions.tsx",
+          "line": 69,
+          "finding": "The uncertain-outcome lock belongs to the component instance that submitted the decision. If the Inbox detail sheet receives `outcomeUnknown` and the list refresh fails offline, closing the sheet exposes the same item in the row with Approve and Decline enabled. The operator can retry before a successful read.",
+          "suggestion": "Store the lock by item ID in shared state that survives navigation and closing the sheet. Clear it after a successful fresh read and test the failed-refresh sequence across both surfaces.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/assistant-items/AssistantItemActions.tsx",
+          "line": 85,
+          "finding": "After a confirmed decision, the success handler only clears the form. If the subsequent list refresh fails offline, the shared query retains the old open item and both decision buttons become enabled again.",
+          "suggestion": "Remove the decided item from the shared open-items cache on success, then invalidate the list and assistant page to reconcile with the server. Test a successful decision followed by a failed refresh.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/assistant-items/useAssistantItems.ts",
+          "line": 36,
+          "finding": "A transport failure on the first load returns an empty list, `isPending: false`, and `error: null`. The assistant page then says “Nothing waits for you” even though it could not read the list.",
+          "suggestion": "Expose the initial transport failure to the assistant page and render its load-error state. Preserve the Inbox’s existing offline behavior.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/assistant-item-actions.spec.ts",
+          "line": 36,
+          "finding": "toBeVisible()` can pass for a button that sits outside the viewport or is clipped by its container. The 375 px test could stay green if a layout regression pushes Discuss off the phone screen.",
+          "suggestion": "Assert that all three button bounds fit within the viewport and any clipping container before hovering or clicking. Include the Inbox detail sheet in the mobile check.  Overall assessment: ship-with-fixes. The shared actions fit the requested design, but decision state needs to stay consistent across surfaces when a refresh fails. This review used the supplied diff because workspace access was blocked, so the tests and referenced brief and mockups were unverified.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-02T15:10:18.737338+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: bug\n  Severity: medium\n  File: client/src/components/assistant-items/AssistantItemActions.tsx (~lines 70–90, `heldSince` is `useState` per component instance)\n  Finding: The \"held after `outcomeUnknown`\" guarantee is per-component-instance. When the Inbox row and its detail sheet (or the assistant page) render `AssistantItemActions` for the same item simultaneously, a lost reply in one instance holds only that instance's Approve/Decline; the other instance's buttons stay enabled, so the operator can re-send the decision from the sibling without the required successful re-read. The mutation itself is shared via `mutationKey`, but `heldSince` is not.\n  Suggestion: Derive \"held\" from shared state — e.g. store `heldSince` in the query cache (a small meta entry keyed by item id, or a module-level map) that all instances read via `useSyncExternalStore`, so the hold applies to every instance of the item's actions.\n\n- Category: edge-case\n  Severity: medium\n  File: server/src/routes/org-approvals.ts (pickTrust, `trusted !== requested`)\n  Finding: Requiring the reply's `trusted` to equal the requested value breaks the legitimate idempotent case: `state trust clear` on an already-untrusted lead plausibly replies `trusted: false, changed: false` (the CLI reports final state; `changed` exists precisely to distinguish this). That success is now returned as 502 `leadwright_reply_invalid` with `outcomeUnknown: true`, holding the operator's buttons for a write that did exactly what was asked.\n  Suggestion: Accept a reply when either `trusted === requested` or `changed === false` (and `trusted === !requested` matches current state); only mismatched *changed* replies are 502. Verify against the vendored CLI contract's `state trust clear` semantics first.\n\n- Category: security\n  Severity: low\n  File: server/src/external/design-review/serve.ts (CSP for non-index files: no `frame-ancestors`)\n  Finding: Non-`index.html` artifacts (screens, `app.js`) n […truncated]\n\n[openai] - **Category:** spec  \n  **Severity:** medium  \n  **File:** client/src/components/assistant-items/AssistantItemActions.tsx:69  \n  **Finding:** The uncertain-outcome lock belongs to the component instance that submitted the decision. If the Inbox detail sheet receives `outcomeUnknown` and the list refresh fails offline, closing the sheet exposes the same item in the row with Approve and Decline enabled. The operator can retry before a successful read.  \n  **Suggestion:** Store the lock by item ID in shared state that survives navigation and closing the sheet. Clear it after a successful fresh read and test the failed-refresh sequence across both surfaces.\n\n- **Category:** bug  \n  **Severity:** medium  \n  **File:** client/src/components/assistant-items/AssistantItemActions.tsx:85  \n  **Finding:** After a confirmed decision, the success handler only clears the form. If the subsequent list refresh fails offline, the shared query retains the old open item and both decision buttons become enabled again.  \n  **Suggestion:** Remove the decided item from the shared open-items cache on success, then invalidate the list and assistant page to reconcile with the server. Test a successful decision followed by a failed refresh.\n\n- **Category:** bug  \n  **Severity:** low  \n  **File:** client/src/components/assistant-items/useAssistantItems.ts:36  \n  **Finding:** A transport failure on the first load returns an empty list, `isPending: false`, and `error: null`. The assistant page then says “Nothing waits for you” even though it could not read the list.  \n  **Suggestion:** Expose the initial transport failure to the assistant page and render its load-error state. Preserve the Inbox’s existing offline behavior.\n\n- **Category:** test  \n  **Severity:** low  \n  **File:** client/e2e/flows/assistant-item-actions.spec.ts:36  \n  **Finding:** `toBeVisible()` can pass for a button that sits outside the viewport or is clipped by its container. The 375 px test could stay green if a  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
     },
     "spec": {
       "review_type": "spec",
