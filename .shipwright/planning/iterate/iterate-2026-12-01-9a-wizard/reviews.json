@@ -133,44 +133,26 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 3,
+      "findings_count": 1,
       "findings": [
         {
-          "severity": "medium",
+          "severity": "low",
           "category": "correctness",
-          "file": "server/src/external-routes-wiring.test.ts",
-          "line": 125,
-          "finding": "No test covers the production wiring added by 581f27fe7 (wireAssistantWizard, external-routes-wiring.ts:127, 162-171): that buildExternalRoutesArgs sets args.assistantWizard, that a cross-site wizard write is refused by start.operatorRouteGuard, and that the refusal lands in the same operator-route audit file. org-assistant-wizard.test.ts builds its own guard with a no-op audit. The wiring is correct by reading today.",
-          "suggestion": "Extend the 'one audit file' test: cross-site POST to /api/org/assistants and /api/org/assistants/skill-check-task, assert 403 operator_route_refused, all four paths in one audit file, no .1 file. Carried to 9B.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "server/src/external/org/mount.ts",
-          "line": 74,
-          "finding": "operatorRouteGuard property indented 8 spaces vs 6 for siblings (merge leftover).",
-          "suggestion": "Re-indent.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "server/src/routes/org-assistant-wizard.ts",
-          "line": 99,
-          "finding": "failure() has two consecutive JSDoc blocks; the first is orphaned.",
-          "suggestion": "Merge them.",
+          "file": "server/src/routes/org-assistant-wizard.test.ts",
+          "line": 137,
+          "finding": "CAP and NG patterns are asserted; no test checks body.intent.scenarios (SCN-1 is in the fixture) and none tests the 1-4 digit bound or a wrong-prefix id.",
+          "suggestion": "Add expect(body.intent.scenarios) next to line 137 and one negative id (NG-12345 or CAP-2 under non_goals). Carried to 9B.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-02T07:53:55.933119+00:00",
+      "completed_at": "2026-12-02T08:14:23.213991+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "reviewer_notes": "3f-bis Stage-2 at pinned head c84d5f046 (orchestrator-delegated, opus; reviewer read files at HEAD, no shell). Confirmed by reading: both wizard writes (POST /api/org/assistants, POST /api/org/assistants/skill-check-task) mount deps.operatorGuard = start.operatorRouteGuard, behind orgWriteGuard, host check and 64 KB body cap; start, fold, wizard and 14A archived restore share one fileOperatorRouteAudit(registryDir) sink. Operator secret only in the stdin object (spread after input), scrubbed from stderr and replies, never returned. CLI replies projected (no env, claudeOnlyEnv, host paths); failures carry code, slug-checked reason, 422 message, applied/outcomeUnknown/retryable. leadsRoot on every CLI call incl. contract check; operator calls pass sdkSessionsPath = registryDir/sdk-sessions.json. Contract command (v1 + secretsContractVersion 2) before every write. Broken vs absent: create-availability present/broken/cli_ready/absent; broken never asks the CLI. Earlier-round f […truncated]"
+      "reviewer_notes": "3f-bis Stage-2 re-review at pinned head a4196090 (orchestrator-delegated, opus). a4196090 replaces new RegExp(`^${prefix}-\\d{1,4}$`) with literal /^CAP-\\d{1,4}$/, /^SCN-\\d{1,4}$/, /^NG-\\d{1,4}$/ (assistant-wizard-views.ts:46-50); the prefix came only from the closed union CAP|SCN|NG with no metacharacters, flags identical (none), Record<union, RegExp> enforces every key at compile time, regexes now built once at module load. Equivalent behaviour; clears the Semgrep detect-non-literal-regexp alert. Baseline items from the full review at c84d5f046 (1 medium missing production wiring test, 2 low tidy items) unchanged and carried to 9B."
     },
     "doubt": {
       "review_type": "doubt",
@@ -224,7 +206,7 @@
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-02T07:58:47.353613+00:00",
+      "completed_at": "2026-12-02T08:14:23.483144+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
@@ -362,7 +344,7 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-02T07:51:08.407462+00:00",
+      "completed_at": "2026-12-02T08:13:33.512841+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
@@ -373,28 +355,28 @@
           "ac": "item-1",
           "verdict": "matches",
           "diff_location": "client/src/components/wizard/AssistantWizard/assistantWizardState.ts:193",
-          "reason": "buildAssistantRecord sends stage proposes, wake {event:{type:'output_approved',from:'content-planner'}} taken from the `wake options --new` option, and approver 'you' when the stage is not watches; the server route passes the record unchanged to `state create <id> --stdin` through runLeadwrightOperatorCli (server/src/routes/org-assistant-wizard.ts:261).",
+          "reason": "The PASS at c84d5f046 still holds; the two later commits touch only reviews.json and the item-id regex in assistant-wizard-views.ts, not buildAssistantRecord or the state create --stdin route.",
           "weakens": false
         },
         {
           "ac": "item-2",
           "verdict": "matches",
           "diff_location": "client/src/components/wizard/AssistantWizard/WakeStep.tsx:120",
-          "reason": "The approver select is disabled and aria-disabled in watches, and buildAssistantRecord only sets record.approver when stage !== 'watches' (assistantWizardState.ts:215).",
+          "reason": "Untouched; in watches the approver is still greyed out and not sent.",
           "weakens": false
         },
         {
           "ac": "item-3",
           "verdict": "matches",
           "diff_location": "client/src/components/wizard/AssistantWizard/SkillCheckStep.tsx:32",
-          "reason": "Step 3 runs the synchronous `skill check` as soon as it opens, with no task; the intent task only starts when the operator asks for it. finishCheck blocks Finish while checkTaskId is set and the status is not done or failed (assistantWizardState.ts:179). The only relaxation is 'stop waiting' after 3 failed reads in a row, recorded as a gap in mini-plan.md:34.",
+          "reason": "Untouched; the regex change keeps the same accepted CAP/SCN/NG ids. Known 'stop waiting' gap unchanged.",
           "weakens": false
         },
         {
           "ac": "item-4",
           "verdict": "matches",
           "diff_location": "client/src/components/org/FirstAssistantLink.tsx:24",
-          "reason": "OrgPage renders FirstAssistantLink only when presence is absent (OrgPage.tsx:99-103), and the link shows only for create-availability 'cli_ready'. A broken file gives presence 'broken' and only OrgPageErrorState; the server never turns broken into absent (org-assistant-wizard.ts:198).",
+          "reason": "Untouched; a broken file is still never treated as absent.",
           "weakens": false
         }
       ]
