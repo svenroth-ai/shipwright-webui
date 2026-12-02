@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-02-board-task-state-search-triage-perf",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T14:15:51.671757+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "sonnet",
+      "transport": "agent"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T14:19:46.443815+00:00",
+      "disposition": "scope, data model and UI were agreed with the operator in the interactive analysis before build; spec, code and doubt reviewers covered the built result",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "no-spawn-site"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": null,
+          "file": "server/src/core/triage-origin-async.ts",
+          "line": 93,
+          "finding": "failed git show cached as empty origin snapshot [fixed]",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": null,
+          "file": "server/src/core/task-states-store.ts",
+          "line": 46,
+          "finding": "non-atomic write; ELOCKED surfaced as 500 [fixed]",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "server/src/core/triage-origin-async.ts",
+          "line": 65,
+          "finding": "snapshotCache never evicted [fixed]",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/hooks/useTriage.ts",
+          "line": 194,
+          "finding": "stale actions for item dismissed elsewhere [accepted (cosmetic)]",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T13:48:14.290123+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "sonnet",
+      "transport": "agent",
+      "verdict": "pass"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "client/src/hooks/useTriage.ts",
+          "line": null,
+          "finding": "Claim under doubt: nothing needs dismissed/promoted items from GET /api/triage/:project — Searched client, e2e, server, scripts. Only consumer is client/src/hooks/useTriage.ts; useTriageDisplayItem may show stale action buttons for an item dismissed elsewhere (a click is rejected with 409). Cosmetic.",
+          "suggestion": "Accepted as cosmetic.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/external/tasks/patch.ts:219",
+          "line": null,
+          "finding": "Claim under doubt: taskStateId is validated as a user-selectable id — isTaskStateId accepted builtin-* ids via PATCH.",
+          "suggestion": "FIXED: PATCH now rejects builtin- ids (test added).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "server/src/core/task-states.ts:108",
+          "line": null,
+          "finding": "Claim under doubt: editing a custom state keeps tasks attached — A PUT entry without id gets a fresh id; Settings editor always round-trips existing ids, and a dangling id renders as a removed state.",
+          "suggestion": "Accepted: UI always sends ids; dangling ids shown as removed.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T13:47:32.231731+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "sonnet",
+      "transport": "agent",
+      "verdict": "pass"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/external/BoardFilterToolbar.tsx (FacetFilterMenu for Tags, `total={stateTotal}`)",
+          "line": null,
+          "finding": "The Tags filter menu's \"All\" row count is passed `stateTotal` — the sum of task-state counts — instead of a tag-derived total. On a board where the two axes diverge (e.g. untagged tasks, or tasks with multiple tags), the \"All\" row shows a meaningless/wrong number.",
+          "suggestion": "Compute a tag total (e.g. number of distinct-tagged tasks or sum of tag counts, per the intended semantics) and pass that; keep `stateTotal` only for the Task state menu.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/common/TagChipsInput.tsx (commit / onKeyDown)",
+          "line": null,
+          "finding": "MAX_TAG_LENGTH` truncation happens only at commit, so a user can type a 50-char draft and only discover the tag was silently clipped to 40 chars when it becomes a chip (or worse, when the form saves the raw string — the save-side parser, unchanged, has no length guard, so a long draft committed only via form submit with a trailing draft never gets truncated at all).",
+          "suggestion": "Enforce the cap at the `onChange`/typing boundary (or note the save path truncates) so the user sees the limit while typing; at minimum confirm the forms' submit parser caps tag length, since the diff states the save path is unchanged.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/src/components/external/BoardSearchInput.test.tsx (\"Escape and the × button clear immediately\")",
+          "line": null,
+          "finding": "The final assertion (`input.value` empty after clicking the × button) doesn't verify the debounce-push of the cleared value happened — `commit` is `vi.fn()` but never asserted after the clear-button click. A regression where the × button clears the visible text but stops pushing \"\" to `useBoardFilters` would still pass.",
+          "suggestion": "Add `expect(commit).toHaveBeenLastCalledWith(\"\")` after the clear-button click (and advance timers if the push is debounced).  Everything else checks out: the portal/dnd Space-Enter fix (`ownDomOnly`) guards correctly on DOM containment and doesn't break real card drags; the session-state filter testids are byte-identical through the `FacetFilterMenu` refactor; `useBoardFilters` ANDs the three new axes correctly and `clearAllFilters` resets them; the PATCH route validates ids (slug check, builtin rejection, 400 on garbage) and clearing via `\"\"`/`null` is covered end-to-end; the task-states store handles missing/corrupt files, locking, and atomic rename; the triage open-only change is opt-out via `?status=all` and existing tests were updated; the mirror-parity test is a reasonable drift guard; the `useEditTaskForm` patch-diff (`taskStateId !== (task.taskStateId ?? \"\")`) correctly sends `\"\"` to clear.  Overall: a large, well-tested change; the only functional defect found is a wrong count on the Tags menu's \"All\" row plus two minor test/UX gaps — ship-as-is is defensible, but the tags total is a one-line fix worth taking.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": null,
+          "line": null,
+          "finding": "The board offers a Tags filter for every task, but the Edit dialog still hides the tag editor when the task’s action omits `tags` from its configured fields. The submit handler also skips tag updates for those tasks. Users therefore cannot add or remove board tags on those cards through the UI.",
+          "suggestion": "Make free tags available as board metadata across action configurations and apply the same rule when building the PATCH.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": null,
+          "line": null,
+          "finding": "When `git show` fails, the fallback caches an empty snapshot even if `git ls-tree` confirms the file exists. A timeout or output-buffer failure can hide delivered Triage items for as long as the upstream SHA stays unchanged, while the API reports the snapshot as available. The blob read also uses the moving ref, so a concurrent fetch can cache a new blob under an old SHA.",
+          "suggestion": "Use the resolved SHA for both object reads. Cache an empty snapshot only when `ls-tree` succeeds and returns no matching path, and leave the snapshot uncached when the file exists but its content could not be read.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": null,
+          "line": null,
+          "finding": "The state editor remains editable during a save. Editing calls `save.reset()`, which clears the pending state observed by the component while the PUT is still running. A second save can then send another full-list replacement, with success handlers and server writes able to complete out of order.",
+          "suggestion": "Disable editing during the PUT, or preserve edits made during the request and serialize follow-up saves.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": null,
+          "line": null,
+          "finding": "The existing unqualified GET silently drops promoted and dismissed items. The modified route tests show two existing consumers that previously read dismissal results through that URL. Any caller still using the old URL for history now receives an incomplete list.",
+          "suggestion": "Preserve the endpoint’s default response and have the Triage page explicitly request open items.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": null,
+          "line": null,
+          "finding": "Playwright’s `keyboard.type()` inserts spaces through text input, bypassing the Space `keydown` that dnd-kit intercepted. The browser test can pass with the Space regression still present if Enter works.",
+          "suggestion": "Use `keyboard.press(\"Space\")` between the words and retain the value assertions for both fields.  Overall assessment — ship-with-fixes. The board filter model and portal event guard address the core goals, but the Triage cache can hide delivered items and the tag editor leaves some tasks outside the new workflow. This was a static review of the supplied diff. The workspace shell was blocked, so I could not verify additional callers or run tests.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-02T14:24:52.685224+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] **Findings**\n\n- Category: bug\n  Severity: low\n  File: client/src/components/external/BoardFilterToolbar.tsx (FacetFilterMenu for Tags, `total={stateTotal}`)\n  Finding: The Tags filter menu's \"All\" row count is passed `stateTotal` — the sum of *task-state* counts — instead of a tag-derived total. On a board where the two axes diverge (e.g. untagged tasks, or tasks with multiple tags), the \"All\" row shows a meaningless/wrong number.\n  Suggestion: Compute a tag total (e.g. number of distinct-tagged tasks or sum of tag counts, per the intended semantics) and pass that; keep `stateTotal` only for the Task state menu.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/components/common/TagChipsInput.tsx (commit / onKeyDown)\n  Finding: `MAX_TAG_LENGTH` truncation happens only at commit, so a user can type a 50-char draft and only discover the tag was silently clipped to 40 chars when it becomes a chip (or worse, when the form saves the raw string — the save-side parser, unchanged, has no length guard, so a long draft committed only via form submit with a trailing draft never gets truncated at all).\n  Suggestion: Enforce the cap at the `onChange`/typing boundary (or note the save path truncates) so the user sees the limit while typing; at minimum confirm the forms' submit parser caps tag length, since the diff states the save path is unchanged.\n\n- Category: test\n  Severity: low\n  File: client/src/components/external/BoardSearchInput.test.tsx (\"Escape and the × button clear immediately\")\n  Finding: The final assertion (`input.value` empty after clicking the × button) doesn't verify the debounce-push of the cleared value happened — `commit` is `vi.fn()` but never asserted after the clear-button click. A regression where the × button clears the visible text but stops pushing \"\" to `useBoardFilters` would still pass.\n  Suggestion: Add `expect(commit).toHaveBeenLastCalledWith(\"\")` after the clear-button click (and advance timers if the push is debounced).\n\nEv […truncated]\n\n[openai] - Category: spec\n  Severity: medium  \n  `client/src/components/external/EditTaskModalFields.tsx:239`  \n  Finding: The board offers a Tags filter for every task, but the Edit dialog still hides the tag editor when the task’s action omits `tags` from its configured fields. The submit handler also skips tag updates for those tasks. Users therefore cannot add or remove board tags on those cards through the UI.  \n  Suggestion: Make free tags available as board metadata across action configurations and apply the same rule when building the PATCH.\n\n- Category: bug\n  Severity: high  \n  `server/src/core/triage-origin-async.ts:105`  \n  Finding: When `git show` fails, the fallback caches an empty snapshot even if `git ls-tree` confirms the file exists. A timeout or output-buffer failure can hide delivered Triage items for as long as the upstream SHA stays unchanged, while the API reports the snapshot as available. The blob read also uses the moving ref, so a concurrent fetch can cache a new blob under an old SHA.  \n  Suggestion: Use the resolved SHA for both object reads. Cache an empty snapshot only when `ls-tree` succeeds and returns no matching path, and leave the snapshot uncached when the file exists but its content could not be read.\n\n- Category: bug\n  Severity: medium  \n  `client/src/components/settings/TaskStatesCard.tsx:46`  \n  Finding: The state editor remains editable during a save. Editing calls `save.reset()`, which clears the pending state observed by the component while the PUT is still running. A second save can then send another full-list replacement, with success handlers and server writes able to complete out of order.  \n  Suggestion: Disable editing during the PUT, or preserve edits made during the request and serialize follow-up saves.\n\n- Category: regression\n  Severity: medium  \n  `server/src/routes/triage.ts:243`  \n  Finding: The existing unqualified GET silently drops promoted and dismissed items. The modified route tests show two existing  […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      },
+      "model_tier": "sonnet"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T13:47:30.435636+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "sonnet",
+      "transport": "agent",
+      "verdict": "pass"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T14:19:46.655033+00:00",
+      "disposition": "scope, data model and UI were agreed with the operator in the interactive analysis before build; spec, code and doubt reviewers covered the built result",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "no-spawn-site"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T14:19:47.272924+00:00",
+      "disposition": "scope, data model and UI were agreed with the operator in the interactive analysis before build; spec, code and doubt reviewers covered the built result",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "no-spawn-site"
+    }
+  }
+}

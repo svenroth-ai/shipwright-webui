@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { GlobalSettings } from "../types/settings.js";
 import { migrateLegacyRuntimeDefault } from "../core/settings-reader.js";
 import { isValidCodextenderPort } from "../core/codextender-proxy-probe.js";
+import { createTaskStatesRoutes } from "./task-states.js";
 
 export interface SettingsDeps {
   readFile: (path: string, encoding: string) => Promise<string>;
@@ -105,6 +106,8 @@ export function createSettingsRoutes(
     }
     return c.json({ data: merged });
   });
+
+  app.route("/", createTaskStatesRoutes());
 
   return app;
 }

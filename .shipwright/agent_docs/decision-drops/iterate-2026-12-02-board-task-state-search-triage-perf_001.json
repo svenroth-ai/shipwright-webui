@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-02-board-task-state-search-triage-perf",
+  "date": "2026-12-02",
+  "section": "Iterate — feature: board Task state, tags, search and filters; triage speed",
+  "title": "Task state is a separate user-owned list next to the technical Session state; boardColumn stays the only column source",
+  "context": "GitHub #660 asked for extra board states (paused, under review). The existing state is derived from the Claude session in code and cannot be set by hand. The Edit dialog also swallowed Space/Enter, and the Triage page blocked on synchronous git calls.",
+  "decision": "Add a user-owned `taskStateId` per task, chosen from an extensible global list (Settings; defaults Paused/Under review/Blocked/Waiting; Backlog/In Progress/Done listed but locked). Relabel the technical state 'Session state'. Add free tags, board search and combined filters. Make triage git probes async with singleflight+TTL memo and return only open items by default.",
+  "consequences": "Task state does NOT drive columns yet: boardColumn stays the sole column source (DO-NOT #23). Follow-ups recorded here: launch sets Task state 'In Progress', reopen/close map to the right column, columns become dynamic from the task-state list. GET /api/triage/:project now omits dismissed/promoted rows unless ?status=all. Removed list entries leave dangling ids on tasks, shown as 'removed'.",
+  "rationale": "A separate list keeps the machine-set session state trustworthy while giving a meaningful, filterable workflow label; tags remain free-form. Async git removes the event-loop block that made Triage slow.",
+  "rejected": "Extra values in the session state (code-set, cannot be hand-edited); tags only (no ordered, coloured workflow list); a second column source (violates DO-NOT #23); polling only the selected project on Triage (page aggregates all projects).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-board-task-state-search-triage-perf-board-task-state.md"
+}

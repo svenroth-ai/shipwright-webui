@@ -103,7 +103,7 @@ describe("triage routes — outbox union (F0.5 surface=api)", () => {
     expect(outboxRaw).toContain('"newStatus":"dismissed"');
 
     // End-to-end: the item now reads back dismissed through the real route.
-    const res = await h.app.request("/api/triage/proj-a");
+    const res = await h.app.request("/api/triage/proj-a?status=all");
     const body = await res.json();
     const item = (body.items as Array<{ id: string; status: string }>).find(
       (i) => i.id === "trg-0a0b0c0d",

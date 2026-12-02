@@ -30,6 +30,7 @@ import { StandaloneViewCard } from "../components/settings/StandaloneViewCard";
 import { ReminderMailCard } from "../components/settings/ReminderMailCard";
 import { CodexSettingsCard } from "../components/settings/CodexSettingsCard";
 import { StackProfilesCard } from "../components/settings/StackProfilesCard";
+import { TaskStatesCard } from "../components/settings/TaskStatesCard";
 import { useStandaloneView } from "../lib/standaloneView";
 import { PageHead } from "../components/common/PageHead";
 
@@ -68,6 +69,8 @@ export default function SettingsPage() {
         >
           {/* Reminder mail (W4): server-side, off by default; the password is write-only. */}
           <ReminderMailCard />
+          {/* GitHub #660 — user-maintained Task-state list (separate from the session state). */}
+          <TaskStatesCard />
           {/* Terminal preferences (client-local). */}
           <TerminalSettingsCard />
           {/* Standalone view — hide Triage + Ship's Log (per browser). */}

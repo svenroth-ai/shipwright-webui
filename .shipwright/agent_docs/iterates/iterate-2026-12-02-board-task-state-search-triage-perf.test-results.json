@@ -1,0 +1,126 @@
+{
+  "last_updated": "2026-09-19",
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-02-board-task-state-search-triage-perf",
+    "date": "2026-12-02",
+    "unit": {
+      "status": "passed",
+      "passed": 11279,
+      "skipped": 35,
+      "total": 11314
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 4,
+      "skipped": 0,
+      "total": 4
+    },
+    "design_fidelity": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Space/Enter typeable in Edit dialog opened from a board card",
+          "disposition": "tested",
+          "evidence": "TaskBoardColumns.edit-dialog-typing.test.tsx + e2e board-task-state-search-tags.spec.ts 'Edit dialog from the board accepts Space and Enter' PASSED"
+        },
+        {
+          "behavior": "Task-state list: defaults, builtins locked, normalisation (limits, dedupe, colour whitelist)",
+          "disposition": "tested",
+          "evidence": "server/src/core/task-states.test.ts PASSED"
+        },
+        {
+          "behavior": "Task-state server/client mirror parity",
+          "disposition": "tested",
+          "evidence": "server/src/test/task-states-mirror.test.ts PASSED"
+        },
+        {
+          "behavior": "PATCH taskStateId: set, clear, reject malformed and builtin ids, editable after start",
+          "disposition": "tested",
+          "evidence": "server/src/external/routes.task-state-patch.test.ts PASSED (4 tests)"
+        },
+        {
+          "behavior": "Settings Task-states card: add/rename/delete/validate/save",
+          "disposition": "tested",
+          "evidence": "client/src/components/settings/TaskStatesCard.test.tsx PASSED"
+        },
+        {
+          "behavior": "Tag chips input: commit, backspace, draft preserved, suggestions",
+          "disposition": "tested",
+          "evidence": "client/src/components/common/TagChipsInput.test.tsx PASSED; e2e 'tags: add in Edit dialog' PASSED"
+        },
+        {
+          "behavior": "Board search debounce, Escape clear, external reset",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/BoardSearchInput.test.tsx PASSED; e2e 'search narrows the board by title' PASSED"
+        },
+        {
+          "behavior": "Filter model: search, task state (incl. none bucket), tags any/all, counts",
+          "disposition": "tested",
+          "evidence": "client/src/lib/boardFilterModel.test.ts + hooks/useBoardFilters.axes.test.ts PASSED"
+        },
+        {
+          "behavior": "Task state set from card menu, badge shown, filter narrows",
+          "disposition": "tested",
+          "evidence": "e2e 'task state: set from the card menu, badge shows, filter narrows' PASSED"
+        },
+        {
+          "behavior": "Triage async origin probe: singleflight, memo, failure not cached, cache per project",
+          "disposition": "tested",
+          "evidence": "server/src/core/triage-origin-async.test.ts PASSED"
+        },
+        {
+          "behavior": "Triage board returns open items only unless ?status=all",
+          "disposition": "tested",
+          "evidence": "server/src/routes/triage.board-open-only.test.ts PASSED"
+        },
+        {
+          "behavior": "Whole suites green in WSL (F0)",
+          "disposition": "tested",
+          "evidence": "F0 green: server 5855 passed/35 skipped, client 5424 passed"
+        }
+      ],
+      "counts": {
+        "testable": 12,
+        "tested": 12,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "playwright test client/e2e/flows/board-task-state-search-tags.spec.ts",
+      "exit_code": 0,
+      "tests_run": 4,
+      "evidence_path": ".shipwright/tmp-evidence/playwright.json",
+      "timestamp": "2026-12-02T14:15:37Z"
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-02-board-task-state-search-triage-perf",
+    "commit": "7ad452617ece30756641f1d663c1327be0e73ef4",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}
