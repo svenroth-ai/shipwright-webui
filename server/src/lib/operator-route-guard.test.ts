@@ -94,12 +94,25 @@ describe("operator-route guard (WU B2)", () => {
     "under the tailscale profile accepts what a real phone browser sends over plain http from %s: a trusted Origin and no Sec-Fetch-Site",
     async (origin) => {
       const { cli, audit, post } = harness(tailscale);
-      const res = await post({ origin });
+      const res = await post({ origin, host: new URL(origin).host });
       expect(res.status).toBe(200);
       expect(cli).toHaveBeenCalledTimes(1);
       expect(audit[0]).toMatchObject({ outcome: "passed", origin, secFetchSite: null, userAgent: UA });
     },
   );
+
+  // @covers FR-01.71
+  it.each([
+    ["another tailnet host's page", "http://x.othertailnet.ts.net:5173", "box.tail1234.ts.net:5173"],
+    ["the right host on another port", "http://box.tail1234.ts.net:9999", "box.tail1234.ts.net:5173"],
+    ["a request with no Host", "http://box.tail1234.ts.net:5173", undefined],
+  ])("with no Sec-Fetch-Site, %s is refused: the Origin must name the host the request arrived on", async (_name, origin, host) => {
+    const { cli, audit, post } = harness(tailscale);
+    const res = await post({ origin, ...(host === undefined ? {} : { host }) });
+    expect(res.status).toBe(403);
+    expect(cli).not.toHaveBeenCalled();
+    expect(audit[0]).toMatchObject({ outcome: "refused", reason: "origin_host_mismatch" });
+  });
 
   // @covers FR-01.71
   it("a request with no Origin and no Sec-Fetch-Site (plain curl to localhost) is refused with 403, the CLI is not called, and the audit records the User-Agent", async () => {

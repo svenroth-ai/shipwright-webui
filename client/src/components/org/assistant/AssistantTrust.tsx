@@ -65,7 +65,7 @@ export function AssistantTrust({ view }: { view: AssistantPageView }) {
           />
           <span>{trust.isPending ? (on ? "Switching off…" : "Switching on…") : label}</span>
         </button>
-        <span className="text-[12px] text-[var(--muted)]">{on ? "Its approvals count without your confirm." : "Its approvals wait for your confirm."}</span>
+        <span className="text-[12px] text-[var(--muted)]">{on ? "While it acts, its approvals count without your confirm." : "Its approvals wait for your confirm."}</span>
       </div>
       {trust.isError && (
         <p className="m-0 mt-1 text-[12px]" role="alert" data-testid="assistant-trust-error">

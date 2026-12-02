@@ -78,15 +78,28 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 17,
+          "finding": "Stage-2 code-reviewer (opus). First pass at f20e0b3 returned revise (assistant-items missing from READER_ONLY_GETS, second guard instance, confirm header comment); all fixed in 42ad6e3. Re-review at 42ad6e3: approve, one low comment inconsistency on line 17 fixed in the finalization commit. Carried over: duplicated hostAllowlist helper, itemsInvalid detail text with a state path (same as WU 10).",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-02T07:34:53.754449+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "code-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "42ad6e35c49d5d963f19f2baab9a260993255509"
     },
     "doubt": {
       "review_type": "doubt",

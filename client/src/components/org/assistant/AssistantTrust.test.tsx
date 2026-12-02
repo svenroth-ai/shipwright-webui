@@ -116,7 +116,7 @@ describe("AssistantTrust — Trust its approvals (WU 6)", () => {
     renderTrust(view({ trustsApprover: true }));
     const sw = screen.getByTestId("assistant-trust-switch");
     expect(sw.getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByTestId("assistant-trust").textContent).toContain("Its approvals count without your confirm.");
+    expect(screen.getByTestId("assistant-trust").textContent).toContain("While it acts, its approvals count without your confirm.");
     fireEvent.click(sw);
     await waitFor(() => expect(setTrust).toHaveBeenCalledWith("writer", "planner", false));
   });

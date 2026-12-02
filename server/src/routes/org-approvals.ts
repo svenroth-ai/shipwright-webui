@@ -14,7 +14,7 @@
  *   POST /api/org/items/:itemId/decline   body { reason }   (a reason is required)
  *     `leadwright item approve|decline <id> [--reason=<text>]`, operator only.
  *   POST /api/org/outputs/:outputId/confirm   body { reason? }
- *     `leadwright output confirm <id>`: the operator's confirm of an
+ *     `leadwright output confirm <id> [--reason=<text>]`: the operator's confirm of an
  *     assistant's approval (`assistant_approval`).
  *   POST /api/org/leads/:leadId/trust   body { approver, trusted }
  *     `leadwright state trust set|clear <id> --approver <approver>`. With
@@ -224,13 +224,13 @@ function pickTrust(id: string, approver: string): (reply: LeadwrightCliReply) =>
 }
 
 /**
- * The four operator POSTs. Their own guards (host allowlist, orgWriteGuard,
- * then the operator-route guard) run on each route: they are mounted before
+ * The four operator POSTs. Their own guards (host allowlist, the operator-route guard (so every refusal is audited),
+ * then orgWriteGuard, whose 415 rule stays) run on each route: they are mounted before
  * the `/api/org/*` middleware of `createOrgApiRouter`, which therefore does
  * not run first.
  */
 export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): void {
-  const guards = every(hostAllowlist(deps.honoHost), orgWriteGuard, deps.operatorGuard);
+  const guards = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard);
 
   const decide = (verb: "approve" | "decline") =>
     app.post(`/api/org/items/:itemId/${verb}`, guards, async (c) => {

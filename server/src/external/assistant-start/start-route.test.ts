@@ -119,7 +119,7 @@ describe("start route: who may call", () => {
   // @covers FR-01.71
   it("operator decision 2026-12-01: a phone on plain-http Tailscale sends no Sec-Fetch-Site, only a trusted Origin, and is accepted", async () => {
     const h = harness({ policyEnv: { SHIPWRIGHT_NETWORK_PROFILE: "tailscale" } });
-    const res = await h.post({ "content-type": "application/json", origin: "http://100.64.0.1:5173" });
+    const res = await h.post({ "content-type": "application/json", origin: "http://100.64.0.1:5173", host: "100.64.0.1:5173" });
     expect(res.status).not.toBe(403);
   });
 });
