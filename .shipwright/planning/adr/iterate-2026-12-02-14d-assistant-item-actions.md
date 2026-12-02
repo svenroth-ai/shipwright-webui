@@ -32,8 +32,8 @@ reachable from agent-authored design-review pages served on the WebUI's own orig
 - **learning_fold stays a link** (the fold reminder above the list). Folding takes `--if-match` with the list
   the operator saw, and only the assistant page shows that list, so a one-click Approve in the Inbox would fold
   a list nobody read.
-- A lost reply (`outcomeUnknown`) holds Approve and Decline for that item **in every place it is shown**
-  until a read of the list has succeeded after that reply. A failed re-read keeps the hold, and "Check again"
+- A lost reply (`outcomeUnknown`) holds Approve and Decline for that item **in every place it is shown in
+  this tab** (one query client; a second tab or device is guarded only by Leadwright's own state check) until a read of the list has succeeded after that reply. A failed re-read keeps the hold, and "Check again"
   re-reads but never re-sends. A decision Leadwright confirmed drops the item from the cached list at once.
   While any instance is deciding, all of them are disabled (shared `mutationKey`).
 - Server hardening carried from the WU 6 and 4A3 reviews:
@@ -45,11 +45,17 @@ reachable from agent-authored design-review pages served on the WebUI's own orig
   - one shared `hostAllowlist`
   - the fold route's guard order now matches the approval routes
   - "What it finished" is capped at the newest 100 with the total
-- Design-review isolation: every design response carries `Content-Security-Policy: sandbox allow-scripts
-  allow-modals` (an opaque origin, so its requests carry `Origin: null` and the operator guard refuses them).
-  The overlay iframe drops `allow-same-origin`. The bridge posts with target `*` and stands in an in-memory
-  `localStorage` and `sessionStorage`. The host accepts only `event.origin === "null"` from its own iframe's
-  window, and only the validated feedback payload, whose only effect is saving the feedback file.
+- Design-review isolation: every design response, error answers included, carries `Content-Security-Policy:
+  sandbox allow-scripts allow-modals` and `nosniff` (an opaque origin, so its requests carry `Origin: null` and
+  the operator guard refuses them). The overlay iframe drops `allow-same-origin`. The bridge posts with target
+  `*` and stands in an in-memory `localStorage` and `sessionStorage`. The host accepts only
+  `event.origin === "null"` from its own iframe's window, and only the validated feedback payload. It does NOT
+  save it on arrival: the viewer is agent script and can post it without any click, and a feedback round is
+  the operator's verdict on the mockups. The host bar asks "Save it as the next round?" and only the
+  operator's Save click there writes the round (3f-bis doubt review). The feedback POST itself refuses
+  `Origin: null` and cross-/same-site fetch metadata (403) and any body that is not `text/markdown` (415), so
+  the viewer cannot write a round by a direct or no-cors request either. Only the designs folder's root
+  `index.html` is the viewer (bridge, `frame-ancestors 'self'`); a nested `index.html` is a screen.
 
 ## Rejected alternatives
 
@@ -151,6 +157,19 @@ glm (low) suggested shipping the CSP change separately. Declined: 14D's one-clic
 | A local cache edit after another item's decision ended a hold with no read | medium | fixed: the edit keeps `updatedAt` = last read; holds are scoped per query client (tested: A held, B approved, A still held) |
 | `pickConfirm` accepts any `result` string | low | rebutted: the confirm route has no client caller after 14D (the Inbox confirms through `item approve`); pinning its result goes with the confirm-route follow-up |
 | `pickDecision` does not tie the nested `item` to the asked id | low | rebutted: the contract's top-level `id` is the item asked for, and the command name is checked upstream; the nested object is Leadwright's own record of that id |
+
+## Campaign 3f-bis review cascade (after merging main: 4A3, 9B, 11)
+
+| Finding | Severity | Answer |
+|---|---|---|
+| The design viewer can post the feedback message itself, with no click, and the host saved it as the operator's round (an all-APPROVED round in the operator's name) | high (doubt) | fixed: the host holds the message and saves only on its own Save click; the feedback POST refuses `Origin: null`, cross-/same-site fetch metadata and non-`text/markdown` bodies (tested, e2e flow 100 clicks Save) |
+| Design-serve error answers went out without the sandbox CSP | medium (code) | fixed: CSP and `nosniff` set first in the handler (tested for 400/404/415) |
+| `nosniff` left off design assets | low (code) | fixed: every served type has an explicit MIME type |
+| Opaque-origin test missed decline and plain-http `Origin: null` | low (code) | fixed |
+| A nested `index.html` got the bridge and `frame-ancestors 'self'` | low (doubt) | fixed: only the root `index.html` is the viewer (tested) |
+| A client-side drop while the CLI still runs, or a second tab/device, can send a second decision | medium + low (doubt) | carried over to WU 7: a server-side per-item in-flight refusal (409); the hold is per tab, worded so above |
+| `any` mode (HONO_HOST/open profile): `isAllowed("null")` is true for CORS, the terminal WebSocket and the plain-http org write guard | medium (doubt) + low (code) | carried over to WU 7: reject the literal `null` origin in every mode; the mode already trusts every website |
+| WebKit / iOS Safari run of the sandboxed viewer; fold route has no `bodyLimit`; third `hostAllowlist` copy in `org-assistant-edit.ts`; `AssistantFinished` header comment; `rev` with `--if-match` | low | carried over to WU 7 |
 
 ## Self-Review
 

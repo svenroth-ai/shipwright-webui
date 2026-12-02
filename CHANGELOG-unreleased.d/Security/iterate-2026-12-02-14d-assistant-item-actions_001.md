@@ -1,1 +1,1 @@
-Design-review pages now run in an opaque origin (CSP sandbox, no allow-same-origin), so an agent-written design page can no longer approve, confirm or trust anything as the operator
+Design-review pages now run in an opaque origin (CSP sandbox, no allow-same-origin), so an agent-written design page can no longer approve, confirm or trust anything as the operator; nor can it save a design feedback round on its own: the Command Center asks the operator to Save first, and the feedback route refuses requests that do not come from its own page

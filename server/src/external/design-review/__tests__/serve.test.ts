@@ -87,6 +87,16 @@ describe("GET /designs/* (viewer host)", () => {
     expect(res.headers.get("content-security-policy")).toBe("sandbox allow-scripts allow-modals");
   });
 
+  // @covers FR-01.71
+  it("a nested index.html is a screen: no bridge and no frame-ancestors (only the root viewer gets them)", async () => {
+    mkdirSync(path.join(designsDir, "screens"), { recursive: true });
+    writeFileSync(path.join(designsDir, "screens", "index.html"), "<html><body><script>1</script></body></html>");
+    const res = await makeApp(dir).request(`/api/external/projects/${PROJECT_ID}/designs/screens/index.html`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-security-policy")).toBe("sandbox allow-scripts allow-modals");
+    expect(await res.text()).not.toContain("shipwright:design-feedback");
+  });
+
   // assistant-sessions WU 14D: a design artifact never runs on the WebUI's own origin, however it is opened.
   for (const [rel, body] of [
     ["index.html", "<html></html>"],

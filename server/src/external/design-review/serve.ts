@@ -45,7 +45,7 @@
 import { Hono } from "hono";
 import { readFileSync } from "node:fs";
 import { stat } from "node:fs/promises";
-import { extname, basename } from "node:path";
+import { extname } from "node:path";
 import path from "node:path";
 
 import { pathGuard, realPathGuard } from "../../core/path-guard.js";
@@ -227,7 +227,8 @@ export function registerDesignServe(app: Hono, deps: DesignServeDeps): void {
     // default-src 'none' — the viewer must execute its own inline script and frame its screens. nosniff
     // (set above) is safe: every served extension has an explicit MIME type. Only the viewer itself
     // (framed by the WebUI) keeps frame-ancestors 'self'; its screens are framed by the opaque viewer.
-    const isIndex = basename(guard.absolute).toLowerCase() === "index.html";
+    // The viewer is the designs folder's ROOT index.html only; a nested index.html is a screen.
+    const isIndex = path.relative(designsRoot, guard.absolute).toLowerCase() === "index.html";
     c.header("Content-Security-Policy", isIndex ? `${DESIGN_SANDBOX_CSP}; frame-ancestors 'self'` : DESIGN_SANDBOX_CSP);
     c.header("Cache-Control", "no-store");
 

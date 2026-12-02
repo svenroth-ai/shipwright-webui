@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, cleanup } from "@testing-library/react";
+import { render, screen, waitFor, cleanup, fireEvent } from "@testing-library/react";
 
 import { MockupReviewOverlay } from "./MockupReviewOverlay";
 import { DESIGN_FEEDBACK_MESSAGE_TYPE } from "../../lib/designReviewApi";
@@ -55,14 +55,34 @@ describe("MockupReviewOverlay postMessage validation", () => {
   });
 
   // @covers FR-01.45
-  it("writes + shows 'Saved — Round N' for a message from the sandboxed (opaque-origin) iframe", async () => {
+  it("a message from the sandboxed iframe writes NOTHING by itself: the viewer is agent script and could post it unasked (WU 14D)", async () => {
     const iframe = renderOverlay();
     window.dispatchEvent(feedbackEvent(iframe.contentWindow, "null"));
+    await waitFor(() => expect(screen.getByTestId("mockup-review-pending")).toBeInTheDocument());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(writeDesignFeedback).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("mockup-review-saved")).toBeNull();
+  });
+
+  // @covers FR-01.45
+  it("writes + shows 'Saved — Round N' only after the operator clicks Save in the host's own bar", async () => {
+    const iframe = renderOverlay();
+    window.dispatchEvent(feedbackEvent(iframe.contentWindow, "null"));
+    fireEvent.click(await screen.findByTestId("mockup-review-save"));
     await waitFor(() => expect(writeDesignFeedback).toHaveBeenCalledTimes(1));
     expect(writeDesignFeedback).toHaveBeenCalledWith("p1", expect.stringContaining("# Design Feedback"));
     await waitFor(() =>
       expect(screen.getByTestId("mockup-review-saved")).toHaveTextContent(/Round 1/),
     );
+  });
+
+  // @covers FR-01.45
+  it("Discard drops the received feedback and writes nothing", async () => {
+    const iframe = renderOverlay();
+    window.dispatchEvent(feedbackEvent(iframe.contentWindow, "null"));
+    fireEvent.click(await screen.findByTestId("mockup-review-discard"));
+    await waitFor(() => expect(screen.queryByTestId("mockup-review-pending")).toBeNull());
+    expect(writeDesignFeedback).not.toHaveBeenCalled();
   });
 
   // @covers FR-01.45
@@ -72,6 +92,7 @@ describe("MockupReviewOverlay postMessage validation", () => {
     window.dispatchEvent(feedbackEvent(iframe.contentWindow, window.location.origin));
     await new Promise((r) => setTimeout(r, 20));
     expect(writeDesignFeedback).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("mockup-review-pending")).toBeNull();
   });
 
   // @covers FR-01.45

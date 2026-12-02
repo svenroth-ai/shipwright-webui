@@ -19,7 +19,9 @@
  *
  * Status codes:
  *   400 path/body missing · not_design_feedback · designs_dir_missing
+ *   403 design_feedback_origin_refused (Origin null or cross-/same-site: not the WebUI page)
  *   404 project_not_found
+ *   415 design_feedback_markdown_required (Content-Type is not text/markdown)
  *   409 round_write_contended (lost every exclusive-create retry)
  *   413 body over the size cap
  *   500 stat / write failure
@@ -53,6 +55,26 @@ export interface DesignFeedbackWriteDeps {
  *  exclusive create. Small because contention is a narrow multi-tab edge. */
 const MAX_ROUND_ATTEMPTS = 8;
 
+/**
+ * The feedback round is the operator's verdict on the mockups, so only the WebUI's own page may write it
+ * (assistant-sessions WU 14D 3f-bis). The design viewer is agent-authored script in an opaque origin: every
+ * request it makes carries `Origin: null` (and `Sec-Fetch-Site: cross-site` where the browser sends fetch
+ * metadata), in every trusted-origin mode. Requiring `text/markdown` turns any other website's attempt into a
+ * CORS-preflighted request (a `text/plain` no-cors POST is refused). Non-browser callers send none of these.
+ */
+function refuseForeignWriter(
+  origin: string | undefined,
+  secFetchSite: string | undefined,
+  contentType: string | undefined,
+): { status: 403 | 415; error: string } | null {
+  if (origin?.trim() === "null") return { status: 403, error: "design_feedback_origin_refused" };
+  const site = secFetchSite?.trim().toLowerCase();
+  if (site === "cross-site" || site === "same-site") return { status: 403, error: "design_feedback_origin_refused" };
+  const mime = (contentType ?? "").split(";")[0]!.trim().toLowerCase();
+  if (mime !== "text/markdown") return { status: 415, error: "design_feedback_markdown_required" };
+  return null;
+}
+
 export function registerDesignFeedbackWrite(
   app: Hono,
   deps: DesignFeedbackWriteDeps,
@@ -60,6 +82,8 @@ export function registerDesignFeedbackWrite(
   const { getProjectById } = deps;
 
   app.post("/api/external/projects/:projectId/design-feedback", async (c) => {
+    const refused = refuseForeignWriter(c.req.header("origin"), c.req.header("sec-fetch-site"), c.req.header("content-type"));
+    if (refused) return c.json({ error: refused.error }, refused.status);
     const projectId = c.req.param("projectId");
     const project = getProjectById?.(projectId);
     if (!project) {
