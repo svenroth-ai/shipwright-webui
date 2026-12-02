@@ -14,7 +14,7 @@
  *
  * Leadwright does not refuse a second open skill-check task, so this
  * button must not invite one: a created task, or a create whose outcome is
- * unknown, is remembered per assistant for the page session (`remembered`),
+ * unknown, is remembered per assistant and skill for the page session (`remembered`),
  * not per mounted button. Closing and reopening the skill dialog, or the
  * control hint re-rendering after a re-read, keeps the button disabled and
  * pointing to the board. A full page reload forgets it (known gap).
@@ -33,13 +33,16 @@ export function resetCheckTaskMemory(): void {
   remembered.clear();
 }
 
-export function CheckTaskButton({ assistantId, control, label, testId }: { assistantId: string; control: boolean; label: string; testId: string }) {
+export function CheckTaskButton({ assistantId, skill, control, label, testId }: { assistantId: string; skill: string; control: boolean; label: string; testId: string }) {
   const qc = useQueryClient();
-  const key = `${assistantId}|${control ? "control" : "plain"}`;
-  const [memo, setMemo] = useState<Remembered | undefined>(() => remembered.get(key));
+  // Per skill too: after a switch to another skill, its own Fix is offered again.
+  const key = `${assistantId}|${skill}|${control ? "control" : "plain"}`;
+  // Read on every render: the key changes when the assistant's skill does while this stays mounted.
+  const [, rerender] = useState(0);
+  const memo = remembered.get(key);
   const remember = (value: Remembered) => {
     remembered.set(key, value);
-    setMemo(value);
+    rerender((n) => n + 1);
   };
   const create = useMutation({
     mutationFn: () => postSkillCheckTask(assistantId, control),
@@ -48,7 +51,7 @@ export function CheckTaskButton({ assistantId, control, label, testId }: { assis
       if (writeOutcomeUnknown(err)) remember({ kind: "unknown", error: err });
     },
     onSettled: () => {
-      if (control) void qc.invalidateQueries({ queryKey: assistantKeys.control(assistantId) });
+      for (const queryKey of [assistantKeys.page(assistantId), assistantKeys.skill(assistantId), assistantKeys.control(assistantId)]) void qc.invalidateQueries({ queryKey });
     },
   });
   if (memo?.kind === "created") {

@@ -117,8 +117,13 @@ export async function postSkillCheckTask(skill: string, control = false): Promis
   return json(await call(`${BASE}/skill-check-task`, postJson(control ? { skill, control: true } : { skill })));
 }
 
-/** A write's answer that says it may have applied: never invite a second try (WU 9B, from the 9A review). */
+/**
+ * A write's answer that says it may have applied: never invite a second try (WU 9B, from the 9A
+ * review). A write whose fetch failed counts too: the request may have reached the server before
+ * the answer was lost (WU 9B external code review).
+ */
 export function writeOutcomeUnknown(err: unknown): boolean {
+  if (err instanceof NetworkError) return true;
   return err instanceof ApiError && (err.payload.applied === true || err.payload.outcomeUnknown === true);
 }
 
@@ -136,7 +141,11 @@ export async function postCreateAssistant(id: string, record: Record<string, unk
  * nothing was written (WU B2 review carry-over).
  */
 export function wizardErrorText(err: unknown, write = false, recheck = "Reload the Org page"): string {
-  if (err instanceof NetworkError) return "Couldn't reach the server. Check that the Command Center is running, then try again.";
+  if (err instanceof NetworkError) {
+    return write
+      ? `Couldn't reach the server, so it is not known whether this was applied. ${recheck} before trying again.`
+      : "Couldn't reach the server. Check that the Command Center is running, then try again.";
+  }
   if (!(err instanceof ApiError)) return "Something went wrong. Try again.";
   const p = err.payload;
   // `recheck` names where the result shows (WU 9B, from the 9A review: a task shows on the board, not the Org page).

@@ -178,9 +178,12 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     expect(within(settings).getByText("You")).toBeTruthy();
     expect(within(settings).getByText("Only its own folder")).toBeTruthy();
     expect(within(settings).getByText("$20 per 7 days")).toBeTruthy();
-    // WU 9B: an Edit per setting (wakes, hands on, approved by, reads, writes, budget, status), all reachable by keyboard.
+    // WU 9B: an Edit per setting of mockup 07 marker 1 (wakes, hands on, approved by, reads, writes, budget), all reachable by keyboard;
+    // status changes on its row (marker 3).
     const edits = within(settings).getAllByRole("button", { name: /^Edit / });
-    expect(edits.length).toBe(7);
+    expect(edits.length).toBe(6);
+    expect(within(settings).getByTestId("assistant-status-deactivate")).toHaveTextContent("Make inactive");
+    expect(within(settings).getByTestId("assistant-status-archive")).toHaveTextContent("Archive…");
     for (const edit of edits) expect((edit as HTMLButtonElement).disabled).toBe(false);
     expect(within(settings).getAllByRole("radio")).toHaveLength(3);
     expect((screen.getByTestId("assistant-skill-edit") as HTMLButtonElement).disabled).toBe(false);

@@ -168,6 +168,18 @@ describe("POST /api/org/leads/:id/settings/:group — `leadwright state update -
   });
 
   // @covers FR-01.71
+  it("another writer archived it while the dialog was open: 412 with the archived state, not a bare 403", async () => {
+    writeLeadwrightState(leadsRoot, leadwrightStateDoc({ ...ASSISTANTS, planner: { ...ASSISTANTS.planner, rev: 4, status: "archived", statusBeforeArchive: "active" } }));
+    const { runOperatorCli, calls } = scripted([]);
+    const res = await app({ runOperatorCli }).request("/api/org/leads/planner/settings/budget", post({ rev: 3, change: { usd: 30 } }));
+    expect(res.status).toBe(412);
+    expect((await res.json()).current).toMatchObject({ rev: 4, status: "archived" });
+    // At its current rev an archived assistant is still refused like any off-chart id.
+    expect((await app({ runOperatorCli }).request("/api/org/leads/planner/settings/budget", post({ rev: 4, change: { usd: 30 } }))).status).toBe(403);
+    expect(calls).toHaveLength(0);
+  });
+
+  // @covers FR-01.71
   it("refuses bad values before Leadwright runs: an approver that is not the superior, relative roots, a zero budget, an unknown group, a bad rev", async () => {
     const { runOperatorCli, calls } = scripted([]);
     const ask = (group: string, body: unknown, id = "planner") => app({ runOperatorCli }).request(`/api/org/leads/${id}/settings/${group}`, post(body));

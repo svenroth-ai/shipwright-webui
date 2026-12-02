@@ -15,7 +15,6 @@
 import { useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
 
 import { assistantKeys, type AssistantPageView } from "../../../lib/assistantApi";
@@ -35,17 +34,13 @@ import { answersFromSnapshot, changeFor, currentCron, snapshotLines } from "./as
 import "../../wizard/IntentWizard/intent-wizard.css";
 import "../../wizard/AssistantWizard/assistant-wizard.css";
 
-/** One save of one group; re-reads the page's reads after it, whatever the outcome. */
+/** One save of one group; re-reads the page, its skill and its control status after it, whatever the outcome (14B carry-over). */
 export function useSaveSettings(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ group, rev, change }: { group: AssistantEditGroup; rev: number; change: Record<string, unknown> }) => saveAssistantSettings(id, group, rev, change),
-    onSettled: (_data, _err, vars) => {
-      void qc.invalidateQueries({ queryKey: assistantKeys.page(id) });
-      if (vars.group === "skill") {
-        void qc.invalidateQueries({ queryKey: assistantKeys.skill(id) });
-        void qc.invalidateQueries({ queryKey: assistantKeys.control(id) });
-      }
+    onSettled: () => {
+      for (const queryKey of [assistantKeys.page(id), assistantKeys.skill(id), assistantKeys.control(id)]) void qc.invalidateQueries({ queryKey });
     },
   });
 }
@@ -141,39 +136,31 @@ const TITLES: Record<SettingsGroup, string> = {
   approver: "Who approves its output",
   roots: "What it may read and write",
   budget: "Its weekly budget",
-  status: "Active, inactive or archived",
 };
 
-export type SettingsGroup = "wake-output" | "approver" | "roots" | "budget" | "status";
-type Status = AssistantSettingsSnapshot["status"];
+/** The groups an Edit dialog changes; stage and status are changed on their rows (mockup 07). */
+export type SettingsGroup = "wake-output" | "approver" | "roots" | "budget";
 
 /** One settings row's Edit dialog: the wizard step's fields, seeded from the page. */
 export function SettingsEditDialog({ group, view, onClose }: { group: SettingsGroup; view: AssistantPageView; onClose: () => void }) {
-  const navigate = useNavigate();
   const nameOf = (id: string) => (id === view.reportsTo?.id ? view.reportsTo.name : id === view.wake.from?.id ? view.wake.from.name : id);
   const [base, setBase] = useState<AssistantSettingsSnapshot>(() => snapshotFromView(view));
   const [answers, setAnswers] = useState<AssistantWizardAnswers>(() => answersFromSnapshot(base, nameOf));
-  const [status, setStatus] = useState<Status>(base.status);
   const save = useSaveSettings(view.id);
   const options = useWakeOptions(group === "wake-output" ? view.id : undefined);
   const set = (patch: Partial<AssistantWizardAnswers>) => setAnswers((a) => ({ ...a, ...patch }));
   const conflict = save.isError ? conflictSnapshot(save.error) : null;
   const lost = save.isError && isConflict(save.error);
-  const built = group === "status" ? ({ ok: true, change: { status } } as const) : changeFor(group, answers, base, view.reportsTo?.id ?? null);
+  const built = changeFor(group, answers, base, view.reportsTo?.id ?? null);
 
   const restart = (snap: AssistantSettingsSnapshot) => {
     setBase(snap);
     setAnswers(answersFromSnapshot(snap, nameOf));
-    setStatus(snap.status);
     save.reset();
   };
   const onSave = () => {
     if (!built.ok) return;
-    save.mutate(
-      { group, rev: base.rev, change: built.change },
-      // An archived assistant leaves the chart, and so its page: back to the Org page.
-      { onSuccess: () => (group === "status" && status === "archived" ? navigate("/org") : onClose()) },
-    );
+    save.mutate({ group, rev: base.rev, change: built.change }, { onSuccess: onClose });
   };
 
   let fields: ReactNode;
@@ -207,18 +194,6 @@ export function SettingsEditDialog({ group, view, onClose }: { group: SettingsGr
       break;
     case "budget":
       fields = <BudgetField answers={answers} set={set} />;
-      break;
-    case "status":
-      fields = (
-        <div role="radiogroup" aria-label="Status" className="flex flex-col gap-2 py-2">
-          {(["active", "inactive", "archived"] as const).map((s) => (
-            <label key={s} className="aw-row">
-              <input type="radio" name="assistant-status" data-testid={`assistant-edit-status-${s}`} checked={status === s} onChange={() => setStatus(s)} />
-              <span>{s === "active" ? "Active: it wakes and works" : s === "inactive" ? "Inactive: no beat, no wake (grey on the chart)" : "Archived: off the org chart; its history stays, Restore is on the Org page"}</span>
-            </label>
-          ))}
-        </div>
-      );
       break;
   }
 

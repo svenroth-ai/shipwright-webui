@@ -224,13 +224,19 @@ export function registerAssistantEditRoutes(app: Hono, deps: AssistantEditRouteD
     if (typeof rev !== "number" || !Number.isSafeInteger(rev) || rev < 1) return c.json({ error: "invalid_rev" }, 400);
     if (!isObject(body.change)) return c.json({ error: "invalid_change" }, 400);
 
+    if (!LEAD_ID_RE.test(id)) return c.json({ error: "invalid_lead_id" }, 400);
+    // The dialog started from an older record: the same 412 Leadwright would give, without spawning it.
+    // Checked before the chart gate, so a record another writer archived meanwhile is a 412 with its
+    // new state too, not a bare 403 (AS-14); a current rev of an archived record is still refused below.
+    const before = readLeadwrightState(deps.leadsRoot, { openSync: deps.openSync });
+    const seen = before.ok ? (before.state.assistants ?? {})[id] : undefined;
+    if (isObject(seen) && typeof seen.rev === "number" && seen.rev !== rev) return c.json({ error: "conflict", current: settingsSnapshot(seen) }, 412);
+
     const gate = requireChartLead(c, id, { leadsRoot: deps.leadsRoot, openSync: deps.openSync });
     if (!gate.ok) return gate.response;
     const read = readLeadwrightState(deps.leadsRoot, { openSync: deps.openSync });
     const record = read.ok ? (read.state.assistants ?? {})[id] : undefined;
     if (record === undefined) return c.json({ error: "unknown_lead" }, 403); // gone between the gate and this read
-    // The dialog started from an older record: the same 412 Leadwright would give, without spawning it.
-    if (isObject(record) && typeof record.rev === "number" && record.rev !== rev) return c.json({ error: "conflict", current: settingsSnapshot(record) }, 412);
     const built = buildChange(group, body.change, record, deps.skillCheckLedger);
     if (!built.ok) return c.json({ error: built.error }, built.status);
 

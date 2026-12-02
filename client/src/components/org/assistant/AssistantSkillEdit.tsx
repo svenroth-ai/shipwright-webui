@@ -29,8 +29,10 @@ import { ConflictNotice, EditDialogFrame, SaveButtons, useSaveSettings } from ".
 
 export function AssistantSkillEdit({ view, onClose }: { view: AssistantPageView; onClose: () => void }) {
   const chart = useOrgChart();
+  // The skill the record holds: the page's, or a lost race's new one after "Start again".
+  const [currentSkill, setCurrentSkill] = useState(view.skill);
   const others: ExistingAssistant[] = Object.entries(chart.data?.leads ?? {})
-    .filter(([id, l]) => id !== view.id && l.skill !== view.skill)
+    .filter(([id, l]) => id !== view.id && l.skill !== currentSkill)
     .map(([id, l]) => ({ id, name: l.name, skill: l.skill }));
   const [choice, setChoice] = useState<SkillChoice | null>(null);
   const [target, setTarget] = useState<string | null>(null);
@@ -41,7 +43,7 @@ export function AssistantSkillEdit({ view, onClose }: { view: AssistantPageView;
   const wanted = skillCheckTarget(choice);
   // A result counts only for the skill picked now, and only when it is another skill than the current one.
   const result = check.data && target !== null && target === wanted && !check.isFetching ? check.data : null;
-  const same = result !== null && result.skill === view.skill;
+  const same = result !== null && result.skill === currentSkill;
   const lost = save.isError && isConflict(save.error);
   const conflict = save.isError ? conflictSnapshot(save.error) : null;
 
@@ -76,11 +78,11 @@ export function AssistantSkillEdit({ view, onClose }: { view: AssistantPageView;
     >
       <section className="aw-box" data-testid="assistant-skill-now">
         <p>
-          Its skill now: <b>/{view.skill}</b>
+          Its skill now: <b>/{currentSkill}</b>
         </p>
         <p className="aw-muted">The skill check&apos;s model step reads the skill with a model, improves its intent and fits it to how assistants run. It runs as a task on the board and may change and commit the skill.</p>
         <div className="flex flex-wrap items-center gap-2">
-          <CheckTaskButton assistantId={view.id} control={false} label="Run the model step as a task" testId="assistant-skill-model-step" />
+          <CheckTaskButton assistantId={view.id} skill={currentSkill} control={false} label="Run the model step as a task" testId="assistant-skill-model-step" />
         </div>
       </section>
 
@@ -127,6 +129,7 @@ export function AssistantSkillEdit({ view, onClose }: { view: AssistantPageView;
             conflict
               ? () => {
                   setRev(conflict.rev);
+                  setCurrentSkill(conflict.skill);
                   save.reset();
                 }
               : undefined

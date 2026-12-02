@@ -26,7 +26,7 @@ import { EditButton } from "./assistantBits";
 import { CheckTaskButton } from "./AssistantControlFix";
 import { AssistantSkillEdit } from "./AssistantSkillEdit";
 
-function ControlHint({ id }: { id: string }) {
+function ControlHint({ id, skill }: { id: string; skill: string }) {
   const control = useQuery({
     queryKey: assistantKeys.control(id),
     queryFn: () => fetchAssistantControl(id),
@@ -65,7 +65,7 @@ function ControlHint({ id }: { id: string }) {
       <span className="inline-flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--ink)]" data-testid="assistant-control-hint">
         <AlertTriangle size={13} className="text-[var(--warn)]" aria-hidden="true" />
         Better put the skill under control
-        <CheckTaskButton assistantId={id} control label="Fix" testId="assistant-control-fix" />
+        <CheckTaskButton assistantId={id} skill={skill} control label="Fix" testId="assistant-control-fix" />
       </span>
     );
   }
@@ -98,7 +98,7 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
           </h2>
           <EditButton ariaLabel="Edit the skill" testId="assistant-skill-edit" onClick={() => setEditOpen(true)} />
         </div>
-        <ControlHint id={view.id} />
+        <ControlHint id={view.id} skill={view.skill} />
       </div>
       {editOpen && <AssistantSkillEdit view={view} onClose={() => setEditOpen(false)} />}
       {skillOpen && (

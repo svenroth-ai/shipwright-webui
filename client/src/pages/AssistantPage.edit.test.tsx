@@ -217,16 +217,31 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
   });
 
   // @covers FR-01.71
-  it("archiving through the status Edit leaves for the Org page (an archived assistant is off the chart)", async () => {
+  it("status changes on its row (mockup 07): Make inactive is one click; Archive asks once and then leaves for the Org page", async () => {
     setup();
     const calls = stubFetch({ "POST /api/org/leads/planner/settings/status": { status: 200, body: { id: "planner", rev: 5, changed: true } } });
     renderPage();
-    fireEvent.click(await screen.findByTestId("assistant-edit-status"));
-    const dialog = await screen.findByTestId("assistant-edit-dialog-status");
-    fireEvent.click(within(dialog).getByTestId("assistant-edit-status-archived"));
-    fireEvent.click(within(dialog).getByTestId("assistant-edit-save"));
+    fireEvent.click(await screen.findByTestId("assistant-status-deactivate"));
+    await waitFor(() => expect(posts(calls)).toHaveLength(1));
+    expect(posts(calls)[0].body).toEqual({ rev: 4, change: { status: "inactive" } });
+    fireEvent.click(screen.getByTestId("assistant-status-archive"));
+    expect(screen.getByTestId("assistant-status-archive-confirm")).toHaveTextContent("Restore is on the Org page");
+    fireEvent.click(screen.getByTestId("assistant-status-archive-no"));
+    expect(posts(calls)).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("assistant-status-archive"));
+    fireEvent.click(screen.getByTestId("assistant-status-archive-yes"));
     expect(await screen.findByTestId("org-page")).toBeTruthy();
-    expect(posts(calls)[0].body).toEqual({ rev: 4, change: { status: "archived" } });
+    expect(posts(calls)[1].body).toEqual({ rev: 4, change: { status: "archived" } });
+  });
+
+  // @covers FR-01.71
+  it("an inactive assistant offers Make active", async () => {
+    setup(view({ status: "inactive" }));
+    const calls = stubFetch({ "POST /api/org/leads/planner/settings/status": { status: 200, body: { id: "planner", rev: 5, changed: true } } });
+    renderPage();
+    fireEvent.click(await screen.findByTestId("assistant-status-activate"));
+    await waitFor(() => expect(posts(calls)).toHaveLength(1));
+    expect(posts(calls)[0].body).toEqual({ rev: 4, change: { status: "active" } });
   });
 });
 
@@ -302,6 +317,21 @@ describe("AssistantPage — the control hint's Fix (WU 9B)", () => {
     expect(await screen.findByTestId("assistant-control-fix-error")).toHaveTextContent("Look for the task on the board");
     expect(screen.getByTestId("assistant-control-fix")).toBeDisabled();
     expect(posts(calls)).toHaveLength(1);
+  });
+
+  // @covers FR-01.71
+  it("a Fix whose request never got an answer counts as unknown: disabled, pointing to the board", async () => {
+    setup(view(), false);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByTestId("assistant-control-fix"));
+    expect(await screen.findByTestId("assistant-control-fix-error")).toHaveTextContent("not known whether this was applied. Look for the task on the board");
+    expect(screen.getByTestId("assistant-control-fix")).toBeDisabled();
   });
 
   // @covers FR-01.71

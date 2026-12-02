@@ -7,13 +7,17 @@
  * WU 9B (AS-14): each row's Edit opens the same wizard step as a dialog
  * (`SettingsEditDialog`); "Wakes" and "Hands on" share one dialog, as they
  * share one Leadwright group (wake-output), and so do "Reads" and "Writes"
- * (roots). The stage is switched directly on its row: a click is one
+ * (roots). Status follows mockup 07 marker 3 instead of an Edit: inline
+ * "Make inactive" / "Make active" and "Archive…" (asks once; an archived
+ * assistant leaves the chart, so the page goes back to /org; Restore is on
+ * the Org page). The stage is switched directly on its row: a click is one
  * `state update --group stage` with the page's rev as If-Match (raising the
  * stage asks once inline first), pending while the CLI runs; a lost race
  * says so and the page shows the new state.
  */
 
 import { useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 
 import type { AssistantPageView, AssistantWakeView } from "../../../lib/assistantApi";
 import { editErrorText, isConflict } from "../../../lib/assistantEditApi";
@@ -118,6 +122,61 @@ function StageSwitch({ view }: { view: AssistantPageView }) {
   );
 }
 
+const ROW_BUTTON = "rounded-[var(--radius-button,8px)] border border-[var(--line)] px-2 py-0.5 text-[12px] text-[var(--ink)] hover:bg-[var(--inset)] disabled:opacity-60 pointer-coarse:min-h-[44px]";
+
+/** Status (mockup 07 marker 3): Make inactive / Make active and Archive…, each one `state update --group status` with If-Match. */
+function StatusActions({ view }: { view: AssistantPageView }) {
+  const navigate = useNavigate();
+  const save = useSaveSettings(view.id);
+  const [archiving, setArchiving] = useState(false);
+  const active = view.status === "active";
+  const send = (status: "active" | "inactive" | "archived") =>
+    save.mutate({ group: "status", rev: view.rev, change: { status } }, { onSuccess: () => (status === "archived" ? navigate("/org") : undefined) });
+  return (
+    <span className="inline-flex flex-col gap-1">
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <span>{active ? "Active" : "Inactive: no wakes, grey on the chart"}</span>
+        <button type="button" className={ROW_BUTTON} disabled={save.isPending} data-testid={active ? "assistant-status-deactivate" : "assistant-status-activate"} onClick={() => send(active ? "inactive" : "active")}>
+          {active ? "Make inactive" : "Make active"}
+        </button>
+        <button type="button" className={ROW_BUTTON} disabled={save.isPending} data-testid="assistant-status-archive" onClick={() => setArchiving(true)}>
+          Archive…
+        </button>
+      </span>
+      {archiving ? (
+        <span className="inline-flex flex-wrap items-center gap-2 text-[12px]" data-testid="assistant-status-archive-confirm">
+          <span>It leaves the org chart; its history stays and Restore is on the Org page.</span>
+          <button
+            type="button"
+            data-testid="assistant-status-archive-yes"
+            disabled={save.isPending}
+            onClick={() => {
+              setArchiving(false);
+              send("archived");
+            }}
+            className="rounded-[var(--radius-button,8px)] bg-[var(--accent)] px-2 py-0.5 text-white pointer-coarse:min-h-[44px]"
+          >
+            Archive it
+          </button>
+          <button type="button" data-testid="assistant-status-archive-no" onClick={() => setArchiving(false)} className={ROW_BUTTON}>
+            Keep it
+          </button>
+        </span>
+      ) : null}
+      {save.isPending ? (
+        <span role="status" className="text-[12px] text-[var(--muted)]" data-testid="assistant-status-pending">
+          Saving…
+        </span>
+      ) : null}
+      {save.isError ? (
+        <span role="alert" className="text-[12px]" data-testid="assistant-status-error">
+          {isConflict(save.error) ? "412: someone else changed this assistant first. Nothing was changed; the page shows the new state, try again." : editErrorText(save.error)}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function AssistantSettings({ view }: { view: AssistantPageView }) {
   const [editing, setEditing] = useState<SettingsGroup | null>(null);
   const watches = view.stage === "watches";
@@ -146,7 +205,7 @@ export function AssistantSettings({ view }: { view: AssistantPageView }) {
       <Row label="Reads" value={rootsText(view.readRoots, "Only its own folder")} edit="reads" onEdit={open("roots")} />
       <Row label="Writes" value={rootsText(view.writeRoots, "Only its own folder")} edit="writes" onEdit={open("roots")} />
       <Row label="Budget" value={view.budgetUsd === null ? "No limit set" : `$${view.budgetUsd} per 7 days`} edit="budget" onEdit={open("budget")} />
-      <Row label="Status" value={view.status === "active" ? "Active" : "Inactive"} edit="status" onEdit={open("status")} />
+      <Row label="Status" value={<StatusActions view={view} />} />
       {editing !== null && <SettingsEditDialog key={editing} group={editing} view={view} onClose={() => setEditing(null)} />}
     </Sheet>
   );
