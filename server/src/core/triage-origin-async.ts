@@ -94,7 +94,7 @@ async function probe(projectRoot: string): Promise<DeliveredOrigin> {
   const [blob, behindOut] = await Promise.all([
     cacheHit
       ? Promise.resolve(undefined)
-      : git(projectRoot, ["show", `${ref}:${TRIAGE_REL_PATH}`]),
+      : git(projectRoot, ["show", `${sha}:${TRIAGE_REL_PATH}`]),
     git(projectRoot, ["rev-list", "--left-right", "--count", "HEAD...@{u}"]),
   ]);
   let rawLines: Record<string, unknown>[];
@@ -105,8 +105,9 @@ async function probe(projectRoot: string): Promise<DeliveredOrigin> {
     // "available") OR git itself failed (timeout/spawn). Only the first is cacheable —
     // caching a failure as "empty" would resurrect dismissed/promoted ghosts until the
     // upstream moves. ls-tree answers cleanly: exit 0 + empty = absent; null = failure.
-    const tree = await git(projectRoot, ["ls-tree", "--name-only", ref, "--", TRIAGE_REL_PATH]);
-    if (tree === null) return DISABLED; // transient — degrade local-only, cache nothing
+    const tree = await git(projectRoot, ["ls-tree", "--name-only", sha, "--", TRIAGE_REL_PATH]);
+    // failure, OR the file exists but its content could not be read → degrade, cache nothing
+    if (tree === null || tree.trim() !== "") return DISABLED;
     rawLines = [];
     snapshotCache.set(key, { ref, sha, rawLines });
   } else {

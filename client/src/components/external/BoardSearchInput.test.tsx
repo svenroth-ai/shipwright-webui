@@ -57,6 +57,8 @@ describe("BoardSearchInput", () => {
     fireEvent.change(input, { target: { value: "zzz" } });
     fireEvent.click(screen.getByTestId("board-search-clear"));
     expect(input.value).toBe("");
+    act(() => void vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS + 1));
+    expect(commit).toHaveBeenLastCalledWith("");
   });
 
   // @covers FR-01.01

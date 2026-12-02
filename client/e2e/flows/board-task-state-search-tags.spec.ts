@@ -35,14 +35,18 @@ test.describe("Board: search, task state, tags", () => {
     await page.getByTestId(`task-card-edit-${id}`).click();
     const desc = page.getByTestId("edit-task-description-input");
     await desc.click();
-    await page.keyboard.type("two words");
+    await page.keyboard.type("two");
+    await page.keyboard.press("Space");
+    await page.keyboard.type("words");
     await page.keyboard.press("Enter");
     await page.keyboard.type("next line");
     await expect(desc).toHaveValue("two words\nnext line");
     const title = page.getByTestId("edit-task-title-input");
     await title.fill("");
     await title.click();
-    await page.keyboard.type("a b");
+    await page.keyboard.type("a");
+    await page.keyboard.press("Space");
+    await page.keyboard.type("b");
     await expect(title).toHaveValue("a b");
   });
 

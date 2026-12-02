@@ -109,7 +109,7 @@
     },
     "surface_verification": {
       "surface": "web",
-      "runner": "node client/e2e/isolated-stack.mjs --project=chromium e2e/flows/board-task-state-search-tags.spec.ts",
+      "runner": "playwright test client/e2e/flows/board-task-state-search-tags.spec.ts",
       "exit_code": 0,
       "tests_run": 4,
       "evidence_path": ".shipwright/tmp-evidence/playwright.json",
@@ -118,7 +118,7 @@
   },
   "source_state": {
     "run_id": "iterate-2026-12-02-board-task-state-search-triage-perf",
-    "commit": "0ff555443beb81fed1c457d9b2bd7aefec19e19f",
+    "commit": "7ad452617ece30756641f1d663c1327be0e73ef4",
     "dirty": true,
     "base": null,
     "release": null

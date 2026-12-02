@@ -43,6 +43,7 @@ export function TaskStatesCard() {
   }, [list, dirty]);
 
   const edit = (next: Row[]) => {
+    if (save.isPending) return; // a PUT replaces the whole list — never overlap two
     setRows(next);
     setDirty(true);
     save.reset();
