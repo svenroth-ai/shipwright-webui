@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { LEADWRIGHT_CLI_CONTRACT_VERSION, LEADWRIGHT_CLI_EXIT_CODES, LEADWRIGHT_SECRETS_CONTRACT_VERSION } from "./leadwright-cli-client.js";
+import { LEADWRIGHT_CLI_CONTRACT_VERSION, LEADWRIGHT_CLI_EXIT_CODES, LEADWRIGHT_SECRETS_CONTRACT_VERSION, expectedCommand } from "./leadwright-cli-client.js";
 
 const VENDORED = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "vendor", "leadwright", "leadwright-cli-contract.json");
 
@@ -62,6 +62,23 @@ describe("Leadwright CLI contract — pinned (WU B2)", () => {
     expect(text).toContain("operatorSecret");
     expect(text).toContain("Never pass the secret on the command line or in an environment variable");
     expect(Object.keys(contract.commands)).toContain("contract");
+  });
+
+  // @covers FR-01.71
+  it("the wizard's commands exist in the vendored contract, and the client expects the reply's own command name (WU 9A)", () => {
+    const commands = Object.keys(contract.commands);
+    for (const usage of ["state create <id> --stdin", "wake options --new", "skill check <id|folder>", "skill check-task create <assistant|skill> [--control on]", "skill check-task result <taskId>"]) {
+      expect(commands).toContain(usage);
+    }
+    const replyCommands = new Set(contract.reply.anyOf.map((arm) => (arm.properties as { command?: { const?: string } } | undefined)?.command?.const));
+    const calls: string[][] = [
+      ["state", "create", "planner"],
+      ["wake", "options", "--new"],
+      ["skill", "check", "planner"],
+      ["skill", "check-task", "create", "content-planner"],
+      ["skill", "check-task", "result", "0b3c9a8e-0000-4000-8000-000000000000"],
+    ];
+    for (const args of calls) expect(replyCommands).toContain(expectedCommand(args));
   });
 
   const checkout = process.env.SHIPWRIGHT_LEADWRIGHT_CHECKOUT;

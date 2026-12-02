@@ -4,6 +4,8 @@
  * out (iterate-2026-09-07-leadwright-setup-wizard) to keep index.ts under
  * the bloat ceiling — pure object construction, no new behavior.
  */
+import path from "node:path";
+
 import { getProfilesDir, loadProfile as loadProfileReal } from "./core/profile-loader.js";
 import { createPreviewProfileResolver, type ResolvedPreviewProfile } from "./core/custom-profile-loader.js";
 import type { ProjectManager } from "./core/project-manager.js";
@@ -20,6 +22,7 @@ import type { TrustedOriginPolicy } from "./lib/resolveTrustedOrigins.js";
 import { wireAssistantStart, type AssistantStartWiring } from "./external/assistant-start/wiring.js";
 import { fileOperatorRouteAudit } from "./lib/operator-route-guard.js";
 import { registerLearningFoldRoute } from "./routes/org-learnings.js";
+import { createAssistantWizardRouter } from "./routes/org-assistant-wizard.js";
 
 export interface ExternalRoutesWiringDeps {
   sdkSessionsStore: SdkSessionsStore;
@@ -63,7 +66,7 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     bundled: (n) => loadProfileReal(n, getProfilesDir()) as ResolvedPreviewProfile | null,
   });
 
-  return {
+  const args: CreateExternalRoutesArgs = {
     store: sdkSessionsStore,
     watcher: sessionWatcher,
     // Section 02 — PATCH/POST projectId validation. Excludes the
@@ -114,13 +117,15 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     leadsRouteSecret: config.leadsRouteSecret,
     // iterate-2026-09-07-leadwright-setup-wizard (W14)
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
-    webuiBaseUrl: `http://localhost:${process.env.VITE_PORT ?? "5173"}`,
     codexWatcher,
     getCodexIntegrationMode,
     getCodextenderPort,
     // WU 4A1 — also installs the pty create gate on the real ptyManager (assistant-start/wiring.ts).
     assistantStart: trustedOriginPolicy ? wireOperatorRoutes(deps, trustedOriginPolicy) : undefined,
   };
+  // WU 9A: the new-assistant wizard; its operator calls sit behind the start route's guard (and so its audit sink).
+  if (args.assistantStart) args.assistantWizard = wireAssistantWizard(deps, args.assistantStart);
+  return args;
 }
 
 /**
@@ -152,4 +157,15 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
     operatorGuard: start.operatorRouteGuard,
   });
   return start;
+}
+
+function wireAssistantWizard(deps: ExternalRoutesWiringDeps, start: AssistantStartWiring) {
+  const { config, honoHost } = deps;
+  return createAssistantWizardRouter({
+    honoHost,
+    leadsRoot: config.leadsRoot,
+    leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
+    sdkSessionsPath: path.join(config.registryDir, "sdk-sessions.json"),
+    operatorGuard: start.operatorRouteGuard,
+  });
 }

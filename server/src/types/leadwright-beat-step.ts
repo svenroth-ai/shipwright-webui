@@ -5,7 +5,8 @@
  * byte-for-byte from leadwright origin/main @
  * db2938b308899b8cbca017b291c18696a54844b5 (PR #75 added steps.jsonl +
  * this schema; PR #78 wired the production writer). Verified on
- * origin/main, not a local-only commit.
+ * origin/main, not a local-only commit. Re-vendored at 03c35ea
+ * (assistant-sessions WU 9A), which adds the `output` effect of LW 3.
  *
  * CLAUDE.md rule 7 (ADR-080): no cross-package import — this is a verbatim
  * mirror kept in fidelity-test sync (leadwright-beat-step.test.ts), which
@@ -37,6 +38,7 @@ export type BeatStepBand = (typeof BEAT_STEP_BANDS)[number];
 export type BeatStepEffect =
   | { kind: "card"; taskId: string }
   | { kind: "decision"; decisionKey: string }
+  | { kind: "output"; outputId: string }
   | { kind: "none" };
 
 export interface BeatStep {
@@ -51,6 +53,8 @@ function isValidEffect(v: unknown): v is BeatStepEffect {
   const e = v as Record<string, unknown>;
   if (e.kind === "card") return typeof e.taskId === "string" && e.taskId.length > 0;
   if (e.kind === "decision") return typeof e.decisionKey === "string" && e.decisionKey.length > 0;
+  // Leadwright 98c4d44 (assistant-sessions LW 3): a beat that proposed or approved an output.
+  if (e.kind === "output") return typeof e.outputId === "string" && e.outputId.length > 0;
   if (e.kind === "none") return true;
   return false;
 }

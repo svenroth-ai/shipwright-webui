@@ -96,10 +96,14 @@ export interface RunLeadwrightCliOptions extends LeadwrightProcessOptions {
 
 export { leadwrightChildEnv };
 
-/** The `command` a success reply must carry: `state update` for `state update x`, `contract` for `contract`. */
-function expectedCommand(args: string[]): string {
-  const [group, sub] = args;
-  if (sub === undefined || sub.startsWith("-") || !["state", "watch", "skill", "learning", "output", "message", "inbox"].includes(group)) return group;
+/**
+ * The `command` a success reply must carry: `state update` for `state update x`, `contract` for `contract`,
+ * `wake options` for `wake options --new`, `skill check-task create` for `skill check-task create x` (WU 9A).
+ */
+export function expectedCommand(args: string[]): string {
+  const [group, sub, verb] = args;
+  if (sub === undefined || sub.startsWith("-") || !["state", "watch", "skill", "learning", "output", "message", "inbox", "wake"].includes(group)) return group;
+  if (group === "skill" && sub === "check-task" && verb !== undefined && !verb.startsWith("-")) return `skill check-task ${verb}`;
   return group === "state" && sub === "restore" && args.includes("--preview") ? "state restore --preview" : `${group} ${sub}`;
 }
 

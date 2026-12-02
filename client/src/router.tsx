@@ -15,7 +15,7 @@ import PreviewPage from './pages/PreviewPage';
 import IntentWizardPage from './components/wizard/IntentWizard/IntentWizardPage';
 import FirstContact from './components/wizard/IntentWizard/FirstContact';
 import { HiddenInStandaloneView } from './components/common/HiddenInStandaloneView';
-import LeadSetupWizardPage from './components/wizard/LeadSetupWizard/LeadSetupWizardPage';
+import AssistantWizardPage from './components/wizard/AssistantWizard/AssistantWizardPage';
 
 export const router = createBrowserRouter([
   {
@@ -53,7 +53,7 @@ export const router = createBrowserRouter([
       { path: 'org', element: <OrgPage />, handle: { nav: { label: 'Org', order: 3.5 } } },
       // W14 — the guided lead-setup wizard. Reached from a CTA on OrgPage, not
       // a top-level nav entry: it is a create-flow off Org, not a new section.
-      { path: 'org/new-lead', element: <LeadSetupWizardPage /> },
+      { path: 'org/new-lead', element: <AssistantWizardPage /> },
       // iterate-2026-09-08-lead-inventory-page — a daily-use destination
       // (not a one-time creation flow like org/new-lead), reached from the
       // "Last night" link on OrgPage's header. It carries NO `handle.nav`:

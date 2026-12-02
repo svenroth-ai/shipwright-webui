@@ -26,7 +26,7 @@
  */
 import { useState } from "react";
 
-import { LEAD_ID_RE } from "../../lib/leadSetupWizardApi";
+import { LEAD_ID_RE } from "../../lib/domainsApi";
 
 const CREATE_NEW_VALUE = "__create_new__";
 
