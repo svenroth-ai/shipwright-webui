@@ -79,40 +79,148 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 1,
+      "findings_count": 7,
       "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 105,
+          "finding": "AssistantItemView carries outputRef (the output's file ref) but not the output record key (item.ref), which POST /api/org/outputs/:outputId/confirm needs; 14D's buttons cannot build the confirm URL from this view.",
+          "suggestion": "Add outputId to AssistantItemView and the client mirror, or have 14D confirm via item approve on the assistant_approval item. Carried to 14D.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 263,
+          "finding": "Trust route skips requireLeadwright, so without leadwright.json it reaches the CLI instead of answering 404 leadwright_absent.",
+          "suggestion": "Call requireLeadwright after requireChartLead. Carried to 4A3.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 233,
+          "finding": "Approval routes run operatorGuard before orgWriteGuard; the fold route the reverse, so curl refusals differ (audited 403 vs unaudited 415).",
+          "suggestion": "Align org-learnings.ts. Already carried to 4A3.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 150,
+          "finding": "readBody buffers the whole body before capping the reason; the wizard uses bodyLimit.",
+          "suggestion": "Add bodyLimit (~8 KB, 413) to the four POSTs. Carried to 4A3.",
+          "source": "code-reviewer"
+        },
         {
           "severity": "low",
           "category": "readability",
-          "file": "server/src/routes/org-approvals.ts",
-          "line": 17,
-          "finding": "Stage-2 code-reviewer (opus). First pass at f20e0b3 returned revise (assistant-items missing from READER_ONLY_GETS, second guard instance, confirm header comment); all fixed in 42ad6e3. Re-review at 42ad6e3: approve, one low comment inconsistency on line 17 fixed in the finalization commit. Carried over: duplicated hostAllowlist helper, itemsInvalid detail text with a state path (same as WU 10).",
-          "suggestion": null,
+          "file": "server/src/external-routes-wiring.ts",
+          "line": 43,
+          "finding": "trustedOriginPolicy doc comment names only the start route; the policy now gates fold, approvals, trust, wizard and restore.",
+          "suggestion": "Update the comment. Carried to 4A3.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/core/json-schema-subset.test.ts",
+          "line": 21,
+          "finding": "Two maxItems tests assert the same rule after the merge.",
+          "suggestion": "Drop the WU 6 copy (lines 20-26). Carried to 4A3.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/org/mount.ts",
+          "line": 74,
+          "finding": "operatorRouteGuard indented 8 spaces (merge artifact).",
+          "suggestion": "Re-indent (already carried to 9B).",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-02T07:34:53.754449+00:00",
+      "completed_at": "2026-12-02T08:41:43.747911+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "42ad6e35c49d5d963f19f2baab9a260993255509"
+      "reviewer_notes": "3f-bis Stage-2 at pinned head a0acbc374 (orchestrator-delegated, opus; read files at HEAD, no shell). No conflict markers. One guard and one audit sink: wireOperatorRoutes passes audit into wireAssistantStart; start.operatorRouteGuard reaches fold, approval routes, 9A wizard and 14A restore. No route dropped. expectedCommand covers item approve/decline, output confirm, state trust set/clear, state restore [--preview], skill check-task <verb>, wake. Guard tests follow the DECIDED rule and are not weakened. Operator secret on stdin only, scrubbed, asserted absent from argv/env/response. CLI replies projected; leadsRoot on every call; contract check before each write. All findings dispositioned: carried to 14D (outputId) and 4A3 (guard order, body cap, presence check, tidy items)."
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "not_run",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "boundary & contract / hidden coupling",
+          "file": "server/src/lib/operator-route-guard.ts",
+          "line": 116,
+          "finding": "Claim under doubt: A browser page on another origin cannot approve, decline, confirm or set trust under the 'any' policy — With no Sec-Fetch-Site, policy.isAllowed(origin) is true for every non-empty Origin in mode 'any' (HONO_HOST / open profile), including 'null'; CORS echoes it, so a plain-http page can POST trust set to a LAN-bound WebUI. 4A3 already refuses this (its operator-route-guard.ts:118); both branches edit the same block.",
+          "suggestion": "4A3's merge keeps line 118 and adds an org-approvals test: mode 'any', no Sec-Fetch-Site, Origin http://evil.example and 'null' -> 403 operator_route_refused, CLI not run. Carried to 4A3 (binding).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "server/src/lib/resolveTrustedOrigins.ts",
+          "line": 154,
+          "finding": "Claim under doubt: Under the tailscale profile only the operator's own WebUI page can drive approval and trust routes over plain http — Every *.ts.net host on every port and every loopback origin is trusted; an http page on another port of the same machine (possibly agent-authored) or a tailnet peer can POST item approve, output confirm or trust set; trust set permanently removes the human confirm.",
+          "suggestion": "On the absent-Sec-Fetch-Site path accept only the WebUI's own origins (configured Tailscale name/IP on the server and Vite ports), or refuse trust set without Sec-Fetch-Site, or record accepted risk naming self-approval. Operator decision; carried to 4A3.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 114,
+          "finding": "Claim under doubt: The item list does not leak host paths beyond the projection — outputRef copies Output.ref, which may be a path; the reason text is assistant-authored; AssistantItems.tsx does not render outputRef.",
+          "suggestion": "Drop outputRef until 14D needs it, or record that showing it is intended and fix the module header. Carried to 14D.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/core/leadwright-cli-http.ts",
+          "line": 50,
+          "finding": "Claim under doubt: Each reply is projected to the fields in types/org-items.ts — Refusals pass error.current and problems whole; a conflict carrying a record reaches the browser unprojected.",
+          "suggestion": "Project or strip current for these four routes, or narrow the header claim. Carried to 14D.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 245,
+          "finding": "Claim under doubt: The operator approves or confirms exactly what was listed — item approve/decline and output confirm accept no --if-match; the output can change between the poll and the click.",
+          "suggestion": "Show Leadwright freezes an output while its approval item is open, or add --if-match to those commands (LW contract item) and carry rev in AssistantItemView. Carried to 14D.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 204,
+          "finding": "Claim under doubt: An unexpected CLI reply cannot become a 200 that misstates what happened — pickDecision accepts approved or declined for either verb; pickTrust does not check trusted equals the requested value.",
+          "suggestion": "Require the matching state/value, else 502 leadwright_reply_invalid with outcomeUnknown. Carried to 14D.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": "2026-12-02T07:46:56.821202+00:00",
-      "disposition": "Stage-3 doubt-reviewer (opus) ran twice and ended advisory FAIL: its last objection (a Host-header match for plain-http origins breaks the Vite dev-proxy phone path) was fixed by reverting that match to the operator-decided rule, which no reviewer has seen; the orchestrator re-runs Stage 3 on the final head (ADR-029, campaign mode)",
-      "recorded_by": "none",
+      "completed_at": "2026-12-02T08:46:06.630848+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "reason_code": "delegated-to-orchestrator"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -227,14 +335,42 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-02T07:26:45.441753+00:00",
+      "completed_at": "2026-12-02T08:39:58.392290+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "0bd65c9652b966596bd1418903602395885010bf"
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-approvals.ts:235-261",
+          "reason": "Approve, decline and confirm make one operator write through runLeadwrightOperatorCli (secret on stdin; preceded only by the read-only contract check the B2 carry-over requires). Success projected with item.state / outputStatus; a refusal is passed on through leadwrightCliHttp with Leadwright's message; no write before the CLI.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-approvals.ts:93-121",
+          "reason": "Open items except learning_fold listed with assistantName and a link to /org/assistants/:id (client/src/pages/inbox/AssistantItems.tsx:89-100), counted in openCount (InboxPage.tsx:73). Fold reminders stay with WU 10's source; lead_question path untouched.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantTrust.tsx:52-79",
+          "reason": "Switch in the Approved by row only when an assistant approves; pending state disabled with aria-busy; re-reads trustsApprover; a trust set warning is shown and the call still returns 200 (org-approvals.ts:217-224).",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/lib/operator-route-guard.ts:113-141",
+          "reason": "Guard follows the DECIDED rule: present Sec-Fetch-Site must be same-origin; absent needs a present trusted Origin; neither gives 403 origin_missing with User-Agent audited before any handler or CLI call. Guard in front of orgWriteGuard (org-approvals.ts:233), so curl gets an audited 403. Tests cover tailscale plain http, https and the Tailscale IP (org-approvals.test.ts:337-349).",
+          "weakens": false
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",
