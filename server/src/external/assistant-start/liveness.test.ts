@@ -68,6 +68,13 @@ describe("liveness: the answers", () => {
   });
 
   // @covers FR-01.10
+  it("model prose above Claude Code's idle input box (a line-leading prompt arrow, no numbered option) is not a permission prompt", () => {
+    const idle = ["● Do you want to proceed with the second post as well?", "", "╭──────────────────────╮", "│ ❯                    │", "╰──────────────────────╯", "  ? for shortcuts"].join("\n");
+    expect(screenWaitsForYou(idle)).toBe(false);
+    expect(screenWaitsForYou(`${idle}\n❯ \n`)).toBe(false);
+  });
+
+  // @covers FR-01.10
   it("no transcript within the timeout is 'did not start'; before the timeout it is running", () => {
     expect(assess({ transcriptExists: false, now: T0 + DID_NOT_START_MS })).toEqual({ liveness: "did_not_start" });
     expect(assess({ transcriptExists: false, now: T0 + DID_NOT_START_MS - 1 })).toEqual({ liveness: "running" });

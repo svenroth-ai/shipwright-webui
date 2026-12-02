@@ -1,0 +1,111 @@
+{
+  "contract": "shipwright-webui/start-in-terminal",
+  "contractVersion": 1,
+  "about": "The WebUI route that starts an assistant's claimed task as an interactive Claude Code session in the task's server-side terminal, and the liveness read of that session. Leadwright (LW 4B) vendors this file and generates its client stub from it. The WebUI's contract test (server/src/contracts/start-in-terminal.contract.test.ts) fails when the route's real request, response or refusals drift from this file: change both in one commit and bump contractVersion for a change a consumer must react to.",
+  "route": {
+    "path": "/api/external/tasks/:id/start-in-terminal",
+    "pathParams": { "id": "the task id (ExternalTask.taskId)" },
+    "methods": ["POST", "GET"]
+  },
+  "auth": {
+    "daemon": {
+      "header": "x-leadwright-daemon-token",
+      "value": "the contents of Leadwright's daemon.token, compared timing-safe against the file on every call",
+      "onFailure": "403 daemon_token_refused, never a fallback to the browser rules; no content type is needed"
+    },
+    "browser": {
+      "applies": "no daemon-token header",
+      "rules": [
+        "POST: Content-Type application/json (else 415 unsupported_media_type); the GET has no body and no content-type rule",
+        "Sec-Fetch-Site, when present, is same-origin (else 403 cross_site_refused or operator_route_refused)",
+        "Origin is present and trusted by the server's trusted-origin policy (else 403 operator_route_refused); a request with neither Sec-Fetch-Site nor Origin is refused",
+        "every browser call is audited (operator-route-audit.jsonl); a call that cannot be audited is 503 operator_route_audit_unavailable"
+      ]
+    }
+  },
+  "operations": {
+    "POST": {
+      "summary": "Start the task, or resume an interrupted session. Idempotent against a running session: it answers 409 already_started instead of starting a second process.",
+      "request": { "body": "none: the route reads no body; everything comes from Leadwright's task-launch-spec for the task" },
+      "success": {
+        "status": 200,
+        "fields": {
+          "started": { "type": "boolean", "const": true },
+          "taskId": { "type": "string" },
+          "assistant": { "type": "string" },
+          "kind": { "type": "string", "enum": ["task", "skill-check"] },
+          "caller": { "type": "string", "enum": ["daemon", "operator"] },
+          "mode": { "type": "string", "enum": ["start", "resume"] },
+          "stateSaved": { "type": "boolean", "const": true }
+        }
+      }
+    },
+    "GET": {
+      "summary": "The session's liveness. Read-only except that an interrupted session not yet recorded on the task row is recorded; nothing is ever started. Only the daemon should poll it (the board reads the task row's assistantSession).",
+      "request": { "body": "none" },
+      "success": {
+        "status": 200,
+        "fields": {
+          "taskId": { "type": "string" },
+          "liveness": { "type": "string", "enum": ["not_started", "running", "waiting_for_you", "did_not_start", "running_elsewhere", "interrupted", "done"] },
+          "reason": { "type": "string", "enum": ["process_exited", "owner_gone", "owner_unknown"], "onlyWhen": "liveness is interrupted" },
+          "recorded": { "type": "boolean", "onlyWhen": "liveness is interrupted" },
+          "startedAt": { "type": "string|null" },
+          "mode": { "type": "string|null", "enum": ["start", "resume"] },
+          "interruptedAt": { "type": "string|null" },
+          "idleCloseAt": { "type": "string|null" }
+        }
+      }
+    }
+  },
+  "livenessStates": ["not_started", "running", "waiting_for_you", "did_not_start", "running_elsewhere", "interrupted", "done"],
+  "interruptReasons": ["process_exited", "owner_gone", "owner_unknown"],
+  "operatorRouteRefusalReasons": ["sec_fetch_site_not_same_origin", "origin_missing", "origin_untrusted"],
+  "consumerRules": [
+    "already_started: the session runs; keep the claim, do not release or retry",
+    "state_not_saved: nothing started; retry later, it is not a launch failure",
+    "liveness interrupted followed by a new POST resumes (claude --resume <uuid>) with the same freshly checked perimeter",
+    "session_already_exists: a transcript exists for a session this WebUI never started; the owner is unknown",
+    "waiting_for_you is never reported as running; did_not_start means no first transcript within 120 seconds of a fresh start"
+  ],
+  "errors": [
+    { "error": "task_not_found", "status": 404, "on": ["POST", "GET"], "source": "start-route" },
+    { "error": "leadwright_not_set_up", "status": 404, "on": ["POST", "GET"], "source": "start-route", "note": "no leadwright.json: Leadwright features are absent" },
+    { "error": "leadwright_state_unusable", "status": 503, "on": ["POST", "GET"], "source": "start-route", "note": "leadwright.json is present but broken; body carries reason" },
+    { "error": "daemon_token_refused", "status": 403, "on": ["POST", "GET"], "source": "start-auth", "note": "body carries reason" },
+    { "error": "operator_route_refused", "status": 403, "on": ["POST", "GET"], "source": "operator-route-guard", "note": "body carries reason, one of operatorRouteRefusalReasons" },
+    { "error": "operator_route_audit_unavailable", "status": 503, "on": ["POST", "GET"], "source": "operator-route-guard" },
+    { "error": "cross_site_refused", "status": 403, "on": ["POST"], "source": "org-write-guard" },
+    { "error": "unsupported_media_type", "status": 415, "on": ["POST"], "source": "org-write-guard" },
+    { "error": "not_an_assistant_task", "status": 409, "on": ["GET"], "source": "liveness-route" },
+    { "error": "launch_invalid_state", "status": 409, "on": ["POST"], "source": "start-route", "note": "the task is done" },
+    { "error": "task_not_claimed", "status": 409, "on": ["POST"], "source": "start-route" },
+    { "error": "claimed_by_non_assistant", "status": 409, "on": ["POST"], "source": "start-route" },
+    { "error": "start_in_progress", "status": 409, "on": ["POST"], "source": "start-route", "retryable": true },
+    { "error": "terminal_already_running", "status": 409, "on": ["POST"], "source": "start-route" },
+    { "error": "terminal_stopping", "status": 409, "on": ["POST"], "source": "start-route", "retryable": true },
+    { "error": "shell_terminal_open", "status": 409, "on": ["POST"], "source": "start-route", "note": "the operator's own shell is never closed by the WebUI" },
+    { "error": "session_already_exists", "status": 409, "on": ["POST"], "source": "start-route" },
+    { "error": "session_of_another_assistant", "status": 409, "on": ["POST"], "source": "start-route" },
+    { "error": "already_started", "status": 409, "on": ["POST"], "source": "session-run", "note": "body carries liveness (a state other than interrupted)" },
+    { "error": "folder_untrusted", "status": 409, "on": ["POST"], "source": "start-route" },
+    { "error": "leadwright_not_configured", "status": 503, "on": ["POST"], "source": "start-route" },
+    { "error": "claude_cli_unusable", "status": 503, "on": ["POST"], "source": "start-route" },
+    { "error": "leadwright_config_mismatch", "status": 409, "on": ["POST"], "source": "start-route" },
+    { "error": "launch_spec_refused", "status": 409, "on": ["POST"], "source": "start-route" },
+    { "error": "claim_changed", "status": 409, "on": ["POST"], "source": "session-run", "note": "the claim moved while Leadwright answered" },
+    { "error": "state_not_saved", "status": 503, "on": ["POST"], "source": "start-route", "retryable": true, "note": "nothing started" },
+    { "error": "task_cwd_unusable", "status": 409, "on": ["POST"], "source": "start-route" },
+    { "error": "pty_spawn_failed", "status": 500, "on": ["POST"], "source": "start-route" },
+    { "error": "leadwright_contract_mismatch", "status": 502, "on": ["POST"], "source": "leadwright-cli-http" },
+    { "error": "leadwright_transport_failed", "status": 502, "on": ["POST"], "source": "leadwright-cli-http" },
+    { "error": "conflict", "status": 412, "on": ["POST"], "source": "leadwright-cli-http" },
+    { "error": "denied", "status": 403, "on": ["POST"], "source": "leadwright-cli-http" },
+    { "error": "validation", "status": 422, "on": ["POST"], "source": "leadwright-cli-http" },
+    { "error": "not_found", "status": 404, "on": ["POST"], "source": "leadwright-cli-http" },
+    { "error": "invalid_state", "status": 409, "on": ["POST"], "source": "leadwright-cli-http" },
+    { "error": "busy", "status": 409, "on": ["POST"], "source": "leadwright-cli-http", "retryable": true },
+    { "error": "leadwright_usage", "status": 500, "on": ["POST"], "source": "leadwright-cli-http" },
+    { "error": "leadwright_failed", "status": 502, "on": ["POST"], "source": "leadwright-cli-http" }
+  ]
+}

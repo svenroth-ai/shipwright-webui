@@ -158,6 +158,19 @@ describe("POST /api/org/archived/:id/restore — `leadwright state restore` with
     expect(audit.some((e) => e.outcome === "refused" && e.path === "/api/org/archived/planner/restore")).toBe(true);
   });
 
+  // Operator decision 2026-12-01 (WU 4A3): plain http sends a trusted Origin and no Sec-Fetch-Site.
+  // @covers FR-01.71
+  it("on plain http (trusted Origin, no Sec-Fetch-Site) restores; with no Origin at all it is refused", async () => {
+    const { Origin, "Content-Type": json } = PAGE;
+    const plain = scripted([contractReply(), { stdout: restoredReply, code: 0 }]);
+    const ok = await app({ runOperatorCli: plain.runOperatorCli }).request("/api/org/archived/planner/restore", { ...restoreBody(7), headers: { Origin, "Content-Type": json } });
+    expect(ok.status).toBe(200);
+    const none = scripted([]);
+    const refused = await app({ runOperatorCli: none.runOperatorCli }).request("/api/org/archived/planner/restore", { ...restoreBody(7), headers: { "Content-Type": json } });
+    expect(refused.status).toBe(403);
+    expect(none.calls).toHaveLength(0);
+  });
+
   // @covers FR-01.71
   it("answers 412 when the record changed since the list was read, without forwarding Leadwright's text or record", async () => {
     const conflict = { ...refusal("conflict"), command: "state restore", error: { code: "conflict", message: "rev 8 at C:/leads/leadwright.json", current: { rev: 8 } } };

@@ -52,7 +52,9 @@ describe("start route: who may call", () => {
   // @covers FR-01.71
   it.each([
     ["a cross-site page", { ...BROWSER, "sec-fetch-site": "cross-site" }, 403],
-    ["a request with no Sec-Fetch-Site", { "content-type": "application/json", origin: "http://localhost:5173" }, 403],
+    ["no Sec-Fetch-Site and no Origin", { "content-type": "application/json" }, 403],
+    ["no Sec-Fetch-Site and an untrusted Origin", { "content-type": "application/json", origin: "http://evil.example" }, 403],
+    ["no Sec-Fetch-Site and a trusted Origin but no JSON content type", { origin: "http://localhost:5173", "content-type": "text/plain" }, 415],
     ["an untrusted Origin", { ...BROWSER, origin: "http://evil.example" }, 403],
     ["a form-encoded POST", { ...BROWSER, "content-type": "text/plain" }, 415],
   ])("refuses %s before Leadwright is asked", async (_n, headers, status) => {
@@ -62,12 +64,14 @@ describe("start route: who may call", () => {
     expect(h.runCli).not.toHaveBeenCalled();
   });
 
+  // Operator decision 2026-12-01 (WU 4A3): plain-http Tailscale sends a trusted Origin and no Sec-Fetch-Site.
   // @covers FR-01.71
-  it("open operator decision: a phone on plain-http Tailscale sends no Sec-Fetch-Site and is refused", async () => {
+  it("a phone on plain-http Tailscale (trusted Origin, no Sec-Fetch-Site, JSON) starts the task", async () => {
     const h = harness({ policyEnv: { SHIPWRIGHT_NETWORK_PROFILE: "tailscale" } });
     const res = await h.post({ "content-type": "application/json", origin: "http://100.64.0.1:5173" });
-    expect(res.status).toBe(403);
-    expect(h.spawn).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect((await res.json()).caller).toBe("operator");
+    expect(h.spawn).toHaveBeenCalledTimes(1);
   });
 });
 

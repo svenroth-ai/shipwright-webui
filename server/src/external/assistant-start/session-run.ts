@@ -93,7 +93,10 @@ export const SPAWNED_RUNS = new WeakMap<object, string>();
 /** How long a start waits for a killed pty of the task to exit before it may start again. */
 export const STOP_WAIT_MS = 30_000;
 
-export type Liveness = "not_started" | "running" | "waiting_for_you" | "did_not_start" | "running_elsewhere" | "interrupted" | "done";
+/** Every answer of the liveness read; the published start contract lists the same set (contracts/start-in-terminal.contract.json). */
+export const LIVENESS_STATES = ["not_started", "running", "waiting_for_you", "did_not_start", "running_elsewhere", "interrupted", "done"] as const;
+
+export type Liveness = (typeof LIVENESS_STATES)[number];
 
 export type LivenessReport =
   | { liveness: Exclude<Liveness, "interrupted"> }
@@ -124,8 +127,11 @@ const WAITING_CUES = [
 ];
 const WAITING_TAIL_LINES = 20;
 
-/** The CLI's own selection menu under the question (a highlighted numbered option or the confirm footer). */
-const MENU_MARKER = /^\s*❯\s|Enter to confirm|Esc to cancel/m;
+/**
+ * The CLI's own selection menu under the question: a highlighted NUMBERED option or the confirm footer.
+ * A bare line-leading `❯ ` is also Claude Code's idle input box, so it is not a cue on its own (WU 4A3).
+ */
+const MENU_MARKER = /^\s*❯\s*\d+\.|Enter to confirm|Esc to cancel/m;
 
 export function screenWaitsForYou(screen: string | null): boolean {
   if (!screen) return false;

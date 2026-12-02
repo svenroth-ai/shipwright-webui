@@ -139,10 +139,10 @@ describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU
         }),
       );
       const router = args.assistantStart!.router;
-      const headers = { "content-type": "application/json", origin: "http://localhost:5173", "user-agent": "test" };
+      const headers = { "content-type": "application/json", "user-agent": "test" }; // no Origin and no Sec-Fetch-Site: refused (WU 4A3 plain-http rule)
       const fold = await router.request("/api/org/leads/planner/learnings/fold", { method: "POST", headers, body: JSON.stringify({ listHash: "0123456789abcdef" }) });
       expect(fold.status).toBe(403);
-      expect(await fold.json()).toEqual({ error: "operator_route_refused", reason: "sec_fetch_site_not_same_origin" });
+      expect(await fold.json()).toEqual({ error: "operator_route_refused", reason: "origin_missing" });
       const start = await router.request(START_ROUTE.replace(":id", "t1"), { method: "POST", headers, body: "{}" });
       expect(start.status).toBe(403);
       // One sink: the second route's first write did not move the first one's live file to `.1`.

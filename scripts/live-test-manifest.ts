@@ -1,0 +1,44 @@
+/**
+ * The single source of truth for the WebUI's live-test gate: test files that
+ * start a REAL `claude` CLI process (and a real pty) and so run only when
+ * `SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS=1` is set, by a person, on a machine
+ * with an authenticated `claude` on PATH. They are deliberately excluded from
+ * every CI workflow: `server/src/live-test-gate.test.ts` fails when a workflow
+ * sets the variable or runs the live script.
+ *
+ * Two consumers share this file so there is exactly one list to keep current:
+ * `scripts/run-live-tests.ts` (runs exactly these files with the gate set;
+ * `npm run test:live` in server/) and `server/src/live-test-gate.test.ts`
+ * (every listed file exists and is gated; every gated file is listed; every
+ * proof names its requirement; no workflow opens the gate).
+ *
+ * The same gate idiom as Leadwright's `LEADWRIGHT_LIVE_CLAUDE_TESTS` suites,
+ * so the two repos' live runs read alike (docs/live-tests.md).
+ */
+
+/** The one environment variable that opens the gate. */
+export const LIVE_GATE_ENV = "SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS";
+
+/** Every test file gated on `LIVE_GATE_ENV`, relative to the repo root. */
+export const LIVE_TEST_FILES = ["server/src/external/assistant-start/start-route.live.test.ts"] as const;
+
+export interface LiveProof {
+  /** The requirement (or requirement slice) whose proof lives only here. */
+  requirement: string;
+  /** Which of `LIVE_TEST_FILES` proves it. */
+  files: readonly (typeof LIVE_TEST_FILES)[number][];
+  /** Why this cannot be proven without a real `claude` process. */
+  note: string;
+}
+
+/**
+ * Every requirement a gated file proves. Not exhaustive of what the suites
+ * exercise, but everything listed has no non-live proof of the same thing.
+ */
+export const LIVE_PROOFS: readonly LiveProof[] = [
+  {
+    requirement: "assistant-sessions AS-1 (a real assistant task starts through the start route in a server pty)",
+    files: ["server/src/external/assistant-start/start-route.live.test.ts"],
+    note: "POST /api/external/tasks/:id/start-in-terminal on a temp port, with a temp task list, a real PtyManager over node-pty and the real claude executable: the pty comes up, the process stays alive, the GET liveness answers running or waiting_for_you, never interrupted or did_not_start, and killing the pty records the session interrupted. The unit tests prove every refusal with a recording pty; only a real process shows the argv the route builds is one Claude Code accepts and keeps running.",
+  },
+];

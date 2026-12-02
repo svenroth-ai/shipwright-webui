@@ -1,0 +1,77 @@
+# Live tests (real `claude` process)
+
+A few proofs cannot be made with a recording pty: they need a real Claude Code
+process behind a real pty. Those tests are **gated**, listed in a manifest, and
+never run in CI.
+
+## The gate
+
+| What | Where |
+|---|---|
+| The one environment variable | `SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS=1` |
+| The list of gated files and what each proves | `scripts/live-test-manifest.ts` (`LIVE_TEST_FILES`, `LIVE_PROOFS`) |
+| The run command (from `server/`) | `npm run test:live` (runs exactly the manifest's files, one at a time) |
+| The guard test | `server/src/live-test-gate.test.ts` |
+
+A gated test file defines `function liveTestsRequested()` (true only when the
+variable is `1`) and wraps its suite in `describe.skipIf(!liveTestsRequested())`.
+Without the variable the suite is skipped, so an ordinary `npm test` never starts
+a `claude` process.
+
+`server/src/live-test-gate.test.ts` fails when
+
+- a gated file is not in the manifest (or a listed file is missing or no longer gated),
+- a proof names no requirement,
+- any workflow under `.github/workflows/` sets the variable or runs `test:live`.
+
+## Running them
+
+Needs an authenticated `claude` CLI on `PATH` (on Windows `claude.exe`, or
+`SHIPWRIGHT_CLAUDE_BIN`). Run them before a release and when the start route or
+the pty launch changes, and keep the real output with the release notes:
+
+```bash
+cd server
+npm run test:live
+```
+
+The tests keep their own files (leads folder, task list, plugin folder) in the OS
+temp folder and remove them at the end; they never touch the real
+`~/.claude/leads` or `~/.shipwright-webui`, never read `daemon.token` or the
+operator secret, and never start the Leadwright daemon. The `claude` process runs
+as the current OS user, so Claude Code keeps its own state (login, a transcript
+folder for the temp working directory) in the real home, as for any other run of
+`claude`.
+
+## What the live suite covers today
+
+- `start-route.live.test.ts`: a real assistant task started through
+  `POST /api/external/tasks/:id/start-in-terminal` (temp port, temp task list,
+  real `PtyManager`) reaches "pty alive"; a second start is refused; killing the
+  pty makes liveness say `interrupted`.
+
+Still to prove live (recorded as carried-over items of the unit): `claude --resume
+<uuid>` with the full perimeter, the `waiting_for_you` screen cues on a real
+permission prompt and folder-trust dialog, when the transcript file first appears
+(against the `did_not_start` rule), whether a hard-killed server leaves a
+`claude.exe` behind, and the byte-exact first prompt for a task text with
+`% & | ^ " < >`. Add each as a gated file, list it in the manifest with its
+requirement, and it is covered by the same guard.
+
+## The start contract
+
+`server/src/contracts/start-in-terminal.contract.json` is the versioned contract
+of the start route (route, auth, request, success answers, every refusal code,
+the liveness states). Leadwright vendors it. `start-in-terminal.contract.test.ts`
+runs the real route and fails when it drifts from the file.
+
+## Phones over plain-http Tailscale
+
+Browsers send `Sec-Fetch-Site` only to secure contexts (https, localhost), so a
+phone on `http://<machine>.ts.net:5173` sends none. Operator routes (the start
+route, the archived restore, the learning fold) therefore judge a request by its
+`Origin` when `Sec-Fetch-Site` is absent: the `Origin` must be one the server's
+trusted-origin policy accepts, and a request with neither header is refused. A
+`Sec-Fetch-Site` that is present must still be `same-origin`. Optional:
+`tailscale serve` (https) makes the browser send `Sec-Fetch-Site` itself. Try the
+flow once with a real phone browser before a release.

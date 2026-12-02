@@ -8,6 +8,7 @@
     "build": "tsc && node scripts/copy-assets.mjs",
     "start": "node dist/index.js",
     "test": "vitest",
+    "test:live": "tsx ../scripts/run-live-tests.ts",
     "lint": "oxlint .",
     "typecheck": "tsc --noEmit"
   },

@@ -148,7 +148,7 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
     leadsRoot: config.leadsRoot,
     honoHost,
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
-    // The start route's own guard (WU 4A2 returns it): same policy, same audit sink.
+    // The start route's own guard (WU 14A returns it): same policy, same audit sink.
     operatorGuard: start.operatorRouteGuard,
   });
   return start;

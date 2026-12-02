@@ -51,7 +51,8 @@ describe("operator-route guard (WU B2)", () => {
 
   // @covers FR-01.71
   it.each([
-    ["no Sec-Fetch-Site", { origin: "http://localhost:5173" }, "sec_fetch_site_not_same_origin"],
+    ["no Sec-Fetch-Site and no Origin", {}, "origin_missing"],
+    ["no Sec-Fetch-Site and an untrusted Origin", { origin: "http://evil.example" }, "origin_untrusted"],
     ["Sec-Fetch-Site: same-site", { "sec-fetch-site": "same-site", origin: "http://localhost:5173" }, "sec_fetch_site_not_same_origin"],
     ["Sec-Fetch-Site: cross-site", { "sec-fetch-site": "cross-site", origin: "http://localhost:5173" }, "sec_fetch_site_not_same_origin"],
     ["Sec-Fetch-Site: none", { "sec-fetch-site": "none", origin: "http://localhost:5173" }, "sec_fetch_site_not_same_origin"],
@@ -90,18 +91,18 @@ describe("operator-route guard (WU B2)", () => {
     },
   );
 
+  // Operator decision 2026-12-01 (WU 4A3): a real browser on plain http sends a trusted Origin and no Sec-Fetch-Site.
   // @covers FR-01.71
   it.each(["http://box.tail1234.ts.net:5173", "http://100.64.0.1:5173"])(
-    "refuses what a real browser sends over plain http from %s: a trusted Origin but no Sec-Fetch-Site",
+    "accepts what a real browser sends over plain http from %s: a trusted Origin and no Sec-Fetch-Site",
     async (origin) => {
-      const { cli, post } = harness(tailscale);
+      const { cli, audit, post } = harness(tailscale);
       const res = await post({ origin });
-      expect(res.status).toBe(403);
-      expect(await res.json()).toEqual({ error: "operator_route_refused", reason: "sec_fetch_site_not_same_origin" });
-      expect(cli).not.toHaveBeenCalled();
+      expect(res.status).toBe(200);
+      expect(cli).toHaveBeenCalledTimes(1);
+      expect(audit[0]).toMatchObject({ outcome: "passed", secFetchSite: null, origin });
     },
   );
-
   // @covers FR-01.70
   it("an explicit WEBUI_TRUSTED_ORIGINS list is the policy when set (no second list)", async () => {
     const { post } = harness(resolveTrustedOrigins({ WEBUI_TRUSTED_ORIGINS: "https://cc.example:8443" }));

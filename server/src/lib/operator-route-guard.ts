@@ -4,14 +4,17 @@
  * and every later operator route mount it; the CLI call behind such a route
  * is `runLeadwrightOperatorCli` (core/leadwright-cli-client.ts).
  *
- * A request passes only when BOTH hold:
- *   - `Sec-Fetch-Site: same-origin` (a browser's own fetch from this page;
- *     absent, `none`, `same-site` and `cross-site` are all refused), and
+ * A request passes only when BOTH hold (operator decision 2026-12-01, plain
+ * http over Tailscale; WU 4A3):
+ *   - `Sec-Fetch-Site`, when PRESENT, is `same-origin` (`none`, `same-site`
+ *     and `cross-site` are refused). When it is ABSENT the request is judged
+ *     on its Origin alone: browsers send Fetch Metadata only to secure
+ *     contexts (https, localhost), so a phone on plain http sends none; and
  *   - an `Origin` header the server's EXISTING trusted-origin policy trusts
  *     (`resolveTrustedOrigins`: explicit WEBUI_TRUSTED_ORIGINS, the
  *     `tailscale` profile's *.ts.net + Tailscale IP, loopback by default).
- *     It is the same policy object the CORS gate uses, never a new list, so
- *     approving from the phone over Tailscale MagicDNS keeps working.
+ *     It is the same policy object the CORS gate uses, never a new list.
+ *     No Origin (with or without Sec-Fetch-Site) is refused.
  * Otherwise 403 `operator_route_refused` with the reason, before any handler
  * (and so before the CLI) runs.
  *
@@ -19,12 +22,10 @@
  * User-Agent (one JSON line; the sink is injectable, the default appends to
  * `<dataDir>/operator-route-audit.jsonl`).
  *
- * Consequence, open operator decision (WU B2): browsers send Fetch Metadata
- * (Sec-Fetch-Site) only to potentially trustworthy origins, i.e. HTTPS or
- * localhost. A plain-http, non-localhost origin therefore NEVER passes,
- * even when its Origin is trusted: a phone at http://<machine>.ts.net:5173
- * is refused. Phones need HTTPS (e.g. the Tailscale HTTPS serve setup), or
- * the operator decides on a different rule before 4A1/6 mount this guard.
+ * Optional, documented only: `tailscale serve` (https) makes the browser send
+ * Sec-Fetch-Site itself. A same-origin GET carries no Origin, so a browser GET
+ * behind this guard is refused: such a route is daemon-only (the board reads
+ * the task row instead).
  *
  * Not an authentication. Both headers can be forged by a deliberate caller
  * running as the same OS user (curl sends any header); the guard stops a
@@ -109,7 +110,7 @@ export function createOperatorRouteGuard(deps: OperatorRouteGuardDeps): Middlewa
     const origin = c.req.header("origin");
     const site = c.req.header("sec-fetch-site");
     let reason: OperatorRouteRefusal | undefined;
-    if (site !== "same-origin") reason = "sec_fetch_site_not_same_origin";
+    if (site !== undefined && site !== "same-origin") reason = "sec_fetch_site_not_same_origin";
     else if (origin === undefined || origin === "") reason = "origin_missing";
     else if (!deps.policy.isAllowed(origin)) reason = "origin_untrusted";
 

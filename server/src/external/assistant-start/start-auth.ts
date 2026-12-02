@@ -11,14 +11,15 @@
  *   - Otherwise it is the operator's own browser page: first the org write
  *     guard (refuses a cross-site / same-site request, requires a JSON
  *     content type on POST; the cheaper refusal first, WU B2 doubt review),
- *     then the operator-route guard (WU B2: `Sec-Fetch-Site: same-origin`
- *     AND an Origin the server's CORS policy trusts, both required, every
+ *     then the operator-route guard (WU B2: a present `Sec-Fetch-Site` must be same-origin,
+ *     and an Origin the server's CORS policy trusts is required; every
  *     call audited with its User-Agent). The policy is the SAME object the
  *     CORS middleware uses (server/src/index.ts).
  *
- * Open operator decision, kept as the brief says: browsers send
+ * Plain-http Tailscale (operator decision 2026-12-01, WU 4A3): browsers send
  * Sec-Fetch-Site only to secure origins (HTTPS or localhost), so a phone on
- * plain-http Tailscale is refused by the operator-route guard.
+ * plain http sends none. The operator-route guard then accepts a trusted
+ * Origin alone; a PRESENT Sec-Fetch-Site must still be same-origin.
  *
  * Neither path is an authentication against a process of the same OS user:
  * such a process can read the token file or forge both browser headers

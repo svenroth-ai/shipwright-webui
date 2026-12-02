@@ -31,7 +31,7 @@ import { randomUUID } from "node:crypto";
 
 import type { BoardColumn } from "./board-column.js";
 import type { MissionContextAssociation } from "./mission-context/types.js";
-import { atomicWriteFile, cloneSessions, ensureFileReady, mergeSessions, reReadDisk } from "./sdk-sessions-merge.js";
+import { atomicWriteFile, cloneSessions, ensureFileReady, mergeSessions, reReadDisk, stripBom } from "./sdk-sessions-merge.js";
 import { refreshRowFromDisk as mergeRefreshRowFromDisk } from "./sdk-sessions-refresh.js";
 import { UNASSIGNED_PROJECT_ID, validateExternalTask } from "./sdk-sessions-validate.js";
 import type { ExternalTaskSideFields } from "./task-lead-kind.js";
@@ -283,7 +283,7 @@ export class SdkSessionsStore {
       this.loaded = true;
       return;
     }
-    if (!raw.trim()) {
+    if (!stripBom(raw).trim()) {
       this.sessions.clear();
       this.loaded = true;
       return;
@@ -291,7 +291,7 @@ export class SdkSessionsStore {
 
     let parsed: unknown;
     try {
-      parsed = JSON.parse(raw);
+      parsed = JSON.parse(stripBom(raw));
     } catch {
       // Corrupted top-level JSON → don't silently wipe; rename aside + start empty.
       const asideName = `${this.path}.corrupt-${Date.now()}`;
@@ -566,9 +566,9 @@ export class SdkSessionsStore {
       // LIVE map + is preserved for the next persist (never lost to a stale swap).
       // No lock ⇒ no cross-process coordination possible → write memory directly.
       if (release) {
-        const rr = await reReadDisk(this.deps, this.path, CURRENT_SCHEMA_VERSION, validateExternalTask);
+        const rr = await reReadDisk(this.deps, this.path, CURRENT_SCHEMA_VERSION, validateExternalTask, true);
         if (rr.kind === "future") throw new Error("sdk-sessions.json on disk has a newer schemaVersion than this build supports — refusing to overwrite (version mismatch)");
-        if (rr.kind === "ok") this.sessions = mergeSessions(this.baseline, this.sessions, rr.disk, this.deletedSinceBaseline); // "corrupt": keep this.sessions (full-write recover)
+        if (rr.kind === "ok") { this.sessions = mergeSessions(this.baseline, this.sessions, rr.disk, this.deletedSinceBaseline); this.baseline = cloneSessions(rr.disk); } // "corrupt": set aside by reReadDisk, keep this.sessions (full-write recover); baseline = disk rows so a failed write leaves no stale one (WU 4A3)
       }
       underLock?.(this.sessions);
 
