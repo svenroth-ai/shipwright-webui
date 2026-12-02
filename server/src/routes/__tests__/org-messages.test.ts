@@ -126,6 +126,7 @@ describe("GET /api/org/leads/:leadId/messages — `leadwright message list --ass
     expect(validator.validate({ schemaVersion: 1, messages: { m1: { ...message(), surprise: 1 } } })).toMatchObject({ ok: false });
   });
 
+  // @covers FR-01.71
   it("pickMessages: only an object of messages is believed", () => {
     expect(pickMessages({ contractVersion: 1, ok: true, command: "message list" })).toBeNull();
     expect(pickMessages(listReply([] as never))).toBeNull();

@@ -29,7 +29,7 @@
     {
       "kind": "add",
       "owner_fr": "FR-01.71",
-      "new_text": "Given the operator presses Approve or Decline for an item in a second browser tab or on a second device while a first decision for the same item is still running, then the second request is refused and Leadwright is asked only once.",
+      "new_text": "Given a first decision for an item is still running, when the operator presses Approve or Decline for the same item in a second browser tab or on a second device, then the second request is refused and Leadwright is asked only once.",
       "files": [
         "server/src/routes/org-approvals.ts",
         "client/src/components/assistant-items/assistantItemModel.ts"
@@ -107,10 +107,11 @@
   },
   "run_id": "iterate-2026-12-02-7-messages-ui",
   "bind_id": "assistant-sessions--7@2026-11-29T22:13:55.999704+00:00",
-  "exemption_check": "tested against the current diff (36 file(s), 2 not observable)",
+  "exemption_check": "tested against the current diff (49 file(s), 14 not observable)",
   "surface": {
     "observable": true,
     "files": [
+      "client/e2e/flows/assistant-messages.spec.ts",
       "client/src/components/assistant-items/AssistantItemActions.test.tsx",
       "client/src/components/assistant-items/AssistantItemActions.tsx",
       "client/src/components/assistant-items/assistantItemModel.ts",
@@ -123,7 +124,7 @@
       "client/src/pages/inbox/AssistantItemDialog.tsx",
       "client/src/pages/inbox/AssistantItems.test.tsx",
       "client/src/pages/inbox/AssistantItems.tsx",
-      "server/src/core/preview-session-manager.test.ts",
+      "server/src/core/preview-session-manager.env.test.ts",
       "server/src/core/preview-session-manager.ts",
       "server/src/external/assistant-start/liveness-route.ts",
       "server/src/external/assistant-start/liveness.test.ts",
@@ -146,6 +147,6 @@
       "server/src/types/org-items-schema-sync.test.ts",
       "server/src/types/org-items.ts"
     ],
-    "ignored": 2
+    "ignored": 14
   }
 }
