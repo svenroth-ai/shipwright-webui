@@ -20,7 +20,7 @@
         "GET: a same-origin browser GET (Sec-Fetch-Site: same-origin) needs no Origin, a browser omits it there; it is answered and not audited, so a poll writes no audit line. A GET with neither header is refused origin_missing and audited. The daemon token path is unchanged",
         "Sec-Fetch-Site, when present, is same-origin (else 403 cross_site_refused or operator_route_refused)",
         "With Sec-Fetch-Site: same-origin the Origin (a POST always carries one) must be trusted by the server's trusted-origin policy (else 403 operator_route_refused origin_untrusted); no Origin on a POST is origin_missing",
-        "Without Sec-Fetch-Site (plain http: browsers send Fetch Metadata only to secure contexts) the Origin must be one of the WebUI's own origins exactly (scheme + host + the real WebUI port: PORT and VITE_PORT on loopback, the Tailscale IP and this machine's MagicDNS name, plus the portless https MagicDNS front of tailscale serve; or exactly a WEBUI_TRUSTED_ORIGINS entry), else 403 origin_untrusted; a page on another port or another tailnet host is refused. Under a policy that accepts any origin (HONO_HOST set or open network profile) the Origin proves nothing and the request is refused (origin_untrusted)",
+        "Without Sec-Fetch-Site (plain http: browsers send Fetch Metadata only to secure contexts) the Origin must be one of the WebUI's own origins exactly (scheme + host + the real WebUI port: PORT, plus VITE_PORT only when the Vite dev server is in front (WEBUI_VITE_DEV=1, set by npm run dev), on loopback, the Tailscale IP and this machine's MagicDNS name, plus the portless https MagicDNS front of tailscale serve; or exactly a WEBUI_TRUSTED_ORIGINS entry), else 403 origin_untrusted; a page on another port or another tailnet host is refused. Under a policy that accepts any origin (HONO_HOST set or open network profile) the Origin proves nothing and the request is refused (origin_untrusted)",
         "every browser POST is audited (operator-route-audit.jsonl); a POST that cannot be audited is 503 operator_route_audit_unavailable"
       ]
     }
@@ -75,6 +75,9 @@
   "livenessStates": ["not_started", "running", "waiting_for_you", "did_not_start", "running_elsewhere", "interrupted", "done"],
   "interruptReasons": ["process_exited", "owner_gone", "owner_unknown"],
   "operatorRouteRefusalReasons": ["sec_fetch_site_not_same_origin", "sec_fetch_site_missing", "origin_missing", "origin_untrusted"],
+  "operatorRouteRefusalReasonsNotAnsweredHere": {
+    "sec_fetch_site_missing": "answered only by the trust route (POST /api/org/leads/:leadId/trust, trust set) through refuseWithoutFetchMetadata; the start-in-terminal routes never answer it"
+  },
   "consumerRules": [
     "already_started: the session runs; keep the claim, do not release or retry",
     "state_not_saved: nothing started; retry later, it is not a launch failure",
@@ -88,7 +91,7 @@
     { "error": "leadwright_state_unusable", "status": 503, "on": ["POST", "GET"], "source": "start-route", "note": "leadwright.json is present but broken; body carries reason" },
     { "error": "daemon_token_refused", "status": 403, "on": ["POST", "GET"], "source": "start-auth", "note": "body carries reason" },
     { "error": "operator_route_refused", "status": 403, "on": ["POST", "GET"], "source": "operator-route-guard", "note": "body carries reason, one of operatorRouteRefusalReasons" },
-    { "error": "operator_route_audit_unavailable", "status": 503, "on": ["POST", "GET"], "source": "operator-route-guard" },
+    { "error": "operator_route_audit_unavailable", "status": 503, "on": ["POST"], "source": "operator-route-guard", "note": "a passed GET writes no audit line, so it never fails on the audit" },
     { "error": "cross_site_refused", "status": 403, "on": ["POST"], "source": "org-write-guard" },
     { "error": "unsupported_media_type", "status": 415, "on": ["POST"], "source": "org-write-guard" },
     { "error": "not_an_assistant_task", "status": 409, "on": ["GET"], "source": "liveness-route" },

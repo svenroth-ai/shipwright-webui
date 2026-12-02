@@ -45,17 +45,19 @@ describe("buildSpawnEnv — strip webui operational network vars (F17, D12)", ()
   });
 
   // @covers FR-01.28
-  it("strips VITE_PORT and HONO_HOST too (sibling network vars)", () => {
+  it("strips VITE_PORT, HONO_HOST and WEBUI_VITE_DEV too (sibling network vars)", () => {
     const baseEnv: Record<string, string | undefined> = {
       PATH: "/usr/bin",
       PORT: "3847",
       VITE_PORT: "5173",
       HONO_HOST: "true",
+      WEBUI_VITE_DEV: "1",
     };
     const env = buildSpawnEnv(baseEnv);
     expect("PORT" in env).toBe(false);
     expect("VITE_PORT" in env).toBe(false);
     expect("HONO_HOST" in env).toBe(false);
+    expect("WEBUI_VITE_DEV" in env).toBe(false);
   });
 
   // @covers FR-01.28

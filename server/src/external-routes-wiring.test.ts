@@ -190,7 +190,9 @@ describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU
       build({ HONO_HOST: "0.0.0.0" });
       const ours = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith("[operator-routes]"));
       expect(ours).toHaveLength(1);
-      expect(ours[0]).toContain("approve");
+      for (const route of ["start", "liveness", "fold", "approve", "decline", "confirm", "trust", "wizard", "restore"]) expect(ours[0]).toContain(route);
+      // one any-origin line in all: the start wiring no longer writes its own duplicate
+      expect(warn.mock.calls.filter((c) => /accept(s)? any (browser )?Origin/.test(String(c[0])))).toHaveLength(1);
     } finally {
       warn.mockRestore();
       rmSync(registryDir, { recursive: true, force: true });

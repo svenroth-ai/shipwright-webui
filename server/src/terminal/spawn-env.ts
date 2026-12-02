@@ -205,7 +205,7 @@ export function buildSpawnEnv(
   // above) so neither the server's own env NOR a caller can leak them; the
   // child shell gets a clean network slate and the user's dev server picks
   // its own default port. Deliberately NARROW: only the three network-bind
-  // vars. Audit of config.ts's SHIPWRIGHT_* consumers (the spec's "audit
+  // vars plus the dev-mode origin flag (see the list below). Audit of config.ts's SHIPWRIGHT_* consumers (the spec's "audit
   // config.ts consumers" instruction): NO_FLICKER / _LEGACY_BRAND_COLORS are
   // consumed by THIS helper; SHIPWRIGHT_WEBUI is set on purpose above; the
   // rest (MAX_CONCURRENT / STATIC_DIR / CLAUDE_PASTES_KEEP_LAST / TERMINAL_WS_
@@ -234,4 +234,7 @@ const PARENT_SESSION_ENV_KEYS = [
  * inherit the webui's PORT (3847 on a deployed server) and collide with it
  * (F17). Narrow by design — see the strip-site comment above.
  */
-const WEBUI_OPERATIONAL_ENV_KEYS = ["PORT", "VITE_PORT", "HONO_HOST"] as const;
+// WEBUI_VITE_DEV (WU 4A3, server/dev.env): a production WebUI started from a
+// dev WebUI's terminal must not inherit "Vite is in front" and count VITE_PORT
+// as its own origin.
+const WEBUI_OPERATIONAL_ENV_KEYS = ["PORT", "VITE_PORT", "HONO_HOST", "WEBUI_VITE_DEV"] as const;

@@ -556,19 +556,19 @@ export class SdkSessionsStore {
 
     const release = this.deps.lock ? await this.deps.lock(this.path) : null;
     try {
-      // F08 — UNDER the lock, re-read + 3-way merge onto disk (read-only): a
-      // concurrent instance's rows + external claims survive, only fields THIS
-      // instance changed win, deletes always win. corrupt disk → recover (write
-      // full memory); FUTURE schemaVersion → ABORT (don't downgrade a newer file);
-      // a transient read I/O error retries then rejects inside reReadDisk (never
-      // clobbers). The merge is applied into this.sessions SYNCHRONOUSLY before
-      // the write await, so a create/patch/delete during the write lands on the
-      // LIVE map + is preserved for the next persist (never lost to a stale swap).
+      // F08 — UNDER the lock, re-read + 3-way merge onto disk (read-only): a concurrent instance's rows +
+      // external claims survive, only fields THIS instance changed win, deletes always win. corrupt disk →
+      // recover (write full memory); FUTURE schemaVersion → ABORT (don't downgrade a newer file); a transient
+      // read I/O error retries then rejects inside reReadDisk (never clobbers). The merge is applied into
+      // this.sessions SYNCHRONOUSLY before the write await, so a create/patch/delete during the write lands on
+      // the LIVE map + is preserved for the next persist (never lost to a stale swap).
       // No lock ⇒ no cross-process coordination possible → write memory directly.
       if (release) {
         const rr = await reReadDisk(this.deps, this.path, CURRENT_SCHEMA_VERSION, validateExternalTask, true);
         if (rr.kind === "future") throw new Error("sdk-sessions.json on disk has a newer schemaVersion than this build supports — refusing to overwrite (version mismatch)");
-        if (rr.kind === "ok") { this.sessions = mergeSessions(this.baseline, this.sessions, rr.disk, this.deletedSinceBaseline); this.baseline = cloneSessions(rr.disk); } // "corrupt": set aside by reReadDisk, keep this.sessions (full-write recover); baseline = disk rows so a failed write leaves no stale one (WU 4A3)
+        // "ok": merge; baseline = the disk rows just merged, so a failed write below leaves no stale one (WU 4A3)
+        if (rr.kind === "ok") { this.sessions = mergeSessions(this.baseline, this.sessions, rr.disk, this.deletedSinceBaseline); this.baseline = cloneSessions(rr.disk); }
+        // "corrupt": reReadDisk already set the file aside; this.sessions stays as-is (full-write recover), baseline unchanged
       }
       underLock?.(this.sessions);
 

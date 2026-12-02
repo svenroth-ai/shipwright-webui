@@ -41,8 +41,10 @@ export interface ExternalRoutesWiringDeps {
   getCodexIntegrationMode?: () => Promise<"light" | "codextender" | undefined>;
   getCodextenderPort?: () => Promise<number | undefined>;
   /** WU 4A1 — the SAME policy object the CORS middleware uses (index.ts); the
-   *  assistant start route's operator-route guard is built on it. Without it
-   *  the start route is not mounted. */
+   *  one operator-route guard is built on it and fronts every operator route:
+   *  the assistant start route (and its liveness GET), fold, approvals (item
+   *  approve/decline, output confirm, trust), the new-assistant wizard and the
+   *  archived restore. Without it none of them is mounted. */
   trustedOriginPolicy?: TrustedOriginPolicy;
 }
 
@@ -157,8 +159,8 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
   const operatorGuard = start.operatorRouteGuard;
   if (policy.mode === "any") {
     // Open profile: every Origin is trusted, so the operator guard reduces to
-    // "Sec-Fetch-Site: same-origin and an Origin" (plain http is refused, WU 4A3). Say so once at startup.
-    console.warn(`[operator-routes] ${policy.describe()}: operator routes (start, fold, approve, decline, confirm, trust) accept any browser Origin that comes with Sec-Fetch-Site: same-origin; plain http is refused`);
+    // "Sec-Fetch-Site: same-origin and an Origin" (plain http is refused, WU 4A3). Say so once at startup (the only such line).
+    console.warn(`[operator-routes] ${policy.describe()}: operator routes (start, liveness, fold, approve, decline, confirm, trust, wizard, restore) accept any browser Origin that comes with Sec-Fetch-Site: same-origin; plain http is refused`);
   }
   registerLearningFoldRoute(start.router, {
     leadsRoot: config.leadsRoot,

@@ -908,9 +908,8 @@ if (isMainModule) {
           // Iterate v0.8.4 — surface the trusted-origin policy so a
           // mute terminal over Tailscale immediately shows whether the
           // gate is loopback-only (the bug we just fixed) or widened.
-          console.log(
-            `Trusted-Origin policy: ${corsOriginPolicy.describe()}`,
-          );
+          console.log(`Trusted-Origin policy: ${corsOriginPolicy.describe()}`);
+          if (corsOriginPolicy.warning) console.warn(corsOriginPolicy.warning); // WU 4A3: e.g. tailscale, MagicDNS name unreadable
         },
       );
       server.on("error", (err: unknown) => {

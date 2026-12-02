@@ -54,6 +54,7 @@ interface Contract {
   livenessStates: string[];
   interruptReasons: string[];
   operatorRouteRefusalReasons: string[];
+  operatorRouteRefusalReasonsNotAnsweredHere: Record<string, string>;
   errors: ErrorSpec[];
 }
 
@@ -130,6 +131,21 @@ describe("the refusal codes", () => {
       expect(codesIn(file).has(spec.error), `'${spec.error}' is no longer written in ${file}`).toBe(true);
       expect(spec.on.every((m) => ["POST", "GET"].includes(m))).toBe(true);
     }
+  });
+
+  // 3f-bis doubt review (low): sec_fetch_site_missing is in the guard's vocabulary but only the trust route answers it.
+  // @covers FR-01.71
+  it("sec_fetch_site_missing is marked as answered only by the trust route, and only org-approvals.ts calls refuseWithoutFetchMetadata", () => {
+    const notHere = contract.operatorRouteRefusalReasonsNotAnsweredHere;
+    expect(Object.keys(notHere)).toEqual(["sec_fetch_site_missing"]);
+    expect(contract.operatorRouteRefusalReasons).toContain("sec_fetch_site_missing");
+    expect(notHere.sec_fetch_site_missing).toMatch(/only by the trust route/);
+    for (const file of ["external/assistant-start/start-route.ts", "external/assistant-start/liveness-route.ts", "external/assistant-start/start-auth.ts", "external/assistant-start/wiring.ts"]) {
+      expect(readFileSync(path.join(SRC, file), "utf8"), file).not.toMatch(/refuseWithoutFetchMetadata/);
+    }
+    const approvals = readFileSync(path.join(SRC, "routes", "org-approvals.ts"), "utf8");
+    expect(approvals.match(/refuseWithoutFetchMetadata\(c\)/g)).toHaveLength(1);
+    expect(approvals).toMatch(/app\.post\("\/api\/org\/leads\/:leadId\/trust"/);
   });
 });
 
@@ -230,7 +246,7 @@ describe("GET: the real answers", () => {
   const CLAUDE = "C:/bin/claude.exe";
   const record = (over: Record<string, unknown> = {}) => ({ runId: "run-1", assistant: ASSISTANT, mode: "start", startedAt: new Date(T0).toISOString(), owner: { pid: THIS_SERVER.pid, instance: THIS_SERVER.instance }, ...over });
 
-  function liveness(over: { task?: Partial<ExternalTask>; pty?: string; state?: LeadwrightStateResult; idleHint?: number | null } = {}) {
+  function liveness(over: { task?: Partial<ExternalTask>; pty?: string; state?: LeadwrightStateResult; idleHint?: number | null; auditThrows?: boolean } = {}) {
     let row = { taskId: TASK_ID, sessionUuid: SESSION_UUID, title: "Weekly plan", state: "awaiting_external_start", claimedBy: ASSISTANT, launchedAt: new Date(T0).toISOString(), assistantSession: record(), ...over.task } as ExternalTask;
     const store = {
       get: (id: string) => (id === TASK_ID ? row : undefined),
@@ -245,7 +261,15 @@ describe("GET: the real answers", () => {
     const ptyManager = { get: () => (over.pty ? ({ shell: over.pty } as never) : undefined), peekTerminalText: () => null, idleHint: () => over.idleHint ?? null };
     const auth = createStartAuth({
       verifyToken: (presented) => (presented === TOKEN ? { ok: true } : { ok: false, reason: "token_mismatch", message: "no" }),
-      browserGuards: [orgWriteGuard, createOperatorRouteGuard({ policy: resolveTrustedOrigins({}, vi.fn(() => "")), audit: () => {} })],
+      browserGuards: [
+        orgWriteGuard,
+        createOperatorRouteGuard({
+          policy: resolveTrustedOrigins({}, vi.fn(() => "")),
+          audit: () => {
+            if (over.auditThrows) throw new Error("disk full");
+          },
+        }),
+      ],
     });
     const app = new Hono().route(
       "/",
@@ -298,6 +322,16 @@ describe("GET: the real answers", () => {
     expect(await bare.json()).toEqual({ error: "operator_route_refused", reason: "origin_missing" });
     const rules = (JSON.parse(readFileSync(path.join(import.meta.dirname, "start-in-terminal.contract.json"), "utf8")) as { auth: { browser: { rules: string[] } } }).auth.browser.rules;
     expect(rules.some((r) => r.startsWith("GET: a same-origin browser GET"))).toBe(true);
+  });
+
+  // 3f-bis doubt review (low): a passed GET writes no audit line, so it cannot fail on the audit.
+  // @covers FR-01.71
+  it("operator_route_audit_unavailable is a POST answer only: a browser GET with a broken audit sink is still answered", async () => {
+    expect(contract.errors.find((e) => e.error === "operator_route_audit_unavailable")!.on).toEqual(["POST"]);
+    for (const headers of [{ "sec-fetch-site": "same-origin" }, { "sec-fetch-site": "same-origin", origin: "http://localhost:3847" }]) {
+      const res = await liveness({ pty: CLAUDE, auditThrows: true })({ ...headers, "user-agent": "t" });
+      expect(res.status).toBe(200);
+    }
   });
 
   // @covers FR-01.71

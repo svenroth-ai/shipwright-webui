@@ -104,9 +104,7 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
     return disk === null ? null : shellRefusalFor(verdictOf(disk));
   });
 
-  if (deps.policy.mode === "any") {
-    console.warn("[assistant-start] the trusted-origin policy accepts any Origin (HONO_HOST or the open network profile): the operator-route guard of the start route accepts only a browser request with Sec-Fetch-Site: same-origin (any Origin); a plain-http request without it is refused");
-  }
+  // The any-origin startup warning is external-routes-wiring.ts's single [operator-routes] line (it names every route).
   const operatorRouteGuard = createOperatorRouteGuard({ policy: deps.policy, audit: deps.audit ?? fileOperatorRouteAudit(deps.dataDir) });
   const auth = createStartAuth({
     verifyToken: (presented) => verifyDaemonToken(presented),

@@ -22,10 +22,11 @@
  * nothing of its own there: its leads folder, task list and plugin folder are
  * temp, and everything it makes is removed at the end.
  *
- * The first prompt is the fixture's `/content:content-plan ...`; no such
- * plugin is loaded, so the session idles on an unknown skill (spike WU S) or
- * sits on a folder-trust dialog (the temp folder is not trusted): both are
- * "alive", which is all this test proves. What the screen cues and the
+ * The first prompt overrides the fixture's `firstPromptLine` with a plain
+ * "Say hello in one word. Do not use any tool." (no slash command, no plugin
+ * needed), so the session answers and idles, or sits on a folder-trust dialog
+ * (the temp folder is not trusted): both are "alive", which is all this test
+ * proves. What the screen cues and the
  * transcript timing look like on a real CLI is recorded in the unit's carried
  * items, not asserted here.
  */

@@ -29,7 +29,10 @@ function harness(policy: TrustedOriginPolicy) {
 const loopback = resolveTrustedOrigins({});
 // `tailscale ip -4` answers the IP, `tailscale status --json` this machine's MagicDNS name.
 const tailnetExec = vi.fn((cmd: string) => (cmd.includes("status") ? JSON.stringify({ Self: { DNSName: "box.tail1234.ts.net." } }) : "100.64.0.1\n"));
-const tailscale = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale" }, tailnetExec);
+// Dev mode (`npm run dev` loads server/dev.env): Vite serves the client on 5173 in front of the server.
+const tailscale = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale", WEBUI_VITE_DEV: "1" }, tailnetExec);
+// Production (`node dist/index.js`): Hono serves client/dist on PORT, no Vite.
+const tailscaleProduction = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale" }, tailnetExec);
 
 describe("operator-route guard (WU B2)", () => {
   // @covers FR-01.71
@@ -137,6 +140,19 @@ describe("operator-route guard (WU B2)", () => {
     expect(await res.json()).toEqual({ error: "operator_route_refused", reason: "origin_untrusted" });
     expect(cli).not.toHaveBeenCalled();
     expect(audit[0]).toMatchObject({ outcome: "refused", reason: "origin_untrusted", origin, secFetchSite: null });
+  });
+
+  // 3f-bis doubt review (medium): own origin = the REAL WebUI port; the Vite port counts only when Vite is in front.
+  // @covers FR-01.71
+  it("under the tailscale profile in production (no Vite), no Sec-Fetch-Site: an Origin on the Vite port 5173 is refused origin_untrusted, the server port passes", async () => {
+    const { cli, audit, post } = harness(tailscaleProduction);
+    const vitePort = await post({ origin: "http://box.tail1234.ts.net:5173" });
+    expect(vitePort.status).toBe(403);
+    expect(await vitePort.json()).toEqual({ error: "operator_route_refused", reason: "origin_untrusted" });
+    expect(cli).not.toHaveBeenCalled();
+    expect(audit[0]).toMatchObject({ outcome: "refused", reason: "origin_untrusted", secFetchSite: null });
+    expect((await post({ origin: "http://box.tail1234.ts.net:3847" })).status).toBe(200);
+    expect(cli).toHaveBeenCalledTimes(1);
   });
 
   // @covers FR-01.71

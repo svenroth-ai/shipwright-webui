@@ -54,16 +54,23 @@
  * + port, derived from the same mode:
  *   - allowlist → exactly the listed entries (they are exact already);
  *   - any       → nothing (an Origin proves nothing there);
- *   - loopback  → `http://{localhost,127.0.0.1,[::1]}:{PORT,VITE_PORT}`;
- *   - tailscale → the loopback set, `http://<tailscale-ip>:{PORT,VITE_PORT}`,
- *     `http://<magicdns-name>:{PORT,VITE_PORT}` and the portless
+ *   - loopback  → `http://{localhost,127.0.0.1,[::1]}:<webui ports>`;
+ *   - tailscale → the loopback set, `http://<tailscale-ip>:<webui ports>`,
+ *     `http://<magicdns-name>:<webui ports>` and the portless
  *     `https://<magicdns-name>` (`tailscale serve` terminating TLS on :443).
- *     The MagicDNS name is this machine's own (`tailscale status --json`,
- *     `Self.DNSName`), never the `*.ts.net` wildcard; when it cannot be read
- *     only the IP and loopback forms are own origins.
- * The ports are the server's `PORT` (default 3847) and the Vite dev
- * server's `VITE_PORT` (default 5173), the two ports a browser can load the
- * WebUI from. The Host header is not used: the Vite proxy rewrites it
+ *     The MagicDNS name is this machine's own (`tailscale status --json
+ *     --peers=false`, `Self.DNSName`), read once when the policy is built
+ *     (at boot), never the `*.ts.net` wildcard; when it cannot be read only
+ *     the IP and loopback forms are own origins and the policy carries a
+ *     `warning` line the boot log prints.
+ * The WebUI ports are the ports a browser really loads the WebUI from: the
+ * server's `PORT` (default 3847) always, and the Vite dev server's
+ * `VITE_PORT` (default 5173) ONLY when `WEBUI_VITE_DEV=1` says Vite is in
+ * front. `server/dev.env` sets that flag for `npm run dev` (the only launch
+ * with Vite in front); a production server (`node dist/index.js`, Hono
+ * serving client/dist on PORT) leaves it unset, so a different app on :5173
+ * is not an own origin. An invalid PORT / VITE_PORT falls back to its own
+ * default. The Host header is not used: the Vite proxy rewrites it
  * (`changeOrigin: true`).
  */
 
@@ -82,6 +89,8 @@ export interface TrustedOriginPolicy {
   /** Exact match against the WebUI's own origins (see the header); a subset of `isAllowed`. */
   isOwnOrigin: (origin: string) => boolean;
   describe: () => string;
+  /** One boot warning line when the own-origin set is narrower than configured (tailscale: MagicDNS name unreadable). */
+  warning?: string;
 }
 
 // WHATWG URL keeps IPv6 brackets on `.hostname`, so `new URL("http://[::1]")
@@ -92,9 +101,24 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
 const LOOPBACK_ORIGIN_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 
-/** The ports a browser loads the WebUI from: the server's PORT and the Vite dev server's VITE_PORT. */
+/** Set by `server/dev.env` for `npm run dev`: Vite serves the client on VITE_PORT in front of the server. */
+export const VITE_DEV_FLAG = "WEBUI_VITE_DEV";
+
+function portOrDefault(raw: string | undefined, fallback: string): string {
+  const p = raw?.trim();
+  if (!p || !/^\d{1,5}$/.test(p)) return fallback;
+  const n = Number(p);
+  return n >= 1 && n <= 65535 ? String(n) : fallback;
+}
+
+/**
+ * The ports a browser really loads the WebUI from: the server's PORT always,
+ * the Vite dev server's VITE_PORT only in dev mode (`WEBUI_VITE_DEV=1`).
+ * An invalid entry falls back to its own default instead of being dropped.
+ */
 export function webuiPorts(env: Record<string, string | undefined>): string[] {
-  const ports = [env.PORT?.trim() || "3847", env.VITE_PORT?.trim() || "5173"].filter((p) => /^\d{1,5}$/.test(p));
+  const ports = [portOrDefault(env.PORT, "3847")];
+  if (env[VITE_DEV_FLAG]?.trim() === "1") ports.push(portOrDefault(env.VITE_PORT, "5173"));
   return [...new Set(ports)];
 }
 
@@ -115,13 +139,17 @@ function httpOrigins(hosts: string[], ports: string[]): string[] {
   return hosts.flatMap((host) => ports.map((port) => `http://${host}:${port}`));
 }
 
-const TAILSCALE_STATUS_CMD = "tailscale status --json";
+// `--peers=false` keeps the output to this node (a large tailnet's peer list
+// could otherwise outgrow execSync's buffer); maxBuffer is a second cushion.
+const TAILSCALE_STATUS_CMD = "tailscale status --json --peers=false";
 const DNS_NAME_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
 
 /** This machine's MagicDNS name (`Self.DNSName` without the trailing dot), or null when it cannot be read. */
 export function resolveTailscaleDnsName(exec: TailscaleIpExec): string | null {
   try {
-    const status = JSON.parse(String(exec(TAILSCALE_STATUS_CMD, { encoding: "utf8", timeout: 2000 }))) as { Self?: { DNSName?: unknown } };
+    const status = JSON.parse(
+      String(exec(TAILSCALE_STATUS_CMD, { encoding: "utf8", timeout: 2000, maxBuffer: 4 * 1024 * 1024 })),
+    ) as { Self?: { DNSName?: unknown } };
     const raw = status.Self?.DNSName;
     if (typeof raw !== "string") return null;
     const name = raw.trim().replace(/\.$/, "").toLowerCase();
@@ -229,6 +257,14 @@ export function resolveTrustedOrigins(
           isOwnOrigin: exactOrigins(own),
           describe: () =>
             `SHIPWRIGHT_NETWORK_PROFILE=tailscale → loopback + ${tailscaleIp} + *.ts.net accepted; operator routes without Sec-Fetch-Site: ${own.join(", ")}`,
+          ...(dnsName
+            ? {}
+            : {
+                warning:
+                  "[network-profile] WARNING: profile=tailscale but this machine's MagicDNS name could not be read " +
+                  "(`tailscale status --json --peers=false`); operator routes accept only the Tailscale IP and loopback " +
+                  "origins without Sec-Fetch-Site, and the https://<name>.ts.net front is not an own origin until restart",
+              }),
         };
       }
       // profile === 'local' → fall through to default loopback (same shape).

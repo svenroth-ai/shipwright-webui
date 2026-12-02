@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-import { resolveTailscaleDnsName, resolveTrustedOrigins } from "./resolveTrustedOrigins.js";
+import { resolveTailscaleDnsName, resolveTrustedOrigins, webuiPorts } from "./resolveTrustedOrigins.js";
 
 // ============================================================================
 // WU 4A3, operator decision 2026-12-02: the EXACT own-origin subset used by the
@@ -15,7 +15,8 @@ const tailnetExec = (dnsName: string | null = "box.tail1234.ts.net.") =>
   vi.fn((cmd: string) => (cmd.includes("status") ? (dnsName === null ? "not json" : JSON.stringify({ Self: { DNSName: dnsName } })) : "100.64.0.1\n"));
 
 describe("resolveTrustedOrigins — isOwnOrigin (exact WebUI origins)", () => {
-  const tailscale = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale" }, tailnetExec());
+  // Dev mode: `npm run dev` loads server/dev.env (WEBUI_VITE_DEV=1), Vite serves the client on VITE_PORT.
+  const tailscale = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale", WEBUI_VITE_DEV: "1" }, tailnetExec());
 
   // @covers FR-01.71
   it("tailscale profile: this machine's MagicDNS name, Tailscale IP and loopback on the WebUI ports, and the portless https tailnet front", () => {
@@ -55,31 +56,62 @@ describe("resolveTrustedOrigins — isOwnOrigin (exact WebUI origins)", () => {
   });
 
   // @covers FR-01.71
-  it("the ports are PORT and VITE_PORT from the same env", () => {
-    const p = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale", PORT: "4000", VITE_PORT: "5200" }, tailnetExec());
+  it("the ports are PORT and, in dev mode, VITE_PORT from the same env", () => {
+    const p = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale", WEBUI_VITE_DEV: "1", PORT: "4000", VITE_PORT: "5200" }, tailnetExec());
     expect(p.isOwnOrigin("http://box.tail1234.ts.net:4000")).toBe(true);
     expect(p.isOwnOrigin("http://box.tail1234.ts.net:5200")).toBe(true);
     expect(p.isOwnOrigin("http://box.tail1234.ts.net:5173")).toBe(false);
     expect(p.isOwnOrigin("http://box.tail1234.ts.net:3847")).toBe(false);
   });
 
+  // 3f-bis doubt review (medium): in production Hono serves client/dist on PORT and no Vite runs.
   // @covers FR-01.71
-  it("without a readable MagicDNS name only the IP and loopback forms are own origins (never the *.ts.net wildcard)", () => {
-    const p = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale" }, tailnetExec(null));
+  it("production (WEBUI_VITE_DEV unset): only PORT is a WebUI port, so another app on the Vite port is not an own origin", () => {
+    const p = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale" }, tailnetExec());
+    expect(p.isOwnOrigin("http://box.tail1234.ts.net:3847")).toBe(true);
+    expect(p.isOwnOrigin("https://box.tail1234.ts.net")).toBe(true);
+    expect(p.isOwnOrigin("http://box.tail1234.ts.net:5173")).toBe(false);
+    expect(p.isOwnOrigin("http://100.64.0.1:5173")).toBe(false);
+    expect(webuiPorts({ VITE_PORT: "5200" })).toEqual(["3847"]);
+    expect(webuiPorts({ WEBUI_VITE_DEV: "true" })).toEqual(["3847"]);
+  });
+
+  // @covers FR-01.71
+  it("an invalid PORT or VITE_PORT falls back to its own default instead of being dropped", () => {
+    expect(webuiPorts({ PORT: "abc", VITE_PORT: "99999", WEBUI_VITE_DEV: "1" })).toEqual(["3847", "5173"]);
+    expect(webuiPorts({ PORT: "0", WEBUI_VITE_DEV: "1", VITE_PORT: "5200" })).toEqual(["3847", "5200"]);
+    expect(webuiPorts({ PORT: " 4000 " })).toEqual(["4000"]);
+    expect(resolveTrustedOrigins({ PORT: "not-a-port" }).isOwnOrigin("http://localhost:3847")).toBe(true);
+  });
+
+  // @covers FR-01.71
+  it("without a readable MagicDNS name only the IP and loopback forms are own origins (never the *.ts.net wildcard), and the policy carries one boot warning", () => {
+    const p = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale", WEBUI_VITE_DEV: "1" }, tailnetExec(null));
     expect(p.isOwnOrigin("http://100.64.0.1:5173")).toBe(true);
     expect(p.isOwnOrigin("http://box.tail1234.ts.net:5173")).toBe(false);
     expect(p.isOwnOrigin("https://box.tail1234.ts.net")).toBe(false);
+    expect(p.warning).toMatch(/MagicDNS name could not be read/);
+    expect(tailscale.warning).toBeUndefined();
+    expect(resolveTrustedOrigins({}).warning).toBeUndefined();
     expect(resolveTailscaleDnsName(tailnetExec("evil.example."))).toBeNull();
   });
 
   // @covers FR-01.71
+  it("reads the MagicDNS name with `tailscale status --json --peers=false` (this node only)", () => {
+    const exec = tailnetExec();
+    expect(resolveTailscaleDnsName(exec)).toBe("box.tail1234.ts.net");
+    expect(exec).toHaveBeenCalledWith("tailscale status --json --peers=false", expect.objectContaining({ maxBuffer: expect.any(Number) }));
+  });
+
+  // @covers FR-01.71
   it("loopback default: loopback hosts on the WebUI ports only", () => {
-    const p = resolveTrustedOrigins({});
+    const p = resolveTrustedOrigins({ WEBUI_VITE_DEV: "1" });
     expect(p.isOwnOrigin("http://localhost:5173")).toBe(true);
     expect(p.isOwnOrigin("http://127.0.0.1:3847")).toBe(true);
     expect(p.isOwnOrigin("http://[::1]:5173")).toBe(true);
     expect(p.isOwnOrigin("http://localhost:8080")).toBe(false);
     expect(p.isOwnOrigin("https://localhost:5173")).toBe(false);
+    expect(resolveTrustedOrigins({}).isOwnOrigin("http://localhost:5173")).toBe(false);
   });
 
   // @covers FR-01.71
