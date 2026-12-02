@@ -152,6 +152,7 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
     jsonlExistsOnDisk: async (uuid) => (await sessionWatcher.findByUuid(uuid)) !== null,
     sweepAtBoot: true, // WU 4A2: sessions a restart interrupted reach the board
   });
+  // The start route's own guard (WU 4A2 returns it): same policy, same audit sink.
   const operatorGuard = start.operatorRouteGuard;
   if (policy.mode === "any") {
     // Open profile: every Origin is trusted, so the operator guard reduces to
