@@ -175,15 +175,55 @@
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius",
+          "file": "server/src/routes/org-assistant-items.ts",
+          "line": null,
+          "finding": "Claim under doubt: item list stays fast — Four sequential CLI reads could wait 45 s each when Leadwright hangs.",
+          "suggestion": "A short per-read deadline.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "client/src/pages/inbox/AssistantItems.tsx",
+          "line": null,
+          "finding": "Claim under doubt: Approve is never blind — A three-line clamp hid the tail of a long message next to Approve.",
+          "suggestion": "Show the full text.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": null,
+          "finding": "Claim under doubt: one decision per item at a time — Keys are per item or output, and in-process.",
+          "suggestion": "Leadwright's own lock and open-state refusal.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/contracts/start-in-terminal.contract.json",
+          "line": null,
+          "finding": "Claim under doubt: contract text matches — Summary still said any GET records.",
+          "suggestion": "Update the summary.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-02T22:47:21.429463+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "doubt-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "6513ebedcc1c000f38e0162ab147c77e3e6a8ae0"
     },
     "external_code": {
       "review_type": "external_code",
