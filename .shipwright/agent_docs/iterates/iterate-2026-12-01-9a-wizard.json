@@ -113,6 +113,10 @@
     {
       "path": "server/src/core/leadwright-preflight-transport.ts",
       "reason": "legacy pre-flight transport removed with the wizard"
+    },
+    {
+      "path": "server/src/external/routes.ts",
+      "reason": "the webuiBaseUrl pass-through (WU 14A line) is removed with the legacy lead-setup wizard that was its only consumer; the operatorRouteGuard pass-through stays"
     }
   ],
   "exemptions": {
