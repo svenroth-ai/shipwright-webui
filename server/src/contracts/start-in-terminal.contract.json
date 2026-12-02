@@ -93,6 +93,7 @@
     { "error": "operator_route_refused", "status": 403, "on": ["POST", "GET"], "source": "operator-route-guard", "note": "body carries reason, one of operatorRouteRefusalReasons" },
     { "error": "operator_route_audit_unavailable", "status": 503, "on": ["POST"], "source": "operator-route-guard", "note": "a passed GET writes no audit line, so it never fails on the audit" },
     { "error": "cross_site_refused", "status": 403, "on": ["POST"], "source": "org-write-guard" },
+    { "error": "origin_null_refused", "status": 403, "on": ["POST"], "source": "org-write-guard", "note": "a sandboxed page sends the literal Origin: null" },
     { "error": "unsupported_media_type", "status": 415, "on": ["POST"], "source": "org-write-guard" },
     { "error": "not_an_assistant_task", "status": 409, "on": ["GET"], "source": "liveness-route" },
     { "error": "launch_invalid_state", "status": 409, "on": ["POST"], "source": "start-route", "note": "the task is done" },
