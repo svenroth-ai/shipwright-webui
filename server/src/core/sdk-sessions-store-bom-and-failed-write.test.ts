@@ -129,6 +129,21 @@ describe("a task list with a byte order mark", () => {
   }, 15_000);
 });
 
+describe("a task list in UTF-16 (PowerShell 5 default)", () => {
+  // @covers FR-01.10
+  it("is refused, not overwritten, because it cannot be set aside byte-exact", async () => {
+    const file = tmpFile();
+    fs.writeFileSync(file, body({ A: row("A") }));
+    const store = new SdkSessionsStore(file, realDeps());
+    await store.load();
+    const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(body({ A: row("A", { title: "Käse" }) }), "utf16le")]);
+    fs.writeFileSync(file, utf16);
+    store.patch("A", { title: "mine" });
+    await expect(store.persist()).rejects.toThrow("not valid UTF-8");
+    expect(fs.readFileSync(file).equals(utf16)).toBe(true);
+  }, 15_000);
+});
+
 describe("a failed write", () => {
   // @covers FR-01.10
   it("does not let another row's foreign change read as ours on the next persist", async () => {

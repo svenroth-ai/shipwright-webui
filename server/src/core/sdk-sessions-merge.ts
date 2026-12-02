@@ -200,6 +200,8 @@ export async function reReadDisk(
       )
     : "";
   const cls = classifyDiskRaw(raw, current);
+  // A lossy decode (UTF-16 or other non-UTF-8 bytes) cannot be set aside byte-exact: refuse rather than overwrite.
+  if (cls.kind === "corrupt" && setCorruptAside && cls.raw.includes(String.fromCharCode(0xfffd))) throw new Error("task list is not valid UTF-8; refusing to rewrite it");
   if (cls.kind === "corrupt" && setCorruptAside && cls.raw.trim() !== "" && deps.writeFile) await deps.writeFile(`${path}.corrupt-${Date.now()}`, cls.raw);
   if (cls.kind !== "ok") return cls;
   const disk = new Map<string, ExternalTask>();

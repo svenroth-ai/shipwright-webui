@@ -100,7 +100,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: a real assistant task started thro
     const state = { ok: true as const, state: { schemaVersion: 1, assistants: { [ASSISTANT]: {} as never } } };
     const cfg = path.join(fx.leadsRoot, "daemon-config.json");
     const configDeps = { existsSync: (p: string) => path.resolve(p) === path.resolve(cfg), readFileSync: () => JSON.stringify({ leadsRoot: fx.leadsRoot, sdkSessionsPath: fx.sdkSessionsPath }) };
-    const reply = specReply(fx, { taskId, env: { ...(specReply(fx).env as Record<string, string>), LEADWRIGHT_TASK_ID: taskId } });
+    const reply = specReply(fx, { taskId, firstPromptLine: "Say hello in one word. Do not use any tool.", allowedTools: ["Read"], env: { ...(specReply(fx).env as Record<string, string>), LEADWRIGHT_TASK_ID: taskId } });
     const jsonlExistsOnDisk = async () => false;
     const router = createStartRouter({
       store,
