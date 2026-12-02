@@ -14,6 +14,7 @@ describe("codex completion oracle CLI bridge", () => {
       { projectRoot: "C:/project", phase: "build", session: "sess-1" },
       {
         run: runUv,
+        homeDir: "/hermetic/no-home", baseEnv: { PATH: "/hermetic/no-bin" } as NodeJS.ProcessEnv,
         existsFn: exists,
         scriptOverride: "C:/cache/codex_completion_oracle.py",
         spawn: async (bin, args) => {
@@ -57,6 +58,7 @@ describe("codex completion oracle CLI bridge", () => {
       { projectRoot: "C:/project", phase: "iterate", session: "sess-1", since: "2026-09-16T00:00:00Z" },
       {
         run: runUv,
+        homeDir: "/hermetic/no-home", baseEnv: { PATH: "/hermetic/no-bin" } as NodeJS.ProcessEnv,
         existsFn: exists,
         scriptOverride: "C:/cache/codex_completion_oracle.py",
         spawn: async (_bin, args) => {
@@ -78,6 +80,7 @@ describe("codex completion oracle CLI bridge", () => {
       { projectRoot: "C:/project", phase: "iterate", session: "sess-1" },
       {
         run: runUv,
+        homeDir: "/hermetic/no-home", baseEnv: { PATH: "/hermetic/no-bin" } as NodeJS.ProcessEnv,
         existsFn: exists,
         scriptOverride: "C:/cache/codex_completion_oracle.py",
         spawn: async () => ({
@@ -124,6 +127,7 @@ describe("codex completion oracle CLI bridge", () => {
       { projectRoot: "C:/project", phase: "build", session: "sess-1" },
       {
         run: runUv,
+        homeDir: "/hermetic/no-home", baseEnv: { PATH: "/hermetic/no-bin" } as NodeJS.ProcessEnv,
         existsFn: exists,
         scriptOverride: "C:/cache/codex_completion_oracle.py",
         spawn: async () => ({ code: 1, stdout: "not json", stderr: "Traceback ...\nValueError: boom" }),

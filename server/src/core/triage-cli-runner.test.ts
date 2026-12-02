@@ -15,6 +15,7 @@ describe("triage CLI writer bridge", () => {
       { projectRoot: "C:/project", operation: "dismiss", itemId: "trg-aaaa1111", args: ["--reason=done"] },
       {
         run: runUv,
+        homeDir: "/hermetic/no-home", baseEnv: { PATH: "/hermetic/no-bin" } as NodeJS.ProcessEnv,
         existsFn: exists,
         scriptOverride: "C:/cache/triage_cli.py",
         spawn: async (bin, args) => {
