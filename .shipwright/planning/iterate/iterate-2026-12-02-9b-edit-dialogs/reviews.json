@@ -33,134 +33,76 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 7,
+      "findings_count": 3,
       "findings": [
         {
-          "severity": "medium",
-          "category": "performance",
-          "file": "client/src/components/org/assistant/AssistantEditDialog.tsx",
-          "line": 150,
-          "finding": "useWakeOptions ran for every settings dialog, spawning `wake options --new` for dialogs without a picker.",
-          "suggestion": "enabled only for the wake-output group; assert no wake-options GET for the budget dialog.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "medium",
+          "severity": "low",
           "category": "correctness",
-          "file": "client/src/components/org/assistant/AssistantSkillEdit.tsx",
-          "line": 54,
-          "finding": "useSkillCheck staleTime Infinity with the wizard's key: reopening the dialog showed a cached result without running the check; the server ledger may have expired (409).",
-          "suggestion": "Always run a real fetch on click; test a second GET after reopening.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "architecture",
-          "file": "client/src/components/org/assistant/AssistantEditDialog.tsx",
-          "line": 106,
-          "finding": "EditDialogFrame hand-rolls its scroll body (CLAUDE.md rule 24).",
-          "suggestion": "Use ModalScrollBody inside a flex min-h-0 flex-1 flex-col wrapper.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "architecture",
-          "file": "server/src/routes/org-assistant-edit.ts",
-          "line": 74,
-          "finding": "REASON_SLUG and CONTROL_RE duplicated from org-assistant-wizard.ts.",
-          "suggestion": "Export and import.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
           "file": "client/src/components/org/assistant/AssistantControlFix.tsx",
-          "line": 29,
-          "finding": "Module-level Map plus re-render counter; buttons with the same key do not re-render each other (latent).",
-          "suggestion": "QueryClient-held memo or useSyncExternalStore.",
+          "line": 62,
+          "finding": "onSuccess and onError close over the key from the latest render. In TanStack Query v5, MutationObserver.setOptions passes each re-render's options on to a pending mutation (mutationObserver.js line 35). If the assistant's skill changes while the create is still in flight and the button stays mounted, the outcome is written to the NEW key. The old key then stays 'pending' for the rest of the page session, and the new skill wrongly shows 'a skill-check task is on the board'. onSettled likewise refreshes the data for the current render's assistantId. The old remember() had the same wrong-key problem for 'created'; the never-cleared 'pending' is new.",
+          "suggestion": "Fix the key at click time and pass it in: create.mutate(key), with mutationFn: (_k: string) => ..., onSuccess: (_d, k) => setRemembered(k, {kind: 'created'}), onError: (err, k) => setRemembered(k, ...). Add a test that rerenders with a different skill while the create is in flight.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
-          "file": "client/src/lib/assistantEditApi.ts",
-          "line": 97,
-          "finding": "A save whose fetch failed claims the server was unreachable; the write may have happened.",
-          "suggestion": "Unknown-outcome wording.",
+          "file": "client/src/components/org/assistant/AssistantControlFix.tsx",
+          "line": 79,
+          "finding": "When memo is 'pending' because the OTHER button is in flight, this button still shows the alert from its own earlier failed create (create.isError, nothing written) next to a disabled, aria-busy button. That alert says the write was refused and invites a retry while a create is already running. It is cosmetic only: the alert goes away once the other create settles to 'created'.",
+          "suggestion": "Hide the alert while another button's create is in flight: const error = memo?.kind === 'unknown' ? memo.error : memo?.kind === 'pending' ? null : create.isError ? create.error : null.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
-          "file": "client/src/components/wizard/AssistantWizard/SkillCheckStep.tsx",
-          "line": 99,
-          "finding": "After Stop waiting, the detached text says 'for this skill' even after another skill is picked, and offers no create for it.",
-          "suggestion": "Name checkTaskSkill; offer create for a different skill.",
+          "file": "client/src/components/org/assistant/AssistantControlFix.test.tsx",
+          "line": 51,
+          "finding": "The second fireEvent.click goes to a button that is already disabled, and React does not run onClick on a disabled button. The check at click time (component line 89, remembered.get(key) !== undefined) is therefore never exercised, and the test proves only that the button is disabled. Neither test covers the 'unknown' outcome across both buttons (a NetworkError keeps both disabled and shows the error on both).",
+          "suggestion": "Call the second button's onClick in the same act() before React re-renders, or test the guard directly, and expect post to have been called once. Add a case where the promise rejects with a NetworkError and assert that both buttons stay disabled and show the error.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-02T15:12:18.022626+00:00",
+      "completed_at": "2026-12-02T19:40:25.559020+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "b91377d447fac0e3ce5793fdf02b182544ba00b7",
-      "reviewer_notes": "Guard order, secret on stdin only, shell-free spawn and tree kill, projected 412 snapshot verified sound; every touched source file under 300 LOC."
+      "reviewer_notes": "Pinned head 64b7fb16e9a7018772bc9bef1cec94cd81f017e3 (merge-base 52e1ab292). I reviewed the delta patch and the full AssistantControlFix.tsx at the head, and read the installed @tanstack/query-core 5.101.4 mutationObserver.js and mutation.js to check how callbacks behave. Findings: (1) getSnapshot is stable. `() => remembered.get(key)` returns the same Map value reference until setRemembered replaces it, so there is no re-render loop. subscribe sits at module level and so is stable, and no server snapshot is needed in this Vite client. (2) Listeners do not leak. Each unsubscribe removes its own listener from the Set (the boolean it returns is harmless). (3) Unmounting mid-flight does not leave 'pending' stuck. onSuccess and onError are options on useMutation, which become mutation-level options and run from Mutation.execute even after the observer unmounts. Only callbacks passed to mutate() would be dropped. 'pending' stays forever only if the fetch never settles, and that […truncated]"
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 4,
+      "findings_count": 2,
       "findings": [
         {
-          "severity": "medium",
-          "category": "concurrency",
-          "file": "server/src/core/leadwright-process.ts:116-140",
-          "line": null,
-          "finding": "Claim under doubt: At the output cap the whole tree is ended once, and the cap bounds memory — endTree is not latched and chunks are pushed after settle: every chunk past the cap spawns another taskkill on win32 and memory grows until the tree dies.",
-          "suggestion": "Latch endTree, drop chunks once settled, test that treeKill runs exactly once.",
+          "severity": "low",
+          "category": "boundary-and-contract",
+          "file": "client/src/components/org/assistant/AssistantControlFix.tsx",
+          "line": 65,
+          "finding": "Claim under doubt: an error that is not writeOutcomeUnknown means nothing was written, so clearing the key and offering the create again is safe — writeOutcomeUnknown is true only for NetworkError or an ApiError whose payload has applied/outcomeUnknown. decodeApiError (client/src/lib/externalApi.ts:628-634) turns a non-JSON error response into payload {error:'HTTP 5xx'} with no flag. This happens when a dev proxy or reverse proxy answers 502/504 while the server is still running the Leadwright create, or when the server restarts mid-request. A 2xx whose r.json() throws (assistantWizardApi.ts:93) raises a plain SyntaxError. Both are classified 'nothing written', so setRemembered(key, null) re-enables both buttons while the task may already be on the board. The second click creates a second task. Before the fix the button also re-enabled in this case, so this is not a regression, but the new comment claims 'Nothing was written' and the code now deletes the key on that basis.",
+          "suggestion": "Treat as written only a positive refusal the server marks itself (for example an ApiError with a JSON error code from the route, or a 4xx). Treat a 5xx without a JSON body, and any non-ApiError/non-NetworkError, as outcome unknown. Or rebut: the production build has no proxy in front of the route, and the server always answers this route with JSON.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "reversibility",
-          "file": "server/src/core/leadwright-process.ts:116-122",
-          "line": null,
-          "finding": "Claim under doubt: At the deadline the process tree is reliably ended (AC5) — On win32 only taskkill runs; if it starts and fails, the Leadwright process itself keeps running, a regression against child.kill.",
-          "suggestion": "Fall back to child.kill after a grace period.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "concurrency",
-          "file": "client/src/components/org/assistant/AssistantControlFix.tsx:39",
-          "line": null,
-          "finding": "Claim under doubt: The page never invites a second skill-check task for the same skill — Fix (control on) and the dialog's model step use different memory keys, so both can create a task for the same skill.",
-          "suggestion": "Key on assistant + skill only.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "concurrency",
-          "file": "client/src/components/org/assistant/AssistantSettings.tsx:74-77",
-          "line": null,
-          "finding": "Claim under doubt: A 412 on the Stage or Status row means someone else changed the assistant — Two quick row actions with the page's rev make the second a self-caused 412, worded as another writer.",
-          "suggestion": "Neutral wording, or disable both rows while either is pending.",
+          "category": "hidden-coupling",
+          "file": "client/src/components/org/assistant/AssistantControlFix.tsx",
+          "line": 57,
+          "finding": "Claim under doubt: the key assistantId|skill identifies the task the server will create — The request sends only assistantId (postSkillCheckTask(assistantId, control)), and the server resolves the skill when it creates the task. The client key uses each caller's own view of the skill. AssistantJob passes the page's skill prop. AssistantSkillEdit passes its local currentSkill, which changes after a lost race's 'Start again' (AssistantSkillEdit.tsx:33-34) before the page query has re-read. In that window the Fix is keyed writer|A and the model step writer|B, but both create a skill-check task for the record's current skill B. So M2 can come back across a skill-changing race. It is next to, but not the same as, the carried A->B->A low and the carried 'key captured mid-flight' low.",
+          "suggestion": "Key the in-flight 'pending' mark by assistantId alone, since the server's unit is the assistant, and keep 'created'/'unknown' per skill if desired. Or pass the same skill source to both buttons. Or carry to 14C together with the A->B->A low.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-02T15:20:58.363629+00:00",
+      "completed_at": "2026-12-02T19:40:27.042904+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "64cfb26b14b55512018ddaa33923b374a6d6a81d"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -275,48 +217,193 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-02T15:04:29.212214+00:00",
+      "completed_at": "2026-12-02T19:40:24.071220+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "b91377d447fac0e3ce5793fdf02b182544ba00b7",
       "ac_verdicts": [
         {
-          "ac": "item-1",
+          "ac": "AC1 (wake 412 shows new state)",
           "verdict": "matches",
-          "diff_location": "server/src/routes/org-assistant-edit.ts:231",
-          "reason": "Stale rev is 412 with the snapshot before any spawn; Leadwright's conflict also maps to 412 with the snapshot; the dialog shows 412 and the current state, Save disabled.",
+          "diff_location": "client/src/components/org/assistant/AssistantControlFix.tsx (only file changed; AC1 code untouched)",
+          "reason": "Not touched by the delta; verdict at aace26d04 stands.",
           "weakens": false
         },
         {
-          "ac": "item-2",
+          "ac": "AC2 (skill change saved only after the skill check result is accepted)",
           "verdict": "matches",
-          "diff_location": "client/src/components/org/assistant/AssistantSkillEdit.tsx:73",
-          "reason": "Save disabled until a check result for the picked skill exists; the server refuses an unchecked skill with 409 skill_not_checked.",
+          "diff_location": "client/src/components/org/assistant/AssistantSkillEdit.tsx:92",
+          "reason": "The save gating is unchanged; only the model-step button it renders now shares the in-flight memory.",
           "weakens": false
         },
         {
-          "ac": "item-3",
+          "ac": "AC3 (Fix creates a control-on skill-check task)",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantControlFix.tsx:60-62,88-93; AssistantJob.tsx:68",
+          "reason": "The click still calls create.mutate() -> postSkillCheckTask(assistantId, true) unless a task for the key is already pending, created or unknown.",
+          "weakens": false
+        },
+        {
+          "ac": "AC4 / iterate AC (outcome unknown keeps the button disabled and points to the bo",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantControlFix.tsx:63-66,85",
+          "reason": "onError stores 'unknown' when writeOutcomeUnknown(err) is true; disabled stays true and the error copy is unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "Frozen iterate ACs (5)",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantControlFix.tsx",
+          "reason": "The delta only tightens the duplicate-create guard; no frozen behaviour is removed.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 9A: duplicate skill-check task on outcomeUnknown/retry",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantControlFix.tsx:31-48,85-93; AssistantControlFix.test.tsx:38-77",
+          "reason": "Memory per assistant|skill now also holds 'pending', so a second button for the same key cannot send a second task while the first is in flight. The test asserts one POST and that both buttons show created afterwards.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 14B: LaterButtons replaced with real controls",
           "verdict": "matches",
           "diff_location": "client/src/components/org/assistant/AssistantJob.tsx:68",
-          "reason": "Fix creates a control-on skill-check task and says it is on the board; skill-check-root-unset explains and offers no Fix.",
+          "reason": "Unchanged.",
           "weakens": false
         },
         {
-          "ac": "item-4",
+          "ac": "Carry-over 14B: invalidate page/skill/control via assistantKeys",
           "verdict": "matches",
-          "diff_location": "client/src/components/wizard/AssistantWizard/SkillCheckStep.tsx:108",
-          "reason": "Unknown outcome keeps the create button disabled pointing to the board; Stop waiting offered whenever pending.",
+          "diff_location": "client/src/components/org/assistant/AssistantControlFix.tsx onSettled",
+          "reason": "onSettled still invalidates all three keys.",
           "weakens": false
         },
         {
-          "ac": "item-5",
+          "ac": "Carry-over 14B: skill-check-root-unset handled by Fix",
           "verdict": "matches",
-          "diff_location": "server/src/core/leadwright-process.ts:76",
-          "reason": "Timeout ends the whole process tree: taskkill /T /F on win32, process-group kill of a detached child on POSIX.",
+          "diff_location": "client/src/components/org/assistant/AssistantJob.tsx",
+          "reason": "Unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 14B: mockup 07 description/skill-check line (optional)",
+          "verdict": "matches",
+          "diff_location": "n/a",
+          "reason": "Unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 14B: write routes in the /api/org/leads family",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-assistant.ts",
+          "reason": "Unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 14B: pickSkill reply.skill check",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-assistant.ts",
+          "reason": "Unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 9A: runLeadwrightCli/OperatorCli transport",
+          "verdict": "matches",
+          "diff_location": "server/src/core/leadwright-cli-client.ts",
+          "reason": "Unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 9A: reuse wizard steps/routes",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantSkillEdit.tsx",
+          "reason": "Unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 9A: intent step runs from the job Edit / Fix for a new assistant",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantSkillEdit.tsx:92",
+          "reason": "Unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 9A: step 1 / NG items not stored, UI says so",
+          "verdict": "matches",
+          "diff_location": "n/a",
+          "reason": "Unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 9A: cross-site refusal and single-flight on new CLI-backed GETs",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-assistant-wizard.ts",
+          "reason": "Unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 14A: restore-preview rev/stage mismatch (low)",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-archived.ts",
+          "reason": "Unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 14A: OrgArchivedList 404 leadwright_absent mapping (low)",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/OrgArchivedList.tsx",
+          "reason": "Unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 9A: production wizard wiring test incl. 9B edit routes",
+          "verdict": "matches",
+          "diff_location": "server/src/external-routes-wiring.test.ts",
+          "reason": "Unchanged; the low (cross-site loop asserts only 403) is carried to 14C.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 9A: offer stop waiting whenever the task is pending",
+          "verdict": "matches",
+          "diff_location": "client/src/components/wizard/AssistantWizard/SkillCheckStep.tsx",
+          "reason": "Unchanged; the low (FR-01.73 row wording) is carried to 14C.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 9A: skill-check cap and process tree (low)",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-assistant-wizard.ts",
+          "reason": "Unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 9A: folder target of GET /skill-check (low)",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-assistant-wizard.ts",
+          "reason": "Unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 9A: pickSkill keeps checkTaskId across a skill change (low)",
+          "verdict": "matches",
+          "diff_location": "client/src/components/wizard/AssistantWizard/assistantWizardState.ts",
+          "reason": "Unchanged; the page-side memory remains per assistant|skill.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 9A: spec gaps (stop waiting vs AC3; display-only non-goals) (low)",
+          "verdict": "matches",
+          "diff_location": "n/a",
+          "reason": "Unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "Carry-over 9A: tidy (mount.ts indent, double JSDoc on failure()) (low)",
+          "verdict": "matches",
+          "diff_location": "server/src/external/org/mount.ts; server/src/routes/org-assistant-wizard.ts",
+          "reason": "Unchanged; the stacked-JSDoc low is carried to 14C.",
           "weakens": false
         }
       ]
