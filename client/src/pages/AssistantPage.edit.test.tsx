@@ -14,6 +14,7 @@ import { fetchLeadLearnings, fetchLeadsRoster, fetchOrgChart } from "../lib/orgA
 import { fetchAssistantControl, fetchAssistantPage, fetchAssistantSkillText, type AssistantPageView } from "../lib/assistantApi";
 import { ApiError } from "../lib/externalApi";
 import { fetchLearningList } from "../lib/learningsApi";
+import { resetCheckTaskMemory } from "../components/org/assistant/AssistantControlFix";
 
 vi.mock("../lib/orgApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/orgApi")>();
@@ -117,6 +118,7 @@ function renderPage() {
 afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
+  resetCheckTaskMemory();
 });
 
 describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
@@ -195,12 +197,18 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
   });
 
   // @covers FR-01.71
-  it("the stage switches directly on its row with the page's rev; a lost race says 412", async () => {
+  it("the stage switches directly on its row with the page's rev (raising it asks once first); a lost race says 412", async () => {
     setup();
     let reply: Reply = { status: 200, body: { id: "planner", rev: 5, changed: true } };
     const calls = stubFetch({ "POST /api/org/leads/planner/settings/stage": () => reply });
     renderPage();
     fireEvent.click(await screen.findByTestId("assistant-stage-acts"));
+    expect(screen.getByTestId("assistant-stage-confirm")).toHaveTextContent("act on its own");
+    fireEvent.click(screen.getByTestId("assistant-stage-confirm-no"));
+    expect(screen.queryByTestId("assistant-stage-confirm")).toBeNull();
+    expect(posts(calls)).toHaveLength(0);
+    fireEvent.click(screen.getByTestId("assistant-stage-acts"));
+    fireEvent.click(screen.getByTestId("assistant-stage-confirm-yes"));
     await waitFor(() => expect(posts(calls)).toHaveLength(1));
     expect(posts(calls)[0].body).toEqual({ rev: 4, change: { stage: "acts" } });
     reply = { status: 412, body: { error: "conflict", current: null } };
@@ -256,7 +264,7 @@ describe("AssistantPage — the skill Edit (WU 9B, AS-14: a skill change always 
   });
 
   // @covers FR-01.71
-  it("runs the skill check's model step for this assistant from the job Edit", async () => {
+  it("runs the skill check's model step for this assistant from the job Edit, and reopening the dialog does not offer a second task", async () => {
     setup();
     const calls = stubFetch({ "POST /api/org/assistants/skill-check-task": { status: 200, body: { taskId: "0b3c9a8e-0000-4000-8000-000000000001", skill: "content-planner", assistant: "planner" } } });
     renderPage();
@@ -264,6 +272,12 @@ describe("AssistantPage — the skill Edit (WU 9B, AS-14: a skill change always 
     fireEvent.click(await screen.findByTestId("assistant-skill-model-step"));
     expect(await screen.findByTestId("assistant-skill-model-step-created")).toHaveTextContent("on the board");
     expect(posts(calls)[0].body).toEqual({ skill: "planner" });
+    fireEvent.keyDown(screen.getByTestId("assistant-edit-dialog-skill"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("assistant-edit-dialog-skill")).toBeNull());
+    fireEvent.click(screen.getByTestId("assistant-skill-edit"));
+    expect(await screen.findByTestId("assistant-skill-model-step-created")).toBeTruthy();
+    expect(screen.queryByTestId("assistant-skill-model-step")).toBeNull();
+    expect(posts(calls)).toHaveLength(1);
   });
 });
 

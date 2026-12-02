@@ -24,13 +24,18 @@
  *   stage        { stage }
  *   roots        { readRoots, writeRoots }  absolute folders
  *   budget       { usd }                usd > 0 or null (no cap); the window and
- *                                       thresholds are kept
+ *                                       thresholds are kept; without a budget only
+ *                                       the window is sent and Leadwright's own
+ *                                       schema fills its thresholds' defaults
  *   status       { status }             active | inactive | archived
  *
  * Guards, mounted by `external-routes-wiring.ts` on the start router like WU
  * 6's approvals: the host allowlist, the ONE operator-route guard (a trusted
  * Origin and Sec-Fetch-Site, audited with the User-Agent, in the shared
- * audit file) and `orgWriteGuard` (JSON POST, no cross-site). Then
+ * audit file), `orgWriteGuard` (JSON POST, no cross-site) and a body cap
+ * that stops reading at 32 KiB (413). A `rev` older than the record read
+ * now is 412 at once, without a CLI spawn; Leadwright's If-Match still
+ * decides the race that remains between this read and its write. Then
  * `requireChartLead`: the id is a non-archived assistant of a present state
  * file (400 malformed, 403 not on the chart, the reader's own failure for an
  * absent or broken file), so the CLI never sees an id that could read as an
@@ -49,6 +54,7 @@
 import path from "node:path";
 
 import type { Context, Hono, MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { every } from "hono/combine";
 
 import { leadwrightCliHttp, runLeadwrightOperatorCli, type LeadwrightCliReply } from "../core/leadwright-cli-client.js";
@@ -71,7 +77,8 @@ const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
 const MAX_BODY_CHARS = 32 * 1024;
 const MAX_ROOTS = 50;
 const MAX_TEXT = 1000;
-const DEFAULT_BUDGET = { window: "rolling-7d", pause_at: 0.85, hard_stop_at: 0.95 };
+/** The one field Leadwright's budget requires (`schemas/leadwright-state.schema.json`); it defaults the thresholds itself. */
+const NEW_BUDGET = { window: "rolling-7d" };
 
 export interface AssistantEditRouteDeps {
   leadsRoot: string;
@@ -144,7 +151,7 @@ function buildChange(group: AssistantEditGroup, change: Record<string, unknown>,
     case "budget": {
       const usd = change.usd;
       if (usd !== null && (typeof usd !== "number" || !Number.isFinite(usd) || usd <= 0 || usd > 1e9)) return bad("invalid_budget");
-      const budget = isObject(record.budget) ? record.budget : DEFAULT_BUDGET;
+      const budget = isObject(record.budget) ? record.budget : NEW_BUDGET;
       return { ok: true, change: { budget: { ...budget, usd } } };
     }
     case "status":
@@ -204,7 +211,8 @@ async function readBody(c: Context): Promise<Record<string, unknown> | null> {
 }
 
 export function registerAssistantEditRoutes(app: Hono, deps: AssistantEditRouteDeps): void {
-  const guards = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard);
+  const capBody = bodyLimit({ maxSize: MAX_BODY_CHARS, onError: (c) => c.json({ error: "body_too_large" }, 413) });
+  const guards = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard, capBody);
 
   app.post("/api/org/leads/:leadId/settings/:group", guards, async (c) => {
     const id = c.req.param("leadId");
@@ -221,6 +229,8 @@ export function registerAssistantEditRoutes(app: Hono, deps: AssistantEditRouteD
     const read = readLeadwrightState(deps.leadsRoot, { openSync: deps.openSync });
     const record = read.ok ? (read.state.assistants ?? {})[id] : undefined;
     if (record === undefined) return c.json({ error: "unknown_lead" }, 403); // gone between the gate and this read
+    // The dialog started from an older record: the same 412 Leadwright would give, without spawning it.
+    if (isObject(record) && typeof record.rev === "number" && record.rev !== rev) return c.json({ error: "conflict", current: settingsSnapshot(record) }, 412);
     const built = buildChange(group, body.change, record, deps.skillCheckLedger);
     if (!built.ok) return c.json({ error: built.error }, built.status);
 

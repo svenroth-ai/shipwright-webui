@@ -142,6 +142,8 @@ describe("POST /api/org/leads/:id/settings/:group — `leadwright state update -
       ["budget", { usd: null }, { budget: { window: "rolling-7d", usd: null, pause_at: 0.8, hard_stop_at: 0.9 } }],
       ["status", { status: "inactive" }, { status: "inactive" }],
       ["status", { status: "archived" }, { status: "archived" }],
+      // Without a budget only the window Leadwright requires; its schema defaults the thresholds.
+      ["budget", { usd: 10 }, { budget: { window: "rolling-7d", usd: 10 } }, "writer"],
     ];
     for (const [group, change, sent, id = "planner"] of cases) {
       const { runOperatorCli, calls } = scripted([contractReply(), saved(id, 4)]);
@@ -150,6 +152,19 @@ describe("POST /api/org/leads/:id/settings/:group — `leadwright state update -
       expect(calls[1].args).toContain(group);
       expect(JSON.parse(calls[1].stdin).change).toEqual(sent);
     }
+  });
+
+  // @covers FR-01.71
+  it("a rev older than the record now is 412 with the record as it is, without spawning Leadwright; an oversized body is 413", async () => {
+    const { runOperatorCli, calls } = scripted([]);
+    const stale = await app({ runOperatorCli }).request("/api/org/leads/planner/settings/stage", post({ rev: 2, change: { stage: "acts" } }));
+    expect(stale.status).toBe(412);
+    const body = await stale.json();
+    expect(body.error).toBe("conflict");
+    expect(body.current).toMatchObject({ rev: 3, stage: "proposes", output: "content plan", budgetUsd: 20 });
+    const big = await app({ runOperatorCli }).request("/api/org/leads/planner/settings/roots", post({ rev: 3, change: { readRoots: ["C:/" + "a".repeat(40 * 1024)], writeRoots: [] } }));
+    expect(big.status).toBe(413);
+    expect(calls).toHaveLength(0);
   });
 
   // @covers FR-01.71

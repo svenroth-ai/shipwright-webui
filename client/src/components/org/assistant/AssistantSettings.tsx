@@ -8,8 +8,9 @@
  * (`SettingsEditDialog`); "Wakes" and "Hands on" share one dialog, as they
  * share one Leadwright group (wake-output), and so do "Reads" and "Writes"
  * (roots). The stage is switched directly on its row: a click is one
- * `state update --group stage` with the page's rev as If-Match, pending
- * while the CLI runs; a lost race says so and the page shows the new state.
+ * `state update --group stage` with the page's rev as If-Match (raising the
+ * stage asks once inline first), pending while the CLI runs; a lost race
+ * says so and the page shows the new state.
  */
 
 import { useState, type ReactNode } from "react";
@@ -51,10 +52,30 @@ function Row({ label, value, edit, onEdit, muted = false }: { label: string; val
   );
 }
 
-/** The stage, switched directly (AS-14): three segments, the current one pressed. */
+type Stage = (typeof STAGES)[number];
+const RAISE_TEXT: Record<Exclude<Stage, "watches">, string> = {
+  proposes: "It will propose outputs for approval.",
+  acts: "It will act on its own within its folders and budget.",
+};
+
+/**
+ * The stage, switched directly on its row (AS-14): three segments, the current one pressed.
+ * Lowering is one click. Raising (more autonomy) asks once inline, the same friction as
+ * restoring an archived assistant that comes back proposing or acting (WU 14A).
+ */
 function StageSwitch({ view }: { view: AssistantPageView }) {
   const save = useSaveSettings(view.id);
+  const [confirming, setConfirming] = useState<Exclude<Stage, "watches"> | null>(null);
   const pending = save.isPending ? save.variables?.change.stage : undefined;
+  const send = (stage: Stage) => {
+    setConfirming(null);
+    save.mutate({ group: "stage", rev: view.rev, change: { stage } });
+  };
+  const pick = (stage: Stage) => {
+    if (stage === view.stage) return setConfirming(null);
+    if (stage !== "watches" && STAGES.indexOf(stage) > STAGES.indexOf(view.stage)) return setConfirming(stage);
+    send(stage);
+  };
   return (
     <span className="inline-flex flex-col gap-1">
       <span role="radiogroup" aria-label="Stage" aria-busy={save.isPending || undefined} className="inline-flex gap-1" data-testid="assistant-stage">
@@ -69,7 +90,7 @@ function StageSwitch({ view }: { view: AssistantPageView }) {
               aria-current={on ? "true" : undefined}
               disabled={save.isPending}
               data-testid={`assistant-stage-${stage}`}
-              onClick={() => !on && save.mutate({ group: "stage", rev: view.rev, change: { stage } })}
+              onClick={() => pick(stage)}
               className={`rounded-full px-2 py-0.5 text-[12px] pointer-coarse:min-h-[44px] ${on ? "bg-[var(--accent)] text-white" : "text-[var(--muted)] hover:bg-[var(--inset)]"}`}
             >
               {pending === stage ? `${stage}…` : stage}
@@ -77,6 +98,17 @@ function StageSwitch({ view }: { view: AssistantPageView }) {
           );
         })}
       </span>
+      {confirming !== null ? (
+        <span className="inline-flex flex-wrap items-center gap-2 text-[12px]" data-testid="assistant-stage-confirm">
+          <span>{RAISE_TEXT[confirming]}</span>
+          <button type="button" data-testid="assistant-stage-confirm-yes" onClick={() => send(confirming)} className="rounded-[var(--radius-button,8px)] bg-[var(--accent)] px-2 py-0.5 text-white pointer-coarse:min-h-[44px]">
+            Switch to {confirming}
+          </button>
+          <button type="button" data-testid="assistant-stage-confirm-no" onClick={() => setConfirming(null)} className="rounded-[var(--radius-button,8px)] border border-[var(--line)] px-2 py-0.5 pointer-coarse:min-h-[44px]">
+            Keep {view.stage}
+          </button>
+        </span>
+      ) : null}
       {save.isError ? (
         <span role="alert" className="text-[12px]" data-testid="assistant-stage-error">
           {isConflict(save.error) ? "412: someone else changed this assistant first. Nothing was switched; the page shows the new state, try again." : editErrorText(save.error)}
