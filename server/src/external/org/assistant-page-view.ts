@@ -37,6 +37,12 @@ function budgetUsd(a: LeadwrightAssistant): number | null {
   return typeof usd === "number" && Number.isFinite(usd) ? usd : null;
 }
 
+/** `trustApprovals[approver]` of an assistant record: the operator's "Trust its approvals" switch for that approver. */
+function trustFlag(a: LeadwrightAssistant, approver: string): boolean {
+  const trust = a.trustApprovals;
+  return typeof trust === "object" && trust !== null && Object.hasOwn(trust, approver) && (trust as Record<string, unknown>)[approver] === true;
+}
+
 /** Approved and rejected outputs of `id`, newest first (ties: id, for a stable order). */
 export function finishedOutputs(state: LeadwrightState, id: string): AssistantOutputView[] {
   const done: Array<AssistantOutputView & { t: number }> = [];
@@ -71,6 +77,7 @@ export function toAssistantPageView(state: LeadwrightState, id: string): Assista
     wake: wakeView(state, a),
     output: a.output.name,
     approver,
+    trustsApprover: approver !== null && trustFlag(a, approver.id),
     readRoots: stringList(a.readRoots),
     writeRoots: stringList(a.writeRoots),
     budgetUsd: budgetUsd(a),

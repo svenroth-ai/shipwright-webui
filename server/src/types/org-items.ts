@@ -1,8 +1,10 @@
 /*
  * types/org-items.ts — canonical shapes of the operator's approval routes and
  * the Inbox's list of Leadwright items (assistant-sessions WU 6, AS-15, AS-19).
- * Verbatim client mirror: `client/src/lib/itemsApi.ts` (CLAUDE.md DO-NOT #7),
- * guarded by `org-items-schema-sync.test.ts`.
+ * Verbatim client mirror of AssistantItemView, AssistantItemsView and TrustView:
+ * `client/src/lib/itemsApi.ts` (CLAUDE.md DO-NOT #7), guarded by
+ * `org-items-schema-sync.test.ts`. ItemDecisionView and OutputConfirmView have
+ * no client caller until WU 14D's buttons.
  *
  *   GET  /api/org/assistant-items                  -> AssistantItemsView (B1's reader, no CLI)
  *   POST /api/org/items/:itemId/approve|decline    -> ItemDecisionView (`leadwright item approve|decline`, operator)

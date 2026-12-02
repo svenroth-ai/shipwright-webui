@@ -3,12 +3,15 @@
  * WU 14B, AS-9, mockup 07 markers 1-3): one row per wizard setting, read
  * from Leadwright's state file. Each Edit is placed now and wired by WU 9B
  * (the same wizard step as a dialog); stage and status have no Edit here.
+ * Under "Approved by" an assistant approver gets WU 6's "Trust its approvals"
+ * switch (`AssistantTrust`).
  */
 
 import type { ReactNode } from "react";
 
 import type { AssistantPageView, AssistantWakeView } from "../../../lib/assistantApi";
 import { LaterButton, Sheet } from "./assistantBits";
+import { AssistantTrust } from "./AssistantTrust";
 
 const EVENT_TEXT: Record<string, string> = {
   triage_entry: "When a triage entry arrives",
@@ -49,7 +52,16 @@ export function AssistantSettings({ view }: { view: AssistantPageView }) {
       <Row label="Hands on" value={<b>{view.output}</b>} edit="hands on" />
       <Row
         label="Approved by"
-        value={watches ? "Nobody: it only watches" : (view.approver?.name ?? "You")}
+        value={
+          watches ? (
+            "Nobody: it only watches"
+          ) : (
+            <>
+              {view.approver?.name ?? "You"}
+              <AssistantTrust view={view} />
+            </>
+          )
+        }
         muted={watches}
         edit="approved by"
       />

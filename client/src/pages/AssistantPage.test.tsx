@@ -56,6 +56,7 @@ function view(over: Partial<AssistantPageView> = {}): AssistantPageView {
     wake: { schedule: "0 8 * * 1-5", event: null, from: null },
     output: "content plan",
     approver: null,
+    trustsApprover: false,
     readRoots: [],
     writeRoots: ["C:/content/drafts"],
     budgetUsd: 20,
