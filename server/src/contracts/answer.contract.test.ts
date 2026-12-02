@@ -108,12 +108,12 @@ describe("answer contract: real answers", () => {
 describe("answer contract: error codes in the source", () => {
   // @covers FR-01.10
   it("every error the route writes is listed with its status, and every listed one is written", () => {
-    // The POST handler's errors (the Mission activity GET is WebUI-internal; its codes are a subset).
-    const post = ROUTE_SRC.slice(ROUTE_SRC.indexOf("app.post(ANSWER_ROUTE"), ROUTE_SRC.indexOf("app.get(ANSWER_LINES_ROUTE"));
+    // The POST handler's errors, its gate included (the Mission activity GET is WebUI-internal; its codes are a subset).
+    const post = ROUTE_SRC.slice(ROUTE_SRC.indexOf("function gate("), ROUTE_SRC.indexOf("app.get(ANSWER_LINES_ROUTE"));
     const written = new Map<string, Set<number>>();
-    for (const m of post.matchAll(/error: "([a-z_]+)"[^)]*?\}, (\d{3})\)/g)) {
+    for (const m of post.matchAll(/error: "([a-z_]+)"(?:[^)]*?\}, (\d{3})\)|[^}]*\}, status: (\d{3}) \})/g)) {
       const set = written.get(m[1]) ?? new Set<number>();
-      set.add(Number(m[2]));
+      set.add(Number(m[2] ?? m[3]));
       written.set(m[1], set);
     }
     const listed = new Map(contract.errors.map((e) => [e.error, e.status]));

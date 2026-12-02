@@ -10,7 +10,10 @@
  *   menu               a selection menu is open (the AskUserQuestion picker,
  *                      or any other numbered menu); `block` is the picker as
  *                      `extractTerminalPrompt` cuts it, when it is one
- *   prompt             none of the above: the session's own input box
+ *   prompt             none of the above: the session's own input box;
+ *                      `inputEmpty` only when its line is positively empty
+ *                      (the glyph alone, or Claude Code's "Try ..." hint):
+ *                      an old unsent draft must never be sent with an answer
  *
  * The cues are the ones WU 4A2's liveness uses (session-run.ts), so "waiting
  * for you" and "the route refuses" never disagree about a screen. A
@@ -25,7 +28,22 @@ export type ScreenState =
   | { kind: "trust_dialog" }
   | { kind: "permission_prompt" }
   | { kind: "menu"; block: string | null }
-  | { kind: "prompt" };
+  | { kind: "prompt"; inputEmpty: boolean };
+
+const BOX = /^[\s│┃|]+|[\s│┃|]+$/g;
+const PROMPT_LINE = /^(?:>|❯)(?=\s|$)(.*)$/;
+
+/** The input box's line (the lowest line starting with the prompt glyph) holds nothing typed. */
+function inputBoxEmpty(screen: string): boolean {
+  const lines = screen.split("\n");
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const m = PROMPT_LINE.exec(lines[i].replace(BOX, ""));
+    if (m === null) continue;
+    const rest = m[1].trim();
+    return rest === "" || /^Try "/.test(rest);
+  }
+  return false; // no input box found: not visibly empty
+}
 
 export function readScreen(screen: string | null): ScreenState {
   if (screen === null || screen.trim() === "") return { kind: "unavailable" };
@@ -35,7 +53,7 @@ export function readScreen(screen: string | null): ScreenState {
   if (menuMarker && PERMISSION_CUES.some((re) => re.test(tail))) return { kind: "permission_prompt" };
   const block = extractTerminalPrompt(screen);
   if (block !== null || menuMarker) return { kind: "menu", block };
-  return { kind: "prompt" };
+  return { kind: "prompt", inputEmpty: inputBoxEmpty(screen) };
 }
 
 const squash = (s: string): string => s.replace(/\s+/g, " ").trim();

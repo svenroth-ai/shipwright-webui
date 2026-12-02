@@ -53,7 +53,7 @@ describe("transcript turn", () => {
   it("the turn is the last user or assistant entry; notes, snapshots and sidechains never move it", () => {
     write([userEntry("u-1"), assistantText("a-1"), { type: "system", uuid: "s-1", subtype: "turn_duration" }, { type: "file-history-snapshot", messageId: "x" }, { ...userEntry("side"), isSidechain: true }]);
     const turn = readTurn(file);
-    expect(turn).toEqual({ ok: true, lastRef: "a-1", pending: null });
+    expect(turn).toEqual({ ok: true, lastRef: "a-1", pending: null, toolPending: false });
   });
 
   // @covers FR-01.10
@@ -94,7 +94,7 @@ describe("transcript turn", () => {
 describe("screen", () => {
   // @covers FR-01.10
   it("tells the prompt, a menu, a permission prompt, the trust dialog and no mirror apart", () => {
-    expect(readScreen(PROMPT_SCREEN)).toEqual({ kind: "prompt" });
+    expect(readScreen(PROMPT_SCREEN)).toEqual({ kind: "prompt", inputEmpty: true });
     expect(readScreen(MENU_SCREEN)).toMatchObject({ kind: "menu" });
     expect(readScreen(PERMISSION_SCREEN)).toEqual({ kind: "permission_prompt" });
     expect(readScreen(TRUST_SCREEN)).toEqual({ kind: "trust_dialog" });
@@ -104,7 +104,7 @@ describe("screen", () => {
 
   // @covers FR-01.10
   it("an assistant's own question in its text is a prompt, not a permission prompt", () => {
-    expect(readScreen(`Do you want to proceed with the plan?\n${PROMPT_SCREEN}`)).toEqual({ kind: "prompt" });
+    expect(readScreen(`Do you want to proceed with the plan?\n${PROMPT_SCREEN}`)).toEqual({ kind: "prompt", inputEmpty: true });
   });
 
   // @covers FR-01.10
@@ -123,11 +123,11 @@ describe("brakes", () => {
 
   // @covers FR-01.10
   it("one per turnRef across tasks; three per task per rolling hour; a damaged time counts as recent", () => {
-    expect(brakeHit([sent("r", "2026-12-01T00:00:00Z", "other")], "t", "r", now)).toBe("already_answered");
+    expect(brakeHit([sent("r", "2026-12-01T00:00:00Z", "other")], "t", ["r"], now)).toBe("already_answered");
     const three = [sent("a", "2026-12-02T11:10:00Z"), sent("b", "2026-12-02T11:20:00Z"), sent("c", "2026-12-02T11:30:00Z")];
-    expect(brakeHit(three, "t", "d", now)).toBe("session_hourly_limit");
-    expect(brakeHit(three, "other-task", "d", now)).toBeNull();
-    expect(brakeHit([sent("a", "2026-12-02T10:59:59Z"), ...three.slice(1)], "t", "d", now)).toBeNull();
-    expect(brakeHit([sent("a", "garbage"), ...three.slice(1)], "t", "d", now)).toBe("session_hourly_limit");
+    expect(brakeHit(three, "t", ["d"], now)).toBe("session_hourly_limit");
+    expect(brakeHit(three, "other-task", ["d"], now)).toBeNull();
+    expect(brakeHit([sent("a", "2026-12-02T10:59:59Z"), ...three.slice(1)], "t", ["d"], now)).toBeNull();
+    expect(brakeHit([sent("a", "garbage"), ...three.slice(1)], "t", ["d"], now)).toBe("session_hourly_limit");
   });
 });

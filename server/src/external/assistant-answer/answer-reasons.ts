@@ -1,0 +1,42 @@
+/*
+ * answer-reasons.ts — the closed list of reasons a watcher answer is refused
+ * (409 answer_refused), with the log sentence for each (assistant-sessions
+ * WU 11). contracts/answer.contract.json lists the same set; its test fails
+ * on drift.
+ */
+import { MAX_ANSWER_CHARS } from "./answer-text.js";
+
+export const ANSWER_REFUSAL_REASONS = [
+  "not_watched", "assistant_not_active", "assistant_not_acting", "task_done", "answer_in_progress", "no_session",
+  "no_transcript", "transcript_unreadable", "turn_moved", "tool_pending", "typing", "screen_unavailable", "trust_dialog",
+  "permission_prompt", "multi_question", "multi_select", "not_an_option", "menu_not_on_screen", "menu_open",
+  "input_not_empty", "empty_answer", "too_long", "already_answered", "session_hourly_limit",
+] as const;
+export type AnswerRefusal = (typeof ANSWER_REFUSAL_REASONS)[number];
+
+export const REFUSAL_MESSAGES: Record<AnswerRefusal, string> = {
+  not_watched: "the task is not watched by this assistant",
+  assistant_not_active: "the assistant does not exist or is not active",
+  assistant_not_acting: "only an assistant in stage acts answers a watched session",
+  task_done: "the task is done",
+  answer_in_progress: "another answer to this session is being written",
+  no_session: "no Claude Code session of this task runs in this WebUI server",
+  no_transcript: "the session has no transcript yet",
+  transcript_unreadable: "the session's transcript cannot be read",
+  turn_moved: "the conversation moved on since turnRef",
+  tool_pending: "the session is running a tool or waiting for a permission; it is not waiting for an answer",
+  typing: "the operator is typing in this session",
+  screen_unavailable: "the session's screen cannot be read; nothing is written blind",
+  trust_dialog: "the session shows the folder trust dialog",
+  permission_prompt: "the session shows a permission prompt; those stay with the operator",
+  multi_question: "the open question has more than one part",
+  multi_select: "the open question allows more than one choice",
+  not_an_option: "the answer is not one of the question's options",
+  menu_not_on_screen: "the question is not shown on screen with that option",
+  menu_open: "a menu is open; free text is never typed into it",
+  input_not_empty: "the session's input box is not visibly empty; an unsent draft is never sent with an answer",
+  empty_answer: "the answer is empty after cleaning",
+  too_long: `the answer is longer than ${MAX_ANSWER_CHARS} characters`,
+  already_answered: "this turn was already answered",
+  session_hourly_limit: "three answers were sent to this session within the last hour",
+};

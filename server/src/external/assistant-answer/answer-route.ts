@@ -17,16 +17,17 @@
  * `reason`, nothing written):
  *   - a Claude Code terminal of the task runs in this server;
  *   - the operator typed nothing into it within TYPING_WINDOW_MS;
- *   - `turnRef` still names where the transcript stands (transcript-turn.ts);
+ *   - `turnRef` still names where the transcript stands (transcript-turn.ts)
+ *     and no other tool is pending there (tool_pending);
  *   - the screen shows no trust dialog and no permission prompt, and its
  *     mirror is readable;
  *   - a pending AskUserQuestion is answered only as one raw digit, only for a
  *     single-question single-select menu that is on screen with that option,
  *     and only when the answer equals an option label; free text only when
- *     no menu is open;
- *   - the brakes of answer-audit.ts (one per turnRef, three per session per
- *     hour) from the route's OWN audit.
- * The turn, typing, screen and brake checks are repeated in ONE synchronous
+ *     no menu is open and the input box is visibly empty (input_not_empty);
+ *   - the brakes of answer-audit.ts (one per turn under any of its names,
+ *     three per session per hour) from the route's OWN audit.
+ * The watch, turn, typing, screen and brake checks are repeated in ONE synchronous
  * block together with the audit append and the pty write, under a per-task
  * lock: no keystroke, transcript line or second request can land between the
  * last check and the write.
@@ -48,8 +49,9 @@ import type { ReadStateFn } from "../assistant-start/assistant-task.js";
 import { ASSISTANT_ID_RE } from "../assistant-start/launch-spec-check.js";
 import { PREVIEW_CHARS, answerLinesFor, brakeHit, type AnswerAudit, type SentRecord } from "./answer-audit.js";
 import { optionOnScreen, readScreen } from "./answer-screen.js";
+import { REFUSAL_MESSAGES as MESSAGES, type AnswerRefusal } from "./answer-reasons.js";
 import { MAX_ANSWER_CHARS, menuAnswerBytes, sanitiseAnswer, textAnswerBytes, type AnswerBytes } from "./answer-text.js";
-import { questionAnswered, readTurn, turnMatches, type TranscriptFs } from "./transcript-turn.js";
+import { questionAnswered, readTurn, turnKeys, turnMatches, type TranscriptFs } from "./transcript-turn.js";
 
 export const ANSWER_ROUTE = "/api/external/tasks/:id/answer";
 export const ANSWER_LINES_ROUTE = "/api/external/tasks/:id/answers";
@@ -60,14 +62,7 @@ const LAND_POLL_MS = 500;
 const MAX_BODY_CHARS = 64 * 1024;
 const TURN_REF_RE = /^[A-Za-z0-9_-]{1,128}$/;
 
-/** Every `reason` of a 409 answer_refused; the contract lists the same set. */
-export const ANSWER_REFUSAL_REASONS = [
-  "not_watched", "assistant_not_active", "assistant_not_acting", "task_done", "answer_in_progress", "no_session",
-  "no_transcript", "transcript_unreadable", "turn_moved", "typing", "screen_unavailable", "trust_dialog",
-  "permission_prompt", "multi_question", "multi_select", "not_an_option", "menu_not_on_screen", "menu_open",
-  "empty_answer", "too_long", "already_answered", "session_hourly_limit",
-] as const;
-export type AnswerRefusal = (typeof ANSWER_REFUSAL_REASONS)[number];
+export { ANSWER_REFUSAL_REASONS } from "./answer-reasons.js";
 
 export interface AnswerRouteDeps {
   store: { get(taskId: string): ExternalTask | undefined };
@@ -106,32 +101,9 @@ function parseRequest(raw: string): AnswerRequest | string {
   return { assistant: b.assistant, turnRef: b.turnRef, answer: b.answer };
 }
 
-type Decision = { ok: true; bytes: AnswerBytes; record: SentRecord; menuToolUseId: string | null } | { ok: false; reason: AnswerRefusal } | { ok: false; audit: true };
+type Decision = { ok: true; bytes: AnswerBytes; record: SentRecord; menuToolUseId: string | null } | { ok: false; reason: AnswerRefusal } | { ok: false; audit: true } | { ok: false; writeFailed: true };
+type Gate = { ok: false; status: 404 | 503; body: Record<string, string> } | { ok: false; reason: AnswerRefusal } | { ok: true; name: string };
 
-const MESSAGES: Record<AnswerRefusal, string> = {
-  not_watched: "the task is not watched by this assistant",
-  assistant_not_active: "the assistant does not exist or is not active",
-  assistant_not_acting: "only an assistant in stage acts answers a watched session",
-  task_done: "the task is done",
-  answer_in_progress: "another answer to this session is being written",
-  no_session: "no Claude Code session of this task runs in this WebUI server",
-  no_transcript: "the session has no transcript yet",
-  transcript_unreadable: "the session's transcript cannot be read",
-  turn_moved: "the conversation moved on since turnRef",
-  typing: "the operator is typing in this session",
-  screen_unavailable: "the session's screen cannot be read; nothing is written blind",
-  trust_dialog: "the session shows the folder trust dialog",
-  permission_prompt: "the session shows a permission prompt; those stay with the operator",
-  multi_question: "the open question has more than one part",
-  multi_select: "the open question allows more than one choice",
-  not_an_option: "the answer is not one of the question's options",
-  menu_not_on_screen: "the question is not shown on screen with that option",
-  menu_open: "a menu is open; free text is never typed into it",
-  empty_answer: "the answer is empty after cleaning",
-  too_long: `the answer is longer than ${MAX_ANSWER_CHARS} characters`,
-  already_answered: "this turn was already answered",
-  session_hourly_limit: "three answers were sent to this session within the last hour",
-};
 
 export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
   const now = deps.now ?? Date.now;
@@ -143,13 +115,32 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
     return at !== null && now() - at < TYPING_WINDOW_MS;
   };
 
+  /** Who may answer, from leadwright.json and the task row. Synchronous (readState is cached), so it runs again right before the write. */
+  function gate(task: ExternalTask, req: AnswerRequest): Gate {
+    const state = deps.readState(deps.leadsRoot);
+    if (!state.ok) return state.reason === "absent" ? { ok: false, body: { error: "leadwright_not_set_up" }, status: 404 } : { ok: false, body: { error: "leadwright_state_unusable", reason: state.reason }, status: 503 };
+    if (state.state.watchedByInvalid !== undefined) return { ok: false, body: { error: "leadwright_state_unusable", reason: "watched_by_invalid" }, status: 503 };
+    const watch = state.state.watchedBy && Object.hasOwn(state.state.watchedBy, task.taskId) ? state.state.watchedBy[task.taskId] : undefined;
+    if (watch === undefined || watch.assistant !== req.assistant) return { ok: false, reason: "not_watched" };
+    const record = state.state.assistants && Object.hasOwn(state.state.assistants, req.assistant) ? state.state.assistants[req.assistant] : undefined;
+    if (record === undefined || record.status !== "active") return { ok: false, reason: "assistant_not_active" };
+    if (record.stage !== "acts") return { ok: false, reason: "assistant_not_acting" };
+    if (task.state === "done") return { ok: false, reason: "task_done" };
+    return { ok: true, name: typeof record.name === "string" && record.name.trim() !== "" ? record.name : req.assistant };
+  }
+
   /** The last checks, the audit line and the write: synchronous, so nothing lands in between. */
-  function decideAndWrite(task: ExternalTask, req: AnswerRequest, name: string, ptyMeta: object, transcript: string): Decision {
-    const taskId = task.taskId;
+  function decideAndWrite(taskAtStart: ExternalTask, req: AnswerRequest, ptyMeta: object, transcript: string): Decision {
+    const taskId = taskAtStart.taskId;
+    const task = deps.store.get(taskId) ?? taskAtStart;
+    const who = gate(task, req); // the watch, the assistant's stage or the task may have changed during the await
+    if (!who.ok) return { ok: false, reason: "reason" in who ? who.reason : "not_watched" };
+    const name = who.name;
     if (deps.ptyManager.get(taskId) !== ptyMeta) return { ok: false, reason: "no_session" };
     const turn = readTurn(transcript, deps.transcriptFs);
     if (!turn.ok) return { ok: false, reason: turn.reason === "partial_line" ? "turn_moved" : "transcript_unreadable" };
     if (!turnMatches(turn, req.turnRef)) return { ok: false, reason: "turn_moved" };
+    if (turn.toolPending) return { ok: false, reason: "tool_pending" };
     if (typing(taskId)) return { ok: false, reason: "typing" };
     const screen = readScreen(deps.ptyManager.peekTerminalText(taskId));
     if (screen.kind === "unavailable") return { ok: false, reason: "screen_unavailable" };
@@ -158,7 +149,8 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
     let bytes: AnswerBytes;
     let record: Omit<SentRecord, "writtenHash">;
     const at = new Date(now()).toISOString();
-    const base = { v: 1 as const, event: "sent" as const, at, taskId, sessionUuid: task.sessionUuid, assistant: req.assistant, turnRef: req.turnRef };
+    const keys = turnKeys(turn);
+    const base = { v: 1 as const, event: "sent" as const, at, taskId, sessionUuid: task.sessionUuid, assistant: req.assistant, turnRef: req.turnRef, turnKeys: keys };
     if (turn.pending !== null) {
       const [question, ...more] = turn.pending.questions;
       if (question === undefined || more.length > 0) return { ok: false, reason: "multi_question" };
@@ -171,6 +163,7 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
     } else {
       // A menu the transcript does not show as one pending question (or any other menu): never free text into it.
       if (screen.kind === "menu") return { ok: false, reason: "menu_open" };
+      if (!screen.inputEmpty) return { ok: false, reason: "input_not_empty" };
       const clean = sanitiseAnswer(req.answer);
       if (clean === "") return { ok: false, reason: "empty_answer" };
       if (clean.length > MAX_ANSWER_CHARS) return { ok: false, reason: "too_long" };
@@ -184,7 +177,7 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
       console.warn(`[assistant-answer] audit unreadable: ${(err as NodeJS.ErrnoException).code ?? "error"}`);
       return { ok: false, audit: true };
     }
-    const brake = brakeHit(records, taskId, req.turnRef, now());
+    const brake = brakeHit(records, taskId, keys, now());
     if (brake !== null) return { ok: false, reason: brake };
     const full: SentRecord = { ...record, writtenHash: bytes.writtenHash };
     try {
@@ -193,7 +186,13 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
       console.warn(`[assistant-answer] audit not written, nothing sent: ${(err as NodeJS.ErrnoException).code ?? "error"}`);
       return { ok: false, audit: true };
     }
-    deps.ptyManager.write(taskId, bytes.bytes, "server");
+    try {
+      deps.ptyManager.write(taskId, bytes.bytes, "server");
+    } catch (err) {
+      // The audit line stays: the slot is spent (fail-safe), and the 503 tells the daemon nothing may be assumed sent.
+      console.warn(`[assistant-answer] task ${taskId}: pty write failed: ${(err as Error).message}`);
+      return { ok: false, writeFailed: true };
+    }
     return { ok: true, bytes, record: full, menuToolUseId: record.kind === "menu" ? turn.pending!.toolUseId : null };
   }
 
@@ -224,18 +223,8 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
 
     const task = deps.store.get(taskId);
     if (task === undefined) return c.json({ error: "task_not_found" }, 404);
-    const state = deps.readState(deps.leadsRoot);
-    if (!state.ok) {
-      if (state.reason === "absent") return c.json({ error: "leadwright_not_set_up" }, 404);
-      return c.json({ error: "leadwright_state_unusable", reason: state.reason }, 503);
-    }
-    if (state.state.watchedByInvalid !== undefined) return c.json({ error: "leadwright_state_unusable", reason: "watched_by_invalid" }, 503);
-    const watch = state.state.watchedBy && Object.hasOwn(state.state.watchedBy, taskId) ? state.state.watchedBy[taskId] : undefined;
-    if (watch === undefined || watch.assistant !== req.assistant) return refuse("not_watched", req.assistant);
-    const record = state.state.assistants && Object.hasOwn(state.state.assistants, req.assistant) ? state.state.assistants[req.assistant] : undefined;
-    if (record === undefined || record.status !== "active") return refuse("assistant_not_active", req.assistant);
-    if (record.stage !== "acts") return refuse("assistant_not_acting", req.assistant);
-    if (task.state === "done") return refuse("task_done", req.assistant);
+    const who = gate(task, req);
+    if (!who.ok) return "reason" in who ? refuse(who.reason, req.assistant) : c.json(who.body, who.status);
 
     if (inFlight.has(taskId)) return refuse("answer_in_progress", req.assistant);
     inFlight.add(taskId);
@@ -246,8 +235,12 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
       const transcript = await deps.transcriptPath(task.sessionUuid);
       if (transcript === null) return refuse("no_transcript", req.assistant);
 
-      const decision = decideAndWrite(task, req, typeof record.name === "string" && record.name.trim() !== "" ? record.name : req.assistant, pty, transcript);
-      if (!decision.ok) return "audit" in decision ? c.json({ error: "answer_audit_unavailable" }, 503) : refuse(decision.reason, req.assistant);
+      const decision = decideAndWrite(task, req, pty, transcript);
+      if (!decision.ok) {
+        if ("audit" in decision) return c.json({ error: "answer_audit_unavailable" }, 503);
+        if ("writeFailed" in decision) return c.json({ error: "answer_write_failed" }, 503);
+        return refuse(decision.reason, req.assistant);
+      }
       let landed: boolean | null = null;
       if (decision.menuToolUseId !== null) {
         landed = await waitLanded(transcript, decision.menuToolUseId);

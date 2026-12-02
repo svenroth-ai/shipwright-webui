@@ -38,6 +38,8 @@ export interface SentRecord {
   sessionUuid: string;
   assistant: string;
   turnRef: string;
+  /** Every name of the answered turn (uuid and a pending question's tool_use id); absent on early records. */
+  turnKeys?: string[];
   kind: "menu" | "text";
   option?: number;
   label?: string;
@@ -98,10 +100,10 @@ export function fileAnswerAudit(dataDir: string): AnswerAudit {
 
 export type BrakeHit = "already_answered" | "session_hourly_limit";
 
-/** Which brake the next answer would hit, or null. */
-export function brakeHit(records: readonly AnswerAuditRecord[], taskId: string, turnRef: string, now: number): BrakeHit | null {
+/** Which brake the next answer would hit, or null. `keys`: every name of the turn, so an alias never answers it twice. */
+export function brakeHit(records: readonly AnswerAuditRecord[], taskId: string, keys: readonly string[], now: number): BrakeHit | null {
   const sent = records.filter((r): r is SentRecord => r.event === "sent");
-  if (sent.some((r) => r.turnRef === turnRef)) return "already_answered";
+  if (sent.some((r) => [r.turnRef, ...(r.turnKeys ?? [])].some((k) => keys.includes(k)))) return "already_answered";
   // An unreadable time counts as recent: a damaged record never frees a slot.
   const recent = sent.filter((r) => r.taskId === taskId && !(now - Date.parse(r.at) >= HOUR_MS));
   return recent.length >= ANSWERS_PER_SESSION_PER_HOUR ? "session_hourly_limit" : null;

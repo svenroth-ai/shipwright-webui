@@ -56,7 +56,7 @@ export interface HarnessOptions {
   ptyProgram?: string | null;
   transcript?: unknown[] | null;
   /** Runs while the route awaits the transcript lookup (between its first checks and its last ones). */
-  duringLookup?: (h: { setLastInput(ms: number): void; appendTranscript(e: unknown): void; setScreen(s: string): void }) => void;
+  duringLookup?: (h: { setLastInput(ms: number): void; appendTranscript(e: unknown): void; setScreen(s: string): void; setState(s: LeadwrightStateResult): void }) => void;
   audit?: AnswerAudit;
   /** Called on every landed poll; return entries to append to the transcript then. */
   onLandPoll?: () => unknown[];
@@ -77,6 +77,7 @@ export function answerHarness(o: HarnessOptions = {}) {
   let nowMs = T0;
   let lastInput = o.lastInputAt ?? null;
   let screen = o.screen === undefined ? PROMPT_SCREEN : o.screen;
+  let state = o.state ?? stateWith();
   const meta = { taskId: TASK_ID, cwd: dir, shell: o.ptyProgram === undefined ? path.join(dir, "claude.exe") : (o.ptyProgram ?? ""), shellKind: "unknown" };
   const writes: { data: string; from: string | undefined }[] = [];
   const ptyManager = {
@@ -93,10 +94,10 @@ export function answerHarness(o: HarnessOptions = {}) {
     store: { get: (id: string) => (id === TASK_ID ? row : undefined) },
     ptyManager: ptyManager as never,
     leadsRoot: path.join(dir, "leads"),
-    readState: () => o.state ?? stateWith(),
+    readState: () => state,
     verifyToken,
     transcriptPath: async () => {
-      o.duringLookup?.({ setLastInput: (ms) => (lastInput = ms), appendTranscript, setScreen: (s) => (screen = s) });
+      o.duringLookup?.({ setLastInput: (ms) => (lastInput = ms), appendTranscript, setScreen: (s) => (screen = s), setState: (s) => (state = s) });
       return lines === null ? null : transcriptFile;
     },
     audit,

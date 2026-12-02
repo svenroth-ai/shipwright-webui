@@ -18,6 +18,11 @@
  *
  * A last line without its line end is a write in progress: reported as
  * `partial_line`, and the route refuses (the turn is moving).
+ *
+ * `toolPending`: the last turn entry is an assistant message calling a tool
+ * other than AskUserQuestion. Its result would be a later user entry, so the
+ * tool still runs or waits for the operator's permission: a transcript-side
+ * guard that does not depend on how fresh the screen mirror is.
  */
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 
@@ -33,7 +38,7 @@ export interface PendingQuestion {
 }
 
 export type TurnRead =
-  | { ok: true; lastRef: string; pending: PendingQuestion | null }
+  | { ok: true; lastRef: string; pending: PendingQuestion | null; toolPending: boolean }
   | { ok: false; reason: "unreadable" | "empty" | "partial_line" | "no_turn" | "too_large" };
 
 export interface TranscriptFs {
@@ -116,6 +121,11 @@ function pendingQuestionOf(e: Record<string, unknown>): PendingQuestion | null {
   return null;
 }
 
+function toolPendingOf(e: Record<string, unknown>): boolean {
+  if (e.type !== "assistant") return false;
+  return contentOf(e).some((b) => (b as { type?: unknown })?.type === "tool_use" && (b as { name?: unknown }).name !== "AskUserQuestion");
+}
+
 /** Lines of the tail that are whole (the first is dropped when the tail starts mid-file). */
 function wholeLines(tail: Tail): string[] {
   const lines = tail.text.split("\n");
@@ -135,7 +145,7 @@ export function readTurn(file: string, fs: TranscriptFs = REAL_FS): TurnRead {
     for (let i = lines.length - 1; i >= 0; i--) {
       const e = parse(lines[i]);
       if (e === null || !isTurnEntry(e)) continue;
-      return { ok: true, lastRef: e.uuid as string, pending: pendingQuestionOf(e) };
+      return { ok: true, lastRef: e.uuid as string, pending: pendingQuestionOf(e), toolPending: toolPendingOf(e) };
     }
     if (tail.fromStart) return { ok: false, reason: "no_turn" };
     if (bytes >= TAIL_MAX) return { ok: false, reason: "too_large" };
@@ -145,6 +155,11 @@ export function readTurn(file: string, fs: TranscriptFs = REAL_FS): TurnRead {
 /** The daemon's turn reference still names where the conversation stands. */
 export function turnMatches(turn: Extract<TurnRead, { ok: true }>, turnRef: string): boolean {
   return turn.lastRef === turnRef || (turn.pending !== null && turn.pending.toolUseId === turnRef);
+}
+
+/** Every name of this turn (its uuid, and a pending question's tool_use id): the per-turn brake keys on all of them. */
+export function turnKeys(turn: Extract<TurnRead, { ok: true }>): string[] {
+  return turn.pending === null ? [turn.lastRef] : [turn.lastRef, turn.pending.toolUseId];
 }
 
 /** The question's answer is in the transcript: a `tool_result` for its `tool_use` id. Never throws. */

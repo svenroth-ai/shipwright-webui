@@ -40,7 +40,7 @@ with a `reason` from a closed list), and how `turnRef` is read from the transcri
 
 - `core/terminal-prompt-detect.ts` (May 2026) says Claude Code journals an AskUserQuestion `tool_use` only together with
   its `tool_result`, after the answer. If that still holds on CLI 2.1.332, the transcript never shows a pending question,
-  and every menu answer is refused (`menu_not_in_transcript`): fail closed, never a wrong keystroke. The gated live test
+  and every menu answer is refused (`menu_open`): fail closed, never a wrong keystroke. The gated live test
   is the proof; until it runs, menu answers are an unproven path.
 - The brief counts brakes in `leadwright.json` `runtime`; the route deliberately uses its OWN audit
   (`<registryDir>/assistant-answer-audit.jsonl`), as the brief requires for independence from the daemon.
