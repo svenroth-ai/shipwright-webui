@@ -68,7 +68,6 @@ import {
 import { moveReopensTask, resolveBoardColumn } from "../../lib/boardColumnApi";
 import { useProjects } from "../../hooks/useProjects";
 import { getProjectColor } from "../../lib/projectColor";
-import { getPhaseStyle, resolveTaskPhase } from "../../lib/phaseStyle";
 import { isInProgressState, hasLaunchedBefore } from "../../lib/taskLifecycle";
 import { taskLastModifiedMs } from "../../lib/taskSort";
 import { TerminalLaunchButton } from "./TerminalLaunchButton";
@@ -78,6 +77,10 @@ import { TaskCardMenu } from "./TaskCardMenu";
 import { TaskCardLeadExpander } from "./TaskCardLeadExpander";
 import { ProjectPill } from "./TaskCardProjectPill";
 import { TaskCardAssistantPill } from "./TaskCardAssistantPill";
+import { TaskCardPhaseBadge } from "./TaskCardPhaseBadge";
+import { TaskCardStateSubmenu } from "./TaskCardStateSubmenu";
+import { TaskCardTags } from "./TaskCardTags";
+import { TaskStateBadge } from "./TaskStateBadge";
 
 const NONTERMINAL_STATES: ExternalTaskState[] = ["active", "idle", "awaiting_external_start"];
 
@@ -234,6 +237,7 @@ export function TaskCard({ task }: Props) {
               onClose={() => closeMut.mutate(task.taskId)}
               onDelete={onDeleteClick}
               currentColumn={resolveBoardColumn(task)}
+              stateSubmenu={<TaskCardStateSubmenu task={task} />}
               onMoveColumn={(column) =>
                 setColumnMut.mutate({ taskId: task.taskId, column, reopen: moveReopensTask(task.state, column) })
               }
@@ -258,34 +262,11 @@ export function TaskCard({ task }: Props) {
             color={projectColor}
           />
           <StatePill state={task.state} />
+          {/* User-owned TASK state (GitHub #660) — distinct from the session-state pill. */}
+          <TaskStateBadge taskStateId={task.taskStateId} taskId={task.taskId} />
           {/* Whose session (AS-3): the assistant's purple pill; none = yours. */}
           <TaskCardAssistantPill task={task} />
-          {(() => {
-            // Policy shared with TaskDetailHeader via resolveTaskPhase.
-            const resolved = resolveTaskPhase(task);
-            if (!resolved) return null;
-            const style = getPhaseStyle(resolved.id);
-            const phaseSource = task.phase && task.phaseLabel
-              ? "task"
-              : task.actionId === "new-iterate"
-                ? "action-default"
-                : "title-fallback";
-            return (
-              <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ${style.cls}`}
-                data-testid={`task-card-phase-${task.taskId}`}
-                data-phase={resolved.id}
-                data-phase-source={phaseSource}
-                title={`Phase: ${resolved.label}`}
-              >
-                <span
-                  className={`inline-block h-1.5 w-1.5 rounded-full ${style.dot}`}
-                  aria-hidden="true"
-                />
-                {resolved.label}
-              </span>
-            );
-          })()}
+          <TaskCardPhaseBadge task={task} />
         </div>
 
         {/* Lead metadata expander (FR-04.11) — in-place, ChevronRight/Down
@@ -293,6 +274,7 @@ export function TaskCard({ task }: Props) {
             toggle and the open panel) so it never reaches the card's own
             onClick={navigateToDetail} above. Renders nothing when the task
             has no lead tag and no domain/priority/complexityHint set. */}
+        <TaskCardTags task={task} />
         <TaskCardLeadExpander task={task} />
 
         {/* Launch failure notice (FR-01.61, A17) — a launch_failed / jsonl_missing

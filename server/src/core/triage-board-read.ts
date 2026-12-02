@@ -14,7 +14,7 @@ import { promisify } from "node:util";
 
 import type { TriageItem } from "../types/triage.js";
 import { readAllItemsWithDeliveredOrigin } from "./triage-compose.js";
-import { loadDeliveredOrigin } from "./triage-origin.js";
+import { loadDeliveredOriginAsync } from "./triage-origin-async.js";
 
 export interface BoardOrigin {
   /** True when the delivered-origin snapshot was unioned into the read. */
@@ -81,15 +81,29 @@ async function gitAsync(projectRoot: string, gitArgs: string[]): Promise<string 
  * read path is its only caller.
  */
 async function shouldRouteToOutboxAsync(projectRoot: string): Promise<boolean> {
-  if ((await gitAsync(projectRoot, ["remote", "get-url", "origin"])) === null) return false;
-  const current = await gitAsync(projectRoot, ["rev-parse", "--abbrev-ref", "HEAD"]);
-  if (!current) return false;
-  const head = await gitAsync(projectRoot, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
+  // Three independent probes → run concurrently (one git latency, not three).
+  const [remote, current, head] = await Promise.all([
+    gitAsync(projectRoot, ["remote", "get-url", "origin"]),
+    gitAsync(projectRoot, ["rev-parse", "--abbrev-ref", "HEAD"]),
+    gitAsync(projectRoot, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]),
+  ]);
+  if (remote === null || !current) return false;
   const defaultBranch = head ? head.replace(/^origin\//, "") : "main";
   return current === defaultBranch;
 }
 
 const DEGRADED: BoardOrigin = { available: false, behind: null };
+
+/**
+ * The Triage board only ever shows OPEN work: `triage` (act on it) and
+ * `snoozed` (parked). `promoted` / `dismissed` items are history — on a mature
+ * project they are ~99 % of the file (1094 of 1111 items, 2.4 MB, in the
+ * shipwright repo) and were shipped to the browser every 30 s for nothing.
+ * `GET /api/triage/:id?status=all` still returns everything.
+ */
+export function isBoardVisible(item: TriageItem): boolean {
+  return item.status === "triage" || item.status === "snoozed";
+}
 
 /**
  * Cap on fragments carried into one log line, so a badly damaged file cannot
@@ -142,7 +156,7 @@ export async function readBoardItems(
 ): Promise<BoardRead> {
   try {
     const projectRoot = path.dirname(path.dirname(trackedAbsolute));
-    const delivered = loadDeliveredOrigin(projectRoot, { enabled: originUnionEnabled() });
+    const delivered = await loadDeliveredOriginAsync(projectRoot, { enabled: originUnionEnabled() });
     const corrupt: { source: string; lineNo: number; bytes: number }[] = [];
     let corruptTotal = 0;
     const items = readAllItemsWithDeliveredOrigin(trackedAbsolute, {

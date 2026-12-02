@@ -110,6 +110,8 @@ export interface ExternalTask {
   complexityHint?: "small" | "medium" | "large";
   tags?: string[];
   blockedBy?: string[];
+  /** User-owned Task state id (lib/taskStates.ts) — not the session `state`. */
+  taskStateId?: string;
   leadParentTaskId?: string;
   poFeedback?: string;
   claimToken?: string;
@@ -424,6 +426,7 @@ export interface TaskUpdatePatch {
   domain?: string;
   tags?: string[];
   blockedBy?: string[];
+  taskStateId?: string; // "" clears
   autonomy?: "guided" | "autonomous"; // always set; no clear-to-empty
   poFeedback?: string;
   /** Codex Light §3.5 — editable only pre-start; see lib/taskEditability.ts. */

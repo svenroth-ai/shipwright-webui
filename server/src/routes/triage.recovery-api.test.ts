@@ -130,7 +130,7 @@ describe("triage routes — record-boundary recovery (F0.5 surface=api)", () => 
 
     // The route returns every resolved item (the client filters by status), so
     // assert the STATUS overlay landed rather than expecting a shorter list.
-    const after = await h.app.request("/api/triage/proj-a");
+    const after = await h.app.request("/api/triage/proj-a?status=all");
     const body = await after.json();
     const byId = Object.fromEntries(
       (body.items as Array<{ id: string; status: string }>).map((i) => [i.id, i.status]),

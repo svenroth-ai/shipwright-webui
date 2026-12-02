@@ -198,14 +198,14 @@ export interface ExternalTask extends ExternalTaskSideFields {
    * set, and the loader soft-drops malformed values per-field (mirrors the
    * phaseTaskId / runId / parentRunMaster forward-compat tolerance).
    * User-creatable via POST: domain, priority, complexityHint, tags,
-   * blockedBy, leadParentTaskId. PATCH-only: poFeedback. Daemon-owned
-   * (MED-4 in routes.ts): claimToken, claimedBy, claimedAt, claimPid, leadHandoff, promotedFromTriageId.
+   * blockedBy, leadParentTaskId. PATCH-only: poFeedback, taskStateId. Daemon-owned (MED-4): claim*, leadHandoff, promotedFromTriageId.
    */
   domain?: string;
   priority?: LeadPriority;
   complexityHint?: LeadComplexityHint;
   tags?: string[];
   blockedBy?: string[];
+  taskStateId?: string; // user-owned Task state (core/task-states.ts)
   leadParentTaskId?: string;
   poFeedback?: string;
   claimToken?: string;

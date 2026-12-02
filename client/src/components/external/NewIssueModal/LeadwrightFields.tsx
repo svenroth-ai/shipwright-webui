@@ -22,6 +22,8 @@ import { FieldLabel } from "./FieldLabel";
 import { DomainSelect } from "../../common/DomainSelect";
 import { useDomainVocabulary } from "../../../hooks/useDomainVocabulary";
 import { useOrgChartPresence } from "../../../hooks/useOrgChartPresence";
+import { useTagSuggestions } from "../../../hooks/useTagSuggestions";
+import { TagChipsInput } from "../../common/TagChipsInput";
 
 export interface LeadwrightFieldsProps {
   showLeadDomain: boolean;
@@ -44,6 +46,7 @@ export interface LeadwrightFieldsProps {
 }
 
 export function LeadwrightFieldsFragment(props: LeadwrightFieldsProps) {
+  const tagSuggestions = useTagSuggestions(undefined);
   const {
     showLeadDomain,
     showLeadPriority,
@@ -119,14 +122,13 @@ export function LeadwrightFieldsFragment(props: LeadwrightFieldsProps) {
         </FieldLabel>
       )}
       {showLeadTags && (
-        <FieldLabel label="Tags" hint="optional — comma-separated">
-          <input
-            type="text"
+        <FieldLabel label="Tags" hint="optional — Enter or comma adds a tag">
+          <TagChipsInput
             value={props.leadTagsRaw}
-            onChange={(e) => props.setLeadTagsRaw(e.target.value)}
-            data-testid="new-issue-tags-input"
+            onChange={props.setLeadTagsRaw}
+            suggestions={tagSuggestions}
+            testId="new-issue-tags-input"
             placeholder="auth, billing"
-            className="w-full rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#fff)] px-3 py-2 text-[13px] outline-none focus:border-[var(--color-primary,#6b5e56)]"
           />
         </FieldLabel>
       )}
