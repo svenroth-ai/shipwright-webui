@@ -83,5 +83,21 @@ describe("answer route guards", () => {
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "answer_write_failed" });
     await refusedWith(await h.post(TEXT), "already_answered");
+    const { answers } = await (await h.lines()).json();
+    expect(answers).toMatchObject([{ kind: "text", landed: false }]); // the Mission line never claims delivery
+  });
+
+  // @covers FR-01.10
+  it("leadwright.json removed or broken while the route awaits: its own 404 / 503, never a 409 with an unknown reason", async () => {
+    make({ duringLookup: (x) => x.setState({ ok: false, reason: "absent" } as never) });
+    const gone = await h.post(TEXT);
+    expect(gone.status).toBe(404);
+    expect(await gone.json()).toEqual({ error: "leadwright_not_set_up" });
+    h.cleanup();
+    make({ duringLookup: (x) => x.setState({ ok: false, reason: "invalid" } as never) });
+    const broken = await h.post(TEXT);
+    expect(broken.status).toBe(503);
+    expect(await broken.json()).toEqual({ error: "leadwright_state_unusable", reason: "invalid" });
+    expect(h.writes).toEqual([]);
   });
 });

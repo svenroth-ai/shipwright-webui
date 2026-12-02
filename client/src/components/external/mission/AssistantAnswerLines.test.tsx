@@ -30,6 +30,15 @@ describe("AssistantAnswerLines", () => {
   });
 
   // @covers FR-01.10
+  it("switching to a task without answers never keeps the previous task's lines", async () => {
+    server.use(http.get("/api/external/tasks/:id/answers", ({ params }) => HttpResponse.json({ answers: params.id === "t-1" ? LINES : [] })));
+    const { rerender } = render(<AssistantAnswerLines taskId="t-1" />);
+    await waitFor(() => expect(screen.getAllByTestId("mission-feed-answer")).toHaveLength(3));
+    rerender(<AssistantAnswerLines taskId="t-2" />);
+    await waitFor(() => expect(screen.queryAllByTestId("mission-feed-answer")).toHaveLength(0));
+  });
+
+  // @covers FR-01.10
   it("renders nothing without answers (a WebUI without Leadwright) or when the read fails", async () => {
     const { container } = render(<AssistantAnswerLines taskId="t-1" />);
     await new Promise((r) => setTimeout(r, 20));

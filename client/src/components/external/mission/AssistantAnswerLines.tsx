@@ -38,6 +38,7 @@ export function useAssistantAnswerLines(taskId: string, pollMs = ANSWER_LINES_PO
   useEffect(() => {
     let alive = true;
     let last = "[]";
+    setLines([]); // a new task never shows the previous task's lines
     const load = () =>
       fetchAssistantAnswerLines(taskId)
         .then((next) => {

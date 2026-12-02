@@ -61,7 +61,7 @@ describe("transcript turn", () => {
     write([userEntry("u-1"), askEntry("a-2", "toolu_9")]);
     const turn = readTurn(file);
     if (!turn.ok) throw new Error("expected a turn");
-    expect(turn.pending).toEqual({ toolUseId: "toolu_9", questions: [{ multiSelect: false, options: ["Red", "Green", "Blue"] }] });
+    expect(turn.pending).toEqual({ toolUseId: "toolu_9", questions: [{ question: "Pick a color", multiSelect: false, options: ["Red", "Green", "Blue"] }] });
     expect(turnMatches(turn, "toolu_9")).toBe(true);
     expect(turnMatches(turn, "a-2")).toBe(true);
     expect(turnMatches(turn, "u-1")).toBe(false);
@@ -111,9 +111,12 @@ describe("screen", () => {
   it("finds 'n. label' in the picker", () => {
     const s = readScreen(MENU_SCREEN);
     if (s.kind !== "menu" || s.block === null) throw new Error("expected a picker");
-    expect(optionOnScreen(s.block, 2, "Green")).toBe(true);
-    expect(optionOnScreen(s.block, 3, "Green")).toBe(false);
-    expect(optionOnScreen(s.block, 2, "")).toBe(false);
+    expect(optionOnScreen(s.block, 2, "Green", "Pick a color")).toBe(true);
+    expect(optionOnScreen(s.block, 3, "Green", "Pick a color")).toBe(false);
+    expect(optionOnScreen(s.block, 2, "", "Pick a color")).toBe(false);
+    expect(optionOnScreen(s.block, 2, "Gree", "Pick a color")).toBe(false); // a shorter label never matches a longer rendered one
+    expect(optionOnScreen(s.block, 2, "Green", "Pick a size")).toBe(false); // another question's picker
+    expect(optionOnScreen(s.block, 2, "Green", "")).toBe(false);
   });
 });
 

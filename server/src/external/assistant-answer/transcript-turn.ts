@@ -27,6 +27,8 @@
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 
 export interface QuestionSpec {
+  /** The question text, as the picker shows it. */
+  question: string;
   multiSelect: boolean;
   /** Option labels, in menu order (option n = index n-1). */
   options: string[];
@@ -112,9 +114,9 @@ function pendingQuestionOf(e: Record<string, unknown>): PendingQuestion | null {
     if (b?.type !== "tool_use" || b.name !== "AskUserQuestion" || typeof b.id !== "string") continue;
     const raw = Array.isArray(b.input?.questions) ? b.input.questions : [];
     const questions: QuestionSpec[] = raw.map((q: unknown) => {
-      const qq = q as { multiSelect?: unknown; options?: unknown };
+      const qq = q as { question?: unknown; multiSelect?: unknown; options?: unknown };
       const options = Array.isArray(qq?.options) ? qq.options.map((o: unknown) => String((o as { label?: unknown })?.label ?? "")) : [];
-      return { multiSelect: qq?.multiSelect === true, options };
+      return { question: typeof qq?.question === "string" ? qq.question : "", multiSelect: qq?.multiSelect === true, options };
     });
     return { toolUseId: b.id, questions };
   }

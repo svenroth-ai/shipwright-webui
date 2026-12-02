@@ -101,7 +101,7 @@ function parseRequest(raw: string): AnswerRequest | string {
   return { assistant: b.assistant, turnRef: b.turnRef, answer: b.answer };
 }
 
-type Decision = { ok: true; bytes: AnswerBytes; record: SentRecord; menuToolUseId: string | null } | { ok: false; reason: AnswerRefusal } | { ok: false; audit: true } | { ok: false; writeFailed: true };
+type Decision = { ok: true; bytes: AnswerBytes; record: SentRecord; menuToolUseId: string | null } | { ok: false; reason: AnswerRefusal } | { ok: false; audit: true } | { ok: false; writeFailed: true } | { ok: false; gateFail: { body: Record<string, string>; status: 404 | 503 } };
 type Gate = { ok: false; status: 404 | 503; body: Record<string, string> } | { ok: false; reason: AnswerRefusal } | { ok: true; name: string };
 
 
@@ -134,7 +134,7 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
     const taskId = taskAtStart.taskId;
     const task = deps.store.get(taskId) ?? taskAtStart;
     const who = gate(task, req); // the watch, the assistant's stage or the task may have changed during the await
-    if (!who.ok) return { ok: false, reason: "reason" in who ? who.reason : "not_watched" };
+    if (!who.ok) return "reason" in who ? { ok: false, reason: who.reason } : { ok: false, gateFail: { body: who.body, status: who.status } };
     const name = who.name;
     if (deps.ptyManager.get(taskId) !== ptyMeta) return { ok: false, reason: "no_session" };
     const turn = readTurn(transcript, deps.transcriptFs);
@@ -157,7 +157,7 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
       if (question.multiSelect) return { ok: false, reason: "multi_select" };
       const index = question.options.indexOf(req.answer.trim());
       if (index < 0 || index > 8) return { ok: false, reason: "not_an_option" };
-      if (screen.kind !== "menu" || screen.block === null || !optionOnScreen(screen.block, index + 1, question.options[index])) return { ok: false, reason: "menu_not_on_screen" };
+      if (screen.kind !== "menu" || screen.block === null || !optionOnScreen(screen.block, index + 1, question.options[index], question.question)) return { ok: false, reason: "menu_not_on_screen" };
       bytes = menuAnswerBytes(index + 1);
       record = { ...base, kind: "menu", option: index + 1, label: question.options[index].slice(0, PREVIEW_CHARS) };
     } else {
@@ -191,6 +191,11 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
     } catch (err) {
       // The audit line stays: the slot is spent (fail-safe), and the 503 tells the daemon nothing may be assumed sent.
       console.warn(`[assistant-answer] task ${taskId}: pty write failed: ${(err as Error).message}`);
+      try {
+        deps.audit.append({ v: 1, event: "landed", at: new Date(now()).toISOString(), taskId, turnRef: req.turnRef, landed: false });
+      } catch {
+        /* the sent line alone still spends the slot */
+      }
       return { ok: false, writeFailed: true };
     }
     return { ok: true, bytes, record: full, menuToolUseId: record.kind === "menu" ? turn.pending!.toolUseId : null };
@@ -239,6 +244,7 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
       if (!decision.ok) {
         if ("audit" in decision) return c.json({ error: "answer_audit_unavailable" }, 503);
         if ("writeFailed" in decision) return c.json({ error: "answer_write_failed" }, 503);
+        if ("gateFail" in decision) return c.json(decision.gateFail.body, decision.gateFail.status);
         return refuse(decision.reason, req.assistant);
       }
       let landed: boolean | null = null;

@@ -59,9 +59,19 @@ export function readScreen(screen: string | null): ScreenState {
 const squash = (s: string): string => s.replace(/\s+/g, " ").trim();
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** The picker shows option `n` with (the start of) `label`: "n. label", as Claude Code renders it. */
-export function optionOnScreen(block: string, n: number, label: string): boolean {
-  const head = squash(label).slice(0, 24);
-  if (head === "") return false;
-  return new RegExp(`(?:^|[\\s❯>])${n}\\.\\s+${escapeRe(head)}`).test(squash(block));
+/**
+ * The picker shows the pending question and option `n` with `label`: "n. label", as Claude Code
+ * renders it. A label shown whole must end there ("Red" never matches "Redwood"); a long one may be
+ * cut after its first 24 characters. The question's first 24 characters must be on screen too, so
+ * a different picker with overlapping options never gets the digit.
+ */
+export function optionOnScreen(block: string, n: number, label: string, question: string): boolean {
+  const full = squash(label);
+  const head = full.slice(0, 24);
+  const asked = squash(question).slice(0, 24);
+  if (head === "" || asked === "") return false;
+  const shown = squash(block);
+  if (!shown.includes(asked)) return false;
+  const end = full.length > 24 ? "" : "(?=\\s|$)";
+  return new RegExp(`(?:^|[\\s❯>])${n}\\.\\s+${escapeRe(head)}${end}`).test(shown);
 }

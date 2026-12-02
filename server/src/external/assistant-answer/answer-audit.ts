@@ -134,6 +134,6 @@ export function answerLinesFor(records: readonly AnswerAuditRecord[], taskId: st
       label: r.label ?? null,
       preview: r.preview ?? null,
       writtenHash: r.writtenHash,
-      landed: r.kind === "menu" ? (landed.get(r.turnRef) ?? null) : null,
+      landed: landed.get(r.turnRef) ?? null, // text: only a failed write records one (false)
     }));
 }

@@ -106,7 +106,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: the answer route answers a real As
       const k = readScreen(ptyManager.peekTerminalText(TASK)).kind;
       return k === "trust_dialog" || k === "menu" ? k : null;
     });
-    if (first === "trust_dialog") ptyManager.write(TASK, "1");
+    if (first === "trust_dialog") ptyManager.write(TASK, "1", "server"); // setup, not operator typing (would trip the 30 s window)
     await until("the AskUserQuestion picker", 120_000, () => {
       const s = readScreen(ptyManager.peekTerminalText(TASK));
       return s.kind === "menu" && s.block !== null ? s : null;
