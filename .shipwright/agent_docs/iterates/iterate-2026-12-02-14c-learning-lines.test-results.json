@@ -1,0 +1,116 @@
+{
+  "last_updated": "2026-12-02",
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-02-14c-learning-lines",
+    "date": "2026-12-02",
+    "unit": {
+      "status": "passed",
+      "passed": 11622,
+      "skipped": 40,
+      "total": 11662
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 9,
+      "skipped": 0,
+      "total": 9
+    },
+    "design_fidelity": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "surface_verification": {
+      "run_id": "iterate-2026-12-02-14c-learning-lines",
+      "surface": "web",
+      "tests_run": 9,
+      "exit_code": 0,
+      "runner": "cmd /c npm --prefix client run test:e2e:chromium -- e2e/flows/fold-learnings.spec.ts e2e/flows/org-page.spec.ts",
+      "justification": "The assistant page's learnings sheet was driven in real Chromium on the isolated stack: Edit sends the line, its fingerprint and only the new words, a stale Remove shows the current lines and the stale message, and the existing fold and org page flows still pass. The run also found and fixed an editor that stayed open after a save."
+    },
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "A stale line (edit or remove) is refused 412 with Leadwright's current lines, and the page says nothing was changed and shows the lines as they are now",
+          "disposition": "tested",
+          "evidence": "server org-learning-lines.test.ts, org-learnings.test.ts; client AssistantLearned.lines.test.tsx; e2e fold-learnings.spec.ts stale Remove (WSL F0 full run, vitest JSON, 11622 passed; Playwright 9/9)"
+        },
+        {
+          "behavior": "Edit and remove call leadwright learning edit|remove with the line number and 16-hex If-Match as argv and the new words plus the operator secret on stdin only",
+          "disposition": "tested",
+          "evidence": "server org-learning-lines.test.ts (scripted spawn args and stdin), org-learning-lines routes guard cases (WSL F0 full run, vitest JSON, 11622 passed)"
+        },
+        {
+          "behavior": "The audit names the operator: the secret decides the identity at Leadwright, and the route is operator-guarded and audited",
+          "disposition": "tested",
+          "evidence": "server org-learning-lines.test.ts remove case, external-routes-wiring.test.ts audited refusals (WSL F0 full run, vitest JSON, 11622 passed); Leadwright's own cli_write test at 0acb422 cited in the ADR"
+        },
+        {
+          "behavior": "An edit keeps date, tags and pointer (words only) and the reply replaces the list with no second learning list call",
+          "disposition": "tested",
+          "evidence": "client AssistantLearned.lines.test.tsx, AssistantLearned.test.tsx; boundary probes of learningLineWords (WSL F0 full run, vitest JSON, 11622 passed)"
+        },
+        {
+          "behavior": "No caller writes under leadsRoot through the generic file PUT; the kept PUT serves only the five shared documents and refuses assistant files with their bytes untouched",
+          "disposition": "tested",
+          "evidence": "server external/org/__tests__/no-leadsroot-file-put.test.ts (scan plus behaviour with real fingerprints) (WSL F0 full run, vitest JSON, 11622 passed)"
+        },
+        {
+          "behavior": "A write that may have landed is never reported as nothing happened (applied, outcomeUnknown, unreadable reply)",
+          "disposition": "tested",
+          "evidence": "server org-learning-lines.test.ts, org-learnings.test.ts; client AssistantLearned.lines.test.tsx foldErrorText (WSL F0 full run, vitest JSON, 11622 passed)"
+        },
+        {
+          "behavior": "A skill check naming a network share, device or NT-namespace path is refused and a timed-out check keeps its slot until its process really ends",
+          "disposition": "tested",
+          "evidence": "server org-assistant-wizard.test.ts, leadwright-process.exited.test.ts (WSL F0 full run, vitest JSON, 11622 passed)"
+        },
+        {
+          "behavior": "A CLI that already exited at the deadline is not tree-killed on win32 and its pipes are released so close can fire",
+          "disposition": "tested",
+          "evidence": "server leadwright-process.exited.test.ts (WSL F0 full run, vitest JSON, 11622 passed)"
+        },
+        {
+          "behavior": "The raw learnings read is confined to the assistant's own folder, including a junction folder, with no guessed default file",
+          "disposition": "tested",
+          "evidence": "server external/org/__tests__/lead-doc-read.test.ts (WSL F0 full run, vitest JSON, 11622 passed)"
+        },
+        {
+          "behavior": "CheckTaskButton is keyed by assistant, outcome lands on the click's key, a non-JSON 5xx or 2xx is an unknown outcome",
+          "disposition": "tested",
+          "evidence": "client AssistantControlFix.test.tsx, assistantWizardApi.test.ts (WSL F0 full run, vitest JSON, 11622 passed)"
+        },
+        {
+          "behavior": "The editor of a line closes after a successful save, and the list a refetch brings back never overwrites a change in flight",
+          "disposition": "tested",
+          "evidence": "client AssistantLearned.lines.test.tsx; e2e fold-learnings.spec.ts (Playwright 9/9)"
+        }
+      ],
+      "counts": {
+        "testable": 11,
+        "tested": 11,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 6,
+        "covered_acs": 6
+      }
+    }
+  }
+}

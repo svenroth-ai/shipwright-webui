@@ -14,6 +14,14 @@
  * When Leadwright cannot list the lines (no checkout configured, CLI down),
  * the file itself is shown read-only as before and Fold stays off, with the
  * reason.
+ *
+ * WU 14C (AS-11): every line has Edit and Remove (`AssistantLearnedLine`), sent
+ * through `leadwright learning edit|remove --line <n> --if-match <hash>` with
+ * the hash the list showed. A line that changed since is a 412 that carries
+ * the lines as they are now: they replace the list on screen, nothing is
+ * applied unseen. After a success the reply IS the new list (one spawn, not
+ * two); only a failure reads the list again. One change runs at a time: Fold,
+ * Edit and Remove are all off while any of them runs or the list is read again.
  */
 
 import { useState } from "react";
@@ -22,33 +30,37 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../../lib/externalApi";
 import { fetchLeadLearnings } from "../../../lib/orgApi";
 import { cliErrorText } from "../../../lib/assistantApi";
-import { fetchLearningList, foldLearnings, learningKeys, type LearningLineView, type LearningListView } from "../../../lib/learningsApi";
+import {
+  conflictCurrent,
+  editLearningLine,
+  fetchLearningList,
+  foldLearnings,
+  learningKeys,
+  removeLearningLine,
+  type LearningLineView,
+  type LearningListView,
+} from "../../../lib/learningsApi";
 import { DocumentMarkdown } from "../../external/SmartViewer/DocumentMarkdown";
+import { AssistantLearnedLine } from "./AssistantLearnedLine";
 import { Sheet, SheetNote } from "./assistantBits";
 
-/** Plain words for a refused fold; the CLI's own text stays on the server. */
-export function foldErrorText(err: unknown): string {
+/** Plain words for a refused fold, edit or removal; the CLI's own text stays on the server. */
+export function foldErrorText(err: unknown, verb: "fold" | "save" | "remove" = "fold"): string {
   if (err instanceof ApiError) {
-    if (err.code === "conflict") return "The list changed since you saw it, so nothing was folded. Fold again once the list below is current.";
-    if (err.code === "operator_route_refused") return "The Command Center refused to fold from this address: open it from one of its trusted addresses.";
+    // A failed write that may have landed must not read as "nothing happened" (the list below is re-read either way).
+    if (err.payload.applied === true) return `Leadwright ${verb === "fold" ? "folded" : verb === "save" ? "saved" : "removed"} it but could not record it. The list below is current.`;
+    if (err.payload.outcomeUnknown === true) return `It is not known whether that was ${verb === "fold" ? "folded" : verb === "save" ? "saved" : "removed"}. The list below is current.`;
+    if (err.code === "conflict") {
+      return verb === "fold"
+        ? "The list changed since you saw it, so nothing was folded. Fold again once the list below is current."
+        : `That line changed since you saw it, so nothing was ${verb === "save" ? "saved" : "removed"}. The list below is current.`;
+    }
+    if (err.code === "validation") return "Leadwright did not accept those words: they must be one plain line that keeps the line within its length limit.";
+    if (err.code === "operator_route_refused") return `The Command Center refused to ${verb} from this address: open it from one of its trusted addresses.`;
     if (err.code === "operator_secret_unavailable") return "Leadwright's operator secret is not available to the Command Center.";
     if (err.code === "busy") return "Leadwright is busy with the learnings file. Try again in a moment.";
   }
-  return `Couldn't fold: ${cliErrorText(err)}`;
-}
-
-function LearnedLine({ line }: { line: LearningLineView }) {
-  const text = line.text.replace(/^- /, "");
-  return (
-    <li className={line.folded ? "text-[var(--muted)]" : undefined} data-testid={`assistant-learned-line-${line.line}`} data-folded={line.folded ? "true" : "false"}>
-      <span>{text}</span>
-      {line.folded && (
-        <span className="ml-2 rounded border border-[var(--line)] px-1 text-[11px]" data-testid={`assistant-learned-folded-${line.line}`}>
-          folded
-        </span>
-      )}
-    </li>
-  );
+  return `Couldn't ${verb}: ${cliErrorText(err)}`;
 }
 
 /** The file itself, read-only, when Leadwright cannot list the lines. */
@@ -76,26 +88,69 @@ export function AssistantLearned({ id }: { id: string }) {
   // Each list spawns the CLI: no retry, and a window focus within half a minute reuses the list on screen.
   const list = useQuery({ queryKey: learningKeys.list(id), queryFn: () => fetchLearningList(id), retry: false, staleTime: 30_000 });
   const [done, setDone] = useState<string | null>(null);
+  const [lineDone, setLineDone] = useState<string | null>(null);
+  // Successful saves per line number: closes that line's editor (also when Leadwright kept the same hash).
+  const [saves, setSaves] = useState<Record<number, number>>({});
+
+  /** After a success the reply is the new list; the file's own read and the Inbox's reminders are the only other readers. */
+  const settleOk = (reply: LearningListView) => {
+    qc.setQueryData(learningKeys.list(id), reply);
+    void qc.invalidateQueries({ queryKey: learningKeys.all(id), exact: true });
+    void qc.invalidateQueries({ queryKey: learningKeys.reminders });
+  };
+  /** After a failure: a 412 carries the current lines (shown at once), anything else (a lost reply may have applied) reads again. */
+  const settleError = (err: unknown) => {
+    const current = conflictCurrent(err);
+    if (current !== null) {
+      qc.setQueryData<LearningListView>(learningKeys.list(id), (old) => ({ ...current, remind: old?.remind ?? false }));
+    } else {
+      void qc.invalidateQueries({ queryKey: learningKeys.all(id) });
+    }
+    void qc.invalidateQueries({ queryKey: learningKeys.reminders });
+  };
+
   const fold = useMutation({
     // `count` is what the operator saw when clicking, not whatever the cache holds when the reply arrives.
     mutationFn: ({ listHash }: { listHash: string; count: number }) => foldLearnings(id, listHash),
-    onMutate: () => setDone(null),
+    onMutate: async () => {
+      // A refetch that started before the click must not land after the reply and bring back old hashes.
+      await qc.cancelQueries({ queryKey: learningKeys.list(id) });
+      change.reset();
+      setDone(null);
+      setLineDone(null);
+    },
     onSuccess: (reply: LearningListView, { count: before }) => {
-      qc.setQueryData(learningKeys.list(id), reply);
+      settleOk(reply);
       setDone(`Folded ${before === 1 ? "1 line" : `${before} lines`}. They stay in the list and no longer count toward the reminder.`);
     },
-    onSettled: () => {
-      // Also after a failure: a 412 carries a newer list, and a lost reply may have folded anyway.
-      void qc.invalidateQueries({ queryKey: learningKeys.all(id) });
-      void qc.invalidateQueries({ queryKey: learningKeys.reminders });
-    },
+    onError: settleError,
   });
 
-  // A failed re-read keeps React Query's old list: never show it as current, never fold its (possibly stale) hash.
+  type LineChange = { verb: "save" | "remove"; line: LearningLineView; text?: string };
+  const change = useMutation({
+    mutationFn: ({ verb, line, text }: LineChange) =>
+      verb === "save" ? editLearningLine(id, { line: line.line, hash: line.hash, text: text ?? "" }) : removeLearningLine(id, { line: line.line, hash: line.hash }),
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: learningKeys.list(id) });
+      fold.reset();
+      setDone(null);
+      setLineDone(null);
+    },
+    onSuccess: (reply: LearningListView, { verb, line }) => {
+      settleOk(reply);
+      setLineDone(verb === "save" ? `Saved line ${line.line}.` : `Removed line ${line.line}.`);
+      if (verb === "save") setSaves((s) => ({ ...s, [line.line]: (s[line.line] ?? 0) + 1 }));
+    },
+    onError: settleError,
+  });
+
+  // A failed re-read keeps React Query's old list: never show it as current, never fold or change its (possibly stale) hashes.
   const data = list.isError ? undefined : list.data;
-  // Off while a fold runs AND while the list is being read again: the hash on screen may be stale until it arrives.
-  const canFold = data !== undefined && data.unfolded > 0 && !fold.isPending && !list.isFetching;
+  // Off while a change runs AND while the list is being read again: the hashes on screen may be stale until it arrives.
+  const idle = !fold.isPending && !change.isPending && !list.isFetching;
+  const canFold = data !== undefined && data.unfolded > 0 && idle;
   const caption = data === undefined ? undefined : data.unfolded === 0 ? "all folded" : `${data.unfolded} not folded yet`;
+  const changing = change.isPending ? change.variables?.line.line : undefined;
 
   return (
     <Sheet title="What it learned" caption={caption} testId="assistant-learned">
@@ -108,7 +163,15 @@ export function AssistantLearned({ id }: { id: string }) {
       ) : (
         <ul className="m-0 max-h-[320px] list-none space-y-1.5 overflow-y-auto px-4 py-3 text-[13px]" data-testid="assistant-learned-list">
           {data.lines.map((line) => (
-            <LearnedLine key={line.line} line={line} />
+            <AssistantLearnedLine
+              key={`${line.line}-${line.hash}`}
+              line={line}
+              disabled={!idle}
+              pending={changing === line.line}
+              savedNonce={saves[line.line] ?? 0}
+              onEdit={(l, text) => change.mutate({ verb: "save", line: l, text })}
+              onRemove={(l) => change.mutate({ verb: "remove", line: l })}
+            />
           ))}
         </ul>
       )}
@@ -132,6 +195,15 @@ export function AssistantLearned({ id }: { id: string }) {
           data-testid={fold.isError ? "assistant-fold-error" : "assistant-fold-done"}
         >
           {fold.isError ? foldErrorText(fold.error) : done}
+        </p>
+      )}
+      {(change.isError || lineDone !== null) && (
+        <p
+          className="m-0 border-t border-[var(--line)] px-4 py-2 text-[12px]"
+          role={change.isError ? "alert" : "status"}
+          data-testid={change.isError ? "assistant-line-error" : "assistant-line-done"}
+        >
+          {change.isError ? foldErrorText(change.error, change.variables?.verb ?? "save") : lineDone}
         </p>
       )}
     </Sheet>

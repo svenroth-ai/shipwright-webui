@@ -89,7 +89,7 @@ export function AssistantSkillEdit({ view, onClose }: { view: AssistantPageView;
         </p>
         <p className="aw-muted">The skill check&apos;s model step reads the skill with a model, improves its intent and fits it to how assistants run. It runs as a task on the board and may change and commit the skill.</p>
         <div className="flex flex-wrap items-center gap-2">
-          <CheckTaskButton assistantId={view.id} skill={currentSkill} control={false} label="Run the model step as a task" testId="assistant-skill-model-step" />
+          <CheckTaskButton assistantId={view.id} control={false} label="Run the model step as a task" testId="assistant-skill-model-step" />
         </div>
       </section>
 

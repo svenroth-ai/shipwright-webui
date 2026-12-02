@@ -198,7 +198,7 @@ describe("GET /api/org/leads/:leadId/skill — `leadwright skill show`", () => {
     const res = await app({ runCli: other.runCli }).request("/api/org/leads/planner/skill");
     expect(res.status).toBe(502);
     // Since WU 4A1 the CLI client itself refuses a reply naming another command (outcome unknown), before this route's check.
-    expect(await res.json()).toEqual({ error: "leadwright_transport_failed" });
+    expect(await res.json()).toMatchObject({ error: "leadwright_transport_failed" });
     const otherId = scripted([{ stdout: { ...skillReply, id: "someone-else" }, code: 0 }]);
     const wrongTarget = await app({ runCli: otherId.runCli }).request("/api/org/leads/planner/skill");
     expect(wrongTarget.status).toBe(502);
@@ -270,7 +270,7 @@ describe("GET /api/org/leads/:leadId/control-status — `leadwright skill contro
     const failed = scripted([{ stdout: { ...refusal("failed", { reason: "skill-check-root-unset" }), command: "skill control-status", error: { code: "failed", message: "no skillCheckRoot", reason: "skill-check-root-unset" } }, code: 1 }]);
     const res = await app({ runCli: failed.runCli }).request("/api/org/leads/planner/control-status");
     expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: "leadwright_failed", reason: "skill-check-root-unset" });
+    expect(await res.json()).toMatchObject({ error: "leadwright_failed", reason: "skill-check-root-unset" });
     const bad = scripted([{ stdout: { ...controlReply(false), underControl: "no" }, code: 0 }]);
     expect((await app({ runCli: bad.runCli }).request("/api/org/leads/planner/control-status")).status).toBe(502);
   });

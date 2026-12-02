@@ -76,7 +76,7 @@ function setup({ pageView = view(), underControl = false }: { pageView?: Assista
   });
   roster.mockResolvedValue({ leads: [] });
   learnings.mockResolvedValue("- A post says what you gain.\n");
-  learningList.mockResolvedValue({ lines: [{ line: 1, text: "- A post says what you gain.", folded: false, valid: true }], unfolded: 1, listHash: "0123456789abcdef", remind: false });
+  learningList.mockResolvedValue({ lines: [{ line: 1, text: "- A post says what you gain.", hash: "0123456789abcdef", folded: false, valid: true }], unfolded: 1, listHash: "0123456789abcdef", remind: false });
   page.mockResolvedValue(pageView);
   control.mockResolvedValue({ underControl, changedSinceControl: false });
   skill.mockResolvedValue("# Content planner\n\nPlans the week.");

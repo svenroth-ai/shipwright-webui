@@ -14,12 +14,18 @@
  * org route shares — never a second one). The file is the assistant's own
  * `learnings_path` from leadwright.json (assistant-sessions WU B2: Leadwright
  * resolves it relative to the leads root and does not pin it to
- * `<id>/learnings.md`), never a client-supplied string; without one the
- * default `<leadId>/learnings.md` is read. The path must be a relative `.md`
- * path, and `pathGuard` keeps it inside the leads root; `realPathGuard` (which needs the target to
- * already exist — see its own docstring) is applied AFTER the open, unlike
- * `file-read.ts`'s ordering, precisely so a genuinely-missing file 404s
- * instead of realpathSync's ENOENT reporting as `path_traversal` first.
+ * `<id>/learnings.md`), never a client-supplied string, and there is no
+ * guessed default location (WU 14C): the caller passes the assistant's own
+ * `learnings_path`, which is relative to the assistant's folder
+ * `<leadsRoot>/<id>/` (Leadwright's `assistantLearningsRelPath`). The path
+ * must be a relative `.md` path (Leadwright refuses any other, so does this
+ * read: `daemon/leadwright-cli-learnings-target.ts` at origin/main 0acb422),
+ * and both `pathGuard` and `realPathGuard` confine it to that folder, so a
+ * junction inside it cannot reach another assistant's file. `realPathGuard`
+ * (which needs the target to already exist — see its own docstring) is
+ * applied AFTER the open, unlike `file-read.ts`'s ordering, precisely so a
+ * genuinely-missing file 404s instead of realpathSync's ENOENT reporting as
+ * `path_traversal` first.
  */
 
 import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync } from "node:fs";
@@ -38,17 +44,14 @@ export interface LeadDocReadDeps {
   openSync?: typeof openSync;
 }
 
-const LEARNINGS_FILENAME = "learnings.md";
-
 /**
  * Pure core — reads the assistant's learnings file: `learningsPath` (its
- * leadwright.json `learnings_path`, relative to the leads root) when given,
- * else `<leadsRoot>/<leadId>/learnings.md`.
+ * leadwright.json `learnings_path`, relative to `<leadsRoot>/<leadId>/`).
  */
 export function leadLearningsReadCore(
   deps: LeadDocReadDeps,
   leadId: string | undefined,
-  learningsPath?: string,
+  learningsPath: string,
 ): LeadDocReadResult {
   const { leadsRoot } = deps;
   const open = deps.openSync ?? openSync;
@@ -56,15 +59,16 @@ export function leadLearningsReadCore(
   if (!leadId || !LEAD_ID_RE.test(leadId)) {
     return { status: 400, kind: "json", body: { error: "invalid_lead_id" } };
   }
-  const relpath = learningsPath ?? join(leadId, LEARNINGS_FILENAME);
+  const relpath = learningsPath;
+  const root = join(leadsRoot, leadId);
   if (isAbsolute(relpath) || /^[a-zA-Z]:/.test(relpath)) {
-    return { status: 400, kind: "json", body: { error: "path_traversal", detail: "learnings_path must be relative to the leads folder" } };
+    return { status: 400, kind: "json", body: { error: "path_traversal", detail: "learnings_path must be relative to the assistant's folder" } };
   }
   if (!relpath.toLowerCase().endsWith(".md")) {
     return { status: 400, kind: "json", body: { error: "learnings_path_not_markdown" } };
   }
 
-  const guard = pathGuard(leadsRoot, relpath);
+  const guard = pathGuard(root, relpath);
   if (!guard.ok) {
     return { status: 400, kind: "json", body: { error: "path_traversal", detail: guard.reason } };
   }
@@ -89,9 +93,15 @@ export function leadLearningsReadCore(
     }
     // Existence is now confirmed (the open above succeeded) — realPathGuard's
     // own contract requires exactly this ordering.
-    const realGuard = realPathGuard(leadsRoot, guard.absolute);
+    const realGuard = realPathGuard(root, guard.absolute);
     if (!realGuard.ok) {
       return { status: 403, kind: "json", body: { error: "symlink_forbidden", detail: realGuard.reason } };
+    }
+    // The assistant's own folder may itself be a junction to somewhere else: then the file and its root resolve together
+    // outside the leads root and the check above passes. The leads root is the outer trust root (code review, WU 14C).
+    const outerGuard = realPathGuard(leadsRoot, guard.absolute);
+    if (!outerGuard.ok) {
+      return { status: 403, kind: "json", body: { error: "symlink_forbidden", detail: outerGuard.reason } };
     }
     const body = readFileSync(fd);
     return {

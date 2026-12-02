@@ -31,7 +31,7 @@ const HASH = "0123456789abcdef";
 
 function view(folded: boolean, count = 5): LearningListView {
   return {
-    lines: Array.from({ length: count }, (_, i) => ({ line: i + 1, text: `- 2026-11-0${i + 1}: thing ${i + 1} → task-${i + 1}`, folded, valid: true })),
+    lines: Array.from({ length: count }, (_, i) => ({ line: i + 1, text: `- 2026-11-0${i + 1}: thing ${i + 1} → task-${i + 1}`, hash: `${i + 1}`.repeat(16).slice(0, 16), folded, valid: true })),
     unfolded: folded ? 0 : count,
     listHash: folded ? "fedcba9876543210" : HASH,
     remind: !folded && count >= 5,
@@ -81,9 +81,13 @@ describe("AssistantLearned — Fold into the skill (WU 10)", () => {
     expect(screen.getByText("all folded")).toBeTruthy();
     expect(screen.getByTestId("assistant-fold-done").textContent).toContain("Folded 5 lines");
     expect((screen.getByTestId("assistant-fold") as HTMLButtonElement).disabled).toBe(true);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: learningKeys.all("planner") });
+    // The reply IS the new list (WU 14C): only the file's own read and the Inbox's reminders are read again, so the
+    // list is not spawned a second time after a success.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: learningKeys.all("planner"), exact: true });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: learningKeys.reminders });
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: learningKeys.all("planner") });
     expect(fold).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledTimes(1);
   });
 
   // @covers FR-01.71

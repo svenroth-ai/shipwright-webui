@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { Hono } from "hono";
 
 import { createOrgApiRouter } from "../org.js";
+import { createCliReadLimiter } from "../org-cli-read-gate.js";
 import { registerLearningFoldRoute, registerLearningRoutes } from "../org-learnings.js";
 import { runLeadwrightCli, runLeadwrightOperatorCli } from "../../core/leadwright-cli-client.js";
 import { CHECKOUT, SECRET, contractReply, refusal, scriptedSpawn, secretDeps, type Scripted } from "../../core/leadwright-cli-client.test-fixtures.js";
@@ -86,7 +87,7 @@ describe("POST /api/org/leads/:leadId/learnings/list — `leadwright learning li
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toEqual({
-      lines: listReply("learning list", false).lines.map(({ line: n, text, valid, folded }) => ({ line: n, text, valid, folded })),
+      lines: listReply("learning list", false).lines.map(({ line: n, text, hash, valid, folded }) => ({ line: n, text, hash, valid, folded })),
       unfolded: 5,
       listHash: HASH,
       remind: true,
@@ -102,11 +103,39 @@ describe("POST /api/org/leads/:leadId/learnings/list — `leadwright learning li
     write();
     const bad = scripted([{ stdout: { ...listReply("learning list", false), listHash: "nope" }, code: 0 }]);
     expect((await app(bad.runCli).request("/api/org/leads/planner/learnings/list", { method: "POST" })).status).toBe(502);
-    const badLine = scripted([{ stdout: { ...listReply("learning list", false), lines: [{ line: 0, text: "x", valid: true, folded: false }] }, code: 0 }]);
+    const badLine = scripted([{ stdout: { ...listReply("learning list", false), lines: [{ line: 0, text: "x", hash: HASH, valid: true, folded: false }] }, code: 0 }]);
     expect((await app(badLine.runCli).request("/api/org/leads/planner/learnings/list", { method: "POST" })).status).toBe(502);
+    // WU 14C: a line without its hash cannot be edited or removed, so the whole list is refused rather than shown half-usable.
+    const noHash = scripted([{ stdout: { ...listReply("learning list", false), lines: [{ line: 1, text: "x", valid: true, folded: false }] }, code: 0 }]);
+    expect((await app(noHash.runCli).request("/api/org/leads/planner/learnings/list", { method: "POST" })).status).toBe(502);
     const res = await app(undefined, { configured: false }).request("/api/org/leads/planner/learnings/list", { method: "POST" });
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "leadwright_not_configured" });
+  });
+
+  // @covers FR-01.71
+  it("runs the list through the shared read limiter: concurrent lists of one assistant share one process, and past the cap the answer is 429 (WU 14C)", async () => {
+    write();
+    const { runCli, calls } = scripted([{ stdout: listReply("learning list", false), code: 0 }]);
+    const hono = new Hono();
+    registerLearningRoutes(hono, { leadsRoot, leadwrightCheckoutRoot: CHECKOUT, runCli, cliReads: createCliReadLimiter(1) });
+    const post = () => hono.request("/api/org/leads/planner/learnings/list", { method: "POST", headers: JSON_HEADERS, body: "{}" });
+    const [a, b] = await Promise.all([post(), post()]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(calls).toHaveLength(1);
+
+    write({ assistants: { ...ASSISTANTS, other: makeAssistant("other") } });
+    const slow = new Promise<never>(() => {});
+    const busyRun = vi.fn(() => slow);
+    const full = new Hono();
+    const limiter = createCliReadLimiter(1);
+    registerLearningRoutes(full, { leadsRoot, leadwrightCheckoutRoot: CHECKOUT, runCli: busyRun as never, cliReads: limiter });
+    void full.request("/api/org/leads/planner/learnings/list", { method: "POST", headers: JSON_HEADERS, body: "{}" });
+    await new Promise((r) => setImmediate(r));
+    const refused = await full.request("/api/org/leads/other/learnings/list", { method: "POST", headers: JSON_HEADERS, body: "{}" });
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toEqual({ error: "leadwright_busy", retryable: true });
+    expect(busyRun).toHaveBeenCalledTimes(1);
   });
 
   // @covers FR-01.71
@@ -179,6 +208,17 @@ describe("POST /api/org/leads/:leadId/learnings/fold — `leadwright learning fo
     const text = await res.text();
     expect(JSON.parse(text)).toEqual({ error: "conflict" });
     expect(text).not.toContain("C:/");
+  });
+
+  // @covers FR-01.71
+  it("a conflicting fold carries the lines as they are now (WU 14C), so the page shows them without another list call", async () => {
+    write();
+    const current = { lines: listReply("learning list", false, 6).lines, unfolded: 6, listHash: NEW_HASH };
+    const conflict = { ...refusal("conflict", { current }), command: "learning fold" };
+    const { runOperatorCli } = scripted([contractReply(), { stdout: conflict, code: 4 }]);
+    const res = await fold(app(runOperatorCli).hono, { listHash: HASH });
+    expect(res.status).toBe(412);
+    expect(await res.json()).toEqual({ error: "conflict", current });
   });
 
   // @covers FR-01.71

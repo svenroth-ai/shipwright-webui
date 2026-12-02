@@ -192,7 +192,6 @@ export function finishCheck(a: AssistantWizardAnswers, existingIds: readonly str
   return { ok: true, blocker: null };
 }
 
-/** The `state create` record (the assistant without rev). */
 /**
  * The record's `wake`: the picked schedule's cron, or the picked event. `currentCron` is an Edit's
  * cron that none of the presets covers, kept while its key is `current` (WU 9B).
@@ -205,6 +204,7 @@ export function buildWake(a: AssistantWizardAnswers, currentCron: string | null 
   return { schedule: (SCHEDULE_OPTIONS.find((s) => s.key === a.scheduleKey) ?? SCHEDULE_OPTIONS[0]).cron };
 }
 
+/** The `state create` record (the assistant without rev). */
 export function buildAssistantRecord(a: AssistantWizardAnswers): { id: string; record: Record<string, unknown> } {
   const wake = buildWake(a);
   const record: Record<string, unknown> = {

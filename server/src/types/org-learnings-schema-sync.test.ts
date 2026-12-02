@@ -32,7 +32,7 @@ function interfaceShape(filePath: string, name: string): Record<string, string> 
   return shape;
 }
 
-const TYPES = ["LearningLineView", "LearningListView", "LearningFoldReminderView", "LearningFoldRemindersView"];
+const TYPES = ["LearningLineView", "LearningListView", "LearningCurrentView", "LearningFoldReminderView", "LearningFoldRemindersView"];
 
 describe("org-learnings schema sync", () => {
   // @covers FR-01.71
