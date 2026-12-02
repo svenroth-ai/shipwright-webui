@@ -8,7 +8,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { leadwrightChildEnv, leadwrightCliHttp, runLeadwrightCli, runLeadwrightOperatorCli } from "./leadwright-cli-client.js";
-import { runLeadwrightProcess } from "./leadwright-process.js";
+import { LEADWRIGHT_KILL_FALLBACK_MS, runLeadwrightProcess } from "./leadwright-process.js";
 import { fakeChild } from "./leadwright-process.test-fixtures.js";
 import { CHECKOUT, SECRET, contractReply, refusal, scriptedSpawn, secretDeps } from "./leadwright-cli-client.test-fixtures.js";
 
@@ -165,6 +165,29 @@ describe("transport failures", () => {
       expect(hung.kill).not.toHaveBeenCalled();
       // POSIX: the child must lead its own group for kill(-pid); win32: no new console, taskkill walks the tree.
       expect(spawned[0]).toMatchObject({ shell: false, windowsHide: true, detached: platform !== "win32" });
+    }
+  });
+
+  // @covers FR-01.71
+  it("a runaway past the output cap is tree-killed once, keeps nothing more, and is ended directly if the tree kill did not (doubt review)", async () => {
+    vi.useFakeTimers();
+    try {
+      const child = Object.assign(fakeChild(), { exitCode: null, signalCode: null });
+      const treeKill = vi.fn();
+      const pending = runLeadwrightProcess({ command: "node", args: [], cwd: "." }, "skill check", {
+        spawn: (() => child) as never,
+        maxOutputBytes: 10,
+        platform: "win32",
+        treeKill,
+      });
+      for (let i = 0; i < 20; i++) child.stdout.emit("data", Buffer.alloc(8, 120));
+      expect(await pending).toMatchObject({ ran: false, mayHaveRun: true });
+      expect(treeKill).toHaveBeenCalledTimes(1);
+      expect(child.kill).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(LEADWRIGHT_KILL_FALLBACK_MS);
+      expect(child.kill).toHaveBeenCalledWith("SIGKILL");
+    } finally {
+      vi.useRealTimers();
     }
   });
 

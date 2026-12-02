@@ -12,7 +12,7 @@
  * (a lost reply may have saved), re-reads the page through `assistantKeys`.
  * While the CLI runs, Save says so and cannot be clicked twice (brief 4b).
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -85,8 +85,24 @@ interface EditDialogFrameProps {
   footer: ReactNode;
 }
 
-/** The dialog shell: Radix (focus trap, Escape, focus back to the Edit button), Ship's Log card. */
+/**
+ * The button that opened the dialog, found again by its test id when the dialog goes: the dialog
+ * unmounts with its Radix root, and a save re-reads the page, so the element itself may be gone.
+ */
+function useReturnFocus(): void {
+  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement.dataset.testid : undefined));
+  useEffect(
+    () => () => {
+      if (opener === undefined) return;
+      setTimeout(() => document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(opener)}"]`)?.focus(), 0);
+    },
+    [opener],
+  );
+}
+
+/** The dialog shell: Radix (focus trap, Escape), focus back to the Edit button, Ship's Log card. */
 export function EditDialogFrame({ title, testId, onClose, children, footer }: EditDialogFrameProps) {
+  useReturnFocus();
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>

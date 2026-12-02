@@ -1,0 +1,112 @@
+/*
+ * Assistant page Edit dialogs — real-browser smoke (FR-01.71, assistant-
+ * sessions WU 9B, AS-14). Runs through the isolated stack (npm run
+ * test:e2e), which points HOME at a fresh temp dir; `~/.claude/leads/
+ * leadwright.json` is this file's own fixture, seeded/removed per test —
+ * never the operator's real leads.
+ *
+ * The isolated stack configures no Leadwright checkout. The 412 below is the
+ * real server's: another writer (this test, on disk) changes the record
+ * while the dialog is open, and the server refuses the stale rev before any
+ * CLI would run, with the record as it is now. Writes that would reach
+ * Leadwright answer 503 leadwright_not_configured here, which the dialog
+ * must show as an error that keeps the dialog open; the CLI round trips are
+ * covered by the route tests and the iterate's real-CLI probes.
+ */
+import { test, expect } from "@playwright/test";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
+import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
+
+const LEADS_ROOT = guardedLeadsRoot();
+const STATE = path.join(LEADS_ROOT, LEADWRIGHT_STATE_FILE);
+
+function writeState() {
+  mkdirSync(LEADS_ROOT, { recursive: true });
+  writeFileSync(
+    STATE,
+    leadwrightStateJson({
+      planner: { name: "Content planner", stage: "proposes", schedule: "0 8 * * 1-5" },
+      writer: { name: "Content writer", reports_to: "planner", stage: "acts" },
+    }),
+    "utf8",
+  );
+}
+
+/** Another writer: what Leadwright would do, a new rev and a new wake. */
+function otherWriterChangesPlanner() {
+  const doc = JSON.parse(readFileSync(STATE, "utf8"));
+  doc.assistants.planner.rev = 2;
+  doc.assistants.planner.wake = { schedule: "0 9 * * *" };
+  doc.assistants.planner.output = { name: "weekly plan" };
+  writeFileSync(STATE, JSON.stringify(doc, null, 2), "utf8");
+}
+
+test.describe("Assistant page Edit dialogs (assistant-sessions WU 9B)", () => {
+  test.beforeEach(() => {
+    removeLeadsPath(LEADS_ROOT);
+    writeState();
+  });
+  test.afterEach(() => removeLeadsPath(LEADS_ROOT));
+
+  // @covers FR-01.71
+  test("a budget change another writer beat shows 412 and the assistant as it is now; Start again loads the new state", async ({ page }) => {
+    await page.goto("/org/assistants/planner");
+    await expect(page.getByTestId("assistant-title")).toHaveText("Content planner");
+    await page.getByTestId("assistant-edit-budget").click();
+    const dialog = page.getByTestId("assistant-edit-dialog-budget");
+    await expect(dialog).toBeVisible();
+    await dialog.getByTestId("assistant-wizard-budget").fill("25");
+    otherWriterChangesPlanner();
+    await dialog.getByTestId("assistant-edit-save").click();
+    const conflict = dialog.getByTestId("assistant-edit-conflict");
+    await expect(conflict).toContainText("412");
+    await expect(conflict).toContainText("Nothing you entered was saved");
+    await expect(conflict.getByTestId("assistant-edit-conflict-state")).toContainText("On a schedule (0 9 * * *)");
+    await expect(conflict.getByTestId("assistant-edit-conflict-state")).toContainText("weekly plan");
+    await expect(dialog.getByTestId("assistant-edit-save")).toBeDisabled();
+    expect(JSON.parse(readFileSync(STATE, "utf8")).assistants.planner.budget).toEqual({ window: "rolling-7d" });
+    await dialog.getByTestId("assistant-edit-restart").click();
+    await expect(conflict).toHaveCount(0);
+    await expect(dialog.getByTestId("assistant-edit-save")).toBeEnabled();
+    // Against the current rev the server goes on to Leadwright, which this stack has not configured: an error, the dialog stays.
+    await dialog.getByTestId("assistant-edit-save").click();
+    await expect(dialog.getByTestId("assistant-edit-error")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("assistant-edit-budget")).toBeFocused();
+  });
+
+  // @covers FR-01.71
+  test("every setting has a keyboard-reachable Edit; raising the stage and archiving ask once before anything is sent", async ({ page }) => {
+    const writes: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "POST" && r.url().includes("/settings/")) writes.push(r.url());
+    });
+    await page.goto("/org/assistants/planner");
+    const settings = page.getByTestId("assistant-settings");
+    await expect(settings.getByRole("button", { name: /^Edit / })).toHaveCount(6);
+    await expect(page.getByTestId("assistant-skill-edit")).toBeEnabled();
+    await page.getByTestId("assistant-stage-acts").click();
+    await expect(page.getByTestId("assistant-stage-confirm")).toContainText("act on its own");
+    await page.getByTestId("assistant-stage-confirm-no").click();
+    await page.getByTestId("assistant-status-archive").click();
+    await expect(page.getByTestId("assistant-status-archive-confirm")).toContainText("Restore is on the Org page");
+    await page.getByTestId("assistant-status-archive-no").click();
+    expect(writes).toEqual([]);
+  });
+
+  // @covers FR-01.71
+  test("on a phone the wake dialog fits the screen and Save stays reachable", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/org/assistants/planner");
+    await page.getByTestId("assistant-edit-wakes").click();
+    const dialog = page.getByTestId("assistant-edit-dialog-wake-output");
+    await expect(dialog).toBeVisible();
+    const box = await dialog.boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844).toBeTruthy();
+    await expect(dialog.getByTestId("assistant-wizard-output")).toHaveValue("planner output");
+    await expect(dialog.getByTestId("assistant-edit-save")).toBeInViewport();
+  });
+});

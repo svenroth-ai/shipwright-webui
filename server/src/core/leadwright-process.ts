@@ -63,6 +63,8 @@ export type LeadwrightProcessResult =
 
 export const DEFAULT_LEADWRIGHT_TIMEOUT_MS = 45_000;
 export const DEFAULT_LEADWRIGHT_MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
+/** After the tree kill: if the Leadwright process itself still runs, end it directly (a taskkill that failed). */
+export const LEADWRIGHT_KILL_FALLBACK_MS = 2_000;
 
 /** The spawn options every Leadwright child gets. Exported so a test can pin them. */
 export function leadwrightSpawnOptions(spec: LeadwrightProcessSpec, platform: NodeJS.Platform = process.platform): SpawnOptions {
@@ -113,12 +115,28 @@ export function runLeadwrightProcess(
       return;
     }
 
+    // At most once (doubt review): a runaway writer crosses the cap on every later chunk, and each
+    // win32 tree kill is its own taskkill process. If the tree kill did not end the Leadwright process
+    // itself (taskkill started but failed), end that one directly after a grace period, as before 9B.
+    let killed = false;
     const endTree = (): void => {
+      if (killed) return;
+      killed = true;
       try {
         killTree(child, "SIGKILL", { platform });
       } catch {
         // best-effort: the result is already settled
       }
+      const fallback = setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) {
+          try {
+            child.kill("SIGKILL");
+          } catch {
+            // already gone
+          }
+        }
+      }, LEADWRIGHT_KILL_FALLBACK_MS);
+      fallback.unref?.();
     };
 
     const timer = setTimeout(() => {
@@ -127,6 +145,8 @@ export function runLeadwrightProcess(
     }, timeoutMs);
 
     const collect = (sink: "stdout" | "stderr") => (chunk: Buffer) => {
+      // Settled (deadline or cap): nothing more is kept, so memory stays bounded while the tree dies.
+      if (settled) return;
       bytes += chunk.length;
       (sink === "stdout" ? stdout : stderr).push(chunk);
       if (bytes > maxOutputBytes) {

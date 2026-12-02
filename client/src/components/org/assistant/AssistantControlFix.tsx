@@ -35,8 +35,10 @@ export function resetCheckTaskMemory(): void {
 
 export function CheckTaskButton({ assistantId, skill, control, label, testId }: { assistantId: string; skill: string; control: boolean; label: string; testId: string }) {
   const qc = useQueryClient();
-  // Per skill too: after a switch to another skill, its own Fix is offered again.
-  const key = `${assistantId}|${skill}|${control ? "control" : "plain"}`;
+  // Per assistant and skill, not per kind: a Fix (control on) and the dialog's model step are both a
+  // skill-check task for the same skill, so either one created disables both (doubt review). After a
+  // switch to another skill, its own task is offered again.
+  const key = `${assistantId}|${skill}`;
   // Read on every render: the key changes when the assistant's skill does while this stays mounted.
   const [, rerender] = useState(0);
   const memo = remembered.get(key);

@@ -115,7 +115,7 @@ function StageSwitch({ view }: { view: AssistantPageView }) {
       ) : null}
       {save.isError ? (
         <span role="alert" className="text-[12px]" data-testid="assistant-stage-error">
-          {isConflict(save.error) ? "412: someone else changed this assistant first. Nothing was switched; the page shows the new state, try again." : editErrorText(save.error)}
+          {isConflict(save.error) ? "412: this assistant changed since the page was read (by you or someone else). Nothing was switched; the page shows the new state, try again." : editErrorText(save.error)}
         </span>
       ) : null}
     </span>
@@ -170,7 +170,7 @@ function StatusActions({ view }: { view: AssistantPageView }) {
       ) : null}
       {save.isError ? (
         <span role="alert" className="text-[12px]" data-testid="assistant-status-error">
-          {isConflict(save.error) ? "412: someone else changed this assistant first. Nothing was changed; the page shows the new state, try again." : editErrorText(save.error)}
+          {isConflict(save.error) ? "412: this assistant changed since the page was read (by you or someone else). Nothing was changed; the page shows the new state, try again." : editErrorText(save.error)}
         </span>
       ) : null}
     </span>
