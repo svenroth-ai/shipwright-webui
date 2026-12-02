@@ -136,6 +136,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: a real assistant task started thro
 
   const url = () => `${base}/api/external/tasks/${taskId}/start-in-terminal`;
 
+  // @covers FR-01.71
   it("POST starts the task; the pty comes up, stays alive, and liveness says it runs", async () => {
     const res = await fetch(url(), { method: "POST", headers });
     expect(res.status).toBe(200);
@@ -154,12 +155,14 @@ describe.skipIf(!liveTestsRequested())("LIVE: a real assistant task started thro
     expect(["running", "waiting_for_you"]).toContain(live.liveness);
   }, 60_000);
 
+  // @covers FR-01.71
   it("a second POST while it runs is refused: one process per task", async () => {
     const res = await fetch(url(), { method: "POST", headers });
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe("terminal_already_running");
   }, 30_000);
 
+  // @covers FR-01.71
   it("after the pty is killed, liveness reports the session interrupted", async () => {
     await ptyManager.kill(taskId);
     const live = (await (await fetch(url(), { headers })).json()) as { liveness: string };
