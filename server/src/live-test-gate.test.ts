@@ -82,7 +82,8 @@ describe("live files are kept out of the ordinary test run", () => {
 
   // @covers FR-01.10
   it("every file named *.live.test.ts is in the manifest (and no manifest file is named like an ordinary test)", () => {
-    const named = [...walk(path.join(REPO_ROOT, "server", "src")), ...walk(path.join(REPO_ROOT, "client", "src"))]
+    // server/src only: the client has an unrelated AdoptResult.live.test.tsx ("live" there means a live region).
+    const named = walk(path.join(REPO_ROOT, "server", "src"))
       .filter((f) => /\.live\.test\.tsx?$/.test(f))
       .map(rel)
       .sort();
