@@ -1,0 +1,1 @@
+- (2026-12-01) calibration — SdkSessionsStore loads a BOM-prefixed sdk-sessions.json as zero rows and the next save writes an empty list; never hand-edit it with a BOM-writing editor (store fix carried to 4A3). [-> iterate-2026-12-01-4a2-launch-once-liveness]

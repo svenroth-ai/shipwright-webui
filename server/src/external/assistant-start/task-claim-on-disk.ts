@@ -24,8 +24,9 @@
 import { closeSync, fstatSync, openSync, readFileSync } from "node:fs";
 
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
+import { readTaskAssistantSession } from "../../core/task-assistant-session.js";
 
-export type TaskClaimFields = Pick<ExternalTask, "claimedBy" | "leadTaskKind">;
+export type TaskClaimFields = Pick<ExternalTask, "claimedBy" | "leadTaskKind" | "assistantSession">;
 
 /** One read of the file: its version (size + mtime of the opened descriptor) and, on demand, its text. */
 export type ReadTaskFile = (file: string, ifChangedFrom: string) => { version: string; text: string | null };
@@ -60,6 +61,7 @@ export function createTaskClaimOnDisk(file: string, read: ReadTaskFile = readTas
         const fields: TaskClaimFields = {};
         if (typeof r.claimedBy === "string") fields.claimedBy = r.claimedBy;
         if (r.leadTaskKind === "task" || r.leadTaskKind === "skill-check") fields.leadTaskKind = r.leadTaskKind;
+        Object.assign(fields, readTaskAssistantSession(r)); // WU 4A2: a row with a session record stays the assistant's
         next.set(id, fields);
       }
       key = version;

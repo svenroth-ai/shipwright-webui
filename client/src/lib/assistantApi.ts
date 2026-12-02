@@ -96,6 +96,7 @@ export function cliErrorText(err: unknown): string {
   if (err.code === "leadwright_transport_failed") return "Leadwright did not answer";
   if (err.code === "leadwright_contract_mismatch") return "this Leadwright speaks another version of its command line";
   if (err.code === "invalid_state") return "Leadwright's state file is damaged, so Leadwright will not read it";
+  if (err.code === "leadwright_busy") return "Leadwright is busy with other reads; try again in a moment";
   const reason = err.payload.reason;
   return typeof reason === "string" ? (REASON_TEXT[reason] ?? `${err.code} (${reason})`) : err.code;
 }

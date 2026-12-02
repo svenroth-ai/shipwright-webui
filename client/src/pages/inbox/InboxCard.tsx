@@ -33,6 +33,8 @@ export function inboxItemKey(item: InboxItem): string {
       return `ca-${item.taskId}`;
     case "codex_error":
       return `ce-${item.taskId}`;
+    case "assistant_session":
+      return `as-${item.taskId}`;
     default:
       // Exhaustiveness guard (FR-04.19 trap 3/4) — a kind added to `InboxItem`
       // without a case here is a TYPE error at this line, not a silent `undefined` key.

@@ -23,7 +23,8 @@ import { PageHead } from "../components/common/PageHead";
 import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import { AssistantJob } from "../components/org/assistant/AssistantJob";
 import { AssistantSettings } from "../components/org/assistant/AssistantSettings";
-import { AssistantDoingNow, AssistantLearned, AssistantWaiting } from "../components/org/assistant/AssistantSections";
+import { AssistantDoingNow, AssistantWaiting } from "../components/org/assistant/AssistantSections";
+import { AssistantLearned } from "../components/org/assistant/AssistantLearned";
 import { AssistantFinished } from "../components/org/assistant/AssistantFinished";
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
@@ -75,6 +76,15 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
 function AssistantContent({ page }: { page: UseQueryResult<AssistantPageView> }) {
   if (page.isPending) return <Note testId="assistant-page-loading">Loading…</Note>;
   if (page.isError) {
+    // The state file went away after presence read it (WU 14A, from the 14B doubt review):
+    // that is "not set up", the same sentence the absent presence shows, never an error.
+    if (page.error instanceof ApiError && page.error.code === "leadwright_absent") {
+      return (
+        <div className="page-container w-full" style={{ padding: "32px 0" }}>
+          <LeadwrightNotSetUp testId="assistant-page-not-installed" subject="this assistant" />
+        </div>
+      );
+    }
     // Keyed on the code, not the status: a 403 symlink_forbidden is broken, not absent.
     const gone = page.error instanceof ApiError && (page.error.code === "unknown_lead" || page.error.code === "invalid_lead_id");
     return gone ? (

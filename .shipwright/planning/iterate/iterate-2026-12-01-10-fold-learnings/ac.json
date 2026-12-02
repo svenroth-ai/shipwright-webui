@@ -1,0 +1,8 @@
+{"items": [
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given an assistant with five lines it learned that are not folded into its skill yet, when the operator opens the Inbox, then a reminder to fold them shows with a link to that assistant's page; given four such lines, no reminder shows.",
+   "files": ["client/src/pages/InboxPage.tsx", "server/src/routes/org-learnings.ts"]},
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given the assistant page lists what the assistant learned, when the operator clicks Fold into the skill, then the button shows that Leadwright is working, Leadwright folds the lines the operator saw, and the list then reads folded; nothing is ever folded without that click.",
+   "files": ["client/src/components/org/assistant/AssistantSections.tsx", "server/src/routes/org-learnings.ts"]}
+]}

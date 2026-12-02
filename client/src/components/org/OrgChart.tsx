@@ -1,55 +1,170 @@
 /*
- * OrgChart — the `.chartwrap` block at the top of the Org page: the PO
- * node, one `.lcard` per assistant (from the view of `leadwright.json`), and a
- * disabled, non-interactive "+ add lead" ghost card (AC-1; editing
- * assistants here is out of scope this iterate — see the iterate spec).
+ * OrgChart — "Who steers whom" at the top of the Org page (assistant-sessions
+ * WU 14A, AS-8, mockup 06-org): a tree from `reports_to` / `manages` on the
+ * light grey `--g100` surface, with the operator as the top node in the same
+ * white style as the assistants. Every assistant node is one link to its
+ * page (`/org/assistants/:id`) and shows its name, stage, state and one line;
+ * an inactive assistant stays in the tree, grey with a dashed border.
+ * Archived assistants never reach this component (the server leaves them off
+ * the chart); the Org page lists them below it.
+ *
+ * The one line says what wakes the assistant. An assistant that waits for
+ * the output of an inactive assistant says "Wakes on an inactive assistant"
+ * (AS-18): it will not be woken until that one is switched on again.
  */
 
-import type { LeadRosterEntry, OrgChartView } from "../../lib/orgApi";
+import { Link } from "react-router-dom";
 
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const chars = parts.slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "");
-  return chars.join("") || "?";
+import type { LeadRosterEntry, OrgChartLeadView, OrgChartView } from "../../lib/orgApi";
+
+type Tone = "ok" | "warn" | "idle";
+
+function stateOf(lead: OrgChartLeadView, entry: LeadRosterEntry | undefined): { text: string; tone: Tone } {
+  if (lead.status === "inactive") return { text: "inactive", tone: "idle" };
+  switch (entry?.now.state) {
+    case "running":
+      return { text: "working", tone: "ok" };
+    case "resting":
+      return { text: "resting", tone: "idle" };
+    case "needs-attention":
+      return { text: "needs attention", tone: "warn" };
+    default:
+      return { text: "not measured", tone: "idle" };
+  }
+}
+
+/** The node's one line: what wakes it. Exported for the tests. */
+export function wakeLine(lead: OrgChartLeadView, chart: OrgChartView, entry: LeadRosterEntry | undefined): { text: string; warn: boolean } {
+  if (lead.status === "inactive") return { text: "Inactive · wakes on nothing", warn: false };
+  const { schedule, event, from } = lead.wake;
+  if (from !== null) {
+    const source = Object.hasOwn(chart.leads, from) ? chart.leads[from] : undefined;
+    if (source?.status === "inactive") return { text: "Wakes on an inactive assistant", warn: true };
+    if (source) return { text: `Wakes when ${source.name}'s output is approved`, warn: false };
+    // Not on the chart: archived (or gone), so it will not wake this one either.
+    return { text: "Wakes on an assistant that is not on the chart", warn: true };
+  }
+  if (event !== null) return { text: `Wakes on: ${event.replace(/_/g, " ")}`, warn: false };
+  if (schedule !== null && entry?.cadence.measured) return { text: `Wakes ${entry.cadence.text}`, warn: false };
+  return { text: "Wakes on a schedule", warn: false };
+}
+
+function byName(chart: OrgChartView) {
+  return (a: string, b: string) => chart.leads[a].name.localeCompare(chart.leads[b].name) || a.localeCompare(b);
+}
+
+/**
+ * Top-level assistants: no parent, or a parent that is not on the chart. Leadwright refuses a
+ * reports_to cycle; should a damaged file hold one anyway, every assistant the walk from these roots
+ * never reaches is added as a root too, so no assistant silently drops off the chart.
+ */
+function rootsOf(chart: OrgChartView): string[] {
+  const sort = byName(chart);
+  const roots = Object.keys(chart.leads)
+    .filter((id) => {
+      const parent = chart.leads[id].reports_to;
+      return parent === null || !Object.hasOwn(chart.leads, parent);
+    })
+    .sort(sort);
+  const reached = new Set<string>();
+  const walk = (id: string) => {
+    if (reached.has(id)) return;
+    reached.add(id);
+    chart.leads[id].manages.filter((c) => Object.hasOwn(chart.leads, c)).forEach(walk);
+  };
+  roots.forEach(walk);
+  for (const id of Object.keys(chart.leads).sort(sort)) {
+    if (!reached.has(id)) {
+      roots.push(id);
+      walk(id);
+    }
+  }
+  return roots;
+}
+
+interface NodeProps {
+  id: string;
+  chart: OrgChartView;
+  rosterById: Map<string, LeadRosterEntry>;
+  seen: Set<string>;
+}
+
+function ChartNode({ id, chart, rosterById, seen }: NodeProps) {
+  const lead = chart.leads[id];
+  const entry = rosterById.get(id);
+  const state = stateOf(lead, entry);
+  const line = wakeLine(lead, chart, entry);
+  const inactive = lead.status === "inactive";
+  // Leadwright refuses a reports_to cycle; the visited set keeps a damaged file from looping here anyway.
+  const children = lead.manages.filter((c) => Object.hasOwn(chart.leads, c) && !seen.has(c)).sort(byName(chart));
+  const nextSeen = new Set([...seen, ...children]);
+  return (
+    <li>
+      <Link
+        to={`/org/assistants/${encodeURIComponent(id)}`}
+        className={inactive ? "ax-node is-off" : "ax-node"}
+        data-testid="org-chart-node"
+        data-assistant={id}
+        data-status={lead.status}
+      >
+        <span className="ax-node-h">
+          <b>{lead.name}</b>
+        </span>
+        <span className="ax-node-m">
+          <span className={`ax-stage is-${lead.stage}`} data-testid="org-chart-node-stage">
+            {lead.stage}
+          </span>
+          <span className={`ax-state is-${state.tone}`} data-testid="org-chart-node-state">
+            {state.text}
+          </span>
+        </span>
+        <span className={line.warn ? "ax-node-l is-warn" : "ax-node-l"} data-testid="org-chart-node-line">
+          {line.text}
+        </span>
+      </Link>
+      {children.length > 0 && (
+        <ul>
+          {children.map((child) => (
+            <ChartNode key={child} id={child} chart={chart} rosterById={rosterById} seen={nextSeen} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
 }
 
 export function OrgChart({ chart, roster }: { chart: OrgChartView; roster: LeadRosterEntry[] }) {
+  const rosterById = new Map(roster.map((r) => [r.leadId, r]));
+  const roots = rootsOf(chart);
+  const seen = new Set(roots);
   return (
-    <div className="chartwrap" data-testid="org-chart">
-      <div className="pnode">
-        <span className="av">{initials(chart.po)}</span>
-        <span style={{ flex: 1 }}>
-          <span className="nm" style={{ display: "block" }}>
-            {chart.po}
+    <section className="org-chart-sheet" data-testid="org-chart" aria-labelledby="org-chart-h">
+      <div className="org-chart-h">
+        <h2 id="org-chart-h">Who steers whom</h2>
+        <span>click an assistant to open it</span>
+      </div>
+      <div className="ax-tree">
+        <div className="ax-you" data-testid="org-chart-you">
+          <span className="ax-you-av" aria-hidden="true">
+            Y
           </span>
-          <span className="ro">Principal — decides what only they can decide</span>
-        </span>
-      </div>
-      <div className="stem" />
-      <div className="bar" style={{ width: "66.6%" }} />
-      <div className="lrow">
-        {roster.map((lead) => (
-          <div className="lcard" key={lead.leadId} data-testid="org-chart-lead-card">
-            <div className="lt">
-              <span className="nm">{lead.name}</span>
-            </div>
-            <div className="sub">
-              {lead.domain} · {lead.cadence.measured ? lead.cadence.text : "not measured"}
-            </div>
-            <div className="st">
-              <span className="badge">{lead.now.state === "running" ? "running" : "not measured"}</span>
-            </div>
-          </div>
-        ))}
-        <div
-          className="lcard ghost"
-          data-testid="org-chart-add-lead"
-          aria-disabled="true"
-          title="Adding a lead is not available yet"
-        >
-          + add lead
+          <span>
+            <b>You</b>
+            <span className="ax-you-r">approve unless you set another approver</span>
+          </span>
         </div>
+        {roots.length > 0 ? (
+          <ul className="ax-lvl">
+            {roots.map((id) => (
+              <ChartNode key={id} id={id} chart={chart} rosterById={rosterById} seen={seen} />
+            ))}
+          </ul>
+        ) : (
+          <p className="org-chart-empty" data-testid="org-chart-empty">
+            No assistants on the chart yet.
+          </p>
+        )}
       </div>
-    </div>
+    </section>
   );
 }

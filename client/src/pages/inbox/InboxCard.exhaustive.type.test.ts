@@ -36,7 +36,7 @@ describe("InboxItem exhaustiveness guard stays load-bearing", () => {
   });
 
   // @covers FR-01.04
-  it("today's eight real kinds are exactly what InboxItem is (no silent ninth)", () => {
+  it("today's nine real kinds are exactly what InboxItem is (no silent tenth)", () => {
     type RealKinds = InboxItem["kind"];
     expectTypeOf<RealKinds>().toEqualTypeOf<
       | "ask_tool"
@@ -47,6 +47,7 @@ describe("InboxItem exhaustiveness guard stays load-bearing", () => {
       | "codex_watcher"
       | "codex_approval"
       | "codex_error"
+      | "assistant_session"
     >();
   });
 });

@@ -44,6 +44,7 @@ import {
 import { appendPhaseGates } from "./_phase-gate.js";
 import { appendCodexWatcherNotices, appendCodexTerminalSignals } from "./_codex.js";
 import type { CodexTaskWatcher } from "../../core/codex-task-watcher.js";
+import type { AggregatedEntry } from "./_types.js";
 
 export interface InboxRouterDeps {
   store: SdkSessionsStore;
@@ -58,11 +59,13 @@ export interface InboxRouterDeps {
    * wires the singleton. Absent → the inbox emits no `codex_watcher` rows.
    */
   codexWatcher?: Pick<CodexTaskWatcher, "snapshot">;
+  /** WU 4A2 — `assistant_session` rows (assistant-start/liveness-route.ts); presence-gated there. */
+  assistantNotices?: () => AggregatedEntry[];
 }
 
 export function createInboxRouter(deps: InboxRouterDeps): Hono {
   const app = new Hono();
-  const { store, watcher, ptyManager, codexWatcher } = deps;
+  const { store, watcher, ptyManager, codexWatcher, assistantNotices } = deps;
 
   app.get("/api/external/inbox", async (c) => {
     const { entries, storeDirty } = await deriveInboxFromJsonl({
@@ -74,6 +77,7 @@ export function createInboxRouter(deps: InboxRouterDeps): Hono {
     if (codexWatcher) appendCodexWatcherNotices(entries, { store, codexWatcher });
     appendCodexTerminalSignals(entries, { store, ptyManager });
     await appendPhaseGates(entries, { store });
+    if (assistantNotices) entries.push(...assistantNotices());
     if (storeDirty) await store.persist();
     return c.json({ items: entries });
   });

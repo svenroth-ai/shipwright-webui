@@ -27,13 +27,19 @@
  *   GET /api/org/domains — the shared domain vocabulary.
  *   (The new-assistant wizard's `/api/org/assistants*` routes are their own
  *   router, `org-assistant-wizard.ts`, mounted next to this one: WU 9A.)
+ *   POST /api/org/leads/:leadId/learnings/list, GET /api/org/learning-fold-reminders
+ *     — WU 10, `org-learnings.ts`.
+ *   GET /api/org/archived, GET /api/org/archived/:leadId/restore-preview,
+ *   POST /api/org/archived/:leadId/restore — the archived assistants and
+ *     their restore (WU 14A, `org-archived.ts`). Every GET that runs
+ *     Leadwright shares ONE limiter (`org-cli-read-gate.ts`).
  *   POST /api/org/leads/:leadId/beat-register/release,
  *   POST /api/org/decisions/countersign — the second and third browser
  *     writes; see `org-writes.ts`, which owns both (split out once this
  *     file crossed the 300-line convention).
  */
 
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 
 import { isAllowedOrgRouteHost } from "../external/org/_helpers.js";
 import { orgChartCore } from "../external/org/org-chart.js";
@@ -52,6 +58,9 @@ import { requireChartLead } from "./org-chart-lead-guard.js";
 import { registerOrgWriteActions } from "./org-writes.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 import { registerAssistantPageRoutes } from "./org-assistant.js";
+import { registerLearningRoutes } from "./org-learnings.js";
+import { registerArchivedRoutes } from "./org-archived.js";
+import { createCliReadLimiter } from "./org-cli-read-gate.js";
 import { domainsCore, type TaskDomainLookup } from "../external/org/domains.js";
 import type { LeadsRosterResponse } from "../types/org.js";
 
@@ -76,6 +85,8 @@ export interface OrgApiRouterDeps {
   store?: TaskTitleLookup & TaskDomainLookup;
   /** The configured Leadwright checkout (the assistant page's CLI reads). */
   leadwrightCheckoutRoot?: string;
+  /** WU 14A: the operator-route guard (built on the CORS policy, `external-routes-wiring.ts`) for the restore. */
+  operatorRouteGuard?: MiddlewareHandler;
 }
 
 export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
@@ -189,7 +200,12 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
     if (typeof learningsPath !== "string") {
       return c.json({ error: "unknown_lead", detail: "leadId is not a chart entry" }, 403);
     }
-    const result = leadLearningsReadCore(leadDeps, leadId, learningsPath);
+    // Leadwright resolves learnings_path below the assistant's own folder <leadsRoot>/<id>/ (its
+    // lib/assistant-org.ts assistantLearningsRelPath; found by WU 10's real-CLI probe), so this read does too.
+    // No absolute-path check here: the reader's schema already refuses a drive letter, a leading slash or
+    // backslash and `..` in learnings_path, and leadLearningsReadCore's path guards confine the read to leadsRoot.
+    // Leadwright also turns backslashes into `/` (assistantLearningsRelPath), so both name the same file on any host.
+    const result = leadLearningsReadCore(leadDeps, leadId, `${leadId}/${learningsPath.replace(/\\/g, "/")}`);
     if (result.kind === "json") {
       return c.json(result.body, result.status);
     }
@@ -222,7 +238,21 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
     releaseLockOptions: deps.releaseLockOptions,
   });
   // assistant-sessions WU 14B — the assistant page's reads (see org-assistant.ts).
-  registerAssistantPageRoutes(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot });
+  // One limiter for every org read that runs Leadwright. This router is mounted once per server
+  // (external/org/mount.ts), so its cap is the server's cap; a second mount would double it.
+  const cliReads = createCliReadLimiter();
+  registerAssistantPageRoutes(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot, cliReads });
+  registerArchivedRoutes(app, {
+    leadsRoot,
+    openSync: deps.openSync,
+    leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot,
+    cliReads,
+    operatorRouteGuard: deps.operatorRouteGuard,
+  });
+  // assistant-sessions WU 10 — the learnings list and the Inbox's fold reminders (the fold itself: org-learnings.ts).
+  // The list is a POST that writes Leadwright's reminder item, so it stays outside the read limiter (a write
+  // must never be answered with another caller's result); the reminders GET only reads leadwright.json.
+  registerLearningRoutes(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot });
   // The shared domain vocabulary (the New Issue form's domain select).
   app.get("/api/org/domains", (c) => {
     const result = domainsCore({ leadsRoot, store: deps.store ?? { list: () => [] } });

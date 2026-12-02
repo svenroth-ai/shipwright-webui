@@ -1,0 +1,82 @@
+/*
+ * FoldReminders — the Inbox's reminder to fold what an assistant learned
+ * (assistant-sessions WU 10; AS-16, decision 10: "the inbox reminds from 5
+ * lines").
+ *
+ * Source: the open `learning_fold` items of Leadwright's state file
+ * (`GET /api/org/learning-fold-reminders`, no CLI call). Leadwright keeps
+ * exactly one open per assistant while it has five or more lines not folded
+ * yet, so the threshold is Leadwright's own. Each reminder links to the
+ * assistant's page, where Fold into the skill is; the Inbox itself folds
+ * nothing and never writes into a session.
+ *
+ * Presence gating: no state file (404 `leadwright_absent`) shows nothing; a
+ * state file that cannot be read is said as such (broken is not absent). A
+ * request that never reached the server adds no banner of its own.
+ */
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { AlertTriangle, Lightbulb } from "lucide-react";
+
+import { ApiError } from "../../lib/externalApi";
+import { fetchFoldReminders, learningKeys, type LearningFoldReminderView } from "../../lib/learningsApi";
+
+/** Re-read with the rest of the Inbox: a tick or a page visit can open a reminder at any time. */
+const POLL_MS = 30_000;
+/**
+ * Answers that mean "no Leadwright surface here", not "Leadwright is broken": no state file, or a server bound beyond
+ * loopback/Tailscale, where every /api/org route answers host_not_allowed. The Inbox polls this for every user, so
+ * neither may turn into a standing warning, and polling stops.
+ */
+const QUIET = new Set(["leadwright_absent", "host_not_allowed"]);
+
+export function useFoldReminders(): { reminders: LearningFoldReminderView[]; error: unknown; isPending: boolean } {
+  const query = useQuery({
+    queryKey: learningKeys.reminders,
+    queryFn: fetchFoldReminders,
+    retry: false,
+    refetchInterval: (q) => (q.state.error instanceof ApiError && QUIET.has(q.state.error.code) ? false : POLL_MS),
+  });
+  // Only an answer from the server counts: a quiet answer hides everything, any other refusal is said. A request that
+  // never reached the server (offline) is the rest of the Inbox's problem too and adds no banner of its own.
+  const refused = query.error instanceof ApiError;
+  const answered = query.error instanceof ApiError && !QUIET.has(query.error.code);
+  return {
+    // A server refusal (absent, broken) drops the reminders React Query kept from the last good read; offline keeps them.
+    reminders: refused ? [] : (query.data?.reminders ?? []),
+    isPending: query.isPending,
+    error: answered ? query.error : null,
+  };
+}
+
+export function FoldReminders({ reminders, error }: { reminders: LearningFoldReminderView[]; error: unknown }) {
+  if (reminders.length === 0 && error === null) return null;
+  return (
+    <div data-testid="inbox-fold-reminders">
+      {error !== null && (
+        <div className="inbox-banner is-warn" role="status" data-testid="inbox-fold-reminders-error">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <div className="inbox-banner-body">
+            {error instanceof ApiError && error.code.startsWith("leadwright_state") ? (
+              <b>Leadwright's state file could not be read</b>
+            ) : (
+              <b>Leadwright's reminders could not be loaded</b>
+            )}
+            , so reminders to fold what an assistant learned are not shown.
+          </div>
+        </div>
+      )}
+      {reminders.map((r) => (
+        <div key={r.itemId} className="inbox-banner" role="status" data-testid={`inbox-fold-reminder-${r.assistantId}`}>
+          <Lightbulb size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <div className="inbox-banner-body">
+            <b>{r.assistantName}</b> has learned five or more things that are not folded into its skill yet.
+          </div>
+          <Link to={`/org/assistants/${encodeURIComponent(r.assistantId)}`} className="shrink-0 underline" data-testid={`inbox-fold-reminder-open-${r.assistantId}`}>
+            Open to fold
+          </Link>
+        </div>
+      ))}
+    </div>
+  );
+}

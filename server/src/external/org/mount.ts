@@ -33,6 +33,8 @@ export interface MountOrgRoutersDeps {
   leadwrightCheckoutRoot?: string;
   /** assistant-sessions WU 9A — the new-assistant wizard (`routes/org-assistant-wizard.ts`); absent: not mounted. */
   assistantWizard?: Hono;
+  /** WU 14A: the operator-route guard for the archived restore (unset: that route answers 503). */
+  operatorRouteGuard?: OrgApiRouterDeps["operatorRouteGuard"];
 }
 
 /** FR-04.38 — mounted only when `honoHost` + `leadsRoot` are both provided. */
@@ -45,6 +47,7 @@ export function mountOrgRouters(app: Hono, deps: MountOrgRoutersDeps): void {
     orgWithDecisionsLock,
     store,
     leadwrightCheckoutRoot,
+    operatorRouteGuard,
   } = deps;
   if (!honoHost || !leadsRoot) return;
 
@@ -68,6 +71,7 @@ export function mountOrgRouters(app: Hono, deps: MountOrgRoutersDeps): void {
       withDecisionsLock: orgWithDecisionsLock,
       store,
       leadwrightCheckoutRoot,
+        operatorRouteGuard,
     }),
   );
   if (deps.assistantWizard) app.route("/", deps.assistantWizard);

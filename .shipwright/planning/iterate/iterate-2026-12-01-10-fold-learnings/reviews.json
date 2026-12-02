@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-01-10-fold-learnings",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T06:48:46.558652+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "dependency /",
+          "file": null,
+          "line": null,
+          "finding": "Add a \"Consumed contract\" section citing the leadwright file/command and the exact response shape, and re-verify before implementation. If `listHash` isn't actually in the CLI output, the design needs rework.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "edge-case /",
+          "file": null,
+          "line": null,
+          "finding": "Decide explicitly: either (a) the reminder GET route is enough and the acceptance test must first trigger a list, or (b) something (inbox fetch, or the assistant session completion path) must run the reconciliation. State which in the plan; this is the single most likely acceptance failure.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk /",
+          "file": null,
+          "line": null,
+          "finding": "Confirm the client calls list only on mount/after-fold (with the `[\"org\",\"lead-learnings\",id]` cache governing reuse), and check whether the CLI handles concurrent `list`/`fold` invocations for one lead; if not, serialize or accept the 412 path.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case /",
+          "file": null,
+          "line": null,
+          "finding": "Ensure the invalidation of `[\"org\",\"lead-learnings\",id]` happens for all sessions (broadcast), or at minimum that the reminder component refetches when its query is invalidated by any actor. Low effort, but worth naming.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "security /",
+          "file": null,
+          "line": null,
+          "finding": "Add one test: unmapped/refusalfallback CLI error yields no stderr content in the response body.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach /",
+          "file": null,
+          "line": null,
+          "finding": "Pin the response shape as an array of `{leadId, ...}` in the types file.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk /",
+          "file": null,
+          "line": null,
+          "finding": "In degraded mode, hide Fold (already planned) and hide the reminder count rather than computing a threshold client-side.",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-01T06:47:21.481564+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n1. **Category: dependency / Severity: high**\n   The spec's cross-repo wait protocol requires the consumed contract from leadwright origin/main to be *named* (file, command, output shape) in the iterate spec — e.g., the exact `learning list` / `learning fold` output format, exit codes, and `--if-match` semantics. The mini-plan relies on these shapes (lines, folded state, `listHash`, refusal codes, \"the 5-line threshold stays Leadwright's\") but nowhere pins them to a concrete merged contract. If LW 10's actual output differs (e.g., no `listHash` field, different exit code for fold refusal), the whole `--if-match` mechanism and 412 handling are speculative.\n   **Suggestion:** Add a \"Consumed contract\" section citing the leadwright file/command and the exact response shape, and re-verify before implementation. If `listHash` isn't actually in the CLI output, the design needs rework.\n\n2. **Category: edge-case / Severity: high**\n   The inbox reminder depends on the `learning_fold` item existing in `leadwright.json` — but per the plan, that item is only *reconciled* when `learning list` runs, which happens only when someone opens the assistant page. The acceptance criterion \"given 5 unfolded lines, the inbox shows the reminder\" will fail in the common case: a user goes straight to the inbox without ever visiting the assistant page, no item exists, no reminder shows.\n   **Suggestion:** Decide explicitly: either (a) the reminder GET route is enough and the acceptance test must first trigger a list, or (b) something (inbox fetch, or the assistant session completion path) must run the reconciliation. State which in the plan; this is the single most likely acceptance failure.\n\n3. **Category: risk / Severity: medium**\n   `POST /learnings/list` spawns the CLI and reconciles state; if the client calls it on every assistant page render, that's a CLI process spawn (with its latency) per page view, behind `orgWriteGuard`. Concurrent invocations for the same l […truncated]\n\n[openai] 1. **Category** dependency · **Severity** high  \n   **Finding.** The mini-plan omits the required Leadwright `origin/main` merge check and the source locations for the contract it consumes. It assumes `--if-match`, a `412` mapping, and an item shape that the plan does not substantiate.  \n   **Suggestion.** Before claiming the unit, confirm LW 10 is merged and cite the command implementation, response and item schemas, and exit-code mappings in the iterate spec. Confirm B2 exposes the outcomes the routes need.\n\n2. **Category** approach · **Severity** high  \n   **Finding.** The inbox only reads persisted reminders, while the assistant page’s `learning list` call is the only reconciliation trigger described. If the fifth line is recorded without creating the item, an operator opening the inbox first sees no reminder. The same gap can leave a stale reminder if a successful fold does not clear the item.  \n   **Suggestion.** Verify which upstream operations create and clear the item. If `learning list` is the sole reconciler, specify when it runs so an inbox-first visit sees the correct state. Test four and five unfolded lines without first visiting the assistant page, and verify the reminder clears after Fold.\n\n3. **Category** risk · **Severity** medium  \n   **Finding.** Replacing the existing read with a write-guarded CLI call introduces a state-changing command into the assistant page’s query lifecycle. If normal focus refetches or retries are inherited, they can spawn repeated CLI calls. A viewer denied access to the POST also depends on the fallback for basic page access.  \n   **Suggestion.** Specify when the list POST runs and how retries and refetches are configured. Test that a viewer denied by the write guard still sees the existing read-only learnings with Fold disabled.\n\n4. **Category** edge-case · **Severity** medium  \n   **Finding.** Invalidating the query after success or `412` can leave the previous lines and hash visible while the refresh runs […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "maintainability",
+          "file": "server/src/external-routes-wiring.ts",
+          "line": 150,
+          "finding": "3f-bis Stage-2 re-review at cab09aa9 after merging origin/main (opus). wireAssistantStart returns its own operatorRouteGuard (14A's restore mounts it), but wireOperatorRoutes builds a second guard with createOperatorRouteGuard({policy, audit}) for the fold route. Same audit sink, same behaviour today, but a later guard change could reach start/restore and miss fold.",
+          "suggestion": "Pass operatorGuard: start.operatorRouteGuard to registerLearningFoldRoute and drop the createOperatorRouteGuard import; keep the shared audit argument.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/routes/org.ts",
+          "line": 254,
+          "finding": "POST /api/org/leads/:leadId/learnings/list spawns the Leadwright CLI on every call outside cliReads (deliberately, a write must not share results), so it has no concurrency cap; same-origin only via orgWriteGuard, and the gate test classifies GETs only.",
+          "suggestion": "Run the list through a cap-only limiter slot (unique key per call), or document that the list POST has no spawn cap.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T00:08:54.339383+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "cab09aa9fc021d84cab31a07b879367b1013cc1f",
+      "reviewer_notes": "Merge resolution sound: cliRead uses the limiter (429 leadwright_busy) then the exported answerCliOutcome with unchanged contract; one shared limiter for page and archived routes; archived routes still get deps.operatorRouteGuard; registerLearningRoutes after them without limiter (deliberate); fold route on the start router behind host allowlist, orgWriteGuard and operator guard; READER_ONLY_GETS entry for the reminder GET correct."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "server/src/routes/org-learnings.ts",
+          "line": 106,
+          "finding": "Claim under doubt: After the merge, every leadwright.json read on the learnings routes uses the injectable openSync, matching the rest of the org router — 14A's chart-membership gate passes openSync; unit 10's list and fold routes call requireChartLead without openSync while foldReminders uses it, so an injected open (e.g. symlink-safe) is bypassed for the learnings gate. Not a security bypass: the gate only decides 404/400 and Leadwright reads the file itself.",
+          "suggestion": "Pass openSync: deps.openSync into requireChartLead on the list route; for the fold route add openSync to LearningFoldRouterDeps or document the default open.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T00:10:13.085741+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "cab09aa9fc021d84cab31a07b879367b1013cc1f"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "include `folds.isPending` in `isLoading` (or gate the empty state on the fold query having answered once).",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "add an error note for the raw read inside `RawLearnings`.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "coerce to `Date.parse(x) || 0` if the vendored schema doesn't pin `at` to date-time.  Things I checked and found sound  - AC1/AC2 are genuinely implemented and the tests validate behavior, not just invocation: the fold test asserts the exact hash sent, the pending/`aria-busy` state, invalidation keys, and that `fold` is never called without a click; the 412 test asserts the button stays disabled until the fresh list arrives. Server tests check the secret goes to stdin only, the CLI message/host path never reaches the body, and guards refuse before any spawn. The gated real-CLI test covers the 5-vs-4 threshold and the full round trip including 412 on a stale hash. - Security: fold is behind host allowlist + orgWriteGuard + operator-route guard with one shared audit sink (explicitly tested for no `.1` rotation); list is a POST behind the write guard; ids gated before spawning; secret never in argv or response. - The `items` slice is validated independently of `outputs`, and a damaged items subtree only breaks the reminder route (tested: org chart still 200). - `answerCliOutcome` refactor preserves `cliRead`'s behavior (the call is now a pass-through), no regression to WU 14B routes. - Removed `AssistantLearned` export from `AssistantSections.tsx` is compensated by the new module and `AssistantPage.tsx` re-imports it; the stale `assistant-learned-text`/`assistant-fold` testids from 14B are preserved where relevant.  All three findings are low-severity polish, none block. This is a carefully executed unit.  SHIPWRIGHT_VERDICT: approve",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec ·",
+          "file": null,
+          "line": null,
+          "finding": "React Query retains the last successful response after a failed poll. If Leadwright’s state file disappears, a `404 leadwright_absent` suppresses the error banner but leaves the cached reminders visible and counted as open. A damaged-state response likewise leaves old reminders visible beneath a banner saying reminders are unavailable.",
+          "suggestion": "Return an empty reminder list on server errors, including `leadwright_absent`. Add tests that load a reminder successfully, then refetch after the state disappears or becomes invalid.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug ·",
+          "file": null,
+          "line": null,
+          "finding": "If Fold returns `412` and the subsequent list refresh fails, React Query retains the stale list. Once fetching stops, Fold becomes enabled with the same rejected hash, and the message claims the list was read again. The same failure also prevents the read-only fallback from appearing.",
+          "suggestion": "Require a successful list query before enabling Fold, and show the read-only fallback when a refresh fails. Update the conflict message to say the list was refreshed only after a successful read.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression ·",
+          "file": null,
+          "line": null,
+          "finding": "The fallback uses the existing raw endpoint, which the real-CLI probe found resolves `learnings_path` relative to a different directory than Leadwright. With the probe’s `planner/learnings.md` configuration, the fallback reads from `<leadsRoot>/planner/learnings.md` while the actual file is at `<leadsRoot>/planner/planner/learnings.md`. If the CLI is unavailable, the fallback can turn that `404` into “Nothing learned yet” even when the assistant has learnings.",
+          "suggestion": "Make the fallback resolve the path using Leadwright’s assistant-relative semantics and the existing file-access safeguards. Test it with the same directory layout as the real-CLI fixture.  Overall assessment: ship-with-fixes. The core click-to-fold flow is in place, but failed refreshes can leave stale reminders or an actionable stale hash, and the fallback can hide existing learnings.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-01T07:00:47.086973+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Reviewing this diff against the spec (WU 10, FR-01.71), I looked at both ACs, the guard/wiring story, the client, and the tests.\n\n**Findings**\n\n- Category: edge-case — Severity: low — `client/src/pages/InboxPage.tsx:67-69`\n  The Inbox's empty state and open count don't wait on the fold-reminders query. `isLoading` is only sessions/reminders, so on a truly empty Inbox the empty state (and \"(0 open)\") can flash before `useFoldReminders` resolves, then be replaced by a reminder. Cosmetic, one-frame race, but a user with exactly one fold reminder may briefly see \"nothing open\".\n  Suggestion: include `folds.isPending` in `isLoading` (or gate the empty state on the fold query having answered once).\n\n- Category: edge-case — Severity: low — `client/src/components/org/assistant/AssistantLearned.tsx:54-66` (`RawLearnings`)\n  When the CLI list fails and the raw-file fetch also fails with a non-404 error (500, offline), only the \"Leadwright could not list…\" note renders — the raw data is `undefined` and nothing says the file read failed either. The old `AssistantLearned` (removed from `AssistantSections.tsx`) had an explicit error branch. Not user-breaking (Fold is off, reason shown), but the reason is now misleading (\"Fold is off\" implies the file is readable).\n  Suggestion: add an error note for the raw read inside `RawLearnings`.\n\n- Category: edge-case — Severity: low — `server/src/routes/org-learnings.ts:73` (`foldReminders` sort)\n  `Date.parse(a.at) - Date.parse(b.at)` returns `NaN` for an unparseable `at` (the vendored `Item` may not enforce a strict date-time). A `NaN` comparator result makes the sort order unspecified (though still stable in practice for ≤ small N). No user-visible failure.\n  Suggestion: coerce to `Date.parse(x) || 0` if the vendored schema doesn't pin `at` to date-time.\n\n**Things I checked and found sound**\n\n- AC1/AC2 are genuinely implemented and the tests validate behavior, not just invocation: the fold test asserts the exact hash sent,  […truncated]\n\n[openai] - **Category:** spec · **Severity:** medium · **File:** `client/src/pages/inbox/FoldReminders.tsx:33`  \n  **Finding:** React Query retains the last successful response after a failed poll. If Leadwright’s state file disappears, a `404 leadwright_absent` suppresses the error banner but leaves the cached reminders visible and counted as open. A damaged-state response likewise leaves old reminders visible beneath a banner saying reminders are unavailable.  \n  **Suggestion:** Return an empty reminder list on server errors, including `leadwright_absent`. Add tests that load a reminder successfully, then refetch after the state disappears or becomes invalid.\n\n- **Category:** bug · **Severity:** medium · **File:** `client/src/components/org/assistant/AssistantLearned.tsx:94`  \n  **Finding:** If Fold returns `412` and the subsequent list refresh fails, React Query retains the stale list. Once fetching stops, Fold becomes enabled with the same rejected hash, and the message claims the list was read again. The same failure also prevents the read-only fallback from appearing.  \n  **Suggestion:** Require a successful list query before enabling Fold, and show the read-only fallback when a refresh fails. Update the conflict message to say the list was refreshed only after a successful read.\n\n- **Category:** regression · **Severity:** medium · **File:** `client/src/components/org/assistant/AssistantLearned.tsx:60`  \n  **Finding:** The fallback uses the existing raw endpoint, which the real-CLI probe found resolves `learnings_path` relative to a different directory than Leadwright. With the probe’s `planner/learnings.md` configuration, the fallback reads from `<leadsRoot>/planner/learnings.md` while the actual file is at `<leadsRoot>/planner/planner/learnings.md`. If the CLI is unavailable, the fallback can turn that `404` into “Nothing learned yet” even when the assistant has learnings.  \n  **Suggestion:** Make the fallback resolve the path using Leadwright’s assistan […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T00:07:46.100866+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "cab09aa9fc021d84cab31a07b879367b1013cc1f",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-learnings.ts:82",
+          "reason": "Reminder route lists Leadwright's open learning_fold items; InboxPage renders FoldReminders with a link; merge did not touch either.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-learnings.ts:139",
+          "reason": "Fold only on click with --if-match listHash and secret on stdin; reply projected through answerCliOutcome; command check now in B2's expectedCommand.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T06:47:21.636376+00:00",
+      "disposition": "effective complexity small (Step 3.4): the internal plan-review arm runs at medium and above only",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-01T06:47:21.807120+00:00",
+      "disposition": "effective complexity small (Step 3.4): the internal architecture-review arm runs at medium and above only",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

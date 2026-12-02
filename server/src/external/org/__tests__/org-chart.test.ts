@@ -61,6 +61,7 @@ describe("GET /api/external/org/org-chart — from leadwright.json", () => {
           stage: "proposes",
           status: "active",
           output: "planner output",
+          wake: { schedule: "0 * * * *", event: null, from: null },
         },
         writer: {
           domain: "writer",
@@ -71,6 +72,7 @@ describe("GET /api/external/org/org-chart — from leadwright.json", () => {
           stage: "watches",
           status: "inactive",
           output: "writer output",
+          wake: { schedule: "0 * * * *", event: null, from: null },
         },
       },
     });
@@ -83,6 +85,20 @@ describe("GET /api/external/org/org-chart — from leadwright.json", () => {
     writeLeadwrightState(leadsRoot, leadwrightStateDoc({ planner: noStage as AssistantFixture }));
     const result = orgChartCore({ leadsRoot });
     expect(result.status === 200 && result.body.leads.planner.stage).toBe("watches");
+  });
+
+  // @covers FR-01.71
+  it("names what wakes each assistant: a schedule, or the assistant whose approved output it waits for (WU 14A)", () => {
+    writeAssistants(leadsRoot, {
+      planner: makeAssistant("planner", { status: "inactive" }),
+      writer: makeAssistant("writer", { wake: { event: { type: "output_approved", from: "planner" } } }),
+      triage: makeAssistant("triage", { wake: { event: { type: "triage_entry" } } }),
+    });
+    const result = orgChartCore({ leadsRoot });
+    if (result.status !== 200) throw new Error("expected 200");
+    expect(result.body.leads.planner.wake).toEqual({ schedule: "0 * * * *", event: null, from: null });
+    expect(result.body.leads.writer.wake).toEqual({ schedule: null, event: "output_approved", from: "planner" });
+    expect(result.body.leads.triage.wake).toEqual({ schedule: null, event: "triage_entry", from: null });
   });
 
   // @covers FR-01.71
