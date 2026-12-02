@@ -80,6 +80,7 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [ADR (iterate-2026-12-01-4a2-launch-once-liveness): an assistant session starts once across servers, and a dead one is recorded, shown and resumed on request](iterate-2026-12-01-4a2-launch-once-liveness.md)
 - [iterate-2026-12-01-9a-wizard — new-assistant wizard through the Leadwright CLI](iterate-2026-12-01-9a-wizard-new-assistant-wizard.md)
 - [Watcher answer route: one answer into a watched Claude Code session](iterate-2026-12-02-11-answer-route-watcher-answer-route.md)
+- [Edit and remove learnings lines through Leadwright's CLI; the generic file PUT keeps only the shared documents](iterate-2026-12-02-14c-learning-lines-learning-lines.md)
 - [Iterate ADR: Approve, Decline, Discuss on assistant items (WU 14D, AS-19)](iterate-2026-12-02-14d-assistant-item-actions.md)
 - [Start contract file, WebUI live-test gate, plain-http operator guard, task-store fixes](iterate-2026-12-02-4a3-start-contract-live-start-contract-and-live-gate.md)
 - [Iterate ADR: Messages between assistants on the pages and as inbox items (WU 7, AS-17, AS-19)](iterate-2026-12-02-7-messages-ui.md)

@@ -21,6 +21,7 @@ import type { CodexTaskWatcher } from "./core/codex-task-watcher.js";
 import type { TrustedOriginPolicy } from "./lib/resolveTrustedOrigins.js";
 import { wireAssistantStart, type AssistantStartWiring } from "./external/assistant-start/wiring.js";
 import { fileOperatorRouteAudit } from "./lib/operator-route-guard.js";
+import { registerLearningLineRoutes } from "./routes/org-learning-lines.js";
 import { registerLearningFoldRoute } from "./routes/org-learnings.js";
 import { registerApprovalRoutes } from "./routes/org-approvals.js";
 import { createAssistantWizardRouter } from "./routes/org-assistant-wizard.js";
@@ -137,7 +138,7 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
 
 /**
  * The routes that act with Leadwright's operator secret: WU 4A1's start
- * route, WU 10's fold route and WU 6's approval routes (item approve/decline,
+ * route, WU 10's fold route, WU 14C's learning-line routes and WU 6's approval routes (item approve/decline,
  * output confirm, trust). They share ONE operator-route audit sink and ONE
  * guard: a second sink over the same file would move the first one's live
  * file to `.1` on its first write (`fileOperatorRouteAudit`). The fold and
@@ -167,12 +168,10 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
     // "Sec-Fetch-Site: same-origin and an Origin" (plain http is refused, WU 4A3). Say so once at startup (the only such line).
     console.warn(`[operator-routes] ${policy.describe()}: operator routes (start, liveness, fold, approve, decline, confirm, trust, wizard, edit, restore) accept any browser Origin that comes with Sec-Fetch-Site: same-origin; plain http is refused`);
   }
-  registerLearningFoldRoute(start.router, {
-    leadsRoot: config.leadsRoot,
-    honoHost,
-    leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
-    operatorGuard,
-  });
+  const learningDeps = { leadsRoot: config.leadsRoot, honoHost, leadwrightCheckoutRoot: config.leadwrightCheckoutRoot, operatorGuard };
+  registerLearningFoldRoute(start.router, learningDeps);
+  // WU 14C: edit and remove one learnings line, same router, guard and sink.
+  registerLearningLineRoutes(start.router, learningDeps);
   registerApprovalRoutes(start.router, {
     leadsRoot: config.leadsRoot,
     honoHost,

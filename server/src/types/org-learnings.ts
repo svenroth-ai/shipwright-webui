@@ -6,6 +6,9 @@
  *
  *   POST /api/org/leads/:id/learnings/list  -> LearningListView (`leadwright learning list`)
  *   POST /api/org/leads/:id/learnings/fold  -> LearningListView (`leadwright learning fold`, operator)
+ *   POST /api/org/leads/:id/learnings/edit   -> LearningListView (`leadwright learning edit`, operator, WU 14C)
+ *   POST /api/org/leads/:id/learnings/remove -> LearningListView (`leadwright learning remove`, operator, WU 14C)
+ *   (a stale edit, removal or fold is 412 `{ error: "conflict", current: LearningCurrentView }`)
  *   GET  /api/org/learning-fold-reminders   -> LearningFoldRemindersView (B1's reader, no CLI)
  */
 
@@ -13,6 +16,8 @@
 export interface LearningLineView {
   line: number;
   text: string;
+  /** Leadwright's hash of the line: the If-Match of an edit or a removal. */
+  hash: string;
   /** Folded by an earlier fold (the line stays in the file). */
   folded: boolean;
   /** false: Leadwright does not read the line as a learnings line. */
@@ -27,6 +32,13 @@ export interface LearningListView {
   listHash: string;
   /** Five or more lines are not folded yet (Leadwright's threshold). */
   remind: boolean;
+}
+
+/** The lines as they are now: what a conflicting edit, removal or fold (412) carries as `current`. */
+export interface LearningCurrentView {
+  lines: LearningLineView[];
+  unfolded: number;
+  listHash: string;
 }
 
 /** One open `learning_fold` item of Leadwright's state file. */

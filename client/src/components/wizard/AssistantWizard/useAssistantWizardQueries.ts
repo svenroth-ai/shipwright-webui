@@ -34,8 +34,10 @@ export function useCreateAvailability(enabled: boolean) {
   });
 }
 
-/** `forId`: an existing assistant's wake Edit (WU 9B); without it, the new-assistant picker. */
-/** `enabled: false` reads nothing: a dialog without a wake picker spawns no `wake options` (WU 9B). */
+/**
+ * `forId`: an existing assistant's wake Edit (WU 9B); without it, the new-assistant picker.
+ * `enabled: false` reads nothing: a dialog without a wake picker spawns no `wake options` (WU 9B).
+ */
 export function useWakeOptions(forId?: string, enabled = true) {
   return useQuery({
     queryKey: ["org", "assistants", "wake-options", forId ?? null],
@@ -80,8 +82,11 @@ export function taskPollingStopped(isError: boolean, failedInARow: number): bool
  */
 export function useCheckTaskResult(taskId: string | null) {
   const queryClient = useQueryClient();
-  // TanStack's errorUpdateCount never resets, so the reads that failed in a row are counted here.
-  const failedInARow = useRef(0);
+  // TanStack's errorUpdateCount never resets, so the reads that failed in a row are counted here, PER TASK (WU 14C):
+  // a task B must not stop after one failed read because a task A before it failed three times.
+  const failed = useRef<{ taskId: string | null; count: number }>({ taskId, count: 0 });
+  if (failed.current.taskId !== taskId) failed.current = { taskId, count: 0 };
+  const counter = failed.current;
   const query = useQuery({
     queryKey: ["org", "assistants", "skill-check-task", taskId],
     queryFn: async () => {
@@ -89,10 +94,10 @@ export function useCheckTaskResult(taskId: string | null) {
       try {
         result = await fetchSkillCheckTask(taskId as string);
       } catch (err) {
-        failedInARow.current += 1;
+        counter.count += 1;
         throw err;
       }
-      failedInARow.current = 0;
+      counter.count = 0;
       if (result.status === "done" && result.skillCommit) void queryClient.invalidateQueries({ queryKey: ["org", "assistants", "skill-check"] });
       return result;
     },
@@ -101,10 +106,10 @@ export function useCheckTaskResult(taskId: string | null) {
     refetchInterval: (q) => {
       const status = q.state.data?.status;
       if (status === "done" || status === "failed") return false;
-      return taskPollingStopped(q.state.status === "error", failedInARow.current) ? false : CHECK_TASK_POLL_MS;
+      return taskPollingStopped(q.state.status === "error", counter.count) ? false : CHECK_TASK_POLL_MS;
     },
   });
-  return { ...query, pollingStopped: taskPollingStopped(query.isError, failedInARow.current) };
+  return { ...query, pollingStopped: taskPollingStopped(query.isError, counter.count) };
 }
 
 export function useCreateAssistant() {

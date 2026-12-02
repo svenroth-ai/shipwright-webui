@@ -28,7 +28,7 @@ import { stateFailureResponse } from "../external/org/assistants-view.js";
 import type { AssistantMessagesView, AssistantMessageView } from "../types/org-items.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
 import { cliReadKey, cliReadSiteGuard, createCliReadLimiter, type CliReadLimiter } from "./org-cli-read-gate.js";
-import { answerCliOutcome } from "./org-assistant.js";
+import { answerCliOutcome } from "../core/leadwright-cli-answer.js";
 
 /** At most this many messages travel to the page (`total` says how many there are). */
 export const MESSAGES_PAGE_MAX = 20;
@@ -77,7 +77,7 @@ export async function readMessagesOf(c: Context, deps: MessageReadDeps, assistan
   const run = deps.runCli ?? runLeadwrightCli;
   const slot = await deps.cliReads.run(cliReadKey(args), () => run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }) }));
   if (!slot.ok) return { ok: false, response: c.json({ error: "leadwright_busy", retryable: true }, 429) };
-  const read = answerCliOutcome(c, slot.value, args, pickMessages, false);
+  const read = answerCliOutcome(c, slot.value, args, pickMessages, { tag: "org-cli-read", checkId: false });
   return read.ok ? { ok: true, messages: read.value } : { ok: false, response: read.response };
 }
 

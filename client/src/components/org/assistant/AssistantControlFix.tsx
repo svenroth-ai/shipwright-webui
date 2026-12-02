@@ -14,10 +14,16 @@
  *
  * Leadwright does not refuse a second open skill-check task, so this
  * button must not invite one: a created task, a create still in flight, or a
- * create whose outcome is unknown, is remembered per assistant and skill for the page session (`remembered`),
+ * create whose outcome is unknown, is remembered per assistant for the page session (`remembered`),
  * not per mounted button. Closing and reopening the skill dialog, or the
  * control hint re-rendering after a re-read, keeps the button disabled and
  * pointing to the board. A full page reload forgets it (known gap).
+ *
+ * The key is the assistant alone (WU 14C, from the WU 9B reviews): the server resolves the skill itself, the
+ * request carries only the assistant, and the Fix (page skill) and the dialog's model step (its own local skill)
+ * can name different skills while creating the same task, so a per-skill key could let both through. The key
+ * is read at click time and travels with the mutation, so an outcome lands on the key the click was made under
+ * even if a re-render changed the props meanwhile.
  */
 import { useSyncExternalStore } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -49,23 +55,22 @@ export function resetCheckTaskMemory(): void {
   for (const listener of listeners) listener();
 }
 
-export function CheckTaskButton({ assistantId, skill, control, label, testId }: { assistantId: string; skill: string; control: boolean; label: string; testId: string }) {
+export function CheckTaskButton({ assistantId, control, label, testId }: { assistantId: string; control: boolean; label: string; testId: string }) {
   const qc = useQueryClient();
-  // Per assistant and skill, not per kind: a Fix (control on) and the dialog's model step are both a
-  // skill-check task for the same skill, so either one created, or in flight, disables both (doubt
-  // review). After a switch to another skill, its own task is offered again.
-  const key = `${assistantId}|${skill}`;
+  // Per assistant, not per kind: a Fix (control on) and the dialog's model step are both a skill-check task
+  // for the same assistant, so either one created, or in flight, disables both.
+  const key = assistantId;
   // Every mounted button for this key re-renders when any of them records an outcome.
   const memo = useSyncExternalStore(subscribe, () => remembered.get(key));
   const create = useMutation({
-    mutationFn: () => postSkillCheckTask(assistantId, control),
-    onSuccess: () => setRemembered(key, { kind: "created" }),
-    onError: (err) => {
+    mutationFn: (_clickKey: string) => postSkillCheckTask(assistantId, control),
+    onSuccess: (_reply, clickKey) => setRemembered(clickKey, { kind: "created" }),
+    onError: (err, clickKey) => {
       // Nothing was written: offer the create again. Otherwise keep the button disabled.
-      setRemembered(key, writeOutcomeUnknown(err) ? { kind: "unknown", error: err } : null);
+      setRemembered(clickKey, writeOutcomeUnknown(err) ? { kind: "unknown", error: err } : null);
     },
-    onSettled: () => {
-      for (const queryKey of [assistantKeys.page(assistantId), assistantKeys.skill(assistantId), assistantKeys.control(assistantId)]) void qc.invalidateQueries({ queryKey });
+    onSettled: (_reply, _err, clickKey) => {
+      for (const queryKey of [assistantKeys.page(clickKey), assistantKeys.skill(clickKey), assistantKeys.control(clickKey)]) void qc.invalidateQueries({ queryKey });
     },
   });
   if (memo?.kind === "created") {
@@ -76,7 +81,8 @@ export function CheckTaskButton({ assistantId, skill, control, label, testId }: 
       </span>
     );
   }
-  const error = memo?.kind === "unknown" ? memo.error : create.isError ? create.error : null;
+  // While the OTHER button's create is pending, this button's own earlier "nothing written" error would sit beside a disabled button.
+  const error = memo?.kind === "unknown" ? memo.error : create.isError && memo?.kind !== "pending" ? create.error : null;
   return (
     <>
       <button
@@ -89,7 +95,7 @@ export function CheckTaskButton({ assistantId, skill, control, label, testId }: 
           if (remembered.get(key) !== undefined) return;
           // Set synchronously, before the mutation's own (asynchronous) onMutate would run.
           setRemembered(key, { kind: "pending" });
-          create.mutate();
+          create.mutate(key);
         }}
         className="inline-flex items-center gap-1 rounded-[var(--radius-button,8px)] border border-[var(--line)] px-2 py-0.5 text-[12px] text-[var(--ink)] hover:bg-[var(--inset)] disabled:opacity-60 pointer-coarse:min-h-[44px]"
       >

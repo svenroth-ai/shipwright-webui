@@ -90,7 +90,12 @@ async function call(url: string, init?: RequestInit): Promise<Response> {
 
 async function json<T>(r: Response): Promise<T> {
   if (!r.ok) throw await decodeApiError(r);
-  return (await r.json()) as T;
+  try {
+    return (await r.json()) as T;
+  } catch {
+    // A 2xx whose body is not JSON: the call was answered, so a write may have landed (never "nothing written").
+    throw new ApiError("unreadable_reply", r.status, { error: "unreadable_reply", outcomeUnknown: true });
+  }
 }
 
 const postJson = (body: unknown): RequestInit => ({
@@ -124,7 +129,11 @@ export async function postSkillCheckTask(skill: string, control = false): Promis
  */
 export function writeOutcomeUnknown(err: unknown): boolean {
   if (err instanceof NetworkError) return true;
-  return err instanceof ApiError && (err.payload.applied === true || err.payload.outcomeUnknown === true);
+  if (!(err instanceof ApiError)) return false;
+  if (err.payload.applied === true || err.payload.outcomeUnknown === true) return true;
+  // Only an answer this server marked itself (JSON with its own error code) or a 4xx says "nothing written". A proxy's
+  // 502/504 page or a restart mid-request answers with no JSON (the decoder's `HTTP <status>`): the write may have landed (WU 14C).
+  return err.status >= 500 && /^HTTP \d{3}$/.test(String(err.payload.error ?? ""));
 }
 
 export async function fetchSkillCheckTask(taskId: string): Promise<CheckTaskResultView> {

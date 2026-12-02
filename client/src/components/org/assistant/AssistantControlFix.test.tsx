@@ -13,7 +13,8 @@ vi.mock("../../../lib/assistantWizardApi", async (importOriginal) => {
   return { ...actual, postSkillCheckTask: vi.fn() };
 });
 
-import { postSkillCheckTask } from "../../../lib/assistantWizardApi";
+import { NetworkError, postSkillCheckTask } from "../../../lib/assistantWizardApi";
+import { ApiError } from "../../../lib/externalApi";
 import { CheckTaskButton, resetCheckTaskMemory } from "./AssistantControlFix";
 
 const post = vi.mocked(postSkillCheckTask);
@@ -22,8 +23,8 @@ function renderBoth() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <CheckTaskButton assistantId="writer" skill="blog" control label="Fix" testId="fix" />
-      <CheckTaskButton assistantId="writer" skill="blog" control={false} label="Run the model step" testId="model" />
+      <CheckTaskButton assistantId="writer" control label="Fix" testId="fix" />
+      <CheckTaskButton assistantId="writer" control={false} label="Run the model step" testId="model" />
     </QueryClientProvider>,
   );
 }
@@ -68,5 +69,71 @@ describe("CheckTaskButton: one skill-check task per assistant and skill, in flig
     });
     expect(screen.getByTestId("model")).not.toBeDisabled();
     expect(screen.getByTestId("fix")).not.toBeDisabled();
+  });
+});
+
+describe("CheckTaskButton (WU 14C, from the WU 9B re-review)", () => {
+  beforeEach(() => {
+    resetCheckTaskMemory();
+    post.mockReset();
+  });
+  afterEach(() => resetCheckTaskMemory());
+
+  // @covers FR-01.73
+  it("keeps the outcome on the assistant's key when the page re-renders with other props mid-flight", async () => {
+    let resolve!: (v: Awaited<ReturnType<typeof postSkillCheckTask>>) => void;
+    post.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const view = (control: boolean) => (
+      <QueryClientProvider client={qc}>
+        <CheckTaskButton assistantId="writer" control={control} label="Fix" testId="fix" />
+        <CheckTaskButton assistantId="writer" control={false} label="Run the model step" testId="model" />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(view(true));
+    fireEvent.click(screen.getByTestId("fix"));
+    rerender(view(false));
+    await act(async () => {
+      resolve({ taskId: "t-1" } as Awaited<ReturnType<typeof postSkillCheckTask>>);
+    });
+    expect(await screen.findByTestId("model-created")).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.73
+  it("hides its own earlier error while the other button's create is pending", async () => {
+    post.mockRejectedValueOnce(new ApiError("leadwright_not_configured", 503, { error: "leadwright_not_configured" }));
+    renderBoth();
+    fireEvent.click(screen.getByTestId("fix"));
+    expect(await screen.findByTestId("fix-error")).toBeInTheDocument();
+    post.mockReturnValueOnce(new Promise(() => {}));
+    fireEvent.click(screen.getByTestId("model"));
+    expect(screen.getByTestId("fix")).toBeDisabled();
+    expect(screen.queryByTestId("fix-error")).toBeNull();
+  });
+
+  // @covers FR-01.73
+  it("a request that never reached the server (outcome unknown) keeps both buttons disabled and says so", async () => {
+    post.mockRejectedValueOnce(new NetworkError());
+    renderBoth();
+    fireEvent.click(screen.getByTestId("fix"));
+    expect(await screen.findByTestId("fix-error")).toBeInTheDocument();
+    expect(screen.getByTestId("fix")).toBeDisabled();
+    expect(screen.getByTestId("model")).toBeDisabled();
+    expect(screen.getByTestId("model-error")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("model"));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.73
+  it("a gateway's non-JSON 502 is an unknown outcome too, not 'nothing written'", async () => {
+    post.mockRejectedValueOnce(new ApiError("HTTP 502", 502, { error: "HTTP 502" }));
+    renderBoth();
+    fireEvent.click(screen.getByTestId("fix"));
+    expect(await screen.findByTestId("fix-error")).toBeInTheDocument();
+    expect(screen.getByTestId("model")).toBeDisabled();
   });
 });

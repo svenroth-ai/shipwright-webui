@@ -1,0 +1,416 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-02-14c-learning-lines",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T22:59:14.010512+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 13,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The carry-over from WU 14B says editing a line must invalidate the shared read-only key `[\"org\",\"lead-learnings\",id]` (the LeadCard viewer). The mini-plan says \"a success replaces the list from the reply,\" which covers only the `list` subkey. If the edit/remove reply replaces the list cache but the raw-learnings key is never invalidated, the lead card and any read-only view show stale file contents until an unrelated refetch.",
+          "suggestion": "On edit/remove success (and on 412), invalidate the whole `[\"org\",\"lead-learnings\",id]` prefix so both the raw read and the list refetch; state explicitly which keys settle from the reply vs. refetch.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The plan maps only exit 4 (412) and doesn't say how the other contract exits reach HTTP: 3 (validation), 5 (denied — bad operator secret), 6 (not-found), 7 (invalid-state), 8 (busy/lock), 1/`applied:false` (audit write failed — the change may have been applied but the operator is told it failed, inviting a duplicate edit). Especially exit 1 and exit 8 have real UX/consistency consequences the client must distinguish.",
+          "suggestion": "Enumerate the exit→HTTP→client mapping in the plan, including: busy (8) is retryable and must not be shown as a hard failure; `applied:false` (exit 1) must trigger a refetch, not an offer to re-edit.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Leadwright's conflict `current` carries no `remind`, and the edit/remove reply replaces the whole list. If `AssistantLearned`/`FoldReminders` renders `remind` from whatever object it last got, a 412 or an edit reply would clobber the reminder state to \"no reminders.\"",
+          "suggestion": "Keep reminders sourced only from the `learning list` payload; treat edit/remove replies and `current` as lines-only.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The Windows orphan fix (carried 9B medium) adds a slot \"held until the child's real close, with a hold cap.\" If `close` never fires (the exact 9B failure mode — descendant holding the pipe), the hold cap releases the slot but the orphan problem remains; a hold cap that silently frees while processes live recreates the unbounded-process bug one layer up. The plan does record the descendant gap as Known, which is acceptable, but the hold-cap release should be documented as a fallback, not a correct release.",
+          "suggestion": "Note in `leadwright-process.ts` that hold-cap release is a leak-the-slot-occasionally trade-off, and keep the Job Object follow-up recorded.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "AC 3's test \"pins the kept part: the secret-gated PUT stays for the five shared organisation documents.\" The number five is asserted but not derived in the plan. If the actual external API has a different set of shared docs (or callers in another repo), the grep test either fails spuriously or, worse, passes while an assistant-file write survives because the allow-list was written from memory.",
+          "suggestion": "Enumerate the five documents (route + caller) in the plan before writing the allow-list test, so the test encodes verified reality, not the author's recollection.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "valid === false` lines are \"removable only\" — but the contract's `remove` presumably doesn't special-case them, and a muted line may be folded (its hash is the fold's `listHash`, not a line hash?). If the `hash` on a `valid:false` line is actually the fold hash, a remove with `--if-match` that hash could mutate fold state rather than the line. This wasn't probed.",
+          "suggestion": "Probe the contract once against the recorded LW commit: remove/edit of a `valid:false` or folded line — which hash does If-Match take, and what happens? Record it; otherwise restrict client actions per line state.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "Operator secret on stdin is correct, but `answerCliOutcome` moving to core and gaining a caller tag is a good moment to assert the secret never appears in spawn args (visible in `ps`), error messages, or the audit sink. The plan mentions stdin but no test pins argv-free secret transport.",
+          "suggestion": "Add one assertion to the scripted-spawn route tests: the fake spawn's `args` and the logged error body contain no secret.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "The plan depends on contract behavior \"read from origin/main 0acb422\" but the hard rules cite WU B2's transport (\"exit codes respected once WU B2 lands\"). If B2's exit-code propagation isn't merged into this branch's transport yet, routes reading exit 4 from a raw close code will silently misclassify. The depends_on says 10, 9B — B2 isn't listed.",
+          "suggestion": "Confirm B2's exit-code handling is present in the base branch before building 412 forwarding on it; if not, add it to depends_on.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "risk ·",
+          "file": null,
+          "line": null,
+          "finding": "The retained PUT is described as serving five shared documents, but the plan does not identify where that restriction is enforced or which `commit-writes.ts` callers remain. A caller scan cannot show whether a direct request can still write an assistant file.",
+          "suggestion": "Inventory the PUT and `commit-writes.ts` callers, including tests and mocks, and record why each remaining production caller needs the route. Resolve requests through an exact server-side allowlist of the five targets. Add route tests that prove the shared documents still work and that assistant paths are refused before any write or commit.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "A 412 has only `lines`, `unfolded`, and `listHash`. Replacing the full cached view loses reminder metadata. Updating the editor’s hash from that response could also let a retry overwrite a change the operator has never reviewed.",
+          "suggestion": "Merge the conflict fields into the cached view and refresh missing metadata as needed. Show the current lines and preserve the operator’s draft, with an explicit step to reopen or reapply it against a current line. Test a removal that shifts line numbers while another operator has an editor open.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk ·",
+          "file": null,
+          "line": null,
+          "finding": "Replacing the `/list` cache from the mutation reply leaves the raw learnings query stale. A list request already in flight can also overwrite the mutation reply with an older snapshot.",
+          "suggestion": "Cancel in-flight list queries before applying the mutation response and invalidate the raw learnings key used by the lead card. Use exact keys so the successful mutation does not immediately trigger a redundant CLI list call.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency ·",
+          "file": null,
+          "line": null,
+          "finding": "A scripted spawn can verify the HTTP response and stdin payload, but it cannot establish that Leadwright writes an audit record naming the operator. The shared HTTP audit sink and Leadwright’s `cli_write` record are separate.",
+          "suggestion": "Pin that acceptance criterion to a Leadwright contract test at the supported revision, or verify it with a CLI-only temporary fixture if the harness supports that without starting the daemon or an assistant. Also test that a removal reported with `applied: false` leaves the line visible and shows a failure.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach ·",
+          "file": null,
+          "line": null,
+          "finding": "Process lifecycle changes, UNC restrictions, and wizard state fixes add regression surface to an otherwise focused change. In particular, closing local pipes after an exited CLI does not establish that descendants have stopped, so the proposed slot release cannot guarantee the stated cap on live skill-check processes.",
+          "suggestion": "Keep this iterate focused on learning-line writes, the shared wiring they use, and PUT retirement. Handle skill-check lifecycle and wizard fixes separately, where the Windows process behavior can be tested against an explicit release condition.  The CLI-backed edit and remove approach is sound. Before implementation, tighten the retained PUT boundary, specify cache and conflict behavior, and identify the evidence that will verify operator attribution.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-02T22:41:38.994903+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** The carry-over from WU 14B says editing a line must invalidate the shared read-only key `[\"org\",\"lead-learnings\",id]` (the LeadCard viewer). The mini-plan says \"a success replaces the list from the reply,\" which covers only the `list` subkey. If the edit/remove reply replaces the list cache but the raw-learnings key is never invalidated, the lead card and any read-only view show stale file contents until an unrelated refetch.\n  **Suggestion:** On edit/remove success (and on 412), invalidate the whole `[\"org\",\"lead-learnings\",id]` prefix so both the raw read and the list refetch; state explicitly which keys settle from the reply vs. refetch.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** The plan maps only exit 4 (412) and doesn't say how the other contract exits reach HTTP: 3 (validation), 5 (denied — bad operator secret), 6 (not-found), 7 (invalid-state), 8 (busy/lock), 1/`applied:false` (audit write failed — the change may have been applied but the operator is told it failed, inviting a duplicate edit). Especially exit 1 and exit 8 have real UX/consistency consequences the client must distinguish.\n  **Suggestion:** Enumerate the exit→HTTP→client mapping in the plan, including: busy (8) is retryable and must not be shown as a hard failure; `applied:false` (exit 1) must trigger a refetch, not an offer to re-edit.\n\n- **Category: edge-case — Severity: low**\n  **Finding:** Leadwright's conflict `current` carries no `remind`, and the edit/remove reply replaces the whole list. If `AssistantLearned`/`FoldReminders` renders `remind` from whatever object it last got, a 412 or an edit reply would clobber the reminder state to \"no reminders.\"\n  **Suggestion:** Keep reminders sourced only from the `learning list` payload; treat edit/remove replies and `current` as lines-only.\n\n- **Category: risk — Severity: low**\n  **Finding:** The Windows orphan fix (carried 9B medium) adds a s […truncated]\n\n[openai] 1. **Category:** risk · **Severity:** high  \n   **Finding:** The retained PUT is described as serving five shared documents, but the plan does not identify where that restriction is enforced or which `commit-writes.ts` callers remain. A caller scan cannot show whether a direct request can still write an assistant file.  \n   **Suggestion:** Inventory the PUT and `commit-writes.ts` callers, including tests and mocks, and record why each remaining production caller needs the route. Resolve requests through an exact server-side allowlist of the five targets. Add route tests that prove the shared documents still work and that assistant paths are refused before any write or commit.\n\n2. **Category:** edge-case · **Severity:** medium  \n   **Finding:** A 412 has only `lines`, `unfolded`, and `listHash`. Replacing the full cached view loses reminder metadata. Updating the editor’s hash from that response could also let a retry overwrite a change the operator has never reviewed.  \n   **Suggestion:** Merge the conflict fields into the cached view and refresh missing metadata as needed. Show the current lines and preserve the operator’s draft, with an explicit step to reopen or reapply it against a current line. Test a removal that shifts line numbers while another operator has an editor open.\n\n3. **Category:** risk · **Severity:** medium  \n   **Finding:** Replacing the `/list` cache from the mutation reply leaves the raw learnings query stale. A list request already in flight can also overwrite the mutation reply with an older snapshot.  \n   **Suggestion:** Cancel in-flight list queries before applying the mutation response and invalidate the raw learnings key used by the lead card. Use exact keys so the successful mutation does not immediately trigger a redundant CLI list call.\n\n4. **Category:** dependency · **Severity:** medium  \n   **Finding:** A scripted spawn can verify the HTTP response and stdin payload, but it cannot establish that Leadwright writes an audi […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/org/assistant/AssistantLearned.tsx",
+          "line": 157,
+          "finding": "A failed list refetch still hides the cached lines (list.isError ? undefined : list.data). With the list now behind the shared read limiter, a 429 leadwright_busy on a focus refetch swaps the sheet for the read-only file and unmounts any open editor, losing the typed draft. The ADR disposition claims the opposite.",
+          "suggestion": "Keep rows and drafts mounted when a refetch fails with cached data; show a could-not-refresh note and keep Edit/Remove/Fold disabled until a refetch succeeds, or treat 429 as keep-previous. Correct the ADR text.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/org/assistant/AssistantLearned.tsx",
+          "line": 47,
+          "finding": "foldErrorText now serves fold, save and remove but keeps its fold-only name and repeats a nested ternary twice.",
+          "suggestion": "Rename to learningsErrorText and use one DONE lookup.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/routes/org-assistant-wizard.ts",
+          "line": 254,
+          "finding": "Busy check skillChecks.size >= MAX || liveSkillChecks >= MAX has a redundant first half.",
+          "suggestion": "Keep only liveSkillChecks as the bound.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/org/__tests__/no-leadsroot-file-put.test.ts",
+          "line": 848,
+          "finding": "The AC 3 scan pins exact file lists and a source-shape regex; an unrelated rename breaks it while test/mock callers are excluded.",
+          "suggestion": "Assert absence of write callers outside an allowlist; drop the source-shape regex.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T23:26:02.233074+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "run_id iterate-2026-12-02-14c-learning-lines; orchestrator 3f-bis Stage 2 at pinned head 34bd8d1, merge-base a24811a. No blocking defects. Secret handling, 412 projection, guard order, onClosed wiring, slot release idempotence, win32 taskkill skip, UNC/device refusal, lead-doc-read double guard and the AC 3 scan checked and sound. The medium (failed refetch hides cached lines and unmounts open editors) is carried over to the campaign follow-up list (12-watcher-items.md)."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "server/src/core/leadwright-process.ts",
+          "line": 162,
+          "finding": "Claim under doubt: taskkill is never run on a possibly reused PID — A narrow window remains between the exitCode check and taskkill opening the PID; pre-existing, shrunk by this unit.",
+          "suggestion": "Name the residual window in the Known-gap comment or rebut it.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "server/src/core/leadwright-cli-client.ts",
+          "line": 235,
+          "finding": "Claim under doubt: onClosed reports the end of the one child the caller started — runLeadwrightOperatorCli forwards {...options} incl. onClosed to checkLeadwrightCliContract; a future operator caller passing onClosed would release on the probe's close.",
+          "suggestion": "Strip onClosed in the contract probe options or pin it with a test.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "server/src/routes/org-assistant-wizard.ts",
+          "line": 254,
+          "finding": "Claim under doubt: slot accounting bounds live skill-check processes per target — skillChecks.delete(target) at settle lets a second check on the same folder start while a killed process still runs.",
+          "suggestion": "Keep the target busy until release() or rebut that a double check is safe.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary/contract",
+          "file": "server/src/external/org/__tests__/no-leadsroot-file-put.test.ts",
+          "line": 1,
+          "finding": "Claim under doubt: no caller can write under leadsRoot through PUT /api/external/org/file — The route still writes the five shared documents under leadsRoot; the claim reads stronger than what was built.",
+          "suggestion": "Word the evidence as no assistant file writable and no WebUI caller.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "server/src/routes/org.ts",
+          "line": 1,
+          "finding": "Claim under doubt: coalescing learning list calls is safe — A list request after a write can merge into a list process that started before it and get pre-write hashes (self-heals via one 412).",
+          "suggestion": "Rebut via the 412 path or skip the merge key after writes.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "client/src/components/org/assistant/AssistantLearned.tsx",
+          "line": 1,
+          "finding": "Claim under doubt: an open editor keeps what the operator typed — Removing an earlier line renumbers the open line, its key line-hash changes, the editor remounts and the draft is lost.",
+          "suggestion": "Key by hash or disable other lines while an editor is open.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary/contract",
+          "file": "server/src/routes/org-learnings.ts",
+          "line": 1,
+          "finding": "Claim under doubt: the WebUI keeps working against the checked CLI contract — pickLine requires a per-line hash; a contract-v1 Leadwright without it makes every list 502.",
+          "suggestion": "Confirm hash shipped with learning list under v1 at 0acb422, or show hashless lines read-only.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T23:26:02.510215+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "line — `server/src/external/org/lead-doc-read.ts",
+          "line": 96,
+          "finding": "The new containment check uses the assistant directory as its trust root without first verifying that the directory itself resolves inside `leadsRoot`. If `<leadsRoot>/<id>` is a junction to an external directory, the root and file resolve under the same external directory, so the check can pass. The previous `leadsRoot`-relative check rejected that case.",
+          "suggestion": "Keep the resolved `leadsRoot` check as well as the assistant-directory check. Add a regression test where the assistant directory itself is a junction.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "line — `client/src/components/org/assistant/AssistantLearned.tsx",
+          "line": 143,
+          "finding": "A failed background list refresh hides cached learning lines and unmounts the line editors. This drops a draft if a window-focus refresh fails while the operator is editing, and it misses the carried-over requirement to render cached data when available.",
+          "suggestion": "Keep cached rows and drafts visible after a refresh failure. Show that the refresh failed and disable writes until the list refreshes successfully.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "line — `server/src/routes/__tests__/org-learning-lines.test.ts",
+          "line": 156,
+          "finding": "The removal test asserts that the request passed the WebUI guard and that the CLI received the operator secret. Its scripted CLI never writes an audit record, so the test would still pass if Leadwright omitted the removal audit or attributed it to the wrong caller.",
+          "suggestion": "Add a gated contract test using a temporary checkout fixture that runs the removal and asserts the resulting audit record identifies the caller as `operator`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "line — `server/src/external/org/__tests__/no-leadsroot-file-put.test.ts",
+          "line": 53,
+          "finding": "The retirement scan excludes test directories and test fixtures, so a legacy PUT caller or mock in those files passes the check. The client scan can also miss a caller when the route and HTTP method are defined in separate modules.",
+          "suggestion": "Include tests and mocks with explicit exceptions for intentional contract coverage. Add a scanner fixture that verifies the check catches a PUT built from a shared route constant.  Overall assessment — ship-with-fixes. The edit and removal flow is in place, but the raw-read containment regression needs fixing and the removal audit acceptance criterion still needs direct behavioral coverage. This review used the supplied diff and specification excerpt because workspace commands were blocked.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-02T22:56:10.969286+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] Findings (all verified against the diff; this is a large, well-tested change):\n\n- Category: spec | Severity: low | server/src/routes/org.ts (registerLearningRoutes call) — The comment above the call still says the list \"stays outside the read limiter (a write must never be answered with another caller's result)\", but the code now passes `cliReads`, and the new test asserts concurrent lists of one assistant are coalesced into one process. The WU 10 carry-over asked for a *cap-only* slot; coalescing means a second caller receives the first caller's result. For `learning list` (deterministic projection) this is likely harmless, but the stale comment and the coalescing behavior should be reconciled — either fix the comment and record why coalescing a reminder-writing POST is safe, or use a cap-only slot.\n\n- Category: spec | Severity: low | client/src/components/org/assistant/AssistantSections.tsx — The 14B carry-over (\"checks learnings.isError before data, so a failed background refetch hides cached learnings\") is not visibly fixed: only the file-header comment changed; the raw-viewer render logic (`[\"org\",\"lead-learnings\",id]` query) is untouched in this diff. The 14C text claims it is \"resolved for this sheet (data is rendered whenever defined)\", which holds for `AssistantLearned`'s own list query but is not shown for AssistantSections. If the 14B fix landed in an earlier commit, fine; otherwise this carry-over is still open.\n\n- Category: edge-case | Severity: low | server/src/routes/org.ts (learnings read) — `leadLearningsReadCore(leadDeps, leadId, learningsPath.replace(...))` now throws a TypeError (→ 500) if `learnings_path` is ever absent from leadwright.json, where the old code produced a (wrong but non-crashing) path. This is fully safe only if the B1 validated reader makes the field mandatory; confirm that, or guard with a 404/\"no learnings_path\" answer.\n\n- Category: bug | Severity: low | server/src/routes/org-assistant-wizard.ts (skill-check slot  […truncated]\n\n[openai] - Category: regression\n  - Severity: medium\n  - File:line — `server/src/external/org/lead-doc-read.ts:96`\n  - Finding: The new containment check uses the assistant directory as its trust root without first verifying that the directory itself resolves inside `leadsRoot`. If `<leadsRoot>/<id>` is a junction to an external directory, the root and file resolve under the same external directory, so the check can pass. The previous `leadsRoot`-relative check rejected that case.\n  - Suggestion: Keep the resolved `leadsRoot` check as well as the assistant-directory check. Add a regression test where the assistant directory itself is a junction.\n\n- Category: spec\n  - Severity: low\n  - File:line — `client/src/components/org/assistant/AssistantLearned.tsx:143`\n  - Finding: A failed background list refresh hides cached learning lines and unmounts the line editors. This drops a draft if a window-focus refresh fails while the operator is editing, and it misses the carried-over requirement to render cached data when available.\n  - Suggestion: Keep cached rows and drafts visible after a refresh failure. Show that the refresh failed and disable writes until the list refreshes successfully.\n\n- Category: test\n  - Severity: medium\n  - File:line — `server/src/routes/__tests__/org-learning-lines.test.ts:156`\n  - Finding: The removal test asserts that the request passed the WebUI guard and that the CLI received the operator secret. Its scripted CLI never writes an audit record, so the test would still pass if Leadwright omitted the removal audit or attributed it to the wrong caller.\n  - Suggestion: Add a gated contract test using a temporary checkout fixture that runs the removal and asserts the resulting audit record identifies the caller as `operator`.\n\n- Category: test\n  - Severity: low\n  - File:line — `server/src/external/org/__tests__/no-leadsroot-file-put.test.ts:53`\n  - Finding: The retirement scan excludes test directories and test fixtures, so a legacy PUT caller or  […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T23:26:01.966879+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantLearned.tsx:102",
+          "reason": "Edit and remove send --line/--if-match through the operator CLI. A Leadwright conflict (exit 4) becomes a 412 that carries current lines, projected by pickCurrentLearnings (org-learning-lines.ts:83 with LEARNING_ANSWER). settleError puts those lines into the list cache, and foldErrorText says the line changed and the list below is current. Server, client and e2e tests cover this.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-learning-lines.ts:81",
+          "reason": "Remove runs through runLeadwrightOperatorCli with only the operator secret on stdin and the line/hash in argv, behind the shared operator guard and audit sink. Leadwright makes the operator the caller of its cli_write audit entry. Doubt: that audit entry is proven only by Leadwright's own test at 0acb422 (cited in the ADR), not by a test in this repo.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantLearnedLine.tsx:1",
+          "reason": "The editor sends only the words. settleOk writes the reply into the list cache and invalidates only the exact raw-file key and the reminders key, so learning list is not run a second time. A test checks the list call count stays at 1.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/external/org/__tests__/no-leadsroot-file-put.test.ts:1",
+          "reason": "No client or server code calls the PUT, and learnings are changed only through learning edit|remove. The PUT's allowlist is exactly the five shared org documents and refuses assistant files without changing their bytes.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-assistant-wizard.ts:185",
+          "reason": "isSkillCheckTarget refuses UNC and device targets before runCli.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-assistant-wizard.ts:254",
+          "reason": "liveSkillChecks keeps a slot until onClosed; a test shows the third check gets 429 until one child closes. The 5-minute hold cap and win32 pipe release are recorded Known gaps.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T22:49:07.738980+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T22:42:21.399985+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

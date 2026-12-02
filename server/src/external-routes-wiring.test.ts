@@ -142,6 +142,16 @@ describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU
       const fold = await router.request("/api/org/leads/planner/learnings/fold", { method: "POST", headers, body: JSON.stringify({ listHash: "0123456789abcdef" }) });
       expect(fold.status).toBe(403);
       expect(await fold.json()).toEqual({ error: "operator_route_refused", reason: "origin_missing" });
+      // WU 14C: editing and removing a learnings line ride on the same router, guard and sink as the fold.
+      const lineWrites = [
+        ["/api/org/leads/planner/learnings/edit", JSON.stringify({ line: 1, hash: "0123456789abcdef", text: "words" })],
+        ["/api/org/leads/planner/learnings/remove", JSON.stringify({ line: 1, hash: "0123456789abcdef" })],
+      ] as const;
+      for (const [route, body] of lineWrites) {
+        const res = await router.request(route, { method: "POST", headers, body });
+        expect(res.status, route).toBe(403);
+        expect(await res.json(), route).toEqual({ error: "operator_route_refused", reason: "origin_missing" });
+      }
       const start = await router.request(START_ROUTE.replace(":id", "t1"), { method: "POST", headers, body: "{}" });
       expect(start.status).toBe(403);
       // WU 6: the approval routes ride on the same router, guard and sink.
@@ -160,6 +170,7 @@ describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU
       const lines = readFileSync(path.join(registryDir, OPERATOR_ROUTE_AUDIT_FILE), "utf8").trim().split("\n");
       expect(lines.map((l) => JSON.parse(l).path)).toEqual([
         "/api/org/leads/planner/learnings/fold",
+        ...lineWrites.map(([route]) => route),
         START_ROUTE.replace(":id", "t1"),
         ...approvals.map(([route]) => route),
       ]);
@@ -199,13 +210,20 @@ describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU
         expect(res.status, route).toBe(403);
         expect(await res.json()).toEqual({ error: "operator_route_refused", reason: "origin_missing" });
       }
-      // A cross-site POST is refused too (the wizard's orgWriteGuard answers before the operator guard there).
+      // A cross-site POST is refused too, with the code of the guard that answers it: the wizard's orgWriteGuard runs
+      // BEFORE the operator guard there, so a cross-site wizard refusal is NOT in the operator audit (recorded, WU 14C);
+      // the start router's routes run the operator guard first, so theirs are (asserted below).
       for (const [router, route, body] of writes) {
         const res = await router.request(route, { method: "POST", headers: { ...headers, origin: "https://evil.example", "sec-fetch-site": "cross-site" }, body });
         expect(res.status, route).toBe(403);
+        expect((await res.json()).error, route).toBe(router === wizard ? "cross_site_refused" : "operator_route_refused");
       }
       const lines = readFileSync(path.join(registryDir, OPERATOR_ROUTE_AUDIT_FILE), "utf8").trim().split("\n").map((l) => JSON.parse(l));
       for (const [, route] of writes) expect(lines.some((l) => l.path === route && l.userAgent === "curl/8"), route).toBe(true);
+      for (const [router, route] of writes) {
+        if (router === wizard) continue;
+        expect(lines.filter((l) => l.path === route && l.userAgent === "curl/8"), route).toHaveLength(2);
+      }
       expect(existsSync(path.join(registryDir, `${OPERATOR_ROUTE_AUDIT_FILE}.1`))).toBe(false);
     } finally {
       warn.mockRestore();

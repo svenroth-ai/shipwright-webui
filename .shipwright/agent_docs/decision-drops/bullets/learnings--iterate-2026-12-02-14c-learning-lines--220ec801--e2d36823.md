@@ -1,0 +1,1 @@
+- (2026-12-02) iterate/14C — a doubt review found a test passing for the wrong reason: a refusal assertion that sent a wrong If-Match also got 409 from the fingerprint; send the real fingerprint and assert the exact error code. [→ iterate-2026-12-02-14c-learning-lines]

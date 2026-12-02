@@ -143,6 +143,19 @@ describe("GET /api/org/assistants/skill-check — the synchronous check, no task
   });
 
   // @covers FR-01.73
+  it("refuses a UNC share and a device path without running anything: Leadwright must never be asked to open a host the operator did not name (WU 14C)", async () => {
+    const { app, runCli } = setup();
+    for (const target of ["\\\\host\\share\\skill", "//host/share/skill", "\\\\?\\C:\\skills", "\\\\.\\pipe\\x", "//?/C:/skills", "\\??\\UNC\\host\\share", "\\skills\\x"]) {
+      expect((await app.request(`/api/org/assistants/skill-check?target=${encodeURIComponent(target)}`)).status, target).toBe(400);
+    }
+    expect(runCli).not.toHaveBeenCalled();
+    // A drive path and a POSIX path still pass.
+    runCli.mockResolvedValue(ok({ skill: "x", durationMs: 1, intent: INTENT, control: { underControl: true, changedSinceControl: false } }));
+    expect((await app.request(`/api/org/assistants/skill-check?target=${encodeURIComponent("D:/skills/x")}`)).status).toBe(200);
+    expect((await app.request(`/api/org/assistants/skill-check?target=${encodeURIComponent("/home/me/skills/x")}`)).status).toBe(200);
+  });
+
+  // @covers FR-01.73
   it("refuses a target the CLI could read as an option, or a relative path, without running anything", async () => {
     const { app, runCli } = setup();
     for (const target of ["--stdin", "skills/x", "", "you"]) {
@@ -334,6 +347,34 @@ describe("plan-review hardening — reads a page on another site can start, bodi
     expect(runCli).not.toHaveBeenCalled();
     expect(checkContract).not.toHaveBeenCalled();
     expect((await app.request("/api/org/assistants/create-availability", { headers: { "sec-fetch-site": "same-origin" } })).status).toBe(200);
+  });
+
+  // @covers FR-01.73
+  it("a check ended at the deadline keeps its slot until its process is really gone, so the cap bounds live processes (WU 14C)", async () => {
+    const { app, runCli } = setup();
+    const closers: Array<() => void> = [];
+    const killed: LeadwrightCliOutcome = { kind: "transport_failed", code: "not_run", reason: "timed out", outcomeUnknown: true };
+    runCli.mockImplementation(async (_root, _args, opts) => {
+      closers.push((opts as { onClosed: () => void }).onClosed);
+      return killed;
+    });
+    expect((await app.request("/api/org/assistants/skill-check?target=planner")).status).toBe(502);
+    expect((await app.request("/api/org/assistants/skill-check?target=publisher")).status).toBe(502);
+    // Both answers settled, both children still alive: nothing new may start.
+    const third = await app.request("/api/org/assistants/skill-check?target=writer");
+    expect(third.status).toBe(429);
+    expect(runCli).toHaveBeenCalledTimes(2);
+    closers[0]();
+    runCli.mockResolvedValue(ok({ skill: "x", durationMs: 1, intent: INTENT, control: { underControl: true, changedSinceControl: false } }));
+    expect((await app.request("/api/org/assistants/skill-check?target=writer")).status).toBe(200);
+  });
+
+  // @covers FR-01.73
+  it("a check that ended with its process (a reply, or nothing started) frees its slot at once", async () => {
+    const { app, runCli } = setup();
+    runCli.mockResolvedValue({ kind: "not_configured" });
+    for (const target of ["planner", "publisher", "writer", "editor"]) expect((await app.request(`/api/org/assistants/skill-check?target=${target}`)).status).toBe(503);
+    expect(runCli).toHaveBeenCalledTimes(4);
   });
 
   // @covers FR-01.73

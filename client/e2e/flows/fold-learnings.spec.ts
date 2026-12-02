@@ -19,7 +19,8 @@ import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
 import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
 
 const LEADS_ROOT = guardedLeadsRoot();
-const LINES = ["- 2026-11-01: a post says what you gain", "- 2026-11-02: short hooks win", "- 2026-11-03: one call to action"];
+const LINES = ["- 2026-11-01: a post says what you gain → task-1", "- 2026-11-02: short hooks win → task-2", "- 2026-11-03: one call to action → task-3"];
+const hashOf = (n: number) => String(n).repeat(16);
 
 function writeState(withReminder: boolean) {
   const doc = JSON.parse(leadwrightStateJson({ planner: { name: "Content planner", stage: "proposes" } }));
@@ -33,7 +34,7 @@ function writeState(withReminder: boolean) {
 
 function listView(folded: boolean) {
   return {
-    lines: LINES.map((text, i) => ({ line: i + 1, text, folded, valid: true })),
+    lines: LINES.map((text, i) => ({ line: i + 1, text, hash: hashOf(i + 1), folded, valid: true })),
     unfolded: folded ? 0 : LINES.length,
     listHash: folded ? "fedcba9876543210" : "0123456789abcdef",
     remind: false,
@@ -83,5 +84,40 @@ test.describe("Fold learnings (assistant-sessions WU 10)", () => {
     await expect(page.getByTestId("assistant-learned-folded-3")).toBeVisible();
     await expect(page.getByTestId("assistant-fold-done")).toContainText("Folded 3 lines");
     await expect(page.getByTestId("inbox-fold-reminders")).toHaveCount(0);
+  });
+
+  // @covers FR-01.71
+  test("Edit sends the line, its fingerprint and only the new words; a stale Remove shows the lines as they are now (WU 14C)", async ({ page }) => {
+    removeLeadsPath(LEADS_ROOT);
+    writeState(false);
+    const sent: unknown[] = [];
+    let lines = [...LINES];
+    const view = () => ({ ...listView(false), lines: lines.map((text, i) => ({ line: i + 1, text, hash: hashOf(i + 1) + "", folded: false, valid: true })), unfolded: lines.length });
+    await page.route("**/api/org/leads/planner/learnings/list", (route) => route.fulfill({ json: view() }));
+    await page.route("**/api/org/leads/planner/learnings/edit", async (route) => {
+      sent.push(route.request().postDataJSON());
+      lines = [lines[0], "- 2026-11-02: short hooks win clearly → task-2", lines[2]];
+      await route.fulfill({ json: view() });
+    });
+    await page.route("**/api/org/leads/planner/learnings/remove", async (route) => {
+      sent.push(route.request().postDataJSON());
+      // Another change moved the lines first: the answer is Leadwright's 412 with the lines as they are now.
+      lines = [lines[0], lines[2]];
+      await route.fulfill({ status: 412, json: { error: "conflict", current: { lines: lines.map((text, i) => ({ line: i + 1, text, hash: hashOf(i + 1), folded: false, valid: true })), unfolded: lines.length, listHash: "0123456789abcdef" } } });
+    });
+    await page.goto("/org/assistants/planner");
+    await page.getByTestId("assistant-learned-edit-2").click();
+    await page.getByTestId("assistant-learned-edit-input-2").fill("short hooks win clearly");
+    await page.getByTestId("assistant-learned-save-2").click();
+    await expect(page.getByTestId("assistant-line-done")).toContainText("Saved line 2");
+    await expect(page.getByTestId("assistant-learned-line-2")).toContainText("short hooks win clearly");
+    expect(sent[0]).toEqual({ line: 2, hash: hashOf(2), text: "short hooks win clearly" });
+
+    await page.getByTestId("assistant-learned-remove-1").click();
+    await page.getByTestId("assistant-learned-remove-confirm-1").click();
+    await expect(page.getByTestId("assistant-line-error")).toContainText("nothing was removed");
+    expect(sent[1]).toEqual({ line: 1, hash: hashOf(1) });
+    await expect(page.getByTestId("assistant-learned-line-3")).toHaveCount(0);
+    await expect(page.getByTestId("assistant-learned-line-2")).toContainText("one call to action");
   });
 });

@@ -43,7 +43,8 @@
 import type { Context, Hono } from "hono";
 
 import { readLeadwrightState, type LeadwrightStateReadDeps } from "../core/leadwright-state-reader.js";
-import { leadwrightCliHttp, runLeadwrightCli, type LeadwrightCliOutcome, type LeadwrightCliReply } from "../core/leadwright-cli-client.js";
+import { runLeadwrightCli, type LeadwrightCliReply } from "../core/leadwright-cli-client.js";
+import { answerCliOutcome, type CliRead } from "../core/leadwright-cli-answer.js";
 import { stateFailureResponse } from "../external/org/assistants-view.js";
 import { toAssistantPageView } from "../external/org/assistant-page-view.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
@@ -60,10 +61,6 @@ export interface AssistantPageRouteDeps {
   /** Shared with the other org routes that read through the CLI (`org.ts` builds one); default: its own. */
   cliReads?: CliReadLimiter;
 }
-
-const REASON_SLUG = /^[a-z0-9-]{1,64}$/;
-
-export type CliRead<T> = { ok: true; value: T } | { ok: false; response: Response };
 
 export interface CliReadDeps {
   leadsRoot: string;
@@ -82,40 +79,7 @@ export async function cliRead<T>(
   const run = deps.runCli ?? runLeadwrightCli;
   const slot = await deps.cliReads.run(cliReadKey(args), () => run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot }));
   if (!slot.ok) return { ok: false, response: c.json({ error: "leadwright_busy", retryable: true }, 429) };
-  return answerCliOutcome(c, slot.value, args, pick);
-}
-
-/**
- * The browser's answer to one CLI call `<group> <sub> <id> ...`: a refusal as
- * its status, error code and slug reason only (the message stays in the
- * server log); a success only when the reply names that command and id and
- * `pick` finds its fields (502 `leadwright_reply_invalid` otherwise). Shared
- * with WU 10's learnings routes (`org-learnings.ts`).
- */
-export function answerCliOutcome<T>(
-  c: Context,
-  outcome: LeadwrightCliOutcome,
-  args: string[],
-  pick: (reply: LeadwrightCliReply) => T | null,
-  /** false for a reply that names no id (a list: `message list`). */
-  checkId = true,
-): CliRead<T> {
-  if (outcome.kind !== "ok") {
-    const http = leadwrightCliHttp(outcome);
-    const rawReason = outcome.kind === "refused" ? outcome.reply.error?.reason : undefined;
-    // Leadwright's reasons are slugs; anything else (a path, a sentence) stays server-side.
-    const reason = typeof rawReason === "string" && REASON_SLUG.test(rawReason) ? rawReason : undefined;
-    if (outcome.kind === "refused") console.warn(`[org-cli-read] leadwright ${args.slice(0, 2).join(" ")} refused: ${String(outcome.reply.error?.message ?? "").slice(0, 300)}`);
-    const body = { error: http.body.error, ...(typeof reason === "string" ? { reason } : {}) };
-    return { ok: false, response: c.json(body, http.status) };
-  }
-  // B2's client already refuses a reply for another command (expectedCommand); the id is checked here.
-  const value = !checkId || outcome.reply.id === args[2] ? pick(outcome.reply) : null;
-  if (value === null) {
-    console.warn(`[org-cli-read] leadwright ${args.slice(0, 2).join(" ")} gave an unexpected reply`);
-    return { ok: false, response: c.json({ error: "leadwright_reply_invalid" }, 502) };
-  }
-  return { ok: true, value };
+  return answerCliOutcome(c, slot.value, args, pick, { tag: "org-cli-read" });
 }
 
 /** The reply must be for the skill the state file names for this assistant (WU 9B, from the 14B review). */

@@ -1,0 +1,5 @@
+{"stage":"doubt","doubts":[
+{"severity":"medium","lens":"boundary","claim_under_doubt":"The kept PUT cannot write an assistant file (test)","disproof_attempt":"The charter case sent a wrong If-Match, so 409 came from the fingerprint, not the freeze. Fixed: real fingerprint and exact error codes.","file":"server/src/external/org/__tests__/no-leadsroot-file-put.test.ts","what_would_resolve_it":"Send the real fingerprint and assert the error code (done)."},
+{"severity":"medium","lens":"concurrency","claim_under_doubt":"A skill-check slot is freed when the process really ends","disproof_attempt":"When the tree kill misses a descendant on win32 the slot waits for the 5 minute hold cap.","file":"server/src/core/leadwright-process.ts","what_would_resolve_it":"Recorded as a Known gap (Job Object follow-up)."},
+{"severity":"medium","lens":"contract","claim_under_doubt":"A failed write is never shown as saved or not saved wrongly","disproof_attempt":"An unreadable reply after a landed write answered a bare 502.","file":"server/src/core/leadwright-cli-answer.ts","what_would_resolve_it":"outcomeUnknown on write replies (done)."}
+]}
