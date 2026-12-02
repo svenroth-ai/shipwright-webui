@@ -121,8 +121,6 @@ const READER_ONLY_GETS = new Set([
   "/api/org/domains",
   // WU 10: the Inbox's fold reminders, read from leadwright.json (no CLI).
   "/api/org/learning-fold-reminders",
-  // WU 6: what waits for the operator, read from leadwright.json (no CLI).
-  "/api/org/assistant-items",
 ]);
 
 describe("every /api/org GET is classified", () => {
@@ -134,7 +132,7 @@ describe("every /api/org GET is classified", () => {
     const guarded = paths.filter((p) => gets.some((r) => r.path === p && r.handler === cliReadSiteGuard));
     const unclassified = paths.filter((p) => !READER_ONLY_GETS.has(p) && !guarded.includes(p));
     expect(unclassified).toEqual([]);
-    expect(guarded.sort()).toEqual(["/api/org/archived/:leadId/restore-preview", "/api/org/leads/:leadId/control-status", "/api/org/leads/:leadId/skill"]);
+    expect(guarded.sort()).toEqual(["/api/org/archived/:leadId/restore-preview", "/api/org/assistant-items", "/api/org/leads/:leadId/control-status", "/api/org/leads/:leadId/messages", "/api/org/leads/:leadId/skill"]);
   });
 });
 

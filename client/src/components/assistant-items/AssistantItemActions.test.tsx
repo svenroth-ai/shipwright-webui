@@ -34,6 +34,8 @@ const item = (over: Partial<AssistantItemView> = {}): AssistantItemView => ({
   reason: null,
   outputName: "Content plan",
   sessionTaskId: "task-7",
+  messageText: null,
+  messageToName: null,
   ...over,
 });
 
@@ -240,6 +242,8 @@ describe("AssistantItemActions (WU 14D, AS-19)", () => {
 
   // @covers FR-01.71
   it("says each refusal in plain words; Leadwright's own sentence only for its refusals", () => {
+    expect(decisionErrorText(new ApiError("decision_in_progress", 409, { error: "decision_in_progress", retryable: true }))).toContain("still running");
+    expect(mayHaveRun(new ApiError("decision_in_progress", 409, { error: "decision_in_progress" }))).toBe(false);
     expect(decisionErrorText(new ApiError("conflict", 412, { error: "conflict", message: "x" }))).toContain("changed since you saw it");
     expect(decisionErrorText(new ApiError("denied", 403, { error: "denied", message: "only the approver approves" }))).toBe("only the approver approves");
     expect(decisionErrorText(new ApiError("operator_secret_unavailable", 503, { error: "operator_secret_unavailable" }))).toContain("operator secret");

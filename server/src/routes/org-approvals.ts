@@ -62,6 +62,7 @@ import {
 } from "../core/leadwright-cli-client.js";
 import { readLeadwrightState, type LeadwrightStateReadDeps } from "../core/leadwright-state-reader.js";
 import { hostAllowlist, LEAD_ID_RE } from "../external/org/_helpers.js";
+import { readBody, readReason } from "./org-approval-input.js";
 import { stateFailureResponse } from "../external/org/assistants-view.js";
 import type { AssistantItemView, AssistantItemsView, ItemDecisionView, OutputConfirmView, TrustView } from "../types/org-items.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
@@ -70,70 +71,11 @@ import { orgWriteGuard } from "./org-write-guard.js";
 
 /** An item or output key (Leadwright's record key pattern): starts alphanumeric, so it never reads as an option. */
 export const RECORD_KEY_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
-const REASON_MAX = 2000;
-/** Leadwright's reason rule: one of these characters anywhere makes the reason invalid (a code-point check, not a regex literal, so no control or separator character sits in this source). */
-function hasForbiddenChar(text: string): boolean {
-  for (const ch of text) {
-    const cp = ch.codePointAt(0)!;
-    if (
-      (cp <= 0x08) ||
-      cp === 0x0b ||
-      cp === 0x0c ||
-      (cp >= 0x0e && cp <= 0x1f) ||
-      (cp >= 0x7f && cp <= 0x9f) ||
-      cp === 0x2028 ||
-      cp === 0x2029 ||
-      (cp >= 0x202a && cp <= 0x202e) ||
-      (cp >= 0x2066 && cp <= 0x2069)
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
 const WARNING_MAX = 300;
 /** A decision body is a reason of at most 2000 characters: anything past 8 KB is refused (413) before it is buffered. */
 const MAX_BODY_BYTES = 8 * 1024;
 
-export interface AssistantItemsDeps {
-  leadsRoot: string;
-  openSync?: LeadwrightStateReadDeps["openSync"];
-}
-
-/** The open items of a state file that wait for the operator, oldest first. */
-export function assistantItems(c: Context, deps: AssistantItemsDeps): Response {
-  const read = readLeadwrightState(deps.leadsRoot, { openSync: deps.openSync });
-  if (!read.ok) {
-    const failure = stateFailureResponse(read);
-    return c.json(failure.body, failure.status);
-  }
-  if (read.state.itemsInvalid !== undefined) return c.json({ error: "leadwright_state_invalid", detail: read.state.itemsInvalid }, 502);
-  const assistants = read.state.assistants ?? {};
-  const outputs = read.state.outputsInvalid === undefined ? (read.state.outputs ?? {}) : {};
-  const items: AssistantItemView[] = [];
-  for (const [itemId, item] of Object.entries(read.state.items ?? {})) {
-    if (item.state !== "open" || item.kind === "learning_fold") continue;
-    const output = (item.kind === "output_approval" || item.kind === "assistant_approval") && item.ref !== undefined && Object.hasOwn(outputs, item.ref) ? outputs[item.ref] : undefined;
-    items.push({
-      itemId,
-      kind: item.kind,
-      assistantId: item.assistant,
-      assistantName: Object.hasOwn(assistants, item.assistant) ? assistants[item.assistant].name : item.assistant,
-      at: item.at,
-      reason: item.reason ?? null,
-      outputName: output?.name ?? null,
-      sessionTaskId: item.sessionTaskId ?? null,
-    });
-  }
-  items.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.itemId.localeCompare(b.itemId));
-  const body: AssistantItemsView = { items };
-  return c.json(body, 200);
-}
-
-/** `GET /api/org/assistant-items`; registered inside `createOrgApiRouter` (host allowlist + orgWriteGuard run first). */
-export function registerAssistantItemsRoute(app: Hono, deps: AssistantItemsDeps): void {
-  app.get("/api/org/assistant-items", (c) => assistantItems(c, deps));
-}
+export { assistantItems, registerAssistantItemsRoute, type AssistantItemsDeps } from "./org-assistant-items.js";
 
 export interface ApprovalRouterDeps {
   leadsRoot: string;
@@ -148,30 +90,6 @@ export interface ApprovalRouterDeps {
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const str = (value: unknown): string | null => (typeof value === "string" ? value : null);
-
-type Picked<T> = { ok: true; value: T } | { ok: false; response: Response };
-
-/** The JSON object body of a request, `{}` for an empty one; a body that is not one object is 400. */
-async function readBody(c: Context): Promise<Picked<Record<string, unknown>>> {
-  const text = await c.req.text();
-  if (text.trim() === "") return { ok: true, value: {} };
-  try {
-    const value: unknown = JSON.parse(text);
-    if (isObject(value)) return { ok: true, value };
-  } catch {
-    // fall through
-  }
-  return { ok: false, response: c.json({ error: "invalid_body" }, 400) };
-}
-
-/** The optional reason of a body: absent/blank is `undefined`; a bad one is 400 `invalid_reason`. */
-function readReason(c: Context, body: Record<string, unknown>, required: boolean): Picked<string | undefined> {
-  const raw = body.reason;
-  const text = typeof raw === "string" ? raw.trim() : raw === undefined || raw === null ? "" : null;
-  if (text === null || text.length > REASON_MAX || hasForbiddenChar(text)) return { ok: false, response: c.json({ error: "invalid_reason" }, 400) };
-  if (text === "") return required ? { ok: false, response: c.json({ error: "reason_required" }, 400) } : { ok: true, value: undefined };
-  return { ok: true, value: text };
-}
 
 /** Leadwright must be set up (a state file exists): the Leadwright features are absent, not broken, without it. */
 function requireLeadwright(c: Context, deps: ApprovalRouterDeps): Response | null {
@@ -246,6 +164,18 @@ function pickTrust(id: string, approver: string, requested: boolean): (reply: Le
 export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): void {
   const capBody = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "body_too_large" }, 413) });
   const guards = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard, capBody);
+  // One decision per item (or output) at a time, across every tab and device of this server: the CLI call is not
+  // aborted when a client drops, so a second request while it runs is answered 409 instead of a second CLI call (WU 7).
+  const inFlight = new Set<string>();
+  const exclusive = async (key: string, run: () => Promise<Response>, c: Context): Promise<Response> => {
+    if (inFlight.has(key)) return c.json({ error: "decision_in_progress", retryable: true }, 409);
+    inFlight.add(key);
+    try {
+      return await run();
+    } finally {
+      inFlight.delete(key);
+    }
+  };
 
   const decide = (verb: "approve" | "decline") =>
     app.post(`/api/org/items/:itemId/${verb}`, guards, async (c) => {
@@ -258,7 +188,7 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
       const absent = requireLeadwright(c, deps);
       if (absent !== null) return absent;
       const args = ["item", verb, id, ...(reason.value === undefined ? [] : [`--reason=${reason.value}`])];
-      return operatorCall(c, deps, args, pickDecision(id, verb));
+      return exclusive(`item:${id}`, () => operatorCall(c, deps, args, pickDecision(id, verb)), c);
     });
   decide("approve");
   decide("decline");
@@ -272,7 +202,8 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
     if (!reason.ok) return reason.response;
     const absent = requireLeadwright(c, deps);
     if (absent !== null) return absent;
-    return operatorCall(c, deps, ["output", "confirm", id, ...(reason.value === undefined ? [] : [`--reason=${reason.value}`])], pickConfirm(id));
+    const args = ["output", "confirm", id, ...(reason.value === undefined ? [] : [`--reason=${reason.value}`])];
+    return exclusive(`output:${id}`, () => operatorCall(c, deps, args, pickConfirm(id)), c);
   });
 
   app.post("/api/org/leads/:leadId/trust", guards, async (c) => {

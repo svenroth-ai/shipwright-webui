@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-02-7-messages-ui",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The inbox shows \"the three actions\" for message items, but the consumed contract explicitly refuses `item decline` on message items (validation in Leadwright). The client will render a Decline button that can never succeed.",
+          "suggestion": "Hide or disable Decline (and adapt the copy) for `kind: \"message\"` items, and add a test asserting the client does not offer Decline there. Note the gap in the iterate spec — the AC \"three actions\" contradicts the contract.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Fetching message text via `message list --assistant` is one CLI subprocess per sender per inbox GET. If the inbox polls (14D established a query client), this can spawn a process per poll per held message — latency and daemon-load risk, and a hung CLI stalls the whole item list route.",
+          "suggestion": "Cache the message read keyed by (sender, message ref) with the message id/ref as invalidation, run the CLI reads with a timeout and fail-open (omit text, keep Approve disabled per the \"never approved blind\" rule), and only issue the read while a `message` item is actually open. The spec says \"one read per sender, only while a message item is open\" — make that a hard implementation constraint in the route, not an intention.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The in-flight 409 set has no stated eviction. If `leadwright item approve` hangs (exit code 8 is busy; a hang is worse), the item is locked behind 409s indefinitely and Approve is effectively bricked for that item until server restart.",
+          "suggestion": "Bound the set entry with the CLI call's own timeout and clear it in a `finally`; if the CLI already has its own lock/timeout, cite it as the guard instead (the alternative the 14D carry-over allowed).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Moving the item list and body-reading out of `org-approvals.ts` into two new files is a real refactor inside a \"small\" unit. Existing inbox/decision tests and routes that import from org-approvals.ts may break, and the route paths/auth middleware must survive the move unchanged.",
+          "suggestion": "Keep the HTTP paths, middleware chain, and status codes byte-identical; keep the moved helpers exported from their original module temporarily if needed. Verify the existing org-approvals tests still pass against the new module boundaries before adding new ones.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "A message with `state: \"proposed\"` on the sender's page vs `sent` on the recipient's page, plus `refused`/`answered` states — the \"Doing now\" listing doesn't say how states are rendered or filtered (e.g., does a refused message still show under Doing now?).",
+          "suggestion": "Specify the state→UI mapping in the iterate spec (e.g., proposed shows as \"waiting for approval\" on the sender page; refused/answered messages could stay listed with a badge or be filtered — pick one and test it).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "Message text (up to 4000 chars, agent-authored) and `to` names now flow into client views. Confirm they render through React text nodes (they will, given the codebase, but it's the one new injection surface this unit adds) and that the API response never echoes the daemon token or operator secret alongside them.",
+          "suggestion": "One assertion in the org-messages test that the response payload contains only the mapped message fields.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "The 14D carry-over about carrying `rev`/`--if-match` is correctly deferred (needs Leadwright), but the new `org-assistant-items.ts` will shape the item payload that `rev` must later ride on. Designing the DTO now with an optional `rev` slot costs nothing and avoids a second reshuffle.",
+          "suggestion": "Include an optional `rev?: string` in `AssistantItemView` now (unset until Leadwright lands), noted as forward-compatible.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-02T22:33:38.197557+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: edge-case — Severity: high**\n  **Finding:** The inbox shows \"the three actions\" for message items, but the consumed contract explicitly refuses `item decline` on message items (validation in Leadwright). The client will render a Decline button that can never succeed.\n  **Suggestion:** Hide or disable Decline (and adapt the copy) for `kind: \"message\"` items, and add a test asserting the client does not offer Decline there. Note the gap in the iterate spec — the AC \"three actions\" contradicts the contract.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** Fetching message text via `message list --assistant` is one CLI subprocess per sender per inbox GET. If the inbox polls (14D established a query client), this can spawn a process per poll per held message — latency and daemon-load risk, and a hung CLI stalls the whole item list route.\n  **Suggestion:** Cache the message read keyed by (sender, message ref) with the message id/ref as invalidation, run the CLI reads with a timeout and fail-open (omit text, keep Approve disabled per the \"never approved blind\" rule), and only issue the read while a `message` item is actually open. The spec says \"one read per sender, only while a message item is open\" — make that a hard implementation constraint in the route, not an intention.\n\n- **Category: risk — Severity: medium**\n  **Finding:** The in-flight 409 set has no stated eviction. If `leadwright item approve` hangs (exit code 8 is busy; a hang is worse), the item is locked behind 409s indefinitely and Approve is effectively bricked for that item until server restart.\n  **Suggestion:** Bound the set entry with the CLI call's own timeout and clear it in a `finally`; if the CLI already has its own lock/timeout, cite it as the guard instead (the alternative the 14D carry-over allowed).\n\n- **Category: risk — Severity: medium**\n  **Finding:** Moving the item list and body-reading out of `org-approvals.ts` into two new files is a rea […truncated]\n\n[openai] 1. **Edge-case · High**  \n   **Finding** — The inbox promises three actions, but Leadwright rejects `item decline` for message items. Reusing `AssistantItemActions` unchanged would expose an action that always fails.  \n   **Suggestion** — Define which actions apply to message items and reconcile that with the acceptance criteria. If the three controls must remain visible, disable Decline with a short explanation. A working Decline requires a Leadwright contract change.\n\n2. **Risk · Medium**  \n   **Finding** — Inbox loading now depends on a CLI read per sender. If one read fails or stalls, the plan leaves open whether unrelated items and their actions remain available.  \n   **Suggestion** — Bound each CLI read and handle failures per sender. Keep the inbox usable, show which message could not be loaded, and disable Approve for that item. Test an inbox with both a failed message lookup and a healthy actionable item.\n\n3. **Approach · Medium**  \n   **Finding** — The route is keyed by `/leads/:id`, while `message list --assistant` expects an assistant ID. The plan also leaves the inbox join implicit even though the message ID is a key in the CLI response.  \n   **Suggestion** — Specify how the route resolves the page ID to a registered assistant before invoking the CLI. Join inbox items by `ref` and verify that the returned message matches the item’s sender and is still `proposed`. Test with distinct lead and assistant IDs.\n\n4. **Security · Medium**  \n   **Finding** — The liveness GET can still write `interruptedAt` through the daemon path, but `mayRecord` alone leaves the authorization condition unspecified.  \n   **Suggestion** — Derive `mayRecord` from successful server-side daemon authentication. Test that a browser request without daemon credentials cannot record an interruption.\n\n5. **Approach · Low**  \n   **Finding** — Moving approval body parsing into `org-approval-input.ts` solely to stay below a line-count threshold adds a module boundary without a s […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T22:33:44.212893+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T22:33:44.480002+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

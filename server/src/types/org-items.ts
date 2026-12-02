@@ -9,6 +9,7 @@
  * assistant_approval item, never through the confirm route (WU 14D).
  *
  *   GET  /api/org/assistant-items                  -> AssistantItemsView (B1's reader, no CLI)
+ *   GET  /api/org/leads/:leadId/messages           -> AssistantMessagesView (`leadwright message list --assistant`, WU 7)
  *   POST /api/org/items/:itemId/approve|decline    -> ItemDecisionView (`leadwright item approve|decline`, operator)
  *   POST /api/org/outputs/:outputId/confirm        -> OutputConfirmView (`leadwright output confirm`, operator)
  *   POST /api/org/leads/:leadId/trust              -> TrustView (`leadwright state trust set|clear`, operator)
@@ -32,10 +33,41 @@ export interface AssistantItemView {
   outputName: string | null;
   /** The session the item came from (Discuss opens it); null when it came from a beat. */
   sessionTaskId: string | null;
+  /**
+   * The text of a held message (kind message), so Approve is never blind (WU 7): from `leadwright message list`, up to
+   * 4000 characters. Null for every other kind, and for a message that could not be read: the client then holds Approve.
+   * (A card_proposal needs no field: its title is already `reason`, "proposed card: <title>".)
+   */
+  messageText: string | null;
+  /** The display name of the held message's recipient; null with `messageText`. */
+  messageToName: string | null;
 }
 
 export interface AssistantItemsView {
   items: AssistantItemView[];
+}
+
+/** One message between two assistants (AS-17), as the assistant page lists it under "Doing now". */
+export interface AssistantMessageView {
+  id: string;
+  fromId: string;
+  fromName: string;
+  toId: string;
+  toName: string;
+  /** The name of the output it is about; null when it is about none (or the output is not readable). */
+  about: string | null;
+  text: string;
+  at: string;
+  /** Its number within the pair and topic (Leadwright's round brake counts three). */
+  round: number;
+  /** proposed: held for your OK; sent: delivered, not yet read; read; answered; refused. */
+  state: "proposed" | "sent" | "read" | "answered" | "refused";
+}
+
+/** The newest messages of one assistant (sent or received), with how many there are in all. */
+export interface AssistantMessagesView {
+  messages: AssistantMessageView[];
+  total: number;
 }
 
 /** What `leadwright item approve|decline` did, projected to the fields the page shows. */

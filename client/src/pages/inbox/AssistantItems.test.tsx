@@ -45,6 +45,8 @@ const item = (over: Partial<AssistantItemView> = {}): AssistantItemView => ({
   reason: null,
   outputName: "Content plan",
   sessionTaskId: null,
+  messageText: null,
+  messageToName: null,
   ...over,
 });
 
@@ -135,5 +137,38 @@ describe("Inbox assistant items (WU 6)", () => {
       expect(within(sheet).getByTestId(`inbox-assistant-item-detail-actions-item-1-${verb}`)).toBeTruthy();
     }
     expect(within(sheet).getByTestId("inbox-assistant-item-detail-actions-item-1-approve").className).toContain("btn-primary");
+  });
+});
+
+describe("Inbox message items (WU 7, AS-17)", () => {
+  const held = (over: Partial<AssistantItemView> = {}) =>
+    item({ itemId: "item-m", kind: "message", outputName: null, reason: "held: round 4 of this pair and topic", messageText: "Can we publish like this?", messageToName: "Content writer", sessionTaskId: "task-1", ...over });
+
+  // @covers FR-01.71
+  it("a held message shows its text and recipient with the three actions; Approve calls the approve route only", async () => {
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValueOnce({ items: [held()] }).mockResolvedValue({ items: [] });
+    approve.mockResolvedValue({ id: "item-m", kind: "message", state: "approved", result: null, outputStatus: null });
+    renderInbox();
+    const row = await screen.findByTestId("inbox-assistant-item-item-m");
+    expect(row.getAttribute("data-kind")).toBe("message");
+    expect(row.textContent).toContain("wants to send a message to Content writer and waits for your OK.");
+    expect(within(row).getByTestId("inbox-assistant-item-message-item-m").textContent).toBe("Can we publish like this?");
+    const names = within(row).getAllByRole("button").map((b) => b.textContent?.trim());
+    expect(names).toEqual(expect.arrayContaining(["Approve", "Decline…", "Discuss"]));
+    fireEvent.click(within(row).getByTestId("inbox-assistant-item-actions-item-m-approve"));
+    await waitFor(() => expect(approve).toHaveBeenCalledWith("item-m"));
+  });
+
+  // @covers FR-01.71
+  it("a held message whose text could not be read keeps Approve off (never approved blind) and says why; the detail sheet shows the full text when it was read", async () => {
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [held({ messageText: null, messageToName: null })] });
+    renderInbox();
+    const row = await screen.findByTestId("inbox-assistant-item-item-m");
+    expect((within(row).getByTestId("inbox-assistant-item-actions-item-m-approve") as HTMLButtonElement).disabled).toBe(true);
+    expect(row.textContent).toContain("to another assistant");
+    expect(within(row).queryByTestId("inbox-assistant-item-message-item-m")).toBeNull();
+    expect(screen.getByTestId("inbox-assistant-item-actions-item-m-note").textContent ?? "").toContain("could not be read");
   });
 });

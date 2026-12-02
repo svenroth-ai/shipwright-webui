@@ -139,13 +139,11 @@ function hashProfile(p: PreviewProfile): string {
   return createHash("sha1").update(payload).digest("hex").slice(0, 12);
 }
 
-function sanitizeEnv(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+/** Drops the server's own SHIPWRIGHT_ / CLAUDE_ variables and its listen settings: a preview child must not inherit the WebUI's port or host (WU 7). */
+export function sanitizeEnv(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};
-  for (const [k, v] of Object.entries(base)) {
-    if (k.startsWith("SHIPWRIGHT_")) continue;
-    if (k.startsWith("CLAUDE_")) continue;
-    out[k] = v;
-  }
+  const dropped = (k: string) => k.startsWith("SHIPWRIGHT_") || k.startsWith("CLAUDE_") || /^(PORT|VITE_PORT|HONO_HOST)$/i.test(k);
+  for (const [k, v] of Object.entries(base)) if (!dropped(k)) out[k] = v;
   return out;
 }
 

@@ -205,6 +205,18 @@ describe("liveness: GET .../start-in-terminal", () => {
   });
 
   // @covers FR-01.10
+  it("a BROWSER read reports an interrupted session but never writes interruptedAt (a design page can fire this GET); the daemon's read does", async () => {
+    const h = harness({ task: started });
+    const browser = await (await h.get({ "sec-fetch-site": "same-origin", origin: "http://localhost:5173", "user-agent": "t" })).json();
+    expect(browser).toMatchObject({ liveness: "interrupted", reason: "process_exited", recorded: false, interruptedAt: null });
+    expect(h.store.persist).not.toHaveBeenCalled();
+    expect(h.row().assistantSession?.interruptedAt).toBeUndefined();
+    const daemonRead = await (await h.get(daemon)).json();
+    expect(daemonRead).toMatchObject({ liveness: "interrupted", recorded: true });
+    expect(h.row().assistantSession?.interruptedAt).toBe("2026-12-01T10:00:01.000Z");
+  });
+
+  // @covers FR-01.10
   it("presence gating: no leadwright.json is 404, a broken one 503, a task that is no assistant's 409", async () => {
     expect((await harness({ state: { ok: false, reason: "absent" } }).get(daemon)).status).toBe(404);
     expect((await harness({ state: { ok: false, reason: "invalid", detail: "x" } as LeadwrightStateResult }).get(daemon)).status).toBe(503);

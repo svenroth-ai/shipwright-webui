@@ -138,6 +138,8 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
       Promise.all([
         qc.invalidateQueries({ queryKey: itemKeys.list }),
         qc.invalidateQueries({ queryKey: assistantKeys.page(item.assistantId) }),
+        // An approved held message is delivered: its state on both assistants' pages changes (WU 7).
+        qc.invalidateQueries({ queryKey: itemKeys.allMessages }),
       ]),
   });
   const pending = decide.isPending || decidingElsewhere;

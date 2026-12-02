@@ -5,7 +5,8 @@
  *   - Doing now: the roster's existing Now line (`GET /api/org/leads`, the
  *     same `NowLine` the org page's lead card shows). A roster that could not
  *     be read says so; only an assistant missing from a roster that was read
- *     is "not measured".
+ *     is "not measured". Below it the messages between assistants
+ *     (`AssistantMessages`, WU 7).
  *   - Waiting for you: this assistant's open items (the Inbox's own query,
  *     `useAssistantItems`), each with the same Approve, Decline and Discuss as
  *     in the Inbox (`AssistantItemActions`, light tone). The page never writes
@@ -21,6 +22,7 @@ import { itemChip, itemSentence, itemTitle } from "../../assistant-items/assista
 import { useAssistantItems } from "../../assistant-items/useAssistantItems";
 import { NowLine } from "../leadNowDisplay";
 import { Sheet, SheetNote } from "./assistantBits";
+import { AssistantMessages } from "./AssistantMessages";
 
 export function AssistantDoingNow({ id }: { id: string }) {
   const roster = useOrgRoster();
@@ -42,6 +44,8 @@ export function AssistantDoingNow({ id }: { id: string }) {
           </span>
         )}
       </div>
+      {/* The messages between assistants (WU 7, AS-17): read only, nothing shows while there are none. */}
+      <AssistantMessages id={id} />
     </Sheet>
   );
 }
@@ -71,6 +75,11 @@ export function AssistantWaiting({ id }: { id: string }) {
                 {itemSentence(item)}
                 {item.reason !== null && ` ${item.reason.slice(0, 300)}`}
               </span>
+              {item.messageText !== null && (
+                <span className="block whitespace-pre-wrap text-[12.5px] font-normal [overflow-wrap:anywhere] line-clamp-3" data-testid={`assistant-waiting-message-${item.itemId}`}>
+                  {item.messageText}
+                </span>
+              )}
             </span>
             <AssistantItemActions item={item} tone="light" testIdBase={`assistant-waiting-actions-${item.itemId}`} />
           </div>
