@@ -45,6 +45,12 @@ const NOTICE_LABEL: Record<string, string> = {
   launch_confirmation_failed: "Launch may have failed",
 };
 
+/** " at <local time>" for a parseable ISO time, else "". */
+function formatAt(iso: string): string {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? ` at ${new Date(t).toLocaleString()}` : "";
+}
+
 /** First non-empty line, with the common markdown marks stripped. */
 export function firstLine(text: string): string {
   for (const raw of text.split(/\r?\n/)) {
@@ -106,6 +112,26 @@ export function inboxRowModel(item: InboxItem): InboxRowModel {
         chip: { label: isError ? "error" : "notice", tone: isError ? "error" : "notice" },
         title: firstLine(text) || label,
         textLabel: label,
+        text,
+        format: "plain",
+        asks: [],
+        answeredInTerminal: false,
+      };
+    }
+    case "assistant_session": {
+      const who = item.assistant ?? "An assistant";
+      const when = formatAt(item.at);
+      const text =
+        item.noticeKind === "idle"
+          ? `${who}'s session for "${item.taskTitle}" has been idle with no one watching. It will be closed${when} unless you open the task.`
+          : item.resumable
+            ? `${who}'s session for "${item.taskTitle}" was interrupted${when}. It is not started again by itself: start it again from Leadwright or the task.`
+            : `The session for "${item.taskTitle}" was interrupted${when}. It cannot be resumed here: who started it is not known, or another assistant holds the task. Finish or close the task.`;
+      return {
+        filter: "notices",
+        chip: { label: item.noticeKind === "interrupted" ? "interrupted" : "idle", tone: "notice" },
+        title: firstLine(text),
+        textLabel: item.noticeKind === "interrupted" ? "Session interrupted" : "Session idle",
         text,
         format: "plain",
         asks: [],

@@ -18,7 +18,7 @@
 import { Hono } from "hono";
 
 import { SessionWatcher } from "../../core/session-watcher.js";
-import { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
+import { SdkSessionsStore, type ExternalTask } from "../../core/sdk-sessions-store.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 
 import { registerTasksCreate } from "./create.js";
@@ -42,6 +42,8 @@ export interface TasksRouterDeps {
   snapshotClearBestEffort?: (taskId: string) => Promise<void>;
   /** Codextender integration Part B.6 — see `CreateExternalRoutesArgs`. */
   getCodextenderPort?: () => Promise<number | undefined>;
+  /** WU 4A2 — the same refusal as the ordinary launch: no fork of an assistant's task. */
+  launchRefusal?: (task: ExternalTask) => string | null;
 }
 
 export function createTasksRouter(deps: TasksRouterDeps): Hono {
@@ -74,6 +76,7 @@ export function createTasksRouter(deps: TasksRouterDeps): Hono {
     ptyManager: deps.ptyManager,
     getProjectById: deps.getProjectById,
     getCodextenderPort: deps.getCodextenderPort,
+    launchRefusal: deps.launchRefusal,
   });
   return app;
 }

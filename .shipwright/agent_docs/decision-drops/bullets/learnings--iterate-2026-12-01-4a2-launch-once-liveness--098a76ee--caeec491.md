@@ -1,0 +1,1 @@
+- (2026-12-01) build — name a server test helper *.test-fixtures.ts: source scans such as no-legacy-org-reads treat any other non-.test.ts file (e.g. *.test-harness.ts) as production code. [-> iterate-2026-12-01-4a2-launch-once-liveness]

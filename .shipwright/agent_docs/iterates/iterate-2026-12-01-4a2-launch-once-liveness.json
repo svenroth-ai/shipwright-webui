@@ -1,0 +1,97 @@
+{
+  "run_id": "iterate-2026-12-01-4a2-launch-once-liveness",
+  "date": "2026-12-01T23:48:50.904073Z",
+  "event_at": "2026-12-01T23:47:36.253399+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "prior_source": "keyword",
+  "branch": "iterate/campaign-4A2-launch-once-liveness",
+  "spec": ".shipwright/planning/iterate/2026-12-01-4a2-launch-once-liveness-miniplan.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-01-4a2-launch-once-liveness",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC1 FR-01.10: a browser opening a started assistant task attaches to the same session and sends no second launch",
+        "disposition": "tested",
+        "evidence": "pty-manager.assistant-session.test.ts 'a browser attaching to a started assistant session gets the same process marked launched: it types nothing'"
+      },
+      {
+        "behavior": "AC2 FR-01.10: an ordinary task's launch is typed exactly once, command and tool list unchanged",
+        "disposition": "tested",
+        "evidence": "pty-manager.assistant-session.test.ts 'an ordinary operator task's shell still launches once'; assistant-task-ownership.test.ts 'a task that is not an assistant's launches as before'; e2e 43-launch-button-variants (F0.5 15/15)"
+      },
+      {
+        "behavior": "AC3 FR-01.10: two servers sharing one task list, or a restarted server, start exactly one session; every other start is refused as already started",
+        "disposition": "tested",
+        "evidence": "start-once.test.ts 'exactly one of two concurrent starts wins' (two real SdkSessionsStore instances, real lock on one temp file), 'a server restarted after a start refuses a second start', compare-and-set race test",
+        "category": "integration"
+      },
+      {
+        "behavior": "AC4 FR-01.10: a session stopped before the task is done reads interrupted, is shown on the board and in the inbox, is never restarted by itself, and a new start resumes it with the checked settings",
+        "disposition": "tested",
+        "evidence": "liveness.test.ts (vanished pty, restart sweep, inbox); pty-manager.assistant-session.test.ts exit listener; start-once.test.ts resume from transcript; TaskCardSessionInterrupted.test.tsx; inboxRowModel.assistant-session.test.ts; e2e assistant-session-interrupted.spec.ts (F0.5)"
+      },
+      {
+        "behavior": "AC5 FR-01.10: a permission prompt or trust dialog reads waiting for you; no transcript within two minutes reads did not start; neither reads running",
+        "disposition": "tested",
+        "evidence": "liveness.test.ts 'the answers' (prompt detection, AskUserQuestion is not a prompt, did-not-start timeout)"
+      },
+      {
+        "behavior": "AC6 FR-01.10: an idle assistant session is not closed at twelve hours; an inbox notice names the close time and it closes after the 48 h grace",
+        "disposition": "tested",
+        "evidence": "pty-manager.assistant-session.test.ts 'idle reaper: an assistant's pty' (hint first, grace, no timer overflow at ten days); liveness.test.ts idle hint; inboxRowModel.assistant-session.test.ts idle notice"
+      },
+      {
+        "behavior": "AC7 FR-01.10: a fork of an assistant's task is refused with the reason",
+        "disposition": "tested",
+        "evidence": "assistant-task-ownership.test.ts 'a fork of an assistant's task is refused (WU 4A2)'"
+      },
+      {
+        "behavior": "Carried MUST: a failed spawn or failed row write leaves neither file nor memory saying started; a late write for an older run never touches a newer one",
+        "disposition": "tested",
+        "evidence": "start-once.test.ts 'a failed spawn takes the recorded start back', 'a write that fails leaves neither the file nor this server's memory', 'a late write for an older run'; liveness.test.ts 'a failed write'"
+      },
+      {
+        "behavior": "Carried MUST: a task whose claim was released keeps its record and still gets no shell",
+        "disposition": "tested",
+        "evidence": "wiring.test.ts 'refuses a shell for a task whose claim was released but whose assistant session another server recorded (WU 4A2)'; pty-manager.assistant-session.test.ts"
+      },
+      {
+        "behavior": "Live claude --resume with the full perimeter and live waiting cues on a real Claude Code session",
+        "disposition": "untestable",
+        "reason_code": "requires-prod-credential",
+        "reason": "needs an authenticated claude CLI; owned by WU 4A3's live gate, never CI"
+      }
+    ],
+    "counts": {
+      "testable": 9,
+      "tested": 9,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 7,
+      "covered_acs": 7
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "tests_run": 15,
+    "exit_code": 0,
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- client/e2e/flows/assistant-session-interrupted.spec.ts client/e2e/flows/claim-chip-filter.spec.ts client/e2e/flows/02-inbox.spec.ts client/e2e/flows/inbox-lead-question-discuss-terminal.spec.ts client/e2e/flows/43-launch-button-variants.spec.ts client/e2e/flows/lead-board-surface.spec.ts client/e2e/flows/leadwright-gate-org-presence.spec.ts",
+    "justification": "Isolated Playwright stack (client/e2e/isolated-stack.mjs, temp HOME, registry and leads root; no Claude Code, no production server) drove the new assistant-session-interrupted spec (board card shows the interrupted chip next to the assistant pill, inbox lists the notice; the ordinary launch of an interrupted assistant task answers 409) plus the claim chip, inbox, lead-question terminal, launch button, lead board and Leadwright presence specs. The start route's compare-and-set, liveness and resume are server-only (route tests over HTTP and two real stores on one lock file); a live claude start is 4A3's gate."
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_auth",
+    "touches_billing",
+    "touches_public_api",
+    "touches_rls"
+  ]
+}

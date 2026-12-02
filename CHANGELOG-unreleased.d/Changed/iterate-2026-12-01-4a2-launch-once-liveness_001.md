@@ -1,0 +1,1 @@
+An assistant's Claude Code terminal is closed for idleness only after four times the idle timeout (48 h by default), with an inbox notice naming the close time first; forking an assistant's task is refused

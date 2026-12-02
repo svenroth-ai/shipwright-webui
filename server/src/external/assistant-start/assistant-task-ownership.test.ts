@@ -64,7 +64,7 @@ describe("ordinary launch of an assistant's task", () => {
     });
     await store.load();
     const app = new Hono();
-    const assistantStart = launchRefusal ? { router: new Hono() as never, launchRefusal } : undefined;
+    const assistantStart = launchRefusal ? { router: new Hono() as never, livenessRouter: new Hono() as never, inboxNotices: () => [], launchRefusal } : undefined;
     app.route("/", createExternalRoutes({ store, watcher: new SessionWatcher({ projectsDir }), ptyManager: { get: () => undefined }, assistantStart }));
     const created = await app.request("/api/external/tasks", {
       method: "POST",
@@ -78,8 +78,17 @@ describe("ordinary launch of an assistant's task", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ dryRun: true }),
       });
-    return { launch };
+    const fork = () => app.request(`/api/external/tasks/${task.taskId}/fork`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    return { launch, fork };
   }
+
+  // @covers FR-01.10
+  it("a fork of an assistant's task is refused (WU 4A2): it would resume the session outside Leadwright's perimeter", async () => {
+    const { fork } = await appWith(() => "assistant_task_uses_start_route");
+    const res = await fork();
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe("assistant_task_uses_start_route");
+  });
 
   // @covers FR-01.10
   it("is refused with 409: it starts only through its start route", async () => {

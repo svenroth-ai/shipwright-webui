@@ -18,7 +18,7 @@ import type { CreateExternalRoutesArgs } from "./external/create-external-routes
 import type { CodexTaskWatcher } from "./core/codex-task-watcher.js";
 import type { TrustedOriginPolicy } from "./lib/resolveTrustedOrigins.js";
 import { wireAssistantStart, type AssistantStartWiring } from "./external/assistant-start/wiring.js";
-import { createOperatorRouteGuard, fileOperatorRouteAudit } from "./lib/operator-route-guard.js";
+import { fileOperatorRouteAudit } from "./lib/operator-route-guard.js";
 import { registerLearningFoldRoute } from "./routes/org-learnings.js";
 
 export interface ExternalRoutesWiringDeps {
@@ -142,12 +142,14 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
     leadsRoot: config.leadsRoot,
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
     jsonlExistsOnDisk: async (uuid) => (await sessionWatcher.findByUuid(uuid)) !== null,
+    sweepAtBoot: true, // WU 4A2: sessions a restart interrupted reach the board
   });
   registerLearningFoldRoute(start.router, {
     leadsRoot: config.leadsRoot,
     honoHost,
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
-    operatorGuard: createOperatorRouteGuard({ policy, audit }),
+    // The start route's own guard (WU 4A2 returns it): same policy, same audit sink.
+    operatorGuard: start.operatorRouteGuard,
   });
   return start;
 }
