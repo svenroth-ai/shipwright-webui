@@ -87,7 +87,7 @@
   padding: 0 12px;
   border: 1px solid var(--surface-form-line, #8e847e);
   border-radius: var(--radius-button);
-  background: #fff;
+  background: var(--color-surface);
   color: var(--ink, #1c1917);
   font-size: 13px;
   font-weight: 500;

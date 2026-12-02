@@ -150,15 +150,42 @@ describe("AssistantItemActions (WU 14D, AS-19)", () => {
     expect(approve).toHaveBeenCalledTimes(1);
     // A successful read after the lost reply: the item is still open, so it can be tried again.
     await act(async () => {
-      await qc.fetchQuery({ queryKey: itemKeys.list, queryFn: () => Promise.resolve([item()]), staleTime: 0 });
+      await qc.fetchQuery({ queryKey: itemKeys.list, queryFn: () => Promise.resolve({ items: [item()] }), staleTime: 0 });
     });
     await waitFor(() => expect(approveBtn().disabled).toBe(false));
     expect(screen.queryByTestId("acts-held")).toBeNull();
   });
 
   // @covers FR-01.71
+  it("the hold after a lost reply covers every place the item is shown, and a confirmed decision leaves the cached list at once", async () => {
+    approve.mockRejectedValueOnce(new ApiError("leadwright_reply_invalid", 502, { error: "leadwright_reply_invalid", outcomeUnknown: true }));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    qc.setQueryData(itemKeys.list, { items: [item()] });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <AssistantItemActions item={item()} tone="dark" testIdBase="row" />
+          <AssistantItemActions item={item()} tone="light" testIdBase="sheet" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByTestId("sheet-approve"));
+    await screen.findByTestId("row-held");
+    expect((screen.getByTestId("row-approve") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("row-decline") as HTMLButtonElement).disabled).toBe(true);
+    // A successful read ends the hold everywhere; then a confirmed approve drops the item from the cache.
+    await act(async () => {
+      await qc.fetchQuery({ queryKey: itemKeys.list, queryFn: () => Promise.resolve({ items: [item()] }), staleTime: 0 });
+    });
+    await waitFor(() => expect((screen.getByTestId("row-approve") as HTMLButtonElement).disabled).toBe(false));
+    approve.mockResolvedValueOnce(decided("approved"));
+    fireEvent.click(screen.getByTestId("row-approve"));
+    await waitFor(() => expect(qc.getQueryData<{ items: AssistantItemView[] }>(itemKeys.list)?.items).toEqual([]));
+  });
+
+  // @covers FR-01.71
   it("an ordinary refusal does not hold the buttons", async () => {
-    approve.mockRejectedValue(new ApiError("conflict", 409, { error: "conflict" }));
+    approve.mockRejectedValue(new ApiError("conflict", 412, { error: "conflict" }));
     renderActions(item());
     fireEvent.click(screen.getByTestId("acts-approve"));
     await screen.findByTestId("acts-error");

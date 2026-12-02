@@ -471,8 +471,7 @@ describe("GET /api/org/assistant-items — what waits for the operator", () => {
       outputName: "Content plan",
       sessionTaskId: null,
     });
-    // WU 14D: the output's own reference (it may be a host path) never reaches the browser.
-    expect(JSON.stringify(body)).not.toContain("plans/week-49.md");
+    expect(JSON.stringify(body)).not.toContain("plans/week-49.md"); // WU 14D: the output's ref (maybe a host path) stays on the server
     expect(body.items[0]).toMatchObject({ assistantId: "writer", sessionTaskId: "task-9", kind: "assistant_approval" });
     // An unknown assistant shows its id; a kind without an output names none.
     expect(body.items[2]).toMatchObject({ assistantName: "ghost", outputName: null, reason: "3 rounds" });

@@ -54,6 +54,14 @@ afterEach(() => {
 
 describe("Waiting for you (WU 14D)", () => {
   // @covers FR-01.71
+  it("a list that could never be read says so instead of 'Nothing waits for you'", async () => {
+    items.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderWith(<AssistantWaiting id="planner" />);
+    await screen.findByTestId("assistant-waiting-error");
+    expect(screen.queryByTestId("assistant-waiting-none")).toBeNull();
+  });
+
+  // @covers FR-01.71
   it("given a content plan waits, the planner's page shows it with the same three buttons as the Inbox; another assistant's item is not here", async () => {
     items.mockResolvedValue({ items: [item(), item({ itemId: "item-2", assistantId: "writer", assistantName: "Content writer" })] });
     approve.mockResolvedValue({ id: "item-1", kind: "output_approval", state: "approved", result: "approved", outputStatus: "approved" });

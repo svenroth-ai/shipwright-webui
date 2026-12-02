@@ -47,13 +47,13 @@ export function AssistantDoingNow({ id }: { id: string }) {
 }
 
 export function AssistantWaiting({ id }: { id: string }) {
-  const { items, error, isPending } = useAssistantItems();
+  const { items, error, isPending, unread } = useAssistantItems();
   const mine = items.filter((item) => item.assistantId === id);
   return (
     <Sheet title="Waiting for you" caption="same actions as in the Inbox" testId="assistant-waiting">
       {isPending && mine.length === 0 ? (
         <SheetNote testId="assistant-waiting-loading">Loading…</SheetNote>
-      ) : error !== null ? (
+      ) : error !== null || unread ? (
         <SheetNote testId="assistant-waiting-error">
           {error instanceof ApiError && error.code.startsWith("leadwright_state")
             ? "Leadwright's state file could not be read, so what this assistant waits on is not shown."

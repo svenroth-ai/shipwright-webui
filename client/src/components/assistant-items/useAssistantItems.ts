@@ -7,7 +7,9 @@
  * Presence gating (WU B1): no state file (404 `leadwright_absent`) and a host
  * outside the allowlist are quiet (no items, no banner, no polling); any other
  * refusal is an error the caller shows (broken is not absent). A request that
- * never reached the server keeps the last good list.
+ * never reached the server keeps the last good list; when there is none yet,
+ * `unread` says so (the assistant page must not say "nothing waits"; the Inbox
+ * has its own offline banner and ignores it).
  */
 import { useQuery } from "@tanstack/react-query";
 
@@ -19,7 +21,7 @@ const POLL_MS = 30_000;
 /** Answers that mean "no Leadwright surface here", not "Leadwright is broken" (as for the fold reminders). */
 const QUIET = new Set(["leadwright_absent", "host_not_allowed"]);
 
-export function useAssistantItems(): { items: AssistantItemView[]; error: unknown; isPending: boolean } {
+export function useAssistantItems(): { items: AssistantItemView[]; error: unknown; isPending: boolean; unread: boolean } {
   const query = useQuery({
     queryKey: itemKeys.list,
     queryFn: fetchAssistantItems,
@@ -33,5 +35,6 @@ export function useAssistantItems(): { items: AssistantItemView[]; error: unknow
     items: refused ? [] : (query.data?.items ?? []),
     isPending: query.isPending,
     error: answered ? query.error : null,
+    unread: query.isError && !refused && query.data === undefined,
   };
 }

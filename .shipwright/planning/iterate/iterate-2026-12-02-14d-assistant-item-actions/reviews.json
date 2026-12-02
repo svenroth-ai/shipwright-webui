@@ -105,15 +105,73 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/assistant-items/AssistantItemActions.tsx",
+          "line": 70,
+          "finding": "The hold after a lost reply lives only in the one instance that sent the decision, so other copies of the same item (row, sheet, page) are not held after a failed re-read.",
+          "suggestion": "Derive the hold from state shared per item and test two instances.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "architecture",
+          "file": "server/src/routes/__tests__/org-approvals.test.ts",
+          "line": 1,
+          "finding": "The file is 494 lines and has no bloat-baseline entry.",
+          "suggestion": "Move cases out to get under 300 lines, or add a baseline entry.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/styles/assistant-items.css",
+          "line": 90,
+          "finding": "Hex literals: #fff in .ax-btn2, plus var() hex fallbacks.",
+          "suggestion": "Use a token.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/pages/inbox/AssistantItems.test.tsx",
+          "line": 108,
+          "finding": "No 14D test pins AC 3 (a session question shows only Answer in the terminal).",
+          "suggestion": "Add an InboxPage-level test with a session row next to an assistant row.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/external/org/assistant-page-view.ts",
+          "line": 56,
+          "finding": "finished outputs still send ref (possibly a host path), while 14D dropped outputRef from the item view.",
+          "suggestion": "Drop or project it, or record why.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/assistant-items/AssistantItemActions.test.tsx",
+          "line": 153,
+          "finding": "Two test fixtures do not match the real shapes: the list query resolves to [item()] instead of {items: [...]}, and a conflict uses status 409 instead of 412.",
+          "suggestion": "Use the real shapes.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-02T15:08:43.041354+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "code-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "83f302c556b74265ddb888a2d1a27f59a8fdd385"
     },
     "doubt": {
       "review_type": "doubt",
@@ -141,15 +199,41 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-02T15:02:51.772566+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "spec-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "83f302c556b74265ddb888a2d1a27f59a8fdd385",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/assistant-items/AssistantItemActions.tsx:107",
+          "reason": "The Inbox row, the detail sheet and Waiting for you render the same three actions. The .inbox-row.is-ax rule overrides hover-only visibility. Approve calls the approve route, and the server checks that the reply says approved. The component has no terminal path.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/assistant-items/AssistantItemActions.tsx:181",
+          "reason": "Discuss only navigates, via buildTaskTerminalDeepLink(item.sessionTaskId), and is disabled with a sentence when the item has no session. Session-question rows are unchanged (InboxResumeButton).",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/external/design-review/serve.ts:224",
+          "reason": "Every design response carries the sandbox CSP, and the iframe has no allow-same-origin. The operator guard refuses Origin null on approve and trust (hardening tests). The overlay accepts only origin null from its own iframe.",
+          "weakens": false
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",
