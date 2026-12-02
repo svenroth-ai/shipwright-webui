@@ -1,0 +1,72 @@
+{
+  "run_id": "iterate-2026-12-02-4a3-start-contract-live",
+  "date": "2026-12-02T08:06:26.592767Z",
+  "event_at": "2026-12-02T08:00:41.574912+00:00",
+  "type": "feature",
+  "complexity": "small",
+  "prior_source": "keyword",
+  "branch": "iterate/campaign-4A3-start-contract-live",
+  "spec": ".shipwright/planning/iterate/campaigns/assistant-sessions/sub-iterates/4A3-start-contract-live.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-02-4a3-start-contract-live",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "contract test fails when the start route's request or response drifts from the contract file",
+        "disposition": "tested",
+        "evidence": "server/src/contracts/start-in-terminal.contract.test.ts drives the real POST and GET routes against start-in-terminal.contract.json (passed in WSL F0)"
+      },
+      {
+        "behavior": "manifest test fails when a gated live file is not in the manifest, and no CI workflow sets the live gate",
+        "disposition": "tested",
+        "evidence": "server/src/live-test-gate.test.ts forward and reverse checks plus workflow scan (passed in WSL F0)"
+      },
+      {
+        "behavior": "plain-http Tailscale rule and any-origin refusal in the operator-route guard",
+        "disposition": "tested",
+        "evidence": "server/src/lib/operator-route-guard.test.ts, org-archived.test.ts, operator-guard-wiring.test.ts (passed in WSL F0)"
+      },
+      {
+        "behavior": "task list with a BOM loads, corrupt file is set aside, failed write keeps a fresh baseline",
+        "disposition": "tested",
+        "evidence": "server/src/core/sdk-sessions-store-bom-and-failed-write.test.ts, real file system (passed in WSL F0)"
+      },
+      {
+        "behavior": "start slot, appeared-terminal 409, fork refresh and idle touch",
+        "disposition": "tested",
+        "evidence": "start-route.test.ts, start-once.test.ts, assistant-task-ownership.test.ts, pty-manager.assistant-session.test.ts (passed in WSL F0)"
+      },
+      {
+        "behavior": "a gated live test starts a real assistant task through the route in a server PTY and liveness reports alive",
+        "disposition": "untestable",
+        "reason_code": "requires-prod-credential",
+        "reason": "needs an authenticated claude CLI and a real home; written and gated behind SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS=1, deliberately not run by the unit (hard rule of the brief); listed in PENDING_LIVE_PROOFS"
+      }
+    ],
+    "counts": {
+      "testable": 5,
+      "tested": 5,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 3,
+      "covered_acs": 3
+    }
+  },
+  "surface_verification": {
+    "run_id": "iterate-2026-12-02-4a3-start-contract-live",
+    "surface": "none",
+    "tests_run": 0,
+    "justification": "small run: a contract file, a gate and guard/store fixes; F0.5 is required only at medium and above"
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_build"
+  ]
+}

@@ -137,5 +137,7 @@ describe("AssistantTrust — Trust its approvals (WU 6)", () => {
     expect(trustErrorText(new ApiError("operator_secret_unavailable", 503, {}))).toContain("operator secret");
     expect(trustErrorText(new ApiError("validation", 422, { message: "the approver of 'writer' is 'planner', not 'boss'" }))).toBe("the approver of 'writer' is 'planner', not 'boss'");
     expect(trustErrorText(new ApiError("leadwright_transport_failed", 502, {}))).toContain("Leadwright did not answer");
+    // Operator decision 2026-12-02: trust set over plain http (no Sec-Fetch-Site) is refused; say why and what works.
+    expect(trustErrorText(new ApiError("operator_route_refused", 403, { error: "operator_route_refused", reason: "sec_fetch_site_missing" }))).toMatch(/needs a secure connection.*https/);
   });
 });

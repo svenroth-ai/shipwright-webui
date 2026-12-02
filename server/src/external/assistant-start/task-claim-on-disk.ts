@@ -52,7 +52,7 @@ export function createTaskClaimOnDisk(file: string, read: ReadTaskFile = readTas
     try {
       const { version, text } = read(file, rows === null ? "" : key);
       if (text === null) return rows;
-      const sessions = (JSON.parse(text) as { sessions?: unknown } | null)?.sessions;
+      const sessions = (JSON.parse((text.charCodeAt(0) === 0xfeff ? text.slice(1) : text)) as { sessions?: unknown } | null)?.sessions;
       if (typeof sessions !== "object" || sessions === null || Array.isArray(sessions)) return null;
       const next = new Map<string, TaskClaimFields>();
       for (const [id, row] of Object.entries(sessions as Record<string, unknown>)) {

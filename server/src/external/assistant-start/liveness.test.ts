@@ -68,9 +68,29 @@ describe("liveness: the answers", () => {
   });
 
   // @covers FR-01.10
+  it("model prose above Claude Code's idle input box (a line-leading prompt arrow, no numbered option) is not a permission prompt", () => {
+    const idle = ["● Do you want to proceed with the second post as well?", "", "╭──────────────────────╮", "│ ❯                    │", "╰──────────────────────╯", "  ? for shortcuts"].join("\n");
+    expect(screenWaitsForYou(idle)).toBe(false);
+    expect(screenWaitsForYou(`${idle}\n❯ \n`)).toBe(false);
+  });
+
+  // @covers FR-01.10
   it("no transcript within the timeout is 'did not start'; before the timeout it is running", () => {
     expect(assess({ transcriptExists: false, now: T0 + DID_NOT_START_MS })).toEqual({ liveness: "did_not_start" });
     expect(assess({ transcriptExists: false, now: T0 + DID_NOT_START_MS - 1 })).toEqual({ liveness: "running" });
+  });
+
+  // WU 4A2 carried to 4A3: a resume reuses the earlier transcript, so existence alone proves nothing.
+  // @covers FR-01.10
+  it("a resumed session whose transcript was not written since the resume is 'did not start'; written since, it is running", () => {
+    const resumed = { ...started, assistantSession: record({ mode: "resume" }) };
+    const late = T0 + DID_NOT_START_MS;
+    expect(assess({ row: resumed, transcriptExists: true, transcriptMtimeMs: T0 - 60_000, now: late })).toEqual({ liveness: "did_not_start" });
+    expect(assess({ row: resumed, transcriptExists: true, transcriptMtimeMs: T0 + 5_000, now: late })).toEqual({ liveness: "running" });
+    expect(assess({ row: resumed, transcriptExists: false, transcriptMtimeMs: null, now: late })).toEqual({ liveness: "did_not_start" });
+    // Before the timeout an old transcript is still "running"; a first start keeps the existence rule.
+    expect(assess({ row: resumed, transcriptExists: true, transcriptMtimeMs: T0 - 60_000, now: late - 1 })).toEqual({ liveness: "running" });
+    expect(assess({ transcriptExists: true, transcriptMtimeMs: T0 - 60_000, now: late })).toEqual({ liveness: "running" });
   });
 
   // @covers FR-01.10
@@ -105,7 +125,7 @@ describe("liveness: the answers", () => {
 const TOKEN = "T".repeat(43);
 const URL = `/api/external/tasks/${TASK_ID}/start-in-terminal`;
 
-function harness(over: { task?: Partial<ExternalTask>; state?: LeadwrightStateResult; pty?: string; screen?: string; transcript?: boolean; idleHint?: number | null } = {}) {
+function harness(over: { task?: Partial<ExternalTask>; state?: LeadwrightStateResult; pty?: string; screen?: string; transcript?: boolean; idleHint?: number | null; transcriptMtimeMs?: number | null; now?: number; audit?: (e: unknown) => void } = {}) {
   let row = { taskId: TASK_ID, sessionUuid: SESSION_UUID, title: "Weekly plan", state: "draft", claimedBy: ASSISTANT, ...over.task } as ExternalTask;
   const store = {
     get: (id: string) => (id === TASK_ID ? row : undefined),
@@ -124,14 +144,15 @@ function harness(over: { task?: Partial<ExternalTask>; state?: LeadwrightStateRe
   };
   const verifyToken = (presented: string): DaemonTokenCheck => (presented === TOKEN ? { ok: true } : { ok: false, reason: "token_mismatch", message: "no" });
   const policy = resolveTrustedOrigins({}, vi.fn(() => ""));
-  const auth = createStartAuth({ verifyToken, browserGuards: [orgWriteGuard, createOperatorRouteGuard({ policy, audit: () => {} })] });
+  const auth = createStartAuth({ verifyToken, browserGuards: [orgWriteGuard, createOperatorRouteGuard({ policy, audit: over.audit ?? (() => {}) })] });
   const deps = {
     store,
     ptyManager,
     leadsRoot: "/leads",
     readState: () => over.state ?? ({ ok: true, state: { schemaVersion: 1, assistants: { [ASSISTANT]: {} as never } } } as LeadwrightStateResult),
     jsonlExistsOnDisk: async () => over.transcript ?? true,
-    now: () => new Date(T0 + 1000),
+    ...(over.transcriptMtimeMs !== undefined ? { transcriptMtimeMs: async () => over.transcriptMtimeMs ?? null } : {}),
+    now: () => new Date(over.now ?? T0 + 1000),
   };
   const app = new Hono().route("/", createLivenessRouter({ ...deps, auth }));
   const get = (headers: Record<string, string>) => app.request(URL, { method: "GET", headers });
@@ -148,6 +169,30 @@ describe("liveness: GET .../start-in-terminal", () => {
     expect((await h.get({ "sec-fetch-site": "same-origin", origin: "http://localhost:5173", "user-agent": "t" })).status).toBe(200);
     expect((await h.get({ "sec-fetch-site": "cross-site", origin: "http://evil.example" })).status).toBe(403);
     expect((await h.get({ "x-leadwright-daemon-token": "x".repeat(43) })).status).toBe(403);
+  });
+
+  // @covers FR-01.10
+  it("a browser's same-origin GET without an Origin header is answered and writes no audit line; the daemon token path is unchanged", async () => {
+    const audit: unknown[] = [];
+    const h = harness({ task: started, pty: CLAUDE, audit: (e) => audit.push(e) });
+    for (let i = 0; i < 3; i++) {
+      const res = await h.get({ "sec-fetch-site": "same-origin", "user-agent": "t" });
+      expect(res.status).toBe(200);
+      expect((await res.json()).liveness).toBe("running");
+    }
+    expect(audit).toEqual([]);
+    expect((await h.get(daemon)).status).toBe(200);
+    expect((await h.get({ "user-agent": "curl" })).status).toBe(403);
+    expect(audit).toHaveLength(1);
+  });
+
+  // @covers FR-01.10
+  it("the route reads the transcript's mtime for a resumed session: an old transcript past the window is 'did not start'", async () => {
+    const resumed = { ...started, assistantSession: record({ mode: "resume" }) } as Partial<ExternalTask>;
+    const old = harness({ task: resumed, pty: CLAUDE, transcriptMtimeMs: T0 - 60_000, now: T0 + DID_NOT_START_MS });
+    expect((await (await old.get(daemon)).json()).liveness).toBe("did_not_start");
+    const fresh = harness({ task: resumed, pty: CLAUDE, transcriptMtimeMs: T0 + 2_000, now: T0 + DID_NOT_START_MS });
+    expect((await (await fresh.get(daemon)).json()).liveness).toBe("running");
   });
 
   // @covers FR-01.10

@@ -734,6 +734,16 @@ folder, or wire your own slash skills into the menu.
 | `SHIPWRIGHT_MONOREPO_PATH` | _(unset)_ | If you're hacking on the shipwright repo and want live profile edits, point this at your shipwright checkout. The loader reads `<path>/shared/profiles`. |
 | `SHIPWRIGHT_CLAUDE_BIN` | _(unset → auto-detect)_ | Absolute path to your `claude` executable. The Command Center normally finds it via `PATH` plus a list of known install locations; set this only when auto-detection fails: i.e. `/api/diagnostics` reports "Claude Code CLI not found" even though `claude --version` works in your shell. A path that doesn't exist is rejected loudly rather than silently ignored. |
 
+Dev mode is a program argument, not an environment variable: the server's
+`npm run dev` script runs `tsx watch ... src/index.ts --vite-dev`, which tells
+the server that the Vite dev server is in front of it. Only then does
+`VITE_PORT` count as one of the WebUI's own origins for operator routes reached
+without `Sec-Fetch-Site` (plain http); a production server
+(`node dist/index.js`, no `--vite-dev`) counts only `PORT`, so another app on
+port 5173 is not treated as the WebUI. Because it is an argument, `.env.local`
+cannot switch it on and child processes do not inherit it. An invalid `PORT` /
+`VITE_PORT` falls back to its default there.
+
 Profile resolution: `SHIPWRIGHT_PROFILES_DIR` →
 `SHIPWRIGHT_MONOREPO_PATH/shared/profiles` → bundled `server/profiles/`.
 

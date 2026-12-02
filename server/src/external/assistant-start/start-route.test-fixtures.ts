@@ -23,9 +23,10 @@ export const TOKEN = "T".repeat(43);
 export const URL = `/api/external/tasks/${TASK_ID}/start-in-terminal`;
 export const BROWSER = { "content-type": "application/json", "sec-fetch-site": "same-origin", origin: "http://localhost:5173", "user-agent": "test" };
 
-export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; state?: LeadwrightStateResult; reply?: LeadwrightCliOutcome; trusted?: boolean; transcript?: boolean; claimAfter?: string; ptyLive?: boolean | string; policyEnv?: Record<string, string>; beforeLock?: (row: ExternalTask) => void; spawnThrows?: Error } = {}) {
+export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; state?: LeadwrightStateResult; reply?: LeadwrightCliOutcome; trusted?: boolean; transcript?: boolean; claimAfter?: string; ptyLive?: boolean | string; ptyAppearsDuringSave?: boolean | string; policyEnv?: Record<string, string>; viteDev?: boolean; beforeLock?: (row: ExternalTask) => void; spawnThrows?: Error } = {}) {
   let row: ExternalTask = { taskId: TASK_ID, sessionUuid: SESSION_UUID, title: "Weekly plan", state: "draft", claimedBy: ASSISTANT, ...over.task } as ExternalTask;
   let refreshes = 0;
+  let ptyLive = over.ptyLive;
   const store = {
     get: (id: string) => (id === TASK_ID ? row : undefined),
     refreshRowFromDisk: vi.fn(async () => {
@@ -38,19 +39,20 @@ export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; 
     persist: vi.fn(async (underLock?: (m: Map<string, ExternalTask>) => void) => {
       over.beforeLock?.(row);
       underLock?.(new Map([[TASK_ID, row]]));
+      if (over.ptyAppearsDuringSave) ptyLive = over.ptyAppearsDuringSave; // a terminal came up while the record was written
     }),
   };
   const spawn = vi.fn(() => {
     if (over.spawnThrows) throw over.spawnThrows;
     return { shell: fx.claudeExe } as never; // the pty's meta (the start route keys its run by it)
   });
-  const ptyManager = { get: () => (over.ptyLive ? ({ shell: typeof over.ptyLive === "string" ? over.ptyLive : fx.claudeExe } as never) : undefined), spawn };
+  const ptyManager = { get: () => (ptyLive ? ({ shell: typeof ptyLive === "string" ? ptyLive : fx.claudeExe } as never) : undefined), spawn };
   const cfg = path.join(fx.leadsRoot, "daemon-config.json");
   const configDeps = { existsSync: (p: string) => path.resolve(p) === path.resolve(cfg), readFileSync: () => JSON.stringify({ leadsRoot: fx.leadsRoot, sdkSessionsPath: fx.sdkSessionsPath }) };
   const runCli = vi.fn(async () => over.reply ?? ({ kind: "ok", reply: specReply(fx) } as LeadwrightCliOutcome));
   const checkContract = vi.fn(async () => ({ kind: "ok", reply: { contractVersion: 1, ok: true } }) as LeadwrightCliOutcome);
   const verifyToken = vi.fn((presented: string): DaemonTokenCheck => (presented === TOKEN ? { ok: true } : { ok: false, reason: "token_mismatch", message: "no" }));
-  const policy = resolveTrustedOrigins(over.policyEnv ?? {}, vi.fn(() => "100.64.0.1\n"));
+  const policy = resolveTrustedOrigins(over.policyEnv ?? {}, vi.fn(() => "100.64.0.1\n"), { viteDev: over.viteDev === true });
   const auth = createStartAuth({ verifyToken, browserGuards: [orgWriteGuard, createOperatorRouteGuard({ policy, audit: () => {} })] });
   const app = createStartRouter({
     store,

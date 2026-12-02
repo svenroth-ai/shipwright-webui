@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category:** spec \u00b7 **Severity:** high \u00b7 `server/src/contracts/start-in-terminal.contract.test.ts:122`  \n  **Finding:** The contract test checks many refusals only by matching their error-code strings in source. Changing `state_not_saved` from HTTP 503 to 500 would leave the new contract test green. The test also checks only the code and status of `already_started`, so removing its `liveness` field would pass. Both are part of the behavior LW 4B consumes.  \n  **Suggestion:** Define machine-readable refusal body schemas and assert the status and body of each refusal against the contract through the route. Use the existing fixtures to force error paths such as a failed persist and an already-running session.\n\n- **Category:** spec \u00b7 **Severity:** medium \u00b7 `server/src/contracts/start-in-terminal.contract.json:91`  \n  **Finding:** The published contract describes `did_not_start` in terms of the first transcript. The implementation checks whether the transcript file exists, so a metadata-only file can cause GET to report `running` before the first turn. The gated test stubs out the transcript check, so it cannot establish when the real CLI creates the file.  \n  **Suggestion:** Document file existence as the current rule. If the gated transcript-timing check shows that the file can precede the first turn, change the implementation and contract together to require a first-turn entry.\n\n- **Category:** test \u00b7 **Severity:** medium \u00b7 `server/src/live-test-gate.test.ts:52`  \n  **Finding:** Manifest discovery looks for the exact text `function liveTestsRequested(` and separately checks the filename convention only under `server/src`. An ordinary `.test.ts` file that gates its suite directly on `process.env.SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS` would be missing from the manifest and still pass the guard. The forward check also verifies the actual `=== \"1\"` condition only for the first manifest entry.  \n  **Suggestion:** Discover tests that reference the gate variable or use the shared gate helper, then enforce manifest membership and the opt-in condition for every discovered file.\n\n- **Category:** test \u00b7 **Severity:** medium \u00b7 `server/src/live-test-gate.test.ts:109`  \n  **Finding:** The workflow check permits CI to invoke `vitest run --config vitest.live.config.ts` directly. That command collects the live suite, and the suite can run if the job inherits the gate from its environment. The workflow test would still pass.  \n  **Suggestion:** Reject direct references to the live config and gated test paths in workflows, and check any repository scripts those workflows use to invoke Vitest.\n\n**Overall assessment \u2014 ship-with-fixes.** The contract and gated suite are in place, but the tests leave concrete gaps in the required drift and CI checks. Workspace access was blocked, so this assessment is based on the supplied diff and specification. The live suite was not run.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "Findings:\n\n- Category: bug\n  Severity: low\n  File: server/src/external/assistant-start/start-route.ts (new `releaseStartSlot(...).catch(...)` block, ~line 234)\n  Finding: If `releaseStartSlot` fails, the error is swallowed with a `console.warn`, leaving an `assistantSession` start record on the task row with no process behind it. Subsequent starts will answer 409 (`already_started`/`terminal_already_running`) until the row is interrupted by liveness or a restart.\n  Suggestion: Keep the row only if the release succeeds; on failure answer 503 (retryable) instead of 409, or at least record the leak in the row so liveness/intervention can clear it.\n\n- Category: spec\n  Severity: low\n  File: server/src/core/sdk-sessions-store.ts / sdk-sessions-merge.ts\n  Finding: The 4A2 carried store item asked for two halves: strip a leading BOM on read (done) and \"refuse to save when the file had content but parsed to nothing.\" The second half is not implemented \u2014 a non-BOM file whose bytes are valid JSON that yields zero rows still rewrites silently. The corrupt-set-aside path covers unparseable bytes, not parseable-but-empty content.\n  Suggestion: Add the refuse-on-empty-parse guard in `reReadDisk`/persist, or record in the ADR that the BOM fix plus corrupt set-aside is accepted as covering the practical cases and the empty-parse refusal is dropped.\n\n- Category: edge-case\n  Severity: low\n  File: server/src/external/assistant-start/start-route.ts (new `appeared` check) and start-route.test-fixtures.ts\n  Finding: The pre-spawn `liveTerminal(taskId)` check is only tested with a claude-program pty appearing. If the terminal that appears during the save is the operator's shell (`shell_terminal_open` case), the route answers whatever `liveTerminal` returns \u2014 the tests never pin which refusal code that path answers for a shell, so a wrong/unspecific code would pass.\n  Suggestion: Add one fixture case (`ptyAppearsDuringSave: \"pwsh.exe\"`) asserting the answer is `shell_terminal_open` (or documenting that any appeared terminal answers `terminal_already_running` by design).\n\n- Category: test\n  Severity: low\n  File: server/src/live-test-gate.test.ts (\"every file named *.live.test.ts is in the manifest\" and the gating-idiom reverse scan)\n  Finding: The reverse scan for `*.live.test.ts*` covers only `server/src`; a gated live file added under e.g. `client/` or `scripts/` would escape the manifest check (the client exclusion is a hardcoded comment about one known file, not a rule). The GATING_MARKER scan does cover client/src, but only for the marker idiom, not for the `*.live.test.*` naming convention.\n  Suggestion: Either widen the naming scan to the repo (with the documented client exception) or state in the manifest comment that live files live only under `server/src` and add an explicit check that no other directory contains the naming pattern.\n\n- Category: edge-case\n  Severity: low\n  File: server/src/core/sdk-sessions-store.ts (~line 569, baseline swap)\n  Finding: `this.baseline = cloneSessions(rr.disk)` is set after the merge but the interaction with `deletedSinceBaseline` on a failed write is untested: if `mergeSessions` consumes/removes the pending deletes, a failed write followed by another persist could resurrect a deleted row from disk under the new baseline. The two new failed-write tests cover a foreign value change, not a deletion.\n  Suggestion: Add one test: delete a row in memory, fail the write, foreign-change another row on disk, retry the persist \u2014 assert the deleted row stays deleted on disk.\n\nOverall the diff implements the unit well: the contract file and its drift test are real (they exercise the actual route answers and status codes, not just constants), the gate/manifest/CI-exclusion tests would catch both unlisted gated files and a workflow that opens the gate, the plain-http Origin rule is applied across all operator routes with the four-case coverage the spec asked for, and the carried store/BOM, fork-on-disk, MENU_MARKER, and reaper fixes match the review items. Findings are low-severity hardening.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-02-4a3-start-contract-live",
+    "at": "2026-12-02T07:45:25.911153+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

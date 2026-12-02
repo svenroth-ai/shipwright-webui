@@ -46,7 +46,8 @@ function scripted(replies: Scripted[]) {
 }
 
 const audit: OperatorRouteAuditEntry[] = [];
-const guard = createOperatorRouteGuard({ policy: resolveTrustedOrigins({}), audit: (e) => audit.push(e) });
+// Dev mode (`--vite-dev`, passed by npm run dev): the page is served by Vite on 5173, an own origin.
+const guard = createOperatorRouteGuard({ policy: resolveTrustedOrigins({}, undefined, { viteDev: true }), audit: (e) => audit.push(e) });
 
 function app(extra: Partial<ArchivedRouteDeps> = {}) {
   const hono = new Hono();
@@ -156,6 +157,23 @@ describe("POST /api/org/archived/:id/restore — `leadwright state restore` with
     expect(await unwired.json()).toEqual({ error: "operator_route_unavailable" });
     expect(calls).toHaveLength(0);
     expect(audit.some((e) => e.outcome === "refused" && e.path === "/api/org/archived/planner/restore")).toBe(true);
+  });
+
+  // Operator decision 2026-12-01 (WU 4A3): plain http sends a trusted Origin and no Sec-Fetch-Site.
+  // @covers FR-01.71
+  it("on plain http (trusted Origin, no Sec-Fetch-Site) restores; with no Origin at all it is refused", async () => {
+    const { Origin, "Content-Type": json } = PAGE;
+    const plain = scripted([contractReply(), { stdout: restoredReply, code: 0 }]);
+    const ok = await app({ runOperatorCli: plain.runOperatorCli }).request("/api/org/archived/planner/restore", { ...restoreBody(7), headers: { Origin, "Content-Type": json } });
+    expect(ok.status).toBe(200);
+    const none = scripted([]);
+    const refused = await app({ runOperatorCli: none.runOperatorCli }).request("/api/org/archived/planner/restore", { ...restoreBody(7), headers: { "Content-Type": json } });
+    expect(refused.status).toBe(403);
+    // Operator decision 2026-12-02: only the WebUI's own origin counts there; loopback on another port is refused.
+    const otherPort = await app({ runOperatorCli: none.runOperatorCli }).request("/api/org/archived/planner/restore", { ...restoreBody(7), headers: { Origin: "http://localhost:8080", "Content-Type": json } });
+    expect(otherPort.status).toBe(403);
+    expect(await otherPort.json()).toEqual({ error: "operator_route_refused", reason: "origin_untrusted" });
+    expect(none.calls).toHaveLength(0);
   });
 
   // @covers FR-01.71

@@ -32,7 +32,7 @@ function setup(over: Partial<AssistantWizardRouteDeps> = {}) {
   const runCli = vi.fn(async (_root: string | undefined, _args: string[], _opts?: unknown): Promise<LeadwrightCliOutcome> => ok({}));
   const runOperatorCli = vi.fn(async (_root: string | undefined, _args: string[], _opts?: unknown): Promise<LeadwrightCliOutcome> => ok({}));
   const checkContract = vi.fn(async (): Promise<LeadwrightCliOutcome> => ok({ command: "contract" }));
-  const policy = { mode: "loopback" as const, isAllowed: (o: string | null) => o === ORIGIN, describe: () => "test" };
+  const policy = { mode: "loopback" as const, isAllowed: (o: string | null) => o === ORIGIN, isOwnOrigin: (o: string) => o === ORIGIN, describe: () => "test" };
   const deps: AssistantWizardRouteDeps = {
     honoHost: "127.0.0.1",
     leadsRoot: "C:/leads-test",

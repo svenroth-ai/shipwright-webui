@@ -95,6 +95,26 @@ describe("idle reaper: an assistant's pty", () => {
   });
 
   // @covers FR-01.10
+  it("a killed pty that is still emitting does not re-arm the reaper of the task's new, attached pty", () => {
+    vi.useFakeTimers();
+    try {
+      const data: Array<(chunk: string) => void> = [];
+      const pty = () => ({ onData: (cb: (chunk: string) => void) => (data.push(cb), { dispose() {} }), onExit: () => ({ dispose() {} }), write() {}, resize() {}, kill() {} }) as unknown as PtyHandleApi;
+      const mgr = new PtyManager({ spawn: () => pty(), idleTimeoutMs: H });
+      const claude = { cwd: "/tmp", claude: { program: "C:/bin/claude.exe", args: [] } };
+      mgr.spawn("t", claude);
+      void mgr.kill("t"); // tears down at once; its process has not exited
+      mgr.spawn("t", claude);
+      mgr.attach("t", { id: "browser" }); // an attached client: the new pty is never idle
+      data[0]("late output of the killed pty");
+      vi.advanceTimersByTime(H * ASSISTANT_GRACE_FACTOR + 1);
+      expect(mgr.get("t")).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // @covers FR-01.10
   it("the pty manager gives a Claude Code pty the assistant grace and a shell the ordinary one", () => {
     vi.useFakeTimers();
     try {

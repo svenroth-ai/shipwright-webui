@@ -46,6 +46,8 @@ export interface LivenessDeps {
   leadsRoot: string;
   readState: ReadStateFn;
   jsonlExistsOnDisk?: (sessionUuid: string) => Promise<boolean>;
+  /** The transcript's mtime in ms (null: none); read for a resumed session only (did_not_start, WU 4A3). */
+  transcriptMtimeMs?: (sessionUuid: string) => Promise<number | null>;
   now?: () => Date;
 }
 
@@ -56,6 +58,7 @@ export interface LivenessDeps {
 export async function livenessOf(deps: LivenessDeps, task: ExternalTask, recordUnknown = false): Promise<LivenessReport> {
   const now = (deps.now ?? (() => new Date()))();
   const transcriptExists = (await deps.jsonlExistsOnDisk?.(task.sessionUuid)) ?? false;
+  const transcriptMtimeMs = task.assistantSession?.mode === "resume" && deps.transcriptMtimeMs ? await deps.transcriptMtimeMs(task.sessionUuid) : undefined;
   // Read the terminal after the await: a start may have created it meanwhile.
   const live = deps.ptyManager.get(task.taskId);
   let screen: string | null = null;
@@ -64,7 +67,7 @@ export async function livenessOf(deps: LivenessDeps, task: ExternalTask, recordU
   } catch {
     screen = null; // a mirror read never breaks the answer
   }
-  const report = assessLiveness({ row: task, ptyProgram: live?.shell, isClaudeProgram, screen, transcriptExists, now: now.getTime(), startingHere: STARTS_IN_FLIGHT.has(task.taskId) });
+  const report = assessLiveness({ row: task, ptyProgram: live?.shell, isClaudeProgram, screen, transcriptExists, transcriptMtimeMs, now: now.getTime(), startingHere: STARTS_IN_FLIGHT.has(task.taskId) });
   if (report.liveness !== "interrupted" || report.recorded || (report.reason === "owner_unknown" && !recordUnknown)) return report;
   try {
     const runsHere = () => { const p = deps.ptyManager.get(task.taskId); return STARTS_IN_FLIGHT.has(task.taskId) || (p !== undefined && isClaudeProgram(p.shell)); };

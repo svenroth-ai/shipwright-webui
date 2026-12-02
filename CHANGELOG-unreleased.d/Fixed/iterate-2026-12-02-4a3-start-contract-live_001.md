@@ -1,0 +1,1 @@
+A task list that starts with a UTF-8 byte order mark no longer loads as empty and loses its rows on the next save; a failed task-list write no longer leaves a stale merge baseline; a corrupt task list is copied aside before it is rewritten
