@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-02-14d-assistant-item-actions",
+  "date": "2026-12-02",
+  "section": "Iterate — feature: Approve, Decline, Discuss on assistant items",
+  "title": "One shared action set for assistant items; design pages in an opaque origin",
+  "context": "Operators saw what Leadwright assistants wait on but had to leave the Command Center to decide it (AS-19, binding decision 1), and one-click decisions would have been reachable from agent-written design pages on the WebUI's own origin (4A3 residual).",
+  "decision": "One shared AssistantItemActions component in the Inbox row, the Inbox sheet and the assistant page, calling the WU 6 item approve/decline routes; per-kind matrix from the Leadwright CLI contract, a refused verb disabled with a sentence; a failure that may hide a write holds Approve/Decline per item until a fresh read; every design response carries a CSP sandbox (opaque origin) and the overlay iframe drops allow-same-origin.",
+  "consequences": "No new route or store. learning_fold stays a link. Same-server fonts, module scripts and fetch fail in the sandboxed viewer (the design kit uses none); viewer storage is in memory. Approve/decline stay without optimistic concurrency until Leadwright adds --if-match (follow-up).",
+  "rationale": "Smallest option both architecture reviewers approved: reuse the existing operator routes and close the self-approval path with one header instead of a second origin. The hold and Leadwright's own open-state refusal keep a lost reply from turning into a second decision.",
+  "rejected": "A confirm-route call for assistant_approval (item approve confirms it); a single action panel on the assistant page (breaks the Inbox mockup); a second origin for design assets (a new standing listener); CORS on design assets (a sandboxed page sends no Referer, so any site could read them).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-14d-assistant-item-actions.md"
+}

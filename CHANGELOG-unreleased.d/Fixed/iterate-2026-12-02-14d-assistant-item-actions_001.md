@@ -1,0 +1,1 @@
+Approve, decline and trust answer only when Leadwright's reply says what was asked (otherwise the outcome is reported unknown and the buttons wait for a fresh read); refusals no longer carry Leadwright's internal state, and bodies over 8 KB are refused

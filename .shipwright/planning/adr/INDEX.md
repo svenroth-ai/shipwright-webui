@@ -79,4 +79,5 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [ADR (iterate-2026-12-01-4a1-start-route): the server starts a Leadwright assistant's task as Claude Code, no shell](iterate-2026-12-01-4a1-start-route.md)
 - [ADR (iterate-2026-12-01-4a2-launch-once-liveness): an assistant session starts once across servers, and a dead one is recorded, shown and resumed on request](iterate-2026-12-01-4a2-launch-once-liveness.md)
 - [iterate-2026-12-01-9a-wizard — new-assistant wizard through the Leadwright CLI](iterate-2026-12-01-9a-wizard-new-assistant-wizard.md)
+- [Iterate ADR: Approve, Decline, Discuss on assistant items (WU 14D, AS-19)](iterate-2026-12-02-14d-assistant-item-actions.md)
 - [Start contract file, WebUI live-test gate, plain-http operator guard, task-store fixes](iterate-2026-12-02-4a3-start-contract-live-start-contract-and-live-gate.md)
