@@ -101,129 +101,144 @@
       "findings": [
         {
           "severity": "medium",
-          "category": "performance",
-          "file": "server/src/routes/org-assistant-items.ts",
-          "line": null,
-          "finding": "Sender reads ran in parallel and could take every slot of the shared CLI read limiter.",
-          "suggestion": "Read one after another.",
+          "category": "correctness",
+          "file": "server/src/routes/org-learnings.ts",
+          "line": 161,
+          "finding": "The iterate record and ADR claim the fold route refuses bodies over 8 KB with a test; after the merge the route carries 14C's 1 KB limit and no learnings test checks 413 body_too_large.",
+          "suggestion": "Correct the record to 1 KB and add a 413 test.",
           "source": "code-reviewer"
         },
         {
           "severity": "medium",
           "category": "correctness",
+          "file": "server/src/routes/org-messages.ts",
+          "line": 68,
+          "finding": "The 2.5 s per-read deadline on message reads is not a real bound: the shared read limiter coalesces by command+assistant, so a joined caller inherits the first caller's timeout (45 s page read, or a 2.5 s Inbox read cutting a page read short).",
+          "suggestion": "Put the deadline in the coalescing key, use one timeout, or race the joined promise with its own deadline.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "performance",
           "file": "server/src/routes/org-assistant-items.ts",
-          "line": null,
-          "finding": "Senders after the first four are never read and the client note promised a retry.",
-          "suggestion": "Make the note truthful; assert the fifth item keeps no text.",
+          "line": 28,
+          "finding": "The 2.5 s deadline was never measured against a real Leadwright process; a cold tsx start on Windows can exceed it, leaving every held message unreadable (safe, but silently not working) and starting a taskkill per timeout.",
+          "suggestion": "Measure cold/warm message list on Windows, set the deadline from it, and log read timeouts.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "client/src/components/assistant-items/useAssistantItems.ts",
+          "line": 25,
+          "finding": "GET /api/org/assistant-items spawns up to 4 sequential CLI processes while a message item is open, polled every 30 s and on window focus, without a short-TTL cache.",
+          "suggestion": "refetchOnWindowFocus: false or a server-side short-TTL cache.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/types/org-items.ts",
+          "line": 11,
+          "finding": "Comments still say the item list runs no CLI, and org-messages.ts names org-approvals.ts as the readMessagesOf caller.",
+          "suggestion": "Update the three comments.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
-          "file": "server/src/routes/__tests__/org-approvals.inflight.test.ts",
-          "line": null,
-          "finding": "Fixed 10 ms tick timing; abort test proves little.",
-          "suggestion": "Longer settle; rename the test as a regression guard.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/lib/resolveTrustedOrigins.null-origin.test.ts",
-          "line": null,
-          "finding": "Header over-claims WebSocket gate coverage.",
-          "suggestion": "Correct the header.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "security",
-          "file": "server/src/routes/org-assistant-items.ts",
-          "line": null,
-          "finding": "Sender id goes into argv without an explicit check.",
-          "suggestion": "Filter with LEAD_ID_RE.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "security",
-          "file": "server/src/routes/org-assistant-items.ts",
-          "line": null,
-          "finding": "CLI-read GET can be triggered by a no-cors GET on plain-http LAN.",
-          "suggestion": "Optional: refuse Origin null in cliReadSiteGuard.",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 1,
+          "finding": "The in-flight key is released when the CLI promise settles, before a timed-out child's tree kill ends; a retry can start a second item approve while the first may still write (Leadwright's lock keeps it safe).",
+          "suggestion": "Release from onClosed or reword the ADR.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "readability",
           "file": "server/src/routes/org-messages.ts",
-          "line": null,
-          "finding": "State file read twice per request.",
-          "suggestion": "Optional.",
+          "line": 111,
+          "finding": "The messages route reads and validates leadwright.json twice per request (requireChartLead then readLeadwrightState).",
+          "suggestion": "Reuse the state from the gate if possible.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-02T22:43:33.398471+00:00",
+      "completed_at": "2026-12-02T23:46:32.799671+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "500a76ab8e72f5fd470003ce762282605f6e2bf6"
+      "reviewer_notes": "run_id iterate-2026-12-02-7-messages-ui; orchestrator 3f-bis Stage 2 at pinned head 9a9e994, merge-base 7803f9d. No blocking defects. Null origin wrapped once and used by every consumer; orgWriteGuard refuses Origin null; liveness GET records only after createStartAuth verified the daemon token; in-flight set released in finally on every path; sender ids validated before argv, shell:false. Merge resolution leaves org-assistant.ts and org-learnings.ts identical to main; checkId:false only for the message list read. Three mediums and four lows carried over to 12-watcher-items.md."
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 4,
+      "findings_count": 6,
       "findings": [
         {
           "severity": "medium",
-          "category": "hidden coupling & blast radius",
-          "file": "server/src/routes/org-assistant-items.ts",
-          "line": null,
-          "finding": "Claim under doubt: item list stays fast — Four sequential CLI reads could wait 45 s each when Leadwright hangs.",
-          "suggestion": "A short per-read deadline.",
+          "category": "concurrency",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 170,
+          "finding": "Claim under doubt: A second approve/decline never runs concurrently and the in-flight entry is released only after the first decision ended — exclusive() releases in finally when the CLI promise settles at the deadline or output cap, before the tree kill ends the child; a retry can start a second item approve next to a dying first one.",
+          "suggestion": "Release from the child's onClosed with a hold cap (as the 14C skill-check slot does), or record that Leadwright's lock is the only guard after a timeout; add a timeout-path test.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "medium",
-          "category": "boundary & contract",
-          "file": "client/src/pages/inbox/AssistantItems.tsx",
-          "line": null,
-          "finding": "Claim under doubt: Approve is never blind — A three-line clamp hid the tail of a long message next to Approve.",
-          "suggestion": "Show the full text.",
+          "category": "hidden coupling",
+          "file": "server/src/routes/org-messages.ts",
+          "line": 68,
+          "finding": "Claim under doubt: Item-list message reads are bounded at 2.5 s each — Both routes share the limiter key message list --assistant X; a joined caller waits for the first caller's deadline (45 s), and a page read joining a 2.5 s run gets its timeout.",
+          "suggestion": "Deadline in the key, a separate key, or Promise.race per caller; add a joined-run test.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "concurrency & ordering",
-          "file": "server/src/routes/org-approvals.ts",
-          "line": null,
-          "finding": "Claim under doubt: one decision per item at a time — Keys are per item or output, and in-process.",
-          "suggestion": "Leadwright's own lock and open-state refusal.",
+          "category": "liveness",
+          "file": "server/src/routes/org-assistant-items.ts",
+          "line": 29,
+          "finding": "Claim under doubt: Disabled Approve on an unreadable message is temporary — A cold Windows leadwright start can exceed 2.5 s every time, so a held message stays unapprovable; focus refetch starts up to 4 processes plus kills; header still says no CLI call.",
+          "suggestion": "Measure a real cold message list on Windows and size the deadline; short-TTL cache; refetchOnWindowFocus false; fix the header.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "boundary & contract",
-          "file": "server/src/contracts/start-in-terminal.contract.json",
-          "line": null,
-          "finding": "Claim under doubt: contract text matches — Summary still said any GET records.",
-          "suggestion": "Update the summary.",
+          "category": "boundary",
+          "file": "client/src/components/assistant-items/assistantItemModel.ts",
+          "line": 26,
+          "finding": "Claim under doubt: Approve is impossible while the message text is not shown — messageUnreadable checks === null; a missing field (client/server version mismatch) yields enabled Approve with no text.",
+          "suggestion": "Fail closed on anything that is not a non-empty string, with a test for the missing field.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "server/src/routes/org-learnings.ts",
+          "line": 161,
+          "finding": "Claim under doubt: The merge dropped nothing and the evidence matches the merged tree — The ADR and test_completeness claim a tested 8 KB fold limit; the merged route has main's 1 KB and no 413 test exists.",
+          "suggestion": "Correct the records to 1 KB and add a 413 test or drop the claim.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary",
+          "file": "server/src/external/assistant-start/start-auth.ts",
+          "line": 37,
+          "finding": "Claim under doubt: The daemon-token liveness write cannot be forged; a null-origin page reaches nothing new — startCallerOf checks header presence only and relies on createStartAuth running first; the daemon sending the token was not confirmed; cliReadSiteGuard still lets Origin null through without fetch metadata, and assistant-items now spawns CLI reads.",
+          "suggestion": "Set a verified caller in context and read it; confirm the daemon sends the token on LW main; refuse Origin null in cliReadSiteGuard.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-02T22:47:21.429463+00:00",
+      "completed_at": "2026-12-02T23:46:32.971387+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "6513ebedcc1c000f38e0162ab147c77e3e6a8ae0"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -302,14 +317,42 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-02T22:40:32.683067+00:00",
+      "completed_at": "2026-12-02T23:46:32.625875+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "2287d07a9228d6776e3bf1d6790891e78050b482"
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantMessages.tsx:1",
+          "reason": "GET /api/org/leads/:leadId/messages runs one message list --assistant read; AssistantSections renders it under Doing now on both pages with direction, state and text; no write path. The read-only list clamps text to three lines; the full text is shown wherever Approve is offered.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-assistant-items.ts:1",
+          "reason": "Open message items get messageText and messageToName from the sender's message list when the sender matches. Inbox row, detail sheet and Waiting for you show the full text next to AssistantItemActions. Approve goes through the operator CLI route only; canApprove is false while messageText is null.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-approvals.ts:1",
+          "reason": "Per-server inFlight set keyed item:<id> shared by approve and decline; a second request gets 409 decision_in_progress; released in finally.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/lib/resolveTrustedOrigins.ts:1",
+          "reason": "Literal null origin refused in every mode for CORS echo, terminal WebSocket, operator guard and orgWriteGuard; liveness GET records interruptedAt only with the verified daemon token.",
+          "weakens": false
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",
