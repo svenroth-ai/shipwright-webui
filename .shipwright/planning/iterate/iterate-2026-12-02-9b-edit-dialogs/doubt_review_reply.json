@@ -1,0 +1,12 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "async/concurrency (process-tree kill on timeout and output cap, single-flight skill check), optimistic concurrency against Leadwright's CLI (If-Match, pre-spawn 412), irreversible-ish operator actions (archive, stage raise)",
+  "doubts": [
+    {"severity": "medium", "lens": "concurrency", "claim_under_doubt": "At the output cap the whole tree is ended once, and the cap bounds memory", "disproof_attempt": "endTree is not latched and chunks are pushed after settle: every chunk past the cap spawns another taskkill on win32 and memory grows until the tree dies.", "file": "server/src/core/leadwright-process.ts:116-140", "what_would_resolve_it": "Latch endTree, drop chunks once settled, test that treeKill runs exactly once."},
+    {"severity": "low", "lens": "reversibility", "claim_under_doubt": "At the deadline the process tree is reliably ended (AC5)", "disproof_attempt": "On win32 only taskkill runs; if it starts and fails, the Leadwright process itself keeps running, a regression against child.kill.", "file": "server/src/core/leadwright-process.ts:116-122", "what_would_resolve_it": "Fall back to child.kill after a grace period."},
+    {"severity": "low", "lens": "concurrency", "claim_under_doubt": "The page never invites a second skill-check task for the same skill", "disproof_attempt": "Fix (control on) and the dialog's model step use different memory keys, so both can create a task for the same skill.", "file": "client/src/components/org/assistant/AssistantControlFix.tsx:39", "what_would_resolve_it": "Key on assistant + skill only."},
+    {"severity": "low", "lens": "concurrency", "claim_under_doubt": "A 412 on the Stage or Status row means someone else changed the assistant", "disproof_attempt": "Two quick row actions with the page's rev make the second a self-caused 412, worded as another writer.", "file": "client/src/components/org/assistant/AssistantSettings.tsx:74-77", "what_would_resolve_it": "Neutral wording, or disable both rows while either is pending."}
+  ],
+  "summary": "1 medium (output-cap kill storm and memory after the cap), 3 low (win32 kill without fallback, duplicate task via the Fix and model-step keys, self-caused 412 worded as another writer)."
+}

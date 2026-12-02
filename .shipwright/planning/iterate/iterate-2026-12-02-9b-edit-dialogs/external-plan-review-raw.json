@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n- **Category: edge-case / Severity: medium** \u2014 The skill-check \"ledger\" is process memory, so any server restart (or multi-instance deploy) wipes it and the operator can no longer save a skill change until they re-run the check, with no plan for surfacing *why* Save refuses. Also the ledger never expires: a skill folder's contents can change after the check ran, and a stale \"verified\" result still unlocks a save. Suggestion: include `checkedAt` in the ledger entry and the 409 response so the UI can say \"the check is stale / was lost, re-run it\"; document the restart-wipes-ledger behavior in the route's JSDoc and make the 409 copy actionable (\"Run the skill check for this skill first\").\n\n- **Category: edge-case / Severity: medium** \u2014 The 14B carry-over requires Fix to handle `skill-check-root-unset` (offer setup or explain, *not* create a task that cannot run). The mini-plan's `CheckTaskButton` (item 5) doesn't mention this state. Suggestion: gate the Fix button/disabled-copy on the control-status reason already read via `assistantKeys.control`.\n\n- **Category: security / Severity: medium** \u2014 `POST /settings/:group` takes a client-chosen group name and builds argv from it. Suggestion: hard whitelist the group set server-side and reject unknown groups with 400; the per-group argv test only covers the known ones. Also confirm the new write route lands in the operator-route audit-file test the 9A carry-over mandates (plan says \"carry-overs as listed\" \u2014 make it explicit for these routes).\n\n- **Category: risk / Severity: low** \u2014 \"412 carries a projected snapshot of the record now\" \u2014 verify the CLI actually emits a usable record on 412 rather than just an error; if it doesn't, the server must re-read state via WU B1's reader, and the \"snapshot\" must be re-validated (a second writer could land between the 412 and the re-read \u2014 acceptable, but the offered \"new rev\" must come from that fresh read, not the client echo).\n\n- **Category: dependency / Severity: low** \u2014 The spec hard rule cites `leadwright state update --group <g> --if-match <rev>`, and the carry-over says exit-code mapping comes from `leadwrightCliHttp` \"once WU B2 lands\". If B2 isn't merged yet, 412 may not be mapped to an HTTP 412 today. Suggestion: state the dependency in the plan and fail closed (no speculative 412 handling) if B2 is absent.\n\n- **Category: edge-case / Severity: low** \u2014 Two carry-overs interact with the plan's `CheckTaskButton`: the duplicate-task-after-`outcomeUnknown` bug and the pending-forever polling (SkillCheckStep). Reusing the existing route means inheriting both; plan item 6 says \"carry-overs as listed\" but these two specifically affect the new Fix button's UX. Address them as part of item 5, not deferred.\n\n- **Category: approach / Severity: low** \u2014 The stage \"radio group of buttons on its row\" plus six settings dialogs reusing `wizardFields.tsx` is fine, but ensure `stage`/`status` writes route through the *operator* CLI variant (secret on stdin) while settings groups that don't need it use the plain variant \u2014 the plan groups all writes under one operator route. If Leadwright only requires the secret for stage/status, sending the secret for every settings write is harmless but widens the blast radius of the secret-handling path; verify against the CLI's actual contract.\n\nOverall the approach is sound: per-group server-built writes with If-Match is the right shape, and the alternatives rejected are all correctly rejected. The findings above are refinements \u2014 mostly making already-known carry-overs explicit in the new code paths and hardening the ledger's failure modes.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** edge-case \u00b7 **Severity** high  \n   **Finding** A process-wide ledger keyed by skill can let an old result, or a result from another assistant, authorize a save. It also leaves a gap between a check completing and the operator accepting its result.  \n   **Suggestion** Bind the server-issued check result to the assistant, canonical candidate skill, and revision being edited. Have Save explicitly submit the accepted result. Clear acceptance when the candidate changes or the dialog rebases after a 412. Test late results after switching skills and attempts to reuse a result from another assistant.\n\n2. **Category** dependency \u00b7 **Severity** high  \n   **Finding** The plan leaves the order of operations unclear when switching to a skill the assistant does not yet own. The supplied spec says the model check task requires an assistant that already owns the skill. If that task gates Save, the switch can deadlock.  \n   **Suggestion** Define which result must be accepted before Save. If the candidate skill can run the regular check before assignment, gate Save on that result and offer the ownership-dependent model step after the update. If acceptance requires the model task itself, identify the Leadwright capability needed before implementing the dialog.\n\n3. **Category** approach \u00b7 **Severity** medium  \n   **Finding** The plan assumes the wizard\u2019s wake and output fields can be saved in one Leadwright group. The argv tests can verify the WebUI\u2019s mapping while still missing a mismatch with the CLI\u2019s actual group schema.  \n   **Suggestion** Verify the CLI contract for every editable group, especially wake plus output and the stage and status transitions. If wake and output are separate groups, expose separate saves or resolve the atomic-write requirement before wiring a combined Save. Also verify that a CLI revision conflict maps to HTTP 412 and that the returned snapshot contains the revision and fields needed to restart the edit.\n\n4. **Category** risk \u00b7 **Severity** medium  \n   **Finding** Adding `control` to the shared task button leaves two important Fix behaviors implicit. A missing skill-check root makes the task unusable, and a response with an unknown outcome can lead to duplicate tasks on retry.  \n   **Suggestion** Explain the missing-root state and guard task creation server-side. After an unknown outcome, prevent another submission until the operator can verify the board or the server can establish that retrying is safe. Cover Fix sending `--control on` and refreshing the assistant queries after confirmed creation.\n\n5. **Category** security \u00b7 **Severity** medium  \n   **Finding** Operator guards on the settings POST do not cover the existing folder-target skill-check GET. The supplied spec says that route can execute tests from a caller-supplied folder, and job Edit would reuse that path.  \n   **Suggestion** Resolve candidate folders server-side and enforce containment within the configured skill roots after canonicalization. If arbitrary folders are an intentional operator capability, put that variant behind the operator guard. Extend the production-wiring test to cover cross-site refusal and shared audit logging for the new write routes.\n\nThe per-group CLI write with optimistic concurrency is a sound foundation. Revise the skill-check authorization and sequencing, and verify the CLI group and conflict contracts before wiring the dialogs. This review is based on the supplied material because workspace command execution was blocked.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-02-9b-edit-dialogs",
+    "at": "2026-12-02T14:47:30.780026+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

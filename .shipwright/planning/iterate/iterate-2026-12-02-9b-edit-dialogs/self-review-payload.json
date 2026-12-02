@@ -1,0 +1,39 @@
+{
+ "items": [
+  {
+   "name": "Spec Compliance",
+   "verdict": "pass",
+   "note": "all five ACs implemented and tested; carry-overs closed or recorded"
+  },
+  {
+   "name": "Error Handling",
+   "verdict": "pass",
+   "note": "every CLI outcome mapped; failed saves re-read the page"
+  },
+  {
+   "name": "Security Basics",
+   "verdict": "pass",
+   "note": "guards before parsing; secret on stdin only; shell-free tree kill"
+  },
+  {
+   "name": "Test Quality",
+   "verdict": "pass",
+   "note": "real B2 client over scripted spawn; wiring test; exact request bodies"
+  },
+  {
+   "name": "Performance Basics",
+   "verdict": "pass",
+   "note": "stale rev costs no spawn; checks on click, single-flight"
+  },
+  {
+   "name": "Naming & Structure",
+   "verdict": "pass",
+   "note": "own modules; wizard fields shared; no new file over 300 LOC"
+  },
+  {
+   "name": "Affected Boundaries",
+   "verdict": "pass",
+   "note": "argv/stdin per group against LW UPDATE_GROUPS; conflict snapshot round trip"
+  }
+ ]
+}

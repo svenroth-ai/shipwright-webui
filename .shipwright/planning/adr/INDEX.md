@@ -80,3 +80,4 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [ADR (iterate-2026-12-01-4a2-launch-once-liveness): an assistant session starts once across servers, and a dead one is recorded, shown and resumed on request](iterate-2026-12-01-4a2-launch-once-liveness.md)
 - [iterate-2026-12-01-9a-wizard — new-assistant wizard through the Leadwright CLI](iterate-2026-12-01-9a-wizard-new-assistant-wizard.md)
 - [Start contract file, WebUI live-test gate, plain-http operator guard, task-store fixes](iterate-2026-12-02-4a3-start-contract-live-start-contract-and-live-gate.md)
+- [Assistant settings edited per Leadwright group, with If-Match and a check-first skill change](iterate-2026-12-02-9b-edit-dialogs-assistant-edit-dialogs.md)

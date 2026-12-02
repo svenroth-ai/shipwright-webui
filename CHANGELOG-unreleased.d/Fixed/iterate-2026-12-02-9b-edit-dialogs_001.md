@@ -1,0 +1,1 @@
+A Leadwright command that runs past its time limit now ends its whole process tree, not only the command itself, and a skill-check task whose answer was lost can no longer be created twice by clicking again.

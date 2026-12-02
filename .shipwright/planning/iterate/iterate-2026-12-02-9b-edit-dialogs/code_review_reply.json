@@ -1,0 +1,14 @@
+{
+  "section": "iterate-2026-12-02-9b-edit-dialogs (WU 9B edit dialogs)",
+  "verdict": "pass_with_findings",
+  "review": [
+    {"severity": "medium", "category": "performance", "file": "client/src/components/org/assistant/AssistantEditDialog.tsx", "line": 150, "finding": "useWakeOptions ran for every settings dialog, spawning `wake options --new` for dialogs without a picker.", "suggestion": "enabled only for the wake-output group; assert no wake-options GET for the budget dialog."},
+    {"severity": "medium", "category": "correctness", "file": "client/src/components/org/assistant/AssistantSkillEdit.tsx", "line": 54, "finding": "useSkillCheck staleTime Infinity with the wizard's key: reopening the dialog showed a cached result without running the check; the server ledger may have expired (409).", "suggestion": "Always run a real fetch on click; test a second GET after reopening."},
+    {"severity": "low", "category": "architecture", "file": "client/src/components/org/assistant/AssistantEditDialog.tsx", "line": 106, "finding": "EditDialogFrame hand-rolls its scroll body (CLAUDE.md rule 24).", "suggestion": "Use ModalScrollBody inside a flex min-h-0 flex-1 flex-col wrapper."},
+    {"severity": "low", "category": "architecture", "file": "server/src/routes/org-assistant-edit.ts", "line": 74, "finding": "REASON_SLUG and CONTROL_RE duplicated from org-assistant-wizard.ts.", "suggestion": "Export and import."},
+    {"severity": "low", "category": "readability", "file": "client/src/components/org/assistant/AssistantControlFix.tsx", "line": 29, "finding": "Module-level Map plus re-render counter; buttons with the same key do not re-render each other (latent).", "suggestion": "QueryClient-held memo or useSyncExternalStore."},
+    {"severity": "low", "category": "correctness", "file": "client/src/lib/assistantEditApi.ts", "line": 97, "finding": "A save whose fetch failed claims the server was unreachable; the write may have happened.", "suggestion": "Unknown-outcome wording."},
+    {"severity": "low", "category": "correctness", "file": "client/src/components/wizard/AssistantWizard/SkillCheckStep.tsx", "line": 99, "finding": "After Stop waiting, the detached text says 'for this skill' even after another skill is picked, and offers no create for it.", "suggestion": "Name checkTaskSkill; offer create for a different skill."}
+  ],
+  "notes": "Guard order, secret on stdin only, shell-free spawn and tree kill, projected 412 snapshot verified sound; every touched source file under 300 LOC."
+}

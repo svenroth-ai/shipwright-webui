@@ -1,0 +1,13 @@
+{
+  "stage": "spec-compliance",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "Round 2 re-review at b91377d. The round-1 divergence (Status row Edit dialog vs mockup 07 marker 3 inline Make inactive / Archive) is fixed: StatusActions in AssistantSettings.tsx follows the mockup, the dialog groups no longer include status, and the iterate spec records the design decision. Fixes since round 1 (stale-rev 412 before the chart gate, Fix memory per assistant+skill, unknown outcome on failed fetch, page/skill/control invalidation, inline confirmation for raising the stage, budget sends only the window) break no spec item. Cosmetic: Design Notes still said 'status Edit' for archiving (wording fixed). Code-reviewer may run.",
+  "ac_verdicts": [
+    {"ac": "item-1", "verdict": "matches", "diff_location": "server/src/routes/org-assistant-edit.ts:231", "reason": "Stale rev is 412 with the snapshot before any spawn; Leadwright's conflict also maps to 412 with the snapshot; the dialog shows 412 and the current state, Save disabled.", "weakens": false},
+    {"ac": "item-2", "verdict": "matches", "diff_location": "client/src/components/org/assistant/AssistantSkillEdit.tsx:73", "reason": "Save disabled until a check result for the picked skill exists; the server refuses an unchecked skill with 409 skill_not_checked.", "weakens": false},
+    {"ac": "item-3", "verdict": "matches", "diff_location": "client/src/components/org/assistant/AssistantJob.tsx:68", "reason": "Fix creates a control-on skill-check task and says it is on the board; skill-check-root-unset explains and offers no Fix.", "weakens": false},
+    {"ac": "item-4", "verdict": "matches", "diff_location": "client/src/components/wizard/AssistantWizard/SkillCheckStep.tsx:108", "reason": "Unknown outcome keeps the create button disabled pointing to the board; Stop waiting offered whenever pending.", "weakens": false},
+    {"ac": "item-5", "verdict": "matches", "diff_location": "server/src/core/leadwright-process.ts:76", "reason": "Timeout ends the whole process tree: taskkill /T /F on win32, process-group kill of a detached child on POSIX.", "weakens": false}
+  ]
+}
