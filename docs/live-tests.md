@@ -70,9 +70,16 @@ runs the real route and fails when it drifts from the file.
 
 Browsers send `Sec-Fetch-Site` only to secure contexts (https, localhost), so a
 phone on `http://<machine>.ts.net:5173` sends none. Operator routes (the start
-route, the archived restore, the learning fold) therefore judge a request by its
-`Origin` when `Sec-Fetch-Site` is absent: the `Origin` must be one the server's
-trusted-origin policy accepts, and a request with neither header is refused. A
-`Sec-Fetch-Site` that is present must still be `same-origin`. Optional:
-`tailscale serve` (https) makes the browser send `Sec-Fetch-Site` itself. Try the
-flow once with a real phone browser before a release.
+route, the archived restore, the learning fold, approve, decline, confirm and
+trust) therefore judge a request by its `Origin` when `Sec-Fetch-Site` is
+absent: the `Origin` must be exactly one of the WebUI's own origins (scheme,
+host and the real WebUI port: `PORT` and `VITE_PORT` on loopback, the Tailscale
+IP and this machine's MagicDNS name, plus the portless `https://<machine>.ts.net`
+of `tailscale serve`; or exactly a `WEBUI_TRUSTED_ORIGINS` entry). A page on
+another port or another tailnet host is refused, and so is a request with
+neither header. A `Sec-Fetch-Site` that is present must still be `same-origin`.
+Switching trust on always needs `Sec-Fetch-Site: same-origin`, so it works over
+https or localhost only. Recommended: `tailscale serve` (https on :443, proxying
+to 127.0.0.1:3847) makes the browser send `Sec-Fetch-Site` itself. No release
+containing WU 4A3 before the operator has run the live proof with a real phone
+browser (over the https front; plain http is optional).

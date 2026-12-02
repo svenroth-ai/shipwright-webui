@@ -23,6 +23,10 @@ import { setApproverTrust, type TrustView } from "../../../lib/itemsApi";
 /** Plain words for a refused switch; only a validation refusal shows Leadwright's own sentence (it names assistants, never a host path). */
 export function trustErrorText(err: unknown): string {
   if (err instanceof ApiError) {
+    // Operator decision 2026-12-02: switching trust ON needs the browser's Sec-Fetch-Site, which plain http never sends.
+    if (err.code === "operator_route_refused" && err.payload.reason === "sec_fetch_site_missing") {
+      return "Switching trust on needs a secure connection: open the Command Center over https (for example through tailscale serve) or on localhost, then try again. Nothing was changed.";
+    }
     if (err.code === "operator_route_refused") return "The Command Center refused this change from this address: open it from one of its trusted addresses.";
     if (err.code === "operator_secret_unavailable") return "Leadwright's operator secret is not available to the Command Center.";
     if (err.code === "conflict") return "The assistant changed meanwhile. Reload the page and try again.";

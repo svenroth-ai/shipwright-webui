@@ -129,6 +129,33 @@ describe("a task list with a byte order mark", () => {
   }, 15_000);
 });
 
+describe("a task list with content that reads as no rows at all", () => {
+  // @covers FR-01.10
+  it("is refused, not rewritten: the save fails and the file keeps its bytes", async () => {
+    const file = tmpFile();
+    fs.writeFileSync(file, body({ A: row("A") }));
+    const store = new SdkSessionsStore(file, realDeps());
+    await store.load();
+    // Two rows a future or hand-edited file holds that this build cannot validate.
+    const unreadable = JSON.stringify({ schemaVersion: 4, sessions: { A: { nonsense: true }, B: 7 } }, null, 2);
+    fs.writeFileSync(file, unreadable);
+    store.patch("A", { title: "mine" });
+    await expect(store.persist()).rejects.toThrow("none could be read");
+    expect(fs.readFileSync(file, "utf-8")).toBe(unreadable);
+  }, 15_000);
+
+  // @covers FR-01.10
+  it("an empty sessions object is a legitimately empty list and is saved", async () => {
+    const file = tmpFile();
+    fs.writeFileSync(file, body({}));
+    const store = new SdkSessionsStore(file, realDeps());
+    await store.load();
+    const created = store.create({ title: "new", cwd: "/tmp/proj" });
+    await store.persist();
+    expect(Object.keys(readDisk(file).sessions)).toEqual([created.taskId]);
+  }, 15_000);
+});
+
 describe("a task list in UTF-16 (PowerShell 5 default)", () => {
   // @covers FR-01.10
   it("is refused, not overwritten, because it cannot be set aside byte-exact", async () => {

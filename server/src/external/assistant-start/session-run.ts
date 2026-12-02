@@ -110,6 +110,12 @@ export interface LivenessInput {
   /** The pty's visible screen text (headless mirror), when there is one. */
   screen: string | null;
   transcriptExists: boolean;
+  /**
+   * The transcript's last-modified time (ms), when known. For a RESUMED session the transcript exists from the
+   * earlier run, so only a write at or after the record's `startedAt` shows the resumed session began (WU 4A3).
+   * `undefined` (not read) keeps the existence rule; `null` means no transcript.
+   */
+  transcriptMtimeMs?: number | null;
   now: number;
   self?: { pid: number; instance: string };
   /** This server is starting the task right now (the caller passes STARTS_IN_FLIGHT's answer). */
@@ -151,7 +157,11 @@ export function assessLiveness(input: LivenessInput): LivenessReport {
   if (runsHere) {
     if (screenWaitsForYou(input.screen)) return { liveness: "waiting_for_you" };
     const startedAt = Date.parse(record?.startedAt ?? row.launchedAt ?? "");
-    if (!input.transcriptExists && Number.isFinite(startedAt) && input.now - startedAt >= DID_NOT_START_MS) return { liveness: "did_not_start" };
+    // A resume reuses the earlier run's transcript: it counts only once written since this start.
+    const writtenSinceStart = record?.mode !== "resume" || input.transcriptMtimeMs === undefined
+      ? input.transcriptExists
+      : input.transcriptMtimeMs !== null && Number.isFinite(startedAt) && input.transcriptMtimeMs >= startedAt;
+    if (!writtenSinceStart && Number.isFinite(startedAt) && input.now - startedAt >= DID_NOT_START_MS) return { liveness: "did_not_start" };
     return { liveness: "running" };
   }
   if (input.startingHere === true) return { liveness: "running" };

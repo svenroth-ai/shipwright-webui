@@ -104,7 +104,8 @@ describe("the refusal codes", () => {
     "leadwright-cli-http": "core/leadwright-cli-http.ts",
   };
   /** Codes the source files write that these routes never answer (the operator CLI's own mapping; a server log line). */
-  const NOT_ANSWERED_BY_THESE_ROUTES = new Set(["operator_secret_unavailable", "operator_route_audit_failed"]);
+  // operator_route_unavailable: refuseWithoutFetchMetadata (trust set only) when no guard ran; the start routes never call it.
+  const NOT_ANSWERED_BY_THESE_ROUTES = new Set(["operator_secret_unavailable", "operator_route_audit_failed", "operator_route_unavailable"]);
 
   const codesIn = (file: string): Set<string> => {
     const text = readFileSync(path.join(SRC, file), "utf8");
@@ -288,12 +289,15 @@ describe("GET: the real answers", () => {
   });
 
   // @covers FR-01.71
-  it("GET is daemon-only in practice: a same-origin browser GET sends no Origin and is refused, as the contract says", async () => {
+  it("a same-origin browser GET without an Origin is answered (and not audited); a GET with neither header is refused, as the contract says", async () => {
     const res = await liveness({ pty: CLAUDE })({ "sec-fetch-site": "same-origin", "user-agent": "t" });
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: "operator_route_refused", reason: "origin_missing" });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { liveness: string }).liveness).toBe("running");
+    const bare = await liveness({ pty: CLAUDE })({ "user-agent": "t" });
+    expect(bare.status).toBe(403);
+    expect(await bare.json()).toEqual({ error: "operator_route_refused", reason: "origin_missing" });
     const rules = (JSON.parse(readFileSync(path.join(import.meta.dirname, "start-in-terminal.contract.json"), "utf8")) as { auth: { browser: { rules: string[] } } }).auth.browser.rules;
-    expect(rules.some((r) => r.startsWith("GET is daemon-only"))).toBe(true);
+    expect(rules.some((r) => r.startsWith("GET: a same-origin browser GET"))).toBe(true);
   });
 
   // @covers FR-01.71

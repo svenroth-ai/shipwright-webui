@@ -18,8 +18,9 @@
  *
  * Plain-http Tailscale (operator decision 2026-12-01, WU 4A3): browsers send
  * Sec-Fetch-Site only to secure origins (HTTPS or localhost), so a phone on
- * plain http sends none. The operator-route guard then accepts a trusted
- * Origin alone; a PRESENT Sec-Fetch-Site must still be same-origin.
+ * plain http sends none. The operator-route guard then accepts the Origin alone
+ * when it is exactly one of the WebUI's own origins (operator decision
+ * 2026-12-02); a PRESENT Sec-Fetch-Site must still be same-origin.
  *
  * Neither path is an authentication against a process of the same OS user:
  * such a process can read the token file or forge both browser headers

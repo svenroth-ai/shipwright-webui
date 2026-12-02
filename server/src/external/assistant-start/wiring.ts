@@ -62,6 +62,8 @@ export interface AssistantStartWiringDeps {
   leadsRoot: string;
   leadwrightCheckoutRoot: string | undefined;
   jsonlExistsOnDisk?: (sessionUuid: string) => Promise<boolean>;
+  /** The transcript's mtime (ms) or null; did_not_start for a resumed session (WU 4A3). */
+  transcriptMtimeMs?: (sessionUuid: string) => Promise<number | null>;
   readState?: ReadStateFn;
   audit?: OperatorRouteAuditSink;
   /** The claim fields on disk (default: read from `<dataDir>/sdk-sessions.json`). */
@@ -103,7 +105,7 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
   });
 
   if (deps.policy.mode === "any") {
-    console.warn("[assistant-start] the trusted-origin policy accepts any Origin (HONO_HOST or the open network profile): the operator-route guard of the start route checks only that an Origin is present and Sec-Fetch-Site is absent or same-origin");
+    console.warn("[assistant-start] the trusted-origin policy accepts any Origin (HONO_HOST or the open network profile): the operator-route guard of the start route accepts only a browser request with Sec-Fetch-Site: same-origin (any Origin); a plain-http request without it is refused");
   }
   const operatorRouteGuard = createOperatorRouteGuard({ policy: deps.policy, audit: deps.audit ?? fileOperatorRouteAudit(deps.dataDir) });
   const auth = createStartAuth({
@@ -127,7 +129,7 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
     return kind === "assistant" ? "assistant_task_uses_start_route" : kind === "unknown" ? "leadwright_state_unusable" : null;
   };
 
-  const liveness = { store: deps.store, ptyManager: deps.ptyManager, leadsRoot: deps.leadsRoot, readState, jsonlExistsOnDisk: deps.jsonlExistsOnDisk };
+  const liveness = { store: deps.store, ptyManager: deps.ptyManager, leadsRoot: deps.leadsRoot, readState, jsonlExistsOnDisk: deps.jsonlExistsOnDisk, transcriptMtimeMs: deps.transcriptMtimeMs };
   const livenessRouter = createLivenessRouter({ ...liveness, auth });
   // Claude Code's process is gone (closed, reaped, exited): a started, unfinished session is interrupted.
   deps.ptyManager.setExitListener((taskId, meta) => {

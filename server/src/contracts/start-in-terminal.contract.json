@@ -17,10 +17,11 @@
       "applies": "no daemon-token header",
       "rules": [
         "POST: Content-Type application/json (else 415 unsupported_media_type); the GET has no body and no content-type rule",
-        "GET is daemon-only in practice (decided in WU 4A3): a same-origin browser GET carries no Origin and no content type, is refused origin_missing, and each refused call is audited; the board reads the task row's assistantSession instead of polling",
+        "GET: a same-origin browser GET (Sec-Fetch-Site: same-origin) needs no Origin, a browser omits it there; it is answered and not audited, so a poll writes no audit line. A GET with neither header is refused origin_missing and audited. The daemon token path is unchanged",
         "Sec-Fetch-Site, when present, is same-origin (else 403 cross_site_refused or operator_route_refused)",
-        "Origin is present and trusted by the server's trusted-origin policy (else 403 operator_route_refused); a request with neither Sec-Fetch-Site nor Origin is refused; without Sec-Fetch-Site and with a policy that accepts any origin (HONO_HOST set or open network profile) the Origin proves nothing and the request is refused (origin_untrusted)",
-        "every browser call is audited (operator-route-audit.jsonl); a call that cannot be audited is 503 operator_route_audit_unavailable"
+        "With Sec-Fetch-Site: same-origin the Origin (a POST always carries one) must be trusted by the server's trusted-origin policy (else 403 operator_route_refused origin_untrusted); no Origin on a POST is origin_missing",
+        "Without Sec-Fetch-Site (plain http: browsers send Fetch Metadata only to secure contexts) the Origin must be one of the WebUI's own origins exactly (scheme + host + the real WebUI port: PORT and VITE_PORT on loopback, the Tailscale IP and this machine's MagicDNS name, plus the portless https MagicDNS front of tailscale serve; or exactly a WEBUI_TRUSTED_ORIGINS entry), else 403 origin_untrusted; a page on another port or another tailnet host is refused. Under a policy that accepts any origin (HONO_HOST set or open network profile) the Origin proves nothing and the request is refused (origin_untrusted)",
+        "every browser POST is audited (operator-route-audit.jsonl); a POST that cannot be audited is 503 operator_route_audit_unavailable"
       ]
     }
   },
@@ -73,7 +74,7 @@
   },
   "livenessStates": ["not_started", "running", "waiting_for_you", "did_not_start", "running_elsewhere", "interrupted", "done"],
   "interruptReasons": ["process_exited", "owner_gone", "owner_unknown"],
-  "operatorRouteRefusalReasons": ["sec_fetch_site_not_same_origin", "origin_missing", "origin_untrusted"],
+  "operatorRouteRefusalReasons": ["sec_fetch_site_not_same_origin", "sec_fetch_site_missing", "origin_missing", "origin_untrusted"],
   "consumerRules": [
     "already_started: the session runs; keep the claim, do not release or retry",
     "state_not_saved: nothing started; retry later, it is not a launch failure",

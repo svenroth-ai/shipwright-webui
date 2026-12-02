@@ -150,14 +150,15 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
     leadsRoot: config.leadsRoot,
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
     jsonlExistsOnDisk: async (uuid) => (await sessionWatcher.findByUuid(uuid)) !== null,
+    transcriptMtimeMs: async (uuid) => (await sessionWatcher.findByUuid(uuid))?.mtimeMs ?? null,
     sweepAtBoot: true, // WU 4A2: sessions a restart interrupted reach the board
   });
   // The start route's own guard (WU 14A returns it): same policy, same audit sink.
   const operatorGuard = start.operatorRouteGuard;
   if (policy.mode === "any") {
     // Open profile: every Origin is trusted, so the operator guard reduces to
-    // "Origin present, Sec-Fetch-Site absent or same-origin". Say so once at startup.
-    console.warn(`[operator-routes] ${policy.describe()}: operator routes (start, fold, approve, decline, confirm, trust) accept any browser Origin`);
+    // "Sec-Fetch-Site: same-origin and an Origin" (plain http is refused, WU 4A3). Say so once at startup.
+    console.warn(`[operator-routes] ${policy.describe()}: operator routes (start, fold, approve, decline, confirm, trust) accept any browser Origin that comes with Sec-Fetch-Site: same-origin; plain http is refused`);
   }
   registerLearningFoldRoute(start.router, {
     leadsRoot: config.leadsRoot,

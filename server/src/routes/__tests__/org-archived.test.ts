@@ -168,6 +168,10 @@ describe("POST /api/org/archived/:id/restore — `leadwright state restore` with
     const none = scripted([]);
     const refused = await app({ runOperatorCli: none.runOperatorCli }).request("/api/org/archived/planner/restore", { ...restoreBody(7), headers: { "Content-Type": json } });
     expect(refused.status).toBe(403);
+    // Operator decision 2026-12-02: only the WebUI's own origin counts there; loopback on another port is refused.
+    const otherPort = await app({ runOperatorCli: none.runOperatorCli }).request("/api/org/archived/planner/restore", { ...restoreBody(7), headers: { Origin: "http://localhost:8080", "Content-Type": json } });
+    expect(otherPort.status).toBe(403);
+    expect(await otherPort.json()).toEqual({ error: "operator_route_refused", reason: "origin_untrusted" });
     expect(none.calls).toHaveLength(0);
   });
 

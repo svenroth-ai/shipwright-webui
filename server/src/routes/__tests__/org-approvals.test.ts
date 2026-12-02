@@ -331,7 +331,84 @@ describe("the operator guard in front of every approval route (decision 5c, plai
     expect(calls).toHaveLength(0);
   });
 
-  const tailscale = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale" }, vi.fn(() => "100.64.0.1\n"));
+  // `tailscale ip -4` answers the IP, `tailscale status --json` this machine's MagicDNS name.
+  const tailscale = resolveTrustedOrigins(
+    { SHIPWRIGHT_NETWORK_PROFILE: "tailscale" },
+    vi.fn((cmd: string) => (cmd.includes("status") ? JSON.stringify({ Self: { DNSName: "box.tail1234.ts.net." } }) : "100.64.0.1\n")),
+  );
+
+  // WU 6 final doubt review, binding for the 4A3 merge: under an any-origin policy (HONO_HOST, open profile) an
+  // Origin without Sec-Fetch-Site proves nothing. A merge that took WU 6's side of the guard would pass these.
+  // @covers FR-01.71
+  it.each([
+    ["item approve", "/api/org/items/item-1/approve", {}, "http://evil.example"],
+    ["item approve", "/api/org/items/item-1/approve", {}, "null"],
+    ["trust set", "/api/org/leads/writer/trust", { approver: "planner", trusted: true }, "http://evil.example"],
+    ["trust set", "/api/org/leads/writer/trust", { approver: "planner", trusted: true }, "null"],
+    ["trust clear", "/api/org/leads/writer/trust", { approver: "planner", trusted: false }, "http://evil.example"],
+  ])("policy mode any (HONO_HOST): %s with no Sec-Fetch-Site and Origin %s is 403 operator_route_refused, the CLI never runs", async (_name, route, body, origin) => {
+    write();
+    const { runOperatorCli, calls } = scripted([]);
+    const any = resolveTrustedOrigins({ HONO_HOST: "100.64.0.1" });
+    expect(any.mode).toBe("any");
+    const { hono, audit } = app(runOperatorCli, any);
+    const res = await post(hono, route, body, { ...JSON_HEADERS, origin });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "operator_route_refused", reason: "origin_untrusted" });
+    expect(calls).toHaveLength(0);
+    expect(audit[0]).toMatchObject({ outcome: "refused", reason: "origin_untrusted", origin });
+  });
+
+  // Operator decision 2026-12-02: trust set never rides on the Origin alone; item approve follows the exact-origin rule.
+  // @covers FR-01.71
+  it("no Sec-Fetch-Site with the exact own Origin: trust set is refused (sec_fetch_site_missing, audited, CLI not run), item approve and trust clear are accepted", async () => {
+    write();
+    const own = { ...JSON_HEADERS, origin: "http://box.tail1234.ts.net:5173", "user-agent": "Mozilla/5.0 (iPhone)" };
+    const refusedCli = scripted([]);
+    const refusedApp = app(refusedCli.runOperatorCli, tailscale);
+    const set = await post(refusedApp.hono, "/api/org/leads/writer/trust", { approver: "planner", trusted: true }, own);
+    expect(set.status).toBe(403);
+    expect(await set.json()).toEqual({ error: "operator_route_refused", reason: "sec_fetch_site_missing" });
+    expect(refusedCli.calls).toHaveLength(0);
+    expect(refusedApp.audit.map((e) => [e.outcome, e.reason])).toEqual([["passed", undefined], ["refused", "sec_fetch_site_missing"]]);
+
+    const approve = scripted([contractReply(), { stdout: itemReply("item approve"), code: 0 }]);
+    expect((await post(app(approve.runOperatorCli, tailscale).hono, "/api/org/items/item-1/approve", {}, own)).status).toBe(200);
+    expect(approve.calls).toHaveLength(2);
+
+    const clear = scripted([contractReply(), { stdout: trustReply("state trust clear"), code: 0 }]);
+    expect((await post(app(clear.runOperatorCli, tailscale).hono, "/api/org/leads/writer/trust", { approver: "planner", trusted: false }, own)).status).toBe(200);
+    expect(clear.calls[1].args.slice(1, 4)).toEqual(["state", "trust", "clear"]);
+  });
+
+  // @covers FR-01.71
+  it("trust set over the https tailnet front (Sec-Fetch-Site: same-origin, portless Origin) succeeds", async () => {
+    write();
+    const { runOperatorCli, calls } = scripted([contractReply(), { stdout: trustReply("state trust set"), code: 0 }]);
+    const res = await post(app(runOperatorCli, tailscale).hono, "/api/org/leads/writer/trust", { approver: "planner", trusted: true }, {
+      ...JSON_HEADERS,
+      "sec-fetch-site": "same-origin",
+      origin: "https://box.tail1234.ts.net",
+    });
+    expect(res.status).toBe(200);
+    expect(calls[1].args.slice(1, 4)).toEqual(["state", "trust", "set"]);
+  });
+
+  // @covers FR-01.71
+  it.each([
+    ["another port on the same host", "http://box.tail1234.ts.net:8080"],
+    ["another tailnet host", "http://other.tail1234.ts.net:5173"],
+  ])("no Sec-Fetch-Site from %s: item approve and output confirm are refused before the CLI", async (_name, origin) => {
+    write();
+    const { runOperatorCli, calls } = scripted([]);
+    const { hono } = app(runOperatorCli, tailscale);
+    for (const route of ["/api/org/items/item-1/approve", "/api/org/outputs/out-1/confirm"]) {
+      const res = await post(hono, route, {}, { ...JSON_HEADERS, origin });
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "operator_route_refused", reason: "origin_untrusted" });
+    }
+    expect(calls).toHaveLength(0);
+  });
 
   // @covers FR-01.71
   it.each([

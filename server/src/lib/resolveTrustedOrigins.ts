@@ -47,6 +47,24 @@
  * The helper returns an opaque policy object so the caller does not
  * need to know which mode resolved — it just calls `isAllowed(origin)`.
  * `describe()` returns a single-line human summary for the boot log.
+ *
+ * `isOwnOrigin(origin)` (WU 4A3, operator decision 2026-12-02) is the EXACT
+ * subset the operator-route guard uses when a request carries no
+ * `Sec-Fetch-Site` (plain http): the WebUI's own origins only, scheme + host
+ * + port, derived from the same mode:
+ *   - allowlist → exactly the listed entries (they are exact already);
+ *   - any       → nothing (an Origin proves nothing there);
+ *   - loopback  → `http://{localhost,127.0.0.1,[::1]}:{PORT,VITE_PORT}`;
+ *   - tailscale → the loopback set, `http://<tailscale-ip>:{PORT,VITE_PORT}`,
+ *     `http://<magicdns-name>:{PORT,VITE_PORT}` and the portless
+ *     `https://<magicdns-name>` (`tailscale serve` terminating TLS on :443).
+ *     The MagicDNS name is this machine's own (`tailscale status --json`,
+ *     `Self.DNSName`), never the `*.ts.net` wildcard; when it cannot be read
+ *     only the IP and loopback forms are own origins.
+ * The ports are the server's `PORT` (default 3847) and the Vite dev
+ * server's `VITE_PORT` (default 5173), the two ports a browser can load the
+ * WebUI from. The Host header is not used: the Vite proxy rewrites it
+ * (`changeOrigin: true`).
  */
 
 import { resolveNetworkProfile } from "./resolveNetworkProfile.js";
@@ -61,6 +79,8 @@ export type TrustedOriginMode =
 export interface TrustedOriginPolicy {
   mode: TrustedOriginMode;
   isAllowed: (origin: string | null) => boolean;
+  /** Exact match against the WebUI's own origins (see the header); a subset of `isAllowed`. */
+  isOwnOrigin: (origin: string) => boolean;
   describe: () => string;
 }
 
@@ -69,6 +89,47 @@ export interface TrustedOriginPolicy {
 // purely as a defensive cushion for any caller passing a pre-parsed
 // origin string that already stripped the brackets.
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+const LOOPBACK_ORIGIN_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+
+/** The ports a browser loads the WebUI from: the server's PORT and the Vite dev server's VITE_PORT. */
+export function webuiPorts(env: Record<string, string | undefined>): string[] {
+  const ports = [env.PORT?.trim() || "3847", env.VITE_PORT?.trim() || "5173"].filter((p) => /^\d{1,5}$/.test(p));
+  return [...new Set(ports)];
+}
+
+/** Exact matcher: the Origin must already be in serialized form (as browsers send it) and in the set. */
+function exactOrigins(origins: Iterable<string>): (origin: string) => boolean {
+  const set = new Set(origins);
+  return (origin) => {
+    try {
+      const canonical = new URL(origin).origin;
+      return canonical === origin && set.has(canonical);
+    } catch {
+      return false;
+    }
+  };
+}
+
+function httpOrigins(hosts: string[], ports: string[]): string[] {
+  return hosts.flatMap((host) => ports.map((port) => `http://${host}:${port}`));
+}
+
+const TAILSCALE_STATUS_CMD = "tailscale status --json";
+const DNS_NAME_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
+
+/** This machine's MagicDNS name (`Self.DNSName` without the trailing dot), or null when it cannot be read. */
+export function resolveTailscaleDnsName(exec: TailscaleIpExec): string | null {
+  try {
+    const status = JSON.parse(String(exec(TAILSCALE_STATUS_CMD, { encoding: "utf8", timeout: 2000 }))) as { Self?: { DNSName?: unknown } };
+    const raw = status.Self?.DNSName;
+    if (typeof raw !== "string") return null;
+    const name = raw.trim().replace(/\.$/, "").toLowerCase();
+    return DNS_NAME_RE.test(name) && name.endsWith(".ts.net") ? name : null;
+  } catch {
+    return null;
+  }
+}
 
 function isLoopbackOrigin(origin: string): boolean {
   try {
@@ -97,6 +158,7 @@ export function resolveTrustedOrigins(
         if (!origin) return false;
         return set.has(origin);
       },
+      isOwnOrigin: exactOrigins(entries),
       describe: () =>
         `WEBUI_TRUSTED_ORIGINS allowlist (${entries.length} entr${
           entries.length === 1 ? "y" : "ies"
@@ -111,6 +173,7 @@ export function resolveTrustedOrigins(
     return {
       mode: "any",
       isAllowed: (origin) => Boolean(origin && origin.length > 0),
+      isOwnOrigin: () => false,
       describe: () =>
         `HONO_HOST=${honoHost} → any non-empty Origin accepted (set WEBUI_TRUSTED_ORIGINS to narrow)`,
     };
@@ -133,12 +196,18 @@ export function resolveTrustedOrigins(
         return {
           mode: "any",
           isAllowed: (origin) => Boolean(origin && origin.length > 0),
+          isOwnOrigin: () => false,
           describe: () =>
             `SHIPWRIGHT_NETWORK_PROFILE=open → any non-empty Origin accepted`,
         };
       }
       if (profile.profile === "tailscale") {
         const tailscaleIp = profile.host;
+        const dnsName = resolveTailscaleDnsName(exec);
+        const own = [
+          ...httpOrigins([...LOOPBACK_ORIGIN_HOSTS, tailscaleIp, ...(dnsName ? [dnsName] : [])], webuiPorts(env)),
+          ...(dnsName ? [`https://${dnsName}`] : []),
+        ];
         return {
           mode: "profile-tailscale",
           isAllowed: (origin) => {
@@ -157,8 +226,9 @@ export function resolveTrustedOrigins(
               return false;
             }
           },
+          isOwnOrigin: exactOrigins(own),
           describe: () =>
-            `SHIPWRIGHT_NETWORK_PROFILE=tailscale → loopback + ${tailscaleIp} + *.ts.net accepted`,
+            `SHIPWRIGHT_NETWORK_PROFILE=tailscale → loopback + ${tailscaleIp} + *.ts.net accepted; operator routes without Sec-Fetch-Site: ${own.join(", ")}`,
         };
       }
       // profile === 'local' → fall through to default loopback (same shape).
@@ -169,6 +239,7 @@ export function resolveTrustedOrigins(
   return {
     mode: "loopback",
     isAllowed: (origin) => Boolean(origin) && isLoopbackOrigin(origin as string),
+    isOwnOrigin: exactOrigins(httpOrigins(LOOPBACK_ORIGIN_HOSTS, webuiPorts(env))),
     describe: () =>
       "loopback-only (localhost / 127.0.0.1 / ::1) — set HONO_HOST, WEBUI_TRUSTED_ORIGINS, or SHIPWRIGHT_NETWORK_PROFILE to widen",
   };

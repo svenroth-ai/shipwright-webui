@@ -205,9 +205,15 @@ export async function reReadDisk(
   if (cls.kind === "corrupt" && setCorruptAside && cls.raw.trim() !== "" && deps.writeFile) await deps.writeFile(`${path}.corrupt-${Date.now()}`, cls.raw);
   if (cls.kind !== "ok") return cls;
   const disk = new Map<string, ExternalTask>();
-  for (const [id, value] of Object.entries(cls.sessions)) {
+  const entries = Object.entries(cls.sessions);
+  for (const [id, value] of entries) {
     const task = validate(id, value, cls.schemaVersion);
     if (task) disk.set(id, task);
+  }
+  // persist(): a file that has rows of which none can be read must not be rewritten from memory (WU 4A3, the
+  // BOM data-loss probe: content that parses to nothing). Refuse loudly instead; the operator repairs the file.
+  if (setCorruptAside && entries.length > 0 && disk.size === 0) {
+    throw new Error(`task list has ${entries.length} row(s) but none could be read; refusing to rewrite it`);
   }
   return { kind: "ok", disk };
 }

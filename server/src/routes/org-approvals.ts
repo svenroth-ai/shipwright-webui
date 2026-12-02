@@ -20,9 +20,13 @@
  *     `leadwright state trust set|clear <id> --approver <approver>`. With
  *     fewer than 10 approvals confirmed unchanged Leadwright switches trust
  *     on anyway and returns a warning; it is passed on, never a block.
+ *     `trust set` needs `Sec-Fetch-Site: same-origin` (operator decision
+ *     2026-12-02): without it 403 `operator_route_refused` /
+ *     `sec_fetch_site_missing`, audited, before the CLI runs.
  *
  * The four POSTs run behind the host allowlist, `orgWriteGuard` (JSON content
- * type, no cross-site) and the operator-route guard (a trusted Origin, audited
+ * type, no cross-site) and the operator-route guard (a trusted Origin, an exact
+ * own Origin when Sec-Fetch-Site is absent, audited
  * with the User-Agent), mounted by `external-routes-wiring.ts` on the SAME
  * guard and audit sink as the start and fold routes. The operator secret goes
  * to the CLI on stdin only (`runLeadwrightOperatorCli`); the browser never
@@ -57,6 +61,7 @@ import { isAllowedOrgRouteHost, LEAD_ID_RE } from "../external/org/_helpers.js";
 import { stateFailureResponse } from "../external/org/assistants-view.js";
 import type { AssistantItemView, AssistantItemsView, ItemDecisionView, OutputConfirmView, TrustView } from "../types/org-items.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
+import { refuseWithoutFetchMetadata } from "../lib/operator-route-guard.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 
 /** An item or output key (Leadwright's record key pattern): starts alphanumeric, so it never reads as an option. */
@@ -269,6 +274,12 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
     const { approver, trusted } = body.value;
     if (typeof approver !== "string" || !LEAD_ID_RE.test(approver) || approver === "you" || typeof trusted !== "boolean") {
       return c.json({ error: "invalid_trust_request" }, 400);
+    }
+    // Operator decision 2026-12-02: `trust set` permanently removes the human confirm, so it never rides on the
+    // Origin alone (plain http); it needs the browser's own `Sec-Fetch-Site: same-origin`. `clear` is the safe way back.
+    if (trusted) {
+      const refused = refuseWithoutFetchMetadata(c);
+      if (refused !== undefined) return refused;
     }
     return operatorCall(c, deps, ["state", "trust", trusted ? "set" : "clear", id, "--approver", approver], pickTrust(id, approver));
   });
