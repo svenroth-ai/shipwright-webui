@@ -79,6 +79,7 @@ describe("CheckTaskButton (WU 14C, from the WU 9B re-review)", () => {
   });
   afterEach(() => resetCheckTaskMemory());
 
+  // @covers FR-01.73
   it("keeps the outcome on the assistant's key when the page re-renders with other props mid-flight", async () => {
     let resolve!: (v: Awaited<ReturnType<typeof postSkillCheckTask>>) => void;
     post.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
@@ -99,6 +100,7 @@ describe("CheckTaskButton (WU 14C, from the WU 9B re-review)", () => {
     expect(post).toHaveBeenCalledTimes(1);
   });
 
+  // @covers FR-01.73
   it("hides its own earlier error while the other button's create is pending", async () => {
     post.mockRejectedValueOnce(new ApiError("leadwright_not_configured", 503, { error: "leadwright_not_configured" }));
     renderBoth();
@@ -110,6 +112,7 @@ describe("CheckTaskButton (WU 14C, from the WU 9B re-review)", () => {
     expect(screen.queryByTestId("fix-error")).toBeNull();
   });
 
+  // @covers FR-01.73
   it("a request that never reached the server (outcome unknown) keeps both buttons disabled and says so", async () => {
     post.mockRejectedValueOnce(new NetworkError());
     renderBoth();
@@ -125,6 +128,7 @@ describe("CheckTaskButton (WU 14C, from the WU 9B re-review)", () => {
     expect(post).toHaveBeenCalledTimes(1);
   });
 
+  // @covers FR-01.73
   it("a gateway's non-JSON 502 is an unknown outcome too, not 'nothing written'", async () => {
     post.mockRejectedValueOnce(new ApiError("HTTP 502", 502, { error: "HTTP 502" }));
     renderBoth();
