@@ -26,7 +26,7 @@ import { EditButton } from "./assistantBits";
 import { CheckTaskButton } from "./AssistantControlFix";
 import { AssistantSkillEdit } from "./AssistantSkillEdit";
 
-function ControlHint({ id, skill }: { id: string; skill: string }) {
+function ControlHint({ id }: { id: string }) {
   const control = useQuery({
     queryKey: assistantKeys.control(id),
     queryFn: () => fetchAssistantControl(id),
@@ -98,7 +98,7 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
           </h2>
           <EditButton ariaLabel="Edit the skill" testId="assistant-skill-edit" onClick={() => setEditOpen(true)} />
         </div>
-        <ControlHint id={view.id} skill={view.skill} />
+        <ControlHint id={view.id} />
       </div>
       {editOpen && <AssistantSkillEdit view={view} onClose={() => setEditOpen(false)} />}
       {skillOpen && (

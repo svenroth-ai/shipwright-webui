@@ -15,8 +15,10 @@
  *
  * KEPT, with its reason: the secret-gated route itself, narrowed to the five
  * shared organisation documents (conventions, principal, AGENTS, decision log,
- * proposed decisions). Those are not assistant state and Leadwright does not
- * own them; the route is part of the external API contract
+ * proposed decisions). None is an assistant's own file (learnings, skill,
+ * state, charter), but Leadwright's daemon also writes the last two, which is
+ * why the route takes the same decisions lock as the daemon (`file-write.ts`
+ * `withDecisionsLock`). The route is part of the external API contract
  * (`__tests__/api-contract-baseline.json` pins it as `org.file_put`), so
  * removing it is a contract change of its own, not part of this unit. No
  * assistant file (learnings, skill, state, charter) is on its allowlist, which

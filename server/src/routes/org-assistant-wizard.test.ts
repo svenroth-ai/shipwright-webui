@@ -145,7 +145,7 @@ describe("GET /api/org/assistants/skill-check — the synchronous check, no task
   // @covers FR-01.73
   it("refuses a UNC share and a device path without running anything: Leadwright must never be asked to open a host the operator did not name (WU 14C)", async () => {
     const { app, runCli } = setup();
-    for (const target of ["\\\\host\\share\\skill", "//host/share/skill", "\\\\?\\C:\\skills", "\\\\.\\pipe\\x", "//?/C:/skills"]) {
+    for (const target of ["\\\\host\\share\\skill", "//host/share/skill", "\\\\?\\C:\\skills", "\\\\.\\pipe\\x", "//?/C:/skills", "\\??\\UNC\\host\\share", "\\skills\\x"]) {
       expect((await app.request(`/api/org/assistants/skill-check?target=${encodeURIComponent(target)}`)).status, target).toBe(400);
     }
     expect(runCli).not.toHaveBeenCalled();

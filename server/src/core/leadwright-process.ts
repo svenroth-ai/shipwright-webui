@@ -35,6 +35,11 @@
  * none without a native addon. POSIX is unaffected: the group outlives its
  * leader and a live member keeps its id from being reused.
  *
+ * So on win32 `onClosed` (the skill-check slot) frees when OUR pipes are released,
+ * not when the descendants end: the slot bounds live CLI processes, not the tree
+ * below an exited one. A slot freed by the hold cap is the same trade, a leak of
+ * the bound rather than a correct release.
+ *
  * `onClosed` reports the child's REAL end (its `close`, or a failed spawn),
  * which can be long after the result settled at the deadline: a caller that
  * bounds live processes (the skill-check slots) counts from that, not from

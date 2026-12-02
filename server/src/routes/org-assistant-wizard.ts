@@ -181,7 +181,8 @@ const sameSiteReadsOnly: MiddlewareHandler = async (c, next) => {
  */
 export function isSkillCheckTarget(target: string): boolean {
   if (target === "" || target.length > 1000 || target.startsWith("-") || CONTROL_RE.test(target)) return false;
-  if (/^[\\/]{2}/.test(target)) return false;
+  // A UNC share (`//host/x`), a device or NT-namespace path (`\\\\?\\`, `\\??\\UNC\\...`) or a root-relative backslash path: never a skill folder.
+  if (/^[\\/]{2}/.test(target) || target.startsWith("\\")) return false;
   return ASSISTANT_ID_RE.test(target) || path.win32.isAbsolute(target) || path.posix.isAbsolute(target);
 }
 

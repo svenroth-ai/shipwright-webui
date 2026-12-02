@@ -209,6 +209,9 @@ describe("the words of a line and the error texts", () => {
     expect(foldErrorText(conflict, "remove")).toMatch(/nothing was removed/);
     expect(foldErrorText(conflict)).toMatch(/nothing was folded/);
     expect(foldErrorText(new ApiError("leadwright_transport_failed", 502, {}), "remove")).toBe("Couldn't remove: Leadwright did not answer");
+    // A failed write that may have landed never reads as "nothing happened".
+    expect(foldErrorText(new ApiError("leadwright_failed", 502, { applied: true, outcomeUnknown: false }), "save")).toMatch(/saved it but could not record it/);
+    expect(foldErrorText(new ApiError("leadwright_transport_failed", 502, { outcomeUnknown: true }), "remove")).toMatch(/not known whether that was removed/);
     expect(foldErrorText(conflict, "save")).not.toContain("C:/");
   });
 

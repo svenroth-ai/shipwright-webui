@@ -115,6 +115,21 @@ describe("POST /api/org/leads/:leadId/learnings/edit — `leadwright learning ed
   });
 
   // @covers FR-01.71
+  // @covers FR-01.71
+  it("says whether a failed write may have landed (applied / outcomeUnknown as booleans, never the message), and caps the body before parsing it", async () => {
+    const failed = { ...refusal("failed"), command: "learning edit", error: { code: "failed", message: "audit write failed at C:/x", applied: true } };
+    const { hono } = app([contractReply(), { stdout: failed, code: 1 }]);
+    const res = await post(hono, "edit", { line: 2, hash: hashOf(2), text: "words" });
+    expect(res.status).toBe(502);
+    const text = await res.text();
+    expect(text).not.toContain("C:/");
+    expect(JSON.parse(text)).toMatchObject({ error: "leadwright_failed", applied: true, outcomeUnknown: false });
+    const { hono: second, calls } = app([]);
+    const big = await post(second, "edit", { line: 2, hash: hashOf(2), text: "x".repeat(10_000) });
+    expect(big.status).toBe(413);
+    expect(calls).toHaveLength(0);
+  });
+
   it("refuses a malformed body (400) and an oversized or empty text before any CLI call", async () => {
     const { hono, calls } = app([]);
     const ok = { line: 2, hash: hashOf(2), text: "words" };

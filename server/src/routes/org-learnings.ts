@@ -35,6 +35,7 @@
  */
 
 import type { Context, Hono, MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { every } from "hono/combine";
 
 import { answerCliOutcome } from "../core/leadwright-cli-answer.js";
@@ -157,7 +158,8 @@ export interface LearningFoldRouterDeps {
  * does not run first.
  */
 export function registerLearningFoldRoute(app: Hono, deps: LearningFoldRouterDeps): void {
-  const guards = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard);
+  const capBody = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: "body_too_large" }, 413) });
+  const guards = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard, capBody);
   app.post("/api/org/leads/:leadId/learnings/fold", guards, async (c) => {
     const id = c.req.param("leadId");
     const gate = requireChartLead(c, id, { leadsRoot: deps.leadsRoot, openSync: deps.openSync });

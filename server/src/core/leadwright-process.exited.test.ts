@@ -12,7 +12,7 @@ import { fakeChild } from "./leadwright-process.test-fixtures.js";
 const spec = { command: "node", args: [], cwd: "." };
 
 describe("a CLI that already exited when the deadline hits", () => {
-  // @covers FR-01.71
+  // @covers FR-01.73
   it("on win32 never runs taskkill for the dead PID (it could name a stranger's tree), and lets go of the pipes so `close` can follow", async () => {
     const child = Object.assign(fakeChild(), { exitCode: 0, signalCode: null });
     const treeKill = vi.fn();
@@ -30,7 +30,7 @@ describe("a CLI that already exited when the deadline hits", () => {
     expect(onClosed).toHaveBeenCalledTimes(1);
   });
 
-  // @covers FR-01.71
+  // @covers FR-01.73
   it("on win32 treats a child that ended by a signal as exited too, and the output cap behaves the same", async () => {
     const child = Object.assign(fakeChild(), { exitCode: null, signalCode: "SIGTERM" });
     const treeKill = vi.fn();
@@ -40,7 +40,7 @@ describe("a CLI that already exited when the deadline hits", () => {
     expect(treeKill).not.toHaveBeenCalled();
   });
 
-  // @covers FR-01.71
+  // @covers FR-01.73
   it("on POSIX still signals the process group of an exited leader: the group outlives it and a live member keeps its id", async () => {
     const child = Object.assign(fakeChild(), { exitCode: 0, signalCode: null });
     const treeKill = vi.fn();
@@ -48,7 +48,7 @@ describe("a CLI that already exited when the deadline hits", () => {
     expect(treeKill).toHaveBeenCalledWith(child, "SIGKILL", { platform: "linux" });
   });
 
-  // @covers FR-01.71
+  // @covers FR-01.73
   it("on win32 a child that is still running at the deadline is tree-killed as before", async () => {
     vi.useFakeTimers();
     try {
@@ -67,7 +67,7 @@ describe("a CLI that already exited when the deadline hits", () => {
 });
 
 describe("onClosed — the child's real end", () => {
-  // @covers FR-01.71
+  // @covers FR-01.73
   it("fires once on `close` after a normal run, and once when the deadline killed the child and it only closes later", async () => {
     const quick = fakeChild();
     const closedQuick = vi.fn();
@@ -85,7 +85,7 @@ describe("onClosed — the child's real end", () => {
     expect(closedHung).toHaveBeenCalledTimes(1);
   });
 
-  // @covers FR-01.71
+  // @covers FR-01.73
   it("fires for a spawn that failed, whether it threw or reported an error, and a throwing callback never changes the result", async () => {
     const threw = vi.fn();
     const a = await runLeadwrightProcess(spec, "x", {

@@ -47,6 +47,9 @@ import { Sheet, SheetNote } from "./assistantBits";
 /** Plain words for a refused fold, edit or removal; the CLI's own text stays on the server. */
 export function foldErrorText(err: unknown, verb: "fold" | "save" | "remove" = "fold"): string {
   if (err instanceof ApiError) {
+    // A failed write that may have landed must not read as "nothing happened" (the list below is re-read either way).
+    if (err.payload.applied === true) return `Leadwright ${verb === "fold" ? "folded" : verb === "save" ? "saved" : "removed"} it but could not record it. The list below is current.`;
+    if (err.payload.outcomeUnknown === true && err.code !== "leadwright_reply_invalid") return `It is not known whether that was ${verb === "fold" ? "folded" : verb === "save" ? "saved" : "removed"}. The list below is current.`;
     if (err.code === "conflict") {
       return verb === "fold"
         ? "The list changed since you saw it, so nothing was folded. Fold again once the list below is current."
@@ -107,7 +110,9 @@ export function AssistantLearned({ id }: { id: string }) {
   const fold = useMutation({
     // `count` is what the operator saw when clicking, not whatever the cache holds when the reply arrives.
     mutationFn: ({ listHash }: { listHash: string; count: number }) => foldLearnings(id, listHash),
-    onMutate: () => {
+    onMutate: async () => {
+      // A refetch that started before the click must not land after the reply and bring back old hashes.
+      await qc.cancelQueries({ queryKey: learningKeys.list(id) });
       setDone(null);
       setLineDone(null);
     },
@@ -122,7 +127,8 @@ export function AssistantLearned({ id }: { id: string }) {
   const change = useMutation({
     mutationFn: ({ verb, line, text }: LineChange) =>
       verb === "save" ? editLearningLine(id, { line: line.line, hash: line.hash, text: text ?? "" }) : removeLearningLine(id, { line: line.line, hash: line.hash }),
-    onMutate: () => {
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: learningKeys.list(id) });
       setDone(null);
       setLineDone(null);
     },

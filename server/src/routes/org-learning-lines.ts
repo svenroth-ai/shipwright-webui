@@ -31,6 +31,7 @@
  */
 
 import type { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { every } from "hono/combine";
 
 import { answerCliOutcome } from "../core/leadwright-cli-answer.js";
@@ -48,8 +49,13 @@ function isLineNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= LINE_MAX;
 }
 
+/** 600 code points at up to 4 bytes, plus the line number, the hash and the JSON around them. */
+const BODY_MAX_BYTES = 4 * 1024;
+
 export function registerLearningLineRoutes(app: Hono, deps: LearningFoldRouterDeps): void {
-  const guards = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard);
+  // The text cap is checked after parsing, so the body is capped first (the sibling operator routes do the same).
+  const capBody = bodyLimit({ maxSize: BODY_MAX_BYTES, onError: (c) => c.json({ error: "body_too_large" }, 413) });
+  const guards = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard, capBody);
   const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
 
   for (const verb of ["edit", "remove"] as const) {

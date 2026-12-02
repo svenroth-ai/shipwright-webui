@@ -45,7 +45,15 @@ export function answerCliOutcome<T>(
     if (outcome.kind === "refused") console.warn(`[${tag}] leadwright ${args.slice(0, 2).join(" ")} refused: ${String(outcome.reply.error?.message ?? "").slice(0, 300)}`);
     const rawCurrent = outcome.kind === "refused" && outcome.exit === "conflict" ? outcome.reply.error?.current : undefined;
     const current = options.pickCurrent !== undefined && typeof rawCurrent === "object" && rawCurrent !== null ? options.pickCurrent(rawCurrent) : null;
-    const body = { error: http.body.error, ...(typeof reason === "string" ? { reason } : {}), ...(current !== null && current !== undefined ? { current } : {}) };
+    // `applied` / `outcomeUnknown` are booleans only (never the message): a failed write must say whether it may have landed (WU 14C review).
+    const hb = http.body as { applied?: unknown; outcomeUnknown?: unknown };
+    const body = {
+      error: http.body.error,
+      ...(typeof reason === "string" ? { reason } : {}),
+      ...(typeof hb.applied === "boolean" ? { applied: hb.applied } : {}),
+      ...(typeof hb.outcomeUnknown === "boolean" ? { outcomeUnknown: hb.outcomeUnknown } : {}),
+      ...(current !== null && current !== undefined ? { current } : {}),
+    };
     return { ok: false, response: c.json(body, http.status) };
   }
   // B2's client already refuses a reply for another command (expectedCommand); the id is checked here.

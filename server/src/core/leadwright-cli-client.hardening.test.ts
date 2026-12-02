@@ -145,7 +145,7 @@ describe("transport failures", () => {
     expect(failed).toMatchObject({ ran: false, mayHaveRun: false });
   });
 
-  // @covers FR-01.71
+  // @covers FR-01.73
   it("at the deadline ends the whole process tree (taskkill /T on Windows, the process group elsewhere), not only the CLI", async () => {
     for (const platform of ["win32", "linux"] as const) {
       const hung = fakeChild();
@@ -168,7 +168,7 @@ describe("transport failures", () => {
     }
   });
 
-  // @covers FR-01.71
+  // @covers FR-01.73
   it("a runaway past the output cap is tree-killed once, keeps nothing more, and is ended directly if the tree kill did not (doubt review)", async () => {
     vi.useFakeTimers();
     try {
