@@ -46,8 +46,8 @@ function scripted(replies: Scripted[]) {
 }
 
 const audit: OperatorRouteAuditEntry[] = [];
-// Dev mode (WEBUI_VITE_DEV=1, set by server/dev.env): the page is served by Vite on 5173, an own origin.
-const guard = createOperatorRouteGuard({ policy: resolveTrustedOrigins({ WEBUI_VITE_DEV: "1" }), audit: (e) => audit.push(e) });
+// Dev mode (`--vite-dev`, passed by npm run dev): the page is served by Vite on 5173, an own origin.
+const guard = createOperatorRouteGuard({ policy: resolveTrustedOrigins({}, undefined, { viteDev: true }), audit: (e) => audit.push(e) });
 
 function app(extra: Partial<ArchivedRouteDeps> = {}) {
   const hono = new Hono();

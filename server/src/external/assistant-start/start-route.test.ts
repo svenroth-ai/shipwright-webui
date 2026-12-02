@@ -68,8 +68,8 @@ describe("start route: who may call", () => {
   // Operator decision 2026-12-01 (WU 4A3): plain-http Tailscale sends a trusted Origin and no Sec-Fetch-Site.
   // @covers FR-01.71
   it("a phone on plain-http Tailscale (trusted Origin, no Sec-Fetch-Site, JSON) starts the task", async () => {
-    // Dev mode (WEBUI_VITE_DEV=1, set by server/dev.env): the phone loads the client from Vite on 5173.
-    const h = harness({ policyEnv: { SHIPWRIGHT_NETWORK_PROFILE: "tailscale", WEBUI_VITE_DEV: "1" } });
+    // Dev mode (`--vite-dev`, passed by npm run dev): the phone loads the client from Vite on 5173.
+    const h = harness({ policyEnv: { SHIPWRIGHT_NETWORK_PROFILE: "tailscale" }, viteDev: true });
     const res = await h.post({ "content-type": "application/json", origin: "http://100.64.0.1:5173" });
     expect(res.status).toBe(200);
     expect((await res.json()).caller).toBe("operator");

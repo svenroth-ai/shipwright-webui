@@ -65,11 +65,13 @@
  *     `warning` line the boot log prints.
  * The WebUI ports are the ports a browser really loads the WebUI from: the
  * server's `PORT` (default 3847) always, and the Vite dev server's
- * `VITE_PORT` (default 5173) ONLY when `WEBUI_VITE_DEV=1` says Vite is in
- * front. `server/dev.env` sets that flag for `npm run dev` (the only launch
- * with Vite in front); a production server (`node dist/index.js`, Hono
- * serving client/dist on PORT) leaves it unset, so a different app on :5173
- * is not an own origin. An invalid PORT / VITE_PORT falls back to its own
+ * `VITE_PORT` (default 5173) ONLY when the caller passes `viteDev: true`
+ * (Vite is in front). `server/src/index.ts` sets it from the `--vite-dev`
+ * program argument, which only the server's `npm run dev` script passes (the
+ * only launch with Vite in front); being an argument, not an env var, it
+ * cannot come from `.env.local` or leak into child processes. A production
+ * server (`node dist/index.js`, Hono serving client/dist on PORT) runs
+ * without it, so a different app on :5173 is not an own origin. An invalid PORT / VITE_PORT falls back to its own
  * default. The Host header is not used: the Vite proxy rewrites it
  * (`changeOrigin: true`).
  */
@@ -101,8 +103,13 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
 const LOOPBACK_ORIGIN_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 
-/** Set by `server/dev.env` for `npm run dev`: Vite serves the client on VITE_PORT in front of the server. */
-export const VITE_DEV_FLAG = "WEBUI_VITE_DEV";
+export interface TrustedOriginOptions {
+  /**
+   * Vite serves the client on VITE_PORT in front of the server (dev mode). Set by
+   * `server/src/index.ts` from the `--vite-dev` program argument of `npm run dev`; default false.
+   */
+  viteDev?: boolean;
+}
 
 function portOrDefault(raw: string | undefined, fallback: string): string {
   const p = raw?.trim();
@@ -113,12 +120,12 @@ function portOrDefault(raw: string | undefined, fallback: string): string {
 
 /**
  * The ports a browser really loads the WebUI from: the server's PORT always,
- * the Vite dev server's VITE_PORT only in dev mode (`WEBUI_VITE_DEV=1`).
+ * the Vite dev server's VITE_PORT only in dev mode (`viteDev`, from `--vite-dev`).
  * An invalid entry falls back to its own default instead of being dropped.
  */
-export function webuiPorts(env: Record<string, string | undefined>): string[] {
+export function webuiPorts(env: Record<string, string | undefined>, viteDev = false): string[] {
   const ports = [portOrDefault(env.PORT, "3847")];
-  if (env[VITE_DEV_FLAG]?.trim() === "1") ports.push(portOrDefault(env.VITE_PORT, "5173"));
+  if (viteDev) ports.push(portOrDefault(env.VITE_PORT, "5173"));
   return [...new Set(ports)];
 }
 
@@ -171,7 +178,9 @@ function isLoopbackOrigin(origin: string): boolean {
 export function resolveTrustedOrigins(
   env: Record<string, string | undefined>,
   exec?: TailscaleIpExec,
+  options: TrustedOriginOptions = {},
 ): TrustedOriginPolicy {
+  const ports = webuiPorts(env, options.viteDev === true);
   // (1) Explicit allowlist — narrowest, takes precedence.
   const rawList = env.WEBUI_TRUSTED_ORIGINS?.trim();
   if (rawList) {
@@ -233,7 +242,7 @@ export function resolveTrustedOrigins(
         const tailscaleIp = profile.host;
         const dnsName = resolveTailscaleDnsName(exec);
         const own = [
-          ...httpOrigins([...LOOPBACK_ORIGIN_HOSTS, tailscaleIp, ...(dnsName ? [dnsName] : [])], webuiPorts(env)),
+          ...httpOrigins([...LOOPBACK_ORIGIN_HOSTS, tailscaleIp, ...(dnsName ? [dnsName] : [])], ports),
           ...(dnsName ? [`https://${dnsName}`] : []),
         ];
         return {
@@ -275,7 +284,7 @@ export function resolveTrustedOrigins(
   return {
     mode: "loopback",
     isAllowed: (origin) => Boolean(origin) && isLoopbackOrigin(origin as string),
-    isOwnOrigin: exactOrigins(httpOrigins(LOOPBACK_ORIGIN_HOSTS, webuiPorts(env))),
+    isOwnOrigin: exactOrigins(httpOrigins(LOOPBACK_ORIGIN_HOSTS, ports)),
     describe: () =>
       "loopback-only (localhost / 127.0.0.1 / ::1) — set HONO_HOST, WEBUI_TRUSTED_ORIGINS, or SHIPWRIGHT_NETWORK_PROFILE to widen",
   };

@@ -234,7 +234,4 @@ const PARENT_SESSION_ENV_KEYS = [
  * inherit the webui's PORT (3847 on a deployed server) and collide with it
  * (F17). Narrow by design — see the strip-site comment above.
  */
-// WEBUI_VITE_DEV (WU 4A3, server/dev.env): a production WebUI started from a
-// dev WebUI's terminal must not inherit "Vite is in front" and count VITE_PORT
-// as its own origin.
-const WEBUI_OPERATIONAL_ENV_KEYS = ["PORT", "VITE_PORT", "HONO_HOST", "WEBUI_VITE_DEV"] as const;
+const WEBUI_OPERATIONAL_ENV_KEYS = ["PORT", "VITE_PORT", "HONO_HOST"] as const;

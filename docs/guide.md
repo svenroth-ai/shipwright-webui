@@ -723,7 +723,6 @@ folder, or wire your own slash skills into the menu.
 |---|---|---|
 | `PORT` | `3847` | Backend port. The frontend reads this so `/api` calls hit the right backend. |
 | `VITE_PORT` | `5173` | Frontend port. Fails loud on collision (no silent half-start). |
-| `WEBUI_VITE_DEV` | _(unset; `1` under `npm run dev`)_ | Tells the server that the Vite dev server is in front of it. Set by `server/dev.env`, which only the server's `npm run dev` script loads; do not set it for a production server. Only then does `VITE_PORT` count as one of the WebUI's own origins for operator routes reached without `Sec-Fetch-Site` (plain http); a production server (`node dist/index.js`) counts only `PORT`, so another app on port 5173 is not treated as the WebUI. An invalid `PORT` / `VITE_PORT` falls back to its default there. |
 | `SHIPWRIGHT_NETWORK_PROFILE` | _(unset → loopback)_ | **Recommended** for dev-server bind security. One flag steers BOTH Vite + Hono: `local` (only `127.0.0.1`, safe everywhere), `tailscale` (only the Tailscale IPv4, café-safe), `open` (all interfaces, startup warning emits; trusted networks only). Lowercase only. Read from `.env.local` since v0.9.x; see § 9.1.1 below. |
 | `SHIPWRIGHT_TAILSCALE_IP` | _(unset → auto-detect)_ | Override the Tailscale-IPv4 auto-detection that `SHIPWRIGHT_NETWORK_PROFILE=tailscale` runs via `tailscale ip -4` (2-second timeout). Set this when `tailscale` CLI isn't on PATH or the host has multiple Tailscale interfaces. |
 | `SHIPWRIGHT_TAILSCALE_HTTPS` | _(unset → off)_ | Set `1` to have the production start scripts run `tailscale serve --bg --https=443` after a successful deploy, so the WebUI is reachable at `https://<machine>.<tailnet>.ts.net` (a browser secure context → Ctrl+V / Shift+Insert paste works in the embedded terminal). Tailnet-only (never Funnel). Requires *HTTPS Certificates* enabled once in the Tailscale admin console (DNS tab). Optional `SHIPWRIGHT_TAILSCALE_HTTPS_PORT` (default `443`; `tailscale serve` replaces any existing serve config on that port, so pick another port if you serve something else). With it on, the Hono server binds loopback instead of the Tailscale IP (tailscaled cannot dial its own tailnet IP), so it is reachable only through the HTTPS URL — `http://<tailscale-ip>:3847` stops working. Production scripts only — not the Vite dev server. |
@@ -734,6 +733,16 @@ folder, or wire your own slash skills into the menu.
 | `SHIPWRIGHT_PROFILES_DIR` | _(unset)_ | Override path to your stack-profile folder. Highest precedence. |
 | `SHIPWRIGHT_MONOREPO_PATH` | _(unset)_ | If you're hacking on the shipwright repo and want live profile edits, point this at your shipwright checkout. The loader reads `<path>/shared/profiles`. |
 | `SHIPWRIGHT_CLAUDE_BIN` | _(unset → auto-detect)_ | Absolute path to your `claude` executable. The Command Center normally finds it via `PATH` plus a list of known install locations; set this only when auto-detection fails: i.e. `/api/diagnostics` reports "Claude Code CLI not found" even though `claude --version` works in your shell. A path that doesn't exist is rejected loudly rather than silently ignored. |
+
+Dev mode is a program argument, not an environment variable: the server's
+`npm run dev` script runs `tsx watch ... src/index.ts --vite-dev`, which tells
+the server that the Vite dev server is in front of it. Only then does
+`VITE_PORT` count as one of the WebUI's own origins for operator routes reached
+without `Sec-Fetch-Site` (plain http); a production server
+(`node dist/index.js`, no `--vite-dev`) counts only `PORT`, so another app on
+port 5173 is not treated as the WebUI. Because it is an argument, `.env.local`
+cannot switch it on and child processes do not inherit it. An invalid `PORT` /
+`VITE_PORT` falls back to its default there.
 
 Profile resolution: `SHIPWRIGHT_PROFILES_DIR` →
 `SHIPWRIGHT_MONOREPO_PATH/shared/profiles` → bundled `server/profiles/`.

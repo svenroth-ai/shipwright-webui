@@ -332,10 +332,11 @@ describe("the operator guard in front of every approval route (decision 5c, plai
   });
 
   // `tailscale ip -4` answers the IP, `tailscale status --json` this machine's MagicDNS name. Dev mode
-  // (WEBUI_VITE_DEV=1, set by server/dev.env): the phone loads the client from Vite on 5173.
+  // (`--vite-dev`, passed by npm run dev): the phone loads the client from Vite on 5173.
   const tailscale = resolveTrustedOrigins(
-    { SHIPWRIGHT_NETWORK_PROFILE: "tailscale", WEBUI_VITE_DEV: "1" },
+    { SHIPWRIGHT_NETWORK_PROFILE: "tailscale" },
     vi.fn((cmd: string) => (cmd.includes("status") ? JSON.stringify({ Self: { DNSName: "box.tail1234.ts.net." } }) : "100.64.0.1\n")),
+    { viteDev: true },
   );
 
   // WU 6 final doubt review, binding for the 4A3 merge: under an any-origin policy (HONO_HOST, open profile) an

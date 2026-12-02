@@ -104,6 +104,7 @@ const tailscaleExecForOrigin = (cmd: string, opts?: object) =>
 const corsOriginPolicy = resolveTrustedOrigins(
   process.env,
   tailscaleExecForOrigin,
+  { viteDev: process.argv.includes("--vite-dev") }, // WU 4A3: only `npm run dev` (Vite in front) passes it; unlike an env var, .env.local and child processes cannot set it
 );
 app.use(
   "*",

@@ -3,7 +3,7 @@
   "version": "0.36.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --env-file=dev.env --env-file-if-exists=../.env.local src/index.ts",
+    "dev": "tsx watch --env-file-if-exists=../.env.local src/index.ts --vite-dev",
     "dev:fresh": "node ../scripts/dev-restart.js",
     "build": "tsc && node scripts/copy-assets.mjs",
     "start": "node dist/index.js",

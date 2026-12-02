@@ -29,8 +29,8 @@ function harness(policy: TrustedOriginPolicy) {
 const loopback = resolveTrustedOrigins({});
 // `tailscale ip -4` answers the IP, `tailscale status --json` this machine's MagicDNS name.
 const tailnetExec = vi.fn((cmd: string) => (cmd.includes("status") ? JSON.stringify({ Self: { DNSName: "box.tail1234.ts.net." } }) : "100.64.0.1\n"));
-// Dev mode (`npm run dev` loads server/dev.env): Vite serves the client on 5173 in front of the server.
-const tailscale = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale", WEBUI_VITE_DEV: "1" }, tailnetExec);
+// Dev mode (`npm run dev` passes `--vite-dev`): Vite serves the client on 5173 in front of the server.
+const tailscale = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale" }, tailnetExec, { viteDev: true });
 // Production (`node dist/index.js`): Hono serves client/dist on PORT, no Vite.
 const tailscaleProduction = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale" }, tailnetExec);
 

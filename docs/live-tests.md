@@ -73,8 +73,8 @@ phone on `http://<machine>.ts.net:5173` sends none. Operator routes (the start
 route, the archived restore, the learning fold, approve, decline, confirm and
 trust) therefore judge a request by its `Origin` when `Sec-Fetch-Site` is
 absent: the `Origin` must be exactly one of the WebUI's own origins (scheme,
-host and the real WebUI port: `PORT`, plus `VITE_PORT` only under `npm run dev`
-where `server/dev.env` sets `WEBUI_VITE_DEV=1`, on loopback, the Tailscale IP
+host and the real WebUI port: `PORT`, plus `VITE_PORT` only under `npm run dev`,
+whose dev script passes the `--vite-dev` argument, on loopback, the Tailscale IP
 and this machine's MagicDNS name, plus the portless `https://<machine>.ts.net`
 of `tailscale serve`; or exactly a `WEBUI_TRUSTED_ORIGINS` entry). A page on
 another port or another tailnet host is refused, and so is a request with
@@ -90,7 +90,8 @@ The https front is an own origin only under `SHIPWRIGHT_NETWORK_PROFILE=tailscal
 `tailscale serve`), and the MagicDNS name is read once at boot. The live proof
 therefore records, next to its result: the server's env for these variables
 (`SHIPWRIGHT_NETWORK_PROFILE`, `SHIPWRIGHT_TAILSCALE_HTTPS`, `PORT`,
-`VITE_PORT`, `WEBUI_VITE_DEV`, `WEBUI_TRUSTED_ORIGINS`, `HONO_HOST`) and the boot
+`VITE_PORT`, `WEBUI_TRUSTED_ORIGINS`, `HONO_HOST`), whether it ran under
+`npm run dev` (`--vite-dev`) or as `node dist/index.js`, and the boot
 log's `Trusted-Origin policy: ...` line, which lists the own origins operator
 routes accept without `Sec-Fetch-Site` (and the warning line if the MagicDNS
 name could not be read).
