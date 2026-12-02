@@ -170,6 +170,48 @@ describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU
       rmSync(registryDir, { recursive: true, force: true });
     }
   });
+
+  // @covers FR-01.71
+  it("the wizard's two writes and the assistant page's Edit routes sit behind the same guard and write into the SAME audit file (WU 9A wiring, WU 9B)", async () => {
+    const registryDir = mkdtempSync(path.join(tmpdir(), "wu9b-wiring-"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const args = buildExternalRoutesArgs(
+        deps({
+          ptyManager: new PtyManager({ spawn: () => ({}) as never }),
+          sdkSessionsStore: { get: () => undefined } as never,
+          config: { leadsRoot: path.join(registryDir, "leads"), registryDir, leadwrightCheckoutRoot: undefined } as unknown as ServerConfig,
+          trustedOriginPolicy: resolveTrustedOrigins({}),
+          honoHost: "127.0.0.1",
+        }),
+      );
+      const start = args.assistantStart!.router;
+      const wizard = args.assistantWizard!;
+      const headers = { "content-type": "application/json", "user-agent": "curl/8" }; // no Origin, no Sec-Fetch-Site
+      const writes: Array<[typeof start, string, string]> = [
+        [wizard, "/api/org/assistants", JSON.stringify({ id: "planner", record: { name: "Planner" } })],
+        [wizard, "/api/org/assistants/skill-check-task", JSON.stringify({ skill: "planner", control: true })],
+        [start, "/api/org/leads/planner/settings/wake-output", JSON.stringify({ rev: 1, change: { wake: { schedule: "0 8 * * *" }, outputName: "plan" } })],
+        [start, "/api/org/leads/planner/settings/stage", JSON.stringify({ rev: 1, change: { stage: "acts" } })],
+      ];
+      for (const [router, route, body] of writes) {
+        const res = await router.request(route, { method: "POST", headers, body });
+        expect(res.status, route).toBe(403);
+        expect(await res.json()).toEqual({ error: "operator_route_refused", reason: "origin_missing" });
+      }
+      // A cross-site POST is refused too (the wizard's orgWriteGuard answers before the operator guard there).
+      for (const [router, route, body] of writes) {
+        const res = await router.request(route, { method: "POST", headers: { ...headers, origin: "https://evil.example", "sec-fetch-site": "cross-site" }, body });
+        expect(res.status, route).toBe(403);
+      }
+      const lines = readFileSync(path.join(registryDir, OPERATOR_ROUTE_AUDIT_FILE), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+      for (const [, route] of writes) expect(lines.some((l) => l.path === route && l.userAgent === "curl/8"), route).toBe(true);
+      expect(existsSync(path.join(registryDir, `${OPERATOR_ROUTE_AUDIT_FILE}.1`))).toBe(false);
+    } finally {
+      warn.mockRestore();
+      rmSync(registryDir, { recursive: true, force: true });
+    }
+  });
   // @covers FR-01.71
   it("says once at startup that the open profile lets every Origin reach the operator routes, and stays quiet otherwise", () => {
     const registryDir = mkdtempSync(path.join(tmpdir(), "wu6-open-log-"));
@@ -190,7 +232,7 @@ describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU
       build({ HONO_HOST: "0.0.0.0" });
       const ours = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith("[operator-routes]"));
       expect(ours).toHaveLength(1);
-      for (const route of ["start", "liveness", "fold", "approve", "decline", "confirm", "trust", "wizard", "restore"]) expect(ours[0]).toContain(route);
+      for (const route of ["start", "liveness", "fold", "approve", "decline", "confirm", "trust", "wizard", "edit", "restore"]) expect(ours[0]).toContain(route);
       // one any-origin line in all: the start wiring no longer writes its own duplicate
       expect(warn.mock.calls.filter((c) => /accept(s)? any (browser )?Origin/.test(String(c[0])))).toHaveLength(1);
     } finally {

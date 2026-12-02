@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-02-9b-edit-dialogs",
+  "risk_recheck": {
+    "changed_file_count": 52,
+    "diff_loc": 2610,
+    "risk_flags": [
+      "touches_auth",
+      "touches_billing",
+      "touches_migrations",
+      "touches_public_api",
+      "touches_shared_infra"
+    ],
+    "diff_risk_flags": [],
+    "complexity_floor": "trivial",
+    "stage1_complexity": "medium",
+    "declared_complexity": "medium",
+    "effective_complexity": "medium",
+    "upgraded": false,
+    "plan_review_required": true,
+    "ci_ack_recorded": false,
+    "escalate": {
+      "required": false,
+      "reason_code": null,
+      "paths": []
+    }
+  }
+}

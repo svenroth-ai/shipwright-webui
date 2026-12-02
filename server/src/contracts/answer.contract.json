@@ -1,0 +1,221 @@
+{
+  "contract": "shipwright-webui/answer",
+  "contractVersion": 1,
+  "about": "The WebUI route through which Leadwright's daemon, for an assistant in stage acts that the operator put on a task as its watcher, writes ONE answer into that task's running Claude Code session. Leadwright (LW 12) vendors this file. The WebUI's contract test (server/src/contracts/answer.contract.test.ts) fails when the route's real request, response or refusals drift from this file: change both in one commit and bump contractVersion for a change a consumer must react to.",
+  "route": {
+    "path": "/api/external/tasks/:id/answer",
+    "pathParams": {
+      "id": "the task id (ExternalTask.taskId) of the WATCHED task"
+    },
+    "methods": [
+      "POST"
+    ]
+  },
+  "auth": {
+    "daemon": {
+      "header": "x-leadwright-daemon-token",
+      "value": "the contents of Leadwright's daemon.token, compared timing-safe against the file on every call",
+      "onMissing": "403 daemon_token_required: there is no browser path; the operator answers in the terminal",
+      "onFailure": "403 daemon_token_refused (body carries reason)"
+    }
+  },
+  "request": {
+    "contentType": "application/json (the body is read as JSON whatever the header says; at most 64 KiB)",
+    "fields": {
+      "assistant": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$",
+        "note": "the watcher: must equal leadwright.json watchedBy[<task id>].assistant, be active and in stage acts"
+      },
+      "turnRef": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,128}$",
+        "note": "where the daemon read the conversation; see turnRef below"
+      },
+      "answer": {
+        "type": "string",
+        "note": "free text, or for an open question exactly one of its option labels"
+      }
+    }
+  },
+  "turnRef": {
+    "transcript": "the session's Claude Code transcript, ~/.claude/projects/<encoded cwd>/<sessionUuid>.jsonl",
+    "definition": "the uuid of the LAST line whose type is user or assistant and which is not isSidechain: true. Other lines (system notes, file-history snapshots, summaries, hook progress) never move it. When that entry is an assistant message holding an AskUserQuestion tool_use (a pending question), that tool_use's id is accepted too.",
+    "partialLine": "a last line without its line end is a write in progress: turn_moved",
+    "toolPending": "when that entry is an assistant message calling any tool other than AskUserQuestion, the tool still runs or waits for a permission: tool_pending"
+  },
+  "writes": {
+    "text": "no question pending, the last turn an assistant reply, no menu on screen and the input box visibly empty (only the prompt glyph or Claude Code's 'Try ...' hint on its line): '\\u001b[200~' + '(from <assistant name>) ' + the sanitised answer + '\\u001b[201~' + exactly one '\\r'. Sanitising: NFC, \\r\\n and \\r become \\n, every C0 control except \\n and \\t, DEL and C1 (0x7F-0x9F) removed, trimmed, and any later line starting with '(from ' quoted with '> ' (only the first line carries origin); longer than 4000 characters after sanitising is refused (too_long), never cut.",
+    "menu": "a pending single-question, single-select AskUserQuestion whose options include the answer exactly (after trimming), with the picker on screen showing the question and that exact option, its highlight on an option row: exactly one raw digit (1-9), no bracketed paste, no carriage return (spike WU S).",
+    "writtenHash": "sha256 (hex) over the answer-carrying bytes, UTF-8: for text the prefix plus the sanitised answer, for a menu the one digit; never the paste markers or the carriage return."
+  },
+  "brakes": {
+    "source": "the route's own audit, <WebUI data folder>/assistant-answer-audit.jsonl, independent of leadwright.json runtime",
+    "perTurnRef": "one answer per turn, ever, under any of its names: the entry uuid and a pending question's tool_use id are the same turn (already_answered)",
+    "perSession": "3 answers per task's session in any rolling hour (session_hourly_limit)"
+  },
+  "typingWindowMs": 30000,
+  "landTimeoutMs": 15000,
+  "success": {
+    "status": 200,
+    "fields": {
+      "sent": {
+        "type": "boolean",
+        "const": true
+      },
+      "taskId": {
+        "type": "string"
+      },
+      "assistant": {
+        "type": "string"
+      },
+      "turnRef": {
+        "type": "string"
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "text",
+          "menu"
+        ]
+      },
+      "option": {
+        "type": "number|null",
+        "note": "the option number written for a menu answer, else null"
+      },
+      "writtenHash": {
+        "type": "string"
+      },
+      "landed": {
+        "type": "boolean|null",
+        "note": "menu: whether the question's tool_result reached the transcript within landTimeoutMs (false is reported and audited, never retried); text: null"
+      },
+      "at": {
+        "type": "string",
+        "note": "ISO time of the write"
+      }
+    }
+  },
+  "refusal": {
+    "status": 409,
+    "body": {
+      "error": "answer_refused",
+      "reason": "one of refusalReasons",
+      "message": "a sentence for logs"
+    },
+    "nothingWritten": "every refusal writes nothing into the session"
+  },
+  "refusalReasons": {
+    "not_watched": "watchedBy has no entry for the task, or it names another assistant",
+    "assistant_not_active": "the assistant is missing or its status is not active",
+    "assistant_not_acting": "the assistant's stage is not acts (missing counts as watches)",
+    "task_done": "the task is done",
+    "answer_in_progress": "another answer to the same task is being written right now; retry later",
+    "no_session": "no Claude Code terminal of the task runs in this WebUI server",
+    "no_transcript": "the session has no transcript file yet",
+    "transcript_unreadable": "the transcript cannot be read, is empty, has no turn, or its last entry is larger than 8 MiB",
+    "turn_moved": "turnRef no longer names where the conversation stands",
+    "tool_pending": "the transcript's last turn calls a tool other than AskUserQuestion: the session is running it or waiting for a permission, not for an answer",
+    "typing": "the operator wrote input into the terminal within typingWindowMs (also when it happens while the route checks)",
+    "pty_busy": "an earlier write to the terminal (a large paste) is still draining; the answer is never queued behind it",
+    "session_busy": "the screen shows Claude Code working on a turn ('esc to interrupt')",
+    "screen_unavailable": "the terminal's screen cannot be read; nothing is written blind",
+    "trust_dialog": "Claude Code's folder trust dialog is on screen",
+    "permission_prompt": "a Claude Code permission prompt is on screen; those stay with the operator",
+    "multi_question": "the pending question has more than one part",
+    "multi_select": "the pending question allows more than one choice",
+    "not_an_option": "the answer is not exactly one of the pending question's option labels (or its number is above 9)",
+    "menu_not_on_screen": "a question is pending but its picker, with that option, is not on screen",
+    "menu_input_active": "the picker's highlight is not on one of the question's numbered options (e.g. on 'Type something', where a digit would become text in the operator's draft), or no highlight is found",
+    "menu_open": "a menu is open that the transcript does not show as a pending question (or free text was sent into a menu)",
+    "not_waiting": "free text: the transcript's last turn is a user entry (a tool_result or a just-sent prompt), so the model is still working; answer once its reply is there",
+    "input_not_empty": "free text: the input box line is not visibly empty (an unsent draft, or no input box found); nothing is sent with or over the operator's text",
+    "empty_answer": "the answer is empty after sanitising",
+    "too_long": "the answer is longer than 4000 characters after sanitising",
+    "already_answered": "this turnRef was answered before",
+    "session_hourly_limit": "3 answers were sent to this session within the last hour"
+  },
+  "consumerRules": [
+    "Every refusal is final for that turnRef except answer_in_progress, typing, pty_busy, session_busy, tool_pending, not_waiting, input_not_empty, screen_unavailable and transcript_unreadable, which may clear on their own; read the transcript again before a new request.",
+    "On already_answered or session_hourly_limit the watcher falls back to propose for that session (brief 4a) and audits loop_brake_hit on its side.",
+    "Store writtenHash with the turnRef. For a TEXT answer, an evidence turn whose text hashes to it was injected by a watcher, not written by the operator (whether Claude Code journals the pasted text byte-identical is not yet proven live). A MENU answer is identified by its turnRef (the tool_use id) and the tool_result that follows, never by writtenHash: the transcript records the chosen label, not the digit.",
+    "A menu answer with landed false was written once and is not retried by the WebUI; do not send it again for the same turn (already_answered under either of its names).",
+    "answer_write_failed: the audit line was written but the pty write threw; treat the turn as spent and do not send again."
+  ],
+  "knownGap": [
+    "Claude Code may journal an AskUserQuestion tool_use only together with its tool_result, after the answer (server/src/core/terminal-prompt-detect.ts, May 2026). If that holds on the CLI in use, no question is ever pending in the transcript and every menu answer is refused menu_open. The gated live test server/src/external/assistant-answer/answer-route.live.test.ts is the proof.",
+    "The route reads the transcript of the task's session (sessionUuid). After /clear or /resume inside the same terminal, Claude Code writes a NEW transcript; the old one stays frozen, so its turnRef keeps matching. The typing window, the screen checks and the empty-input-box check still apply, but the route cannot tell that the conversation on screen is a different one.",
+    "The free-text path reads the input box from the headless mirror, which is fed asynchronously and can lag the terminal by a moment; the transcript-side tool_pending guard does not depend on it.",
+    "A free-text answer longer than one write chunk (about 512 bytes) that fails mid-burst asynchronously leaves the bracketed paste open in the terminal; the route has already answered 200. Keep answers short; the operator sees it in the terminal.",
+    "Mouse reports (scroll, select) do not count as operator input; Claude Code's pickers and input box are driven by the keyboard."
+  ],
+  "errors": [
+    {
+      "error": "daemon_token_required",
+      "status": 403,
+      "source": "answer-route"
+    },
+    {
+      "error": "daemon_token_refused",
+      "status": 403,
+      "source": "answer-route",
+      "note": "body carries reason"
+    },
+    {
+      "error": "invalid_request",
+      "status": 400,
+      "source": "answer-route",
+      "note": "body carries field"
+    },
+    {
+      "error": "task_not_found",
+      "status": 404,
+      "source": "answer-route"
+    },
+    {
+      "error": "leadwright_not_set_up",
+      "status": 404,
+      "source": "answer-route",
+      "note": "no leadwright.json"
+    },
+    {
+      "error": "leadwright_state_unusable",
+      "status": 503,
+      "source": "answer-route",
+      "note": "leadwright.json present but broken, or its watchedBy is invalid (reason watched_by_invalid)"
+    },
+    {
+      "error": "answer_refused",
+      "status": 409,
+      "source": "answer-route",
+      "note": "body carries reason"
+    },
+    {
+      "error": "answer_audit_unavailable",
+      "status": 503,
+      "source": "answer-route",
+      "note": "the route's audit cannot be read or written: nothing is sent"
+    },
+    {
+      "error": "answer_write_failed",
+      "status": 503,
+      "source": "answer-route",
+      "note": "the audit line was written (the brakes count it) but the pty write threw: nothing may be assumed sent"
+    }
+  ],
+  "missionActivity": {
+    "path": "/api/external/tasks/:id/answers",
+    "method": "GET",
+    "about": "the task's sent answers for its Mission activity; WebUI-internal, not for Leadwright. Without leadwright.json: { answers: [] }.",
+    "lineFields": [
+      "at",
+      "assistant",
+      "kind",
+      "option",
+      "label",
+      "preview",
+      "writtenHash",
+      "landed"
+    ]
+  }
+}

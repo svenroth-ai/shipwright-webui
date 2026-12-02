@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-02-9b-edit-dialogs",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T14:55:30.840490+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-12-02T14:49:11.997014+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: edge-case / Severity: medium** — The skill-check \"ledger\" is process memory, so any server restart (or multi-instance deploy) wipes it and the operator can no longer save a skill change until they re-run the check, with no plan for surfacing *why* Save refuses. Also the ledger never expires: a skill folder's contents can change after the check ran, and a stale \"verified\" result still unlocks a save. Suggestion: include `checkedAt` in the ledger entry and the 409 response so the UI can say \"the check is stale / was lost, re-run it\"; document the restart-wipes-ledger behavior in the route's JSDoc and make the 409 copy actionable (\"Run the skill check for this skill first\").\n\n- **Category: edge-case / Severity: medium** — The 14B carry-over requires Fix to handle `skill-check-root-unset` (offer setup or explain, *not* create a task that cannot run). The mini-plan's `CheckTaskButton` (item 5) doesn't mention this state. Suggestion: gate the Fix button/disabled-copy on the control-status reason already read via `assistantKeys.control`.\n\n- **Category: security / Severity: medium** — `POST /settings/:group` takes a client-chosen group name and builds argv from it. Suggestion: hard whitelist the group set server-side and reject unknown groups with 400; the per-group argv test only covers the known ones. Also confirm the new write route lands in the operator-route audit-file test the 9A carry-over mandates (plan says \"carry-overs as listed\" — make it explicit for these routes).\n\n- **Category: risk / Severity: low** — \"412 carries a projected snapshot of the record now\" — verify the CLI actually emits a usable record on 412 rather than just an error; if it doesn't, the server must re-read state via WU B1's reader, and the \"snapshot\" must be re-validated (a second writer could land between the 412 and the re-read — acceptable, but the offered \"new rev\" must come from that fresh read, not the client echo).\n\n- **Category: dependency / Seve […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding** A process-wide ledger keyed by skill can let an old result, or a result from another assistant, authorize a save. It also leaves a gap between a check completing and the operator accepting its result.  \n   **Suggestion** Bind the server-issued check result to the assistant, canonical candidate skill, and revision being edited. Have Save explicitly submit the accepted result. Clear acceptance when the candidate changes or the dialog rebases after a 412. Test late results after switching skills and attempts to reuse a result from another assistant.\n\n2. **Category** dependency · **Severity** high  \n   **Finding** The plan leaves the order of operations unclear when switching to a skill the assistant does not yet own. The supplied spec says the model check task requires an assistant that already owns the skill. If that task gates Save, the switch can deadlock.  \n   **Suggestion** Define which result must be accepted before Save. If the candidate skill can run the regular check before assignment, gate Save on that result and offer the ownership-dependent model step after the update. If acceptance requires the model task itself, identify the Leadwright capability needed before implementing the dialog.\n\n3. **Category** approach · **Severity** medium  \n   **Finding** The plan assumes the wizard’s wake and output fields can be saved in one Leadwright group. The argv tests can verify the WebUI’s mapping while still missing a mismatch with the CLI’s actual group schema.  \n   **Suggestion** Verify the CLI contract for every editable group, especially wake plus output and the stage and status transitions. If wake and output are separate groups, expose separate saves or resolve the atomic-write requirement before wiring a combined Save. Also verify that a CLI revision conflict maps to HTTP 412 and that the returned snapshot contains the revision and fields needed to restart the edit.\n\n4. **Category** risk […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T19:54:37.705543+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "Pinned head da9c410211d45135abd0734a6387910645b2213b (merge-base 52e1ab292). Delta patch 9b_delta_da9c4102.patch touches only client/src/components/wizard/AssistantWizard/AssistantWizard.test.tsx (one assertion, lines 97-99). No product code changed in the client delta. Going by the orchestrator's description, e56dc8806 is limited to review records under .shipwright/planning/iterate/; I did not open that commit's diff. waitFor is correct and hides no bug. SkillCheckStep.tsx:42-44 dispatches 'checked' in a useEffect once query data exists. The reducer (assistantWizardState.ts:136-137) sets checkedSkill and fills keptNonGoals from data.intent.nonGoals, so the NG-1 tick always lands one commit after the result renders. Waiting for the end state is the right assertion, and if the dispatch never fired, waitFor would still time out and fail. waitFor is already imported (line 9). I checked the file for other assertions that run right after findByTestId('assistant-wizard-check-res […truncated]"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T19:54:41.137250+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 10,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/org/assistant/AssistantSkillEdit.tsx (ConflictNotice `onRestart`, ~line 118-127)",
+          "line": null,
+          "finding": "The skill dialog's \"Start again from this state\" only does `setRev(conflict.rev)` — unlike the settings dialogs (`restart()` in AssistantEditDialog.tsx), it does not refresh the comparison baseline. The dialog keeps evaluating `same = result.skill === view.skill` against the stale pre-conflict skill. If the winning writer already switched the assistant to the skill the operator just checked, Save stays enabled with \"Saving switches it to /X\" for a skill that is already current, and clicking it produces a confusing `skill_not_checked` (ledger doesn't hold it) or a pointless no-op write.",
+          "suggestion": "On restart, also adopt the snapshot's skill as the new baseline (e.g. keep a `currentSkill` state seeded from `view.skill` and updated from `conflict.skill`), and/or hide the \"Another skill\" result panel until re-checked against the new state.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/routes/org-assistant-edit.ts (rev pre-check, `record.rev !== rev`)",
+          "line": null,
+          "finding": "The pre-spawn 412 requires exact rev equality. If a writer lowered or otherwise changed the record without bumping rev (contract says rev bumps on every write, so this is only a hazard if Leadwright ever returns rev-equal records, e.g. a failed-then-retried write), a stale dialog would pass the pre-check and hit Leadwright's own If-Match anyway — which is handled. So this is fine in practice, but note the pre-check silently assumes rev strictly increments; if the contract ever allows rev-preserving writes the fast path is wrong. Record it or assert `rev` monotonicity in the contract test.",
+          "suggestion": "None required beyond a comment; the CLI If-Match remains the authority.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/routes/org-archived.ts (restore-preview, `gated.stage ?? \"watches\"`)",
+          "line": null,
+          "finding": "If the archived record in the state file has no `stage` field (defaulted to watches by the reader's projection elsewhere), a preview answering a real stage of \"watches\" compares fine, but a record whose stored `statusBeforeArchive`-derived stage differs could produce a spurious 409 loop (page asks again, preview coalesces the same pair). Narrow, and the 409 is safe-direction (never skips confirmation), so this is acceptable; just confirm the state reader defaults `stage` identically on both sides.",
+          "suggestion": "Use the same projection helper for `gated.stage` that the preview's `read.value.stage` used.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/types/org-assistant-edit-schema-sync.test.ts (`interfaceShape` regex `[^}]`)",
+          "line": null,
+          "finding": "The drift-guard regex breaks the moment a mirrored interface gains a field whose type contains `}` (e.g. `Record<string, unknown>` or an inline union), silently truncating the parsed shape. Today's interfaces are safe, but the guard will silently under-verify exactly when it's most needed.",
+          "suggestion": "Escape nested braces or compare via a small TS-aware parse (or at least assert the regex consumed the full interface body, e.g. that the next non-space char after the match is `}`).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/org/assistant/AssistantControlFix.tsx (module-level `remembered`)",
+          "line": null,
+          "finding": "remembered` is keyed by `assistantId|control` and never cleared when the underlying condition resolves (e.g. the control task finished and the skill is now under control). The Fix button stays replaced by the \"is on the board\" line for the whole browser session even after the hint would legitimately reappear for a newly changed skill under the same assistant. Acknowledged in the comment as a known gap; acceptable, but the control-status invalidation (`onSettled`) could clear the entry when the read comes back `underControl: true`.",
+          "suggestion": "In `onSettled`, after invalidating `assistantKeys.control`, drop the remembered entry if the fresh control read reports `underControl`.  Positives worth noting: the skill-check ledger closes the \"direct write skips the check\" hole server-side (AC 2 holds even against a hand-crafted POST); the 412-with-`current` projection strips host paths and the operator secret is only ever on stdin (tests assert both); the wiring test covers the new edit routes behind the one operator guard and one audit file; the carried-over 9A review items (outcome-unknown dedupe, stop-waiting, checkTaskSkill naming, tree kill) are all implemented with tests.  Overall assessment: ship-with-fixes — the work is thorough, spec-compliant on all three ACs, and the findings above are refinements (the skill-dialog conflict restart being the one worth fixing before merge).  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec ·",
+          "file": "line `server/src/routes/org-assistant-edit.ts",
+          "line": 126,
+          "finding": "The skill save accepts any recent check recorded under the same skill name. A check from another wizard or dialog can authorize a direct save for this assistant and revision without the operator accepting that result for this edit. The route test explicitly permits this by seeding the ledger with only a name.",
+          "suggestion": "Return a short-lived check receipt bound to the assistant, base revision, and resolved skill identity. Require that receipt on save and test that a receipt from another edit is refused.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec ·",
+          "file": "line `server/src/routes/org-assistant-edit.ts",
+          "line": 227,
+          "finding": "If another writer archives the assistant while the wake dialog is open, the chart guard returns 403 before the route checks the revision. The operator loses the required 412 response and current-state view for that race.",
+          "suggestion": "Compare the submitted revision against the record from one validated state read before rejecting updates to archived assistants. Return 412 with the archived snapshot for a stale revision and refuse writes against the current archived revision.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug ·",
+          "file": "line `client/src/components/org/assistant/AssistantControlFix.tsx",
+          "line": 38,
+          "finding": "Task creation is remembered by assistant ID and control flag for the lifetime of the loaded app. After Fix creates a task for skill A, switching the same assistant to an uncontrolled skill B can show the old task’s success message in place of Fix. The operator has to reload to create a task for B.",
+          "suggestion": "Track task creation against the skill as well as the assistant, and reconcile that state with the board so a completed or removed task does not block a later Fix.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug ·",
+          "file": "line `client/src/components/org/assistant/AssistantControlFix.tsx",
+          "line": 47,
+          "finding": "A dropped HTTP response after the server creates a task leaves Fix enabled. The client converts the fetch rejection to `NetworkError`, which `writeOutcomeUnknown` excludes, so retrying can create a duplicate board task. The wizard’s task button has the same gap.",
+          "suggestion": "Treat transport failures during task creation as an unknown outcome and direct the operator to the board, or make retries idempotent. Test a rejected fetch as well as the existing 502 response.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec ·",
+          "file": "line `client/src/components/org/assistant/AssistantEditDialog.tsx:43` and `client/src/components/org/assistant/AssistantControlFix.tsx",
+          "line": 50,
+          "finding": "The carry-over requires invalidating `page(id)`, `skill(id)`, and `control(id)` after a save or Fix. A settings save outside the skill group refreshes only the page, and Fix refreshes only control status.",
+          "suggestion": "Invalidate all three keys from both mutation paths and assert the three invalidations in the save and Fix tests.  Ship-with-fixes. The main edit and Fix paths are present. The skill acceptance check, archive race, and task retry behavior need changes before shipping. Workspace commands were blocked, so this assessment is based on the supplied specification and diff. SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-02T15:02:48.881101+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Findings:\n\n- Category: bug\n  Severity: medium\n  File: client/src/components/org/assistant/AssistantSkillEdit.tsx (ConflictNotice `onRestart`, ~line 118-127)\n  Finding: The skill dialog's \"Start again from this state\" only does `setRev(conflict.rev)` — unlike the settings dialogs (`restart()` in AssistantEditDialog.tsx), it does not refresh the comparison baseline. The dialog keeps evaluating `same = result.skill === view.skill` against the stale pre-conflict skill. If the winning writer already switched the assistant to the skill the operator just checked, Save stays enabled with \"Saving switches it to /X\" for a skill that is *already* current, and clicking it produces a confusing `skill_not_checked` (ledger doesn't hold it) or a pointless no-op write.\n  Suggestion: On restart, also adopt the snapshot's skill as the new baseline (e.g. keep a `currentSkill` state seeded from `view.skill` and updated from `conflict.skill`), and/or hide the \"Another skill\" result panel until re-checked against the new state.\n\n- Category: edge-case\n  Severity: low\n  File: server/src/routes/org-assistant-edit.ts (rev pre-check, `record.rev !== rev`)\n  Finding: The pre-spawn 412 requires exact rev equality. If a writer *lowered* or otherwise changed the record without bumping rev (contract says rev bumps on every write, so this is only a hazard if Leadwright ever returns rev-equal records, e.g. a failed-then-retried write), a stale dialog would pass the pre-check and hit Leadwright's own If-Match anyway — which is handled. So this is fine in practice, but note the pre-check silently assumes rev strictly increments; if the contract ever allows rev-preserving writes the fast path is wrong. Record it or assert `rev` monotonicity in the contract test.\n  Suggestion: None required beyond a comment; the CLI If-Match remains the authority.\n\n- Category: edge-case\n  Severity: low\n  File: server/src/routes/org-archived.ts (restore-preview, `gated.stage ?? \"watches\"`)\n  Finding: If the a […truncated]\n\n[openai] - **Category: spec · Severity: medium**  \n  **File:line** `server/src/routes/org-assistant-edit.ts:126`  \n  **Finding:** The skill save accepts any recent check recorded under the same skill name. A check from another wizard or dialog can authorize a direct save for this assistant and revision without the operator accepting that result for this edit. The route test explicitly permits this by seeding the ledger with only a name.  \n  **Suggestion:** Return a short-lived check receipt bound to the assistant, base revision, and resolved skill identity. Require that receipt on save and test that a receipt from another edit is refused.\n\n- **Category: spec · Severity: medium**  \n  **File:line** `server/src/routes/org-assistant-edit.ts:227`  \n  **Finding:** If another writer archives the assistant while the wake dialog is open, the chart guard returns 403 before the route checks the revision. The operator loses the required 412 response and current-state view for that race.  \n  **Suggestion:** Compare the submitted revision against the record from one validated state read before rejecting updates to archived assistants. Return 412 with the archived snapshot for a stale revision and refuse writes against the current archived revision.\n\n- **Category: bug · Severity: medium**  \n  **File:line** `client/src/components/org/assistant/AssistantControlFix.tsx:38`  \n  **Finding:** Task creation is remembered by assistant ID and control flag for the lifetime of the loaded app. After Fix creates a task for skill A, switching the same assistant to an uncontrolled skill B can show the old task’s success message in place of Fix. The operator has to reload to create a task for B.  \n  **Suggestion:** Track task creation against the skill as well as the assistant, and reconcile that state with the board so a completed or removed task does not block a later Fix.\n\n- **Category: bug · Severity: medium**  \n  **File:line** `client/src/components/org/assistant/AssistantControlFix.tsx: […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T19:54:26.666254+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.73 wizard skill-check result",
+          "verdict": "matches",
+          "diff_location": "client/src/components/wizard/AssistantWizard/AssistantWizard.test.tsx:98",
+          "reason": "The result-text assertion and the URL and no-check-task assertions are unchanged; only the following assertion became async.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.73 kept non-goals ticked by default",
+          "verdict": "matches",
+          "diff_location": "client/src/components/wizard/AssistantWizard/AssistantWizard.test.tsx:99",
+          "reason": "Still asserts NG-1 is checked, now through waitFor. That matches the useEffect dispatch at SkillCheckStep.tsx:42-44, and the product behaviour is unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "9B remaining ACs and Carried-over items (unchanged since 64b7fb16e)",
+          "verdict": "matches",
+          "diff_location": "n/a (no product diff since 64b7fb16e)",
+          "reason": "The delta has no product code and only review-record files, so every earlier match stands and the lows remain carried to 14C.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T14:49:44.659995+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T14:48:21.357200+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

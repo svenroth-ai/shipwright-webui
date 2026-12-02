@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-02-9b-edit-dialogs",
+  "date": "2026-12-02",
+  "section": "Iterate — feat: assistant page edit dialogs",
+  "title": "Assistant settings edited per Leadwright group with If-Match",
+  "context": "Since WU 14B every assistant setting showed a disabled Edit; the operator could not change an assistant after creating it. Leadwright offers state update --group --if-match per settings group.",
+  "decision": "One operator route makes one state update per group with the rev the dialog showed; a stale rev is 412 with the record now. A skill change needs a skill the WebUI's skill check reported (process-memory ledger). Dialogs reuse the wizard's fields; stage and status change on their rows.",
+  "consequences": "Every setting is editable from the assistant page and a concurrent change is never overwritten. The ledger binds only the WebUI (Leadwright stores any skill name) and is lost on restart, which fails closed.",
+  "rationale": "Leadwright's groups are the atomic write unit, so one group per save keeps one If-Match. Frozen AC 2 requires the server to refuse an unchecked skill; running the check inside the save would make it minutes long.",
+  "rejected": "A whole-settings write split into several updates; passing Leadwright's raw change through; re-running the wizard; client-only check-first; a check receipt bound to assistant and rev.",
+  "commit": "",
+  "architecture_impact": "data-flow",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-9b-edit-dialogs-assistant-edit-dialogs.md"
+}

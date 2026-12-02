@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-02-11-answer-route",
+  "date": "2026-12-02",
+  "section": "Iterate - feature: watcher answer route",
+  "title": "Watcher answer route into a watched session",
+  "context": "An acts-stage Leadwright watcher should answer a watched task's running Claude Code session, never over the operator and within brakes that hold even when the daemon is wrong; the pty lives only in the WebUI server.",
+  "decision": "POST /api/external/tasks/:id/answer, daemon token only: synchronous checks of watch, turn, typing (PtyManager.lastInputAt), screen and the route's own audit brakes right before one pty write; one digit for a pending single-select AskUserQuestion on screen, else prefixed bracketed-paste text; audit before write; Mission activity line; contract answer.contract.json.",
+  "consequences": "Every refusal is a 409 with a reason; menu answers stay refused until the gated live test shows Claude Code journals the pending question; a /clear inside the same pty is a known gap.",
+  "rationale": "Brief 4a/5c and the spike verdicts; the reviews added the turn-alias brake and the draft, busy, focus and tool-pending guards.",
+  "rejected": "Leadwright writes into the session itself; watcher answers as inbox proposals only; do nothing in this campaign.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-11-answer-route-watcher-answer-route.md"
+}

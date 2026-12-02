@@ -71,9 +71,7 @@ import { ViewToggle, type TaskBoardView } from "../components/external/ViewToggl
 import { CreateControls } from "../components/external/CreateControls";
 import { ProjectFilterDropdown } from "../components/external/ProjectFilterDropdown";
 import { ComplianceGradeBadge } from "../components/compliance/ComplianceGradeBadge";
-import { StatusFilterMenu } from "../components/external/BoardStatusFilter";
-import { LeadTagFilterToolbarGroup } from "../components/external/LeadTagFilter";
-import { ClaimFilterToggle } from "../components/external/ClaimFilterToggle";
+import { BoardFilterToolbar } from "../components/external/BoardFilterToolbar";
 import { useBoardFilters } from "../hooks/useBoardFilters";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useMobileTopBarSlot } from "../components/external/MobileTopBarSlot";
@@ -210,28 +208,12 @@ export default function TaskBoardPage() {
     return tasks.filter((t) => t.projectId === activeProjectId);
   }, [tasks, activeProjectId]);
 
-  // Status + lead-tag (FR-04.11 / V3) filters, and the derived filtered task
-  // list — extracted to useBoardFilters (iterate-2026-09-01-lead-board-
-  // surface, bloat headroom). BellDot reads/writes the SAME Set entry the
-  // Bot menu's "Waiting on PO" checkbox uses — no independent state, so
-  // nothing can desync between the two controls.
-  const {
-    statusFilter,
-    toggleStatus,
-    clearStatusFilter,
-    statusCounts,
-    leadTagFilter,
-    toggleLeadTag,
-    clearLeadTagFilter,
-    leadTagCounts,
-    leadTagTotal,
-    claimFilter,
-    toggleClaim,
-    clearClaimFilter,
-    filteredTasks,
-    noFilterMatches,
-    clearAllFilters,
-  } = useBoardFilters(projectFiltered);
+  // Every board filter axis (session state, task state, tags, search, lead
+  // tags, claim) + the derived filtered list live in useBoardFilters; their
+  // controls render in <BoardFilterToolbar>. BellDot reads/writes the SAME Set
+  // entry the Bot menu's "Waiting on PO" checkbox uses — no independent state.
+  const filters = useBoardFilters(projectFiltered);
+  const { claimFilter, clearClaimFilter, filteredTasks, noFilterMatches, clearAllFilters } = filters;
 
   // iterate-2026-09-26-runtime-badge-and-leads-gate (external plan review
   // finding): ClaimFilterToggle disappears on a confirmed absent org-chart
@@ -338,30 +320,10 @@ export default function TaskBoardPage() {
               </>
             )}
             <ViewToggle value={view} onChange={setView} />
-            {/* on-photo-legibility fix: the compact filter funnel is now the SOLE
-                status-filter affordance on EVERY viewport (replacing the bare-on-
-                photo StatusPillRow strip). It rides the taupe PageHead, so
-                `.chrome-dark-controls` flips it light. Behaviour is unchanged. */}
-            <StatusFilterMenu
-              counts={statusCounts}
-              active={statusFilter}
-              onToggle={toggleStatus}
-              onReset={clearStatusFilter}
-            />
-            {/* FR-04.11 (V3) — Bot dropdown (3 lead-tag prefixes) + BellDot
-                "waiting on PO" shortcut, same toolbar row, same h-8 w-8
-                icon-button shell as the funnel above. Gated on org-chart
-                presence (LeadTagFilterToolbarGroup) — an install with no
-                leads has nothing for these controls to filter by. */}
-            <LeadTagFilterToolbarGroup
-              counts={leadTagCounts}
-              total={leadTagTotal}
-              active={leadTagFilter}
-              onToggle={toggleLeadTag}
-              onReset={clearLeadTagFilter}
-            />
-            {/* FR-04.22 — independent claim axis (never a 5th ExternalTaskState). */}
-            <ClaimFilterToggle active={claimFilter} onToggle={toggleClaim} />
+            {/* All filter controls (search, session state, task state, tags,
+                lead tags, claim) ride the taupe PageHead, so
+                `.chrome-dark-controls` flips them light. */}
+            <BoardFilterToolbar filters={filters} />
             <DensityToggle />
           </>
         }

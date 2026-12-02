@@ -212,6 +212,7 @@ interface PtyEntry {
    * sane "silent since launch" duration instead of `null`.
    */
   lastDataAt: number;
+  lastInputAt: number | null; // WU 11: when the operator last wrote input (ms); the answer route's "typing" check
   /** Module-level data subscribers (used by tests + observability). */
   dataSubs: Set<(data: string) => void>;
   /** Per-WS-connection subscribers (used by the routes WS bridge). */
@@ -541,6 +542,7 @@ export class PtyManager {
       bufferedExceededSince: new Map(),
       closing: false,
       lastDataAt: this.nowFn(),
+      lastInputAt: null,
     };
     this.entries.set(taskId, entry);
 
@@ -635,20 +637,18 @@ export class PtyManager {
     }
   }
 
-  /**
-   * Forwards to `ChunkedPtyWriter` (pty-write-chunker.ts) — see that module
-   * for why an oversized single write can deadlock the pty on macOS, and
-   * how chunking + same-task serialization fix it.
-   */
-  write(taskId: string, data: string): void {
+  /** Chunked + serialized per task (pty-write-chunker.ts). `from: "server"` (answer route, Codex nudge) leaves `lastInputAt` alone (WU 11). */
+  write(taskId: string, data: string, from: "operator" | "server" = "operator"): void {
     const entry = this.entries.get(taskId);
     if (!entry) return;
     this.touchIdle(entry);
-    // The one signal for "no longer virgin" — set on real input, never
-    // at attach-time (iterate-2026-08-16-task-lifecycle-ux-fixes).
-    entry.hadDataWritten = true;
+    entry.hadDataWritten = true; // "no longer virgin": real input, never attach-time (iterate-2026-08-16-task-lifecycle-ux-fixes)
+    if (from === "operator") entry.lastInputAt = this.nowFn();
     this.chunkedWriter.write(entry, data);
   }
+
+  lastInputAt(taskId: string): number | null { return this.entries.get(taskId)?.lastInputAt ?? null; } // WU 11: the operator's last input (ms)
+  writeIdle(taskId: string): boolean { const e = this.entries.get(taskId); return e !== undefined && !e.chunkWriteBusy && !e.pendingWrites?.length; } // WU 11: an answer is written now, never queued
 
   /**
    * Sibling of `write()` for a `mouse`-tagged SGR report (iterate-2026-08-24-

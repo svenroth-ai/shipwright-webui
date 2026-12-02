@@ -74,6 +74,7 @@ export function toAssistantPageView(state: LeadwrightState, id: string): Assista
   const finished = state.outputsInvalid === undefined ? finishedOutputs(state, id) : [];
   return {
     id,
+    rev: a.rev,
     name: a.name,
     skill: a.skill,
     reportsTo: parent === null ? null : ref(state, parent),

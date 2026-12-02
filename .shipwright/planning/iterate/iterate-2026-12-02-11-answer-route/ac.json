@@ -1,0 +1,11 @@
+{"items": [
+  {"kind": "add", "owner_fr": "FR-01.10",
+   "new_text": "When Leadwright's daemon answers a session that one of its assistants watches, the Command Center types the answer into that session only if the operator has not typed there in the last 30 seconds and the conversation has not moved on; otherwise it refuses with a reason and types nothing.",
+   "files": ["server/src/external/assistant-answer/answer-route.ts", "server/src/terminal/pty-manager.ts"]},
+  {"kind": "add", "owner_fr": "FR-01.10",
+   "new_text": "An answer to an open single-choice question in the session is sent as the one option number it names, and only while that question is on screen; free text goes in only when no question menu, permission prompt or trust dialog is open, and is cleaned of control keys and marked with the assistant's name.",
+   "files": ["server/src/external/assistant-answer/answer-route.ts"]},
+  {"kind": "add", "owner_fr": "FR-01.10",
+   "new_text": "The Command Center sends at most one answer per turn of a watched session and at most three per session per hour, whatever the daemon asks, and every sent answer shows as one line in that task's Mission activity.",
+   "files": ["server/src/external/assistant-answer/answer-route.ts", "client/src/components/external/mission/MissionActivityFeed.tsx"]}
+]}

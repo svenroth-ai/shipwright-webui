@@ -127,6 +127,16 @@ describe("GET /api/org/archived/:id/restore-preview — `leadwright state restor
     expect(await res.json()).toEqual({ error: "invalid_state" });
     expect((await app({ leadwrightCheckoutRoot: undefined }).request("/api/org/archived/planner/restore-preview")).status).toBe(503);
   });
+
+  // @covers FR-01.71
+  it("answers 409 changed_meanwhile when the preview's stage is not the stage of the record whose rev it would pair with", async () => {
+    // A shared preview run started on an older archive (watches) answers a caller that read the newer one (acts):
+    // pairing rev 7 with watches would let the page skip the confirmation.
+    const { runCli } = scripted([{ stdout: previewReply(["writer"], "watches"), code: 0 }]);
+    const res = await app({ runCli }).request("/api/org/archived/planner/restore-preview");
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "changed_meanwhile", retryable: true });
+  });
 });
 
 describe("POST /api/org/archived/:id/restore — `leadwright state restore` with the operator secret", () => {

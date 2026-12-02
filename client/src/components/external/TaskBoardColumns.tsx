@@ -64,6 +64,29 @@ function groupByColumn(tasks: ExternalTask[]): Record<BoardColumn, ExternalTask[
   return out;
 }
 
+/**
+ * Let dnd-kit's drag listeners see only events whose target is INSIDE this
+ * wrapper's own DOM. TaskCard renders dialogs (Edit task, …) through portals:
+ * they sit outside the wrapper in the DOM but inside it in the REACT tree, so
+ * their keydown/pointer events bubble to these listeners. Unguarded, the
+ * KeyboardSensor preventDefault()s Space/Enter typed into a dialog field
+ * (no space, no newline) — dnd-kit's own `target !== activator` guard is inert
+ * because the wrapper sets no activator node. DOM containment is the one test
+ * that tells a portal child from a real card descendant.
+ */
+function ownDomOnly(
+  listeners: ReturnType<typeof useDraggable>["listeners"],
+): NonNullable<typeof listeners> {
+  const out: Record<string, (ev: React.SyntheticEvent) => void> = {};
+  for (const [name, handler] of Object.entries(listeners ?? {})) {
+    out[name] = (ev) => {
+      if (!ev.currentTarget.contains(ev.target as Node)) return;
+      (handler as (e: React.SyntheticEvent) => void)(ev);
+    };
+  }
+  return out as NonNullable<typeof listeners>;
+}
+
 /** A TaskCard wrapped in a dnd-kit draggable. The 8 px activation distance
  *  (sensor-level) means a tap/click still reaches the card's navigate +
  *  ⋯-menu handlers. */
@@ -75,7 +98,7 @@ function DraggableCard({ task, column }: { task: ExternalTask; column: BoardColu
   return (
     <div
       ref={setNodeRef}
-      {...listeners}
+      {...ownDomOnly(listeners)}
       {...attributes}
       className="outline-none"
       style={{ opacity: isDragging ? 0.4 : 1, cursor: "grab" }}

@@ -73,37 +73,87 @@ function readableDescription(value: string | undefined): string | null {
   return text || null;
 }
 
+/** Column indexes of one FR table; `-1` = the table has no such column. */
+interface FrColumns {
+  id: number;
+  area: number;
+  name: number;
+  description: number;
+}
+
+/** Today's positional shape (| ID | Area | Name | Priority | Description | …), used
+ *  for header-less rows — keeps output unchanged for tables without a header. */
+const DEFAULT_COLUMNS: FrColumns = { id: 0, area: 1, name: 2, description: 4 };
+
+/** Header cell → column indexes, or null when the row is not an FR-table header.
+ *  Matched by NAME (case-insensitive); `Capability`, `Priority` and any unknown
+ *  column are simply not looked up, so they can sit anywhere. */
+function columnsOfHeader(cols: readonly string[]): FrColumns | null {
+  const lower = cols.map((c) => c.replace(/\*\*/g, "").trim().toLowerCase());
+  const id = lower.indexOf("id");
+  if (id < 0) return null;
+  const area = lower.indexOf("area");
+  const name = lower.indexOf("name");
+  const description = lower.indexOf("description");
+  if (area < 0 && name < 0 && description < 0) return null;
+  // A field the header does not name (renamed / decorated column) keeps today's
+  // position instead of vanishing, so only a NAMED column ever moves a read.
+  return {
+    id,
+    area: area >= 0 ? area : DEFAULT_COLUMNS.area,
+    name: name >= 0 ? name : DEFAULT_COLUMNS.name,
+    description: description >= 0 ? description : DEFAULT_COLUMNS.description,
+  };
+}
+
 /**
  * Parse the FR table rows + the `## FR-Fold-Map` alias table out of spec.md.
  *
  * Both are pipe tables, distinguished by shape rather than by position: a
- * capability row's 2nd column is an AREA code, a fold row's 2nd column is
- * another FR id. That keeps the parser stable if the sections move.
+ * row whose Area cell (2nd column when there is no header) holds another FR id
+ * is a fold row, any other FR row is a capability row. That keeps the parser stable if the sections move.
+ *
+ * Capability-row cells are read by HEADER NAME (ID / Area / Name / Description),
+ * so an optional `Capability` column or any unknown column, anywhere, cannot
+ * shift them. Rows with no header above them fall back to today's positions.
  */
 export function parseFoldMap(specText: string): FoldMap {
   const entries = new Map<string, FrEntry>();
   const folds = new Map<string, string>();
+  let columns: FrColumns = DEFAULT_COLUMNS;
 
   for (const line of specText.split(/\r?\n/)) {
-    if (!line.startsWith("|")) continue;
+    if (!line.startsWith("|")) {
+      columns = DEFAULT_COLUMNS; // the table ended; its header no longer applies
+      continue;
+    }
     const cols = line.split("|").slice(1, -1).map(cell);
     if (cols.length < 2) continue;
-    const first = cols[0];
+    const header = columnsOfHeader(cols);
+    if (header) {
+      columns = header;
+      continue;
+    }
+    const first = cols[columns.id] ?? "";
     if (!isFrId(first)) continue;
 
     // NB: use the regex, not the `v is string` predicate — the predicate would
     // narrow this already-string cell to `never` in the else branch.
-    const second: string = cols[1];
+    // A fold row has an FR id where an Area code would be (2nd column by default).
+    const second: string = cols[columns.area] ?? "";
     if (FR_ID_RE.test(second)) {
       // Fold row: | `FR-01.44` | `FR-01.28` | delta | description |
       folds.set(first, second);
     } else if (cols.length >= 3) {
       // Capability row: | FR-01.66 | TSK | Mission view (live session) | … |
+      const at = (i: number): string | undefined => cols[i];
+      const area = at(columns.area) ?? "";
+      const name = at(columns.name) ?? "";
       entries.set(first, {
         id: first,
-        area: second.length > 0 && second.length <= 8 ? second : null,
-        name: cols[2].length > 0 ? cols[2] : null,
-        description: readableDescription(cols[4]),
+        area: area.length > 0 && area.length <= 8 ? area : null,
+        name: name.length > 0 ? name : null,
+        description: readableDescription(at(columns.description)),
       });
     }
   }

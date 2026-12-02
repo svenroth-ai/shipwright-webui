@@ -116,8 +116,9 @@ export function answerCliOutcome<T>(
   return { ok: true, value };
 }
 
-function pickSkill(reply: LeadwrightCliReply): AssistantSkillView | null {
-  return typeof reply.skill === "string" && typeof reply.text === "string" ? { skill: reply.skill, text: reply.text } : null;
+/** The reply must be for the skill the state file names for this assistant (WU 9B, from the 14B review). */
+function pickSkill(expected: string | undefined): (reply: LeadwrightCliReply) => AssistantSkillView | null {
+  return (reply) => (typeof reply.skill === "string" && reply.skill === expected && typeof reply.text === "string" ? { skill: reply.skill, text: reply.text } : null);
 }
 
 function pickControl(reply: LeadwrightCliReply): AssistantControlView | null {
@@ -149,7 +150,9 @@ export function registerAssistantPageRoutes(app: Hono, deps: AssistantPageRouteD
     const id = c.req.param("leadId");
     const gate = requireChartLead(c, id, gateDeps);
     if (!gate.ok) return gate.response;
-    const read = await cliRead(c, readDeps, ["skill", "show", id], pickSkill);
+    const state = readLeadwrightState(deps.leadsRoot, { openSync: deps.openSync });
+    const expected = state.ok ? (state.state.assistants ?? {})[id]?.skill : undefined;
+    const read = await cliRead(c, readDeps, ["skill", "show", id], pickSkill(expected));
     return read.ok ? c.json(read.value, 200) : read.response;
   });
 

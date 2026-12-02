@@ -35,6 +35,8 @@ export interface AssistantOutputView {
 
 export interface AssistantPageView {
   id: string;
+  /** The record's revision: every Edit sends it as If-Match (WU 9B). */
+  rev: number;
   name: string;
   skill: string;
   /** null: reports to the operator. */

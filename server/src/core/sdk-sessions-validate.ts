@@ -15,6 +15,7 @@ import { isBoardColumn } from "./board-column.js";
 import { readFixNowTriageId } from "./task-triage-link.js";
 import { readTaskLeadKindFields } from "./task-lead-kind.js";
 import { readTaskAssistantSession } from "./task-assistant-session.js";
+import { isTaskStateId } from "./task-states.js";
 import { isMissionContextAssociation } from "./mission-context/types.js";
 import type {
   ExternalTask,
@@ -171,9 +172,7 @@ export function validateExternalTask(
     r.complexityHint === "large"
       ? (r.complexityHint as LeadComplexityHint)
       : undefined;
-  // `tags` and `blockedBy` MUST be arrays. A non-array value (string,
-  // object, null) drops the whole field. Mixed-type arrays are filtered
-  // down to the strings, consistent with `pluginDirs` handling above.
+  // `tags`/`blockedBy` MUST be arrays (else dropped); mixed arrays keep strings.
   const tags = Array.isArray(r.tags)
     ? (r.tags as unknown[]).filter((x): x is string => typeof x === "string")
     : undefined;
@@ -285,6 +284,7 @@ export function validateExternalTask(
     ...(complexityHint !== undefined ? { complexityHint } : {}),
     ...(tags !== undefined ? { tags } : {}),
     ...(blockedBy !== undefined ? { blockedBy } : {}),
+    ...(isTaskStateId(r.taskStateId) ? { taskStateId: r.taskStateId } : {}),
     ...(leadParentTaskId !== undefined ? { leadParentTaskId } : {}),
     ...(poFeedback !== undefined ? { poFeedback } : {}),
     ...(claimToken !== undefined ? { claimToken } : {}),

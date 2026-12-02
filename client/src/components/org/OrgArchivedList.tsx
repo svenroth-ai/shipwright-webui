@@ -33,7 +33,7 @@ type Busy = { id: string; step: "checking" | "restoring" } | null;
 /** Plain words for a failed preview or restore. Exported for the tests. */
 export function restoreErrorText(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.status === 412 || err.code === "not_archived" || err.code === "unknown_lead") {
+    if (err.status === 412 || err.code === "not_archived" || err.code === "unknown_lead" || err.code === "changed_meanwhile") {
       return "it changed since this list was read; the list is up to date now, try again";
     }
     if (err.code === "operator_route_refused" && err.payload.reason === "sec_fetch_site_not_same_origin") {
@@ -111,6 +111,9 @@ export function OrgArchivedList() {
   const [restored, setRestored] = useState<string | null>(null);
 
   if (archived.isError) {
+    // The state file went away after the page read it (WU 9B, from the 14A doubt review): that is
+    // "not set up", which the Org page already says; nothing is archived, so this list shows nothing.
+    if (archived.error instanceof ApiError && archived.error.code === "leadwright_absent") return null;
     return (
       <p className="org-archived" role="alert" data-testid="org-archived-error">
         {/* The page itself names a broken state file; here only a short line, never a raw server code. */}

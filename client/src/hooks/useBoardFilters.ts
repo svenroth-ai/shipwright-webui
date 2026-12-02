@@ -26,11 +26,34 @@
  * off `claimedBy`, never `state` — section 5.2 of the lead-model spec: a
  * claim doesn't touch `state`, so filtering on `state` would break silently
  * once leadwright's L11 removes the `state = "active"` side-effect.
+ *
+ * iterate-2026-12-02-board-task-state-search-triage-perf (GitHub #660) adds
+ * three more independent axes, ANDed in the same way: free-text `search`
+ * (title + description), the user-owned TASK state, and free `tags` (any/all).
+ * The status filter is the SESSION state (technical, derived by code); the
+ * task-state filter is the content-level one. Their counts, like the others,
+ * are computed on `projectFiltered` alone so they stay stable while toggling.
  */
 import { useCallback, useMemo, useState } from "react";
 
 import type { ExternalTask, ExternalTaskState } from "../lib/externalApi";
 import { LEAD_TAG_PREFIXES, hasPrefix, matchesAnyLeadPrefix, type LeadTagPrefix } from "../lib/leadTags";
+import {
+  countTags,
+  countTaskStates,
+  matchesSearch,
+  matchesTags,
+  matchesTaskState,
+  parseSearch,
+  type TagMode,
+} from "../lib/boardFilterModel";
+
+const toggled = <T,>(prev: Set<T>, v: T): Set<T> => {
+  const next = new Set(prev);
+  if (next.has(v)) next.delete(v);
+  else next.add(v);
+  return next;
+};
 
 export function useBoardFilters(projectFiltered: ExternalTask[]) {
   const [statusFilter, setStatusFilter] = useState<Set<ExternalTaskState>>(() => new Set());
@@ -63,11 +86,23 @@ export function useBoardFilters(projectFiltered: ExternalTask[]) {
   const toggleClaim = useCallback(() => setClaimFilter((prev) => !prev), []);
   const clearClaimFilter = useCallback(() => setClaimFilter(false), []);
 
+  const [search, setSearch] = useState("");
+  const [taskStateFilter, setTaskStateFilter] = useState<Set<string>>(() => new Set());
+  const toggleTaskState = useCallback((id: string) => setTaskStateFilter((p) => toggled(p, id)), []);
+  const clearTaskStateFilter = useCallback(() => setTaskStateFilter(new Set()), []);
+  const [tagFilter, setTagFilter] = useState<Set<string>>(() => new Set());
+  const [tagMode, setTagMode] = useState<TagMode>("any");
+  const toggleTag = useCallback((tag: string) => setTagFilter((p) => toggled(p, tag)), []);
+  const clearTagFilter = useCallback(() => setTagFilter(new Set()), []);
+
   const clearAllFilters = useCallback(() => {
     clearStatusFilter();
     clearLeadTagFilter();
     clearClaimFilter();
-  }, [clearStatusFilter, clearLeadTagFilter, clearClaimFilter]);
+    clearTaskStateFilter();
+    clearTagFilter();
+    setSearch("");
+  }, [clearStatusFilter, clearLeadTagFilter, clearClaimFilter, clearTaskStateFilter, clearTagFilter]);
 
   const filteredTasks = useMemo<ExternalTask[]>(() => {
     let out = projectFiltered;
@@ -76,8 +111,15 @@ export function useBoardFilters(projectFiltered: ExternalTask[]) {
       out = out.filter((t) => matchesAnyLeadPrefix(t.tags, leadTagFilter));
     }
     if (claimFilter) out = out.filter((t) => Boolean(t.claimedBy));
+    const terms = parseSearch(search);
+    if (terms.length > 0) out = out.filter((t) => matchesSearch(t, terms));
+    if (taskStateFilter.size > 0) out = out.filter((t) => matchesTaskState(t, taskStateFilter));
+    if (tagFilter.size > 0) out = out.filter((t) => matchesTags(t, tagFilter, tagMode));
     return out;
-  }, [projectFiltered, statusFilter, leadTagFilter, claimFilter]);
+  }, [projectFiltered, statusFilter, leadTagFilter, claimFilter, search, taskStateFilter, tagFilter, tagMode]);
+
+  const taskStateCounts = useMemo(() => countTaskStates(projectFiltered), [projectFiltered]);
+  const tagCounts = useMemo(() => countTags(projectFiltered), [projectFiltered]);
 
   const statusCounts = useMemo<Record<ExternalTaskState, number>>(() => {
     const seed: Record<ExternalTaskState, number> = {
@@ -116,7 +158,12 @@ export function useBoardFilters(projectFiltered: ExternalTask[]) {
   // filters" affordance instead of three silently-empty columns or an empty
   // table.
   const noFilterMatches =
-    (statusFilter.size > 0 || leadTagFilter.size > 0 || claimFilter) &&
+    (statusFilter.size > 0 ||
+      leadTagFilter.size > 0 ||
+      claimFilter ||
+      search.trim() !== "" ||
+      taskStateFilter.size > 0 ||
+      tagFilter.size > 0) &&
     filteredTasks.length === 0 &&
     projectFiltered.length > 0;
 
@@ -133,6 +180,18 @@ export function useBoardFilters(projectFiltered: ExternalTask[]) {
     claimFilter,
     toggleClaim,
     clearClaimFilter,
+    search,
+    setSearch,
+    taskStateFilter,
+    toggleTaskState,
+    clearTaskStateFilter,
+    taskStateCounts,
+    tagFilter,
+    toggleTag,
+    clearTagFilter,
+    tagCounts,
+    tagMode,
+    setTagMode,
     filteredTasks,
     noFilterMatches,
     clearAllFilters,

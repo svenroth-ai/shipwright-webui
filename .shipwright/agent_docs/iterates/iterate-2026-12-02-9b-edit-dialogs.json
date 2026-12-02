@@ -1,0 +1,141 @@
+{
+  "run_id": "iterate-2026-12-02-9b-edit-dialogs",
+  "date": "2026-12-02T15:32:23.110269Z",
+  "event_at": "2026-12-02T15:31:48.973062+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "branch": "iterate/campaign-9B-edit-dialogs",
+  "spec": ".shipwright/planning/iterate/2026-12-02-9b-edit-dialogs.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-02-9b-edit-dialogs",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC1 FR-01.71: a wake change another writer beat is 412 with the record now; nothing typed is written; Start again reloads",
+        "disposition": "tested",
+        "evidence": "AssistantPage.edit.test.tsx 'a wake change another writer beat shows 412'; org-assistant-edit.test.ts 412 projected snapshot + stale rev before spawn + archived meanwhile; assistant-edit.spec.ts real-server 412 (Playwright); org-assistant-edit.leadwright.test.ts Leadwright's own If-Match conflict (real CLI)",
+        "category": "integration"
+      },
+      {
+        "behavior": "AC1 FR-01.71: each group's dialog sends exactly that group's fields with If-Match, secret on stdin only",
+        "disposition": "tested",
+        "evidence": "org-assistant-edit.test.ts per-group mapping and wake save; org-assistant-edit.leadwright.test.ts wake+output, budget, roots/approver/stage/status round trips (real CLI)",
+        "category": "integration"
+      },
+      {
+        "behavior": "AC2 FR-01.71: another skill cannot be saved before its check result is shown; the server refuses an unchecked skill",
+        "disposition": "tested",
+        "evidence": "AssistantPage.edit.test.tsx 'cannot save another skill before its check's result is shown' and 'reopening ... runs the check again'; org-assistant-edit.test.ts skill_not_checked 409 before spawn; skill-check-ledger.test.ts; org-assistant-wizard.test.ts ledger recording"
+      },
+      {
+        "behavior": "AC3 FR-01.71: Fix creates a skill-check task with control on and says it is on the board; skill-check-root-unset offers no Fix",
+        "disposition": "tested",
+        "evidence": "AssistantPage.edit.test.tsx Fix tests (control on, outcome unknown, failed fetch, root unset); org-assistant-wizard.test.ts --control on argv"
+      },
+      {
+        "behavior": "AC4 FR-01.71: an unknown-outcome create stays disabled pointing to the board; stop waiting is offered while pending",
+        "disposition": "tested",
+        "evidence": "AssistantWizard.test.tsx outcome-unknown create, other-skill note, stop waiting while pending; AssistantPage.edit.test.tsx model step remembered across reopening"
+      },
+      {
+        "behavior": "AC5 FR-01.71: a timed-out or flooding check ends the whole process tree once, with a direct kill fallback",
+        "disposition": "tested",
+        "evidence": "leadwright-cli-client.hardening.test.ts deadline tree kill (win32/linux spawn options) and output-cap single kill + 2 s fallback"
+      },
+      {
+        "behavior": "Carry-over 14B: Edits replace the disabled placeholders and are keyboard reachable; page/skill/control re-read after saves",
+        "disposition": "tested",
+        "evidence": "AssistantPage.test.tsx six Edits enabled; assistant-edit.spec.ts six Edits; AssistantPage.edit.test.tsx 'a saved edit closes the dialog and the page reads the assistant again'"
+      },
+      {
+        "behavior": "Carry-over 14B: pickSkill checks the reply's skill against the state file",
+        "disposition": "tested",
+        "evidence": "routes/__tests__/org-assistant.test.ts wrong skill -> 502 leadwright_reply_invalid"
+      },
+      {
+        "behavior": "Carry-over 14A: restore-preview 409 when the stage changed; OrgArchivedList maps 404 leadwright_absent",
+        "disposition": "tested",
+        "evidence": "org-archived.test.ts changed_meanwhile; OrgArchivedList.test.tsx leadwright_absent and changed-since text"
+      },
+      {
+        "behavior": "Carry-over 9A: operator POSTs (wizard + edit) refused without a trusted Origin, one audit file, no .1",
+        "disposition": "tested",
+        "evidence": "external-routes-wiring.test.ts four writes, one audit file",
+        "category": "integration"
+      },
+      {
+        "behavior": "Stage raise and archive ask once inline; lowering and Make inactive/active are one click",
+        "disposition": "tested",
+        "evidence": "AssistantPage.edit.test.tsx stage and status row tests; assistant-edit.spec.ts confirmations send nothing"
+      },
+      {
+        "behavior": "Edit dialog returns focus to its Edit button and fits a phone screen",
+        "disposition": "tested",
+        "evidence": "assistant-edit.spec.ts focus after Escape, phone layout (Playwright)"
+      },
+      {
+        "behavior": "Windows taskkill /T against a real long-running skill check",
+        "disposition": "untestable",
+        "reason_code": "requires-external-nondeterministic-service",
+        "reason": "needs a real Leadwright skill check with the operator's skill tests running on the host; the kill path is unit-tested through the spawn seam and uses the same command as Leadwright's own skill-check-process.ts"
+      }
+    ],
+    "counts": {
+      "testable": 12,
+      "tested": 12,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 5,
+      "covered_acs": 5
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "cmd /c npm --prefix client run test:e2e:chromium -- client/e2e/flows/assistant-edit.spec.ts client/e2e/flows/assistant-page.spec.ts client/e2e/flows/106-new-assistant-wizard.spec.ts client/e2e/flows/org-chart-archived.spec.ts",
+    "exit_code": 0,
+    "tests_run": 11,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-assistant-sessions--9B\\.shipwright\\runs\\iterate-2026-12-02-9b-edit-dialogs\\surface_verification.log",
+    "timestamp": "2026-12-02T15:24:51.554Z",
+    "attempts": 1,
+    "justification": "Isolated Playwright stack (temp HOME and leads root, no Leadwright checkout): a real-server 412 when the state file changes while the budget dialog is open, Start again, error on the CLI-less save, focus back to Edit; six keyboard Edits, inline confirm before raising the stage or archiving; phone layout of the wake dialog; the assistant page, the new-assistant wizard and the archived list still pass. The CLI round trips ran against Leadwright origin/main 99da696 in org-assistant-edit.leadwright.test.ts."
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_auth",
+    "touches_billing",
+    "touches_migrations",
+    "touches_public_api",
+    "touches_shared_infra"
+  ],
+  "risk_recheck": {
+    "changed_file_count": 52,
+    "diff_loc": 2610,
+    "risk_flags": [
+      "touches_auth",
+      "touches_billing",
+      "touches_migrations",
+      "touches_public_api",
+      "touches_shared_infra"
+    ],
+    "diff_risk_flags": [],
+    "complexity_floor": "trivial",
+    "stage1_complexity": "medium",
+    "declared_complexity": "medium",
+    "effective_complexity": "medium",
+    "upgraded": false,
+    "plan_review_required": true,
+    "ci_ack_recorded": false,
+    "escalate": {
+      "required": false,
+      "reason_code": null,
+      "paths": []
+    }
+  }
+}
