@@ -56,7 +56,8 @@
     "nodemailer": "10.6.1",
     "p-queue": "^9.2.0",
     "proper-lockfile": "^4.1.0",
-    "shell-quote": "^1.8.4"
+    "shell-quote": "^1.8.4",
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "oxlint": "^1.66.0",
