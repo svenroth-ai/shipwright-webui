@@ -66,7 +66,7 @@ describe("AssistantLearned — Edit a line (WU 14C)", () => {
     fireEvent.change(input, { target: { value: "  better words  " } });
     fireEvent.click(screen.getByTestId("assistant-learned-save-2"));
 
-    expect(edit).toHaveBeenCalledWith("planner", { line: 2, hash: hashOf(2), text: "better words" });
+    await waitFor(() => expect(edit).toHaveBeenCalledWith("planner", { line: 2, hash: hashOf(2), text: "better words" }));
     expect(await screen.findByText("2026-11-02: better words → task-2")).toBeTruthy();
     expect(screen.getByTestId("assistant-line-done").textContent).toBe("Saved line 2.");
     expect(screen.queryByTestId("assistant-learned-edit-input-2")).toBeNull();
@@ -146,7 +146,7 @@ describe("AssistantLearned — Remove a line (WU 14C)", () => {
     expect(remove).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("assistant-learned-remove-2"));
     fireEvent.click(screen.getByTestId("assistant-learned-remove-confirm-2"));
-    expect(remove).toHaveBeenCalledWith("planner", { line: 2, hash: hashOf(2) });
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("planner", { line: 2, hash: hashOf(2) }));
     await waitFor(() => expect(screen.getByTestId("assistant-line-done").textContent).toBe("Removed line 2."));
     expect(list).toHaveBeenCalledTimes(1);
   });

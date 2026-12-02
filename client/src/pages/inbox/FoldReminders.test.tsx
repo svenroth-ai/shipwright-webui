@@ -113,8 +113,8 @@ describe("Inbox fold reminder (WU 10)", () => {
 
 describe("the reminder poll (WU 14C, from the WU 10 review)", () => {
   const intervalFor = (qc: QueryClient, error: unknown) => {
-    const options = qc.getQueryCache().find({ queryKey: learningKeys.reminders })!.options;
-    const every = options.refetchInterval as (q: Pick<Query, "state">) => number | false | undefined;
+    const options = qc.getQueryCache().find({ queryKey: learningKeys.reminders })!.options as unknown as { refetchInterval: (q: Pick<Query, "state">) => number | false | undefined };
+    const every = options.refetchInterval;
     return every({ state: { error } } as Pick<Query, "state">);
   };
 

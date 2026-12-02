@@ -65,7 +65,7 @@ function ControlHint({ id, skill }: { id: string; skill: string }) {
       <span className="inline-flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--ink)]" data-testid="assistant-control-hint">
         <AlertTriangle size={13} className="text-[var(--warn)]" aria-hidden="true" />
         Better put the skill under control
-        <CheckTaskButton assistantId={id} skill={skill} control label="Fix" testId="assistant-control-fix" />
+        <CheckTaskButton assistantId={id} control label="Fix" testId="assistant-control-fix" />
       </span>
     );
   }
