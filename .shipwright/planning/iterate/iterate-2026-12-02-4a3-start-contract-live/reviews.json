@@ -106,35 +106,16 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 2,
-      "findings": [
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/test/env-file-loading.test.ts",
-          "line": 143,
-          "finding": "The argv-forwarding probe runs plain tsx, not tsx watch; survival across watch restarts rests on tsx's design.",
-          "suggestion": "Probe tsx watch briefly, or note it in the test comment.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "server/src/test/env-file-loading.test.ts",
-          "line": 132,
-          "finding": "Test title says no env file sets dev mode, but it checks only that the dev script has no --env-file= flag.",
-          "suggestion": "Reword the title to what it checks.",
-          "source": "code-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-02T13:17:25.251513+00:00",
+      "completed_at": "2026-12-02T13:32:05.709899+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "reviewer_notes": "3f-bis Stage-2 re-review at pinned head da54f3282 (orchestrator-delegated, opus; Read/Grep only; earlier PASSes at 342fcb4a5 and ee905f5be). server/src/index.ts builds one policy with viteDev = process.argv.includes('--vite-dev'), feeding CORS, the WS gate and the operator-route guard; terminal/routes.ts falls back to a policy without viteDev but uses only isAllowed, which viteDev does not affect. Only server's dev script passes --vite-dev; start is node dist/index.js; dev-restart.js respawns npm run dev; CI e2e runs tsx src/index.ts without the flag (correct, no Vite); the deploy tsx-watch sweep regex still matches. No test weakened; production test asserts VITE_PORT in env alone does not widen the set. No leftover dev.env / WEBUI_VITE_DEV references outside stored review records and ADR history. Two lows; carried over by the orchestrator to unit 14D."
+      "reviewer_notes": "3f-bis Stage-2 re-review at pinned head f40b182ee (orchestrator-delegated, opus; Read/Grep only; earlier PASSes at 342fcb4a5, ee905f5be, da54f3282). Delta f40b182ee (scripts/run-live-tests.ts, Semgrep spawn-shell-true fix): server/node_modules/vitest/package.json bin is ./vitest.mjs, so the path is the real CLI entry; under npm run test:live (tsx) process.execPath is node on Windows and POSIX, so shell:false is safe; file args are an argv array from the static manifest; error handling, cwd, stdio, live gate env, config and --no-file-parallelism unchanged. No findings."
     },
     "doubt": {
       "review_type": "doubt",
@@ -152,7 +133,7 @@
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-02T13:17:25.902861+00:00",
+      "completed_at": "2026-12-02T13:32:05.894377+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
@@ -263,7 +244,7 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-02T13:17:24.406621+00:00",
+      "completed_at": "2026-12-02T13:32:05.162896+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
@@ -366,6 +347,13 @@
           "verdict": "matches",
           "diff_location": "server/src/index.ts:104-108; server/package.json:6; server/src/lib/resolveTrustedOrigins.ts:126-130",
           "reason": "viteDev comes only from process.argv.includes('--vite-dev'), passed only by the dev script; no env var or env file can switch it on.",
+          "weakens": false
+        },
+        {
+          "ac": "AC2 runner after the shell fix (delta f40b182ee)",
+          "verdict": "matches",
+          "diff_location": "scripts/run-live-tests.ts:15-30",
+          "reason": "Exactly the manifest files, gate env set, file parallelism off, shell:false; still excluded from CI.",
           "weakens": false
         }
       ]
