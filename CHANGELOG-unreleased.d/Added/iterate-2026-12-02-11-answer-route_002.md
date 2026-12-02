@@ -1,0 +1,1 @@
+Mission activity shows one line per answer a watcher sent into the task's session (who, when, what), marked when a menu answer was not seen in the transcript. A WebUI without Leadwright shows nothing new.

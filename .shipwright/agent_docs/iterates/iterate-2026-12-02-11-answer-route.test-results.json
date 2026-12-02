@@ -1,0 +1,129 @@
+{
+  "last_updated": "2026-12-02",
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-02-11-answer-route",
+    "date": "2026-12-02",
+    "unit": {
+      "status": "passed",
+      "passed": 11397,
+      "skipped": 35,
+      "total": 11432
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 7,
+      "skipped": 0,
+      "total": 7
+    },
+    "design_fidelity": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "f0_note": "F0 in WSL (server 5995 passed + 35 skipped of 6030, client 5402 of 5402) at commit f65c97992",
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "only the daemon token, only the watcher in stage acts, task not done; re-checked right before the write",
+          "disposition": "tested",
+          "evidence": "answer-route.test.ts who-may-call block, answer-route.guards.test.ts watch cleared / stage lowered mid-flight (WSL F0)"
+        },
+        {
+          "behavior": "operator typing within 30 s refuses, also when it starts during the lookup; server writes do not count as typing",
+          "disposition": "tested",
+          "evidence": "answer-route.test.ts typing tests, pty-manager.last-input.test.ts (WSL F0)"
+        },
+        {
+          "behavior": "turnRef compared with the transcript, turn_moved, tool_pending, not_waiting",
+          "disposition": "tested",
+          "evidence": "answer-route.test.ts, answer-route.guards.test.ts, answer-parts.test.ts transcript block (WSL F0)"
+        },
+        {
+          "behavior": "menu answer is one raw digit only for a pending single-question single-select question on screen with that exact option and highlight; 409 for permission prompt, trust dialog, multi-question, multiSelect, menu_open, menu_input_active",
+          "disposition": "tested",
+          "evidence": "answer-route.test.ts menu block, answer-route.guards.test.ts, answer-parts.test.ts screen block (WSL F0)"
+        },
+        {
+          "behavior": "free text: origin prefix, sanitising, bracketed paste, 4000 cap, one CR, writtenHash; refused into a busy session, over an unsent draft or behind a draining write",
+          "disposition": "tested",
+          "evidence": "answer-route.test.ts text block, answer-parts.test.ts bytes block, answer-route.guards.test.ts (WSL F0)"
+        },
+        {
+          "behavior": "brakes from the route's own audit: one answer per turn under any name, three per session per hour; audit before write; failed audit writes nothing; failed write keeps the slot",
+          "disposition": "tested",
+          "evidence": "answer-route.test.ts brakes, answer-route.guards.test.ts alias and write-failure, answer-parts.test.ts brakes (WSL F0)"
+        },
+        {
+          "behavior": "menu answer reports landed from the transcript tool_result and is never retried",
+          "disposition": "tested",
+          "evidence": "answer-route.test.ts landed tests (WSL F0)"
+        },
+        {
+          "behavior": "contract file matches the real route: constants, reason set, success fields, error codes",
+          "disposition": "tested",
+          "evidence": "server/src/contracts/answer.contract.test.ts (WSL F0)"
+        },
+        {
+          "behavior": "one Mission activity line per sent answer with the assistant pill; nothing without leadwright.json or on a failed read; no stale lines on a task switch",
+          "disposition": "tested",
+          "evidence": "AssistantAnswerLines.test.tsx (WSL F0) and e2e assistant-answer-mission-line.spec.ts (F0.5, Windows Playwright)"
+        },
+        {
+          "behavior": "watchedBy read through the B1 reader with the vendored schema; a broken list is reported, never guessed",
+          "disposition": "tested",
+          "evidence": "leadwright-state-watched-by.test.ts and reader tests (WSL F0)"
+        },
+        {
+          "behavior": "a real claude answers an AskUserQuestion menu through the route with one digit (and the pending question is journaled before the answer)",
+          "disposition": "untestable",
+          "reason_code": "requires-prod-credential",
+          "reason": "needs an authenticated claude CLI and the real home; written and gated behind SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS=1 (answer-route.live.test.ts, in the live-test manifest), deliberately not run by the unit (hard rule of the brief)"
+        }
+      ],
+      "counts": {
+        "testable": 10,
+        "tested": 10,
+        "untestable": 1,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 3,
+        "covered_acs": 3
+      }
+    },
+    "surface_verification": {
+      "run_id": "iterate-2026-12-02-11-answer-route",
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- client/e2e/flows/assistant-answer-mission-line.spec.ts client/e2e/flows/assistant-session-interrupted.spec.ts client/e2e/flows/02-inbox.spec.ts client/e2e/flows/leadwright-gate-org-presence.spec.ts",
+      "exit_code": 0,
+      "tests_run": 7,
+      "timestamp": "2026-12-02T15:10:03.233Z",
+      "evidence_path": ".shipwright/runs/iterate-2026-12-02-11-answer-route/surface_verification.log",
+      "justification": "Isolated Playwright stack (client/e2e/isolated-stack.mjs: temp HOME, registry and leads root; no Claude Code, no daemon, no production server) drove the new assistant-answer-mission-line spec (no answer line without leadwright.json; with it, one line per sent answer with the assistant pill) plus the interrupted-session, inbox and Leadwright presence specs. The answer route itself is server-only (route tests over HTTP with a recording pty and real transcript files); a real claude answer is the gated live test, not run here by order."
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-02-11-answer-route",
+    "commit": "f65c979929393a6596df7482e89a7e39d0c4e2fd",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

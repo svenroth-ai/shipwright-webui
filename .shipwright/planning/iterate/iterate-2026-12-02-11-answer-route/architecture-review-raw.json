@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** Yes \u2014 some standing mechanism must exist for watchers to answer sessions, and Option A is the smallest one that does, because the pty lives in this process and every other option either moves the write somewhere it can't be safely gated (B), removes the capability (C), or removes the feature (D).\n\n2. **The smallest thing that would do.** Exactly what A proposes: one route, synchronous checks under a per-task lock immediately before a single pty write, an append-only audit file used both as the record and as the brake source, a per-terminal lastInputAt, one contract file. Nothing here can be dropped without losing a stated guarantee \u2014 the audit file is load-bearing (brakes are derived from it), and a queue or retry layer would be larger, and none is proposed.\n\n3. **What it costs to keep.** The contract file Leadwright vendors (any route change breaks a cross-repo consumer until realigned); the sanitisation and menu-vs-free-text write shapes, which are empirically coupled to Claude CLI behaviour and will need re-verifying on CLI upgrades (the spike verdicts are version-pinned, 2.1.332); the audit file growing forever; the \"typing within 30 s\" clock needing to stay correct across pty-manager refactors.\n\n4. **What it forecloses.** Mildly: publishing the route contract makes future payload changes a cross-repo negotiation; enforcing brakes in the WebUI means Leadwright can never relax them unilaterally (intended, but it is a lock). None identified that argues against building it.\n\nFindings:\n\n- Category: ownership\n- Severity: low\n- Finding: the spike-derived write shapes (raw digit vs bracketed paste, 409 on trust dialogs) are facts about a specific Claude CLI version; nothing in the route knows when the CLI updates and silently changes behaviour.\n- Suggestion: keep the gated live test as a periodic manual check attached to CLI upgrades (the brief's WU 4A3 gate already implies this); record the verified CLI version in the contract file.\n\n- Category: proportionality\n- Severity: low\n- Finding: the lastInputAt check window (30 s) and the hour/3 brake are policy constants embedded in the route; they will be reasoned about on every future change to answer semantics.\n- Suggestion: acceptable as-is; just keep them as named constants in one place rather than inline, so the contract file doesn't need to restate them.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "**Yes. Option A should exist** because unattended answers require a write path, and only the WebUI owns the PTY and can enforce the brakes independently of the daemon.\n\n**Smallest thing that would do.** Add one watcher-only route that uses the existing PTY writer, checks operator activity and the current turn and screen at the point of write, and uses one durable answer audit for both brakes and Mission activity. Publish the route contract for Leadwright.\n\n**What it costs to keep.** The WebUI owns operator-input tracking, CLI prompt recognition, and the answer audit used to enforce both brakes. The route contract test keeps the vendored contract aligned with the endpoint.\n\n**What it forecloses.** Moving terminal writes into Leadwright later would require moving PTY ownership and preserving independent enforcement of the brakes.\n\nNo findings.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-02-11-answer-route",
+    "at": "2026-12-02T14:45:27.863994+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "approve"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=approve"
+  }
+}
