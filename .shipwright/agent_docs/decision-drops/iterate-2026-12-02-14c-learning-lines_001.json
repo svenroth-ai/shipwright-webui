@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-02-14c-learning-lines",
+  "date": "2026-12-02",
+  "section": "Iterate - feature: edit and remove learnings lines through the CLI",
+  "title": "Learnings lines are changed only through Leadwright's CLI; the file PUT keeps the shared documents",
+  "context": "The assistant page could not change a learnings line; Leadwright now offers learning edit/remove with If-Match and operator-only audit.",
+  "decision": "Two operator routes beside fold pass line, hash and words to the CLI; a stale line is 412 with the current lines. The generic file PUT stays only for the five shared organisation documents.",
+  "consequences": "No Command Center caller writes an assistant file; the kept PUT is pinned by a behaviour test. Windows descendant orphans stay a documented gap.",
+  "rationale": "The CLI owns the format, the lock and the audit; the PUT is in the external API contract and its decision files share Leadwright's lock.",
+  "rejected": "A whole-list replace route (weaker conflict detection); keeping file writes for learnings; deleting the PUT (a contract break).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-14c-learning-lines-learning-lines.md"
+}

@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"All three sub-iterate ACs and six frozen FR-01.71/73 criteria implemented and tested; spec reviewer PASS."},
+{"name":"Error Handling","verdict":"pass","note":"412 with current, 422 validation, 409 busy, applied/outcomeUnknown booleans, unreadable write reply is unknown."},
+{"name":"Security Basics","verdict":"pass","note":"Secret on stdin only, argv is id/int/16-hex, body caps, UNC/NT paths refused, PUT allowlist pinned by behaviour test."},
+{"name":"Test Quality","verdict":"pass","note":"Behavioural tests with scripted spawn, real fingerprints, junction cases, boundary probes; F0 green."},
+{"name":"Performance Basics","verdict":"pass","note":"List through the shared limiter; edit/remove replace the list from the reply without a second list call."},
+{"name":"Naming & Structure","verdict":"pass","note":"answerCliOutcome moved to core; new files single-purpose; dead fallback constant removed."},
+{"name":"Affected Boundaries","verdict":"pass","note":"CLI reply to server projection to client line words probed (non-ASCII, arrows, CR, BOM, empty); LW contract read at 0acb422."}
+]}
