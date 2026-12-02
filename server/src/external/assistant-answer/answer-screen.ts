@@ -43,7 +43,7 @@ function inputBoxEmpty(screen: string): boolean {
     const m = PROMPT_LINE.exec(lines[i].replace(BOX, ""));
     if (m === null) continue;
     const rest = m[1].trim();
-    return rest === "" || /^Try "/.test(rest);
+    return rest === "" || rest.startsWith('Try "');
   }
   return false; // no input box found: not visibly empty
 }
