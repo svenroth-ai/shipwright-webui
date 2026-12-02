@@ -31,9 +31,9 @@ function renderOverlay() {
   return screen.getByTestId("mockup-review-iframe") as HTMLIFrameElement;
 }
 
-function feedbackEvent(source: Window | null, origin: string): MessageEvent {
+function feedbackEvent(source: Window | null, origin: string, markdown = "# Design Feedback — Round 1"): MessageEvent {
   return new MessageEvent("message", {
-    data: { type: DESIGN_FEEDBACK_MESSAGE_TYPE, markdown: "# Design Feedback — Round 1" },
+    data: { type: DESIGN_FEEDBACK_MESSAGE_TYPE, markdown },
     origin,
     source,
   });
@@ -74,6 +74,31 @@ describe("MockupReviewOverlay postMessage validation", () => {
     await waitFor(() =>
       expect(screen.getByTestId("mockup-review-saved")).toHaveTextContent(/Round 1/),
     );
+  });
+
+  // @covers FR-01.45
+  it("shows the received feedback in the host's own preview, and Save writes exactly that text", async () => {
+    const iframe = renderOverlay();
+    window.dispatchEvent(feedbackEvent(iframe.contentWindow, "null", "# Design Feedback — Round 1\n\n### #1 Dashboard -- CHANGES"));
+    const preview = await screen.findByTestId("mockup-review-preview");
+    expect(preview).toHaveTextContent("### #1 Dashboard -- CHANGES");
+    fireEvent.click(screen.getByTestId("mockup-review-save"));
+    await waitFor(() => expect(writeDesignFeedback).toHaveBeenCalledTimes(1));
+    expect(writeDesignFeedback).toHaveBeenCalledWith("p1", "# Design Feedback — Round 1\n\n### #1 Dashboard -- CHANGES");
+  });
+
+  // @covers FR-01.45
+  it("a second post while feedback is pending does not replace it: Save writes the text the operator saw", async () => {
+    const iframe = renderOverlay();
+    window.dispatchEvent(feedbackEvent(iframe.contentWindow, "null", "# Design Feedback — Round 1\n\n### #1 Dashboard -- CHANGES"));
+    await screen.findByTestId("mockup-review-preview");
+    window.dispatchEvent(feedbackEvent(iframe.contentWindow, "null", "# Design Feedback — Round 1\n\n### #1 Dashboard -- APPROVED"));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByTestId("mockup-review-preview")).toHaveTextContent("CHANGES");
+    expect(screen.getByTestId("mockup-review-preview")).not.toHaveTextContent("APPROVED");
+    fireEvent.click(screen.getByTestId("mockup-review-save"));
+    await waitFor(() => expect(writeDesignFeedback).toHaveBeenCalledTimes(1));
+    expect(writeDesignFeedback).toHaveBeenCalledWith("p1", expect.stringContaining("CHANGES"));
   });
 
   // @covers FR-01.45

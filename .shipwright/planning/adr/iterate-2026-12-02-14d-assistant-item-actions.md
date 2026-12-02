@@ -51,8 +51,10 @@ reachable from agent-authored design-review pages served on the WebUI's own orig
   `*` and stands in an in-memory `localStorage` and `sessionStorage`. The host accepts only
   `event.origin === "null"` from its own iframe's window, and only the validated feedback payload. It does NOT
   save it on arrival: the viewer is agent script and can post it without any click, and a feedback round is
-  the operator's verdict on the mockups. The host bar asks "Save it as the next round?" and only the
-  operator's Save click there writes the round (3f-bis doubt review). The feedback POST itself refuses
+  the operator's verdict on the mockups. The host shows the exact text in its own preview, asks "Save it as
+  the next round?", and only the operator's Save click there writes that text (3f-bis doubt and code
+  review). While feedback is pending, further posts are ignored, so the script cannot swap the text after
+  the operator read it; Discard clears it for a fresh Export. The feedback POST itself refuses
   `Origin: null` and cross-/same-site fetch metadata (403) and any body that is not `text/markdown` (415), so
   the viewer cannot write a round by a direct or no-cors request either. Only the designs folder's root
   `index.html` is the viewer (bridge, `frame-ancestors 'self'`); a nested `index.html` is a screen.
@@ -163,6 +165,9 @@ glm (low) suggested shipping the CSP change separately. Declined: 14D's one-clic
 | Finding | Severity | Answer |
 |---|---|---|
 | The design viewer can post the feedback message itself, with no click, and the host saved it as the operator's round (an all-APPROVED round in the operator's name) | high (doubt) | fixed: the host holds the message and saves only on its own Save click; the feedback POST refuses `Origin: null`, cross-/same-site fetch metadata and non-`text/markdown` bodies (tested, e2e flow 100 clicks Save) |
+| The Save prompt showed no content, and a later post silently replaced the pending text | medium (code) | fixed: a host-rendered preview of exactly what Save writes; the first post wins while one is pending (tested, e2e checks the preview) |
+| The feedback POST does not require a trusted Origin; in `any` mode another site can pass the preflight over plain http | low (code) | carried over to WU 7 with the `any`-mode item |
+| FR-01.45 has no Updates note for the extra Save click | low (spec) | carried over to WU 7 |
 | Design-serve error answers went out without the sandbox CSP | medium (code) | fixed: CSP and `nosniff` set first in the handler (tested for 400/404/415) |
 | `nosniff` left off design assets | low (code) | fixed: every served type has an explicit MIME type |
 | Opaque-origin test missed decline and plain-http `Origin: null` | low (code) | fixed |

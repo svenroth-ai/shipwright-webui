@@ -7,9 +7,9 @@
  * server-hosted `.../designs/index.html` (which the server serves as text/html
  * with an injected bridge that overrides `window.showSaveFilePicker`). When the
  * user clicks Export in the viewer's own feedback panel, the bridge posts the
- * markdown here; we validate origin + source and HOLD it: the host bar asks
- * "Save it as the next round?" and only the operator's Save click there writes
- * it into the worktree via `writeDesignFeedback` and shows "Saved — Round N"
+ * markdown here; we validate origin + source and HOLD it: the host shows the
+ * text in its own preview, asks "Save it as the next round?", and only the
+ * operator's Save click there writes exactly that text into the worktree via `writeDesignFeedback` and shows "Saved — Round N"
  * (WU 14D 3f-bis: the viewer is agent script and can post the message without
  * any click; the sandboxed frame cannot reach the host's button). The panel
  * stays open (user decision) — Resume is a separate explicit click on the card.
@@ -65,9 +65,11 @@ export function MockupReviewOverlay({
       if (event.source !== iframeRef.current?.contentWindow) return;
       if (!isDesignFeedbackMessage(event.data)) return;
       // Hold it: the viewer is agent-authored script and can post this message without any click
-      // (WU 14D 3f-bis doubt review). Only the operator's Save in this host bar writes the round.
+      // (WU 14D 3f-bis doubt review). The host shows the text itself and only the operator's Save in
+      // this host bar writes it. The first post wins while one is pending, so the script cannot swap
+      // the text after the operator read it; Discard clears it for a fresh Export.
       const markdown = event.data.markdown;
-      setSave((prev) => (prev.kind === "saving" ? prev : { kind: "pending", markdown }));
+      setSave((prev) => (prev.kind === "saving" || prev.kind === "pending" ? prev : { kind: "pending", markdown }));
     },
     [],
   );
@@ -132,6 +134,23 @@ export function MockupReviewOverlay({
               </button>
             </Dialog.Close>
           </div>
+
+          {save.kind === "pending" && (
+            <section
+              aria-label="Feedback to save"
+              className="border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#ffffff)] px-4 py-2"
+            >
+              <p className="mb-1 text-[12px] text-[var(--color-muted,#6b7280)]">
+                This is exactly what Save writes as the next round. If it is not what you exported, press Discard.
+              </p>
+              <pre
+                data-testid="mockup-review-preview"
+                className="max-h-[30vh] overflow-auto whitespace-pre-wrap rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)] p-2 text-[12px] text-[var(--color-text,#1a1a1a)]"
+              >
+                {save.markdown}
+              </pre>
+            </section>
+          )}
 
           <div className="min-h-0 flex-1 overflow-hidden bg-[var(--color-muted-bg,#ede8e1)]">
             <iframe
