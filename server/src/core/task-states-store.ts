@@ -13,7 +13,7 @@
  * read-modify-write via the shared `.weblock` lock (multi-writer rule,
  * DO-NOT #6). Builtins are never stored — they are injected on read.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { getConfig } from "../config.js";
@@ -47,8 +47,12 @@ export class TaskStatesStore implements TaskStatesApi {
     const norm = normalizeCustomTaskStates(input);
     if (!norm.ok) return norm;
     const dir = path.dirname(this.filePath);
-    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-    if (!existsSync(this.filePath)) writeFileSync(this.filePath, "");
+    mkdirSync(dir, { recursive: true });
+    try {
+      writeFileSync(this.filePath, "", { flag: "wx" }); // create-if-absent, atomically (no check-then-write)
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+    }
     let release: (() => Promise<void>) | null = null;
     try {
       release = this.lock ? await this.lock(this.filePath) : null;
@@ -74,7 +78,6 @@ export class TaskStatesStore implements TaskStatesApi {
 
   /** Tolerant read: missing/empty/corrupt → seeded defaults. */
   private readCustom(): TaskStateDef[] {
-    if (!existsSync(this.filePath)) return DEFAULT_CUSTOM_TASK_STATES.map((s) => ({ ...s }));
     try {
       const text = readFileSync(this.filePath, "utf-8");
       if (!text.trim()) return DEFAULT_CUSTOM_TASK_STATES.map((s) => ({ ...s }));
