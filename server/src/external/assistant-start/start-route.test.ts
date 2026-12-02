@@ -55,6 +55,7 @@ describe("start route: who may call", () => {
     ["no Sec-Fetch-Site and no Origin", { "content-type": "application/json" }, 403],
     ["no Sec-Fetch-Site and an untrusted Origin", { "content-type": "application/json", origin: "http://evil.example" }, 403],
     ["no Sec-Fetch-Site and a trusted Origin but no JSON content type", { origin: "http://localhost:5173", "content-type": "text/plain" }, 415],
+    ["a same-site request", { ...BROWSER, "sec-fetch-site": "same-site" }, 403],
     ["an untrusted Origin", { ...BROWSER, origin: "http://evil.example" }, 403],
     ["a form-encoded POST", { ...BROWSER, "content-type": "text/plain" }, 415],
   ])("refuses %s before Leadwright is asked", async (_n, headers, status) => {

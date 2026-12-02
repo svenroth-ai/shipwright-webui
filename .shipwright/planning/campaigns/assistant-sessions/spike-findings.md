@@ -50,7 +50,7 @@ them; no npm script or CI job runs them.
   process tree and kills the PTY.
 - `SPIKE_TOKEN=<token> ... spike-ws-attach.ts <port> <taskId> <ms> [origin|none] [data]`: a plain `ws` client (not a browser) that attaches,
   prints every control envelope, and never types a launch command.
-- `spike-cli-cold-start.ts timing|window <leadwrightCheckout>`: question 6 timings and the console-window probe.
+- `spike-cli-cold-start.ts timing|window <leadwrightCheckout>`: question 6 timings and the console-window probe. Removed by WU 9A (2026-12-01) together with the pre-flight transport it timed; the figures below stay the record (read it with `git log -- scripts/spike-cli-cold-start.ts`).
 - `spike-visible-windows.ps1`: lists visible top-level windows (user32 `EnumWindows`) for the window probe.
 
 **Probe revision after the PR review (2026-11-30).** The runs below were made with an earlier revision of

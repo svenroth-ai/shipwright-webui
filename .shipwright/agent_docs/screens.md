@@ -25,7 +25,7 @@ outside this chrome (`PreviewPage`, a pop-out `SmartViewer`).
 | `/inbox` | `InboxPage` | Cross-project inbox of tasks needing attention (questions, review requests, blockers). |
 | `/triage` | `TriagePage` | Triage board over `.shipwright/triage.jsonl` — bug reports / issues awaiting classification, with Fix-now and file-mention linking. |
 | `/org` | `OrgPage` | AI-lead org chart/roster view (Leadwright integration); conditionally shown in nav via `useOrgChartPresence()`. |
-| `/org/new-lead` | `LeadSetupWizardPage` | Guided setup flow for a new AI lead, reached from an `OrgPage` CTA (not a top-level nav destination). |
+| `/org/new-lead` | `AssistantWizardPage` | The five-step new-assistant wizard (WU 9A, AS-13): what it does, skill, skill check, wake/output/stage/approver, name/place/roots/budget; creates through Leadwright's CLI. Reached from the `OrgPage` "New assistant" CTA, or "Create the first assistant" when Leadwright is installed with no state file yet (not a top-level nav destination). |
 | `/org/inventory` | `LeadInventoryPage` | Roster-wide "last night" composite view — per-lead beats, authority-band chips, needs-you questions. Reached from `OrgPage`'s header link, not the sidebar/palette. |
 | `/settings` | `SettingsPage` | App-level settings: terminal renderer, runtime/model-tier defaults, Codex integration mode. |
 | `/diagnostics` | `DiagnosticsPage` | CLI/environment diagnostics (MIN_SUPPORTED_CLI banner, profile resolution, readiness probes). |

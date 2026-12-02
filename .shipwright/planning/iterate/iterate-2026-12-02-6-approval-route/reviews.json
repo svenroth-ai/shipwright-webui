@@ -1,0 +1,402 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-02-6-approval-route",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T07:24:49.479575+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "dependency |",
+          "file": null,
+          "line": null,
+          "finding": "Re-read the LW 6 CLI on origin/main and record exact subcommands, flags, and reply shapes (including where the <10-approvals warning appears — stdout? exit code? a reply field?) in the iterate spec before writing code.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "security |",
+          "file": null,
+          "line": null,
+          "finding": "Validate ids/approver against a strict format allowlist (or against the reader's known item ids / approver pair list) before spawning. The plan already limits `--reason` text; extend the same discipline to all path/flag positions. Note the trust warning also must be projected from the CLI reply, not just \"shown\" — name the reply field it lives in.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "When `itemsInvalid` is set, render an error banner (and exclude it from the open count), not an empty list. Same question for the assistant page's `trustsApprover` when the trusts slice fails validation.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "Fold both into this unit since the audit sink is shared — a second-sink-vs-rotation decision plus the open-profile startup log are one-liners here and re-open the audit file otherwise.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "Disable the trust switch and item actions while the call is pending (already required for \"every UI control that triggers a CLI call\" — call it out explicitly for the switch).",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-02T07:16:33.575545+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: dependency | Severity: medium** — The hard rules require naming the consumed Leadwright contract (file, command, shape) from merged origin/main, not the brief. The plan cites commit 99da696 but names no command shapes: `leadwright item approve|decline`, `output confirm`, and `state trust set|clear` argument forms (does trust take an approver id? a `--approver` flag?) are all unspecified. The client route body `{approver, trusted}` must match the real CLI signature; get this wrong and the whole unit blocks.\n  **Suggestion:** Re-read the LW 6 CLI on origin/main and record exact subcommands, flags, and reply shapes (including where the <10-approvals warning appears — stdout? exit code? a reply field?) in the iterate spec before writing code.\n\n- **Category: security | Severity: medium** — `itemId` / `outputId` / `approver` are operator-supplied strings passed as CLI argv. If an id like `--config=/x` or `--reason` collides with a CLI flag, argument parsing can be hijacked even without a shell.\n  **Suggestion:** Validate ids/approver against a strict format allowlist (or against the reader's known item ids / approver pair list) before spawning. The plan already limits `--reason` text; extend the same discipline to all path/flag positions. Note the trust warning also must be projected from the CLI reply, not just \"shown\" — name the reply field it lives in.\n\n- **Category: edge-case | Severity: medium** — The inbox aggregator's behavior when `state.itemsInvalid` is true is unspecified. A silent empty inbox on a schema drift looks like \"nothing to do\" and hides a broken checkout.\n  **Suggestion:** When `itemsInvalid` is set, render an error banner (and exclude it from the open count), not an empty list. Same question for the assistant page's `trustsApprover` when the trusts slice fails validation.\n\n- **Category: risk | Severity: low** — Carried-over items require rotating/capping/aggregating refused audit lines and a startup log when op […truncated]\n\n[openai] 1. **Security · High** — The missing `Sec-Fetch-Site` fallback accepts any Origin the CORS policy trusts. In the open profile, the supplied specification says that means any Origin, so the fallback removes both browser-origin checks for operator writes. Applying it in the shared guard also changes the start and fold routes.  \n   **Suggestion.** Require `Sec-Fetch-Site: same-origin` by default. If plain HTTP is required, scope the exception to the Tailscale profile and require the Origin to match the server’s configured MagicDNS origin exactly, including scheme and port. Add an open-profile rejection test and verify the chosen Tailscale behavior in a real phone browser.\n\n2. **Risk · Medium** — The plan puts `orgWriteGuard` before the audited operator guard. If the first guard rejects a headerless request on content type, the request can miss the required 403 and User-Agent audit. The carryovers give conflicting guard orders.  \n   **Suggestion.** Make the precedence explicit and test it on the mounted route. A headerless request with no content type should return an audited 403 without spawning the CLI. An authorized request with the wrong content type should return 415. Keep the shared audit sink and verify how it bounds refused entries.\n\n3. **Dependency · Medium** — The plan names a Leadwright commit and command families but leaves the consumed contract underspecified. In particular, `state trust set|clear ...` omits the pair arguments and warning shape, and the route plan omits B2’s contract preflight and `config.leadsRoot` forwarding.  \n   **Suggestion.** Record the merged source files and exact argument, stdin, exit, and reply shapes for the consumed commands. Check the contract before writes, pass `config.leadsRoot` on every call, and specify which refusal fields can reach the browser.\n\n4. **Approach · Medium** — The plan defers the Approve and Decline controls to 14D, while this unit’s acceptance criterion starts with the user selecting Approve. A  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 105,
+          "finding": "AssistantItemView carries outputRef (the output's file ref) but not the output record key (item.ref), which POST /api/org/outputs/:outputId/confirm needs; 14D's buttons cannot build the confirm URL from this view.",
+          "suggestion": "Add outputId to AssistantItemView and the client mirror, or have 14D confirm via item approve on the assistant_approval item. Carried to 14D.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 263,
+          "finding": "Trust route skips requireLeadwright, so without leadwright.json it reaches the CLI instead of answering 404 leadwright_absent.",
+          "suggestion": "Call requireLeadwright after requireChartLead. Carried to 4A3.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 233,
+          "finding": "Approval routes run operatorGuard before orgWriteGuard; the fold route the reverse, so curl refusals differ (audited 403 vs unaudited 415).",
+          "suggestion": "Align org-learnings.ts. Already carried to 4A3.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 150,
+          "finding": "readBody buffers the whole body before capping the reason; the wizard uses bodyLimit.",
+          "suggestion": "Add bodyLimit (~8 KB, 413) to the four POSTs. Carried to 4A3.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external-routes-wiring.ts",
+          "line": 43,
+          "finding": "trustedOriginPolicy doc comment names only the start route; the policy now gates fold, approvals, trust, wizard and restore.",
+          "suggestion": "Update the comment. Carried to 4A3.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/core/json-schema-subset.test.ts",
+          "line": 21,
+          "finding": "Two maxItems tests assert the same rule after the merge.",
+          "suggestion": "Drop the WU 6 copy (lines 20-26). Carried to 4A3.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/org/mount.ts",
+          "line": 74,
+          "finding": "operatorRouteGuard indented 8 spaces (merge artifact).",
+          "suggestion": "Re-indent (already carried to 9B).",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T08:41:43.747911+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "3f-bis Stage-2 at pinned head a0acbc374 (orchestrator-delegated, opus; read files at HEAD, no shell). No conflict markers. One guard and one audit sink: wireOperatorRoutes passes audit into wireAssistantStart; start.operatorRouteGuard reaches fold, approval routes, 9A wizard and 14A restore. No route dropped. expectedCommand covers item approve/decline, output confirm, state trust set/clear, state restore [--preview], skill check-task <verb>, wake. Guard tests follow the DECIDED rule and are not weakened. Operator secret on stdin only, scrubbed, asserted absent from argv/env/response. CLI replies projected; leadsRoot on every call; contract check before each write. All findings dispositioned: carried to 14D (outputId) and 4A3 (guard order, body cap, presence check, tidy items)."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "boundary & contract / hidden coupling",
+          "file": "server/src/lib/operator-route-guard.ts",
+          "line": 116,
+          "finding": "Claim under doubt: A browser page on another origin cannot approve, decline, confirm or set trust under the 'any' policy — With no Sec-Fetch-Site, policy.isAllowed(origin) is true for every non-empty Origin in mode 'any' (HONO_HOST / open profile), including 'null'; CORS echoes it, so a plain-http page can POST trust set to a LAN-bound WebUI. 4A3 already refuses this (its operator-route-guard.ts:118); both branches edit the same block.",
+          "suggestion": "4A3's merge keeps line 118 and adds an org-approvals test: mode 'any', no Sec-Fetch-Site, Origin http://evil.example and 'null' -> 403 operator_route_refused, CLI not run. Carried to 4A3 (binding).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "server/src/lib/resolveTrustedOrigins.ts",
+          "line": 154,
+          "finding": "Claim under doubt: Under the tailscale profile only the operator's own WebUI page can drive approval and trust routes over plain http — Every *.ts.net host on every port and every loopback origin is trusted; an http page on another port of the same machine (possibly agent-authored) or a tailnet peer can POST item approve, output confirm or trust set; trust set permanently removes the human confirm.",
+          "suggestion": "On the absent-Sec-Fetch-Site path accept only the WebUI's own origins (configured Tailscale name/IP on the server and Vite ports), or refuse trust set without Sec-Fetch-Site, or record accepted risk naming self-approval. Operator decision; carried to 4A3.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 114,
+          "finding": "Claim under doubt: The item list does not leak host paths beyond the projection — outputRef copies Output.ref, which may be a path; the reason text is assistant-authored; AssistantItems.tsx does not render outputRef.",
+          "suggestion": "Drop outputRef until 14D needs it, or record that showing it is intended and fix the module header. Carried to 14D.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/core/leadwright-cli-http.ts",
+          "line": 50,
+          "finding": "Claim under doubt: Each reply is projected to the fields in types/org-items.ts — Refusals pass error.current and problems whole; a conflict carrying a record reaches the browser unprojected.",
+          "suggestion": "Project or strip current for these four routes, or narrow the header claim. Carried to 14D.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 245,
+          "finding": "Claim under doubt: The operator approves or confirms exactly what was listed — item approve/decline and output confirm accept no --if-match; the output can change between the poll and the click.",
+          "suggestion": "Show Leadwright freezes an output while its approval item is open, or add --if-match to those commands (LW contract item) and carry rev in AssistantItemView. Carried to 14D.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 204,
+          "finding": "Claim under doubt: An unexpected CLI reply cannot become a 200 that misstates what happened — pickDecision accepts approved or declined for either verb; pickTrust does not check trusted equals the requested value.",
+          "suggestion": "Require the matching state/value, else 502 leadwright_reply_invalid with outcomeUnknown. Carried to 14D.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T08:46:06.630848+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 10,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "test",
+          "file": "entire diff (no test files changed)",
+          "line": null,
+          "finding": "The diff ships no tests at all, while the spec/carry-overs explicitly require route-level 403 tests, Tailscale-origin tests, and the type-mirror guard test (`org-items-schema-sync.test.ts` is referenced by comments in `types/org-items.ts` and `client/src/lib/itemsApi.ts` but does not exist in the diff). None of the six acceptance criteria is exercised; a broken projection, a wrong guard branch, or a client/server type drift would all go unnoticed.",
+          "suggestion": "Add the missing tests: plain-curl no-Origin/no-Sec-Fetch-Site → 403 + audit line with User-Agent; tailscale same-origin approve success; absent-Sec-Fetch-Site-with-trusted-Origin success; CLI refusal propagation; reply-mismatch → 502 `leadwright_reply_invalid`; and the schema-sync mirror test.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/routes/org-approvals.ts:~200 (args construction) and file header (contract line)",
+          "line": null,
+          "finding": "The header states the contract as `item approve|decline <item id> [--reason <text>]`, but the code sends the reason as a single argv `--reason=${reason.value}`. If Leadwright's CLI only parses the space-separated form, every reasoned decline fails; nothing in the diff proves the `=` form is accepted. Since the spec says the consumed contract must be read from the merged LW repo and named, this mismatch is unverified.",
+          "suggestion": "Either send `[\"--reason\", reason.value]`, or verify and cite that the CLI accepts `--reason=<text>`; add a test asserting the exact argv the mock CLI receives.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/routes/org-approvals.ts (`operatorCall`)",
+          "line": null,
+          "finding": "The B2 carry-over requires `checkLeadwrightCliContract` (or a cached equivalent) before any write command. `operatorCall` invokes the CLI with no contract pre-check at all, on any of the four write routes.",
+          "suggestion": "Run the contract check (or use the mtime/HEAD-keyed cache the carry-over describes) before `runOperatorCli` in `operatorCall`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/routes/org-approvals.ts (`assistantItems` sort)",
+          "line": null,
+          "finding": "items.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || ...)`: a malformed `at` yields `NaN`, and `NaN - x` is `NaN`, so `||` never falls through to the id tiebreak and the comparator returns `NaN` — the sort order becomes implementation-defined. B1's validator may guarantee the format, but if `at` can be any string, this is fragile.",
+          "suggestion": "Precompute a numeric key with `Number.isNaN(t) ? 0 : t`, or rely on a validated `at` and note it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "server/src/external-routes-wiring.ts / guard mount",
+          "line": null,
+          "finding": "The B2 carry-over also asks for rotation/capping of refused audit lines (a foreign page can grow `operator-route-audit.jsonl` with no-cors requests); the diff neither caps nor aggregates and doesn't note the decision. Minor, but it was an explicit carried item.",
+          "suggestion": "Cap or rotate the audit sink (or record an explicit operator decision not to).  Everything else looks sound: guard ordering (orgWriteGuard before operatorGuard), single shared audit sink, secret only via stdin, reply projection, `maxItems` schema support, fold de-duplication (`learning_fold` excluded from the aggregator and from the fold route's overlap), and the trust warning pass-through all match the spec.  Overall: the implementation logic is largely correct, but the unit ships without any of the required tests and skips the contract pre-check — ship-with-fixes.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "security",
+          "file": "server/src/lib/operator-route-guard.ts",
+          "line": 116,
+          "finding": "The shared guard accepts a missing `Sec-Fetch-Site` header for every trusted origin, including loopback and the unrestricted `open` profile. With `open` CORS over plain HTTP, a page on another origin can send a JSON POST with its browser-supplied `Origin` and no Fetch Metadata, reaching a route that invokes Leadwright with the operator secret. The change also weakens the existing start and fold routes.",
+          "suggestion": "Require `Sec-Fetch-Site: same-origin` by default. Limit the missing-header exception to explicitly trusted plain-HTTP Tailscale origins, and disable the exception under unrestricted CORS.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 233,
+          "finding": "orgWriteGuard` runs before the operator guard. A plain `curl -X POST` with neither browser header nor a JSON content type can receive 415 before the operator guard runs, skipping the required 403 and User-Agent audit entry.",
+          "suggestion": "Run the operator guard before `orgWriteGuard` so requests that pass origin validation still receive the JSON content-type check. Add a route test with all three headers omitted and assert 403, the audit entry, and zero CLI calls.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 186,
+          "finding": "The write path invokes the operator runner directly without showing the required `checkLeadwrightCliContract` preflight. Checking the write reply afterward cannot prevent a mutation by an incompatible checkout.",
+          "suggestion": "Verify the configured checkout’s contract before invoking the write and return the mapped preflight failure if the check fails. Add a test that proves a contract mismatch prevents the write invocation.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 195,
+          "finding": "When the CLI reports success but the route cannot project its reply, the route returns a 502 without `outcomeUnknown: true`. The CLI may already have committed the decision, leaving callers without the signal to re-read state before retrying.",
+          "suggestion": "Include `outcomeUnknown: true` in this response and test a successful CLI exit with an invalid reply shape.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 248,
+          "finding": "The supplied diff adds no tests for the required approval and Tailscale paths. A test of the injected runner alone would also miss whether the production transport delivers the operator secret on stdin.",
+          "suggestion": "Exercise the mounted routes with a fake CLI process and fixture state. Assert one approval invocation with the secret on stdin, approved state after success, unchanged state and the CLI reason after refusal, and successful approval from the MagicDNS origin. Verify the plain-HTTP exception with the phone browser required by the spec.  Overall assessment: ship-with-fixes. The shell was blocked in this review environment, so the assessment is based on the supplied diff and specification, and I could not verify the merged Leadwright contract or run tests.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-02T07:26:54.820859+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] - Category: test — Severity: high\n  File: entire diff (no test files changed)\n  Finding: The diff ships no tests at all, while the spec/carry-overs explicitly require route-level 403 tests, Tailscale-origin tests, and the type-mirror guard test (`org-items-schema-sync.test.ts` is referenced by comments in `types/org-items.ts` and `client/src/lib/itemsApi.ts` but does not exist in the diff). None of the six acceptance criteria is exercised; a broken projection, a wrong guard branch, or a client/server type drift would all go unnoticed.\n  Suggestion: Add the missing tests: plain-curl no-Origin/no-Sec-Fetch-Site → 403 + audit line with User-Agent; tailscale same-origin approve success; absent-Sec-Fetch-Site-with-trusted-Origin success; CLI refusal propagation; reply-mismatch → 502 `leadwright_reply_invalid`; and the schema-sync mirror test.\n\n- Category: spec — Severity: medium\n  File: server/src/routes/org-approvals.ts:~200 (args construction) and file header (contract line)\n  Finding: The header states the contract as `item approve|decline <item id> [--reason <text>]`, but the code sends the reason as a single argv `--reason=${reason.value}`. If Leadwright's CLI only parses the space-separated form, every reasoned decline fails; nothing in the diff proves the `=` form is accepted. Since the spec says the consumed contract must be read from the merged LW repo and named, this mismatch is unverified.\n  Suggestion: Either send `[\"--reason\", reason.value]`, or verify and cite that the CLI accepts `--reason=<text>`; add a test asserting the exact argv the mock CLI receives.\n\n- Category: spec — Severity: medium\n  File: server/src/routes/org-approvals.ts (`operatorCall`)\n  Finding: The B2 carry-over requires `checkLeadwrightCliContract` (or a cached equivalent) before any write command. `operatorCall` invokes the CLI with no contract pre-check at all, on any of the four write routes.\n  Suggestion: Run the contract check (or use the mtime/HEAD-keyed cache the carr […truncated]\n\n[openai] - Category: security\n- Severity: high\n- File: `server/src/lib/operator-route-guard.ts:116`\n- Finding: The shared guard accepts a missing `Sec-Fetch-Site` header for every trusted origin, including loopback and the unrestricted `open` profile. With `open` CORS over plain HTTP, a page on another origin can send a JSON POST with its browser-supplied `Origin` and no Fetch Metadata, reaching a route that invokes Leadwright with the operator secret. The change also weakens the existing start and fold routes.\n- Suggestion: Require `Sec-Fetch-Site: same-origin` by default. Limit the missing-header exception to explicitly trusted plain-HTTP Tailscale origins, and disable the exception under unrestricted CORS.\n\n- Category: spec\n- Severity: medium\n- File: `server/src/routes/org-approvals.ts:233`\n- Finding: `orgWriteGuard` runs before the operator guard. A plain `curl -X POST` with neither browser header nor a JSON content type can receive 415 before the operator guard runs, skipping the required 403 and User-Agent audit entry.\n- Suggestion: Run the operator guard before `orgWriteGuard` so requests that pass origin validation still receive the JSON content-type check. Add a route test with all three headers omitted and assert 403, the audit entry, and zero CLI calls.\n\n- Category: spec\n- Severity: medium\n- File: `server/src/routes/org-approvals.ts:186`\n- Finding: The write path invokes the operator runner directly without showing the required `checkLeadwrightCliContract` preflight. Checking the write reply afterward cannot prevent a mutation by an incompatible checkout.\n- Suggestion: Verify the configured checkout’s contract before invoking the write and return the mapped preflight failure if the check fails. Add a test that proves a contract mismatch prevents the write invocation.\n\n- Category: bug\n- Severity: medium\n- File: `server/src/routes/org-approvals.ts:195`\n- Finding: When the CLI reports success but the route cannot project its reply, the route returns a 50 […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T08:39:58.392290+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-approvals.ts:235-261",
+          "reason": "Approve, decline and confirm make one operator write through runLeadwrightOperatorCli (secret on stdin; preceded only by the read-only contract check the B2 carry-over requires). Success projected with item.state / outputStatus; a refusal is passed on through leadwrightCliHttp with Leadwright's message; no write before the CLI.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-approvals.ts:93-121",
+          "reason": "Open items except learning_fold listed with assistantName and a link to /org/assistants/:id (client/src/pages/inbox/AssistantItems.tsx:89-100), counted in openCount (InboxPage.tsx:73). Fold reminders stay with WU 10's source; lead_question path untouched.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantTrust.tsx:52-79",
+          "reason": "Switch in the Approved by row only when an assistant approves; pending state disabled with aria-busy; re-reads trustsApprover; a trust set warning is shown and the call still returns 200 (org-approvals.ts:217-224).",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/lib/operator-route-guard.ts:113-141",
+          "reason": "Guard follows the DECIDED rule: present Sec-Fetch-Site must be same-origin; absent needs a present trusted Origin; neither gives 403 origin_missing with User-Agent audited before any handler or CLI call. Guard in front of orgWriteGuard (org-approvals.ts:233), so curl gets an audited 403. Tests cover tailscale plain http, https and the Tailscale IP (org-approvals.test.ts:337-349).",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T07:24:48.871839+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T07:16:33.401029+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

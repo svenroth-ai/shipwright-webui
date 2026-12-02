@@ -49,6 +49,8 @@ function engineDeps(spawn: SpawnGradeFn) {
     complianceOverride: "/cache/shipwright-compliance/0.2.2",
     existsFn: () => true,
     baseEnv: { PATH: "/usr/bin" } as NodeJS.ProcessEnv,
+    // No real uv may be found on this machine: the tests assert the bare "uv" a missing install falls back to.
+    homeDir: "/hermetic/no-home",
   };
 }
 

@@ -38,6 +38,7 @@ import { NewReminderDialog } from "../components/reminders/NewReminderDialog";
 import { ReminderBanners } from "./inbox/ReminderBanners";
 import { MailFailedBanner } from "./inbox/MailFailedBanner";
 import { FoldReminders, useFoldReminders } from "./inbox/FoldReminders";
+import { AssistantItems, useAssistantItems } from "./inbox/AssistantItems";
 import { ReminderStartDialog } from "./inbox/ReminderStartDialog";
 import { useInboxData } from "./inbox/useInboxData";
 import { mergeReminders, useInboxReminders } from "./inbox/useInboxReminders";
@@ -67,7 +68,9 @@ export default function InboxPage() {
   );
   // Assistant learnings waiting for a fold (assistant-sessions WU 10): not tied to a project, shown above the groups.
   const folds = useFoldReminders();
-  const openCount = sessionCount + reminders.entries.length + folds.reminders.length;
+  // What assistants wait on (assistant-sessions WU 6): Leadwright's open items, never the fold reminders counted above.
+  const assistantItems = useAssistantItems();
+  const openCount = sessionCount + reminders.entries.length + folds.reminders.length + assistantItems.items.length;
   const isLoading = sessionsLoading || reminders.isLoading;
   const nameOf = (id: string): string => projectsById.get(id)?.name ?? id;
   const { ui: reminderUi, startModal } = useReminderActions();
@@ -158,6 +161,7 @@ export default function InboxPage() {
           <ReminderBanners problems={reminders.problems} nameOf={nameOf} onRetry={reminders.refetch} />
           <MailFailedBanner />
           <FoldReminders reminders={folds.reminders} error={folds.error} />
+          <AssistantItems items={assistantItems.items} error={assistantItems.error} />
           {created && (
             <div className="inbox-banner is-ok" role="status" data-testid="inbox-reminder-created">
               <div className="inbox-banner-body">
@@ -169,7 +173,7 @@ export default function InboxPage() {
             </div>
           )}
 
-          {!isLoading && projectGroups.length === 0 && !reminders.problems.any && folds.reminders.length === 0 && (
+          {!isLoading && projectGroups.length === 0 && !reminders.problems.any && folds.reminders.length === 0 && assistantItems.items.length === 0 && (
             // A07 teaching empty state — copy lifted VERBATIM from the approved
             // prototype (Spec/prototype/screens/inbox.js). One sentence + exactly
             // one action (go to the board, where the running work lives). The

@@ -36,8 +36,11 @@ confirm, a new task is created and the flow continues as in Flow 2
 ## 5. Org / lead flows (conditional — only when Leadwright is present)
 
 `/org` → roster + org chart. Two flows fork from here:
-- **New lead**: header CTA → `/org/new-lead` (`LeadSetupWizardPage`) →
-  guided charter setup → back to `/org`.
+- **New assistant**: header CTA → `/org/new-lead` (`AssistantWizardPage`) →
+  five steps (skill check synchronous, intent step optional as a board task)
+  → `leadwright state create` → the new assistant's page. With Leadwright
+  installed but no state file yet, `/org`'s "not set up" state links here
+  ("Create the first assistant").
 - **Daily review**: "Last night" header link → `/org/inventory`
   (`LeadInventoryPage`) → per-lead authority-band chips and needs-you
   questions → a question can route into Inbox/Task Board for follow-up.

@@ -29,6 +29,11 @@ vi.mock("./inbox/FoldReminders", async (orig) => ({
   ...(await orig<typeof import("./inbox/FoldReminders")>()),
   useFoldReminders: () => ({ reminders: [], error: null, isPending: false }),
 }));
+// WU 6's assistant items likewise.
+vi.mock("./inbox/AssistantItems", async (orig) => ({
+  ...(await orig<typeof import("./inbox/AssistantItems")>()),
+  useAssistantItems: () => ({ items: [], error: null, isPending: false }),
+}));
 vi.mock("../hooks/useReminders", async (orig) => ({
   ...(await orig<typeof import("../hooks/useReminders")>()),
   useRemindersDue: vi.fn(),

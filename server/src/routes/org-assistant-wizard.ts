@@ -1,0 +1,266 @@
+/*
+ * routes/org-assistant-wizard.ts — the new-assistant wizard's routes
+ * (assistant-sessions WU 9A, AS-13). Every Leadwright call goes through WU
+ * B2's one client (`core/leadwright-cli-client.ts`); nothing here writes a
+ * Leadwright file. Views: `types/org-assistant-wizard.ts`.
+ *
+ *   GET  /api/org/assistants/create-availability
+ *     present / broken from WU B1's reader; for an ABSENT leadwright.json,
+ *     `leadwright contract` decides between `cli_ready` (contract version 1:
+ *     the first `state create` makes the file) and `absent`. Broken is never
+ *     absent.
+ *   GET  /api/org/assistants/wake-options        `wake options --new` (read)
+ *   GET  /api/org/assistants/skill-check?target= `skill check <id|folder>` (read,
+ *     synchronous, no task; the target is an assistant id or an absolute folder)
+ *   POST /api/org/assistants/skill-check-task    `skill check-task create <skill>`
+ *     (operator: the intent/upgrade step as a board task)
+ *   GET  /api/org/assistants/skill-check-task/:taskId `skill check-task result` (read)
+ *   POST /api/org/assistants                     `state create <id> --stdin` (operator)
+ *
+ * The two operator calls run behind the operator-route guard (brief 5c) and
+ * pass the operator secret on stdin only (`runLeadwrightOperatorCli`). A
+ * leadwright.json that exists but cannot be used refuses every route with
+ * the reader's own failure (broken is not absent).
+ *
+ * Every GET here starts a Leadwright process, so a GET a browser marks as
+ * cross-site or same-site (an <img> on another page), or one without the
+ * wizard client's own `x-shipwright-client: wizard` header, is refused
+ * before anything runs; `skill check` (it runs the skill's own tests) also runs at
+ * most once per target at a time and at most two targets at once (429
+ * `busy` beyond that). POST bodies are capped at 64 KB before they are
+ * parsed.
+ *
+ * Refusals reach the browser as a status and an error code (plus
+ * Leadwright's `error.reason` slug); Leadwright's free-text message stays in
+ * the server log, except on a validation refusal of the operator's own
+ * record (422), where it says which field to fix. A write whose reply
+ * Leadwright gave but this server could not read is 502 with
+ * `outcomeUnknown: true`: the assistant or task may exist.
+ */
+import path from "node:path";
+
+import { Hono, type Context, type MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
+
+import {
+  checkLeadwrightCliContract,
+  leadwrightCliHttp,
+  runLeadwrightCli,
+  runLeadwrightOperatorCli,
+  type LeadwrightCliOutcome,
+  type LeadwrightCliReply,
+} from "../core/leadwright-cli-client.js";
+import { readLeadwrightState, type LeadwrightStateResult } from "../core/leadwright-state-reader.js";
+import { isAllowedOrgRouteHost } from "../external/org/_helpers.js";
+import { stateFailureResponse } from "../external/org/assistants-view.js";
+import {
+  assistantCreatedView,
+  checkTaskCreatedView,
+  checkTaskResultView,
+  skillCheckView,
+  wakeOptionsView,
+} from "../external/org/assistant-wizard-views.js";
+import type { CreateAvailabilityView } from "../types/org-assistant-wizard.js";
+import { orgWriteGuard } from "./org-write-guard.js";
+
+export const ASSISTANT_ID_RE = /^(?!you$)[a-z0-9][a-z0-9-]*$/;
+/** Leadwright's SKILL_NAME_RE (lib/leadwright-state-schema.ts). */
+export const SKILL_NAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?(\/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$/;
+const TASK_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REASON_SLUG = /^[a-z0-9-]{1,64}$/;
+// oxlint-disable-next-line no-control-regex -- control characters are what is refused
+const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
+/** The record fields the wizard sets; anything else is refused before the CLI runs. */
+export const WIZARD_RECORD_KEYS = new Set([
+  "name", "skill", "reports_to", "stage", "wake", "output", "approver", "readRoots", "writeRoots", "budget",
+  "learnings_path", "max_concurrent_tasks", "model", "status",
+]);
+const MAX_RECORD_CHARS = 32 * 1024;
+/** `skill check` runs the skill's own tests in `control.py check` (Leadwright allows it 120 s). */
+export const SKILL_CHECK_TIMEOUT_MS = 150_000;
+/** How many different skill checks may run at once. */
+export const MAX_CONCURRENT_SKILL_CHECKS = 2;
+const MAX_BODY_BYTES = 64 * 1024;
+
+export interface AssistantWizardRouteDeps {
+  honoHost: string;
+  leadsRoot: string;
+  leadwrightCheckoutRoot: string | undefined;
+  /** The WebUI's task list: `check-task create` writes the task into it. */
+  sdkSessionsPath: string;
+  /** The operator-route guard (lib/operator-route-guard.ts) on the same policy as CORS. */
+  operatorGuard: MiddlewareHandler;
+  readState?: (leadsRoot: string) => LeadwrightStateResult;
+  runCli?: typeof runLeadwrightCli;
+  runOperatorCli?: typeof runLeadwrightOperatorCli;
+  checkContract?: typeof checkLeadwrightCliContract;
+}
+
+/** The browser's answer for a call that did not end in a usable reply. */
+/** `keepValidationMessage` is set for the two writes (create, check-task create). */
+function failure(c: Context, label: string, outcome: Exclude<LeadwrightCliOutcome, { kind: "ok" }>, keepValidationMessage = false): Response {
+  const http = leadwrightCliHttp(outcome);
+  if (outcome.kind === "refused") {
+    console.warn(`[assistant-wizard] leadwright ${label} refused (${outcome.exit}): ${String(outcome.reply.error?.message ?? "").slice(0, 300)}`);
+    const raw = outcome.reply.error?.reason;
+    const reason = typeof raw === "string" && REASON_SLUG.test(raw) ? raw : undefined;
+    const keep = keepValidationMessage && outcome.exit === "validation";
+    const b = http.body as { applied?: unknown; outcomeUnknown?: unknown; retryable?: unknown };
+    const signals = {
+      // A write Leadwright failed without saying whether it applied: the browser must not invite a blind retry.
+      ...(keepValidationMessage && outcome.exit === "failed" ? { applied: b.applied ?? null, outcomeUnknown: b.outcomeUnknown ?? true } : {}),
+      ...(outcome.exit === "busy" ? { retryable: true } : {}),
+    };
+    const body = { error: http.body.error, ...(reason ? { reason } : {}), ...(keep ? { message: http.body.message } : {}), ...signals };
+    return c.json(body, http.status);
+  }
+  // Only fixed fields reach the browser (a mismatch's `actual` comes unchecked from the CLI's stdout).
+  const b = http.body as { outcomeUnknown?: unknown };
+  const unknown = b.outcomeUnknown === true || (keepValidationMessage && outcome.kind === "contract_mismatch");
+  if (outcome.kind === "contract_mismatch") console.warn(`[assistant-wizard] leadwright ${label}: contract mismatch`);
+  return c.json({ error: http.body.error, ...(unknown ? { outcomeUnknown: true } : {}) }, http.status);
+}
+
+function projected<T>(c: Context, label: string, outcome: LeadwrightCliOutcome, pick: (r: LeadwrightCliReply) => T | null, write = false): Response {
+  if (outcome.kind !== "ok") return failure(c, label, outcome, write);
+  const view = pick(outcome.reply);
+  if (view === null) {
+    console.warn(`[assistant-wizard] leadwright ${label} gave an unexpected reply`);
+    // A write Leadwright answered `ok` to has happened; only its reply is unreadable.
+    return c.json({ error: "leadwright_reply_invalid", ...(write ? { outcomeUnknown: true } : {}) }, 502);
+  }
+  return c.json(view, 200);
+}
+
+/** The header the wizard client sends on every call (client/src/lib/assistantWizardApi.ts). */
+export const WIZARD_CLIENT_HEADER = "x-shipwright-client";
+const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+/**
+ * Every read here (GET, and HEAD, which Hono answers with the GET handler)
+ * spawns a Leadwright process. A read a browser marks `cross-site` or
+ * `same-site` (an <img>, a link prefetch) is refused, and so is any read
+ * without the wizard client's header, whoever the caller; both before
+ * anything runs. Writes are the operator-route guard's job.
+ */
+const sameSiteReadsOnly: MiddlewareHandler = async (c, next) => {
+  if (!WRITE_METHODS.has(c.req.method)) {
+    const site = c.req.header("sec-fetch-site");
+    if (site === "cross-site" || site === "same-site") return c.json({ error: "cross_site_read_refused" }, 403);
+    // A browser sends no Sec-Fetch-Site to a plain-http origin (a Tailscale address): a custom header,
+    // which an <img> or a link cannot set and a cross-origin fetch cannot set without a preflight
+    // CORS refuses, is what keeps another page from starting a Leadwright process there.
+    if (c.req.header(WIZARD_CLIENT_HEADER) !== "wizard") return c.json({ error: "client_header_required" }, 403);
+  }
+  await next();
+};
+
+/** An assistant id, or an absolute folder path (never something the CLI could read as an option). */
+export function isSkillCheckTarget(target: string): boolean {
+  if (target === "" || target.length > 1000 || target.startsWith("-") || CONTROL_RE.test(target)) return false;
+  return ASSISTANT_ID_RE.test(target) || path.win32.isAbsolute(target) || path.posix.isAbsolute(target);
+}
+
+export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hono {
+  const app = new Hono();
+  const readState = deps.readState ?? ((root: string) => readLeadwrightState(root));
+  const runCli = deps.runCli ?? runLeadwrightCli;
+  const runOperatorCli = deps.runOperatorCli ?? runLeadwrightOperatorCli;
+  const checkContract = deps.checkContract ?? checkLeadwrightCliContract;
+  const cliOptions = { leadsRoot: deps.leadsRoot };
+  const operatorOptions = { leadsRoot: deps.leadsRoot, sdkSessionsPath: deps.sdkSessionsPath };
+
+  app.use("/api/org/assistants/*", async (c, next) => {
+    if (!isAllowedOrgRouteHost(deps.honoHost)) return c.json({ error: "host_not_allowed" }, 403);
+    await next();
+  });
+  app.use("/api/org/assistants", async (c, next) => {
+    if (!isAllowedOrgRouteHost(deps.honoHost)) return c.json({ error: "host_not_allowed" }, 403);
+    await next();
+  });
+  // Deliberately repeated from the parent `/api/org/*` router, so this router is safe on its own (and in its tests).
+  app.use("/api/org/assistants/*", orgWriteGuard, sameSiteReadsOnly);
+  app.use("/api/org/assistants", orgWriteGuard, sameSiteReadsOnly);
+  const capBody = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "body_too_large" }, 413) });
+  const skillChecks = new Map<string, Promise<LeadwrightCliOutcome>>();
+
+  /** null when the routes may run (present or absent); else the broken file's own answer. */
+  const brokenState = (c: Context): Response | null => {
+    const read = readState(deps.leadsRoot);
+    if (read.ok || read.reason === "absent") return null;
+    const failed = stateFailureResponse(read);
+    return c.json(failed.body, failed.status);
+  };
+
+  app.get("/api/org/assistants/create-availability", async (c) => {
+    const read = readState(deps.leadsRoot);
+    const answer = (view: CreateAvailabilityView) => c.json(view, 200);
+    if (read.ok) return answer({ availability: "present", reason: null });
+    if (read.reason !== "absent") return answer({ availability: "broken", reason: stateFailureResponse(read).body.error });
+    const outcome = await checkContract(deps.leadwrightCheckoutRoot, cliOptions);
+    if (outcome.kind === "ok") return answer({ availability: "cli_ready", reason: null });
+    const reason = String(leadwrightCliHttp(outcome).body.error);
+    if (outcome.kind !== "not_configured") console.warn(`[assistant-wizard] leadwright contract check: ${reason}`);
+    return answer({ availability: "absent", reason });
+  });
+
+  app.get("/api/org/assistants/wake-options", async (c) => {
+    const broken = brokenState(c);
+    if (broken) return broken;
+    const outcome = await runCli(deps.leadwrightCheckoutRoot, ["wake", "options", "--new"], cliOptions);
+    return projected(c, "wake options", outcome, (r) => {
+      const options = wakeOptionsView(r);
+      return options === null ? null : { options };
+    });
+  });
+
+  app.get("/api/org/assistants/skill-check", async (c) => {
+    const target = c.req.query("target") ?? "";
+    if (!isSkillCheckTarget(target)) return c.json({ error: "invalid_target" }, 400);
+    const broken = brokenState(c);
+    if (broken) return broken;
+    let running = skillChecks.get(target);
+    if (!running) {
+      if (skillChecks.size >= MAX_CONCURRENT_SKILL_CHECKS) return c.json({ error: "busy" }, 429);
+      running = runCli(deps.leadwrightCheckoutRoot, ["skill", "check", target], { ...cliOptions, timeoutMs: SKILL_CHECK_TIMEOUT_MS });
+      skillChecks.set(target, running);
+      void running.finally(() => skillChecks.delete(target)).catch(() => {});
+    }
+    return projected(c, "skill check", await running, skillCheckView);
+  });
+
+  app.post("/api/org/assistants/skill-check-task", capBody, deps.operatorGuard, async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { skill?: unknown } | null;
+    const skill = body?.skill;
+    if (typeof skill !== "string" || !SKILL_NAME_RE.test(skill)) return c.json({ error: "invalid_skill" }, 400);
+    const broken = brokenState(c);
+    if (broken) return broken;
+    const outcome = await runOperatorCli(deps.leadwrightCheckoutRoot, ["skill", "check-task", "create", skill], operatorOptions);
+    return projected(c, "skill check-task create", outcome, checkTaskCreatedView, true);
+  });
+
+  app.get("/api/org/assistants/skill-check-task/:taskId", async (c) => {
+    const taskId = c.req.param("taskId");
+    if (!TASK_ID_RE.test(taskId)) return c.json({ error: "invalid_task_id" }, 400);
+    const broken = brokenState(c);
+    if (broken) return broken;
+    const outcome = await runCli(deps.leadwrightCheckoutRoot, ["skill", "check-task", "result", taskId], cliOptions);
+    return projected(c, "skill check-task result", outcome, checkTaskResultView);
+  });
+
+  app.post("/api/org/assistants", capBody, deps.operatorGuard, async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { id?: unknown; record?: unknown } | null;
+    const id = body?.id;
+    const record = body?.record;
+    if (typeof id !== "string" || !ASSISTANT_ID_RE.test(id)) return c.json({ error: "invalid_assistant_id" }, 400);
+    if (typeof record !== "object" || record === null || Array.isArray(record)) return c.json({ error: "invalid_record" }, 400);
+    const extra = Object.keys(record).filter((k) => !WIZARD_RECORD_KEYS.has(k));
+    if (extra.length > 0) return c.json({ error: "invalid_record", fields: extra.slice(0, 10) }, 400);
+    if (JSON.stringify(record).length > MAX_RECORD_CHARS) return c.json({ error: "record_too_large" }, 413);
+    const broken = brokenState(c);
+    if (broken) return broken;
+    const outcome = await runOperatorCli(deps.leadwrightCheckoutRoot, ["state", "create", id], { ...operatorOptions, input: { record } });
+    return projected(c, "state create", outcome, assistantCreatedView, true);
+  });
+
+  return app;
+}

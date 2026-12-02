@@ -1,0 +1,1 @@
+{"v":1,"id":"evt-5b83521f619045f1","ts":"2026-12-02T07:52:10.607945+00:00","type":"grade_snapshot","session":"8fb33284-3ebd-4202-9346-847ba4a8c1a6","grade":"A","score":98.3,"dirty":true,"lineage":"branch","branch":"iterate/campaign-6-approval-route","base":"61fd2dad68e8191a527cb6f131c02772b5fac988","run":"campaign-assistant-sessions--6"}

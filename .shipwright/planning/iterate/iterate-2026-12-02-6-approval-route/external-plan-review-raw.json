@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n- **Category: dependency | Severity: medium** \u2014 The hard rules require naming the consumed Leadwright contract (file, command, shape) from merged origin/main, not the brief. The plan cites commit 99da696 but names no command shapes: `leadwright item approve|decline`, `output confirm`, and `state trust set|clear` argument forms (does trust take an approver id? a `--approver` flag?) are all unspecified. The client route body `{approver, trusted}` must match the real CLI signature; get this wrong and the whole unit blocks.\n  **Suggestion:** Re-read the LW 6 CLI on origin/main and record exact subcommands, flags, and reply shapes (including where the <10-approvals warning appears \u2014 stdout? exit code? a reply field?) in the iterate spec before writing code.\n\n- **Category: security | Severity: medium** \u2014 `itemId` / `outputId` / `approver` are operator-supplied strings passed as CLI argv. If an id like `--config=/x` or `--reason` collides with a CLI flag, argument parsing can be hijacked even without a shell.\n  **Suggestion:** Validate ids/approver against a strict format allowlist (or against the reader's known item ids / approver pair list) before spawning. The plan already limits `--reason` text; extend the same discipline to all path/flag positions. Note the trust warning also must be projected from the CLI reply, not just \"shown\" \u2014 name the reply field it lives in.\n\n- **Category: edge-case | Severity: medium** \u2014 The inbox aggregator's behavior when `state.itemsInvalid` is true is unspecified. A silent empty inbox on a schema drift looks like \"nothing to do\" and hides a broken checkout.\n  **Suggestion:** When `itemsInvalid` is set, render an error banner (and exclude it from the open count), not an empty list. Same question for the assistant page's `trustsApprover` when the trusts slice fails validation.\n\n- **Category: risk | Severity: low** \u2014 Carried-over items require rotating/capping/aggregating refused audit lines and a startup log when operator routes are mounted under the open profile (where the guard reduces to the Sec-Fetch-Site check). The plan mounts two more operator routes but is silent on both.\n  **Suggestion:** Fold both into this unit since the audit sink is shared \u2014 a second-sink-vs-rotation decision plus the open-profile startup log are one-liners here and re-open the audit file otherwise.\n\n- **Category: approach | Severity: low** \u2014 \"when absent, a present trusted Origin is enough\" effectively disables the guard for any client willing to set an `Origin` header (curl, scripts) \u2014 acceptable per the ADR's \"stops browsers, not local processes\", but under `SHIPWRIGHT_NETWORK_PROFILE=open` every Origin is trusted, so any request with an Origin header passes. This is a known, accepted reduction; just make sure the new guard tests pin the AC exactly: absent Sec-Fetch-Site **and** absent Origin \u2192 403, and audit the User-Agent.\n\n- **Category: edge-case | Severity: low** \u2014 Concurrent approvals (two tabs, or an approve racing the CLI contract check) are handled via `outcomeUnknown` re-read, but the client plan shows no pending/disable semantics for the *list* while a write runs; two rapid clicks on the trust switch can interleave `set`/`clear`.\n  **Suggestion:** Disable the trust switch and item actions while the call is pending (already required for \"every UI control that triggers a CLI call\" \u2014 call it out explicitly for the switch).\n\n## Overall assessment\n\nThe approach is sound: routing all writes through the operator CLI with the shared guard/audit sink is the right structure and correctly honors the carried-over constraints. The main gaps are contract specificity (exact LW 6 command shapes and where the trust warning lives must be recorded before coding) and argument validation for CLI-bound operator input.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Security \u00b7 High** \u2014 The missing `Sec-Fetch-Site` fallback accepts any Origin the CORS policy trusts. In the open profile, the supplied specification says that means any Origin, so the fallback removes both browser-origin checks for operator writes. Applying it in the shared guard also changes the start and fold routes.  \n   **Suggestion.** Require `Sec-Fetch-Site: same-origin` by default. If plain HTTP is required, scope the exception to the Tailscale profile and require the Origin to match the server\u2019s configured MagicDNS origin exactly, including scheme and port. Add an open-profile rejection test and verify the chosen Tailscale behavior in a real phone browser.\n\n2. **Risk \u00b7 Medium** \u2014 The plan puts `orgWriteGuard` before the audited operator guard. If the first guard rejects a headerless request on content type, the request can miss the required 403 and User-Agent audit. The carryovers give conflicting guard orders.  \n   **Suggestion.** Make the precedence explicit and test it on the mounted route. A headerless request with no content type should return an audited 403 without spawning the CLI. An authorized request with the wrong content type should return 415. Keep the shared audit sink and verify how it bounds refused entries.\n\n3. **Dependency \u00b7 Medium** \u2014 The plan names a Leadwright commit and command families but leaves the consumed contract underspecified. In particular, `state trust set|clear ...` omits the pair arguments and warning shape, and the route plan omits B2\u2019s contract preflight and `config.leadsRoot` forwarding.  \n   **Suggestion.** Record the merged source files and exact argument, stdin, exit, and reply shapes for the consumed commands. Check the contract before writes, pass `config.leadsRoot` on every call, and specify which refusal fields can reach the browser.\n\n4. **Approach \u00b7 Medium** \u2014 The plan defers the Approve and Decline controls to 14D, while this unit\u2019s acceptance criterion starts with the user selecting Approve. A route test can prove a single CLI invocation, but it cannot verify that interaction.  \n   **Suggestion.** Explicitly assign the browser acceptance test to 14D and make this unit\u2019s criterion start with a POST to the approval route, or include the minimum approval control here. In either case, verify that the output reads approved after the POST.\n\n5. **Edge-case \u00b7 Medium** \u2014 The plan says to re-read after an unknown write outcome but leaves that behavior out of the client flow. A trust write can commit before a timeout or an invalid success reply, leaving the switch stale and inviting a duplicate command.  \n   **Suggestion.** Keep the control pending while the client fetches authoritative state after an ambiguous response. Use that state to settle the switch and allow another attempt. Test a write that commits before the response fails.\n\nThe CLI-backed writes and validated inbox reader are sound for this increment. Resolve the guard exception and clarify the contract and acceptance boundaries before implementation. Workspace access was blocked, so this review relies on the supplied specification and mini-plan.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-02-6-approval-route",
+    "at": "2026-12-02T07:13:38.446136+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

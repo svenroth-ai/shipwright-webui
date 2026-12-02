@@ -1,0 +1,299 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/svenroth-ai/leadwright/schemas/beat-output.schema.json",
+  "title": "BeatOutput",
+  "description": "A beat's output.json: one effect, or an envelope of effects applied in order: the first 20 are taken, the rest dropped and audited by count (at most 5 cards created; per kind at most 5 decision, 3 propose_output, 10 approve_output, 5 send_message, 10 reply_message). GENERATED from lib/beat-output-envelope.ts by scripts/generate-beat-step-schema.ts — do not hand-edit.",
+  "oneOf": [
+    {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "card"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "decision"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "propose_output"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "the output this assistant declares (its record's output.name)"
+            },
+            "ref": {
+              "type": "string",
+              "minLength": 1,
+              "description": "what the output is: a path, a URL, a document id"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "proposed"
+              ],
+              "description": "default proposed; the creator never sets approved or rejected"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "an existing draft of this assistant's own to propose, instead of a new output"
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "approve_output"
+            },
+            "output": {
+              "type": "string",
+              "minLength": 1,
+              "description": "the id of the proposed output to approve (a key of leadwright.json's outputs)"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "description": "why, for the operator who confirms it"
+            }
+          },
+          "required": [
+            "kind",
+            "output"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "send_message"
+            },
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "description": "the assistant id of the recipient"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "description": "the message (at most 4000 characters, no control characters but tab and newlines)"
+            },
+            "about": {
+              "type": "string",
+              "minLength": 1,
+              "description": "the output the message is about (a key of leadwright.json's outputs); also its topic"
+            }
+          },
+          "required": [
+            "kind",
+            "to",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "reply_message"
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "description": "the id of the message being answered (recentEvents.messages[].id in the package)"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "description": "the answer (at most 4000 characters, no control characters but tab and newlines)"
+            }
+          },
+          "required": [
+            "kind",
+            "replyTo",
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "effects"
+      ],
+      "properties": {
+        "effects": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "card"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "decision"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "propose_output"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "the output this assistant declares (its record's output.name)"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "what the output is: a path, a URL, a document id"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "proposed"
+                    ],
+                    "description": "default proposed; the creator never sets approved or rejected"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "an existing draft of this assistant's own to propose, instead of a new output"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name",
+                  "ref"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "approve_output"
+                  },
+                  "output": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "the id of the proposed output to approve (a key of leadwright.json's outputs)"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "why, for the operator who confirms it"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "output"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "send_message"
+                  },
+                  "to": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "the assistant id of the recipient"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "the message (at most 4000 characters, no control characters but tab and newlines)"
+                  },
+                  "about": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "the output the message is about (a key of leadwright.json's outputs); also its topic"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "to",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "reply_message"
+                  },
+                  "replyTo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "the id of the message being answered (recentEvents.messages[].id in the package)"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "the answer (at most 4000 characters, no control characters but tab and newlines)"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "replyTo",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

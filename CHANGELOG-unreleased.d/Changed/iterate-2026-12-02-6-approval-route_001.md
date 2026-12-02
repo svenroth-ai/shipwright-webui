@@ -1,0 +1,1 @@
+Operator actions from a phone on a plain-http Tailscale address are accepted when the browser sends a trusted Origin; a request with no Origin and no same-origin marker is still refused with 403 and its calling program is recorded

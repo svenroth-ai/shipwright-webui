@@ -1,0 +1,11 @@
+Running 8 tests using 1 worker
+
+[1/8] [chromium] › e2e\flows\approvals-trust.spec.ts:35:3 › Approvals and trust (assistant-sessions WU 6) › the Inbox lists an open item with a link to its assistant, counted as open
+[2/8] [chromium] › e2e\flows\approvals-trust.spec.ts:48:3 › Approvals and trust (assistant-sessions WU 6) › without Leadwright's CLI the trust switch says why it did not switch
+[3/8] [chromium] › e2e\flows\approvals-trust.spec.ts:58:3 › Approvals and trust (assistant-sessions WU 6) › Trust its approvals says Leadwright is working, then shows its warning
+[4/8] [chromium] › e2e\flows\assistant-page.spec.ts:49:3 › Assistant page (assistant-sessions WU 14B) › opens from the lead card name and lists the five newest finished outputs, More shows all twelve
+[5/8] [chromium] › e2e\flows\assistant-page.spec.ts:72:3 › Assistant page (assistant-sessions WU 14B) › on a phone the columns stack and the back arrow returns to the Org page
+[6/8] [chromium] › e2e\flows\assistant-page.spec.ts:85:3 › Assistant page (assistant-sessions WU 14B) › an assistant that is not on the org chart says so
+[7/8] [chromium] › e2e\flows\fold-learnings.spec.ts:47:3 › Fold learnings (assistant-sessions WU 10) › the Inbox reminds with a link to the assistant; without Leadwright's CLI the page shows the file read-only and Fold is off
+[8/8] [chromium] › e2e\flows\fold-learnings.spec.ts:61:3 › Fold learnings (assistant-sessions WU 10) › Fold says Leadwright is working, then the list reads folded
+  8 passed (8.7s)

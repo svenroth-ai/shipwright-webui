@@ -18,14 +18,14 @@
  * Otherwise 403 `operator_route_refused` with the reason, before any handler
  * (and so before the CLI) runs.
  *
- * Every call through the guard — passed or refused — is audited with its
+ * Every call through the guard (passed or refused) is audited with its
  * User-Agent (one JSON line; the sink is injectable, the default appends to
  * `<dataDir>/operator-route-audit.jsonl`).
  *
- * Optional, documented only: `tailscale serve` (https) makes the browser send
- * Sec-Fetch-Site itself. A same-origin GET carries no Origin, so a browser GET
- * behind this guard is refused: such a route is daemon-only (the board reads
- * the task row instead).
+ * Under `HONO_HOST` / `SHIPWRIGHT_NETWORK_PROFILE=open` the policy trusts any
+ * Origin, so the guard reduces to "an Origin header is present and
+ * Sec-Fetch-Site is absent or same-origin", which a deliberate caller sends
+ * too. Do not run operator routes in that mode.
  *
  * Not an authentication. Both headers can be forged by a deliberate caller
  * running as the same OS user (curl sends any header); the guard stops a

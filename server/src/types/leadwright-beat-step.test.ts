@@ -30,14 +30,15 @@ describe("beat-step.schema.json fidelity (read fresh off disk, not a byte-diff)"
     expect(properties.band.enum).toEqual([...BEAT_STEP_BANDS]);
   });
 
-  it("effect is a 3-variant oneOf with the expected required fields per kind", () => {
+  it("effect is a 4-variant oneOf with the expected required fields per kind", () => { // @covers FR-01.71
     const schema = readSchema();
     const properties = schema.properties as Record<string, { oneOf?: Array<{ required: string[] }> }>;
     const variants = properties.effect.oneOf!;
-    expect(variants).toHaveLength(3);
+    expect(variants).toHaveLength(4);
     const requiredSets = variants.map((v) => [...v.required].sort());
     expect(requiredSets).toContainEqual(["kind", "taskId"]);
     expect(requiredSets).toContainEqual(["decisionKey", "kind"]);
+    expect(requiredSets).toContainEqual(["kind", "outputId"]);
     expect(requiredSets).toContainEqual(["kind"]);
   });
 });
@@ -53,6 +54,11 @@ describe("isValidBeatStep — fixture accept/reject", () => {
     expect(
       isValidBeatStep({ ...base, band: "architecture", effect: { kind: "decision", decisionKey: "d-1" } }),
     ).toBe(true);
+  });
+
+  it("accepts a valid output-effect step and rejects one without an outputId (Leadwright 98c4d44)", () => { // @covers FR-01.71
+    expect(isValidBeatStep({ ...base, effect: { kind: "output", outputId: "o-1" } })).toBe(true);
+    expect(isValidBeatStep({ ...base, effect: { kind: "output", outputId: "" } })).toBe(false);
   });
 
   it("accepts a valid none-effect step", () => {

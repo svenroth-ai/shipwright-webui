@@ -1,7 +1,7 @@
 /*
  * routes/org-write-guard.ts — the cross-site guard of the browser-facing org writes
- * (`/api/org/*` POST and PUT: countersign, reject, beat-register release, the lead setup
- * wizard; the charter PUT is gone since assistant-sessions WU B2). Same two rules as the reminder routes:
+ * (`/api/org/*` POST and PUT: countersign, reject, beat-register release, the new-assistant
+ * wizard's two operator POSTs (org-assistant-wizard.ts); the charter PUT is gone since assistant-sessions WU B2). Same two rules as the reminder routes:
  *
  *   - a request the browser marks `Sec-Fetch-Site: cross-site` is refused (403): another
  *     website must not be able to make the operator's browser decide a proposal;

@@ -1,0 +1,166 @@
+/*
+ * Step 3 — the skill check (WU 9A, AS-13, brief 6). The deterministic steps
+ * run synchronously through `leadwright skill check` the moment the step
+ * opens; no task exists for them, so their result shows first. Only the LLM
+ * intent/upgrade step runs as a board task (`leadwright skill check-task
+ * create`), and only when the operator asks for it; while that task runs the
+ * wizard cannot finish (`finishCheck`).
+ *
+ * Gap (recorded in the iterate spec): Leadwright creates the task for the
+ * assistant that already has the skill, so for a skill no assistant has yet
+ * the CLI refuses it and this step says so; the intent step then runs from
+ * the assistant's page once it exists.
+ */
+import { useEffect } from "react";
+
+import { wizardErrorText, type CheckTaskResultView } from "../../../lib/assistantWizardApi";
+import { IntentPanel } from "./IntentPanel";
+import { WizardStep } from "./WizardStep";
+import { skillCheckTarget, type AssistantWizardAction, type AssistantWizardAnswers } from "./assistantWizardState";
+import { useCreateCheckTask, useSkillCheck } from "./useAssistantWizardQueries";
+
+interface SkillCheckStepProps {
+  answers: AssistantWizardAnswers;
+  dispatch: (a: AssistantWizardAction) => void;
+  task: { data: CheckTaskResultView | undefined; error: unknown; pollingStopped?: boolean; refetch?: () => void };
+  /** Owned by the wizard root so a reply after leaving this step still records the task. */
+  createTask: ReturnType<typeof useCreateCheckTask>;
+}
+
+export function SkillCheckStep({ answers, dispatch, task, createTask }: SkillCheckStepProps) {
+  const target = skillCheckTarget(answers.skillChoice);
+  const check = useSkillCheck(target);
+  const data = check.data;
+
+  useEffect(() => {
+    if (data) dispatch({ t: "checked", skill: data.skill, nonGoals: data.intent.nonGoals.map((n) => n.id) });
+  }, [data, dispatch]);
+
+  const toggle = (id: string, keep: boolean) =>
+    dispatch({ t: "set", patch: { keptNonGoals: keep ? [...answers.keptNonGoals, id] : answers.keptNonGoals.filter((k) => k !== id) } });
+
+  return (
+    <WizardStep
+      step={2}
+      testId="assistant-wizard-step-check"
+      question="The skill check"
+      hint="It reads the skill and shows what it does in the skill check's own terms. Nothing is saved until you finish."
+      onBack={() => dispatch({ t: "back" })}
+      onNext={() => dispatch({ t: "next" })}
+      nextDisabled={!data || createTask.isPending}
+    >
+      {check.isPending && target !== null ? (
+        <p className="aw-pending" role="status" data-testid="assistant-wizard-check-pending">
+          Checking the skill… The deterministic steps run now, including the skill&apos;s own tests, which can take a minute or two.
+        </p>
+      ) : null}
+      {check.isError ? (
+        <div className="aw-error" role="alert" data-testid="assistant-wizard-check-error">
+          {wizardErrorText(check.error)}{" "}
+          <button type="button" className="aw-link" onClick={() => void check.refetch()}>
+            Check again
+          </button>
+        </div>
+      ) : null}
+      {data ? (
+        <>
+          <IntentPanel intent={data.intent} kept={answers.keptNonGoals} onToggle={toggle} testId="assistant-wizard-check-result" />
+          <p className="aw-muted" data-testid="assistant-wizard-control">
+            {data.underControl
+              ? data.changedSinceControl
+                ? "The skill is under control, but it changed since. Better check it again."
+                : "The skill is under control."
+              : "Better put the skill under control (a hint, not a requirement)."}
+          </p>
+          <IntentTaskBox answers={answers} dispatch={dispatch} task={task} createTask={createTask} skill={data.skill} />
+        </>
+      ) : null}
+    </WizardStep>
+  );
+}
+
+function IntentTaskBox({
+  answers,
+  dispatch,
+  task,
+  createTask,
+  skill,
+}: SkillCheckStepProps & { skill: string }) {
+  // A skill name stands for the one assistant that has it; the wizard already knows which one was picked.
+  const owner = answers.skillChoice?.kind === "assistant" ? answers.skillChoice.assistantId : null;
+  const taskTarget = owner ?? skill;
+  if (answers.checkTaskId === null && answers.detachedTaskId !== null) {
+    return (
+      <div className="aw-box" data-testid="assistant-wizard-intent-task" data-status="detached">
+        <p>An intent task for this skill is already on the board; the wizard no longer waits for it.</p>
+      </div>
+    );
+  }
+  if (answers.checkTaskId === null) {
+    return (
+      <div className="aw-box" data-testid="assistant-wizard-intent-task">
+        <p>The intent step reads the skill with a model, improves its intent and fits it to how assistants run. It runs as a task on the board.</p>
+        {owner ? (
+          <p className="aw-muted" data-testid="assistant-wizard-intent-task-owner">
+            It may change and commit the skill that {owner} uses today.
+          </p>
+        ) : null}
+        <button
+          type="button"
+          className="aw-link"
+          data-testid="assistant-wizard-intent-task-create"
+          disabled={createTask.isPending}
+          onClick={() => createTask.mutate(taskTarget)}
+        >
+          {createTask.isPending ? "Creating the task…" : "Run the intent step as a task"}
+        </button>
+        {createTask.isError ? (
+          <p className="aw-error" role="alert" data-testid="assistant-wizard-intent-task-error">
+            {wizardErrorText(createTask.error, true)}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+  const status = task.data?.status;
+  return (
+    <div className="aw-box" data-testid="assistant-wizard-intent-task" data-status={status ?? "unknown"}>
+      {status === undefined && !task.error ? <p role="status">Asking Leadwright about the intent step…</p> : null}
+      {task.error ? <p className="aw-error">{wizardErrorText(task.error)} Finish waits until the intent step&apos;s state is known.</p> : null}
+      {status === "pending" ? <p role="status">The intent step is running as a task on the board. Finish waits until it is done.</p> : null}
+      {status === "failed" ? <p className="aw-error">The intent step failed. You can still finish with the check above.</p> : null}
+      {status === "done" && task.data ? (
+        <>
+          <p>
+            <b>The intent step is done.</b>
+            {task.data.skillCommit ? ` Skill commit ${task.data.skillCommit.slice(0, 12)}.` : " Nothing was committed."}
+          </p>
+          {task.data.changed.length > 0 ? (
+            <ul data-testid="assistant-wizard-intent-changed">
+              {task.data.changed.map((c, i) => (
+                <li key={i}>{c}</li>
+              ))}
+            </ul>
+          ) : null}
+          {task.data.intent ? <IntentPanel intent={task.data.intent} testId="assistant-wizard-intent-result" /> : null}
+          {task.data.resultProblem ? <p className="aw-error">Its result file is missing or could not be read.</p> : null}
+        </>
+      ) : null}
+      {task.pollingStopped && status !== "done" && status !== "failed" ? (
+        <button type="button" className="aw-link" data-testid="assistant-wizard-intent-task-reread" onClick={() => task.refetch?.()}>
+          Read its state again
+        </button>
+      ) : null}{" "}
+      {task.pollingStopped && status !== "done" && status !== "failed" ? (
+        <button
+          type="button"
+          className="aw-link"
+          data-testid="assistant-wizard-intent-task-detach"
+          onClick={() => dispatch({ t: "set", patch: { checkTaskId: null, detachedTaskId: answers.checkTaskId } })}
+        >
+          Its state cannot be read: stop waiting for it (the task stays on the board)
+        </button>
+      ) : null}
+    </div>
+  );
+}

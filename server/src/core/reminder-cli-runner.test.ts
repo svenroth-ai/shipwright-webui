@@ -12,7 +12,7 @@ const hungUv = async () => ({ ok: false, stdout: "", stderr: "", code: null });
 const SCRIPT = "C:/cache/reminder_cli.py";
 
 function deps(spawn: ReminderCliDeps["spawn"], extra: Partial<ReminderCliDeps> = {}): ReminderCliDeps {
-  return { run: runUv, existsFn: () => true, dirExists: () => true, scriptOverride: SCRIPT, spawn, ...extra };
+  return { run: runUv, homeDir: "/hermetic/no-home", baseEnv: { PATH: "/hermetic/no-bin" } as NodeJS.ProcessEnv, existsFn: () => true, dirExists: () => true, scriptOverride: SCRIPT, spawn, ...extra };
 }
 
 describe("reminder CLI bridge: due", () => {

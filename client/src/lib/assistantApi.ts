@@ -47,6 +47,8 @@ export interface AssistantPageView {
   output: string;
   /** null: the operator approves ("you"). */
   approver: AssistantRefView | null;
+  /** The operator switched on "Trust its approvals" for this approver (WU 6); false when the operator approves. */
+  trustsApprover: boolean;
   readRoots: string[];
   writeRoots: string[];
   /** USD per rolling 7 days; null: no limit set. */

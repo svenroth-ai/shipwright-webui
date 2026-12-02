@@ -18,6 +18,14 @@ describe("SchemaValidator", () => {
   });
 
   // @covers FR-01.71
+  it("maxItems caps an array (WU 6: Leadwright's watchedProjects), and is a supported keyword", () => {
+    const schema = { type: "array", items: { type: "string" }, maxItems: 2 };
+    expect(v(schema, ["a", "b"]).ok).toBe(true);
+    expect(v(schema, ["a", "b", "c"])).toEqual({ ok: false, path: "/", message: "more than 2 items" });
+    expect(findUnsupportedKeywords(schema)).toEqual([]);
+  });
+
+  // @covers FR-01.71
   it("const and enum compare by value", () => {
     expect(v({ const: 1 }, 1).ok).toBe(true);
     expect(v({ const: "you" }, "me").ok).toBe(false);
@@ -74,6 +82,17 @@ describe("SchemaValidator", () => {
       $defs: { Item: { type: "object", properties: { n: { type: "integer", minimum: 1 } }, required: ["n"] } },
     };
     expect(v(schema, { list: [{ n: 1 }, { n: 0 }] })).toEqual({ ok: false, path: "/list/1/n", message: "below 1" });
+  });
+});
+
+describe("maxItems (assistant-sessions WU 9A: watchedProjects caps at 20)", () => {
+  // @covers FR-01.71
+  it("accepts an array at the limit and refuses one item more, naming the path", () => {
+    const schema = { type: "object", properties: { list: { type: "array", items: { type: "string" }, maxItems: 2 } } };
+    expect(v(schema, { list: ["a", "b"] }).ok).toBe(true);
+    expect(v(schema, { list: ["a", "b", "c"] })).toEqual({ ok: false, path: "/list", message: "more than 2 items" });
+    expect(findUnsupportedKeywords(schema)).toEqual([]);
+    expect(findUnsupportedKeywords({ maxItems: "2" })).toEqual(["maxItems(form)"]);
   });
 });
 

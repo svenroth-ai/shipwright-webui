@@ -4,6 +4,7 @@
  * (iterate-2026-09-07-leadwright-setup-wizard) to keep routes.ts under the
  * bloat ceiling — this is a pure type declaration, no runtime code.
  */
+import type { Hono } from "hono";
 import type { AssistantStartWiring } from "./assistant-start/wiring.js";
 import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import type { SessionWatcher } from "../core/session-watcher.js";
@@ -108,9 +109,8 @@ export interface CreateExternalRoutesArgs {
   leadsRouteSecret?: string;
   orgLstatSync?: OrgRouterDeps["lstatSync"];
   orgWithDecisionsLock?: OrgRouterDeps["withDecisionsLock"];
-  /** iterate-2026-09-07-leadwright-setup-wizard (W14) — see OrgRouterDeps. */
+  /** The configured Leadwright checkout (the org routes that call Leadwright's CLI). */
   leadwrightCheckoutRoot?: string;
-  webuiBaseUrl?: string;
   /**
    * Codex Light AC6 — feeds `codex_watcher` inbox rows from the singleton
    * `CodexTaskWatcher`'s ephemeral snapshot. Optional: tests and legacy
@@ -134,4 +134,6 @@ export interface CreateExternalRoutesArgs {
    * and get neither (the launch route then refuses nothing extra).
    */
   assistantStart?: AssistantStartWiring;
+  /** assistant-sessions WU 9A — the new-assistant wizard's routes (`routes/org-assistant-wizard.ts`), mounted with the org routers. */
+  assistantWizard?: Hono;
 }
