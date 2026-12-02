@@ -1,0 +1,1 @@
+Start-in-terminal contract file (server/src/contracts) with a test that runs the real route against it, and a gated live-test mechanism (SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS, manifest, npm run test:live) kept out of CI

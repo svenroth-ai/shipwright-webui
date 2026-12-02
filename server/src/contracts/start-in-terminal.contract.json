@@ -59,6 +59,18 @@
       }
     }
   },
+  "taskRow": {
+    "about": "The start is recorded on the task row in sdk-sessions.json BEFORE the process is spawned, under the task list lock; a failed spawn takes it back. Leadwright reads the row directly.",
+    "assistantSession": {
+      "runId": { "type": "string" },
+      "assistant": { "type": "string", "note": "the starter; '(unknown)' when not known, never resumed" },
+      "mode": { "type": "string", "enum": ["start", "resume"] },
+      "startedAt": { "type": "string", "note": "ISO time; also written to the row's launchedAt, with state awaiting_external_start" },
+      "owner": { "type": "object", "fields": { "pid": "number", "instance": "string" } },
+      "interruptedAt": { "type": "string", "optional": true },
+      "interruptReason": { "type": "string", "optional": true, "enum": ["process_exited", "owner_gone", "owner_unknown"] }
+    }
+  },
   "livenessStates": ["not_started", "running", "waiting_for_you", "did_not_start", "running_elsewhere", "interrupted", "done"],
   "interruptReasons": ["process_exited", "owner_gone", "owner_unknown"],
   "operatorRouteRefusalReasons": ["sec_fetch_site_not_same_origin", "origin_missing", "origin_untrusted"],

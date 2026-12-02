@@ -78,3 +78,4 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [ADR (iterate-2026-11-29-s-spike-server-pty): assistant-sessions spike — verify before building](iterate-2026-11-29-s-spike-server-pty.md)
 - [ADR (iterate-2026-12-01-4a1-start-route): the server starts a Leadwright assistant's task as Claude Code, no shell](iterate-2026-12-01-4a1-start-route.md)
 - [ADR (iterate-2026-12-01-4a2-launch-once-liveness): an assistant session starts once across servers, and a dead one is recorded, shown and resumed on request](iterate-2026-12-01-4a2-launch-once-liveness.md)
+- [Start contract file, WebUI live-test gate, plain-http operator guard, task-store fixes](iterate-2026-12-02-4a3-start-contract-live-start-contract-and-live-gate.md)

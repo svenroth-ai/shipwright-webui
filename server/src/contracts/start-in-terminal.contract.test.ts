@@ -161,6 +161,21 @@ describe("POST: the real answers", () => {
   });
 
   // @covers FR-01.71
+  it("the start record on the task row has exactly the contract's fields, before and after an interruption", async () => {
+    const h = startHarness(fx);
+    expect((await h.post(daemon)).status).toBe(200);
+    const spec = (contract as unknown as { taskRow: { assistantSession: Record<string, { optional?: boolean }> } }).taskRow.assistantSession;
+    const required = Object.keys(spec).filter((k) => spec[k].optional !== true).sort();
+    const all = Object.keys(spec).sort();
+    const record = h.row().assistantSession as unknown as Record<string, unknown>;
+    expect(Object.keys(record).sort()).toEqual(required);
+    expect(Object.keys(record.owner as object).sort()).toEqual(["instance", "pid"]);
+    const { recordInterrupted } = await import("../external/assistant-start/session-run.js");
+    expect(await recordInterrupted(h.store, TASK_ID, record.runId as string, "process_exited", new Date())).toBe(true);
+    expect(Object.keys(h.row().assistantSession as object).sort()).toEqual(all);
+  });
+
+  // @covers FR-01.71
   it("the request carries no body: a body sent anyway changes nothing", async () => {
     const res = await startHarness(fx).post({ ...daemon, "content-type": "application/json" }, JSON.stringify({ assistant: "someone-else", cwd: "C:/", argv: ["--evil"] }));
     expect(res.status).toBe(200);

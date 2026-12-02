@@ -1,0 +1,1 @@
+Operator routes (start, restore, learning fold) accept a trusted Origin when the browser sends no Sec-Fetch-Site, so a phone on plain-http Tailscale works; a present Sec-Fetch-Site must still be same-origin

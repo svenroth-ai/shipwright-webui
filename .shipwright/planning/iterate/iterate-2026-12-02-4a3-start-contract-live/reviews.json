@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-02-4a3-start-contract-live",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T07:39:31.367149+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The spec explicitly assigns several live proofs to the 4A3 gate, and the mini-plan's gated set covers only one (start → PTY alive). Missing: the D5 hard-kill survivor check (does claude.exe survive taskkill /F), the `did_not_start` transcript-file-vs-first-turn check, the `waiting_for_you` idle-screen negative capture, the `% & | ^ \" < >` firstPromptLine live proof, the kill-tree/digit-answer checks, the resume proof, and the trust-dialog check. These are the reason the gate exists; shipping the gate with one test leaves the acceptance criteria \"liveness reports alive\" satisfied but the carried-over probe items silently dropped.",
+          "suggestion": "Either add these to the gated live test list (they're mostly small scripts in the same harness) or explicitly record in the iterate spec which ones remain unproven and where they move next. The manifest (\"the requirement it proves\") is the right place to enumerate them.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The contract drift test \"source-scans every file that writes a refusal code.\" Source-scanning is brittle: it matches strings in comments, misses dynamically composed codes, and breaks on refactors that don't actually change the wire contract. It also inverts the goal — you want the contract file to be the source of truth that LW 4B vendors, not a post-hoc grep.",
+          "suggestion": "Centralize the refusal codes (status + code string) in a single exported const/type next to the route, derive the contract test from driving the real routes (which the plan already does), and have LW 4B's stub generator read the JSON contract. Drop the source scan or reduce it to a cheap sanity check that no literal refusal code string exists outside the central module.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The plain-http Tailscale rule (item 1) is applied to POST routes, but the 4A2 carried-over decision about the GET liveness route (browsers omit `Origin` on same-origin GET → 403 `origin_missing` + an audit line per poll; also \"no JSON body/content type\" on GET) is not in the plan. The spec explicitly asks 4A3 to decide this.",
+          "suggestion": "Decide and implement: either accept `Sec-Fetch-Site: same-origin` / trusted-Origin for safe methods on the liveness GET with a no-Origin test, or document the GET as daemon-only in the contract and the docs. Also decide the audit rate-limit/skip for GET if any poller is contemplated.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Item 4's store fix bundles two independent bugs (BOM data loss, failed-persist stale baseline) plus a new \"set the corrupt file aside before rewrite, refuse to write when the copy fails\" behavior. That last part changes semantics beyond the spec (\"refuse to save when the file had content but parsed to nothing\") and introduces a new failure mode: on a corrupt-but-populated task list, the server now refuses all writes — the operator can't start anything and there's no stated recovery path (where does the set-aside copy live? who tells the operator?).",
+          "suggestion": "Implement the spec's rule (refuse to persist zero-rows-from-content) simply; a plain refusal is already safe and the operator can fix the file by hand. The copy-aside recovery is a separate feature — don't smuggle it in. Keep the two store fixes with their own tests, as the carried-over item asks (\"fix together... in the same store\" is fine, same unit).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Item 5's \"the start route re-checks for a terminal after the record is written\" doesn't match the actual 4A2 finding: the record is written before the spawn, and the real hazard is `ptyManager.spawn` returning an existing entry that then gets tagged with the new runId. A \"re-check after the record\" still leaves the stale-runId tagging window.",
+          "suggestion": "Check the spawn's returned meta is a new Claude Code entry; if not, release the slot and answer 409 `terminal_already_running` — that's the carried-over wording; test the \"terminal appears during the claim await\" race directly (the plan's \"terminal-appears-during-save test\" suggests this; name it precisely).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "\"Close the small 4A1/4A2 review items\" is under-specified. Several lows have concrete actions the plan doesn't name: clearing `interruptedAt` under the lock (CAS by runId) on the next liveness read, fork message wording, the inbox notice wording (it is listed), and the `external-routes-wiring.ts:151` comment (listed). If they're not enumerated, some will be dropped silently — the whole point of the carry-over list.",
+          "suggestion": "Enumerate each in the work item with its file, as the list already does; anything deliberately deferred should be recorded, not folded into \"small items.\"",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "The gated live test spins a real server, real PTY, real claude on a temp task list. The hard rules (no Leadwright daemon, no session_waiting hook, no operator secret / daemon token in PTY env or responses) need to be asserted in the test, not just assumed — e.g. a cheap check that the spawned pty env doesn't contain the token, and that the temp sdk-sessions file is under a temp dir the test cleans up. Also the gate env var and the workflow-exclusion test: the exclusion test should check no default-on mechanism (a workflow `env:` block, a matrix value, a reusable workflow input), not just that the var name doesn't appear.",
+          "suggestion": "Add a secrets-not-in-pty assertion to the live test and grep the workflow files for the env var name in any context (`env:`, `if:`, inputs), with the var name documented in docs/live-tests.md.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The change is specced as \"small\" but the mini-plan spans a contract system, a live-test gate harness with manifest/runner/docs, a guard rewrite across several routes, two store data-integrity fixes, and ~8 small review items. Each is justified, but the sequencing matters: the store fixes (high-severity data loss) shouldn't be hostage to the gate harness if the gate work slips.",
+          "suggestion": "Consider landing the store fixes and the guard rule first (independent, immediately valuable), then the contract + gate. At minimum order the commits that way.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-02T07:37:22.967140+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: approach — Severity: high**\n  **Finding:** The spec explicitly assigns several live proofs to the 4A3 gate, and the mini-plan's gated set covers only one (start → PTY alive). Missing: the D5 hard-kill survivor check (does claude.exe survive taskkill /F), the `did_not_start` transcript-file-vs-first-turn check, the `waiting_for_you` idle-screen negative capture, the `% & | ^ \" < >` firstPromptLine live proof, the kill-tree/digit-answer checks, the resume proof, and the trust-dialog check. These are the *reason* the gate exists; shipping the gate with one test leaves the acceptance criteria \"liveness reports alive\" satisfied but the carried-over probe items silently dropped.\n  **Suggestion:** Either add these to the gated live test list (they're mostly small scripts in the same harness) or explicitly record in the iterate spec which ones remain unproven and where they move next. The manifest (\"the requirement it proves\") is the right place to enumerate them.\n\n- **Category: approach — Severity: medium**\n  **Finding:** The contract drift test \"source-scans every file that writes a refusal code.\" Source-scanning is brittle: it matches strings in comments, misses dynamically composed codes, and breaks on refactors that don't actually change the wire contract. It also inverts the goal — you want the *contract file* to be the source of truth that LW 4B vendors, not a post-hoc grep.\n  **Suggestion:** Centralize the refusal codes (status + code string) in a single exported const/type next to the route, derive the contract test from driving the real routes (which the plan already does), and have LW 4B's stub generator read the JSON contract. Drop the source scan or reduce it to a cheap sanity check that no literal refusal code string exists outside the central module.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** The plain-http Tailscale rule (item 1) is applied to POST routes, but the 4A2 carried-over decision about the * […truncated]\n\n[openai] 1. **Category** dependency · **Severity** high  \n   **Finding.** The live acceptance test requires a real assistant launch, while the hard rules forbid starting one. The mini-plan also leaves the Leadwright checkout, claimed task fixture, and installed Claude CLI unspecified.  \n   **Suggestion.** Implement the gated test and document its prerequisites, isolated fixture, and cleanup. Leave execution pending until the operator explicitly resolves whether the gate permits this launch. A listening server and a temporary task list alone cannot satisfy the live acceptance criterion.\n\n2. **Category** risk · **Severity** high  \n   **Finding.** Checking that workflows never set the gate does not establish that CI excludes live tests. A job can discover a live file through the default test glob or invoke `test:live` directly.  \n   **Suggestion.** Use a dedicated live-test filename pattern excluded by the normal test configuration. Have the gated runner select only manifest entries and require the exact opt-in value before setup. Check both workflow invocations and the normal test selection. Apply the same gate when someone runs a live file directly.\n\n3. **Category** approach · **Severity** medium  \n   **Finding.** Source scans and status assertions leave gaps in the contract consumed by LW 4B. An error body can change while keeping the same status, and a POST that begins requiring a field can still pass if the fixture happens to send it.  \n   **Suggestion.** Exercise POST without a body and validate actual response bodies against the published schema. Include GET liveness states and field presence, the `already_started` liveness body, and CLI-mapped error codes. Use a shared refusal definition where the existing route structure supports it, and drive the consumer-critical mappings through the route.\n\n4. **Category** security · **Severity** medium  \n   **Finding.** The plan changes the shared write guard without defining the browser policy for the liveness GET. A  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T07:37:54.401361+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T07:37:54.889262+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

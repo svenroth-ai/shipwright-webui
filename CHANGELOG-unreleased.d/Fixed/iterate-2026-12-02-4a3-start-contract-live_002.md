@@ -1,0 +1,1 @@
+A fork of an assistant task is refused even when the claim exists only on disk; the idle-input box no longer reads as a permission prompt; a killed terminal no longer re-arms the idle reaper of its replacement

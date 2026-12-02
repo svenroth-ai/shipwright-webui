@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-02-4a3-start-contract-live",
+  "date": "2026-12-02",
+  "section": "Iterate - feature: start contract file, live-test gate, plain-http operator guard, task-store fixes",
+  "title": "Start contract, live gate, plain-http operator guard",
+  "context": "Leadwright 4B generates its client from the start route, a phone on plain-http Tailscale must reach operator routes, and the task store could lose rows (BOM, failed write).",
+  "decision": "Publish a versioned contract file checked by a route-driven test; add a manifest-gated live-test mechanism kept out of CI; accept a trusted Origin when Sec-Fetch-Site is absent; fix BOM and stale baseline in the store.",
+  "consequences": "A route change needs a contract edit; live tests run only by hand via npm run test:live; operator routes accept plain-http phones; a corrupt task list is copied aside before the rewrite.",
+  "rationale": "Smallest mechanism that lets LW vendor a file and keeps real-claude tests visible and out of CI; the plain-http rule is the operator decision of 2026-12-01.",
+  "rejected": "Generate the contract from a schema library; refuse to rewrite any corrupt task list; relax the liveness GET for browsers.",
+  "commit": "",
+  "architecture_impact": "convention",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-4a3-start-contract-live-start-contract-and-live-gate.md"
+}
