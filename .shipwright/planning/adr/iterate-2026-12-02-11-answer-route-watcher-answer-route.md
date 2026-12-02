@@ -28,6 +28,8 @@ A Leadwright assistant in stage `acts` that the operator put on a task as its wa
 - Text `writtenHash` against the journaled user entry is not proven live; menu answers are identified by tool_use id + tool_result, not by hash.
 - The audit is never rotated and is parsed per request and per 15 s Mission poll (low volume: at most 3 per session per hour).
 - `lastInputAt` is in memory; ptys die on restart too.
+- **Write failures are only partly accounted** (3f-bis doubt review): `answer_write_failed` and its `landed:false` line fire only when `PtyManager.write` throws synchronously. A free-text answer over one chunk (512 bytes) goes through `ChunkedPtyWriter`, whose chunk errors abandon the burst asynchronously: the route has already answered 200 `sent`, nothing records the failure, and the bracketed paste can stay open (D4), so the operator's next keystrokes land inside it. Follow-up: a completion/abandon callback that closes the paste and records `landed:false`, or one-chunk free-text answers.
+- The audit append starts a fresh line when the file ends mid-line (a torn record after a crash), so a torn line never swallows the next sent record and frees a brake slot (3f-bis doubt review).
 - GET `.../answers` has the posture of the other `/api/external` reads (no token).
 
 ## Guards added by the reviews
