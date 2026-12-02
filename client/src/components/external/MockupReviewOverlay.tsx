@@ -11,10 +11,14 @@
  * `writeDesignFeedback`, and show a "Saved — Round N" confirmation. The panel
  * stays open (user decision) — Resume is a separate explicit click on the card.
  *
- * Sandbox: `allow-scripts allow-same-origin allow-modals`. `allow-same-origin`
- * is required for the viewer's own localStorage; the content is the project's
- * own design artifacts served loopback-only (accepted trade-off — see the serve
- * route header / ADR).
+ * Sandbox: `allow-scripts allow-modals`, never `allow-same-origin`
+ * (assistant-sessions WU 14D): the viewer is agent-authored script, and on the
+ * WebUI's own origin it could POST the operator routes. The server adds the
+ * same sandbox as a CSP on every design response, so the viewer runs in an
+ * opaque origin; its feedback arrives with `event.origin === "null"` and is
+ * accepted only from this iframe's own window (`event.source`). The viewer's
+ * localStorage is an in-memory stand-in the bridge installs (serve route
+ * header).
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -52,8 +56,8 @@ export function MockupReviewOverlay({
 
   const handleMessage = useCallback(
     (event: MessageEvent) => {
-      // Same-origin host + this iframe only (plan review R7).
-      if (event.origin !== window.location.origin) return;
+      // The sandboxed (opaque-origin) viewer in THIS iframe only (plan review R7; WU 14D).
+      if (event.origin !== "null") return;
       if (event.source !== iframeRef.current?.contentWindow) return;
       if (!isDesignFeedbackMessage(event.data)) return;
 
@@ -120,9 +124,8 @@ export function MockupReviewOverlay({
               ref={iframeRef}
               title="Design mockups review viewer"
               src={designsViewerUrl(projectId)}
-              // allow-same-origin: the viewer needs its own localStorage. Content
-              // is the project's own design artifacts, loopback-only.
-              sandbox="allow-scripts allow-same-origin allow-modals"
+              // Never allow-same-origin: agent-authored script must not run on the WebUI's origin (WU 14D).
+              sandbox="allow-scripts allow-modals"
               className="h-full w-full border-0"
               data-testid="mockup-review-iframe"
             />

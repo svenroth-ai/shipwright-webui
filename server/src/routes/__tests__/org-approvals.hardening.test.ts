@@ -172,3 +172,23 @@ describe("WU 14D: body limit and presence gating", () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe("WU 14D: a design artifact cannot approve (the WU 4A3 self-approval path)", () => {
+  // A design page is served into an opaque origin (`design-review/serve.ts`, CSP sandbox without allow-same-origin),
+  // so its fetch carries `Origin: null`; a browser sends Sec-Fetch-Site cross-site for it, and even a forged
+  // same-origin does not make "null" a trusted origin.
+  // @covers FR-01.71
+  it.each([
+    ["/api/org/items/item-1/approve", {}],
+    ["/api/org/outputs/out-1/confirm", {}],
+    ["/api/org/leads/writer/trust", { approver: "planner", trusted: true }],
+  ])("%s from an opaque-origin design page is refused before the CLI", async (route, body) => {
+    write();
+    const { hono, calls } = app([]);
+    for (const site of ["cross-site", "same-origin"]) {
+      const res = await hono.request(route, { method: "POST", headers: { ...BROWSER, origin: "null", "sec-fetch-site": site }, body: JSON.stringify(body) });
+      expect(res.status).toBe(403);
+    }
+    expect(calls).toHaveLength(0);
+  });
+});

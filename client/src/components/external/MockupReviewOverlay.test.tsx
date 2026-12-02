@@ -1,8 +1,11 @@
 /*
  * MockupReviewOverlay.test.tsx — the security-critical postMessage handler:
  * a feedback message is written ONLY when origin AND source validate
- * (plan review R7). The full happy path (real iframe → bridge → write) is
- * covered by E2E flow 100; this pins the rejection branches jsdom can exercise.
+ * (plan review R7). Since assistant-sessions WU 14D the viewer runs in an
+ * opaque origin (no allow-same-origin, server CSP sandbox), so its messages
+ * arrive with origin "null" and only this iframe's window counts. The full
+ * happy path (real iframe → bridge → write) is covered by E2E flow 100; this
+ * pins the rejection branches jsdom can exercise.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -44,9 +47,17 @@ afterEach(cleanup);
 
 describe("MockupReviewOverlay postMessage validation", () => {
   // @covers FR-01.45
-  it("writes + shows 'Saved — Round N' for a valid same-origin message from the iframe", async () => {
+  it("frames the viewer without allow-same-origin, so its script never runs on the WebUI's origin (WU 14D)", () => {
     const iframe = renderOverlay();
-    window.dispatchEvent(feedbackEvent(iframe.contentWindow, window.location.origin));
+    const sandbox = iframe.getAttribute("sandbox") ?? "";
+    expect(sandbox.split(/\s+/)).toContain("allow-scripts");
+    expect(sandbox).not.toContain("allow-same-origin");
+  });
+
+  // @covers FR-01.45
+  it("writes + shows 'Saved — Round N' for a message from the sandboxed (opaque-origin) iframe", async () => {
+    const iframe = renderOverlay();
+    window.dispatchEvent(feedbackEvent(iframe.contentWindow, "null"));
     await waitFor(() => expect(writeDesignFeedback).toHaveBeenCalledTimes(1));
     expect(writeDesignFeedback).toHaveBeenCalledWith("p1", expect.stringContaining("# Design Feedback"));
     await waitFor(() =>
@@ -55,17 +66,18 @@ describe("MockupReviewOverlay postMessage validation", () => {
   });
 
   // @covers FR-01.45
-  it("IGNORES a message from a different origin", async () => {
+  it("IGNORES a message from a different origin, and one claiming the WebUI's own origin (the viewer never has it)", async () => {
     const iframe = renderOverlay();
     window.dispatchEvent(feedbackEvent(iframe.contentWindow, "https://evil.example"));
+    window.dispatchEvent(feedbackEvent(iframe.contentWindow, window.location.origin));
     await new Promise((r) => setTimeout(r, 20));
     expect(writeDesignFeedback).not.toHaveBeenCalled();
   });
 
   // @covers FR-01.45
-  it("IGNORES a same-origin message whose source is NOT the hosted iframe", async () => {
+  it("IGNORES an opaque-origin message whose source is NOT the hosted iframe", async () => {
     renderOverlay();
-    window.dispatchEvent(feedbackEvent(window, window.location.origin));
+    window.dispatchEvent(feedbackEvent(window, "null"));
     await new Promise((r) => setTimeout(r, 20));
     expect(writeDesignFeedback).not.toHaveBeenCalled();
   });

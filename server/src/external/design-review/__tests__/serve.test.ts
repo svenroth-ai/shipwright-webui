@@ -58,7 +58,33 @@ describe("GET /designs/* (viewer host)", () => {
     const app = makeApp(dir);
     const res = await app.request(`/api/external/projects/${PROJECT_ID}/designs/index.html`);
     expect(res.headers.get("x-content-type-options")).toBeNull();
-    expect(res.headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
+    expect(res.headers.get("content-security-policy")).toBe("sandbox allow-scripts allow-modals; frame-ancestors 'self'");
+  });
+
+  // assistant-sessions WU 14D: a design artifact never runs on the WebUI's own origin, however it is opened.
+  it.each([
+    ["index.html", "<html></html>"],
+    ["screens/01.html", "<html></html>"],
+    ["art/logo.svg", "<svg xmlns='http://www.w3.org/2000/svg'><script>fetch('/api/org/items/x/approve',{method:'POST'})</script></svg>"],
+    ["app.js", "console.log(1)"],
+  ])("%s is served with a sandbox CSP that never allows the same origin", async (rel, body) => {
+    mkdirSync(path.dirname(path.join(designsDir, rel)), { recursive: true });
+    writeFileSync(path.join(designsDir, rel), body);
+    const res = await makeApp(dir).request(`/api/external/projects/${PROJECT_ID}/designs/${rel}`);
+    expect(res.status).toBe(200);
+    const csp = res.headers.get("content-security-policy") ?? "";
+    expect(csp).toMatch(/^sandbox allow-scripts allow-modals(;|$)/);
+    expect(csp).not.toContain("allow-same-origin");
+    // Only the viewer (framed by the WebUI itself) pins its ancestors; screens are framed by the opaque viewer.
+    expect(csp.includes("frame-ancestors 'self'")).toBe(rel === "index.html");
+  });
+
+  it("the bridge posts to its parent with target * (an opaque origin cannot name it) and stands in for a refused localStorage", async () => {
+    writeFileSync(path.join(designsDir, "index.html"), "<html><body><script>localStorage.getItem('a')</script></body></html>");
+    const html = await (await makeApp(dir).request(`/api/external/projects/${PROJECT_ID}/designs/index.html`)).text();
+    expect(html).toContain('"*"');
+    expect(html).not.toContain("window.location.origin");
+    expect(html).toContain('Object.defineProperty(window, "localStorage"');
   });
 
   it("404 for a missing asset", async () => {
