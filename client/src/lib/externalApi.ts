@@ -7,6 +7,7 @@
  */
 
 import type { InboxItem } from "./inboxItemTypes";
+import type { AssistantSessionInfo } from "./assistantSession";
 
 export const EXTERNAL_API = "/api/external";
 
@@ -127,6 +128,8 @@ export interface ExternalTask {
   promotedFromTriageId?: string;
   /** iterate-2026-11-09-triage-fixnow-task — triage item this Fix-now task was started from. */
   fixNowForTriageId?: string;
+  /** WU 4A2 — the assistant session record (start route); `interruptedAt` = its process is gone. */
+  assistantSession?: AssistantSessionInfo;
   /**
    * iterate-2026-05-14 — passed through from sdk-sessions.json's
    * `parentRunMaster` flag. When true, this task is the "master
@@ -167,6 +170,7 @@ export type {
   CodexWatcherInboxItem,
   CodexApprovalInboxItem,
   CodexErrorInboxItem,
+  AssistantSessionInboxItem,
 } from "./inboxItemTypes";
 
 export interface DiagnosticsSnapshot {

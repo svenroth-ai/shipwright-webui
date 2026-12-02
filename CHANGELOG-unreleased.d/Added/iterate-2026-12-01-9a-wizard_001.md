@@ -1,0 +1,1 @@
+New-assistant wizard on the Org page (campaign assistant-sessions WU 9A): five steps (what it should do, skill, skill check, wake/output/stage/approver, name/place/folders/budget); Finish asks Leadwright to create the assistant through its CLI, and with Leadwright installed but no assistant yet the Org page offers to create the first one

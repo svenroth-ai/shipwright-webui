@@ -2,9 +2,9 @@
  * leadwright-process.ts — the ONE way this server runs a Leadwright process
  * from the configured checkout (assistant-sessions WU B2, brief 5b).
  *
- * Shared by the pre-flight transport (`leadwright-preflight-transport.ts`,
- * `scripts/check-setup.ts --stdin --json`) and the CLI client
- * (`leadwright-cli-client.ts`, `bin/leadwright.mjs <command>`). It owns the
+ * Used by the CLI client (`leadwright-cli-client.ts`, `bin/leadwright.mjs
+ * <command>`); the pre-flight transport that shared it went with the legacy
+ * lead wizard (WU 9A). It owns the
  * process mechanics only — spawn, stdin framing, output cap, wall-clock
  * deadline — and hands back the exit code with the raw output. Interpreting
  * the exit code and the output is the caller's job, so neither caller can

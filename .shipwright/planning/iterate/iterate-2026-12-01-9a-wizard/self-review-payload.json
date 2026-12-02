@@ -1,0 +1,10 @@
+{"items": [
+  {"name": "Spec Compliance", "verdict": "pass", "note": "AC1-3 and every carried-over item are covered by route and jsdom tests; the three Leadwright contract gaps are disclosed in the UI and the decision drop."},
+  {"name": "Error Handling", "verdict": "pass", "note": "Every CLI outcome maps to a code; network vs refusal vs outcome-unknown copy is distinct, and a write whose reply cannot be read is reported as outcome unknown."},
+  {"name": "Security Basics", "verdict": "pass", "note": "Writes behind the operator-route guard with the secret on stdin; GETs refuse cross-site browser requests; record key allowlist, 64 KB body cap, no stderr or host path in any reply."},
+  {"name": "Test Quality", "verdict": "pass", "note": "Server tests fake the CLI client and assert argv, stdin and refusals before the CLI runs; client tests drive the real wizard against a stubbed fetch; no real Leadwright process starts."},
+  {"name": "Performance Basics", "verdict": "pass", "note": "The contract check runs only for an absent state file; skill check is single-flight per target and capped at two; task polling stops when terminal or after three failed reads."},
+  {"name": "Naming & Structure", "verdict": "pass", "note": "One router, one view module and one type file mirrored on the client; legacy wizard, routes and transport removed instead of left dead; new files under 300 lines except one test file."},
+  {"name": "Affected Boundaries", "verdict": "pass", "note": "Producer/consumer pairs: Leadwright CLI reply -> wizard views (projection tests), server view types -> client mirror (schema-sync test), vendored contract -> drift test against leadwright origin/main."},
+  {"name": "Test Hygiene Probe", "verdict": "pass", "note": "scan_test_hygiene --diff reports only missing_file entries for test files this change deletes; no skip, only or quarantine added."}
+]}

@@ -38,17 +38,17 @@ const ASSERTION_KEYWORDS = new Set([
   "additionalProperties",
   "required",
   "items",
-  "maxItems",
   "minLength",
   "maxLength",
   "pattern",
   "minimum",
   "maximum",
   "exclusiveMinimum",
+  "maxItems",
 ]);
 
 /** Keywords the validator applies only when their value is a number. */
-const NUMERIC_KEYWORDS = new Set(["maxItems", "minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum"]);
+const NUMERIC_KEYWORDS = new Set(["minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum", "maxItems"]);
 
 /** Keys whose VALUE is a map of name -> subschema (the names are data, not keywords). */
 const SCHEMA_MAP_KEYWORDS = new Set(["$defs", "properties", "patternProperties"]);

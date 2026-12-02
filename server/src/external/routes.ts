@@ -91,7 +91,6 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
     orgLstatSync,
     orgWithDecisionsLock,
     leadwrightCheckoutRoot,
-    webuiBaseUrl,
     codexWatcher,
     getCodexIntegrationMode, getCodextenderPort,
   } = args;
@@ -129,7 +128,7 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
       getProjectById,
       scrollbackClearBestEffort,
       snapshotClearBestEffort,
-      getCodextenderPort,
+      getCodextenderPort, launchRefusal: args.assistantStart?.launchRefusal, // WU 4A2: no fork of an assistant's task
     }),
   );
   // CLAUDE.md rule 13 — phaseTaskRef re-reads run-config server-side +
@@ -151,12 +150,12 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
       getCodextenderPort, launchRefusal: args.assistantStart?.launchRefusal, // WU 4A1: no ordinary launch for an assistant's task
     }),
   );
-  if (args.assistantStart) app.route("/", args.assistantStart.router); // WU 4A1: POST .../start-in-terminal (assistant-start/)
+  if (args.assistantStart) app.route("/", args.assistantStart.router).route("/", args.assistantStart.livenessRouter); // WU 4A1 POST / WU 4A2 GET .../start-in-terminal
   // CLAUDE.md rule 4 — STATELESS byte-offset; multi-tab works by construction.
   app.route("/", createTranscriptRouter({ store, watcher, ptyManager }));
   app.route("/", createSessionInfoRouter({ store, watcher, getProjectById }));
   // Inbox shares the derive cache + negative cache via ./inbox/_cache.ts.
-  app.route("/", createInboxRouter({ store, watcher, ptyManager, codexWatcher }));
+  app.route("/", createInboxRouter({ store, watcher, ptyManager, codexWatcher, assistantNotices: args.assistantStart?.inboxNotices }));
   // CLAUDE.md rule 12 — run-config is a READ-ONLY observer; no mutation.
   app.route(
     "/",
@@ -233,7 +232,8 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
     orgWithDecisionsLock,
     store,
     leadwrightCheckoutRoot,
-    webuiBaseUrl, operatorRouteGuard: args.assistantStart?.operatorRouteGuard, // WU 14A: the archived restore
+    assistantWizard: args.assistantWizard, // WU 9A
+    operatorRouteGuard: args.assistantStart?.operatorRouteGuard, // WU 14A: the archived restore
   });
 
   return app;

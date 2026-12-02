@@ -64,6 +64,13 @@ describe("pty create gate as wired", () => {
   });
 
   // @covers FR-01.10
+  it("refuses a shell for a task whose claim was released but whose assistant session another server recorded (WU 4A2)", () => {
+    const assistantSession = { runId: "r1", assistant: "planner", mode: "start", startedAt: "2026-12-01T10:00:00.000Z", owner: { pid: 1, instance: "other" }, interruptedAt: "2026-12-01T11:00:00.000Z" };
+    writeTasks({ t1: { taskId: "t1", assistantSession } });
+    expect(wired().refusesShellCreate("t1")).toBe(true);
+  });
+
+  // @covers FR-01.10
   it("the ordinary launch is refused for an assistant's task, and names an unusable Leadwright state as such", () => {
     writeTasks({});
     const memory = { claimedBy: "planner" } as ExternalTask;

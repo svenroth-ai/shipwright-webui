@@ -25,7 +25,7 @@ import {
   buildCodextenderCommands,
   resolveCodextenderAuthToken,
 } from "../../core/launcher-codextender.js";
-import { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
+import { SdkSessionsStore, type ExternalTask } from "../../core/sdk-sessions-store.js";
 import { normalizeTitle, withLiveSession } from "../_shared/helpers.js";
 import { isCodexCliAvailable, runtimeForTask } from "../launch/runtime-chokepoint.js";
 import {
@@ -59,6 +59,8 @@ export function registerTasksFork(
      *  2026-09-26) — a fork never has a per-launch model override to pass,
      *  same as `buildCodextenderCommands`'s own default resolution. */
     getCodextenderMaxContextTokens?: (port: number) => Promise<number | undefined>;
+    /** WU 4A2 — a fork resumes the parent's session outside Leadwright's perimeter: refused for an assistant's task. */
+    launchRefusal?: (task: ExternalTask) => string | null;
   },
 ): void {
   const {
@@ -76,6 +78,8 @@ export function registerTasksFork(
   app.post("/api/external/tasks/:id/fork", async (c) => {
     const parent = store.get(c.req.param("id"));
     if (!parent) return c.json({ error: "Parent task not found" }, 404);
+    const refusal = deps.launchRefusal?.(parent) ?? null;
+    if (refusal !== null) return c.json({ error: refusal }, 409);
     // Doubt-review HIGH — `store.get()` returns the live, shared task
     // object, and `store.patch()` mutates it in place (e.g. a concurrent
     // relaunch of the parent in another tab). This handler awaits multiple

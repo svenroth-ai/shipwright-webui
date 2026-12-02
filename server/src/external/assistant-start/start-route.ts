@@ -20,17 +20,23 @@
  *   409 launch_invalid_state (a done task, as the ordinary launch) · 409
  *   task_not_claimed · 409 claimed_by_non_assistant · 409
  *   start_in_progress · 409 terminal_already_running · 409
- *   session_already_exists (a transcript exists: resuming an assistant's
- *   session is not built yet, brief 4b) · 409 folder_untrusted (spike 1:
+ *   already_started (WU 4A2: the row records a start that is not
+ *   interrupted, here or in another WebUI server) · 409
+ *   session_already_exists (a transcript exists for a task never started
+ *   here) · 409 folder_untrusted (spike 1:
  *   Claude Code's trust dialog would wait with "No, exit" preselected) · 503
  *   leadwright_not_configured · 503 claude_cli_unusable · the CLI client's own
  *   answers (403 denied, 404 not found, 409 leadwright_config_mismatch, 502
  *   ...) · 409 launch_spec_refused · 409 claim_changed (the claim moved while
- *   Leadwright answered).
+ *   Leadwright answered) · 503 state_not_saved (the start could not be
+ *   recorded; nothing started).
  *
- * After the start the task is `awaiting_external_start` with `launchedAt`, as
- * after an ordinary launch; liveness ("waiting for you", "did not start") and
- * the reaper are WU 4A2.
+ * Start once (WU 4A2, session-run.ts): the task row is marked started
+ * (`awaiting_external_start`, `launchedAt`, `assistantSession`) under the
+ * task list's lock BEFORE the process exists, and a failed spawn takes it
+ * back. An interrupted session is started again only by a request (never by
+ * the WebUI itself): with a transcript it resumes (`--resume`, the same
+ * freshly checked perimeter), without one it starts fresh.
  */
 import { realpathSync } from "node:fs";
 import path from "node:path";
@@ -47,20 +53,19 @@ import type { ReadStateFn } from "./assistant-task.js";
 import { claudeArgv, claudeEnv, type ClaudeExecutable } from "./claude-launch.js";
 import { checkFolderTrust, type FolderTrust } from "./folder-trust.js";
 import { ASSISTANT_ID_RE, checkLaunchSpec, type LaunchSpecFsDeps } from "./launch-spec-check.js";
+import { SPAWNED_RUNS, STARTS_IN_FLIGHT, STOP_WAIT_MS, assessLiveness, claimStartSlot, recordInterrupted, releaseStartSlot, sessionAssistant, slotOf, type RunStore } from "./session-run.js";
 import { startCallerOf } from "./start-auth.js";
 
 export const START_ROUTE = "/api/external/tasks/:id/start-in-terminal";
 
-export interface StartStore {
+export interface StartStore extends RunStore {
   get(taskId: string): ExternalTask | undefined;
   refreshRowFromDisk(taskId: string): Promise<ExternalTask | undefined>;
-  patch(taskId: string, patch: Partial<ExternalTask>): ExternalTask | undefined;
-  persist(): Promise<void>;
 }
 
 export interface StartRouteDeps {
   store: StartStore;
-  ptyManager: Pick<PtyManager, "get" | "spawn">;
+  ptyManager: Pick<PtyManager, "get" | "spawn"> & Partial<Pick<PtyManager, "stoppingSince">>;
   auth: MiddlewareHandler;
   leadsRoot: string;
   leadwrightCheckoutRoot: string | undefined;
@@ -82,14 +87,19 @@ export interface StartRouteDeps {
 
 export function createStartRouter(deps: StartRouteDeps): Hono {
   const app = new Hono();
-  const inFlight = new Set<string>();
+  const inFlight = STARTS_IN_FLIGHT; // shared with liveness: a start about to spawn is never "interrupted"
   const runCli = deps.runCli ?? runLeadwrightCli;
   const checkContract = deps.checkContract ?? checkLeadwrightCliContract;
   const trustOf = deps.folderTrust ?? ((folder: string) => checkFolderTrust(folder));
+  const now = deps.now ?? (() => new Date());
   // A shell opened before the claim is the operator's: never killed here (plan review).
   const liveTerminal = (taskId: string) => {
     const live = deps.ptyManager.get(taskId);
-    if (live === undefined) return null;
+    if (live === undefined) {
+      // A killed terminal whose process has not exited yet: a second Claude Code on the same session must not start beside it.
+      const since = deps.ptyManager.stoppingSince?.(taskId) ?? null;
+      return since !== null && now().getTime() - since < STOP_WAIT_MS ? { error: "terminal_stopping", message: "the task's terminal is still closing; start again in a moment" } : null;
+    }
     return isClaudeProgram(live.shell)
       ? { error: "terminal_already_running" }
       : { error: "shell_terminal_open", message: "the task has a shell terminal from before the assistant claimed it; close that terminal, then start again" };
@@ -129,9 +139,32 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       }
       const running = liveTerminal(taskId);
       if (running !== null) return c.json(running, 409);
-      if (await deps.jsonlExistsOnDisk?.(task.sessionUuid)) {
-        return c.json({ error: "session_already_exists", message: "this task already has a session; resuming an assistant's session is not supported yet" }, 409);
+      let slot = slotOf(task);
+      // Started before the record existed (WU 4A1) or launched the ordinary way: owner unknown, refused as 4A1 did.
+      if (slot === "taken" && task.assistantSession === undefined) {
+        return c.json({ error: "session_already_exists", message: "this task already has a session that was not started here" }, 409);
       }
+      // An unknown starter (null) never equals a claimant, even one named "unknown".
+      if (task.assistantSession !== undefined && sessionAssistant(task.assistantSession) !== claimedBy) {
+        return c.json({ error: "session_of_another_assistant", message: "the task's session belongs to another assistant; it is never resumed by this one" }, 409);
+      }
+      if (slot === "taken") {
+        // No terminal here: a start whose process is gone is recorded as interrupted first, then may start again.
+        const report = assessLiveness({ row: task, ptyProgram: undefined, isClaudeProgram, screen: null, transcriptExists: true, now: now().getTime() });
+        if (report.liveness !== "interrupted") return c.json({ error: "already_started", liveness: report.liveness }, 409);
+        try {
+          await recordInterrupted(deps.store, taskId, task.assistantSession?.runId, report.reason, now());
+        } catch (err) {
+          console.warn(`[assistant-start] task ${taskId}: interrupted session not recorded: ${(err as Error).message}`);
+          return c.json({ error: "state_not_saved" }, 503);
+        }
+        slot = "interrupted";
+      }
+      const transcript = (await deps.jsonlExistsOnDisk?.(task.sessionUuid)) ?? false;
+      if (slot === "free" && transcript) {
+        return c.json({ error: "session_already_exists", message: "this task already has a session that was not started here" }, 409);
+      }
+      const mode = slot === "interrupted" && transcript ? "resume" : "start";
       // Before Leadwright writes any guard file: the trust dialog would stop the session anyway.
       const trust = trusted(path.join(deps.leadsRoot, claimedBy, "work"));
       if (!trust.trusted) {
@@ -181,15 +214,29 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
 
       let argv: string[];
       try {
-        argv = claudeArgv(plan, task.sessionUuid, task.title);
+        argv = claudeArgv(plan, task.sessionUuid, task.title, mode);
       } catch (err) {
         console.warn(`[assistant-start] argv for ${taskId} refused: ${(err as Error).message}`);
         return c.json({ error: "launch_spec_refused" }, 409);
       }
+      // Start once across WebUI servers: the row says "started" under the lock before the process exists.
+      let claim: Awaited<ReturnType<typeof claimStartSlot>>;
+      try {
+        claim = await claimStartSlot(deps.store, taskId, plan.assistant, { mode, from: slot }, now());
+      } catch (err) {
+        console.warn(`[assistant-start] task ${taskId}: start not recorded, nothing started: ${(err as Error).message}`);
+        return c.json({ error: "state_not_saved" }, 503);
+      }
+      if (!claim.ok) return c.json({ error: claim.error }, claim.error === "task_not_found" ? 404 : 409);
       try {
         // `claude` runs Claude Code itself with an argv array: no shell is started and none parses anything.
-        deps.ptyManager.spawn(taskId, { cwd: plan.cwd, claude: { program: exe.file, args: argv }, env: claudeEnv(plan, process.env, agreement.configPath) });
+        const spawned = deps.ptyManager.spawn(taskId, { cwd: plan.cwd, claude: { program: exe.file, args: argv }, env: claudeEnv(plan, process.env, agreement.configPath) });
+        SPAWNED_RUNS.set(spawned, claim.record.runId);
       } catch (err) {
+        // Take the record back only when no process came up (a throw after node-pty started one keeps it, and its exit is this run's).
+        const came = deps.ptyManager.get(taskId);
+        if (came !== undefined) SPAWNED_RUNS.set(came, claim.record.runId);
+        else await releaseStartSlot(deps.store, taskId, claim.record.runId, claim.prior).catch((e: unknown) => console.warn(`[assistant-start] task ${taskId}: failed start not taken back: ${(e as Error).message}`));
         if (err instanceof PtySpawnFailedError && err.isLikelyCwdError) {
           console.warn(`[assistant-start] ${err.message}`);
           return c.json({ error: "task_cwd_unusable" }, 409);
@@ -197,18 +244,9 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         console.warn(`[assistant-start] spawn failed for ${taskId}: ${(err as Error).message}`);
         return c.json({ error: "pty_spawn_failed" }, 500);
       }
-      // The session runs from here on: a failed save never kills it (that would lose the
-      // operator's work); the answer says so and the next save or refresh catches up.
-      let stateSaved = true;
-      try {
-        deps.store.patch(taskId, { state: "awaiting_external_start", launchedAt: (deps.now ?? (() => new Date()))().toISOString() });
-        await deps.store.persist();
-      } catch (err) {
-        stateSaved = false;
-        console.warn(`[assistant-start] task ${taskId} started but its state was not saved: ${(err as Error).message}`);
-      }
-      console.info(`[assistant-start] started task ${taskId} for assistant ${plan.assistant} (caller: ${caller})`);
-      return c.json({ started: true, taskId, assistant: plan.assistant, kind: plan.kind, caller, stateSaved });
+      console.info(`[assistant-start] started task ${taskId} for assistant ${plan.assistant} (${mode}, caller: ${caller})`);
+      // The state is saved before the start now; `stateSaved` stays in the answer for WU 4A1's callers.
+      return c.json({ started: true, taskId, assistant: plan.assistant, kind: plan.kind, caller, mode, stateSaved: true });
     } finally {
       inFlight.delete(taskId);
     }

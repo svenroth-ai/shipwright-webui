@@ -14,12 +14,18 @@
  *
  * Never gated on org-chart presence: it reports data the task already carries.
  * The org chart only upgrades the id to a display name when it is loaded.
+ *
+ * WU 4A2: when the assistant's session was interrupted (its process is gone
+ * before the task was done: terminal closed, idle reaper, WebUI restart), an
+ * "interrupted" chip follows the pill. The WebUI never starts it again by
+ * itself; the inbox carries the same notice.
  */
 import { Bot } from "lucide-react";
 
 import { useOrgChart } from "../../hooks/useOrgChart";
 import type { ExternalTask } from "../../lib/externalApi";
 import { assistantDisplayName, assistantOwner, type AssistantOwner } from "../../lib/assistantOwner";
+import { isSessionInterrupted } from "../../lib/assistantSession";
 import { formatRelativeTime } from "../../lib/formatTime";
 
 const TONE_CLASS = {
@@ -90,8 +96,26 @@ function OwnedTaskPill({ taskId, owner }: { taskId: string; owner: AssistantOwne
   );
 }
 
+function InterruptedChip({ taskId }: { taskId: string }) {
+  return (
+    <span
+      data-testid={`task-card-session-interrupted-${taskId}`}
+      title="The assistant's session stopped before the task was done. It is not started again by itself."
+      className="inline-flex items-center rounded-[10px] border border-[var(--assistant-line)] px-2 py-[1px] text-[11px] font-semibold text-[var(--assistant)]"
+    >
+      interrupted
+    </span>
+  );
+}
+
 export function TaskCardAssistantPill({ task }: { task: ExternalTask }) {
   const owner = assistantOwner(task);
-  if (!owner) return null;
-  return <OwnedTaskPill taskId={task.taskId} owner={owner} />;
+  const interrupted = isSessionInterrupted(task);
+  if (!owner) return interrupted ? <InterruptedChip taskId={task.taskId} /> : null;
+  return (
+    <>
+      <OwnedTaskPill taskId={task.taskId} owner={owner} />
+      {interrupted && <InterruptedChip taskId={task.taskId} />}
+    </>
+  );
 }

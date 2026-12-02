@@ -1,0 +1,116 @@
+/*
+ * New-assistant wizard (assistant-sessions WU 9A, mockup 9). Only what the
+ * shared `.wz-*` shell does not already provide; token colours only.
+ */
+.aw-label {
+  display: block;
+  margin: 14px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.aw-muted {
+  font-size: 13px;
+  color: var(--muted);
+}
+.aw-pending {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 12px 0;
+}
+.aw-error {
+  font-size: 14px;
+  color: var(--color-error);
+  margin: 12px 0;
+}
+.aw-blocker {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.aw-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent-deep);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.aw-link:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+.aw-box,
+.aw-int,
+.aw-fs {
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 14px 0;
+  max-width: 640px;
+}
+.aw-fs legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.aw-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.aw-row select,
+.aw-fs select {
+  min-height: 36px;
+}
+.aw-seg {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.aw-seg.on {
+  border-color: var(--accent);
+  box-shadow: var(--focus);
+  font-weight: 600;
+}
+.aw-small {
+  min-height: 72px;
+}
+.aw-int h3 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 10px 0 4px;
+}
+.aw-int ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.aw-int-p {
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+.aw-int-g {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.aw-int-i {
+  font-size: 14px;
+  margin: 4px 0;
+}
+.aw-int-i code {
+  font-size: 12px;
+  color: var(--muted);
+}

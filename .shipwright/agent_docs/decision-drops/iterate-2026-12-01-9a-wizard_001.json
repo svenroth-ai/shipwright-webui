@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-01-9a-wizard",
+  "date": "2026-12-01",
+  "section": "Iterate — feature: new-assistant wizard through the Leadwright CLI",
+  "title": "Create assistants through Leadwright's CLI from a five-step wizard",
+  "context": "The legacy lead wizard wrote org files Leadwright no longer reads and its Finish was frozen since WU B2; with no state file every Leadwright surface was hidden, so the first assistant could not be created from the Command Center.",
+  "decision": "New routes under /api/org/assistants (routes/org-assistant-wizard.ts) call wake options, skill check, skill check-task and state create through the B2 CLI client; writes go behind the operator-route guard with the secret on stdin. An absent state file with a contract-v1 CLI offers create; broken stays broken.",
+  "consequences": "The legacy wizard, its verdict/commit routes and the pre-flight transport are gone. Leadwright stores neither the purpose answer nor NG ticks, and the intent task needs an existing assistant owning the skill; both are carried over to WU 9B.",
+  "rationale": "One CLI path keeps every Leadwright write validated by Leadwright itself; projecting replies keeps host paths and stderr server-side; read checks (Sec-Fetch-Site, client header, single-flight) stop another page from starting Leadwright processes.",
+  "rejected": "Keeping the seven questions and swapping only Finish (they no longer map to the record); a terminal-only create (no UI path for the first assistant); doing nothing.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-01-9a-wizard-new-assistant-wizard.md"
+}

@@ -24,6 +24,9 @@
  *   has a skill, not a charter, and Leadwright reads no charter file.)
  *   GET /api/org/leads/:leadId/{page,skill,control-status} — the assistant
  *     page's reads (WU 14B, `org-assistant.ts`).
+ *   GET /api/org/domains — the shared domain vocabulary.
+ *   (The new-assistant wizard's `/api/org/assistants*` routes are their own
+ *   router, `org-assistant-wizard.ts`, mounted next to this one: WU 9A.)
  *   POST /api/org/leads/:leadId/learnings/list, GET /api/org/learning-fold-reminders
  *     — WU 10, `org-learnings.ts`.
  *   GET /api/org/archived, GET /api/org/archived/:leadId/restore-preview,
@@ -54,13 +57,12 @@ import type { BeatRegisterLockOptions } from "../external/org/beat-register-rele
 import { requireChartLead } from "./org-chart-lead-guard.js";
 import { registerOrgWriteActions } from "./org-writes.js";
 import { orgWriteGuard } from "./org-write-guard.js";
-import { registerLeadSetupWizardRoutes } from "./org-lead-setup-wizard.js";
 import { registerAssistantPageRoutes } from "./org-assistant.js";
 import { registerLearningRoutes } from "./org-learnings.js";
 import { registerAssistantItemsRoute } from "./org-approvals.js";
 import { registerArchivedRoutes } from "./org-archived.js";
 import { createCliReadLimiter } from "./org-cli-read-gate.js";
-import type { TaskDomainLookup } from "../external/org/domains.js";
+import { domainsCore, type TaskDomainLookup } from "../external/org/domains.js";
 import type { LeadsRosterResponse } from "../types/org.js";
 
 const NO_TASKS: TaskTitleLookup = { get: () => undefined };
@@ -82,9 +84,8 @@ export interface OrgApiRouterDeps {
    *  taskIds instead of a real title. Also backs (W14)
    *  `GET /api/org/domains`' task-domain aggregation. */
   store?: TaskTitleLookup & TaskDomainLookup;
-  /** iterate-2026-09-07-leadwright-setup-wizard (W14) — see OrgRouterDeps. */
+  /** The configured Leadwright checkout (the assistant page's CLI reads). */
   leadwrightCheckoutRoot?: string;
-  webuiBaseUrl?: string;
   /** WU 14A: the operator-route guard (built on the CORS policy, `external-routes-wiring.ts`) for the restore. */
   operatorRouteGuard?: MiddlewareHandler;
 }
@@ -254,11 +255,10 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
   // must never be answered with another caller's result); the reminders GET only reads leadwright.json.
   registerLearningRoutes(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot });
   registerAssistantItemsRoute(app, { leadsRoot, openSync: deps.openSync }); // WU 6: what waits for the operator
-  registerLeadSetupWizardRoutes(app, {
-    leadsRoot,
-    leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot,
-    webuiBaseUrl: deps.webuiBaseUrl ?? "http://localhost:5173",
-    store: deps.store,
+  // The shared domain vocabulary (the New Issue form's domain select).
+  app.get("/api/org/domains", (c) => {
+    const result = domainsCore({ leadsRoot, store: deps.store ?? { list: () => [] } });
+    return c.json(result.body, result.status);
   });
 
   return app;

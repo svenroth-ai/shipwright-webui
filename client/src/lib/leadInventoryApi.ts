@@ -22,6 +22,7 @@ export type BeatStepBand = (typeof BEAT_STEP_BANDS)[number];
 export type BeatStepEffect =
   | { kind: "card"; taskId: string }
   | { kind: "decision"; decisionKey: string }
+  | { kind: "output"; outputId: string }
   | { kind: "none" };
 
 export interface BeatStep {

@@ -357,6 +357,14 @@ export class PtyManager {
   private readonly headlessMirrorEnabled: boolean;
   private readonly expectedTerminalVersion: string;
   private createGate: PtyCreateGate | null = null;
+  /** WU 4A2 — told when a pty's process is gone (any cause), after cleanup. */
+  private exitListener: ((taskId: string, meta: PtyHandleMeta) => void) | null = null;
+  /**
+   * taskId -> when kill() ran and which pty it killed, until that pty's exit
+   * is seen (WU 4A2: no new start meanwhile). Keyed by the entry too: a late
+   * exit of an older killed pty never clears a newer pty's marker.
+   */
+  private stopping = new Map<string, { since: number; entry: PtyEntry }>();
   private readonly watchdogStuckThresholdBytes: number;
   private readonly watchdogStuckDurationMs: number;
   private readonly watchdogIntervalMs: number;
@@ -392,6 +400,7 @@ export class PtyManager {
     this.idleReaper = new IdleReaper({
       timeoutMs: this.idleTimeoutMs,
       onReap: (taskId) => this.kill(taskId),
+      now: () => this.nowFn(),
     });
     this.scrollbackStore = opts.scrollbackStore;
     this.snapshotStore = opts.snapshotStore;
@@ -451,6 +460,21 @@ export class PtyManager {
   /** WU 4A1 — asked before a SHELL pty is created (see pty-create-gate.ts). */
   setCreateGate(gate: PtyCreateGate | null): void {
     this.createGate = gate;
+  }
+
+  /** WU 4A2 — the start route's owner records an interrupted assistant session from this. */
+  setExitListener(listener: ((taskId: string, meta: PtyHandleMeta) => void) | null): void {
+    this.exitListener = listener;
+  }
+
+  /** When a killed pty of the task has not exited yet: the time of the kill; else null. */
+  stoppingSince(taskId: string): number | null {
+    return this.stopping.get(taskId)?.since ?? null;
+  }
+
+  /** WU 4A2 — an assistant pty past its first idle timeout: when it will be reaped (epoch ms), else null. */
+  idleHint(taskId: string): number | null {
+    return this.idleReaper.hint(taskId);
   }
 
   /** True when no pty exists for the task and the create gate refuses a shell for it. */
@@ -572,9 +596,11 @@ export class PtyManager {
       if (entry.closing && this.scrollbackStore) {
         this.appendShellStoppedMarker(taskId);
       }
-      this.cleanup(taskId);
+      if (this.stopping.get(taskId)?.entry === entry) this.stopping.delete(taskId);
+      if (this.entries.get(taskId) === entry) this.cleanup(taskId); // a late exit never tears down a newer pty of the task
       // D01/F01 — release a delete-cascade kill() awaiting full teardown.
       entry.onExitDone?.();
+      try { this.exitListener?.(taskId, meta); } catch { /* a listener never breaks teardown */ }
     });
 
     this.touchIdle(entry);
@@ -720,6 +746,7 @@ export class PtyManager {
     // so a parked flush / stuck-shell onData can't resurrect the wiped side-files.
     entry.closing = true;
     entry.tornDown = true;
+    this.stopping.set(taskId, { since: this.nowFn(), entry });
     // D01/F01 — a live entry guarantees onExit fires; `exited` = the marker append.
     const exited = new Promise<void>((r) => { entry.onExitDone = r; });
     try {
@@ -1210,7 +1237,7 @@ export class PtyManager {
 
   // Orphan grace is attachment-gated (idle-reaper.ts): armed only when no client is attached.
   private touchIdle(entry: PtyEntry): void {
-    this.idleReaper.touch(entry.meta.taskId, entry.connSubs.size);
+    this.idleReaper.touch(entry.meta.taskId, entry.connSubs.size, isClaudeProgram(entry.meta.shell));
   }
 
   /**

@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-01-4a2-launch-once-liveness",
+  "date": "2026-12-01",
+  "section": "Iterate — feature: assistant session starts once; liveness and interrupted sessions",
+  "title": "An assistant session starts once across servers; a dead one is recorded, shown and resumed on request",
+  "context": "4A1's start-once guard was per process, and a started session that died left its task stuck with the claim held and nothing on screen; both were carried into 4A2 as MUSTs.",
+  "decision": "Record the start on the task row (assistantSession) by a compare-and-set under the store lock before the pty exists; answer liveness on GET start-in-terminal; record dead sessions interrupted and resume them only on a new start by the same assistant; give assistant ptys a 4x idle grace with an inbox notice first.",
+  "consequences": "A start that cannot be recorded starts nothing (503). LW 4B must treat already_started as running and state_not_saved as retry. One server per machine stays supported; two servers on this build are safe, mixed versions are not.",
+  "rationale": "The task row is the one place every server sharing the task list sees, so the lock-protected write is the only start-once that also survives a restart; the WebUI never restarts a session itself so Leadwright keeps deciding.",
+  "rejected": "A standing 60 s sweep (dropped after the architecture reviews); interrupted derived only on read (other servers and the daemon could not see it); a separate starting phase; killing the operator's pre-claim shell.",
+  "commit": "",
+  "architecture_impact": "data-flow",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-01-4a2-launch-once-liveness.md"
+}
