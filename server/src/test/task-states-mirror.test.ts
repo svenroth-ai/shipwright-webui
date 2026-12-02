@@ -49,20 +49,24 @@ const defShape = (src: string): string[] => {
 };
 
 describe("Task-state mirror parity (server ↔ client)", () => {
+  // @covers FR-01.01
   it("palette is identical, in order", () => {
     expect(tuple(client, "TASK_STATE_COLORS")).toEqual(tuple(server, "TASK_STATE_COLORS"));
     expect(tuple(server, "TASK_STATE_COLORS")).toEqual([...TASK_STATE_COLORS]);
   });
 
+  // @covers FR-01.01
   it("limits are identical", () => {
     expect(num(client, "MAX_CUSTOM_TASK_STATES")).toBe(MAX_CUSTOM_TASK_STATES);
     expect(num(client, "MAX_TASK_STATE_LABEL")).toBe(MAX_TASK_STATE_LABEL);
   });
 
+  // @covers FR-01.01
   it("TaskStateDef has the same members", () => {
     expect(defShape(client)).toEqual(defShape(server));
   });
 
+  // @covers FR-01.01
   it("the three builtins mirror the three board columns and are locked", () => {
     expect(BUILTIN_TASK_STATES.map((b) => b.column)).toEqual(["backlog", "in_progress", "done"]);
     expect(BUILTIN_TASK_STATES.every((b) => b.builtin === true && b.id.startsWith("builtin-"))).toBe(true);

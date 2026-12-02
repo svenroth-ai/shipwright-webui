@@ -9,7 +9,6 @@
  *   - a task state set from the card menu shows as a badge and filters;
  *   - tags added in the Edit dialog show on the card and filter (any / all).
  */
-// @covers FR-01.01
 import { expect, test } from "@playwright/test";
 
 import { cleanupBoard, seedBoard, type BoardFixture } from "../helpers/board-fixture";
@@ -28,6 +27,7 @@ test.describe("Board: search, task state, tags", () => {
     await cleanupBoard(request, board);
   });
 
+  // @covers FR-01.01
   test("Edit dialog from the board accepts Space and Enter", async ({ page }) => {
     await page.goto("/");
     const id = board!.task.taskId;
@@ -46,6 +46,7 @@ test.describe("Board: search, task state, tags", () => {
     await expect(title).toHaveValue("a b");
   });
 
+  // @covers FR-01.01
   test("search narrows the board by title", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId(`task-card-${board!.task.taskId}`)).toBeVisible();
@@ -56,6 +57,7 @@ test.describe("Board: search, task state, tags", () => {
     await expect(page.getByTestId(`task-card-${board!.task.taskId}`)).toBeVisible();
   });
 
+  // @covers FR-01.01
   test("task state: set from the card menu, badge shows, filter narrows", async ({ page }) => {
     await page.goto("/");
     const id = second!.taskId;
@@ -71,6 +73,7 @@ test.describe("Board: search, task state, tags", () => {
     await expect(page.getByTestId(`task-card-${board!.task.taskId}`)).toHaveCount(0);
   });
 
+  // @covers FR-01.01
   test("tags: add in Edit dialog, chips on the card, filter by tag", async ({ page }) => {
     await page.goto("/");
     const id = second!.taskId;

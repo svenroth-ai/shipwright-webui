@@ -51,6 +51,7 @@ describe("normalizeCustomTaskStates", () => {
     expect(normalizeCustomTaskStates(many).ok).toBe(false);
   });
 
+  // @covers FR-01.01
   it("isTaskStateId is a slug check", () => {
     expect(isTaskStateId("under-review")).toBe(true);
     expect(isTaskStateId("Under")).toBe(false);

@@ -50,6 +50,7 @@ describe("task state", () => {
     expect(matchesTaskState(paused, new Set())).toBe(true);
   });
 
+  // @covers FR-01.01
   it("counts per state with a bucket for unset", () => {
     const m = countTaskStates([t({ taskStateId: "a" }), t({ taskStateId: "a" }), t({})]);
     expect(m.get("a")).toBe(2);
