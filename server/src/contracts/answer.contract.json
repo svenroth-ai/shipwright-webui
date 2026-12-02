@@ -45,8 +45,8 @@
     "toolPending": "when that entry is an assistant message calling any tool other than AskUserQuestion, the tool still runs or waits for a permission: tool_pending"
   },
   "writes": {
-    "text": "no question pending, the last turn an assistant reply, no menu on screen and the input box visibly empty (only the prompt glyph or Claude Code's 'Try ...' hint on its line): '\\u001b[200~' + '(from <assistant name>) ' + the sanitised answer + '\\u001b[201~' + exactly one '\\r'. Sanitising: NFC, \\r\\n and \\r become \\n, every C0 control except \\n and \\t, DEL and C1 (0x7F-0x9F) removed, trimmed; longer than 4000 characters after sanitising is refused (too_long), never cut.",
-    "menu": "a pending single-question, single-select AskUserQuestion whose options include the answer exactly (after trimming), with the picker on screen showing that option: exactly one raw digit (1-9), no bracketed paste, no carriage return (spike WU S).",
+    "text": "no question pending, the last turn an assistant reply, no menu on screen and the input box visibly empty (only the prompt glyph or Claude Code's 'Try ...' hint on its line): '\\u001b[200~' + '(from <assistant name>) ' + the sanitised answer + '\\u001b[201~' + exactly one '\\r'. Sanitising: NFC, \\r\\n and \\r become \\n, every C0 control except \\n and \\t, DEL and C1 (0x7F-0x9F) removed, trimmed, and any later line starting with '(from ' quoted with '> ' (only the first line carries origin); longer than 4000 characters after sanitising is refused (too_long), never cut.",
+    "menu": "a pending single-question, single-select AskUserQuestion whose options include the answer exactly (after trimming), with the picker on screen showing the question and that exact option, its highlight on an option row: exactly one raw digit (1-9), no bracketed paste, no carriage return (spike WU S).",
     "writtenHash": "sha256 (hex) over the answer-carrying bytes, UTF-8: for text the prefix plus the sanitised answer, for a menu the one digit; never the paste markers or the carriage return."
   },
   "brakes": {
@@ -117,6 +117,8 @@
     "turn_moved": "turnRef no longer names where the conversation stands",
     "tool_pending": "the transcript's last turn calls a tool other than AskUserQuestion: the session is running it or waiting for a permission, not for an answer",
     "typing": "the operator wrote input into the terminal within typingWindowMs (also when it happens while the route checks)",
+    "pty_busy": "an earlier write to the terminal (a large paste) is still draining; the answer is never queued behind it",
+    "session_busy": "the screen shows Claude Code working on a turn ('esc to interrupt')",
     "screen_unavailable": "the terminal's screen cannot be read; nothing is written blind",
     "trust_dialog": "Claude Code's folder trust dialog is on screen",
     "permission_prompt": "a Claude Code permission prompt is on screen; those stay with the operator",
@@ -124,6 +126,7 @@
     "multi_select": "the pending question allows more than one choice",
     "not_an_option": "the answer is not exactly one of the pending question's option labels (or its number is above 9)",
     "menu_not_on_screen": "a question is pending but its picker, with that option, is not on screen",
+    "menu_input_active": "the picker's highlight is not on one of the question's numbered options (e.g. on 'Type something', where a digit would become text in the operator's draft), or no highlight is found",
     "menu_open": "a menu is open that the transcript does not show as a pending question (or free text was sent into a menu)",
     "not_waiting": "free text: the transcript's last turn is a user entry (a tool_result or a just-sent prompt), so the model is still working; answer once its reply is there",
     "input_not_empty": "free text: the input box line is not visibly empty (an unsent draft, or no input box found); nothing is sent with or over the operator's text",
@@ -133,7 +136,7 @@
     "session_hourly_limit": "3 answers were sent to this session within the last hour"
   },
   "consumerRules": [
-    "Every refusal is final for that turnRef except answer_in_progress, typing, tool_pending, not_waiting, input_not_empty, screen_unavailable and transcript_unreadable, which may clear on their own; read the transcript again before a new request.",
+    "Every refusal is final for that turnRef except answer_in_progress, typing, pty_busy, session_busy, tool_pending, not_waiting, input_not_empty, screen_unavailable and transcript_unreadable, which may clear on their own; read the transcript again before a new request.",
     "On already_answered or session_hourly_limit the watcher falls back to propose for that session (brief 4a) and audits loop_brake_hit on its side.",
     "Store writtenHash with the turnRef. For a TEXT answer, an evidence turn whose text hashes to it was injected by a watcher, not written by the operator (whether Claude Code journals the pasted text byte-identical is not yet proven live). A MENU answer is identified by its turnRef (the tool_use id) and the tool_result that follows, never by writtenHash: the transcript records the chosen label, not the digit.",
     "A menu answer with landed false was written once and is not retried by the WebUI; do not send it again for the same turn (already_answered under either of its names).",
@@ -142,7 +145,9 @@
   "knownGap": [
     "Claude Code may journal an AskUserQuestion tool_use only together with its tool_result, after the answer (server/src/core/terminal-prompt-detect.ts, May 2026). If that holds on the CLI in use, no question is ever pending in the transcript and every menu answer is refused menu_open. The gated live test server/src/external/assistant-answer/answer-route.live.test.ts is the proof.",
     "The route reads the transcript of the task's session (sessionUuid). After /clear or /resume inside the same terminal, Claude Code writes a NEW transcript; the old one stays frozen, so its turnRef keeps matching. The typing window, the screen checks and the empty-input-box check still apply, but the route cannot tell that the conversation on screen is a different one.",
-    "The free-text path reads the input box from the headless mirror, which is fed asynchronously and can lag the terminal by a moment; the transcript-side tool_pending guard does not depend on it."
+    "The free-text path reads the input box from the headless mirror, which is fed asynchronously and can lag the terminal by a moment; the transcript-side tool_pending guard does not depend on it.",
+    "A free-text answer longer than one write chunk (about 512 bytes) that fails mid-burst asynchronously leaves the bracketed paste open in the terminal; the route has already answered 200. Keep answers short; the operator sees it in the terminal.",
+    "Mouse reports (scroll, select) do not count as operator input; Claude Code's pickers and input box are driven by the keyboard."
   ],
   "errors": [
     {

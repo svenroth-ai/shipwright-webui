@@ -84,6 +84,7 @@ export function answerHarness(o: HarnessOptions = {}) {
     get: vi.fn(() => (o.ptyProgram === null ? undefined : (meta as never))),
     write: vi.fn((_id: string, data: string, from?: "operator" | "server") => void writes.push({ data, from })),
     lastInputAt: vi.fn(() => lastInput),
+    writeIdle: vi.fn(() => true),
     peekTerminalText: vi.fn(() => screen),
   };
   const row = { taskId: TASK_ID, sessionUuid: SESSION_UUID, title: "Weekly plan", state: "awaiting_external_start", claimedBy: WATCHER, ...o.task } as ExternalTask;

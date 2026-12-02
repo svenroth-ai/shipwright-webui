@@ -10,6 +10,8 @@
  *   menu               a selection menu is open (the AskUserQuestion picker,
  *                      or any other numbered menu); `block` is the picker as
  *                      `extractTerminalPrompt` cuts it, when it is one
+ *   busy               Claude Code is working ("esc to interrupt"): nothing
+ *                      is typed into a turn in progress
  *   prompt             none of the above: the session's own input box;
  *                      `inputEmpty` only when its line is positively empty
  *                      (the glyph alone, or Claude Code's "Try ..." hint):
@@ -28,6 +30,7 @@ export type ScreenState =
   | { kind: "trust_dialog" }
   | { kind: "permission_prompt" }
   | { kind: "menu"; block: string | null }
+  | { kind: "busy" }
   | { kind: "prompt"; inputEmpty: boolean };
 
 const BOX = /^[\s│┃|]+|[\s│┃|]+$/g;
@@ -53,6 +56,7 @@ export function readScreen(screen: string | null): ScreenState {
   if (menuMarker && PERMISSION_CUES.some((re) => re.test(tail))) return { kind: "permission_prompt" };
   const block = extractTerminalPrompt(screen);
   if (block !== null || menuMarker) return { kind: "menu", block };
+  if (/esc to interrupt/i.test(tail)) return { kind: "busy" };
   return { kind: "prompt", inputEmpty: inputBoxEmpty(screen) };
 }
 
@@ -74,4 +78,13 @@ export function optionOnScreen(block: string, n: number, label: string, question
   if (!shown.includes(asked)) return false;
   const end = full.length > 24 ? "" : "(?=\\s|$)";
   return new RegExp(`(?:^|[\\s❯>])${n}\\.\\s+${escapeRe(head)}${end}`).test(shown);
+}
+
+/**
+ * The picker's highlight (`❯`) sits on a numbered option row 1..count, never on "Type something" or
+ * "Chat about this" (a digit typed there becomes text in the operator's draft). No highlight: refused.
+ */
+export function focusOnOption(block: string, count: number): boolean {
+  const m = /❯\s*(\d+)\./.exec(block);
+  return m !== null && Number(m[1]) >= 1 && Number(m[1]) <= count;
 }

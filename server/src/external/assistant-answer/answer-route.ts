@@ -48,9 +48,9 @@ import { isClaudeProgram } from "../../terminal/shell-kind.js";
 import type { ReadStateFn } from "../assistant-start/assistant-task.js";
 import { ASSISTANT_ID_RE } from "../assistant-start/launch-spec-check.js";
 import { PREVIEW_CHARS, answerLinesFor, brakeHit, type AnswerAudit, type SentRecord } from "./answer-audit.js";
-import { optionOnScreen, readScreen } from "./answer-screen.js";
+import { focusOnOption, optionOnScreen, readScreen } from "./answer-screen.js";
 import { REFUSAL_MESSAGES as MESSAGES, type AnswerRefusal } from "./answer-reasons.js";
-import { MAX_ANSWER_CHARS, menuAnswerBytes, sanitiseAnswer, textAnswerBytes, type AnswerBytes } from "./answer-text.js";
+import { MAX_ANSWER_CHARS, quoteOriginLines, menuAnswerBytes, sanitiseAnswer, textAnswerBytes, type AnswerBytes } from "./answer-text.js";
 import { questionAnswered, readTurn, turnKeys, turnMatches, type TranscriptFs } from "./transcript-turn.js";
 
 export const ANSWER_ROUTE = "/api/external/tasks/:id/answer";
@@ -66,7 +66,7 @@ export { ANSWER_REFUSAL_REASONS } from "./answer-reasons.js";
 
 export interface AnswerRouteDeps {
   store: { get(taskId: string): ExternalTask | undefined };
-  ptyManager: Pick<PtyManager, "get" | "write" | "lastInputAt" | "peekTerminalText">;
+  ptyManager: Pick<PtyManager, "get" | "write" | "lastInputAt" | "writeIdle" | "peekTerminalText">;
   leadsRoot: string;
   readState: ReadStateFn;
   verifyToken: (presented: string) => DaemonTokenCheck;
@@ -142,9 +142,11 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
     if (!turnMatches(turn, req.turnRef)) return { ok: false, reason: "turn_moved" };
     if (turn.toolPending) return { ok: false, reason: "tool_pending" };
     if (typing(taskId)) return { ok: false, reason: "typing" };
+    if (!deps.ptyManager.writeIdle(taskId)) return { ok: false, reason: "pty_busy" };
     const screen = readScreen(deps.ptyManager.peekTerminalText(taskId));
     if (screen.kind === "unavailable") return { ok: false, reason: "screen_unavailable" };
     if (screen.kind === "trust_dialog" || screen.kind === "permission_prompt") return { ok: false, reason: screen.kind };
+    if (screen.kind === "busy") return { ok: false, reason: "session_busy" };
 
     let bytes: AnswerBytes;
     let record: Omit<SentRecord, "writtenHash">;
@@ -158,6 +160,7 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
       const index = question.options.indexOf(req.answer.trim());
       if (index < 0 || index > 8) return { ok: false, reason: "not_an_option" };
       if (screen.kind !== "menu" || screen.block === null || !optionOnScreen(screen.block, index + 1, question.options[index], question.question)) return { ok: false, reason: "menu_not_on_screen" };
+      if (!focusOnOption(screen.block, question.options.length)) return { ok: false, reason: "menu_input_active" };
       bytes = menuAnswerBytes(index + 1);
       record = { ...base, kind: "menu", option: index + 1, label: question.options[index].slice(0, PREVIEW_CHARS) };
     } else {
@@ -165,7 +168,7 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
       if (screen.kind === "menu") return { ok: false, reason: "menu_open" };
       if (turn.lastType !== "assistant") return { ok: false, reason: "not_waiting" };
       if (!screen.inputEmpty) return { ok: false, reason: "input_not_empty" };
-      const clean = sanitiseAnswer(req.answer);
+      const clean = quoteOriginLines(sanitiseAnswer(req.answer));
       if (clean === "") return { ok: false, reason: "empty_answer" };
       if (clean.length > MAX_ANSWER_CHARS) return { ok: false, reason: "too_long" };
       bytes = textAnswerBytes(name, clean);

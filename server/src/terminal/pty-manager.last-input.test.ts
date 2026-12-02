@@ -42,4 +42,14 @@ describe("pty manager: lastInputAt", () => {
   it("a task without a pty has no input time", () => {
     expect(manager().mgr.lastInputAt("other")).toBeNull();
   });
+
+  // @covers FR-01.10
+  it("writeIdle: true with nothing draining, false while a chunked burst is in flight or for a task without a pty", () => {
+    const m = manager();
+    expect(m.mgr.writeIdle("t")).toBe(true);
+    expect(m.mgr.writeIdle("other")).toBe(false);
+    const entry = (m.mgr as unknown as { entries: Map<string, { chunkWriteBusy?: boolean }> }).entries.get("t")!;
+    entry.chunkWriteBusy = true;
+    expect(m.mgr.writeIdle("t")).toBe(false);
+  });
 });

@@ -41,6 +41,11 @@ export function sanitiseAnswer(text: string): string {
 }
 
 /** The origin prefix: the assistant's name, sanitised and on one line. */
+/** Only the first line carries origin: a later line starting "(from " is quoted ("> "), so no answer forges a second origin. */
+export function quoteOriginLines(text: string): string {
+  return text.split("\n").map((line, i) => (i > 0 && /^\s*\(from\b/i.test(line) ? `> ${line}` : line)).join("\n");
+}
+
 export function originPrefix(assistantName: string): string {
   const name = sanitiseAnswer(assistantName).replace(/\s+/g, " ").slice(0, 80);
   return `(from ${name}) `;

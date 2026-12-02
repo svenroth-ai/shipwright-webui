@@ -8,8 +8,8 @@ import { MAX_ANSWER_CHARS } from "./answer-text.js";
 
 export const ANSWER_REFUSAL_REASONS = [
   "not_watched", "assistant_not_active", "assistant_not_acting", "task_done", "answer_in_progress", "no_session",
-  "no_transcript", "transcript_unreadable", "turn_moved", "tool_pending", "typing", "screen_unavailable", "trust_dialog",
-  "permission_prompt", "multi_question", "multi_select", "not_an_option", "menu_not_on_screen", "menu_open",
+  "no_transcript", "transcript_unreadable", "turn_moved", "tool_pending", "typing", "pty_busy", "session_busy", "screen_unavailable", "trust_dialog",
+  "permission_prompt", "multi_question", "multi_select", "not_an_option", "menu_not_on_screen", "menu_input_active", "menu_open",
   "not_waiting", "input_not_empty", "empty_answer", "too_long", "already_answered", "session_hourly_limit",
 ] as const;
 export type AnswerRefusal = (typeof ANSWER_REFUSAL_REASONS)[number];
@@ -26,6 +26,8 @@ export const REFUSAL_MESSAGES: Record<AnswerRefusal, string> = {
   turn_moved: "the conversation moved on since turnRef",
   tool_pending: "the session is running a tool or waiting for a permission; it is not waiting for an answer",
   typing: "the operator is typing in this session",
+  pty_busy: "an earlier write to this terminal is still draining; nothing is queued behind it",
+  session_busy: "the session is working on a turn",
   screen_unavailable: "the session's screen cannot be read; nothing is written blind",
   trust_dialog: "the session shows the folder trust dialog",
   permission_prompt: "the session shows a permission prompt; those stay with the operator",
@@ -33,6 +35,7 @@ export const REFUSAL_MESSAGES: Record<AnswerRefusal, string> = {
   multi_select: "the open question allows more than one choice",
   not_an_option: "the answer is not one of the question's options",
   menu_not_on_screen: "the question is not shown on screen with that option",
+  menu_input_active: "the picker's highlight is not on one of the question's options (the operator may be typing a custom answer)",
   menu_open: "a menu is open; free text is never typed into it",
   not_waiting: "the model is still working on its turn; free text waits for its reply",
   input_not_empty: "the session's input box is not visibly empty; an unsent draft is never sent with an answer",

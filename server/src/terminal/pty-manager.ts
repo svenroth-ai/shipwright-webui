@@ -648,6 +648,7 @@ export class PtyManager {
   }
 
   lastInputAt(taskId: string): number | null { return this.entries.get(taskId)?.lastInputAt ?? null; } // WU 11: the operator's last input (ms)
+  writeIdle(taskId: string): boolean { const e = this.entries.get(taskId); return e !== undefined && !e.chunkWriteBusy && !e.pendingWrites?.length; } // WU 11: an answer is written now, never queued
 
   /**
    * Sibling of `write()` for a `mouse`-tagged SGR report (iterate-2026-08-24-
