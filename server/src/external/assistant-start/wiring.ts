@@ -15,6 +15,10 @@
  *     operator route (the Org page's restore) shares the same policy and
  *     the same audit file instead of opening a second sink on it.
  *
+ *   - WU 11: mounts the watcher answer route (POST .../answer, daemon token
+ *     only) and its Mission activity read (GET .../answers) on the same
+ *     router; the route keeps its own audit in the data folder.
+ *
  *   - WU 4A2: mounts the liveness read (GET on the start route's path, same
  *     auth), records an interrupted session when its pty exits (the pty
  *     manager's exit listener) and, when `sweepAtBoot` is set, once at boot
@@ -30,6 +34,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { verifyDaemonToken } from "../../core/leadwright-daemon-token.js";
+import { fileAnswerAudit } from "../assistant-answer/answer-audit.js";
+import { registerAnswerRoutes } from "../assistant-answer/answer-route.js";
 import { readLeadwrightState } from "../../core/leadwright-state-reader.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import type { AggregatedEntry } from "../inbox/_types.js";
@@ -64,6 +70,8 @@ export interface AssistantStartWiringDeps {
   jsonlExistsOnDisk?: (sessionUuid: string) => Promise<boolean>;
   /** The transcript's mtime (ms) or null; did_not_start for a resumed session (WU 4A3). */
   transcriptMtimeMs?: (sessionUuid: string) => Promise<number | null>;
+  /** WU 11 — the transcript file of a session, or null; without it the answer route finds no transcript. */
+  transcriptPath?: (sessionUuid: string) => Promise<string | null>;
   readState?: ReadStateFn;
   audit?: OperatorRouteAuditSink;
   /** The claim fields on disk (default: read from `<dataDir>/sdk-sessions.json`). */
@@ -121,6 +129,15 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
     readState,
     claudeExecutable: () => resolveClaudeExecutable(),
     jsonlExistsOnDisk: deps.jsonlExistsOnDisk,
+  });
+  registerAnswerRoutes(router, {
+    store: deps.store,
+    ptyManager: deps.ptyManager,
+    leadsRoot: deps.leadsRoot,
+    readState,
+    verifyToken: (presented) => verifyDaemonToken(presented),
+    transcriptPath: deps.transcriptPath ?? (async () => null),
+    audit: fileAnswerAudit(deps.dataDir),
   });
   const launchRefusal = (task: ExternalTask): string | null => {
     const kind = verdictOf(task).kind;

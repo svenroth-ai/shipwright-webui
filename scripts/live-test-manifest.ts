@@ -20,7 +20,10 @@
 export const LIVE_GATE_ENV = "SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS";
 
 /** Every test file gated on `LIVE_GATE_ENV`, relative to the repo root. */
-export const LIVE_TEST_FILES = ["server/src/external/assistant-start/start-route.live.test.ts"] as const;
+export const LIVE_TEST_FILES = [
+  "server/src/external/assistant-start/start-route.live.test.ts",
+  "server/src/external/assistant-answer/answer-route.live.test.ts",
+] as const;
 
 export interface LiveProof {
   /** The requirement (or requirement slice) whose proof lives only here. */
@@ -42,7 +45,7 @@ export const PENDING_LIVE_PROOFS: readonly string[] = [
   "when the transcript file first appears against the 120 s did_not_start window (file written before the first turn?), and for a resume",
   "a hard kill of the server (taskkill /F) with a running session: does claude.exe survive",
   "the transcript first user message equals firstPromptLine byte for byte for a task text with % & | ^ \" < >",
-  "one process and one kill-tree check for the claude.exe pty; one digit answer; no trust dialog when <leadsRoot> is trusted",
+  "one process and one kill-tree check for the claude.exe pty; no trust dialog when <leadsRoot> is trusted (the one digit answer has its own gated file since WU 11)",
   "whether Leadwright generated --settings denies Read and Bash on daemon.token and the operator secret path",
 ];
 
@@ -55,5 +58,10 @@ export const LIVE_PROOFS: readonly LiveProof[] = [
     requirement: "assistant-sessions AS-1 (a real assistant task starts through the start route in a server pty)",
     files: ["server/src/external/assistant-start/start-route.live.test.ts"],
     note: "POST /api/external/tasks/:id/start-in-terminal on a temp port, with a temp task list, a real PtyManager over node-pty and the real claude executable: the pty comes up, the process stays alive, the GET liveness answers running or waiting_for_you, never interrupted or did_not_start, and killing the pty records the session interrupted. The unit tests prove every refusal with a recording pty; only a real process shows the argv the route builds is one Claude Code accepts and keeps running.",
+  },
+  {
+    requirement: "assistant-sessions AS-6 (a watcher answers an open AskUserQuestion menu with one raw digit through the answer route)",
+    files: ["server/src/external/assistant-answer/answer-route.live.test.ts"],
+    note: "A real claude in a real pty (production size 120 x 30, CLI default model) opens a single-question menu; the test checks the picker on the headless mirror and the pending AskUserQuestion in the real transcript, sends the answer through the route and waits for the tool_result and the reply. Unit tests prove every refusal and the exact bytes with a recording pty; only a real CLI shows whether the question is journaled before the answer (the contract's knownGap) and that one digit selects and submits.",
   },
 ];

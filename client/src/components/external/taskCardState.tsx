@@ -11,14 +11,21 @@ import { AlertTriangle, CheckCircle2, Circle, Loader, PauseCircle, Zap } from "l
 
 import type { ExternalTaskState } from "../../lib/externalApi";
 
-/** Small muted pill showing the ExternalTaskState verbatim. */
+/**
+ * The SESSION state, verbatim — a quiet technical indicator (dot + word, no
+ * filled pill) so it reads as machine liveness next to the user-owned, coloured
+ * TASK-state badge (iterate-2026-12-02-board-task-state-search-triage-perf).
+ */
 export function StatePill({ state }: { state: ExternalTaskState }) {
   const tone = statePillTone(state);
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-[10px] px-2 py-[2px] text-[11px] font-semibold"
-      style={{ background: tone.bg, color: tone.fg }}
+      className="inline-flex items-center gap-1 text-[11px] font-medium"
+      style={{ color: tone.fg }}
+      title={`Session state: ${state}`}
+      data-testid="session-state"
     >
+      <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: tone.fg }} aria-hidden="true" />
       {state}
     </span>
   );

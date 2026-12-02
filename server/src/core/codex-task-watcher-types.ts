@@ -36,7 +36,8 @@ export interface CodexTaskWatcherStore {
 export interface CodexTaskWatcherPtyManager {
   getLastDataAt(taskId: string): number | null;
   attachCount(taskId: string): number;
-  write(taskId: string, data: string): void;
+  /** `"server"`: the nudge is not operator input (WU 11, `PtyManager.lastInputAt`). */
+  write(taskId: string, data: string, from?: "operator" | "server"): void;
 }
 
 export interface CodexTaskWatcherDeps {

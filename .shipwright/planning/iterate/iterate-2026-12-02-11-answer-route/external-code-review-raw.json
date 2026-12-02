@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "**Findings**\n\n- Category: bug\n  Severity: medium\n  File: server/src/external/assistant-answer/answer-route.ts (~line 175, `decideAndWrite`, `const who = gate(...)` and the following line)\n  Finding: When `gate` fails mid-flight with a 404/503 result (`{ ok: false, body, status }`), the mapping `\"reason\" in who ? who.reason : \"not_watched\"` is wrong in both branches. If leadwright.json became broken, `who.body` is `{ error: \"leadwright_state_unusable\", reason: \"invalid\" }`, so the route answers 409 `answer_refused` with reason `\"invalid\"` \u2014 a reason that is not in `ANSWER_REFUSAL_REASONS`, not in the contract's `refusalReasons`, and `MESSAGES[\"invalid\"]` is `undefined`, so the response body carries `\"message\": undefined`. If leadwright.json vanished, the fallback turns a contract `404 leadwright_not_set_up` into a misleading `409 not_watched`, which LW 12 would read as \"the operator cleared the watch\".\n  Suggestion: In `decideAndWrite`, distinguish the gate shapes: return the body/status result as-is (so the handler answers 404/503), and only map `{ ok: false, reason }` shapes to `refuse`.\n\n- Category: security\n  Severity: low\n  File: server/src/external/assistant-answer/answer-route.ts (GET `ANSWER_LINES_ROUTE` handler, end of file)\n  Finding: The GET `.../answers` endpoint performs no authorization of its own (no daemon token, no other check) and returns watcher answer previews, labels and hashes for any task id. If `wireAssistantStart`'s router carries a global auth middleware this is fine, but nothing in the diff shows that, and the unit tests hit it with no headers and get 200. Also, when leadwright.json is present-but-broken (`!state.ok && reason !== \"absent\"`) the endpoint still serves the audit contents, unlike the POST path's 503.\n  Suggestion: Confirm the router's auth middleware covers this route (or state where it's enforced); consider answering 503 or an empty list when the Leadwright state is invalid, matching the POST gate.\n\n- Category: edge-case\n  Severity: low\n  File: server/src/external/assistant-answer/answer-route.ts (audit read inside `decideAndWrite`)\n  Finding: The hourly brake is keyed by `taskId` but the spec/contract say \"per target session\". If a task's session were ever replaced (`sessionUuid` changes for the same task, e.g. a re-start under a new uuid), the old answers still count against the new session's hour \u2014 conservative (fails safe), so this is only worth a one-line note in the audit doc, not a change of behaviour. No action required unless the contract wording matters to LW 12.\n\n**Assessment**\n\nThe implementation is faithful to the spec and spike verdicts (digit-only menu answers, sanitising, prefix-in-hash, independent brakes, recheck-under-lock, landed-report-no-retry) and the tests genuinely exercise refusals byte-for-byte with a recording pty. The one real defect is the mid-flight gate-failure mapping producing an out-of-contract 409 reason; fix that (and confirm GET answers' auth) before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "- **Category:** spec \u00b7 **Severity:** high  \n  **File:line** `server/src/external/assistant-answer/answer-route.ts:235`  \n  **Finding:** The route looks up the transcript using the task\u2019s stored session UUID. After `/clear` or `/resume` in the same PTY, the old transcript can remain frozen while Claude displays a different conversation. Once the typing window expires, an answer referencing the old turn can pass validation and be submitted to the new conversation.  \n  **Suggestion:** Verify the active Claude session\u2019s identity immediately before writing. Refuse with `turn_moved` if the PTY\u2019s active conversation cannot be matched to the transcript being checked.\n\n- **Category:** spec \u00b7 **Severity:** high  \n  **File:line** `server/src/external/assistant-answer/answer-route.ts:184`  \n  **Finding:** The final transcript check happens before the audit read and synchronous append. The per-task lock serializes route requests, but Claude runs in another process and can append a new turn while those filesystem operations run. The route then writes using a stale `turnRef`.  \n  **Suggestion:** Reserve the audit slot first, then recheck the transcript, screen, and typing timestamp immediately before the PTY write. Record a canceled reservation if validation fails.\n\n- **Category:** bug \u00b7 **Severity:** high  \n  **File:line** `server/src/external/assistant-answer/answer-screen.ts:64`  \n  **Finding:** Menu confirmation accepts any occurrence of `n. <first 24 characters of label>` in the extracted block. Even a short label like `Red` matches a rendered option named `Redwood`. The check also ignores the question text, so a different picker with overlapping options can receive the digit.  \n  **Suggestion:** Match the rendered question and the exact numbered option against the pending tool call. Refuse when wrapping or truncation prevents an unambiguous match.\n\n- **Category:** test \u00b7 **Severity:** medium  \n  **File:line** `server/src/external/assistant-answer/answer-route.live.test.ts:109`  \n  **Finding:** The gated live test accepts folder trust with a `PtyManager.write` call that defaults to operator input. If the picker opens and the POST runs within 30 seconds, the route correctly refuses with `typing`, so the test fails before it exercises the digit write.  \n  **Suggestion:** Mark the test\u2019s trust-dialog setup write as `\"server\"`. Keep the separate operator-input test for the typing guard.\n\n- **Category:** bug \u00b7 **Severity:** medium  \n  **File:line** `server/src/external/assistant-answer/answer-route.ts:184`  \n  **Finding:** A PTY write that throws leaves a `sent` record behind. The Mission endpoint renders that record as an answer even though the POST returned `answer_write_failed` and delivery is unknown.  \n  **Suggestion:** Retain the pre-write reservation for the brakes and record the write outcome separately. Render confirmed writes as answers and display an explicit delivery-unknown state for failed writes.\n\n- **Category:** regression \u00b7 **Severity:** medium  \n  **File:line** `client/src/components/external/mission/AssistantAnswerLines.tsx:38`  \n  **Finding:** When the mounted component switches tasks, the effect resets its comparison value to `\"[]\"` but retains the prior task\u2019s lines in React state. If the new task returns an empty list, the comparison suppresses the update and the old task\u2019s answer previews stay visible indefinitely.  \n  **Suggestion:** Scope the stored lines to `taskId` and render them only for the matching task. Add a rerender test that switches from a task with answers to one with none.\n\n**Overall assessment:** Ship-with-fixes. The route can write into the wrong conversation or picker, and the gated test can fail before exercising the required menu behavior. This review was limited to the supplied diff because workspace commands were blocked, so the brief, spike source, and test execution remain unverified.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-02-11-answer-route",
+    "at": "2026-12-02T14:56:41.131032+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

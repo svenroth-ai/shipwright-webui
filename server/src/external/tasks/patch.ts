@@ -32,6 +32,7 @@ import {
   withLiveSession,
 } from "../_shared/helpers.js";
 import { validatePhaseForProject } from "./_phase-helpers.js";
+import { isTaskStateId } from "../../core/task-states.js";
 
 const PATCHABLE = [
   "title",
@@ -43,6 +44,7 @@ const PATCHABLE = [
   "domain",
   "tags",
   "blockedBy",
+  "taskStateId",
   "autonomy",
   "runtime",
   "poFeedback",
@@ -212,6 +214,20 @@ export function registerTasksPatch(
       patch.blockedBy = normalizeStringArray(body.blockedBy).filter(
         (id) => id !== task.taskId,
       );
+    }
+
+    if ("taskStateId" in body) {
+      const ts = body.taskStateId;
+      if (ts === "" || ts === null) {
+        patch.taskStateId = undefined;
+      } else if (isTaskStateId(ts) && !ts.startsWith("builtin-")) {
+        patch.taskStateId = ts;
+      } else {
+        return c.json(
+          { error: "invalid_task_state", detail: "taskStateId must be a state id or empty" },
+          400,
+        );
+      }
     }
 
     if ("autonomy" in body) {

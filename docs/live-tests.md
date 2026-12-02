@@ -50,6 +50,13 @@ folder for the temp working directory) in the real home, as for any other run of
   `POST /api/external/tasks/:id/start-in-terminal` (temp port, temp task list,
   real `PtyManager`) reaches "pty alive"; a second start is refused; killing the
   pty makes liveness say `interrupted`.
+- `answer-route.live.test.ts`: a real `claude` at the production terminal size
+  opens a single-question AskUserQuestion menu; the test checks the picker on
+  the headless mirror and the pending question in the real transcript, then the
+  answer route (WU 11) writes one digit and the `tool_result` and the model's
+  reply land. It also settles the answer contract's `knownGap`: if Claude Code
+  journals the question only together with its answer, it fails with that
+  finding, and every menu answer is refused `menu_open` until that changes.
 
 Still to prove live (`PENDING_LIVE_PROOFS` in the manifest; carried-over items of the unit): `claude --resume
 <uuid>` with the full perimeter, the `waiting_for_you` screen cues on a real
@@ -65,6 +72,11 @@ requirement, and it is covered by the same guard.
 of the start route (route, auth, request, success answers, every refusal code,
 the liveness states). Leadwright vendors it. `start-in-terminal.contract.test.ts`
 runs the real route and fails when it drifts from the file.
+
+`server/src/contracts/answer.contract.json` is the same for the watcher answer
+route (`POST /api/external/tasks/:id/answer`, daemon token only): the request,
+the bytes written, `writtenHash`, the two brakes, every refusal reason and the
+known gaps. `answer.contract.test.ts` checks it against the real route.
 
 ## Phones over plain-http Tailscale
 

@@ -12,6 +12,8 @@ import { AutonomyToggle } from "./AutonomyToggle";
 import { RuntimeToggle } from "./RuntimeToggle";
 import { FieldLabel as Field } from "./NewIssueModal/FieldLabel";
 import { DESCRIPTION_MAX_LENGTH } from "./NewIssueModal/SimpleFields";
+import { TagChipsInput } from "../common/TagChipsInput";
+import { useTagSuggestions } from "../../hooks/useTagSuggestions";
 import type { UseEditTaskFormReturn } from "./useEditTaskForm";
 
 // Codex Light §3 — same Codex-accurate hint copy as
@@ -58,6 +60,7 @@ export function EditTaskModalFields({
   task: ExternalTask;
 }) {
   const { shows, editable } = form;
+  const tagSuggestions = useTagSuggestions(task.projectId);
   return (
     <>
       <Field label="Title" required>
@@ -216,15 +219,32 @@ export function EditTaskModalFields({
         </Field>
       )}
 
+      {/* Task state — user-owned, content-level; NOT the session state. Never
+          frozen (board metadata, not launch input), so it is always editable. */}
+      <Field label="Task state" hint="your own status — separate from the session state">
+        <select
+          value={form.taskStateId}
+          onChange={(e) => form.setTaskStateId(e.target.value)}
+          data-testid="edit-task-task-state-select"
+          className={inputCls}
+        >
+          <option value="">— none —</option>
+          {form.taskStateOptions.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.unknown ? `${s.label} (removed)` : s.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+
       {shows("tags") && (
-        <Field label="Tags" hint="comma-separated">
-          <input
-            type="text"
+        <Field label="Tags" hint="Enter or comma adds a tag">
+          <TagChipsInput
             value={form.tagsRaw}
-            onChange={(e) => form.setTagsRaw(e.target.value)}
-            data-testid="edit-task-tags-input"
+            onChange={form.setTagsRaw}
+            suggestions={tagSuggestions}
+            testId="edit-task-tags-input"
             placeholder="auth, billing"
-            className={inputCls}
           />
         </Field>
       )}

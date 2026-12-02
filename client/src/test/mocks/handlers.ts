@@ -179,4 +179,7 @@ export const handlers: HttpHandler[] = [
   http.get('/api/external/projects/:id/compliance', () =>
     HttpResponse.json({ status: 'missing' }),
   ),
+
+  // WU 11: the Mission activity's watcher-answer lines. Default: none (a WebUI without Leadwright sees nothing).
+  http.get('/api/external/tasks/:id/answers', () => HttpResponse.json({ answers: [] })),
 ];

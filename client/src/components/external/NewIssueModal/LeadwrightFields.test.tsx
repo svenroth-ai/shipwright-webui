@@ -17,6 +17,8 @@ import { useDomainVocabulary } from "../../../hooks/useDomainVocabulary";
 
 vi.mock("../../../hooks/useOrgChartPresence");
 vi.mock("../../../hooks/useDomainVocabulary");
+// Plain function (not vi.fn): resetAllMocks below must not strip it. The chips input reads the task-list cache, which needs no provider here.
+vi.mock("../../../hooks/useTagSuggestions", () => ({ useTagSuggestions: () => [] }));
 
 const mockedPresence = vi.mocked(useOrgChartPresence);
 const mockedDomainVocabulary = vi.mocked(useDomainVocabulary);

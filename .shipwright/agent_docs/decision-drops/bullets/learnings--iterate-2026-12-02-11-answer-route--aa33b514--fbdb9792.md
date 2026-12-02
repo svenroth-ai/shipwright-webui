@@ -1,0 +1,1 @@
+- (2026-12-02) iterate — Any server write into a Claude Code pty must tag itself (PtyManager.write from server) or it resets the operator typing clock, and free text needs a visibly empty input box: an unsent draft is submitted with the trailing CR. [-> iterate-2026-12-02-11-answer-route]

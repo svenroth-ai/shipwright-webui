@@ -7,6 +7,7 @@ import { FeedCard } from "./MissionActivityFeedCard";
 import { RunResultCard } from "./RunResultCard";
 import { groupRunResult } from "../../../lib/missionActivityFeedResult";
 import { formatSessionStart } from "./MissionActivityFeedCardParts";
+import { AssistantAnswerLines } from "./AssistantAnswerLines";
 
 interface Props {
   feed: ActivityFeed;
@@ -74,6 +75,8 @@ export function MissionActivityFeed({ feed, onArtifactClick, onSubrunnerClick, c
           Session started · {sessionStartLabel}
         </div>
       )}
+      {/* WU 11: answers a Leadwright watcher wrote into this session; renders nothing when there are none. */}
+      <AssistantAnswerLines taskId={task.taskId} />
       {feed.cards.length === 0 ? (
         <div className="mc-hero-empty">Waiting — nothing reliable has appeared yet.</div>
       ) : items.map((item, itemIndex) => {

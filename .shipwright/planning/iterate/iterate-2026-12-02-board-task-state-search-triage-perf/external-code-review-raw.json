@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- Category: spec\n  Severity: medium  \n  `client/src/components/external/EditTaskModalFields.tsx:239`  \n  Finding: The board offers a Tags filter for every task, but the Edit dialog still hides the tag editor when the task\u2019s action omits `tags` from its configured fields. The submit handler also skips tag updates for those tasks. Users therefore cannot add or remove board tags on those cards through the UI.  \n  Suggestion: Make free tags available as board metadata across action configurations and apply the same rule when building the PATCH.\n\n- Category: bug\n  Severity: high  \n  `server/src/core/triage-origin-async.ts:105`  \n  Finding: When `git show` fails, the fallback caches an empty snapshot even if `git ls-tree` confirms the file exists. A timeout or output-buffer failure can hide delivered Triage items for as long as the upstream SHA stays unchanged, while the API reports the snapshot as available. The blob read also uses the moving ref, so a concurrent fetch can cache a new blob under an old SHA.  \n  Suggestion: Use the resolved SHA for both object reads. Cache an empty snapshot only when `ls-tree` succeeds and returns no matching path, and leave the snapshot uncached when the file exists but its content could not be read.\n\n- Category: bug\n  Severity: medium  \n  `client/src/components/settings/TaskStatesCard.tsx:46`  \n  Finding: The state editor remains editable during a save. Editing calls `save.reset()`, which clears the pending state observed by the component while the PUT is still running. A second save can then send another full-list replacement, with success handlers and server writes able to complete out of order.  \n  Suggestion: Disable editing during the PUT, or preserve edits made during the request and serialize follow-up saves.\n\n- Category: regression\n  Severity: medium  \n  `server/src/routes/triage.ts:243`  \n  Finding: The existing unqualified GET silently drops promoted and dismissed items. The modified route tests show two existing consumers that previously read dismissal results through that URL. Any caller still using the old URL for history now receives an incomplete list.  \n  Suggestion: Preserve the endpoint\u2019s default response and have the Triage page explicitly request open items.\n\n- Category: test\n  Severity: low  \n  `client/e2e/flows/board-task-state-search-tags.spec.ts:38`  \n  Finding: Playwright\u2019s `keyboard.type()` inserts spaces through text input, bypassing the Space `keydown` that dnd-kit intercepted. The browser test can pass with the Space regression still present if Enter works.  \n  Suggestion: Use `keyboard.press(\"Space\")` between the words and retain the value assertions for both fields.\n\n**Overall assessment \u2014 ship-with-fixes.** The board filter model and portal event guard address the core goals, but the Triage cache can hide delivered items and the tag editor leaves some tasks outside the new workflow. This was a static review of the supplied diff. The workspace shell was blocked, so I could not verify additional callers or run tests.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "**Findings**\n\n- Category: bug\n  Severity: low\n  File: client/src/components/external/BoardFilterToolbar.tsx (FacetFilterMenu for Tags, `total={stateTotal}`)\n  Finding: The Tags filter menu's \"All\" row count is passed `stateTotal` \u2014 the sum of *task-state* counts \u2014 instead of a tag-derived total. On a board where the two axes diverge (e.g. untagged tasks, or tasks with multiple tags), the \"All\" row shows a meaningless/wrong number.\n  Suggestion: Compute a tag total (e.g. number of distinct-tagged tasks or sum of tag counts, per the intended semantics) and pass that; keep `stateTotal` only for the Task state menu.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/components/common/TagChipsInput.tsx (commit / onKeyDown)\n  Finding: `MAX_TAG_LENGTH` truncation happens only at commit, so a user can type a 50-char draft and only discover the tag was silently clipped to 40 chars when it becomes a chip (or worse, when the form saves the raw string \u2014 the save-side parser, unchanged, has no length guard, so a long draft committed only via form submit with a trailing draft never gets truncated at all).\n  Suggestion: Enforce the cap at the `onChange`/typing boundary (or note the save path truncates) so the user sees the limit while typing; at minimum confirm the forms' submit parser caps tag length, since the diff states the save path is unchanged.\n\n- Category: test\n  Severity: low\n  File: client/src/components/external/BoardSearchInput.test.tsx (\"Escape and the \u00d7 button clear immediately\")\n  Finding: The final assertion (`input.value` empty after clicking the \u00d7 button) doesn't verify the debounce-push of the cleared value happened \u2014 `commit` is `vi.fn()` but never asserted after the clear-button click. A regression where the \u00d7 button clears the visible text but stops pushing \"\" to `useBoardFilters` would still pass.\n  Suggestion: Add `expect(commit).toHaveBeenLastCalledWith(\"\")` after the clear-button click (and advance timers if the push is debounced).\n\nEverything else checks out: the portal/dnd Space-Enter fix (`ownDomOnly`) guards correctly on DOM containment and doesn't break real card drags; the session-state filter testids are byte-identical through the `FacetFilterMenu` refactor; `useBoardFilters` ANDs the three new axes correctly and `clearAllFilters` resets them; the PATCH route validates ids (slug check, builtin rejection, 400 on garbage) and clearing via `\"\"`/`null` is covered end-to-end; the task-states store handles missing/corrupt files, locking, and atomic rename; the triage open-only change is opt-out via `?status=all` and existing tests were updated; the mirror-parity test is a reasonable drift guard; the `useEditTaskForm` patch-diff (`taskStateId !== (task.taskStateId ?? \"\")`) correctly sends `\"\"` to clear.\n\nOverall: a large, well-tested change; the only functional defect found is a wrong count on the Tags menu's \"All\" row plus two minor test/UX gaps \u2014 ship-as-is is defensible, but the tags total is a one-line fix worth taking.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-02-board-task-state-search-triage-perf",
+    "at": "2026-12-02T14:22:43.882305+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

@@ -20,6 +20,8 @@ import {
 } from "../../lib/externalApi";
 import { useUpdateTask } from "../../hooks/useExternalTasks";
 import { useSettings } from "../../hooks/useSettings";
+import { useTaskStates } from "../../hooks/useTaskStates";
+import { resolveTaskState, selectableTaskStates } from "../../lib/taskStates";
 import { isFieldEditable, isNeverStarted } from "../../lib/taskEditability";
 import type { AutonomyValue } from "./AutonomyToggle";
 import type { RuntimeAvailability, RuntimeValue } from "./RuntimeToggle";
@@ -108,6 +110,14 @@ export function useEditTaskForm(
     setRuntimeRaw(value);
   };
   const [domain, setDomain] = useState(task.domain ?? "");
+  const [taskStateId, setTaskStateId] = useState(task.taskStateId ?? "");
+  const { data: taskStates } = useTaskStates();
+  // Pickable states; a state removed from Settings stays visible (marked) so the task is never silently re-stated.
+  const taskStateOptions: { id: string; label: string; unknown?: true }[] = selectableTaskStates(taskStates);
+  const heldState = resolveTaskState(task.taskStateId, taskStates);
+  if (heldState && !taskStateOptions.some((o) => o.id === heldState.id)) {
+    taskStateOptions.push({ id: heldState.id, label: heldState.label, unknown: true });
+  }
   const [tagsRaw, setTagsRaw] = useState((task.tags ?? []).join(", "));
   const [blockedByRaw, setBlockedByRaw] = useState(
     (task.blockedBy ?? []).join(", "),
@@ -157,6 +167,7 @@ export function useEditTaskForm(
     setRuntimeRaw(resolveRuntime(t.runtime ?? "claude"));
     runtimeTouchedRef.current = false;
     setDomain(t.domain ?? "");
+    setTaskStateId(t.taskStateId ?? "");
     setTagsRaw((t.tags ?? []).join(", "));
     setBlockedByRaw((t.blockedBy ?? []).join(", "));
     setError(null);
@@ -218,6 +229,7 @@ export function useEditTaskForm(
       const parsed = parseList(tagsRaw);
       if (!sameList(parsed, task.tags ?? [])) patch.tags = parsed;
     }
+    if (taskStateId !== (task.taskStateId ?? "")) patch.taskStateId = taskStateId;
     if (shows("blockedBy") && editable("blockedBy")) {
       const parsed = parseList(blockedByRaw);
       if (!sameList(parsed, task.blockedBy ?? [])) patch.blockedBy = parsed;
@@ -269,6 +281,9 @@ export function useEditTaskForm(
     codexIntegrationMode,
     domain,
     setDomain,
+    taskStateId,
+    setTaskStateId,
+    taskStateOptions,
     tagsRaw,
     setTagsRaw,
     blockedByRaw,

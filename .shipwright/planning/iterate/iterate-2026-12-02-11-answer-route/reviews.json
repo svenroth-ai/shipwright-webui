@@ -1,0 +1,493 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-02-11-answer-route",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T14:49:27.822952+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 12,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The `menu_not_in_transcript` gap means the primary feature of this unit (menu answers, the whole point of watcher answering) may ship as permanently fail-closed. The plan builds `transcript-turn.ts` pending-question detection and `answer-screen.ts` menu classification against a path that the author's own code investigation says doesn't exist, with the only proof deferred to a gated live test that is explicitly \"not run here.\"",
+          "suggestion": "State explicitly what happens if the gated test disproves pending-question detection: is WU 11 considered done with menu answers always refused, or does it require a re-plan (e.g., screen-scrape only, or a different transcript tail strategy)? Right now the iterate can \"pass\" while delivering nothing for menus. At minimum, add an AC-level note that the menu ACs are contingent on the live test and mark the route contract as such for LW 12.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "answer-screen.ts` classifies the screen \"from the headless mirror.\" The spec's `depends_on` lists only 4A2 and B1; if the headless mirror is provided by a different unit (4A2's terminal snapshot mechanism), its contract, timing, and availability (does a mirror exist for every watched task?) are unverified here. A mirror lagging a rendered menu defeats the \"write only once the menu is confirmed on screen\" requirement.",
+          "suggestion": "Name the exact mirror API (file/route, latency characteristics) being consumed, re-read that path:line, and record it in the iterate spec per the hard rules. If mirror staleness is unbounded, define the \"confirmed on screen\" check conservatively (e.g., require the mirror to be quiescent) or refuse.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The TOCTOU fix (step 3) depends on the entire check-and-write block being genuinely synchronous. But the final checks include \"turnRef compared against the current JSONL\" and a screen classification — if either reads a file or the mirror asynchronously, or the operator's WebSocket keystroke handler runs on the event loop between an `await` and the `pty.write`, the window reopens.",
+          "suggestion": "Make the lock/atomicity claim concrete: enumerate that every check inside the block is a synchronous `readFileSync`/in-memory read, and that the operator typing path stamps `lastInputAt` in the same synchronous segment as its own write. If any check must be async, re-stamp `lastInputAt` check last, immediately before `write`, inside the same microtask.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The 3-per-hour brake reads from a growing JSONL audit (`assistant-answer-audit.jsonl`). Unbounded growth and a full scan per request; also unclear behavior if the file is corrupted or partially written (crash mid-write).",
+          "suggestion": "Append-only with an hourly count from a tailed window (last N lines or by timestamp index) is fine; state the retention/prune rule and the behavior on unreadable audit (fail closed, deny with a reason).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Browser auto-replies counting as operator input is flagged as conservative, but it means an idle-but-focused browser tab (focus polls, terminal size reports on the shared WebSocket) can permanently 409 the daemon, and the operator never learns why from their side. The 409 reason goes to the daemon; the operator-facing Mission activity only shows sent answers.",
+          "suggestion": "Consider surfacing refused answers (with reason) as a distinct Mission line so the operator can see the daemon is being blocked — otherwise \"the assistant never answers\" is undiagnosable from the WebUI.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "The route is `watcher only, daemon token only`, but the plan's wiring is on the start router in `assistant-start/wiring.ts` — verify this router path is gated by the external-token middleware and not accidentally reachable via the ordinary WebUI session-auth router. Also confirm the `:id` param is validated against the `watchedBy` key pattern (B1's reader handles it, but the route should reject malformed ids before touching the reader).",
+          "suggestion": "Add a route-level id-pattern check and a test that the route 401s without the daemon token even for a valid watched task.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "writtenHash` excludes bracketed-paste markers and the trailing `\\r` (per brief), but the spike's digit path is \"exactly one byte, hash covers that byte.\" The two hash definitions must be stated unambiguously in `answer.contract.json` — LW 5 compares injected turns against this hash, and an off-by-markers definition makes evidence checks fail silently in the wrong direction.",
+          "suggestion": "In the contract, define `writtenHash` per-mode explicitly: menu-digit = sha256 of that byte; free text = sha256 of the sanitised+prefixed text without paste markers or trailing `\\r`. Pin both with tests.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "Dependency ·",
+          "file": null,
+          "line": null,
+          "finding": "Menu support depends on a pending `AskUserQuestion` appearing in JSONL. The plan cites existing code that says Claude journals the question only after it is answered. If that behavior holds, every supported menu answer will be refused.",
+          "suggestion": "Make the gated probe a prerequisite for shipping menu support. On the default model at the production PTY size, verify that the pending `tool_use` is observable before writing and that the matching `tool_result` appears after the digit. If the pending event is unavailable, resolve the evidence requirement with the spec owner before claiming the menu acceptance criterion.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "Approach ·",
+          "file": null,
+          "line": null,
+          "finding": "The synchronous block can prevent local JavaScript callbacks from interleaving, but it cannot freeze Claude’s terminal state. The headless mirror may still show a prompt or menu after Claude has moved on. The write could then submit a highlighted option or answer a different question. A task-keyed lock also provides no shared guard if two task IDs can address the same PTY.",
+          "suggestion": "Resolve and guard the concrete PTY instance, and require the latest fully processed screen state to agree with the transcript and the exact question being answered. Refuse ambiguous or transitioning states. Test a menu being replaced between the initial validation and the final send check.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "Risk ·",
+          "file": null,
+          "line": null,
+          "finding": "The plan puts the audit append and PTY write in one block without defining their failure semantics. If a digit is written but confirmation times out, a retry could answer the next prompt unless the first attempt has already consumed the brake. If the process stops after the write and before recording it, the audit can lose the hash LW 12 needs.",
+          "suggestion": "Persist a send reservation with the session, `turnRef`, and `writtenHash` before writing. Record the outcome separately, and keep uncertain sends counted against the brakes. Specify the post-write timeout response explicitly so LW 12 retains the hash and does not retry the send.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "Security ·",
+          "file": null,
+          "line": null,
+          "finding": "The sanitizer requirements leave an input-framing gap. Embedded line feeds can survive the listed filtering, and stripping only ESC from a pasted bracketed-paste delimiter leaves its trailing characters behind. The caller-provided assistant identifier also becomes part of the terminal payload through the prefix.",
+          "suggestion": "Define and test the complete control-character policy for the assembled payload, including embedded CR/LF, control characters, and paste delimiters. Build the prefix from the validated watcher identity. Apply the byte cap and compute the hash from the final payload before framing it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "Security ·",
+          "file": null,
+          "line": null,
+          "finding": "The plan adds a Mission activity GET on the assistant-start router without specifying its authorization or task scope. The daemon write route and the browser activity feed serve different callers.",
+          "suggestion": "Reuse the existing task-scoped Mission activity read path if it supports these events. If a GET is needed, apply the same operator and task-access checks as the rest of Mission activity, and return only the fields the feed needs.  The watcher-only route and independent brakes are a sound approach. Before shipping, verify that menu detection works on the supported CLI and define the PTY state and audit guarantees around each send. This review is based on the supplied plan and spike excerpts because repository access was blocked.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-02T14:48:02.678452+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** The `menu_not_in_transcript` gap means the primary feature of this unit (menu answers, the whole point of watcher answering) may ship as permanently fail-closed. The plan builds `transcript-turn.ts` pending-question detection and `answer-screen.ts` menu classification against a path that the author's own code investigation says doesn't exist, with the only proof deferred to a gated live test that is explicitly \"not run here.\"\n  **Suggestion:** State explicitly what happens if the gated test disproves pending-question detection: is WU 11 considered done with menu answers always refused, or does it require a re-plan (e.g., screen-scrape only, or a different transcript tail strategy)? Right now the iterate can \"pass\" while delivering nothing for menus. At minimum, add an AC-level note that the menu ACs are contingent on the live test and mark the route contract as such for LW 12.\n\n- **Category: dependency — Severity: medium**\n  **Finding:** `answer-screen.ts` classifies the screen \"from the headless mirror.\" The spec's `depends_on` lists only 4A2 and B1; if the headless mirror is provided by a different unit (4A2's terminal snapshot mechanism), its contract, timing, and availability (does a mirror exist for every watched task?) are unverified here. A mirror lagging a rendered menu defeats the \"write only once the menu is confirmed on screen\" requirement.\n  **Suggestion:** Name the exact mirror API (file/route, latency characteristics) being consumed, re-read that path:line, and record it in the iterate spec per the hard rules. If mirror staleness is unbounded, define the \"confirmed on screen\" check conservatively (e.g., require the mirror to be quiescent) or refuse.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** The TOCTOU fix (step 3) depends on the entire check-and-write block being genuinely synchronous. But the final checks include \"turnRef compared against the curre […truncated]\n\n[openai] 1. **Category:** Dependency · **Severity:** High  \n   **Finding:** Menu support depends on a pending `AskUserQuestion` appearing in JSONL. The plan cites existing code that says Claude journals the question only after it is answered. If that behavior holds, every supported menu answer will be refused.  \n   **Suggestion:** Make the gated probe a prerequisite for shipping menu support. On the default model at the production PTY size, verify that the pending `tool_use` is observable before writing and that the matching `tool_result` appears after the digit. If the pending event is unavailable, resolve the evidence requirement with the spec owner before claiming the menu acceptance criterion.\n\n2. **Category:** Approach · **Severity:** High  \n   **Finding:** The synchronous block can prevent local JavaScript callbacks from interleaving, but it cannot freeze Claude’s terminal state. The headless mirror may still show a prompt or menu after Claude has moved on. The write could then submit a highlighted option or answer a different question. A task-keyed lock also provides no shared guard if two task IDs can address the same PTY.  \n   **Suggestion:** Resolve and guard the concrete PTY instance, and require the latest fully processed screen state to agree with the transcript and the exact question being answered. Refuse ambiguous or transitioning states. Test a menu being replaced between the initial validation and the final send check.\n\n3. **Category:** Risk · **Severity:** High  \n   **Finding:** The plan puts the audit append and PTY write in one block without defining their failure semantics. If a digit is written but confirmation times out, a retry could answer the next prompt unless the first attempt has already consumed the brake. If the process stops after the write and before recording it, the audit can lose the hash LW 12 needs.  \n   **Suggestion:** Persist a send reservation with the session, `turnRef`, and `writtenHash` before writing. Record the outc […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/external/assistant-answer/answer-text.ts",
+          "line": 1,
+          "finding": "quoteOriginLines (the guard against forged '(from' origin lines) only quotes an ASCII '(from' at the start of a line. A look-alike origin line using a Unicode homoglyph or leading invisible characters is not quoted.",
+          "suggestion": "Normalise the text (NFKC plus removing zero-width characters) before checking for the origin prefix, or quote every line that contains '(from' anywhere near its start.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-answer/answer-route.ts",
+          "line": 1,
+          "finding": "Automatic replies sent to a terminal still set lastInputAt, so the session can look like an operator answered when none did.",
+          "suggestion": "Set lastInputAt only for writes the operator started, or record the origin next to the timestamp.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-answer/answer-route.ts",
+          "line": 1,
+          "finding": "A write to the pty that failed is reported as 'not landed', the same as a write that succeeded but has not shown up in the transcript yet, so the operator cannot tell the two apart.",
+          "suggestion": "Give the failed write its own refusal reason, separate from not_landed.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/external/assistant-answer/answer-route.ts",
+          "line": 1,
+          "finding": "The check that the answer has landed in the transcript is a synchronous poll inside the request path.",
+          "suggestion": "Read the transcript asynchronously or check it with a limited backoff, so the event loop is not held.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/assistant-answer/answer-route.ts",
+          "line": 162,
+          "finding": "decideAndWrite and the large result unions are dense: menu and text branches, refusal checks and building the record all sit in one function.",
+          "suggestion": "Move the menu branch and the text branch into small helpers that return {bytes, record} or a refusal.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T16:06:41.785819+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "I re-reviewed the code changes for run_id iterate-2026-12-02-11-answer-route at pinned head 6834f21ee (merge-base e38b150997). The verdict is PASS and the earlier PASS still holds. I used Read and Grep only and ran no tests. (1) The new optionOnScreen in server/src/external/assistant-answer/answer-screen.ts behaves the same as the old regex (?:^|[\\sU+276F>])n\\.\\s+head(?=\\s|$). squash() turns every run of whitespace, of any kind JS \\s matches, into one ASCII space and trims the ends. So in the squashed text, \\s+ after the dot can only be one space, which is the literal needle 'n. head'. The char-before check [\\sU+276F>] | ^ reduces to ROW_LEAD {' ', U+276F, '>'} or the start of the text; U+276F is one UTF-16 code unit, so shown[at-1] reads it correctly. The lookahead (?=\\s|$), applied only when mustEnd (24 chars or fewer), reduces to after === ' ' or the end of the text. Cutting the label at 24 chars can split a surrogate pair, but the old regex had no u flag and cut the sa […truncated]"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 9,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "boundary-contract",
+          "file": "server/src/external/assistant-answer/answer-screen.ts",
+          "line": 83,
+          "finding": "Claim under doubt: the needle n. label only matches an option row of the picker — The search covers the whole squashed block, including the question text and the option descriptions. A ROW_LEAD space before the needle and a space after it are all that is checked. Example: a pending question 'Choose 1. Red or 2. Blue first?' with options [Red, Blue], while the screen shows the same question prefix but row 1 is 'Blue'. The needle '1. Red' is found inside the question text (space before, space after), so optionOnScreen returns true and digit 1 selects Blue. The same happens when another option's description contains '1. Red '. The old RegExp had the same scope, so this is not a regression, but the rewrite did not close it.",
+          "suggestion": "Match per line of the unsquashed block: a row must start (after box/space/U+276F/>) with the needle on its own line, outside the question text. Add a test where the label text appears only in the question or in a description.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary-contract",
+          "file": "server/src/external/assistant-answer/answer-screen.ts",
+          "line": 86,
+          "finding": "Claim under doubt: a label shown whole must end there (the doc comment: 'Red' never matches 'Redwood') — The end check accepts any following space. So label 'Red' matches a screen row '2. Red wine', and a label of 24 characters or fewer matches any screen label that continues after a space. Labels over 24 characters match on their first 24 characters alone. Two pickers whose questions share a 24-character prefix (common: 'Which option do you pref...') and whose option n shares the first word or the first 24 characters therefore both pass optionOnScreen. Only the question-prefix guard protects against a stale pending question, and that guard is also only 24 characters long.",
+          "suggestion": "Fix the comment, or make the end check strict: the label ends at end of line in the per-line match, or Claude Code's truncation marker (U+2026) follows when the label is over 24 characters. Optionally widen the question check beyond 24 characters when the screen shows more.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "reversibility",
+          "file": "server/src/external/assistant-answer/answer-text.ts",
+          "line": 1,
+          "finding": "Claim under doubt: a sent free-text answer is submitted — (b, carried over, unchanged at 6834f21ee) sanitiseAnswer keeps a trailing backslash. In Claude Code's input box, backslash + Enter continues the line instead of submitting it, so the answer stays as an unsent draft while the route reports sent and spends the brakes.",
+          "suggestion": "Verify live, then refuse with a new contract reason or neutralise a trailing backslash.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "concurrency-ordering",
+          "file": "server/src/terminal/pty-raw-write.ts",
+          "line": 1,
+          "finding": "Claim under doubt: write failures are recorded and the bracketed paste is always closed — (c, carried over, unchanged) Answers over 512 bytes go through ChunkedPtyWriter. Its chunk errors abandon the burst asynchronously, so answer_write_failed and landed:false never fire. ESC[201~ may never be sent, and the operator's next keystrokes then land inside the open paste.",
+          "suggestion": "Add a completion/abandon callback that closes the paste and records landed:false, or keep free-text answers to one chunk (see h).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary-contract",
+          "file": "server/src/external/assistant-answer/answer-screen.ts",
+          "line": 40,
+          "finding": "Claim under doubt: inputEmpty is true only when the session's own input box is empty — (d, carried over, unchanged) inputBoxEmpty takes the lowest line anywhere on screen that starts with the prompt glyph, without anchoring to the box structure. Bash (!) or memory (#) mode, a multi-line draft whose first line is empty, or a draft starting with 'Try \"' can all read as empty, so an old draft would be sent together with the answer.",
+          "suggestion": "Anchor the check to the box borders, treat mode glyphs as not empty, and check every line inside the box.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary-contract",
+          "file": "server/src/external/assistant-answer/answer-text.ts",
+          "line": 1,
+          "finding": "Claim under doubt: an answer cannot forge an origin line — (e, carried over, unchanged) quoteOriginLines only quotes later lines that start with ASCII '(from'. These all pass: mid-line '(from ...)', a first-line '(from', zero-width or bidi format characters (category Cf, which the sanitiser keeps), fullwidth parentheses, and '( from'.",
+          "suggestion": "Strip Cf characters, fold with NFKC, loosen the match and quote every occurrence.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden-coupling",
+          "file": "server/src/external/assistant-answer/transcript-turn.ts",
+          "line": 1,
+          "finding": "Claim under doubt: toolPending sees every pending tool call of the turn — (f, carried over, unchanged) toolPending reads only the last JSONL entry. A parallel [Bash][AskUserQuestion] message is split into entries that share one message.id, so a pending Bash permission is caught only by the screen check.",
+          "suggestion": "Walk back over sibling entries with the same message.id.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "reversibility",
+          "file": "server/src/external/assistant-answer/answer-audit.ts",
+          "line": 1,
+          "finding": "Claim under doubt: the brake audit survives a crash once the pty write has happened — (g, carried over, unchanged) The audit append is not fsynced. After an OS crash or power loss the sent line can be lost from the page cache, which frees a brake slot after reboot.",
+          "suggestion": "fsync the audit fd before the pty write, or record OS-crash durability as an accepted risk in the ADR.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary-contract",
+          "file": "server/src/terminal/pty-raw-write.ts",
+          "line": 1,
+          "finding": "Claim under doubt: the ADR's write-failure bullet describes when answer_write_failed fires — (h, carried over, unchanged) writePtyChunk swallows even a first chunk's synchronous failure, and a single-chunk node-pty write can also fail asynchronously. So answer_write_failed mostly fires for test doubles, and 'one-chunk free-text answers' is probably not enough as a remedy.",
+          "suggestion": "Reword the ADR bullet and confirm node-pty's write semantics when fixing c.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T16:06:42.342592+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 9,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/external/assistant-answer/answer-route.ts (~line 175, `decideAndWrite`, `const who = gate(...)` and the following line)",
+          "line": null,
+          "finding": "When `gate` fails mid-flight with a 404/503 result (`{ ok: false, body, status }`), the mapping `\"reason\" in who ? who.reason : \"not_watched\"` is wrong in both branches. If leadwright.json became broken, `who.body` is `{ error: \"leadwright_state_unusable\", reason: \"invalid\" }`, so the route answers 409 `answer_refused` with reason `\"invalid\"` — a reason that is not in `ANSWER_REFUSAL_REASONS`, not in the contract's `refusalReasons`, and `MESSAGES[\"invalid\"]` is `undefined`, so the response body carries `\"message\": undefined`. If leadwright.json vanished, the fallback turns a contract `404 leadwright_not_set_up` into a misleading `409 not_watched`, which LW 12 would read as \"the operator cleared the watch\".",
+          "suggestion": "In `decideAndWrite`, distinguish the gate shapes: return the body/status result as-is (so the handler answers 404/503), and only map `{ ok: false, reason }` shapes to `refuse`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/external/assistant-answer/answer-route.ts (GET `ANSWER_LINES_ROUTE` handler, end of file)",
+          "line": null,
+          "finding": "The GET `.../answers` endpoint performs no authorization of its own (no daemon token, no other check) and returns watcher answer previews, labels and hashes for any task id. If `wireAssistantStart`'s router carries a global auth middleware this is fine, but nothing in the diff shows that, and the unit tests hit it with no headers and get 200. Also, when leadwright.json is present-but-broken (`!state.ok && reason !== \"absent\"`) the endpoint still serves the audit contents, unlike the POST path's 503.",
+          "suggestion": "Confirm the router's auth middleware covers this route (or state where it's enforced); consider answering 503 or an empty list when the Leadwright state is invalid, matching the POST gate.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/external/assistant-answer/answer-route.ts (audit read inside `decideAndWrite`)",
+          "line": null,
+          "finding": "The hourly brake is keyed by `taskId` but the spec/contract say \"per target session\". If a task's session were ever replaced (`sessionUuid` changes for the same task, e.g. a re-start under a new uuid), the old answers still count against the new session's hour — conservative (fails safe), so this is only worth a one-line note in the audit doc, not a change of behaviour. No action required unless the contract wording matters to LW 12.  Assessment  The implementation is faithful to the spec and spike verdicts (digit-only menu answers, sanitising, prefix-in-hash, independent brakes, recheck-under-lock, landed-report-no-retry) and the tests genuinely exercise refusals byte-for-byte with a recording pty. The one real defect is the mid-flight gate-failure mapping producing an out-of-contract 409 reason; fix that (and confirm GET answers' auth) before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec ·",
+          "file": "line `server/src/external/assistant-answer/answer-route.ts",
+          "line": 235,
+          "finding": "The route looks up the transcript using the task’s stored session UUID. After `/clear` or `/resume` in the same PTY, the old transcript can remain frozen while Claude displays a different conversation. Once the typing window expires, an answer referencing the old turn can pass validation and be submitted to the new conversation.",
+          "suggestion": "Verify the active Claude session’s identity immediately before writing. Refuse with `turn_moved` if the PTY’s active conversation cannot be matched to the transcript being checked.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec ·",
+          "file": "line `server/src/external/assistant-answer/answer-route.ts",
+          "line": 184,
+          "finding": "The final transcript check happens before the audit read and synchronous append. The per-task lock serializes route requests, but Claude runs in another process and can append a new turn while those filesystem operations run. The route then writes using a stale `turnRef`.",
+          "suggestion": "Reserve the audit slot first, then recheck the transcript, screen, and typing timestamp immediately before the PTY write. Record a canceled reservation if validation fails.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug ·",
+          "file": "line `server/src/external/assistant-answer/answer-screen.ts",
+          "line": 64,
+          "finding": "Menu confirmation accepts any occurrence of `n. <first 24 characters of label>` in the extracted block. Even a short label like `Red` matches a rendered option named `Redwood`. The check also ignores the question text, so a different picker with overlapping options can receive the digit.",
+          "suggestion": "Match the rendered question and the exact numbered option against the pending tool call. Refuse when wrapping or truncation prevents an unambiguous match.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test ·",
+          "file": "line `server/src/external/assistant-answer/answer-route.live.test.ts",
+          "line": 109,
+          "finding": "The gated live test accepts folder trust with a `PtyManager.write` call that defaults to operator input. If the picker opens and the POST runs within 30 seconds, the route correctly refuses with `typing`, so the test fails before it exercises the digit write.",
+          "suggestion": "Mark the test’s trust-dialog setup write as `\"server\"`. Keep the separate operator-input test for the typing guard.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug ·",
+          "file": "line `server/src/external/assistant-answer/answer-route.ts",
+          "line": 184,
+          "finding": "A PTY write that throws leaves a `sent` record behind. The Mission endpoint renders that record as an answer even though the POST returned `answer_write_failed` and delivery is unknown.",
+          "suggestion": "Retain the pre-write reservation for the brakes and record the write outcome separately. Render confirmed writes as answers and display an explicit delivery-unknown state for failed writes.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression ·",
+          "file": "line `client/src/components/external/mission/AssistantAnswerLines.tsx",
+          "line": 38,
+          "finding": "When the mounted component switches tasks, the effect resets its comparison value to `\"[]\"` but retains the prior task’s lines in React state. If the new task returns an empty list, the comparison suppresses the update and the old task’s answer previews stay visible indefinitely.",
+          "suggestion": "Scope the stored lines to `taskId` and render them only for the matching task. Add a rerender test that switches from a task with answers to one with none.  Overall assessment: Ship-with-fixes. The route can write into the wrong conversation or picker, and the gated test can fail before exercising the required menu behavior. This review was limited to the supplied diff because workspace commands were blocked, so the brief, spike source, and test execution remain unverified.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-02T15:00:43.810968+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] **Findings**\n\n- Category: bug\n  Severity: medium\n  File: server/src/external/assistant-answer/answer-route.ts (~line 175, `decideAndWrite`, `const who = gate(...)` and the following line)\n  Finding: When `gate` fails mid-flight with a 404/503 result (`{ ok: false, body, status }`), the mapping `\"reason\" in who ? who.reason : \"not_watched\"` is wrong in both branches. If leadwright.json became broken, `who.body` is `{ error: \"leadwright_state_unusable\", reason: \"invalid\" }`, so the route answers 409 `answer_refused` with reason `\"invalid\"` — a reason that is not in `ANSWER_REFUSAL_REASONS`, not in the contract's `refusalReasons`, and `MESSAGES[\"invalid\"]` is `undefined`, so the response body carries `\"message\": undefined`. If leadwright.json vanished, the fallback turns a contract `404 leadwright_not_set_up` into a misleading `409 not_watched`, which LW 12 would read as \"the operator cleared the watch\".\n  Suggestion: In `decideAndWrite`, distinguish the gate shapes: return the body/status result as-is (so the handler answers 404/503), and only map `{ ok: false, reason }` shapes to `refuse`.\n\n- Category: security\n  Severity: low\n  File: server/src/external/assistant-answer/answer-route.ts (GET `ANSWER_LINES_ROUTE` handler, end of file)\n  Finding: The GET `.../answers` endpoint performs no authorization of its own (no daemon token, no other check) and returns watcher answer previews, labels and hashes for any task id. If `wireAssistantStart`'s router carries a global auth middleware this is fine, but nothing in the diff shows that, and the unit tests hit it with no headers and get 200. Also, when leadwright.json is present-but-broken (`!state.ok && reason !== \"absent\"`) the endpoint still serves the audit contents, unlike the POST path's 503.\n  Suggestion: Confirm the router's auth middleware covers this route (or state where it's enforced); consider answering 503 or an empty list when the Leadwright state is invalid, matching the POST gate.\n\n- Category: ed […truncated]\n\n[openai] - **Category:** spec · **Severity:** high  \n  **File:line** `server/src/external/assistant-answer/answer-route.ts:235`  \n  **Finding:** The route looks up the transcript using the task’s stored session UUID. After `/clear` or `/resume` in the same PTY, the old transcript can remain frozen while Claude displays a different conversation. Once the typing window expires, an answer referencing the old turn can pass validation and be submitted to the new conversation.  \n  **Suggestion:** Verify the active Claude session’s identity immediately before writing. Refuse with `turn_moved` if the PTY’s active conversation cannot be matched to the transcript being checked.\n\n- **Category:** spec · **Severity:** high  \n  **File:line** `server/src/external/assistant-answer/answer-route.ts:184`  \n  **Finding:** The final transcript check happens before the audit read and synchronous append. The per-task lock serializes route requests, but Claude runs in another process and can append a new turn while those filesystem operations run. The route then writes using a stale `turnRef`.  \n  **Suggestion:** Reserve the audit slot first, then recheck the transcript, screen, and typing timestamp immediately before the PTY write. Record a canceled reservation if validation fails.\n\n- **Category:** bug · **Severity:** high  \n  **File:line** `server/src/external/assistant-answer/answer-screen.ts:64`  \n  **Finding:** Menu confirmation accepts any occurrence of `n. <first 24 characters of label>` in the extracted block. Even a short label like `Red` matches a rendered option named `Redwood`. The check also ignores the question text, so a different picker with overlapping options can receive the digit.  \n  **Suggestion:** Match the rendered question and the exact numbered option against the pending tool call. Refuse when wrapping or truncation prevents an unambiguous match.\n\n- **Category:** test · **Severity:** medium  \n  **File:line** `server/src/external/assistant-answer/answer-route.li […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T16:06:41.627625+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "AC-1 typing 409 (incl. typing between check and write)",
+          "verdict": "matches",
+          "diff_location": "untouched by delta (answer-route.ts)",
+          "reason": "Delta touches only optionOnScreen and its tests; the earlier PASS verdict stands.",
+          "weakens": false
+        },
+        {
+          "ac": "AC-2 turn-moved 409",
+          "verdict": "matches",
+          "diff_location": "untouched by delta",
+          "reason": "Unchanged since the 9ebab4245 PASS. The turn-moved vs turn_moved spelling low is carried over.",
+          "weakens": false
+        },
+        {
+          "ac": "AC-3 sanitised bracketed paste + one trailing CR",
+          "verdict": "matches",
+          "diff_location": "untouched by delta (answer-text.ts)",
+          "reason": "Unchanged since the earlier PASS.",
+          "weakens": false
+        },
+        {
+          "ac": "AC-4 daemon token / watched-by refusal",
+          "verdict": "matches",
+          "diff_location": "untouched by delta",
+          "reason": "Unchanged since the earlier PASS.",
+          "weakens": false
+        },
+        {
+          "ac": "AC-5 brakes: one per turnRef, 3 per session per hour",
+          "verdict": "matches",
+          "diff_location": "untouched by delta (answer-audit.ts)",
+          "reason": "Unchanged since the earlier PASS.",
+          "weakens": false
+        },
+        {
+          "ac": "Spike AC: open single-question menu + answer equal to option n -> exactly byte n",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-answer/answer-screen.ts:73-89; answer-route.ts:162-164",
+          "reason": "The indexOf loop still requires the question's first 24 squashed chars on screen and the row 'n. label' preceded by start, space or a highlight glyph (so '12.' is not row 2). A label of 24 chars or fewer must be followed by end or space, so 'Red' never matches 'Redwood'. The route still returns menu_not_on_screen otherwise and writes one digit only. Tests at answer-parts.test.ts:114-130 cover 'Gree' vs 'Green', another question, regex metacharacters, '12.' vs row 2, and long-label cut and early ",
+          "weakens": false
+        },
+        {
+          "ac": "Spike AC: permission prompt / trust dialog / multi-question / multiSelect -> 409",
+          "verdict": "matches",
+          "diff_location": "untouched by delta (answer-screen.ts readScreen, answer-route.ts)",
+          "reason": "readScreen and the gates are unchanged. A stricter or equal optionOnScreen can only refuse more often, never write more often.",
+          "weakens": false
+        },
+        {
+          "ac": "Spike doubt addition: digit only once the menu is confirmed on screen, then conf",
+          "verdict": "matches",
+          "diff_location": "answer-route.ts:162-165 (unchanged)",
+          "reason": "The on-screen confirmation is still required before the write. The landing wait is unchanged.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T14:55:37.855715+00:00",
+      "disposition": "changes requested (4 medium, 6 low). Fixed: turn alias brake (turnKeys), input_not_empty for an unsent draft, transcript-side tool_pending guard, watch/stage re-checked under the write block, answer_write_failed 503, menu writtenHash consumer rule, mini-plan reason name. Recorded as knownGap: /clear session switch, mirror lag. Follow-ups: audit rotation, live text-hash check.",
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T14:48:00.725634+00:00",
+      "disposition": "approve: option A justified; findings (stage/status check, audit-before-write, daemon-token only) already in the route; audit growth + CLI-version coupling carried as follow-ups",
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
