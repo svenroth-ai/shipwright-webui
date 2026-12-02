@@ -66,7 +66,7 @@ function renderActions(view: AssistantItemView, tone: "dark" | "light" = "dark")
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return { invalidate, onRow };
+  return { invalidate, onRow, qc };
 }
 
 afterEach(() => {
@@ -129,14 +129,41 @@ describe("AssistantItemActions (WU 14D, AS-19)", () => {
   });
 
   // @covers FR-01.71
-  it("a lost reply (outcomeUnknown) says the item may be decided, and the list is read again before a retry", async () => {
+  it("a lost reply (outcomeUnknown) holds Approve and Decline until the list was read successfully again; a failed read keeps them held", async () => {
     approve.mockRejectedValue(new ApiError("leadwright_reply_invalid", 502, { error: "leadwright_reply_invalid", outcomeUnknown: true }));
-    const { invalidate } = renderActions(item());
+    const { invalidate, qc } = renderActions(item());
     fireEvent.click(screen.getByTestId("acts-approve"));
     const err = await screen.findByTestId("acts-error");
     expect(err.textContent).toContain("may have done it anyway");
     expect(invalidate).toHaveBeenCalledWith({ queryKey: itemKeys.list });
-    expect((screen.getByTestId("acts-approve") as HTMLButtonElement).disabled).toBe(false);
+    await screen.findByTestId("acts-held");
+    const approveBtn = () => screen.getByTestId("acts-approve") as HTMLButtonElement;
+    expect(approveBtn().disabled).toBe(true);
+    expect((screen.getByTestId("acts-decline") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("acts-discuss") as HTMLButtonElement).disabled).toBe(false);
+    // The re-read fails: still held. "Check again" re-reads, it never sends the decision again.
+    await act(async () => {
+      await qc.fetchQuery({ queryKey: itemKeys.list, queryFn: () => Promise.reject(new Error("down")) }).catch(() => undefined);
+    });
+    expect(approveBtn().disabled).toBe(true);
+    fireEvent.click(screen.getByTestId("acts-recheck"));
+    expect(approve).toHaveBeenCalledTimes(1);
+    // A successful read after the lost reply: the item is still open, so it can be tried again.
+    await act(async () => {
+      await qc.fetchQuery({ queryKey: itemKeys.list, queryFn: () => Promise.resolve([item()]), staleTime: 0 });
+    });
+    await waitFor(() => expect(approveBtn().disabled).toBe(false));
+    expect(screen.queryByTestId("acts-held")).toBeNull();
+  });
+
+  // @covers FR-01.71
+  it("an ordinary refusal does not hold the buttons", async () => {
+    approve.mockRejectedValue(new ApiError("conflict", 409, { error: "conflict" }));
+    renderActions(item());
+    fireEvent.click(screen.getByTestId("acts-approve"));
+    await screen.findByTestId("acts-error");
+    await waitFor(() => expect((screen.getByTestId("acts-approve") as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.queryByTestId("acts-held")).toBeNull();
   });
 
   // @covers FR-01.71

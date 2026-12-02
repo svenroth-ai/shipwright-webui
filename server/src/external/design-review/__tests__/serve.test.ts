@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import vm from "node:vm";
 
 import { injectFeedbackBridge } from "../serve.js";
 import { makeApp, PROJECT_ID } from "./_helpers.js";
@@ -79,12 +80,36 @@ describe("GET /designs/* (viewer host)", () => {
     expect(csp.includes("frame-ancestors 'self'")).toBe(rel === "index.html");
   });
 
-  it("the bridge posts to its parent with target * (an opaque origin cannot name it) and stands in for a refused localStorage", async () => {
-    writeFileSync(path.join(designsDir, "index.html"), "<html><body><script>localStorage.getItem('a')</script></body></html>");
+  it("the bridge posts to its parent with target * (an opaque origin cannot name it) and stands in for refused localStorage and sessionStorage", async () => {
+    writeFileSync(path.join(designsDir, "index.html"), "<html><body><p>viewer</p></body></html>");
     const html = await (await makeApp(dir).request(`/api/external/projects/${PROJECT_ID}/designs/index.html`)).text();
-    expect(html).toContain('"*"');
     expect(html).not.toContain("window.location.origin");
-    expect(html).toContain('Object.defineProperty(window, "localStorage"');
+    // Run the injected bridge the way an opaque-origin document would: both storages throw SecurityError.
+    const bridge = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
+    expect(bridge).toContain("shipwright:design-feedback");
+    const posted: Array<{ data: unknown; target: unknown }> = [];
+    const win: Record<string, unknown> = { parent: { postMessage: (data: unknown, target: unknown) => posted.push({ data, target }) } };
+    for (const name of ["localStorage", "sessionStorage"]) {
+      Object.defineProperty(win, name, {
+        configurable: true,
+        get: () => {
+          throw new Error("SecurityError");
+        },
+      });
+    }
+    vm.runInNewContext(bridge, { window: win, Promise, Object, String });
+    for (const name of ["localStorage", "sessionStorage"]) {
+      const store = win[name] as Storage;
+      store.setItem("draft", "1");
+      expect(store.getItem("draft")).toBe("1");
+      expect(store.length).toBe(1);
+    }
+    type Writable = { write: (t: string) => Promise<void>; close: () => Promise<void> };
+    const picker = win.showSaveFilePicker as () => Promise<{ createWritable: () => Promise<Writable> }>;
+    const writable = await (await picker()).createWritable();
+    await writable.write("# feedback");
+    await writable.close();
+    expect(posted).toEqual([{ data: { type: "shipwright:design-feedback", markdown: "# feedback" }, target: "*" }]);
   });
 
   it("404 for a missing asset", async () => {

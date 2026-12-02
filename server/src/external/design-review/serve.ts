@@ -31,8 +31,8 @@
  * ("null") however it is opened (in the overlay, nested in the viewer, or
  * navigated to directly), its requests carry `Origin: null` and the operator
  * guard refuses them. The overlay's iframe drops `allow-same-origin` too.
- * Costs, accepted: the viewer's `localStorage` is replaced by an in-memory
- * stand-in the bridge installs (its feedback draft and round counter last
+ * Costs, accepted: the viewer's `localStorage` / `sessionStorage` are in-memory
+ * stand-ins the bridge installs (its feedback draft and round counter last
  * only while the overlay is open; the server numbers the saved rounds), and
  * the bridge posts to its parent with target `*` (an opaque document cannot
  * name its parent's origin; the parent checks `event.source`). Only
@@ -87,8 +87,8 @@ export const DESIGN_SANDBOX_CSP = "sandbox allow-scripts allow-modals";
  *  fallback). The document is sandboxed into an opaque origin, so it posts with
  *  target `*` (it cannot name the parent's origin; `frame-ancestors 'self'`
  *  keeps the parent the WebUI, and the WebUI checks `event.source`), and it
- *  installs an in-memory `localStorage` when the real one is refused, so the
- *  viewer's unguarded `localStorage` calls keep working. */
+ *  installs an in-memory `localStorage` and `sessionStorage` when the real ones
+ *  are refused, so the viewer's unguarded storage calls keep working. */
 const FEEDBACK_BRIDGE = `<script>
 (function () {
   function post(text) {
@@ -99,7 +99,8 @@ const FEEDBACK_BRIDGE = `<script>
       );
     } catch (e) { /* never let a post error trip the viewer's download fallback */ }
   }
-  try { window.localStorage.getItem("probe"); } catch (e) {
+  function memoryStorage(name) {
+    try { window[name].getItem("probe"); return; } catch (e) { /* refused in the opaque origin: stand in */ }
     var mem = {};
     var store = {
       getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
@@ -109,8 +110,10 @@ const FEEDBACK_BRIDGE = `<script>
       key: function (i) { return Object.keys(mem)[i] || null; }
     };
     Object.defineProperty(store, "length", { get: function () { return Object.keys(mem).length; } });
-    try { Object.defineProperty(window, "localStorage", { value: store, configurable: true }); } catch (e2) { /* the viewer falls back on its own */ }
+    try { Object.defineProperty(window, name, { value: store, configurable: true }); } catch (e2) { /* the viewer falls back on its own */ }
   }
+  memoryStorage("localStorage");
+  memoryStorage("sessionStorage");
   window.showSaveFilePicker = function () {
     return Promise.resolve({
       createWritable: function () {

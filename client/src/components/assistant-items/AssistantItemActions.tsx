@@ -16,13 +16,15 @@
  * secret never reaches the browser: the server passes it to the CLI.
  *
  * While a decision runs every button of the item is disabled and says so.
- * Afterwards (success or not) the list is read again before a retry is
- * offered: a lost reply (`outcomeUnknown`) may have decided the item anyway.
+ * Afterwards (success or not) the list is read again. A lost reply
+ * (`outcomeUnknown`) may have decided the item anyway, so Approve and Decline
+ * stay held until a read of the list has SUCCEEDED after that reply; while the
+ * re-read fails they stay held and "Check again" re-reads (never re-sends).
  * A verb Leadwright refuses for this kind is disabled with a sentence why
  * (`assistantItemModel.ts`).
  */
-import { useId, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useId, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from "react";
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Popover from "@radix-ui/react-popover";
 import { Check, MessageSquare, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -31,7 +33,7 @@ import { assistantKeys } from "../../lib/assistantApi";
 import { approveItem, declineItem, itemKeys, type AssistantItemView } from "../../lib/itemsApi";
 import { buildTaskTerminalDeepLink } from "../../lib/taskDeepLink";
 import { MENU_CONTENT } from "../triage/triageMenuStyles";
-import { canApprove, canDecline, canDiscuss, decisionErrorText, unavailableNote } from "./assistantItemModel";
+import { canApprove, canDecline, canDiscuss, decisionErrorText, outcomeUnknown, unavailableNote } from "./assistantItemModel";
 
 /** Leadwright's reason limit (the route refuses longer ones with 400). */
 const REASON_MAX = 2000;
@@ -64,12 +66,27 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
   const [declineOpen, setDeclineOpen] = useState(false);
   const [reason, setReason] = useState("");
   const reasonId = useId();
+  // When a reply was lost: hold Approve and Decline until the list has been read successfully since then.
+  const [heldSince, setHeldSince] = useState<number | null>(null);
+  const listReadAt = useSyncExternalStore(
+    useCallback((onChange: () => void) => qc.getQueryCache().subscribe(onChange), [qc]),
+    () => qc.getQueryState(itemKeys.list)?.dataUpdatedAt ?? 0,
+  );
+  const held = heldSince !== null && listReadAt <= heldSince;
 
+  // One key per item: the Inbox row, its sheet and the assistant page disable together while any of them decides.
+  const mutationKey = ["item-decision", item.itemId] as const;
+  const decidingElsewhere = useIsMutating({ mutationKey }) > 0;
   const decide = useMutation({
+    mutationKey,
     mutationFn: (d: Decision) => (d.verb === "approve" ? approveItem(item.itemId) : declineItem(item.itemId, d.reason)),
+    onMutate: () => setHeldSince(null),
     onSuccess: () => {
       setDeclineOpen(false);
       setReason("");
+    },
+    onError: (err) => {
+      if (outcomeUnknown(err)) setHeldSince(Date.now());
     },
     // Read the list (and the assistant's page: an approved output moves to "What it finished") again before the
     // buttons come back, also after a failure: a lost reply may have decided the item anyway.
@@ -79,7 +96,7 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
         qc.invalidateQueries({ queryKey: assistantKeys.page(item.assistantId) }),
       ]),
   });
-  const pending = decide.isPending;
+  const pending = decide.isPending || decidingElsewhere;
   const verb = decide.variables?.verb;
   const note = unavailableNote(item);
   const trimmed = reason.trim();
@@ -90,7 +107,7 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
         <button
           type="button"
           className={look.primary}
-          disabled={pending || !canApprove(item)}
+          disabled={pending || held || !canApprove(item)}
           onClick={() => decide.mutate({ verb: "approve" })}
           data-testid={`${testIdBase}-approve`}
         >
@@ -105,7 +122,7 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
           }}
         >
           <Popover.Trigger asChild>
-            <button type="button" className={look.secondary} disabled={pending || !canDecline(item)} aria-haspopup="dialog" data-testid={`${testIdBase}-decline`}>
+            <button type="button" className={look.secondary} disabled={pending || held || !canDecline(item)} aria-haspopup="dialog" data-testid={`${testIdBase}-decline`}>
               <X size={14} aria-hidden="true" />
               {pending && verb === "decline" ? "Declining…" : "Decline…"}
             </button>
@@ -149,7 +166,7 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
                       Cancel
                     </button>
                   </Popover.Close>
-                  <button type="submit" className="ax-btn2 ax-btn2-strong" disabled={pending || trimmed === ""} data-testid={`${testIdBase}-decline-submit`}>
+                  <button type="submit" className="ax-btn2 ax-btn2-strong" disabled={pending || held || trimmed === ""} data-testid={`${testIdBase}-decline-submit`}>
                     {pending ? "Declining…" : "Decline"}
                   </button>
                 </div>
@@ -178,6 +195,14 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
       {decide.isError && !declineOpen && (
         <p role="alert" className={`m-0 mt-1 ${look.error}`} data-testid={`${testIdBase}-error`}>
           {decisionErrorText(decide.error)}
+        </p>
+      )}
+      {held && !pending && (
+        <p className={`m-0 mt-1 ${look.note}`} data-testid={`${testIdBase}-held`}>
+          Checking whether it was decided before you can try again.{" "}
+          <button type="button" className="underline" onClick={() => void qc.invalidateQueries({ queryKey: itemKeys.list })} data-testid={`${testIdBase}-recheck`}>
+            Check again
+          </button>
         </p>
       )}
     </div>

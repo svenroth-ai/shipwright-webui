@@ -102,9 +102,11 @@ export function itemSentence(item: AssistantItemView): string {
 /** True when the server said the write may have run (a lost or unreadable reply): re-read before a retry. */
 export const outcomeUnknown = (err: unknown): boolean => err instanceof ApiError && err.payload.outcomeUnknown === true;
 
-/** Plain words for a refused or lost decision. Leadwright's own sentence is shown only for its refusals (it names assistants and items, never a host path). */
+/** Plain words for a refused or lost decision. Leadwright's own sentence is shown only for its refusals; the server
+ *  passes that sentence through as the CLI wrote it (it drops `current` and `problems`), so it can name a host path of
+ *  the operator's own machine, shown to the operator only. */
 export function decisionErrorText(err: unknown): string {
-  if (outcomeUnknown(err)) return "Leadwright may have done it anyway. The list was read again: if the item is still here, try again.";
+  if (outcomeUnknown(err)) return "Leadwright may have done it anyway. Once the list has been read again, an item that is still here can be tried again.";
   if (err instanceof ApiError) {
     const said = typeof err.payload.message === "string" && err.payload.message !== "" ? err.payload.message : null;
     switch (err.code) {
