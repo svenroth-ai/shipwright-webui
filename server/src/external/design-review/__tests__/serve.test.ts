@@ -55,12 +55,36 @@ describe("GET /designs/* (viewer host)", () => {
   });
 
   // @covers FR-01.71
-  it("does NOT set nosniff / default-src 'none' (would blank the viewer)", async () => {
+  it("sets nosniff but NOT default-src 'none' (that would blank the viewer); every served type has an explicit MIME", async () => {
     writeFileSync(path.join(designsDir, "index.html"), "<html></html>");
     const app = makeApp(dir);
     const res = await app.request(`/api/external/projects/${PROJECT_ID}/designs/index.html`);
-    expect(res.headers.get("x-content-type-options")).toBeNull();
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("content-security-policy")).toBe("sandbox allow-scripts allow-modals; frame-ancestors 'self'");
+  });
+
+  // assistant-sessions WU 14D 3f-bis: the sandbox CSP is on EVERY response, error answers included.
+  for (const [label, rel, setup] of [
+    ["404 missing asset", "nope.html", () => undefined],
+    ["400 traversal", encodeURIComponent("../../src/secret.ts"), () => undefined],
+    ["400 not a file", "screens", () => mkdirSync(path.join(designsDir, "screens"), { recursive: true })],
+    ["415 unsupported extension", "notes.exe", () => writeFileSync(path.join(designsDir, "notes.exe"), "binary")],
+  ] as const) {
+    // @covers FR-01.71
+    it(`${label}: the error answer carries the sandbox CSP and nosniff too`, async () => {
+      setup();
+      const res = await makeApp(dir).request(`/api/external/projects/${PROJECT_ID}/designs/${rel}`);
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(res.headers.get("content-security-policy")).toBe("sandbox allow-scripts allow-modals");
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    });
+  }
+
+  // @covers FR-01.71
+  it("404 for an unknown project carries the sandbox CSP too", async () => {
+    const res = await makeApp(dir).request(`/api/external/projects/no-such-project/designs/index.html`);
+    expect(res.status).toBe(404);
+    expect(res.headers.get("content-security-policy")).toBe("sandbox allow-scripts allow-modals");
   });
 
   // assistant-sessions WU 14D: a design artifact never runs on the WebUI's own origin, however it is opened.

@@ -180,6 +180,7 @@ describe("WU 14D: a design artifact cannot approve (the WU 4A3 self-approval pat
   // @covers FR-01.71
   it.each([
     ["/api/org/items/item-1/approve", {}],
+    ["/api/org/items/item-1/decline", { reason: "not this one" }],
     ["/api/org/outputs/out-1/confirm", {}],
     ["/api/org/leads/writer/trust", { approver: "planner", trusted: true }],
   ])("%s from an opaque-origin design page is refused before the CLI", async (route, body) => {
@@ -189,6 +190,9 @@ describe("WU 14D: a design artifact cannot approve (the WU 4A3 self-approval pat
       const res = await hono.request(route, { method: "POST", headers: { ...BROWSER, origin: "null", "sec-fetch-site": site }, body: JSON.stringify(body) });
       expect(res.status).toBe(403);
     }
+    // Plain http (no fetch metadata at all): "null" must still not count as an own or allowed origin.
+    const res = await hono.request(route, { method: "POST", headers: { "content-type": "application/json", "user-agent": "test browser", origin: "null" }, body: JSON.stringify(body) });
+    expect(res.status).toBe(403);
     expect(calls).toHaveLength(0);
   });
 });

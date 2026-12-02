@@ -9,10 +9,12 @@
  *
  *   - `.html` is served as **text/html** (not text/plain) so the viewer + the
  *     mockups actually RENDER — the whole point of this feature.
- *   - No `nosniff` / `default-src 'none'` CSP that would blank the viewer's
- *     inline <script>/<style> or its nested screen iframes. Isolation comes from
- *     the `sandbox` CSP every response carries (below) and the client-side
- *     iframe `sandbox` attribute, plus `frame-ancestors 'self'` on the viewer.
+ *   - No `default-src 'none'` CSP that would blank the viewer's inline
+ *     <script>/<style> or its nested screen iframes. Isolation comes from the
+ *     `sandbox` CSP every response carries, error answers included (below),
+ *     and the client-side iframe `sandbox` attribute, plus
+ *     `frame-ancestors 'self'` on the viewer. `nosniff` is set: every served
+ *     extension has an explicit MIME type, so it blanks nothing.
  *
  * The splat is rooted at `.shipwright/designs/` (NOT the project root, R5) so a
  * request can never reach elsewhere in the project; segments are URL-decoded
@@ -162,6 +164,10 @@ export function registerDesignServe(app: Hono, deps: DesignServeDeps): void {
   const { getProjectById } = deps;
 
   app.get("/api/external/projects/:projectId/designs/:rest{.+}", async (c) => {
+    // Set first so EVERY answer carries them, the error answers below included (hono keeps
+    // headers set with c.header on c.json). index.html widens the CSP with frame-ancestors further down.
+    c.header("Content-Security-Policy", DESIGN_SANDBOX_CSP);
+    c.header("X-Content-Type-Options", "nosniff");
     const projectId = c.req.param("projectId");
     const project = getProjectById?.(projectId);
     if (!project) {
@@ -217,9 +223,10 @@ export function registerDesignServe(app: Hono, deps: DesignServeDeps): void {
     }
 
     c.header("Content-Type", mime);
-    // An opaque origin for every document (never the WebUI's own: see the header); do NOT set nosniff /
-    // default-src 'none' — the viewer must execute its own inline script and frame its screens. Only the
-    // viewer itself (framed by the WebUI) keeps frame-ancestors 'self'; its screens are framed by the opaque viewer.
+    // An opaque origin for every document (never the WebUI's own: see the header); do NOT set
+    // default-src 'none' — the viewer must execute its own inline script and frame its screens. nosniff
+    // (set above) is safe: every served extension has an explicit MIME type. Only the viewer itself
+    // (framed by the WebUI) keeps frame-ancestors 'self'; its screens are framed by the opaque viewer.
     const isIndex = basename(guard.absolute).toLowerCase() === "index.html";
     c.header("Content-Security-Policy", isIndex ? `${DESIGN_SANDBOX_CSP}; frame-ancestors 'self'` : DESIGN_SANDBOX_CSP);
     c.header("Cache-Control", "no-store");
