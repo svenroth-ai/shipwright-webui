@@ -470,6 +470,8 @@ describe("GET /api/org/assistant-items — what waits for the operator", () => {
       reason: null,
       outputName: "Content plan",
       sessionTaskId: null,
+      messageText: null,
+      messageToName: null,
     });
     expect(JSON.stringify(body)).not.toContain("plans/week-49.md"); // WU 14D: the output's ref (maybe a host path) stays on the server
     expect(body.items[0]).toMatchObject({ assistantId: "writer", sessionTaskId: "task-9", kind: "assistant_approval" });

@@ -175,7 +175,7 @@ function isLoopbackOrigin(origin: string): boolean {
   }
 }
 
-export function resolveTrustedOrigins(
+function resolveTrustedOriginsRaw(
   env: Record<string, string | undefined>,
   exec?: TailscaleIpExec,
   options: TrustedOriginOptions = {},
@@ -287,5 +287,28 @@ export function resolveTrustedOrigins(
     isOwnOrigin: exactOrigins(httpOrigins(LOOPBACK_ORIGIN_HOSTS, ports)),
     describe: () =>
       "loopback-only (localhost / 127.0.0.1 / ::1) — set HONO_HOST, WEBUI_TRUSTED_ORIGINS, or SHIPWRIGHT_NETWORK_PROFILE to widen",
+  };
+}
+
+/** The literal opaque origin: a sandboxed page (the design viewer), a data: URL or a redirect chain sends `Origin: null`. */
+function isNullOrigin(origin: string | null | undefined): boolean {
+  return typeof origin === "string" && origin.trim().toLowerCase() === "null";
+}
+
+/**
+ * The trusted-origin policy of this server. The literal `null` origin is refused in EVERY mode (WU 7, from the 14D
+ * review): `any` mode used to accept it, so a sandboxed design page could reach the CORS echo, the terminal WebSocket
+ * and the org writes; an allowlist that names `null` does not make it trusted either.
+ */
+export function resolveTrustedOrigins(
+  env: Record<string, string | undefined>,
+  exec?: TailscaleIpExec,
+  options: TrustedOriginOptions = {},
+): TrustedOriginPolicy {
+  const policy = resolveTrustedOriginsRaw(env, exec, options);
+  return {
+    ...policy,
+    isAllowed: (origin) => !isNullOrigin(origin) && policy.isAllowed(origin),
+    isOwnOrigin: (origin) => !isNullOrigin(origin) && policy.isOwnOrigin(origin),
   };
 }

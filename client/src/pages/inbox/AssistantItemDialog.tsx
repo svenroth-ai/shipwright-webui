@@ -55,6 +55,11 @@ export function AssistantItemDialog({ item, onClose }: { item: AssistantItemView
           <p className="m-0 text-sm text-[var(--color-text)] [overflow-wrap:anywhere]">
             <b>{item.assistantName}</b> {itemSentence(item)}
           </p>
+          {item.messageText !== null && (
+            <blockquote className="m-0 mt-3 whitespace-pre-wrap border-l-2 border-[var(--surface-form-divider,#c3b8ae)] pl-3 text-sm text-[var(--color-text)] [overflow-wrap:anywhere]" data-testid={`inbox-assistant-item-message-${key}`}>
+              {item.messageText}
+            </blockquote>
+          )}
           {item.reason !== null && (
             <p className="m-0 mt-2 whitespace-pre-wrap text-sm text-[var(--body,#44403c)] [overflow-wrap:anywhere]" data-testid={`inbox-assistant-item-reason-${key}`}>
               {item.reason}

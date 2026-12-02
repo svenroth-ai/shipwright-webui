@@ -29,6 +29,8 @@ export interface AnswerCliOptions {
   pickCurrent?: (current: Record<string, unknown>) => unknown;
   /** A write: a reply that cannot be read may follow a change that already landed, so the 502 says the outcome is unknown. */
   write?: boolean;
+  /** false for a reply that names no id (a list: `message list`); default true. */
+  checkId?: boolean;
 }
 
 export function answerCliOutcome<T>(
@@ -59,7 +61,7 @@ export function answerCliOutcome<T>(
     return { ok: false, response: c.json(body, http.status) };
   }
   // B2's client already refuses a reply for another command (expectedCommand); the id is checked here.
-  const value = outcome.reply.id === args[2] ? pick(outcome.reply) : null;
+  const value = options.checkId === false || outcome.reply.id === args[2] ? pick(outcome.reply) : null;
   if (value === null) {
     console.warn(`[${tag}] leadwright ${args.slice(0, 2).join(" ")} gave an unexpected reply`);
     return { ok: false, response: c.json({ error: "leadwright_reply_invalid", ...(options.write === true ? { outcomeUnknown: true } : {}) }, 502) };

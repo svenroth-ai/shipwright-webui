@@ -37,7 +37,7 @@ function interfaceShape(filePath: string, name: string): Record<string, string> 
   return shape;
 }
 
-const TYPES = ["AssistantItemView", "AssistantItemsView", "ItemDecisionView", "TrustView"];
+const TYPES = ["AssistantItemView", "AssistantItemsView", "AssistantMessageView", "AssistantMessagesView", "ItemDecisionView", "TrustView"];
 
 describe("org-items schema sync", () => {
   // @covers FR-01.71

@@ -60,6 +60,7 @@ import { orgWriteGuard } from "./org-write-guard.js";
 import { registerAssistantPageRoutes } from "./org-assistant.js";
 import { registerLearningRoutes } from "./org-learnings.js";
 import { registerAssistantItemsRoute } from "./org-approvals.js";
+import { registerAssistantMessagesRoute } from "./org-messages.js";
 import { registerArchivedRoutes } from "./org-archived.js";
 import { createCliReadLimiter } from "./org-cli-read-gate.js";
 import { domainsCore, type TaskDomainLookup } from "../external/org/domains.js";
@@ -256,7 +257,8 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
   // deterministic projection of the file and the reminder write is idempotent). The fold, edit and remove POSTs
   // never use it. The reminders GET only reads leadwright.json.
   registerLearningRoutes(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot, cliReads });
-  registerAssistantItemsRoute(app, { leadsRoot, openSync: deps.openSync }); // WU 6: what waits for the operator
+  registerAssistantItemsRoute(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot, cliReads }); // WU 6: what waits for the operator (WU 7: a message item reads its text)
+  registerAssistantMessagesRoute(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot, cliReads }); // WU 7: the messages of an assistant
   // The shared domain vocabulary (the New Issue form's domain select).
   app.get("/api/org/domains", (c) => {
     const result = domainsCore({ leadsRoot, store: deps.store ?? { list: () => [] } });

@@ -66,6 +66,11 @@ function AssistantItemRow({ item, onOpen }: { item: AssistantItemView; onOpen: (
             {itemSentence(item)}
             {item.reason !== null && <span> {item.reason.slice(0, 300)}</span>}
           </p>
+          {item.messageText !== null && (
+            <p className="m-0 basis-full whitespace-pre-wrap border-l-2 border-white/25 pl-2 text-[13px] text-white/90 [overflow-wrap:anywhere]" data-testid={`inbox-assistant-item-message-${key}`}>
+              {item.messageText}
+            </p>
+          )}
         </div>
         <div className="triage-row-actions" data-no-open data-testid={`inbox-row-actions-${key}`}>
           <AssistantItemActions item={item} tone="dark" testIdBase={`inbox-assistant-item-actions-${key}`} />

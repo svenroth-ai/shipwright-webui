@@ -60,7 +60,7 @@ import { every } from "hono/combine";
 import { leadwrightCliHttp, runLeadwrightOperatorCli, type LeadwrightCliReply } from "../core/leadwright-cli-client.js";
 import { readLeadwrightState, type LeadwrightStateReadDeps } from "../core/leadwright-state-reader.js";
 import type { SkillCheckLedger } from "../core/skill-check-ledger.js";
-import { isAllowedOrgRouteHost, LEAD_ID_RE } from "../external/org/_helpers.js";
+import { hostAllowlist, LEAD_ID_RE } from "../external/org/_helpers.js";
 import type { AssistantEditGroup, AssistantSettingsSavedView, AssistantSettingsSnapshot } from "../types/org-assistant-edit.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
 import { CONTROL_RE, REASON_SLUG, SKILL_NAME_RE } from "./org-assistant-wizard.js";
@@ -191,10 +191,6 @@ function pickSaved(id: string): (reply: LeadwrightCliReply) => AssistantSettings
     return { id, rev: assistant.rev, changed: reply.changed };
   };
 }
-
-const hostAllowlist =
-  (honoHost: string): MiddlewareHandler =>
-  async (c, next) => (isAllowedOrgRouteHost(honoHost) ? next() : c.json({ error: "host_not_allowed" }, 403));
 
 async function readBody(c: Context): Promise<Record<string, unknown> | null> {
   const text = await c.req.text();

@@ -37,6 +37,8 @@ const item = (over: Partial<AssistantItemView> = {}): AssistantItemView => ({
   reason: null,
   outputName: "Content plan",
   sessionTaskId: "task-1",
+  messageText: null,
+  messageToName: null,
   ...over,
 });
 

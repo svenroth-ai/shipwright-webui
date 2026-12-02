@@ -1,0 +1,1 @@
+Both assistant pages list the messages an assistant sent or received under Doing now, and a message Leadwright holds for approval shows in the Inbox with its text and recipient next to Approve, Decline and Discuss; Approve stays off while the text cannot be read

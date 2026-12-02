@@ -1,0 +1,14 @@
+{"items": [
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given two assistants have exchanged a message, when the operator opens either assistant's page, then both pages list that message under Doing now with who it went to or came from, its state and its text, and nothing is sent or typed into any session.",
+   "files": ["client/src/components/org/assistant/AssistantMessages.tsx", "client/src/components/org/assistant/AssistantSections.tsx", "server/src/routes/org-messages.ts"]},
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given an assistant's message waits for the operator, when they open the Inbox, then it shows as an item with the message text and who it goes to and the same three buttons Approve, Decline and Discuss; Approve delivers the message through Leadwright alone, and while the text cannot be read Approve stays switched off so no message is approved unseen.",
+   "files": ["client/src/pages/inbox/AssistantItems.tsx", "client/src/pages/inbox/AssistantItemDialog.tsx", "client/src/components/assistant-items/assistantItemModel.ts", "server/src/routes/org-assistant-items.ts"]},
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given a first decision for an item is still running, when the operator presses Approve or Decline for the same item in a second browser tab or on a second device, then the second request is refused and Leadwright is asked only once.",
+   "files": ["server/src/routes/org-approvals.ts", "client/src/components/assistant-items/assistantItemModel.ts"]},
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given a sandboxed page, such as an agent-written design review, sends a request whose origin is the literal word null, when it reaches the Command Center under any network setting, then the request is refused for cross-origin access, the terminal connection and every operator write, and a browser read of a session's state never changes that session.",
+   "files": ["server/src/lib/resolveTrustedOrigins.ts", "server/src/routes/org-write-guard.ts", "server/src/external/assistant-start/liveness-route.ts"]}
+]}

@@ -24,15 +24,18 @@ import type { AssistantItemView } from "../../lib/itemsApi";
 const APPROVE_KINDS = new Set(["output_approval", "assistant_approval", "message", "card_proposal"]);
 const DECLINE_KINDS = new Set(["output_approval", "assistant_approval", "card_proposal"]);
 
-export const canApprove = (item: AssistantItemView): boolean => APPROVE_KINDS.has(item.kind);
+/** A held message is approved only when its text was read: an Approve the operator could not read first is held (WU 7). */
+export const messageUnreadable = (item: AssistantItemView): boolean => item.kind === "message" && item.messageText === null;
+export const canApprove = (item: AssistantItemView): boolean => APPROVE_KINDS.has(item.kind) && !messageUnreadable(item);
 export const canDecline = (item: AssistantItemView): boolean => DECLINE_KINDS.has(item.kind);
 export const canDiscuss = (item: AssistantItemView): boolean => item.sessionTaskId !== null;
 
 /** Why a verb is off for this item, in one sentence; null when every verb is on. */
 export function unavailableNote(item: AssistantItemView): string | null {
   const parts: string[] = [];
-  if (!canApprove(item)) parts.push("Leadwright takes no Approve or Decline for this kind of item yet");
-  else if (!canDecline(item)) parts.push("A held message cannot be declined: it waits until you approve it");
+  if (messageUnreadable(item)) parts.push("the message text could not be read, so Approve is held rather than approving it blind; it is read again on the next refresh; when several assistants wait, decide the older items first");
+  if (!APPROVE_KINDS.has(item.kind)) parts.push("Leadwright takes no Approve or Decline for this kind of item yet");
+  else if (!canDecline(item)) parts.push("a held message cannot be declined: it waits until you approve it");
   if (!canDiscuss(item)) parts.push("it did not come from a session, so Discuss has none to open");
   if (parts.length === 0) return null;
   const text = parts.join("; ");
@@ -87,7 +90,7 @@ export function itemSentence(item: AssistantItemView): string {
     case "watcher_answer":
       return "proposes an answer to a session it watches.";
     case "message":
-      return "wants to send a message to another assistant and waits for your OK.";
+      return `wants to send a message to ${item.messageToName ?? "another assistant"} and waits for your OK.`;
     case "brake":
       return "hit a loop brake and waits for you.";
     case "interrupted":
@@ -126,6 +129,8 @@ export function decisionErrorText(err: unknown): string {
     switch (err.code) {
       case "conflict":
         return "The item changed since you saw it. The list was read again.";
+      case "decision_in_progress":
+        return "Another decision for this item is still running (another tab or device). Wait a moment: the list is read again, and an item that is still here can be decided then.";
       case "not_found":
         return "This item is gone: it was decided already.";
       case "invalid_state":

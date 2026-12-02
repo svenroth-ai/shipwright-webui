@@ -10,8 +10,10 @@
  * assistant's task is answered (claimed by an assistant in leadwright.json,
  * or carrying a start record); any other task is 409 not_an_assistant_task.
  *
- * Reading the liveness records an interrupted session on the row when it is
- * not recorded yet; nothing else is written, and nothing is ever started.
+ * Reading the liveness as the DAEMON records an interrupted session on the row
+ * when it is not recorded yet; a browser GET (which a design page could fire
+ * without a preflight) is read-only (WU 7). Nothing else is written, and
+ * nothing is ever started.
  *
  * Also here:
  *   - `sweepInterrupted`: run once at server boot by the wiring (a restart is
@@ -30,6 +32,8 @@ import { isClaudeProgram } from "../../terminal/shell-kind.js";
 import type { AggregatedEntry } from "../inbox/_types.js";
 import type { ReadStateFn } from "./assistant-task.js";
 import { STARTS_IN_FLIGHT, assessLiveness, recordInterrupted, sessionAssistant, type LivenessReport, type RunStore } from "./session-run.js";
+import { DAEMON_TOKEN_HEADER } from "../../core/leadwright-daemon-token.js";
+import { startCallerOf } from "./start-auth.js";
 import { START_ROUTE } from "./start-route.js";
 
 export interface LivenessStore extends RunStore {
@@ -55,7 +59,7 @@ export interface LivenessDeps {
  * Assess one row; record an interrupted session that is not recorded yet (best effort). A row
  * with no record (owner unknown) is recorded only by the boot pass (`recordUnknown`).
  */
-export async function livenessOf(deps: LivenessDeps, task: ExternalTask, recordUnknown = false): Promise<LivenessReport> {
+export async function livenessOf(deps: LivenessDeps, task: ExternalTask, recordUnknown = false, mayRecord = true): Promise<LivenessReport> {
   const now = (deps.now ?? (() => new Date()))();
   const transcriptExists = (await deps.jsonlExistsOnDisk?.(task.sessionUuid)) ?? false;
   const transcriptMtimeMs = task.assistantSession?.mode === "resume" && deps.transcriptMtimeMs ? await deps.transcriptMtimeMs(task.sessionUuid) : undefined;
@@ -68,7 +72,7 @@ export async function livenessOf(deps: LivenessDeps, task: ExternalTask, recordU
     screen = null; // a mirror read never breaks the answer
   }
   const report = assessLiveness({ row: task, ptyProgram: live?.shell, isClaudeProgram, screen, transcriptExists, transcriptMtimeMs, now: now.getTime(), startingHere: STARTS_IN_FLIGHT.has(task.taskId) });
-  if (report.liveness !== "interrupted" || report.recorded || (report.reason === "owner_unknown" && !recordUnknown)) return report;
+  if (report.liveness !== "interrupted" || report.recorded || !mayRecord || (report.reason === "owner_unknown" && !recordUnknown)) return report;
   try {
     const runsHere = () => { const p = deps.ptyManager.get(task.taskId); return STARTS_IN_FLIGHT.has(task.taskId) || (p !== undefined && isClaudeProgram(p.shell)); };
     const marked = await recordInterrupted(deps.store, task.taskId, task.assistantSession?.runId, report.reason, now, () => !runsHere());
@@ -97,7 +101,9 @@ export function createLivenessRouter(deps: LivenessDeps & { auth: MiddlewareHand
     const task = (await deps.store.refreshRowFromDisk(taskId)) ?? deps.store.get(taskId);
     if (task === undefined) return c.json({ error: "task_not_found" }, 404);
     if (!isAssistantTask(task, state.state.assistants ?? {})) return c.json({ error: "not_an_assistant_task" }, 409);
-    const report = await livenessOf(deps, task);
+    // Only the daemon (verified token) may make this GET write `interruptedAt`: a browser GET, which a design page can
+    // fire without a preflight, reports and records nothing (WU 7, from the 14D review).
+    const report = await livenessOf(deps, task, false, startCallerOf(c.req.header(DAEMON_TOKEN_HEADER)) === "daemon");
     const record = deps.store.get(taskId)?.assistantSession ?? task.assistantSession;
     const idleUntil = deps.ptyManager.idleHint(taskId);
     return c.json({

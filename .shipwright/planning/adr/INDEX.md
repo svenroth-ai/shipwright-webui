@@ -83,4 +83,5 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [Edit and remove learnings lines through Leadwright's CLI; the generic file PUT keeps only the shared documents](iterate-2026-12-02-14c-learning-lines-learning-lines.md)
 - [Iterate ADR: Approve, Decline, Discuss on assistant items (WU 14D, AS-19)](iterate-2026-12-02-14d-assistant-item-actions.md)
 - [Start contract file, WebUI live-test gate, plain-http operator guard, task-store fixes](iterate-2026-12-02-4a3-start-contract-live-start-contract-and-live-gate.md)
+- [Iterate ADR: Messages between assistants on the pages and as inbox items (WU 7, AS-17, AS-19)](iterate-2026-12-02-7-messages-ui.md)
 - [Assistant settings edited per Leadwright group, with If-Match and a check-first skill change](iterate-2026-12-02-9b-edit-dialogs-assistant-edit-dialogs.md)

@@ -1,0 +1,384 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-02-7-messages-ui",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T22:45:16.191790+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The inbox shows \"the three actions\" for message items, but the consumed contract explicitly refuses `item decline` on message items (validation in Leadwright). The client will render a Decline button that can never succeed.",
+          "suggestion": "Hide or disable Decline (and adapt the copy) for `kind: \"message\"` items, and add a test asserting the client does not offer Decline there. Note the gap in the iterate spec — the AC \"three actions\" contradicts the contract.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Fetching message text via `message list --assistant` is one CLI subprocess per sender per inbox GET. If the inbox polls (14D established a query client), this can spawn a process per poll per held message — latency and daemon-load risk, and a hung CLI stalls the whole item list route.",
+          "suggestion": "Cache the message read keyed by (sender, message ref) with the message id/ref as invalidation, run the CLI reads with a timeout and fail-open (omit text, keep Approve disabled per the \"never approved blind\" rule), and only issue the read while a `message` item is actually open. The spec says \"one read per sender, only while a message item is open\" — make that a hard implementation constraint in the route, not an intention.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The in-flight 409 set has no stated eviction. If `leadwright item approve` hangs (exit code 8 is busy; a hang is worse), the item is locked behind 409s indefinitely and Approve is effectively bricked for that item until server restart.",
+          "suggestion": "Bound the set entry with the CLI call's own timeout and clear it in a `finally`; if the CLI already has its own lock/timeout, cite it as the guard instead (the alternative the 14D carry-over allowed).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Moving the item list and body-reading out of `org-approvals.ts` into two new files is a real refactor inside a \"small\" unit. Existing inbox/decision tests and routes that import from org-approvals.ts may break, and the route paths/auth middleware must survive the move unchanged.",
+          "suggestion": "Keep the HTTP paths, middleware chain, and status codes byte-identical; keep the moved helpers exported from their original module temporarily if needed. Verify the existing org-approvals tests still pass against the new module boundaries before adding new ones.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "A message with `state: \"proposed\"` on the sender's page vs `sent` on the recipient's page, plus `refused`/`answered` states — the \"Doing now\" listing doesn't say how states are rendered or filtered (e.g., does a refused message still show under Doing now?).",
+          "suggestion": "Specify the state→UI mapping in the iterate spec (e.g., proposed shows as \"waiting for approval\" on the sender page; refused/answered messages could stay listed with a badge or be filtered — pick one and test it).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "Message text (up to 4000 chars, agent-authored) and `to` names now flow into client views. Confirm they render through React text nodes (they will, given the codebase, but it's the one new injection surface this unit adds) and that the API response never echoes the daemon token or operator secret alongside them.",
+          "suggestion": "One assertion in the org-messages test that the response payload contains only the mapped message fields.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "The 14D carry-over about carrying `rev`/`--if-match` is correctly deferred (needs Leadwright), but the new `org-assistant-items.ts` will shape the item payload that `rev` must later ride on. Designing the DTO now with an optional `rev` slot costs nothing and avoids a second reshuffle.",
+          "suggestion": "Include an optional `rev?: string` in `AssistantItemView` now (unset until Leadwright lands), noted as forward-compatible.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-02T22:33:38.197557+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: edge-case — Severity: high**\n  **Finding:** The inbox shows \"the three actions\" for message items, but the consumed contract explicitly refuses `item decline` on message items (validation in Leadwright). The client will render a Decline button that can never succeed.\n  **Suggestion:** Hide or disable Decline (and adapt the copy) for `kind: \"message\"` items, and add a test asserting the client does not offer Decline there. Note the gap in the iterate spec — the AC \"three actions\" contradicts the contract.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** Fetching message text via `message list --assistant` is one CLI subprocess per sender per inbox GET. If the inbox polls (14D established a query client), this can spawn a process per poll per held message — latency and daemon-load risk, and a hung CLI stalls the whole item list route.\n  **Suggestion:** Cache the message read keyed by (sender, message ref) with the message id/ref as invalidation, run the CLI reads with a timeout and fail-open (omit text, keep Approve disabled per the \"never approved blind\" rule), and only issue the read while a `message` item is actually open. The spec says \"one read per sender, only while a message item is open\" — make that a hard implementation constraint in the route, not an intention.\n\n- **Category: risk — Severity: medium**\n  **Finding:** The in-flight 409 set has no stated eviction. If `leadwright item approve` hangs (exit code 8 is busy; a hang is worse), the item is locked behind 409s indefinitely and Approve is effectively bricked for that item until server restart.\n  **Suggestion:** Bound the set entry with the CLI call's own timeout and clear it in a `finally`; if the CLI already has its own lock/timeout, cite it as the guard instead (the alternative the 14D carry-over allowed).\n\n- **Category: risk — Severity: medium**\n  **Finding:** Moving the item list and body-reading out of `org-approvals.ts` into two new files is a rea […truncated]\n\n[openai] 1. **Edge-case · High**  \n   **Finding** — The inbox promises three actions, but Leadwright rejects `item decline` for message items. Reusing `AssistantItemActions` unchanged would expose an action that always fails.  \n   **Suggestion** — Define which actions apply to message items and reconcile that with the acceptance criteria. If the three controls must remain visible, disable Decline with a short explanation. A working Decline requires a Leadwright contract change.\n\n2. **Risk · Medium**  \n   **Finding** — Inbox loading now depends on a CLI read per sender. If one read fails or stalls, the plan leaves open whether unrelated items and their actions remain available.  \n   **Suggestion** — Bound each CLI read and handle failures per sender. Keep the inbox usable, show which message could not be loaded, and disable Approve for that item. Test an inbox with both a failed message lookup and a healthy actionable item.\n\n3. **Approach · Medium**  \n   **Finding** — The route is keyed by `/leads/:id`, while `message list --assistant` expects an assistant ID. The plan also leaves the inbox join implicit even though the message ID is a key in the CLI response.  \n   **Suggestion** — Specify how the route resolves the page ID to a registered assistant before invoking the CLI. Join inbox items by `ref` and verify that the returned message matches the item’s sender and is still `proposed`. Test with distinct lead and assistant IDs.\n\n4. **Security · Medium**  \n   **Finding** — The liveness GET can still write `interruptedAt` through the daemon path, but `mayRecord` alone leaves the authorization condition unspecified.  \n   **Suggestion** — Derive `mayRecord` from successful server-side daemon authentication. Test that a browser request without daemon credentials cannot record an interruption.\n\n5. **Approach · Low**  \n   **Finding** — Moving approval body parsing into `org-approval-input.ts` solely to stay below a line-count threshold adds a module boundary without a s […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/routes/org-learnings.ts",
+          "line": 161,
+          "finding": "The iterate record and ADR claim the fold route refuses bodies over 8 KB with a test; after the merge the route carries 14C's 1 KB limit and no learnings test checks 413 body_too_large.",
+          "suggestion": "Correct the record to 1 KB and add a 413 test.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/routes/org-messages.ts",
+          "line": 68,
+          "finding": "The 2.5 s per-read deadline on message reads is not a real bound: the shared read limiter coalesces by command+assistant, so a joined caller inherits the first caller's timeout (45 s page read, or a 2.5 s Inbox read cutting a page read short).",
+          "suggestion": "Put the deadline in the coalescing key, use one timeout, or race the joined promise with its own deadline.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "performance",
+          "file": "server/src/routes/org-assistant-items.ts",
+          "line": 28,
+          "finding": "The 2.5 s deadline was never measured against a real Leadwright process; a cold tsx start on Windows can exceed it, leaving every held message unreadable (safe, but silently not working) and starting a taskkill per timeout.",
+          "suggestion": "Measure cold/warm message list on Windows, set the deadline from it, and log read timeouts.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "client/src/components/assistant-items/useAssistantItems.ts",
+          "line": 25,
+          "finding": "GET /api/org/assistant-items spawns up to 4 sequential CLI processes while a message item is open, polled every 30 s and on window focus, without a short-TTL cache.",
+          "suggestion": "refetchOnWindowFocus: false or a server-side short-TTL cache.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/types/org-items.ts",
+          "line": 11,
+          "finding": "Comments still say the item list runs no CLI, and org-messages.ts names org-approvals.ts as the readMessagesOf caller.",
+          "suggestion": "Update the three comments.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 1,
+          "finding": "The in-flight key is released when the CLI promise settles, before a timed-out child's tree kill ends; a retry can start a second item approve while the first may still write (Leadwright's lock keeps it safe).",
+          "suggestion": "Release from onClosed or reword the ADR.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/routes/org-messages.ts",
+          "line": 111,
+          "finding": "The messages route reads and validates leadwright.json twice per request (requireChartLead then readLeadwrightState).",
+          "suggestion": "Reuse the state from the gate if possible.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T23:46:32.799671+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "run_id iterate-2026-12-02-7-messages-ui; orchestrator 3f-bis Stage 2 at pinned head 9a9e994, merge-base 7803f9d. No blocking defects. Null origin wrapped once and used by every consumer; orgWriteGuard refuses Origin null; liveness GET records only after createStartAuth verified the daemon token; in-flight set released in finally on every path; sender ids validated before argv, shell:false. Merge resolution leaves org-assistant.ts and org-learnings.ts identical to main; checkId:false only for the message list read. Three mediums and four lows carried over to 12-watcher-items.md."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": 170,
+          "finding": "Claim under doubt: A second approve/decline never runs concurrently and the in-flight entry is released only after the first decision ended — exclusive() releases in finally when the CLI promise settles at the deadline or output cap, before the tree kill ends the child; a retry can start a second item approve next to a dying first one.",
+          "suggestion": "Release from the child's onClosed with a hold cap (as the 14C skill-check slot does), or record that Leadwright's lock is the only guard after a timeout; add a timeout-path test.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "hidden coupling",
+          "file": "server/src/routes/org-messages.ts",
+          "line": 68,
+          "finding": "Claim under doubt: Item-list message reads are bounded at 2.5 s each — Both routes share the limiter key message list --assistant X; a joined caller waits for the first caller's deadline (45 s), and a page read joining a 2.5 s run gets its timeout.",
+          "suggestion": "Deadline in the key, a separate key, or Promise.race per caller; add a joined-run test.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "liveness",
+          "file": "server/src/routes/org-assistant-items.ts",
+          "line": 29,
+          "finding": "Claim under doubt: Disabled Approve on an unreadable message is temporary — A cold Windows leadwright start can exceed 2.5 s every time, so a held message stays unapprovable; focus refetch starts up to 4 processes plus kills; header still says no CLI call.",
+          "suggestion": "Measure a real cold message list on Windows and size the deadline; short-TTL cache; refetchOnWindowFocus false; fix the header.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary",
+          "file": "client/src/components/assistant-items/assistantItemModel.ts",
+          "line": 26,
+          "finding": "Claim under doubt: Approve is impossible while the message text is not shown — messageUnreadable checks === null; a missing field (client/server version mismatch) yields enabled Approve with no text.",
+          "suggestion": "Fail closed on anything that is not a non-empty string, with a test for the missing field.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "server/src/routes/org-learnings.ts",
+          "line": 161,
+          "finding": "Claim under doubt: The merge dropped nothing and the evidence matches the merged tree — The ADR and test_completeness claim a tested 8 KB fold limit; the merged route has main's 1 KB and no 413 test exists.",
+          "suggestion": "Correct the records to 1 KB and add a 413 test or drop the claim.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary",
+          "file": "server/src/external/assistant-start/start-auth.ts",
+          "line": 37,
+          "finding": "Claim under doubt: The daemon-token liveness write cannot be forged; a null-origin page reaches nothing new — startCallerOf checks header presence only and relies on createStartAuth running first; the daemon sending the token was not confirmed; cliReadSiteGuard still lets Origin null through without fetch metadata, and assistant-items now spawns CLI reads.",
+          "suggestion": "Set a verified caller in context and read it; confirm the daemon sends the token on LW main; refuse Origin null in cliReadSiteGuard.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T23:46:32.971387+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/routes/org-messages.ts (pickMessages, ~lines 48–61 of the new file)",
+          "line": null,
+          "finding": "at` is validated only as \"a string\", not as a parseable timestamp. A malformed `at` from the CLI reply flows into `messagesView`'s sort (`Date.parse` → NaN comparator, implementation-defined ordering) and into `formatRelativeTime` on the client. Same for an out-of-range `round` (any integer accepted, negatives included). The contract's own `at` is an ISO timestamp, so a bad value means the reply is malformed and should be dropped like other invalid entries.",
+          "suggestion": "In `pickMessages`, reject entries whose `Date.parse(at)` is NaN (and optionally non-positive `round`), consistent with the \"entries that do not read as messages are left out\" rule.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug (verify, medium-doubt)",
+          "file": "server/src/external/assistant-start/liveness-route.ts (livenessOf signature, `mayRecord = true` default)",
+          "line": null,
+          "finding": "Only the `start-in-terminal` GET route passes `mayRecord = startCallerOf(...) === \"daemon\"`. `livenessOf` is exported and, per the file comment, called from the boot sweep and possibly from other routes/aggregations not shown in this diff; with the default `true` those call sites still write `interruptedAt`, so the \"browser GET is read-only\" guarantee holds only for this one route. If any other browser-reachable path calls `livenessOf`, the carried-over 14D item (unaudited `interruptedAt` write reachable by a no-cors GET) is only partially closed.",
+          "suggestion": "Confirm every caller of `livenessOf` outside the daemon route; if any is browser-reachable, gate it the same way (or invert the default to `mayRecord = false` and pass `true` explicitly where recording is intended).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/preview-session-manager.ts (`/^(PORT|VITE_PORT|HONO_HOST)$/i`)",
+          "line": null,
+          "finding": "The case-insensitive flag also strips lowercase `port`/`host`-named variables a preview child might legitimately need (the new test even drops `port: \"1\"`). The server's own env is conventionally uppercase; matching case-insensitively is broader than the carried-over item asked for.",
+          "suggestion": "Either drop the `i` flag (the server's vars are `PORT`/`VITE_PORT`/`HONO_HOST`) or document why lowercase variants must go.  Everything else checks out against the spec: both ACs are implemented and tested end-to-end (both pages list the message; held message in inbox with three actions, Approve → CLI route only, no session traffic; unreadable text holds Approve); the consumed `message list` contract is honored (no `--unread`, reply shape, 502 on non-object, schema-conformance test against the vendored schema); the null-origin refusal covers every mode with per-mode tests and the write guard + contract JSON updated; the in-flight 409 set has good tests including abort-during-flight and failure-releases-lock; `--if-match` is correctly deferred as not in the contract. The 409/`decision_in_progress` client text and `mayHaveRun(false)` handling are wired. No secrets or operator tokens reach responses; host paths stay server-side (asserted in tests).  Overall: sound work; ship with the two small hardenings (validate `at`, confirm livenessOf call sites) either here or carried forward.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/routes/org-assistant-items.ts",
+          "line": 81,
+          "finding": "The inbox always reads the same four oldest distinct senders. A fifth sender’s held message stays visible with Approve disabled on every refresh until one of the earlier senders has no open message items. If an earlier sender’s message cannot be read, later senders can remain blocked indefinitely. This affects both proposes and round-four messages.",
+          "suggestion": "Keep the per-request process limit and add an on-demand message read when the operator opens an item. Test that a fifth sender’s message can be reviewed and approved while the first four still have open items.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/org/assistant/AssistantSections.tsx",
+          "line": 79,
+          "finding": "The assistant page enables Approve beside a three-line preview. A valid message can contain up to 4,000 characters, and this page offers no way to expand the body before approving. The inbox row also enables Approve beside a clamped preview at `client/src/pages/inbox/AssistantItems.tsx:70`, even though its detail dialog can display the full body.",
+          "suggestion": "Make the full body available in the approval flow on both surfaces. Show it inline, or move approval for truncated messages into the full-text dialog.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/assistant-messages.spec.ts",
+          "line": 61,
+          "finding": "The browser approval test mocks both the inbox data and the approval endpoint, so it would pass if the server failed to deliver the held message through the CLI. The round-four client fixture also supplies an already-enriched item, so it cannot catch a server regression specific to round-four items.",
+          "suggestion": "Add a server integration test with the real CLI transport and a fake executable. Submit approval for proposes and round-four message fixtures and verify the command arguments, operator secret on stdin, and response handling.  Overall assessment: ship-with-fixes. The diff wires both assistant pages and the inbox into the intended CLI flow. Fix the sender starvation and give operators access to the full message before approval.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-02T22:44:57.877551+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Findings:\n\n- Category: edge-case\n  Severity: low\n  File: server/src/routes/org-messages.ts (pickMessages, ~lines 48–61 of the new file)\n  Finding: `at` is validated only as \"a string\", not as a parseable timestamp. A malformed `at` from the CLI reply flows into `messagesView`'s sort (`Date.parse` → NaN comparator, implementation-defined ordering) and into `formatRelativeTime` on the client. Same for an out-of-range `round` (any integer accepted, negatives included). The contract's own `at` is an ISO timestamp, so a bad value means the reply is malformed and should be dropped like other invalid entries.\n  Suggestion: In `pickMessages`, reject entries whose `Date.parse(at)` is NaN (and optionally non-positive `round`), consistent with the \"entries that do not read as messages are left out\" rule.\n\n- Category: bug (verify, medium-doubt)\n  Severity: medium\n  File: server/src/external/assistant-start/liveness-route.ts (livenessOf signature, `mayRecord = true` default)\n  Finding: Only the `start-in-terminal` GET route passes `mayRecord = startCallerOf(...) === \"daemon\"`. `livenessOf` is exported and, per the file comment, called from the boot sweep and possibly from other routes/aggregations not shown in this diff; with the default `true` those call sites still write `interruptedAt`, so the \"browser GET is read-only\" guarantee holds only for this one route. If any other browser-reachable path calls `livenessOf`, the carried-over 14D item (unaudited `interruptedAt` write reachable by a no-cors GET) is only partially closed.\n  Suggestion: Confirm every caller of `livenessOf` outside the daemon route; if any is browser-reachable, gate it the same way (or invert the default to `mayRecord = false` and pass `true` explicitly where recording is intended).\n\n- Category: edge-case\n  Severity: low\n  File: server/src/core/preview-session-manager.ts (`/^(PORT|VITE_PORT|HONO_HOST)$/i`)\n  Finding: The case-insensitive flag also strips lowercase `port`/`host`-named variables  […truncated]\n\n[openai] - **Category:** spec  \n  **Severity:** medium  \n  **File:line:** `server/src/routes/org-assistant-items.ts:81`  \n  **Finding:** The inbox always reads the same four oldest distinct senders. A fifth sender’s held message stays visible with Approve disabled on every refresh until one of the earlier senders has no open message items. If an earlier sender’s message cannot be read, later senders can remain blocked indefinitely. This affects both proposes and round-four messages.  \n  **Suggestion:** Keep the per-request process limit and add an on-demand message read when the operator opens an item. Test that a fifth sender’s message can be reviewed and approved while the first four still have open items.\n\n- **Category:** spec  \n  **Severity:** medium  \n  **File:line:** `client/src/components/org/assistant/AssistantSections.tsx:79`  \n  **Finding:** The assistant page enables Approve beside a three-line preview. A valid message can contain up to 4,000 characters, and this page offers no way to expand the body before approving. The inbox row also enables Approve beside a clamped preview at `client/src/pages/inbox/AssistantItems.tsx:70`, even though its detail dialog can display the full body.  \n  **Suggestion:** Make the full body available in the approval flow on both surfaces. Show it inline, or move approval for truncated messages into the full-text dialog.\n\n- **Category:** test  \n  **Severity:** low  \n  **File:line:** `client/e2e/flows/assistant-messages.spec.ts:61`  \n  **Finding:** The browser approval test mocks both the inbox data and the approval endpoint, so it would pass if the server failed to deliver the held message through the CLI. The round-four client fixture also supplies an already-enriched item, so it cannot catch a server regression specific to round-four items.  \n  **Suggestion:** Add a server integration test with the real CLI transport and a fake executable. Submit approval for proposes and round-four message fixtures and verify the comma […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T23:46:32.625875+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantMessages.tsx:1",
+          "reason": "GET /api/org/leads/:leadId/messages runs one message list --assistant read; AssistantSections renders it under Doing now on both pages with direction, state and text; no write path. The read-only list clamps text to three lines; the full text is shown wherever Approve is offered.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-assistant-items.ts:1",
+          "reason": "Open message items get messageText and messageToName from the sender's message list when the sender matches. Inbox row, detail sheet and Waiting for you show the full text next to AssistantItemActions. Approve goes through the operator CLI route only; canApprove is false while messageText is null.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-approvals.ts:1",
+          "reason": "Per-server inFlight set keyed item:<id> shared by approve and decline; a second request gets 409 decision_in_progress; released in finally.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/lib/resolveTrustedOrigins.ts:1",
+          "reason": "Literal null origin refused in every mode for CORS echo, terminal WebSocket, operator guard and orgWriteGuard; liveness GET records interruptedAt only with the verified daemon token.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T22:33:44.212893+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T22:33:44.480002+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

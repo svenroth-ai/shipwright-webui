@@ -1,0 +1,8 @@
+{"section":"iterate-2026-12-02-7-messages-ui","review":[
+{"severity":"medium","category":"performance","file":"server/src/routes/org-assistant-items.ts","finding":"Sender reads ran in parallel and could take every slot of the shared CLI read limiter.","suggestion":"Read one after another."},
+{"severity":"medium","category":"correctness","file":"server/src/routes/org-assistant-items.ts","finding":"Senders after the first four are never read and the client note promised a retry.","suggestion":"Make the note truthful; assert the fifth item keeps no text."},
+{"severity":"low","category":"correctness","file":"server/src/routes/__tests__/org-approvals.inflight.test.ts","finding":"Fixed 10 ms tick timing; abort test proves little.","suggestion":"Longer settle; rename the test as a regression guard."},
+{"severity":"low","category":"correctness","file":"server/src/lib/resolveTrustedOrigins.null-origin.test.ts","finding":"Header over-claims WebSocket gate coverage.","suggestion":"Correct the header."},
+{"severity":"low","category":"security","file":"server/src/routes/org-assistant-items.ts","finding":"Sender id goes into argv without an explicit check.","suggestion":"Filter with LEAD_ID_RE."},
+{"severity":"low","category":"security","file":"server/src/routes/org-assistant-items.ts","finding":"CLI-read GET can be triggered by a no-cors GET on plain-http LAN.","suggestion":"Optional: refuse Origin null in cliReadSiteGuard."},
+{"severity":"low","category":"readability","file":"server/src/routes/org-messages.ts","finding":"State file read twice per request.","suggestion":"Optional."}]}

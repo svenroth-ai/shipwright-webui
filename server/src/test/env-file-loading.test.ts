@@ -14,8 +14,8 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { spawnSync } from "node:child_process";
-import { writeFileSync, readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, writeFileSync, readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -149,4 +149,33 @@ describe("server dev-script env-file wiring", () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toBe("true");
   });
+
+  // WU 7 (from the 14D review): the probe above runs plain tsx; `npm run dev` runs `tsx watch`, whose child process
+  // could drop a program argument without that test noticing. This one runs the REAL dev script's arguments (only the
+  // entry point and the env file are swapped for fixtures) and reads what the script saw.
+  // @covers FR-01.71
+  it("`tsx watch` as the dev script runs it hands --vite-dev through to process.argv", async () => {
+    const serverRoot = resolve(fileURLToPath(import.meta.url), "..", "..", "..");
+    const tsxCli = resolve(serverRoot, "node_modules", "tsx", "dist", "cli.mjs");
+    const pkg = JSON.parse(readFileSync(resolve(serverRoot, "package.json"), "utf-8"));
+    const tokens = String(pkg.scripts?.dev).trim().split(/\s+/);
+    expect(tokens.slice(0, 2)).toEqual(["tsx", "watch"]);
+    expect(tokens).toContain("src/index.ts");
+    const script = join(workDir, "watch-argv-probe.ts");
+    const out = join(workDir, "watch-argv.json");
+    writeFileSync(script, `import { writeFileSync } from "node:fs";
+writeFileSync(${JSON.stringify(out)}, JSON.stringify(process.argv.slice(2)));
+`, "utf-8");
+    const args = tokens.slice(1).map((t) => (t.startsWith("--env-file-if-exists=") ? `--env-file-if-exists=${envFilePath}` : t === "src/index.ts" ? script : t));
+    const child = spawn(process.execPath, [tsxCli, ...args], { cwd: workDir, stdio: "ignore", windowsHide: true });
+    try {
+      const deadline = Date.now() + 25_000;
+      while (!existsSync(out) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
+      expect(existsSync(out), "the watched script never ran").toBe(true);
+      await new Promise((r) => setTimeout(r, 100)); // the file is written in one call; give the OS the moment to flush it
+      expect(JSON.parse(readFileSync(out, "utf-8"))).toContain("--vite-dev");
+    } finally {
+      child.kill();
+    }
+  }, 40_000);
 });

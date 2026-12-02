@@ -1,0 +1,86 @@
+{
+  "run_id": "iterate-2026-12-02-7-messages-ui",
+  "date": "2026-12-02T22:52:34.948186Z",
+  "event_at": "2026-12-02T15:31:48.973062+00:00",
+  "type": "feature",
+  "complexity": "small",
+  "prior_source": "keyword",
+  "branch": "iterate/campaign-7-messages-ui",
+  "spec": ".shipwright/planning/iterate/campaigns/assistant-sessions/sub-iterates/7-messages-ui.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-02-7-messages-ui",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "Both assistant pages list the messages the assistant sent or received under Doing now, with direction, state, text, newest 20 plus the total",
+        "disposition": "tested",
+        "evidence": "org-messages.test.ts, AssistantMessages.test.tsx (passed in WSL F0 --full, commit 6c4887445); e2e assistant-messages.spec.ts (passed in F0.5 Playwright on Windows, 7/7)"
+      },
+      {
+        "behavior": "A held message is an Inbox item with its text and recipient and the three actions; Approve goes through the CLI route and nothing is typed into a session",
+        "disposition": "tested",
+        "evidence": "AssistantItems.test.tsx, AssistantItemActions.test.tsx, org-approvals.test.ts (passed in WSL F0 --full, commit 6c4887445); e2e assistant-messages.spec.ts at 375 px (passed in F0.5 Playwright on Windows, 7/7)"
+      },
+      {
+        "behavior": "While the message text cannot be read Approve stays off and says why; the text is shown in full",
+        "disposition": "tested",
+        "evidence": "assistantItemModel + AssistantItems.test.tsx (passed in WSL F0 --full, commit 6c4887445); e2e assistant-messages.spec.ts (passed in F0.5 Playwright on Windows, 7/7)"
+      },
+      {
+        "behavior": "The message read is bounded: sequential, at most four senders, a short deadline, sender must match the item, bad entries dropped, and it conforms to the vendored Leadwright state schema",
+        "disposition": "tested",
+        "evidence": "org-messages.test.ts (passed in WSL F0 --full, commit 6c4887445)"
+      },
+      {
+        "behavior": "A second approve or decline for an item in flight is 409 decision_in_progress, released in finally, and does not leak",
+        "disposition": "tested",
+        "evidence": "org-approvals.inflight.test.ts (passed in WSL F0 --full, commit 6c4887445)"
+      },
+      {
+        "behavior": "The literal null origin is trusted in no mode (loopback, allowlist, any, profile-tailscale), refused by the CORS echo and by the org write guard",
+        "disposition": "tested",
+        "evidence": "resolveTrustedOrigins.null-origin.test.ts, org-write-guard tests (passed in WSL F0 --full, commit 6c4887445)"
+      },
+      {
+        "behavior": "A browser liveness GET records nothing; a call with the verified daemon token still records interruptedAt",
+        "disposition": "tested",
+        "evidence": "liveness.test.ts (passed in WSL F0 --full, commit 6c4887445)"
+      },
+      {
+        "behavior": "Preview sanitizeEnv drops PORT, VITE_PORT, HONO_HOST and the SHIPWRIGHT_ and CLAUDE_ prefixes; npm run dev starts tsx watch with the env-file flags",
+        "disposition": "tested",
+        "evidence": "preview-session-manager.env.test.ts, env-file-loading.test.ts (passed in WSL F0 --full, commit 6c4887445)"
+      },
+      {
+        "behavior": "Server and client item/message types stay identical; the new refusal code is in the contract; the fold route refuses bodies over 8 KB",
+        "disposition": "tested",
+        "evidence": "org-items-schema-sync.test.ts, start-in-terminal.contract.test.ts, org-learnings.test.ts (passed in WSL F0 --full, commit 6c4887445)"
+      }
+    ],
+    "counts": {
+      "testable": 9,
+      "tested": 9,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 4,
+      "covered_acs": 4
+    }
+  },
+  "surface_verification": {
+    "run_id": "iterate-2026-12-02-7-messages-ui",
+    "surface": "web",
+    "tests_run": 7,
+    "exit_code": 0,
+    "runner": "cmd /c npm --prefix client run test:e2e:chromium -- client/e2e/flows/assistant-messages.spec.ts client/e2e/flows/assistant-item-actions.spec.ts client/e2e/flows/02-inbox.spec.ts",
+    "justification": "The new message flow, the existing assistant item actions flow and the Inbox flow were driven in real Chromium (isolated stack): messages under Doing now on both pages, a held message in the Inbox at 375 px with Approve and no terminal traffic, and Approve off while the text is unreadable."
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": []
+}

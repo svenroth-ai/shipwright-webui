@@ -2,8 +2,9 @@
  * AssistantFinished — "What it finished" on the assistant page
  * (assistant-sessions WU 14B, AS-9, mockup 07 marker 5): the last five
  * approved or rejected outputs, newest first, and "More…" opening a dialog
- * with all of them. The server sends every finished output already sorted;
- * this component only cuts the first five.
+ * with all of those the page has. The server sends the newest 100 finished
+ * outputs already sorted, with the total beside them (WU 14D); this component
+ * only cuts the first five.
  */
 
 import * as Dialog from "@radix-ui/react-dialog";
