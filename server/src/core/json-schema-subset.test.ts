@@ -18,6 +18,14 @@ describe("SchemaValidator", () => {
   });
 
   // @covers FR-01.71
+  it("maxItems caps an array (WU 6: Leadwright's watchedProjects), and is a supported keyword", () => {
+    const schema = { type: "array", items: { type: "string" }, maxItems: 2 };
+    expect(v(schema, ["a", "b"]).ok).toBe(true);
+    expect(v(schema, ["a", "b", "c"])).toEqual({ ok: false, path: "/", message: "more than 2 items" });
+    expect(findUnsupportedKeywords(schema)).toEqual([]);
+  });
+
+  // @covers FR-01.71
   it("const and enum compare by value", () => {
     expect(v({ const: 1 }, 1).ok).toBe(true);
     expect(v({ const: "you" }, "me").ok).toBe(false);

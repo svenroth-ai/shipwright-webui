@@ -99,8 +99,11 @@ export { leadwrightChildEnv };
 /** The `command` a success reply must carry: `state update` for `state update x`, `contract` for `contract`. */
 function expectedCommand(args: string[]): string {
   const [group, sub] = args;
-  if (sub === undefined || sub.startsWith("-") || !["state", "watch", "skill", "learning", "output", "message", "inbox"].includes(group)) return group;
-  return group === "state" && sub === "restore" && args.includes("--preview") ? "state restore --preview" : `${group} ${sub}`;
+  if (sub === undefined || sub.startsWith("-") || !["state", "watch", "skill", "learning", "output", "item", "message", "inbox"].includes(group)) return group;
+  if (group === "state" && sub === "restore" && args.includes("--preview")) return "state restore --preview";
+  // `state trust set|clear <id> ...` answers for the full three-word command (WU 6).
+  if (group === "state" && sub === "trust" && (args[2] === "set" || args[2] === "clear")) return `state trust ${args[2]}`;
+  return `${group} ${sub}`;
 }
 
 const EXIT_NAMES = new Map<number, LeadwrightCliExitName>(

@@ -57,6 +57,7 @@ import { orgWriteGuard } from "./org-write-guard.js";
 import { registerLeadSetupWizardRoutes } from "./org-lead-setup-wizard.js";
 import { registerAssistantPageRoutes } from "./org-assistant.js";
 import { registerLearningRoutes } from "./org-learnings.js";
+import { registerAssistantItemsRoute } from "./org-approvals.js";
 import { registerArchivedRoutes } from "./org-archived.js";
 import { createCliReadLimiter } from "./org-cli-read-gate.js";
 import type { TaskDomainLookup } from "../external/org/domains.js";
@@ -252,6 +253,7 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
   // The list is a POST that writes Leadwright's reminder item, so it stays outside the read limiter (a write
   // must never be answered with another caller's result); the reminders GET only reads leadwright.json.
   registerLearningRoutes(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot });
+  registerAssistantItemsRoute(app, { leadsRoot, openSync: deps.openSync }); // WU 6: what waits for the operator
   registerLeadSetupWizardRoutes(app, {
     leadsRoot,
     leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot,

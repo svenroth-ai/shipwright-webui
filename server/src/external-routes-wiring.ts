@@ -20,6 +20,7 @@ import type { TrustedOriginPolicy } from "./lib/resolveTrustedOrigins.js";
 import { wireAssistantStart, type AssistantStartWiring } from "./external/assistant-start/wiring.js";
 import { createOperatorRouteGuard, fileOperatorRouteAudit } from "./lib/operator-route-guard.js";
 import { registerLearningFoldRoute } from "./routes/org-learnings.js";
+import { registerApprovalRoutes } from "./routes/org-approvals.js";
 
 export interface ExternalRoutesWiringDeps {
   sdkSessionsStore: SdkSessionsStore;
@@ -125,10 +126,12 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
 
 /**
  * The routes that act with Leadwright's operator secret: WU 4A1's start
- * route and WU 10's fold route. They share ONE operator-route audit sink: a
- * second sink over the same file would move the first one's live file to
- * `.1` on its first write (`fileOperatorRouteAudit`). The fold route rides on
- * the start router, which `external/routes.ts` already mounts.
+ * route, WU 10's fold route and WU 6's approval routes (item approve/decline,
+ * output confirm, trust). They share ONE operator-route audit sink and ONE
+ * guard: a second sink over the same file would move the first one's live
+ * file to `.1` on its first write (`fileOperatorRouteAudit`). The fold and
+ * approval routes ride on the start router, which `external/routes.ts`
+ * already mounts.
  */
 function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOriginPolicy): AssistantStartWiring {
   const { config, sdkSessionsStore, ptyManager, sessionWatcher, honoHost } = deps;
@@ -143,11 +146,18 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
     jsonlExistsOnDisk: async (uuid) => (await sessionWatcher.findByUuid(uuid)) !== null,
   });
+  const operatorGuard = createOperatorRouteGuard({ policy, audit });
   registerLearningFoldRoute(start.router, {
     leadsRoot: config.leadsRoot,
     honoHost,
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
-    operatorGuard: createOperatorRouteGuard({ policy, audit }),
+    operatorGuard,
+  });
+  registerApprovalRoutes(start.router, {
+    leadsRoot: config.leadsRoot,
+    honoHost,
+    leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
+    operatorGuard,
   });
   return start;
 }
