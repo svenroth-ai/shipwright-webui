@@ -97,89 +97,62 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 4,
+      "findings_count": 2,
       "findings": [
         {
           "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/org/assistant/AssistantLearned.tsx",
-          "line": 1524,
-          "finding": "3f-bis Stage-2 re-review at 5b77aa95 (opus). Each line's `valid` flag is carried end to end (server pick, both view types, schema-sync test) but AssistantLearned never uses it. A line Leadwright does not read as a learning looks the same as an unfolded one; if Leadwright leaves such lines out of `unfolded`, the caption 'N not folded yet' will not match the unmarked lines the operator sees.",
-          "suggestion": "Mark lines with valid === false (muted plus a 'not read' tag), or drop `valid` from the view.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
           "category": "maintainability",
-          "file": "server/src/routes/org-assistant.ts",
-          "line": 88,
-          "finding": "answerCliOutcome moved out of cliRead but still logs with the '[org-assistant]' prefix, so a refused `learning fold` from org-learnings.ts is logged as coming from org-assistant; org-learnings.ts imports the helper from another route module.",
-          "suggestion": "Log under a neutral prefix such as '[leadwright-cli]' or pass the caller's tag, and move answerCliOutcome next to leadwrightCliHttp in core.",
+          "file": "server/src/external-routes-wiring.ts",
+          "line": 150,
+          "finding": "3f-bis Stage-2 re-review at cab09aa9 after merging origin/main (opus). wireAssistantStart returns its own operatorRouteGuard (14A's restore mounts it), but wireOperatorRoutes builds a second guard with createOperatorRouteGuard({policy, audit}) for the fold route. Same audit sink, same behaviour today, but a later guard change could reach start/restore and miss fold.",
+          "suggestion": "Pass operatorGuard: start.operatorRouteGuard to registerLearningFoldRoute and drop the createOperatorRouteGuard import; keep the shared audit argument.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "performance",
-          "file": "client/src/components/org/assistant/AssistantLearned.tsx",
-          "line": 1571,
-          "finding": "After a successful fold, onSuccess sets the fold reply into the list cache and onSettled then invalidates learningKeys.all(id), forcing a second `learning list` spawn the fold reply already made unnecessary.",
-          "suggestion": "On success invalidate only the raw-file key (exact) and the reminders key; invalidate the list key only in onError.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/pages/inbox/FoldReminders.tsx",
-          "line": 2067,
-          "finding": "When the reminder query gets a quiet answer (leadwright_absent / host_not_allowed), refetchInterval returns false and the Inbox stops polling until a focus event; if Leadwright is set up while the Inbox is open in a background tab, reminders appear only after focus.",
-          "suggestion": "For leadwright_absent keep a slow poll (e.g. 5 minutes); keep false only for host_not_allowed, or document the refetchOnWindowFocus dependency.",
+          "file": "server/src/routes/org.ts",
+          "line": 254,
+          "finding": "POST /api/org/leads/:leadId/learnings/list spawns the Leadwright CLI on every call outside cliReads (deliberately, a write must not share results), so it has no concurrency cap; same-origin only via orgWriteGuard, and the gate test classifies GETs only.",
+          "suggestion": "Run the list through a cap-only limiter slot (unique key per call), or document that the list POST has no spawn cap.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-01T23:42:05.099127+00:00",
+      "completed_at": "2026-12-02T00:08:54.339383+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "5b77aa95ddfac0fc86cb541d77e142b15f7a8648",
-      "reviewer_notes": "Checked and sound: fold secret only on stdin via runLeadwrightOperatorCli (tested); host allowlist -> orgWriteGuard -> operator-route guard enforced before any CLI call or body parse; listHash validated /^[0-9a-f]{16}$/ before argv (option injection tested); chart gate rejects archived/unknown/malformed ids before any spawn; conflict maps to bare 412; reply path dropped; answerCliOutcome checks command and id; shared audit sink wired and tested; presence gating quiet for absent/host_not_allowed, 502 for a damaged items slice on the reminder route only; raw learnings read under <leadsRoot>/<id>/ relies on the schema refusing absolute paths/drive letters/'..', pinned by org-docs.test.ts; tests use mkdtemp roots; real-CLI suite gated, no daemon."
+      "reviewed_commit": "cab09aa9fc021d84cab31a07b879367b1013cc1f",
+      "reviewer_notes": "Merge resolution sound: cliRead uses the limiter (429 leadwright_busy) then the exported answerCliOutcome with unchanged contract; one shared limiter for page and archived routes; archived routes still get deps.operatorRouteGuard; registerLearningRoutes after them without limiter (deliberate); fold route on the start router behind host allowlist, orgWriteGuard and operator guard; READER_ONLY_GETS entry for the reminder GET correct."
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 2,
+      "findings_count": 1,
       "findings": [
         {
           "severity": "low",
           "category": "hidden coupling",
-          "file": "server/src/external/org/lead-doc-read.ts",
-          "line": 15,
-          "finding": "Claim under doubt: lead-doc-read.ts still describes the learnings_path it resolves correctly — org.ts now passes `${leadId}/${learningsPath}` to leadLearningsReadCore, but its module and function comments (lines 15-18, 44-46) and the refusal detail (line 61) still say the path is relative to the leads root/folder. Code is correct; the comments mislead the next reader.",
-          "suggestion": "Update the comments (and optionally the detail text) to say the caller passes a leads-root-relative path that already starts with `<id>/`.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "boundary & contract",
-          "file": "server/src/routes/org.ts",
-          "line": 199,
-          "finding": "Claim under doubt: the fallback learnings read cannot leave <leadsRoot>/<id>/ — Path text cannot escape, but realPathGuard checks only against leadsRoot and O_NOFOLLOW does not stop a Windows directory junction; a junction <leadsRoot>/a/sub -> <leadsRoot>/b would let assistant a read b's .md file. Requires write access to the operator's leads folder and stays inside leadsRoot.",
-          "suggestion": "Accept and reword the comment to 'confined to leadsRoot', or call realPathGuard with <leadsRoot>/<id> as the root.",
+          "file": "server/src/routes/org-learnings.ts",
+          "line": 106,
+          "finding": "Claim under doubt: After the merge, every leadwright.json read on the learnings routes uses the injectable openSync, matching the rest of the org router — 14A's chart-membership gate passes openSync; unit 10's list and fold routes call requireChartLead without openSync while foldReminders uses it, so an injected open (e.g. symlink-safe) is bypassed for the learnings gate. Not a security bypass: the gate only decides 404/400 and Leadwright reads the file itself.",
+          "suggestion": "Pass openSync: deps.openSync into requireChartLead on the list route; for the fold route add openSync to LearningFoldRouterDeps or document the default open.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-01T23:44:53.127897+00:00",
+      "completed_at": "2026-12-02T00:10:13.085741+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "5b77aa95ddfac0fc86cb541d77e142b15f7a8648"
+      "reviewed_commit": "cab09aa9fc021d84cab31a07b879367b1013cc1f"
     },
     "external_code": {
       "review_type": "external_code",
@@ -258,27 +231,27 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-01T23:42:00.677119+00:00",
+      "completed_at": "2026-12-02T00:07:46.100866+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "5b77aa95ddfac0fc86cb541d77e142b15f7a8648",
+      "reviewed_commit": "cab09aa9fc021d84cab31a07b879367b1013cc1f",
       "ac_verdicts": [
         {
           "ac": "item-1",
           "verdict": "matches",
-          "diff_location": "client/src/pages/inbox/FoldReminders.tsx:2098-2108 (diff); server/src/routes/org-learnings.ts foldReminders",
-          "reason": "The Inbox lists every open learning_fold item with a link to /org/assistants/:id; Leadwright keeps such an item open only while unfolded >= 5, so 5 lines show a reminder and 4 show none.",
+          "diff_location": "server/src/routes/org-learnings.ts:82",
+          "reason": "Reminder route lists Leadwright's open learning_fold items; InboxPage renders FoldReminders with a link; merge did not touch either.",
           "weakens": false
         },
         {
           "ac": "item-2",
           "verdict": "matches",
-          "diff_location": "client/src/components/org/assistant/AssistantLearned.tsx:1600-1609 (diff); server/src/routes/org-learnings.ts registerLearningFoldRoute",
-          "reason": "Only the click calls fold with the listHash shown (If-Match); busy state while the CLI runs; the folded reply replaces the list; a stale list is refused with 412.",
+          "diff_location": "server/src/routes/org-learnings.ts:139",
+          "reason": "Fold only on click with --if-match listHash and secret on stdin; reply projected through answerCliOutcome; command check now in B2's expectedCommand.",
           "weakens": false
         }
       ]
