@@ -133,3 +133,58 @@ describe("loadFoldMap against the REAL adopted spec", () => {
     expect(resolveFr(map, "FR-01.44").displayFrId).toBe("FR-01.44");
   });
 });
+
+describe("parseFoldMap — header-driven columns", () => {
+  const FOLD = `
+## FR-Fold-Map
+
+| Folded | Parent | Kind | Note |
+|---|---|---|---|
+| \`FR-01.44\` | \`FR-01.28\` | delta | Embedded terminal appearance |
+`;
+  const WITHOUT = `| ID | Area | Name | Priority | Description | Basis | Layers |
+|---|---|---|---|---|---|---|
+| FR-01.28 | TRM | Embedded terminal | Must | A real terminal. | adopted | unit |
+`;
+  const WITH_CAP = `| ID | Area | Capability | Name | Priority | Description | Basis | Layers |
+|---|---|---|---|---|---|---|---|
+| FR-01.28 | TRM | CAP-03 | Embedded terminal | Must | A real terminal. | adopted | unit |
+`;
+  const REORDERED = `| Description | Name | Layers | ID | Capability | Area | Priority |
+|---|---|---|---|---|---|---|
+| A real terminal. | Embedded terminal | unit | FR-01.28 | CAP-03 | TRM | Must |
+`;
+  const UNKNOWN = `| ID | Area | Capability | Owner | Name | Priority | Notes | Description |
+|---|---|---|---|---|---|---|---|
+| FR-01.28 | TRM | CAP-03 | sven | Embedded terminal | Must | n | A real terminal. |
+`;
+  const expected = { id: "FR-01.28", area: "TRM", name: "Embedded terminal", description: "A real terminal." };
+
+  it("table without Capability keeps today's output", () => {
+    expect(parseFoldMap(WITHOUT).entries.get("FR-01.28")).toEqual(expected);
+  });
+
+  it("table with Capability at its canonical position reads the right cells", () => {
+    expect(parseFoldMap(WITH_CAP).entries.get("FR-01.28")).toEqual(expected);
+  });
+
+  it("columns in a different order resolve by header name", () => {
+    expect(parseFoldMap(REORDERED).entries.get("FR-01.28")).toEqual(expected);
+  });
+
+  it("tolerates unknown extra columns anywhere", () => {
+    expect(parseFoldMap(UNKNOWN).entries.get("FR-01.28")).toEqual(expected);
+  });
+
+  it("fold table still yields aliases, also after a Capability table", () => {
+    const m = parseFoldMap(WITH_CAP + FOLD);
+    expect(m.folds.get("FR-01.44")).toBe("FR-01.28");
+    expect(m.entries.has("FR-01.44")).toBe(false);
+    expect(m.entries.get("FR-01.28")?.name).toBe("Embedded terminal");
+  });
+
+  it("a header does not leak into a later header-less table", () => {
+    const m = parseFoldMap(`${REORDERED}\n| FR-01.66 | TSK | Mission view | Should | Reads clearly. | adopted |\n`);
+    expect(m.entries.get("FR-01.66")).toMatchObject({ area: "TSK", name: "Mission view", description: "Reads clearly." });
+  });
+});
