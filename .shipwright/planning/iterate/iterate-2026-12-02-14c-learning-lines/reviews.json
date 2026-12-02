@@ -151,88 +151,130 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 3,
+      "findings_count": 4,
       "findings": [
         {
           "severity": "medium",
           "category": "correctness",
-          "file": "server/src/core/leadwright-cli-answer.ts",
-          "line": 63,
-          "finding": "A write whose reply cannot be read answered a bare 502 with no outcomeUnknown.",
-          "suggestion": "Add a write flag (fixed).",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "server/src/routes/__tests__/org-learning-lines.test.ts",
-          "line": 150,
-          "finding": "AC 2 is shown only indirectly (stdin secret plus guard entry).",
-          "suggestion": "Cite Leadwright's own cli_write test (recorded in the spec).",
+          "file": "client/src/components/org/assistant/AssistantLearned.tsx",
+          "line": 157,
+          "finding": "A failed list refetch still hides the cached lines (list.isError ? undefined : list.data). With the list now behind the shared read limiter, a 429 leadwright_busy on a focus refetch swaps the sheet for the read-only file and unmounts any open editor, losing the typed draft. The ADR disposition claims the opposite.",
+          "suggestion": "Keep rows and drafts mounted when a refetch fails with cached data; show a could-not-refresh note and keep Edit/Remove/Fold disabled until a refetch succeeds, or treat 429 as keep-previous. Correct the ADR text.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
-          "category": "correctness",
+          "category": "readability",
           "file": "client/src/components/org/assistant/AssistantLearned.tsx",
-          "line": 113,
-          "finding": "Fold and line mutations do not reset each other's error state (fixed).",
-          "suggestion": "reset the other mutation",
+          "line": 47,
+          "finding": "foldErrorText now serves fold, save and remove but keeps its fold-only name and repeats a nested ternary twice.",
+          "suggestion": "Rename to learningsErrorText and use one DONE lookup.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/routes/org-assistant-wizard.ts",
+          "line": 254,
+          "finding": "Busy check skillChecks.size >= MAX || liveSkillChecks >= MAX has a redundant first half.",
+          "suggestion": "Keep only liveSkillChecks as the bound.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/org/__tests__/no-leadsroot-file-put.test.ts",
+          "line": 848,
+          "finding": "The AC 3 scan pins exact file lists and a source-shape regex; an unrelated rename breaks it while test/mock callers are excluded.",
+          "suggestion": "Assert absence of write callers outside an allowlist; drop the source-shape regex.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-02T22:56:10.592300+00:00",
+      "completed_at": "2026-12-02T23:26:02.233074+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "c725aff35476464e58508dea79172ff5f45ba2f7"
+      "reviewer_notes": "run_id iterate-2026-12-02-14c-learning-lines; orchestrator 3f-bis Stage 2 at pinned head 34bd8d1, merge-base a24811a. No blocking defects. Secret handling, 412 projection, guard order, onClosed wiring, slot release idempotence, win32 taskkill skip, UNC/device refusal, lead-doc-read double guard and the AC 3 scan checked and sound. The medium (failed refetch hides cached lines and unmounts open editors) is carried over to the campaign follow-up list (12-watcher-items.md)."
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 3,
+      "findings_count": 7,
       "findings": [
         {
-          "severity": "medium",
-          "category": "boundary",
-          "file": "server/src/external/org/__tests__/no-leadsroot-file-put.test.ts",
-          "line": null,
-          "finding": "Claim under doubt: The kept PUT cannot write an assistant file (test) — The charter case sent a wrong If-Match, so 409 came from the fingerprint, not the freeze. Fixed: real fingerprint and exact error codes.",
-          "suggestion": "Send the real fingerprint and assert the error code (done).",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
+          "severity": "low",
           "category": "concurrency",
           "file": "server/src/core/leadwright-process.ts",
-          "line": null,
-          "finding": "Claim under doubt: A skill-check slot is freed when the process really ends — When the tree kill misses a descendant on win32 the slot waits for the 5 minute hold cap.",
-          "suggestion": "Recorded as a Known gap (Job Object follow-up).",
+          "line": 162,
+          "finding": "Claim under doubt: taskkill is never run on a possibly reused PID — A narrow window remains between the exitCode check and taskkill opening the PID; pre-existing, shrunk by this unit.",
+          "suggestion": "Name the residual window in the Known-gap comment or rebut it.",
           "source": "doubt-reviewer"
         },
         {
-          "severity": "medium",
-          "category": "contract",
-          "file": "server/src/core/leadwright-cli-answer.ts",
-          "line": null,
-          "finding": "Claim under doubt: A failed write is never shown as saved or not saved wrongly — An unreadable reply after a landed write answered a bare 502.",
-          "suggestion": "outcomeUnknown on write replies (done).",
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "server/src/core/leadwright-cli-client.ts",
+          "line": 235,
+          "finding": "Claim under doubt: onClosed reports the end of the one child the caller started — runLeadwrightOperatorCli forwards {...options} incl. onClosed to checkLeadwrightCliContract; a future operator caller passing onClosed would release on the probe's close.",
+          "suggestion": "Strip onClosed in the contract probe options or pin it with a test.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "server/src/routes/org-assistant-wizard.ts",
+          "line": 254,
+          "finding": "Claim under doubt: slot accounting bounds live skill-check processes per target — skillChecks.delete(target) at settle lets a second check on the same folder start while a killed process still runs.",
+          "suggestion": "Keep the target busy until release() or rebut that a double check is safe.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary/contract",
+          "file": "server/src/external/org/__tests__/no-leadsroot-file-put.test.ts",
+          "line": 1,
+          "finding": "Claim under doubt: no caller can write under leadsRoot through PUT /api/external/org/file — The route still writes the five shared documents under leadsRoot; the claim reads stronger than what was built.",
+          "suggestion": "Word the evidence as no assistant file writable and no WebUI caller.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "server/src/routes/org.ts",
+          "line": 1,
+          "finding": "Claim under doubt: coalescing learning list calls is safe — A list request after a write can merge into a list process that started before it and get pre-write hashes (self-heals via one 412).",
+          "suggestion": "Rebut via the 412 path or skip the merge key after writes.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "client/src/components/org/assistant/AssistantLearned.tsx",
+          "line": 1,
+          "finding": "Claim under doubt: an open editor keeps what the operator typed — Removing an earlier line renumbers the open line, its key line-hash changes, the editor remounts and the draft is lost.",
+          "suggestion": "Key by hash or disable other lines while an editor is open.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary/contract",
+          "file": "server/src/routes/org-learnings.ts",
+          "line": 1,
+          "finding": "Claim under doubt: the WebUI keeps working against the checked CLI contract — pickLine requires a per-line hash; a contract-v1 Leadwright without it makes every list 502.",
+          "suggestion": "Confirm hash shipped with learning list under v1 at 0acb422, or show hashless lines read-only.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-02T22:56:24.471256+00:00",
+      "completed_at": "2026-12-02T23:26:02.510215+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "c725aff35476464e58508dea79172ff5f45ba2f7"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -293,14 +335,56 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-02T22:51:08.569275+00:00",
+      "completed_at": "2026-12-02T23:26:01.966879+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "c725aff35476464e58508dea79172ff5f45ba2f7"
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantLearned.tsx:102",
+          "reason": "Edit and remove send --line/--if-match through the operator CLI. A Leadwright conflict (exit 4) becomes a 412 that carries current lines, projected by pickCurrentLearnings (org-learning-lines.ts:83 with LEARNING_ANSWER). settleError puts those lines into the list cache, and foldErrorText says the line changed and the list below is current. Server, client and e2e tests cover this.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-learning-lines.ts:81",
+          "reason": "Remove runs through runLeadwrightOperatorCli with only the operator secret on stdin and the line/hash in argv, behind the shared operator guard and audit sink. Leadwright makes the operator the caller of its cli_write audit entry. Doubt: that audit entry is proven only by Leadwright's own test at 0acb422 (cited in the ADR), not by a test in this repo.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantLearnedLine.tsx:1",
+          "reason": "The editor sends only the words. settleOk writes the reply into the list cache and invalidates only the exact raw-file key and the reminders key, so learning list is not run a second time. A test checks the list call count stays at 1.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/external/org/__tests__/no-leadsroot-file-put.test.ts:1",
+          "reason": "No client or server code calls the PUT, and learnings are changed only through learning edit|remove. The PUT's allowlist is exactly the five shared org documents and refuses assistant files without changing their bytes.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-assistant-wizard.ts:185",
+          "reason": "isSkillCheckTarget refuses UNC and device targets before runCli.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-assistant-wizard.ts:254",
+          "reason": "liveSkillChecks keeps a slot until onClosed; a test shows the third check gets 429 until one child closes. The 5-minute hold cap and win32 pipe release are recorded Known gaps.",
+          "weakens": false
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",
