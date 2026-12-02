@@ -96,10 +96,11 @@ function IntentTaskBox({
   // A skill name stands for the one assistant that has it; the wizard already knows which one was picked.
   const owner = answers.skillChoice?.kind === "assistant" ? answers.skillChoice.assistantId : null;
   const taskTarget = owner ?? skill;
-  if (answers.checkTaskId === null && answers.detachedTaskId !== null) {
+  // A task the operator stopped waiting for counts only for its own skill; another skill gets its own create.
+  if (answers.checkTaskId === null && answers.detachedTaskId !== null && (answers.checkTaskSkill === null || answers.checkTaskSkill === skill)) {
     return (
       <div className="aw-box" data-testid="assistant-wizard-intent-task" data-status="detached">
-        <p>An intent task for this skill is already on the board; the wizard no longer waits for it.</p>
+        <p>An intent task for /{answers.checkTaskSkill ?? skill} is already on the board; the wizard no longer waits for it.</p>
       </div>
     );
   }

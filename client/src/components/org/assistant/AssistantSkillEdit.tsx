@@ -15,6 +15,7 @@
  * A lost race (412) shows the record as it is now, like every Edit.
  */
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import type { AssistantPageView } from "../../../lib/assistantApi";
 import { editErrorText, conflictSnapshot, isConflict } from "../../../lib/assistantEditApi";
@@ -37,6 +38,7 @@ export function AssistantSkillEdit({ view, onClose }: { view: AssistantPageView;
   const [choice, setChoice] = useState<SkillChoice | null>(null);
   const [target, setTarget] = useState<string | null>(null);
   const [rev, setRev] = useState(view.rev);
+  const qc = useQueryClient();
   const check = useSkillCheck(target);
   const save = useSaveSettings(view.id);
 
@@ -51,10 +53,15 @@ export function AssistantSkillEdit({ view, onClose }: { view: AssistantPageView;
     setChoice(c);
     save.reset();
   };
+  // Every click runs the check for real: a cached result (the wizard's, or this dialog's earlier one)
+  // may be older than the server's ledger entry or the skill itself (AS-14, code review).
   const runCheck = () => {
     if (wanted === null) return;
     if (wanted === target) void check.refetch();
-    else setTarget(wanted);
+    else {
+      qc.removeQueries({ queryKey: ["org", "assistants", "skill-check", wanted], exact: true });
+      setTarget(wanted);
+    }
   };
   const onSave = () => {
     if (result === null || same) return;

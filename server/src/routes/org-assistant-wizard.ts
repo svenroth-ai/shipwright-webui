@@ -78,9 +78,9 @@ export const ASSISTANT_ID_RE = /^(?!you$)[a-z0-9][a-z0-9-]*$/;
 /** Leadwright's SKILL_NAME_RE (lib/leadwright-state-schema.ts). */
 export const SKILL_NAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?(\/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$/;
 const TASK_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const REASON_SLUG = /^[a-z0-9-]{1,64}$/;
+export const REASON_SLUG = /^[a-z0-9-]{1,64}$/;
 // oxlint-disable-next-line no-control-regex -- control characters are what is refused
-const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
+export const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
 /** The record fields the wizard sets; anything else is refused before the CLI runs. */
 export const WIZARD_RECORD_KEYS = new Set([
   "name", "skill", "reports_to", "stage", "wake", "output", "approver", "readRoots", "writeRoots", "budget",

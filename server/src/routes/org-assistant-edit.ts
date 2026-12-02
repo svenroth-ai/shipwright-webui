@@ -63,7 +63,7 @@ import type { SkillCheckLedger } from "../core/skill-check-ledger.js";
 import { isAllowedOrgRouteHost, LEAD_ID_RE } from "../external/org/_helpers.js";
 import type { AssistantEditGroup, AssistantSettingsSavedView, AssistantSettingsSnapshot } from "../types/org-assistant-edit.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
-import { SKILL_NAME_RE } from "./org-assistant-wizard.js";
+import { CONTROL_RE, REASON_SLUG, SKILL_NAME_RE } from "./org-assistant-wizard.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 
 export const EDIT_GROUPS: readonly AssistantEditGroup[] = ["skill", "approver", "wake-output", "stage", "roots", "budget", "status"];
@@ -71,9 +71,6 @@ const STAGES = ["watches", "proposes", "acts"] as const;
 const STATUSES = ["active", "inactive", "archived"] as const;
 /** Leadwright's fixed wake events (the state schema's enum) besides `output_approved`. */
 const FIXED_EVENTS = new Set(["triage_entry", "campaign_stopped", "watched_session_stopped", "task_done", "file_changed"]);
-const REASON_SLUG = /^[a-z0-9-]{1,64}$/;
-// oxlint-disable-next-line no-control-regex -- control characters are what is refused
-const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
 const MAX_BODY_CHARS = 32 * 1024;
 const MAX_ROOTS = 50;
 const MAX_TEXT = 1000;

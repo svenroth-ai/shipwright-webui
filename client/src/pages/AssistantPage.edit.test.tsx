@@ -179,6 +179,8 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
     await waitFor(() => expect(screen.queryByTestId("assistant-edit-dialog-budget")).toBeNull());
     expect(posts(calls)[0].body).toEqual({ rev: 4, change: { usd: null } });
     await waitFor(() => expect(page.mock.calls.length).toBeGreaterThanOrEqual(2));
+    // A dialog without a wake picker spawns no `wake options` (code review).
+    expect(calls.some((c) => c.url.includes("wake-options"))).toBe(false);
   });
 
   // @covers FR-01.71
@@ -276,6 +278,27 @@ describe("AssistantPage — the skill Edit (WU 9B, AS-14: a skill change always 
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ rev: 4, change: { skill: "content-writer" } });
     expect(calls.find((c) => c.url.includes("skill-check?"))?.url).toContain("target=writer");
+  });
+
+  // @covers FR-01.71
+  it("reopening the skill Edit and checking the same skill again runs the check again, never a cached result", async () => {
+    setup();
+    const calls = stubFetch({
+      "GET /api/org/assistants/skill-check": { status: 200, body: { skill: "content-writer", durationMs: 10, intent: { purpose: "Writes posts.", capabilities: [], scenarios: [], nonGoals: [] }, underControl: true, changedSinceControl: false } },
+    });
+    renderPage();
+    const checkOnce = async () => {
+      fireEvent.click(await screen.findByTestId("assistant-skill-edit"));
+      const dialog = await screen.findByTestId("assistant-edit-dialog-skill");
+      fireEvent.click((await within(dialog).findAllByTestId("assistant-wizard-skill-opt"))[0]);
+      fireEvent.click(within(dialog).getByTestId("assistant-skill-check-run"));
+      await within(dialog).findByTestId("assistant-skill-check-result");
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByTestId("assistant-edit-dialog-skill")).toBeNull());
+    };
+    await checkOnce();
+    await checkOnce();
+    expect(calls.filter((c) => c.url.includes("/skill-check?"))).toHaveLength(2);
   });
 
   // @covers FR-01.71

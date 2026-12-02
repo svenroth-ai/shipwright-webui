@@ -94,7 +94,8 @@ export function conflictSnapshot(err: unknown): AssistantSettingsSnapshot | null
 
 /** Plain words for a failed save. A 412 is shown by the dialog with the new state, not here. */
 export function editErrorText(err: unknown): string {
-  if (err instanceof NetworkError) return "Couldn't reach the server. Check that the Command Center is running, then try again.";
+  // The request may have reached the server before the answer was lost; a retry with the old rev is a harmless 412.
+  if (err instanceof NetworkError) return "Couldn't reach the server, so it is not known whether this was saved. The page reads it again; check it before trying again.";
   if (!(err instanceof ApiError)) return "Something went wrong. Try again.";
   const p = err.payload;
   if (p.outcomeUnknown === true) return "Leadwright did not answer clearly, so it is not known whether this was saved. The page reads it again; check it before trying again.";

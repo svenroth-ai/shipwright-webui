@@ -35,10 +35,12 @@ export function useCreateAvailability(enabled: boolean) {
 }
 
 /** `forId`: an existing assistant's wake Edit (WU 9B); without it, the new-assistant picker. */
-export function useWakeOptions(forId?: string) {
+/** `enabled: false` reads nothing: a dialog without a wake picker spawns no `wake options` (WU 9B). */
+export function useWakeOptions(forId?: string, enabled = true) {
   return useQuery({
     queryKey: ["org", "assistants", "wake-options", forId ?? null],
     queryFn: () => fetchWakeOptions(forId),
+    enabled,
     retry: false,
     staleTime: 30_000,
   });

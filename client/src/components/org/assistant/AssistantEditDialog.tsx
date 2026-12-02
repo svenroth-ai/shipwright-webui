@@ -27,6 +27,7 @@ import {
   type AssistantEditGroup,
   type AssistantSettingsSnapshot,
 } from "../../../lib/assistantEditApi";
+import { ModalScrollBody } from "../../common/ModalScrollBody";
 import { useWakeOptions } from "../../wizard/AssistantWizard/useAssistantWizardQueries";
 import { ApproverField, BudgetField, OutputField, RootsFields, WakeFields } from "../../wizard/AssistantWizard/wizardFields";
 import type { AssistantWizardAnswers } from "../../wizard/AssistantWizard/assistantWizardState";
@@ -103,7 +104,9 @@ export function EditDialogFrame({ title, testId, onClose, children, footer }: Ed
               </button>
             </Dialog.Close>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">{children}</div>
+          <div className="flex min-h-0 flex-1 flex-col">
+            <ModalScrollBody className="max-h-full gap-2">{children}</ModalScrollBody>
+          </div>
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--color-border,#e0dbd4)] px-4 py-3">{footer}</div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -147,7 +150,7 @@ export function SettingsEditDialog({ group, view, onClose }: { group: SettingsGr
   const [base, setBase] = useState<AssistantSettingsSnapshot>(() => snapshotFromView(view));
   const [answers, setAnswers] = useState<AssistantWizardAnswers>(() => answersFromSnapshot(base, nameOf));
   const save = useSaveSettings(view.id);
-  const options = useWakeOptions(group === "wake-output" ? view.id : undefined);
+  const options = useWakeOptions(view.id, group === "wake-output");
   const set = (patch: Partial<AssistantWizardAnswers>) => setAnswers((a) => ({ ...a, ...patch }));
   const conflict = save.isError ? conflictSnapshot(save.error) : null;
   const lost = save.isError && isConflict(save.error);
