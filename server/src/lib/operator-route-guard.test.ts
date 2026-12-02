@@ -31,6 +31,14 @@ const tailscale = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale
 
 describe("operator-route guard (WU B2)", () => {
   // @covers FR-01.71
+  it("refuses a foreign Origin without Sec-Fetch-Site when the policy accepts any origin", async () => {
+    const { cli, post } = harness(resolveTrustedOrigins({ HONO_HOST: "0.0.0.0" }));
+    const res = await post({ origin: "http://evil.example" });
+    expect(res.status).toBe(403);
+    expect(cli).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.71
   it("passes a same-origin request from a trusted origin and audits its User-Agent", async () => {
     const { cli, audit, post } = harness(loopback);
     const res = await post({ "sec-fetch-site": "same-origin", origin: "http://localhost:5173" });

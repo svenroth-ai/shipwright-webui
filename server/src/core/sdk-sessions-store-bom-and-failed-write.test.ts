@@ -62,13 +62,15 @@ function row(taskId: string, over: Partial<ExternalTask> = {}): ExternalTask {
 }
 
 const body = (sessions: Record<string, ExternalTask>) => JSON.stringify({ schemaVersion: 4, sessions } satisfies SdkSessionsFile, null, 2);
-const readDisk = (file: string) => JSON.parse(fs.readFileSync(file, "utf-8")) as SdkSessionsFile;
+const BOM = String.fromCharCode(0xfeff);
+const readDisk =(file: string) => JSON.parse(fs.readFileSync(file, "utf-8")) as SdkSessionsFile;
 
 describe("a task list with a byte order mark", () => {
   // @covers FR-01.10
   it("loads its rows and the next save keeps them", async () => {
     const file = tmpFile();
-    fs.writeFileSync(file, `﻿${body({ A: row("A") })}`);
+    fs.writeFileSync(file, `${BOM}${body({ A: row("A") })}`);
+    expect(fs.readFileSync(file)[0]).toBe(0xef);
     const store = new SdkSessionsStore(file, realDeps());
     await store.load();
     expect(store.get("A")?.title).toBe("title-A");
@@ -85,7 +87,7 @@ describe("a task list with a byte order mark", () => {
     fs.writeFileSync(file, body({ A: row("A") }));
     const store = new SdkSessionsStore(file, realDeps());
     await store.load();
-    fs.writeFileSync(file, `﻿${body({ A: row("A"), B: row("B") })}`);
+    fs.writeFileSync(file, `${BOM}${body({ A: row("A"), B: row("B") })}`);
     store.patch("A", { title: "mine" });
     await store.persist();
     const after = readDisk(file).sessions;
@@ -112,12 +114,18 @@ describe("a task list with a byte order mark", () => {
   it("refuses to rewrite an unreadable file whose content cannot be set aside", async () => {
     const file = tmpFile();
     fs.writeFileSync(file, body({ A: row("A") }));
-    const store = new SdkSessionsStore(file, realDeps({ writeFile: async () => { throw new Error("EACCES"); } }));
+    const store = new SdkSessionsStore(file, realDeps({
+      writeFile: async (p, d) => {
+        if (String(p).includes(".corrupt-")) throw new Error("EACCES");
+        await fsp.writeFile(p, d);
+      },
+    }));
     await store.load();
     fs.writeFileSync(file, "{ not : json ]");
     store.patch("A", { title: "mine" });
     await expect(store.persist()).rejects.toThrow("EACCES");
     expect(fs.readFileSync(file, "utf-8")).toBe("{ not : json ]");
+    expect(fs.readdirSync(path.dirname(file)).filter((f) => f.includes(".tmp-") || f.includes(".corrupt-"))).toEqual([]);
   }, 15_000);
 });
 

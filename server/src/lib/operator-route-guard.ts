@@ -113,6 +113,9 @@ export function createOperatorRouteGuard(deps: OperatorRouteGuardDeps): Middlewa
     if (site !== undefined && site !== "same-origin") reason = "sec_fetch_site_not_same_origin";
     else if (origin === undefined || origin === "") reason = "origin_missing";
     else if (!deps.policy.isAllowed(origin)) reason = "origin_untrusted";
+    // Without Sec-Fetch-Site the Origin alone is the proof. In "any" mode (HONO_HOST /
+    // open profile) isAllowed accepts every Origin, so it proves nothing: refuse.
+    else if (site === undefined && deps.policy.mode === "any") reason = "origin_untrusted";
 
     let audited = true;
     try {

@@ -80,7 +80,12 @@ export function registerTasksFork(
     if (!known) return c.json({ error: "Parent task not found" }, 404);
     // WU 4A3: the in-memory row is stale until a refresh. A claim the daemon wrote, or a start record another
     // WebUI server wrote, is on disk only; a fork must not slip past the refusal because of that.
-    const parent = (await store.refreshRowFromDisk(known.taskId)) ?? known;
+    let parent = known;
+    try {
+      parent = (await store.refreshRowFromDisk(known.taskId)) ?? known;
+    } catch {
+      return c.json({ error: "task_list_unreadable" }, 503); // fail closed: a fork must not pass on a stale row
+    }
     const refusal = deps.launchRefusal?.(parent) ?? null;
     if (refusal !== null) {
       const message = refusal === "assistant_task_uses_start_route" ? "this is an assistant's task: a fork would resume its session outside Leadwright's checked launch perimeter; start or resume it from Leadwright" : undefined;
