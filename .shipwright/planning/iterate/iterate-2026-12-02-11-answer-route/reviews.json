@@ -142,124 +142,139 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 4,
+      "findings_count": 5,
       "findings": [
         {
-          "severity": "medium",
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/external/assistant-answer/answer-route.ts",
+          "line": 1,
+          "finding": "Origin-forgery quoting only escapes the ASCII '(from' prefix at the start of a line; a lookalike prefix elsewhere or in Unicode is not neutralised.",
+          "suggestion": "Normalise the text (NFKC) and quote any line containing the origin marker, or record it as a known gap in the ADR.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
           "category": "correctness",
           "file": "server/src/external/assistant-answer/answer-route.ts",
-          "line": 163,
-          "finding": "Free text is written while the transcript shows the model mid-turn (last turn entry is a user entry: a tool_result or a just-submitted prompt).",
-          "suggestion": "Refuse free text unless the last turn entry is an assistant entry without tool_use (new reason not_waiting).",
+          "line": 194,
+          "finding": "Terminal auto-replies written by the server stamp lastInputAt as if the user had typed, which can skew idle/waiting detection.",
+          "suggestion": "Exclude server-origin writes from the lastInputAt update, or document the effect.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-answer/answer-route.ts",
+          "line": 199,
+          "finding": "When the pty write fails, the answer is recorded as landed:false and the Mission activity line shows it as not landed instead of 'write failed', so the two cases cannot be told apart.",
+          "suggestion": "Record a distinct reason (e.g. writeFailed) on the landed record and show it separately.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/external/assistant-answer/answer-route.ts",
+          "line": 259,
+          "finding": "The land poll reads the transcript synchronously, which blocks the event loop while it polls.",
+          "suggestion": "Use async fs reads in the land poll.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "readability",
           "file": "server/src/external/assistant-answer/answer-route.ts",
-          "line": 104,
-          "finding": "Decision union discriminated by 'x in' checks on one long line.",
-          "suggestion": "One discriminant kind field.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "security",
-          "file": "server/src/external/assistant-answer/answer-route.ts",
-          "line": 226,
-          "finding": "The 64 KiB cap is checked after the whole body is buffered.",
-          "suggestion": "Check Content-Length first or use bodyLimit.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "performance",
-          "file": "client/src/components/external/mission/AssistantAnswerLines.tsx",
-          "line": 53,
-          "finding": "Every open Mission feed polls every 15 s and each poll parses the whole unrotated audit.",
-          "suggestion": "Acceptable now; revisit with audit rotation.",
+          "line": 150,
+          "finding": "decideAndWrite is long and mixes validation, brakes, audit and the pty write, and its result type is a wide ad-hoc union that is hard to follow.",
+          "suggestion": "Name the result union as a discriminated type and split the validation and the brake/audit/write steps into separate helpers.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-02T15:04:43.710590+00:00",
+      "completed_at": "2026-12-02T15:50:58.332235+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "ddc7bfa33e8e13b8de73da07890dbf797d639801"
+      "reviewer_notes": "Stage-2 re-review for run_id iterate-2026-12-02-11-answer-route at pinned head 9ebab4245 (merge-base e38b15099). The earlier PASS at fe2299171 still holds. Delta checked in server/src/external/assistant-answer/answer-audit.ts, the endsMidLine helper and the change to append (lines 83-120). No fd leak: closeSync sits in a finally that covers fstat and readSync, and openSync runs before that try, so a failed open never leaves an fd behind. ENOENT counts as 'not mid-line' and every other error is rethrown. When stat or read fails, append throws, and answer-route.ts (lines 187-192) then returns the audit 503 before the pty write. So the route stays closed: nothing is written and no slot is freed. Ordering is unchanged: read, then brakeHit, then append, then pty write, all in one synchronous block under the per-task lock. endsMidLine is synchronous inside that block, so no other request can run between the last-byte check and the append. The leading newline and the record go ou […truncated]"
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 6,
+      "findings_count": 7,
       "findings": [
         {
           "severity": "medium",
-          "category": "concurrency",
-          "file": "server/src/external/assistant-answer/answer-screen.ts",
-          "line": 48,
-          "finding": "Free text can be written while the model streams a long tool_use after a text line (last entry assistant text, empty input box under the spinner).",
-          "suggestion": "Refuse session_busy when the screen shows Claude Code's working cue.",
+          "category": "boundary-and-contract",
+          "file": "server/src/external/assistant-answer/answer-text.ts",
+          "line": 34,
+          "finding": "Claim under doubt: (b, carried over) a sanitised free-text answer is always submitted by the trailing CR — An answer ending in a backslash survives sanitiseAnswer. Claude Code's input box treats backslash+Enter as a line continuation, so the final CR adds a newline instead of submitting. The answer stays an unsent draft, the route reports 200 sent, and the brake slot is spent.",
+          "suggestion": "Strip or escape a trailing backslash (after trim) before the paste end, or refuse it; add a test. Already listed as a follow-up in 11-answer-route.md.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "medium",
-          "category": "concurrency",
+          "category": "concurrency-and-ordering",
+          "file": "server/src/terminal/pty-write-chunker.ts",
+          "line": 243,
+          "finding": "Claim under doubt: (c, carried over) a failed answer write is recorded as landed:false and answered 503 — For a payload over 512 bytes, writePtyChunk reports chunk errors through its callback, never as a throw. The burst is abandoned after the route already returned 200 sent. Nothing appends landed:false, and the bracketed paste can stay open (D4), so the operator's next keystrokes land inside it. The ADR now states this correctly; the fix is deferred.",
+          "suggestion": "Add a completion/abandon callback from ChunkedPtyWriter that writes ESC[201~ and appends landed:false, or keep free-text answers to one chunk. Already a follow-up.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary-and-contract",
           "file": "server/src/external/assistant-answer/answer-screen.ts",
-          "line": 68,
-          "finding": "A menu digit can land in the operator's half-typed Type something row after 30 s.",
-          "suggestion": "Refuse unless the picker highlight is on an option row 1..n.",
+          "line": 40,
+          "finding": "Claim under doubt: (d, carried over) inputBoxEmpty proves the operator's input box is empty — inputBoxEmpty matches an empty prompt-line pattern anywhere on the mirrored screen instead of anchoring it to the live input box. An empty-looking prompt line in scrollback or in tool output can satisfy it while the real box holds a draft. The draft is then submitted together with the answer.",
+          "suggestion": "Anchor the check to the last box-bordered region, i.e. the bottom-most input frame, and test it with a decoy empty prompt line above a non-empty box. Already a follow-up.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "ordering",
-          "file": "server/src/terminal/pty-write-chunker.ts",
-          "line": 174,
-          "finding": "A write queued behind a draining burst lands later or is dropped, yet 200 is returned.",
-          "suggestion": "PtyManager.writeIdle and refuse pty_busy.",
+          "category": "boundary-and-contract",
+          "file": "server/src/external/assistant-answer/answer-text.ts",
+          "line": 45,
+          "finding": "Claim under doubt: (e, carried over) quoteOriginLines prevents a forged '(from X)' origin — The quoting can be bypassed: Unicode Cf characters (zero-width) or fullwidth parentheses before or inside '(from', an origin marker in the middle of a line, and the first line itself, which sits right after the real prefix. Each of these lets the reader see a second plausible origin.",
+          "suggestion": "Strip Cf characters and NFKC-fold before matching, and match the marker anywhere in the text, not only at line starts. Already a follow-up.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency-and-ordering",
+          "file": "server/src/external/assistant-answer/transcript-turn.ts",
+          "line": 152,
+          "finding": "Claim under doubt: (f, carried over) toolPending detects any running tool call — A parallel tool call is journaled as several assistant entries, one per tool_use. Only the last entry is inspected, so a tool_use in an earlier entry whose tool_result has not arrived is not seen. The screen guards remain the only defence there.",
+          "suggestion": "Collect every tool_use id from the trailing assistant entries of the turn and require a tool_result for each. Already a follow-up.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
           "category": "reversibility",
-          "file": "server/src/terminal/pty-write-chunker.ts",
-          "line": 243,
-          "finding": "An async chunk failure leaves bracketed paste open.",
-          "suggestion": "onAbandon callback closing the paste, or document.",
+          "file": "server/src/external/assistant-answer/answer-audit.ts",
+          "line": 119,
+          "finding": "Claim under doubt: (new) a sent record appended before the pty write always survives to be counted by the brakes — appendFileSync does not fsync. If the OS crashes or the power fails after the pty write, the page cache can drop the sent line, or leave a NUL-filled tail that the parser skips. After a reboot that slot is free again. A resumed session on the same transcript turn could then be answered a second time, and the hourly count is one short. The newline guard keeps later records parseable but cannot bring a lost record back. Exposure is small because ptys die on reboot, which is why this is low.",
+          "suggestion": "fsync the audit fd after the sent append and before the pty write (open with 'a', writeSync, fsyncSync, close), or state OS-crash durability as an accepted risk in the ADR.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "presence",
-          "file": "server/src/terminal/pty-manager.ts",
-          "line": 665,
-          "finding": "Mouse reports never set lastInputAt.",
-          "suggestion": "Count SGR button presses or document.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "boundary",
-          "file": "server/src/external/assistant-answer/answer-text.ts",
-          "line": 34,
-          "finding": "An interior line can forge an origin prefix.",
-          "suggestion": "Quote interior '(from ' lines.",
+          "category": "boundary-and-contract",
+          "file": ".shipwright/planning/adr/iterate-2026-12-02-11-answer-route-watcher-answer-route.md",
+          "line": 31,
+          "finding": "Claim under doubt: (new, ADR accuracy) only chunked free-text answers over 512 bytes escape answer_write_failed; one-chunk answers are accounted — The bullet is right that only a synchronous throw from PtyManager.write is caught. Two points make it narrower than it reads. First, even the first chunk's synchronous failure is caught inside writePtyChunk (pty-raw-write.ts:48-52) and passed to the callback, so it is swallowed too, not only asynchronous ones. Second, a single-chunk payload goes to node-pty's write, which as far as I know hands the data to an internal socket or stream on both POSIX and Windows. A real I/O failure would then surface asynchronously, not as a throw. I did not read node-pty's source to confirm this. If it holds, answer_write_failed mostly fires for test doubles and the suggested 'one-chunk free-text answers' remedy would not close the gap.",
+          "suggestion": "Reword bullet 31: a synchronous throw is the only failure caught, chunk failures (first or later) are swallowed, and single writes may fail asynchronously inside node-pty. Drop 'one-chunk free-text answers' as a sufficient remedy, or confirm node-pty's write semantics first.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-02T15:13:34.458781+00:00",
+      "completed_at": "2026-12-02T15:50:58.504598+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "1b2ebd351449da8548137ef4e5be3b3a47baa198"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -365,34 +380,67 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-02T14:58:43.642616+00:00",
+      "completed_at": "2026-12-02T15:50:57.189625+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "1def31d21ef3fb37fcba6bf77d6581eb1e011f12",
       "ac_verdicts": [
         {
-          "ac": "item-1",
+          "ac": "AC-1 typing 409 (incl. typing between check and write)",
           "verdict": "matches",
-          "diff_location": "server/src/external/assistant-answer/answer-route.ts:142",
-          "reason": "watcher gate, 30 s typing window and turn_moved refuse with a 409 reason before any write, rechecked in the same synchronous block as pty.write",
+          "diff_location": "server/src/terminal/pty-manager.ts (lastInputAt); answer-route.ts per-task lock recheck",
+          "reason": "Not touched by the delta (fdd159cb9 changes only answer-audit.ts and its test, 9ebab4245 only the ADR); the earlier PASS at fe2299171 still holds.",
           "weakens": false
         },
         {
-          "ac": "item-2",
+          "ac": "AC-2 turn moved 409",
           "verdict": "matches",
-          "diff_location": "server/src/external/assistant-answer/answer-route.ts:154",
-          "reason": "one digit for a pending single-question single-select picker on screen; free text only without menu, permission prompt or trust dialog, sanitised and prefixed",
+          "diff_location": "server/src/external/assistant-answer/answer-route.ts; answer.contract.json",
+          "reason": "Unchanged since the earlier PASS. The reason is spelled turn_moved in the route and contract, while the spec says turn-moved (low finding carried over).",
           "weakens": false
         },
         {
-          "ac": "item-3",
+          "ac": "AC-3 sanitised bracketed paste, exactly one trailing CR",
           "verdict": "matches",
-          "diff_location": "server/src/external/assistant-answer/answer-audit.ts:104",
-          "reason": "one answer per turn and 3 per session per hour from the route's own audit; each sent record is one Mission activity line",
+          "diff_location": "server/src/external/assistant-answer/answer-text.ts",
+          "reason": "Unchanged by the delta. The trailing-backslash and async chunk-failure items in the Carried-over list are about whether an answer gets submitted or fails. They do not break this AC, which is about the bytes written: sanitised bracketed paste plus exactly one CR on the normal path.",
+          "weakens": false
+        },
+        {
+          "ac": "AC-4 no daemon token or task not watched by that assistant: refuse, write nothin",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-answer/answer-route.ts",
+          "reason": "Not touched by the delta; the earlier PASS holds.",
+          "weakens": false
+        },
+        {
+          "ac": "AC-5 brakes: second answer to the same turnRef, or a fourth to one session withi",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-answer/answer-audit.ts:84-120,127-133; answer-parts.test.ts:138-150",
+          "reason": "Re-checked at 9ebab4245. The brakes are still counted only from the route's own audit file: already_answered matches turnRef or any turnKeys, and session_hourly_limit fires at 3 or more records within a rolling hour, where an unreadable time counts as recent. The delta makes the brakes stronger. append now writes a newline first when the file ends mid-line (endsMidLine reads the last byte and treats ENOENT or an empty file as false), so a torn line can no longer swallow the next sent record and ",
+          "weakens": false
+        },
+        {
+          "ac": "Spike AC: single-question menu answer equal to option n writes exactly the one b",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-answer/answer-route.ts",
+          "reason": "Unchanged by the delta. The ADR still says the menu path is unproven live and fails closed with menu_open (low finding carried over).",
+          "weakens": false
+        },
+        {
+          "ac": "Spike AC: permission prompt, trust dialog, multi-question or multiSelect menu an",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-answer/answer-screen.ts; transcript-turn.ts",
+          "reason": "Unchanged by the delta. The parallel-tool-call and unanchored input-box items in the Carried-over list are hardening work: a pending permission prompt is still caught by the screen check, so they are not violations of this AC.",
+          "weakens": false
+        },
+        {
+          "ac": "Doubt addition: confirm the menu answer landed via its tool_result before a time",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-answer/answer-audit.ts:50-57 (LandedRecord); transcript-turn.ts waitLanded",
+          "reason": "Unchanged by the delta; the earlier PASS holds.",
           "weakens": false
         }
       ]
