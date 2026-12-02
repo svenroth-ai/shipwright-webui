@@ -11,6 +11,9 @@
  *   - Returns the start router, with the operator-route guard built on the
  *     SAME TrustedOriginPolicy object the CORS middleware uses, its audit in
  *     the WebUI's data folder, after the org write guard.
+ *   - Returns that one operator-route guard (WU 14A), so every other
+ *     operator route (the Org page's restore) shares the same policy and
+ *     the same audit file instead of opening a second sink on it.
  *
  *   - WU 4A2: mounts the liveness read (GET on the start route's path, same
  *     auth), records an interrupted session when its pty exits (the pty
@@ -35,6 +38,7 @@ import type { TrustedOriginPolicy } from "../../lib/resolveTrustedOrigins.js";
 import { orgWriteGuard } from "../../routes/org-write-guard.js";
 import type { PtyManager } from "../../terminal/pty-manager.js";
 import { isClaudeProgram } from "../../terminal/shell-kind.js";
+import type { MiddlewareHandler } from "hono";
 import { classifyAssistantTask, shellRefusalFor, type ReadStateFn } from "./assistant-task.js";
 import { resolveClaudeExecutable } from "./claude-launch.js";
 import { createStartAuth } from "./start-auth.js";
@@ -69,6 +73,8 @@ export interface AssistantStartWiring {
   router: ReturnType<typeof createStartRouter>;
   /** 409 code for the ordinary launch: an assistant's task, or a claimed task while Leadwright's state is unusable. */
   launchRefusal: (task: ExternalTask) => string | null;
+  /** The operator-route guard the start route uses; mounted by every other operator route (WU 14A). */
+  operatorRouteGuard: MiddlewareHandler;
   /** WU 4A2 — the liveness read (GET .../start-in-terminal). */
   livenessRouter: ReturnType<typeof createLivenessRouter>;
   /** WU 4A2 — inbox rows for interrupted and idle assistant sessions. */
@@ -98,9 +104,10 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
   if (deps.policy.mode === "any") {
     console.warn("[assistant-start] the trusted-origin policy accepts any Origin (HONO_HOST or the open network profile): the operator-route guard of the start route checks only Sec-Fetch-Site");
   }
+  const operatorRouteGuard = createOperatorRouteGuard({ policy: deps.policy, audit: deps.audit ?? fileOperatorRouteAudit(deps.dataDir) });
   const auth = createStartAuth({
     verifyToken: (presented) => verifyDaemonToken(presented),
-    browserGuards: [orgWriteGuard, createOperatorRouteGuard({ policy: deps.policy, audit: deps.audit ?? fileOperatorRouteAudit(deps.dataDir) })],
+    browserGuards: [orgWriteGuard, operatorRouteGuard],
   });
   const router = createStartRouter({
     store: deps.store,
@@ -137,5 +144,5 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
     void sweepInterrupted(liveness).catch((err: unknown) => console.warn(`[assistant-start] interrupted-session sweep failed: ${(err as Error).message}`));
   }
   const inboxNotices = (): AggregatedEntry[] => (readState(deps.leadsRoot).ok ? assistantSessionNotices(deps.store, deps.ptyManager) : []);
-  return { router, launchRefusal, livenessRouter, inboxNotices };
+  return { router, launchRefusal, operatorRouteGuard, livenessRouter, inboxNotices };
 }

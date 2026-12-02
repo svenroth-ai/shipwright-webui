@@ -33,12 +33,63 @@ export interface OrgChartLeadView {
   stage: "watches" | "proposes" | "acts";
   status: "active" | "inactive";
   output: string;
+  /** WU 14A: what wakes it. `from` is the assistant whose approved output
+   *  it waits for (an `output_approved` event), else null. */
+  wake: OrgChartWakeView;
+}
+
+/** Exactly one of `schedule` (a cron) or `event` (the event type) is set. */
+export interface OrgChartWakeView {
+  schedule: string | null;
+  event: string | null;
+  from: string | null;
 }
 
 export interface OrgChartView {
   version: number;
   po: string;
   leads: Record<string, OrgChartLeadView>;
+}
+
+// ---------------------------------------------------------------------------
+// WU 14A — archived assistants and their restore (AS-18).
+//   GET  /api/org/archived                       -> ArchivedAssistantsResponse (B1's reader)
+//   GET  /api/org/archived/:id/restore-preview   -> RestorePreviewView (`leadwright state restore --preview`)
+//   POST /api/org/archived/:id/restore {rev}     -> RestoreResultView (`leadwright state restore`, operator secret)
+// ---------------------------------------------------------------------------
+
+/** One archived assistant: off the chart, history kept, restorable. `rev` is the If-Match of the restore. */
+export interface ArchivedAssistantView {
+  id: string;
+  name: string;
+  stage: "watches" | "proposes" | "acts";
+  rev: number;
+}
+
+export interface ArchivedAssistantsResponse {
+  archived: ArchivedAssistantView[];
+}
+
+/** An assistant named in the restore confirmation: id and display name. */
+export interface RestoreSubscriberView {
+  id: string;
+  name: string;
+}
+
+/** What the confirmation shows before anything changes: the stage it comes back with, and who wakes on its output. */
+export interface RestorePreviewView {
+  id: string;
+  /** The record's rev at preview time: the restore sends it, so 412 means "changed since the confirmation". */
+  rev: number;
+  stage: "watches" | "proposes" | "acts";
+  subscribers: RestoreSubscriberView[];
+}
+
+/** The restored assistant: always inactive, with its old stage. */
+export interface RestoreResultView {
+  id: string;
+  status: "inactive";
+  stage: "watches" | "proposes" | "acts";
 }
 
 // ---------------------------------------------------------------------------

@@ -13,11 +13,13 @@
  *   - `stage` defaults to `watches` when absent (the schema's default);
  *   - `archived` assistants are gone from the org chart (brief 1.7) — they
  *     are left out of the view and of every `manages` list; an assistant
- *     whose parent is archived reports to the operator in the view.
+ *     whose parent is archived reports to the operator in the view;
+ *   - `wake` (WU 14A) names the schedule or the event type, and for an
+ *     `output_approved` event the assistant it waits for (`from`, an id).
  */
 
 import type { LeadwrightAssistant, LeadwrightState, LeadwrightStateFailure } from "../../core/leadwright-state-reader.js";
-import type { OrgChartLeadView, OrgChartView } from "../../types/org.js";
+import type { OrgChartLeadView, OrgChartView, OrgChartWakeView } from "../../types/org.js";
 
 /** The operator, as the org chart's root — Leadwright's approver literal. */
 export const ORG_ROOT = "you";
@@ -46,6 +48,15 @@ export function chartParent(state: LeadwrightState, a: LeadwrightAssistant): str
   return Object.hasOwn(assistants, parent) && assistants[parent].status !== "archived" ? parent : null;
 }
 
+/** The wake as the chart shows it; anything unexpected reads as no wake at all. */
+export function chartWake(a: LeadwrightAssistant): OrgChartWakeView {
+  const wake = a.wake as { schedule?: unknown; event?: { type?: unknown; from?: unknown } } | undefined;
+  if (typeof wake?.schedule === "string") return { schedule: wake.schedule, event: null, from: null };
+  const event = typeof wake?.event?.type === "string" ? wake.event.type : null;
+  const from = typeof wake?.event?.from === "string" ? wake.event.from : null;
+  return { schedule: null, event, from };
+}
+
 export function toOrgChartView(state: LeadwrightState): OrgChartView {
   const onChart = chartAssistants(state);
   const parentOf = (a: LeadwrightAssistant): string | null => chartParent(state, a);
@@ -66,6 +77,7 @@ export function toOrgChartView(state: LeadwrightState): OrgChartView {
       // archived is filtered above, so only the two chart statuses remain.
       status: a.status === "inactive" ? "inactive" : "active",
       output: a.output.name,
+      wake: chartWake(a),
     };
   }
   return { version: state.schemaVersion, po: ORG_ROOT, leads };

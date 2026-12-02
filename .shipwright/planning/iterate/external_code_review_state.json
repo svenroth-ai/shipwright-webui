@@ -1,15 +1,15 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-01T06:54:44.228185+00:00",
-  "provider": "openrouter",
-  "findings_count": 10,
+  "timestamp": "2026-12-01T06:50:55.768725+00:00",
+  "provider": "codex",
+  "findings_count": 9,
   "self_review_fallback_ran": false,
-  "reason": null,
+  "reason": "accepted-and-fixed: drop isSecureContext gate (glm high, contradicts operator decision 2026-12-01) and rewrite its test; archived-list error without raw code; wake line names the source, not its output; wide tree no longer clips left; site guard refuses only cross-site/same-site (tested). rejected-with-reason: subscriber set not bound by If-Match (needs a Leadwright contract change, carried over); preview rev read before the CLI (412 covers the race, comment added); removed org-chart-add-lead testid has no other consumer (grep).",
   "review_mode": "code",
   "marker_schema": 4,
   "verdicts": {
-    "openai": "revise",
-    "glm": "revise"
+    "glm": "revise",
+    "openai": "revise"
   },
   "contradiction": {
     "detected": false,

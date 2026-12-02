@@ -1,0 +1,95 @@
+{
+  "run_id": "iterate-2026-12-01-14a-org-page",
+  "date": "2026-12-01T07:18:46.840159Z",
+  "event_at": "2026-12-01T07:18:26.178782+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "prior_source": "default",
+  "branch": "iterate/campaign-14A-org-page",
+  "spec": ".shipwright/planning/iterate/2026-12-01-14a-org-page.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-01-14a-org-page",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC16: an inactive assistant stays in the chart as a grey dashed node; an assistant that wakes on it says it wakes on an inactive assistant",
+        "disposition": "tested",
+        "evidence": "client OrgChart.test.tsx (inactive dashed + subscriber line); e2e org-chart-archived.spec.ts (computed border dashed, line text, --g100 surface); server org-chart.test.ts (wake view)"
+      },
+      {
+        "behavior": "AC17: an archived assistant is off the chart, listed behind 'n archived assistants', Restore brings it back inactive with its old stage",
+        "disposition": "tested",
+        "evidence": "server org-archived.test.ts (list, restore 200 inactive); client OrgArchivedList.test.tsx (link, list, restored note, views re-read); e2e org-chart-archived.spec.ts; real-CLI probe against Leadwright main 03c35ea (iterate spec Confidence Calibration)"
+      },
+      {
+        "behavior": "AC18: above watches a confirmation names stage and subscribers before anything changes; restore only on confirm; pending states Checking/Restoring",
+        "disposition": "tested",
+        "evidence": "client OrgArchivedList.test.tsx (confirmation flow with deferred preview/restore, cancel, watches direct restore); server org-archived.test.ts (preview stage + subscribers by name)"
+      },
+      {
+        "behavior": "AC19: spawning GETs refuse explicit cross-site/same-site before anything runs; same-key requests share one run; past the cap 429 leadwright_busy",
+        "disposition": "tested",
+        "evidence": "server org-cli-read-gate.test.ts (guard on all three spawning GETs, missing/unknown header passes, coalescing, cap, slot freed on failure, route classification); falsified three ways; real-CLI concurrency probe"
+      },
+      {
+        "behavior": "Restore runs only behind the operator-route guard (one instance, one audit sink), secret on stdin only, unwired = 503",
+        "disposition": "tested",
+        "evidence": "server org-archived.test.ts (cross-site/no-Origin 403 audited, unwired 503, argv has no secret); wiring.test.ts (operator-route guard as wired)"
+      },
+      {
+        "behavior": "No id that is malformed, unknown or not archived reaches the CLI; stale rev 412; reply not inactive or for another id is 502 with outcomeUnknown",
+        "disposition": "tested",
+        "evidence": "server org-archived.test.ts (id gating, 412 conflict, reply-invalid outcomeUnknown); client OrgArchivedList.test.tsx (stale and unknown outcomes re-read all views)"
+      },
+      {
+        "behavior": "Chart tree keeps every assistant on a damaged reports_to graph (cycle roots, unreached nodes) and never loops",
+        "disposition": "tested",
+        "evidence": "client OrgChart.test.tsx (cycle kept, manages loop)"
+      },
+      {
+        "behavior": "Presence gating: no leadwright.json shows the named not-set-up state, no chart and no archived link; assistant page with a vanished file shows not set up",
+        "disposition": "tested",
+        "evidence": "client OrgPage.test.tsx (absent); AssistantPage.test.tsx (leadwright_absent); e2e org-chart-archived.spec.ts (absent state file); server org-archived.test.ts (404 leadwright_absent)"
+      },
+      {
+        "behavior": "14B lows: fixed outputs-invalid text without key-derived path; chart gate reads through the injected open",
+        "disposition": "tested",
+        "evidence": "server org-assistant / leadwright-state-outputs tests (targeted server suites green)"
+      },
+      {
+        "behavior": "Chart view wake field mirrored server/client",
+        "disposition": "tested",
+        "evidence": "server types/org-schema-sync.test.ts (six new interfaces listed)"
+      }
+    ],
+    "counts": {
+      "testable": 10,
+      "tested": 10,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 4,
+      "covered_acs": 4
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "tests_run": 12,
+    "exit_code": 0,
+    "justification": "Isolated Playwright stack (client/e2e/isolated-stack.mjs, temp HOME and leads root, no Leadwright checkout) drove the Org page: tree with the operator node, inactive node dashed on the grey surface and its subscriber's line, node link to the assistant page, archived link and list, Restore pending then the not-configured reason, absent state file; plus the assistant-page and org-page specs; 12/12 passed. The restore round trip itself was probed against Leadwright main's real CLI (iterate spec, Confidence Calibration)."
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_auth",
+    "touches_billing",
+    "touches_migrations",
+    "touches_public_api",
+    "touches_rls"
+  ]
+}

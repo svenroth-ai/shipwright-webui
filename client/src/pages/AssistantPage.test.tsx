@@ -63,7 +63,7 @@ function setup({ pageView = view(), underControl = false }: { pageView?: Assista
   chart.mockResolvedValue({
     version: 1,
     po: "you",
-    leads: { planner: { domain: "planner", name: "Content planner", reports_to: null, manages: [], skill: "content-planner", stage: "proposes", status: "active", output: "content plan" } },
+    leads: { planner: { domain: "planner", name: "Content planner", reports_to: null, manages: [], skill: "content-planner", stage: "proposes", status: "active", output: "content plan", wake: { schedule: "0 8 * * 1-5", event: null, from: null } } },
   });
   roster.mockResolvedValue({ leads: [] });
   learnings.mockResolvedValue("- A post says what you gain.\n");
@@ -208,5 +208,14 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     renderPage();
     expect(await screen.findByTestId("assistant-page-error")).toBeTruthy();
     expect(screen.queryByTestId("assistant-page-unknown")).toBeNull();
+  });
+
+  // @covers FR-01.71
+  it("shows the not-set-up sentence, not an error, when the state file went away after the presence read (WU 14A)", async () => {
+    setup();
+    page.mockRejectedValue(new ApiError("leadwright_absent", 404, {}));
+    renderPage();
+    expect(await screen.findByTestId("assistant-page-not-installed")).toBeTruthy();
+    expect(screen.queryByTestId("assistant-page-error")).toBeNull();
   });
 });
