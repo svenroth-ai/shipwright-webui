@@ -25,6 +25,11 @@ vi.mock("../hooks/useOrgChartPresence");
 vi.mock("../hooks/useOrgChart");
 vi.mock("../hooks/useOrgRoster");
 vi.mock("../hooks/useOrgThreads");
+// WU 14A: the archived list reads its own query; empty here (OrgArchivedList.test.tsx covers it).
+vi.mock("../hooks/useOrgArchived", () => ({
+  ORG_ARCHIVED_QUERY_KEY: ["org", "archived"],
+  useOrgArchived: () => ({ data: { archived: [] }, isError: false, error: null }),
+}));
 
 const mockedPresence = vi.mocked(useOrgChartPresence);
 const mockedChart = vi.mocked(useOrgChart);
@@ -40,7 +45,7 @@ const CHART: OrgChartView = {
       name: "Acme Lead",
       reports_to: null,
       manages: [],
-      skill: "acme-lead", stage: "watches", status: "active", output: "acme-lead output",
+      skill: "acme-lead", stage: "watches", status: "active", output: "acme-lead output", wake: { schedule: "0 * * * *", event: null, from: null },
     },
   },
 };
@@ -104,9 +109,9 @@ describe("OrgPage — thread wiring (FR-04.42, V4c)", () => {
       version: 1,
       po: "sven",
       leads: {
-        "lead-a": { domain: "a", name: "Lead A", reports_to: null, manages: [], skill: "lead-a", stage: "watches", status: "active", output: "lead-a output" },
-        "lead-b": { domain: "b", name: "Lead B", reports_to: null, manages: [], skill: "lead-b", stage: "watches", status: "active", output: "lead-b output" },
-        "lead-c": { domain: "c", name: "Lead C", reports_to: null, manages: [], skill: "lead-c", stage: "watches", status: "active", output: "lead-c output" },
+        "lead-a": { domain: "a", name: "Lead A", reports_to: null, manages: [], skill: "lead-a", stage: "watches", status: "active", output: "lead-a output", wake: { schedule: "0 * * * *", event: null, from: null } },
+        "lead-b": { domain: "b", name: "Lead B", reports_to: null, manages: [], skill: "lead-b", stage: "watches", status: "active", output: "lead-b output", wake: { schedule: "0 * * * *", event: null, from: null } },
+        "lead-c": { domain: "c", name: "Lead C", reports_to: null, manages: [], skill: "lead-c", stage: "watches", status: "active", output: "lead-c output", wake: { schedule: "0 * * * *", event: null, from: null } },
       },
     };
     const leadA: LeadRosterEntry = { ...LEAD, leadId: "lead-a", domain: "a", name: "Lead A" };

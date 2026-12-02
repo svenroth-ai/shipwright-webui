@@ -1,0 +1,111 @@
+=== attempt 1/3: node client/e2e/isolated-stack.mjs --project=chromium e2e/flows/org-chart-archived.spec.ts e2e/flows/assistant-page.spec.ts e2e/flows/org-page.spec.ts ===
+[build] copied src/config -> dist/config
+[build] copied src/vendor -> dist/vendor
+[36mvite v6.4.3 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 5054 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                                                 [39m[1m[2m    1.97 kB[22m[1m[22m[2m │ gzip:   1.00 kB[22m
+[2mdist/[22m[32massets/geist-mono-symbols2-wght-normal-GZpp1pK2.woff2      [39m[1m[2m    5.80 kB[22m[1m[22m
+[2mdist/[22m[32massets/geist-mono-cyrillic-ext-wght-normal-I4S5GZfc.woff2  [39m[1m[2m    6.18 kB[22m[1m[22m
+[2mdist/[22m[32massets/geist-mono-vietnamese-wght-normal-D8KDMBhC.woff2    [39m[1m[2m    7.72 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-vietnamese-wght-normal-CBcvBZtf.woff2         [39m[1m[2m   10.25 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-ext-wght-normal-DlzME5K_.woff2          [39m[1m[2m   11.23 kB[22m[1m[22m
+[2mdist/[22m[32massets/geist-mono-cyrillic-wght-normal-BmXc_FBt.woff2      [39m[1m[2m   12.88 kB[22m[1m[22m
+[2mdist/[22m[32massets/geist-mono-latin-ext-wght-normal-DrnZ1wKl.woff2     [39m[1m[2m   14.78 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-wght-normal-DqGufNeO.woff2           [39m[1m[2m   18.75 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-wght-normal-CkhJZR-_.woff2              [39m[1m[2m   19.00 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2       [39m[1m[2m   25.96 kB[22m[1m[22m
+[2mdist/[22m[32massets/geist-mono-latin-wght-normal-B_7UjwxQ.woff2         [39m[1m[2m   29.90 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-wght-normal-Dx4kXJAl.woff2              [39m[1m[2m   48.26 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-ext-wght-normal-DO1Apj_S.woff2          [39m[1m[2m   85.07 kB[22m[1m[22m
+[2mdist/[22m[35massets/EmbeddedTerminal-6GBZ9nXN.css                       [39m[1m[2m    5.24 kB[22m[1m[22m[2m │ gzip:   1.92 kB[22m
+[2mdist/[22m[35massets/index-CZo3iRCw.css                                  [39m[1m[2m  192.08 kB[22m[1m[22m[2m │ gzip:  35.65 kB[22m
+[2mdist/[22m[36massets/channel-CEt0_Xgp.js                                 [39m[1m[2m    0.12 kB[22m[1m[22m[2m │ gzip:   0.13 kB[22m
+[2mdist/[22m[36massets/init-Gi6I4Gst.js                                    [39m[1m[2m    0.15 kB[22m[1m[22m[2m │ gzip:   0.13 kB[22m
+[2mdist/[22m[36massets/chunk-2Q5K7J3B-Bl5xLrsB.js                          [39m[1m[2m    0.19 kB[22m[1m[22m[2m │ gzip:   0.16 kB[22m
+[2mdist/[22m[36massets/chunk-XXDRQBXY-CSszncoE.js                          [39m[1m[2m    0.23 kB[22m[1m[22m[2m │ gzip:   0.21 kB[22m
+[2mdist/[22m[36massets/chunk-JWPE2WC7-CkvNvwr0.js                          [39m[1m[2m    0.30 kB[22m[1m[22m[2m │ gzip:   0.21 kB[22m
+[2mdist/[22m[36massets/chunk-5VM5RSS4-DsgYn3rN.js                          [39m[1m[2m    0.37 kB[22m[1m[22m[2m │ gzip:   0.27 kB[22m
+[2mdist/[22m[36massets/stateDiagram-v2-MP3YSRHH-Ccyc_rAE.js                [39m[1m[2m    0.43 kB[22m[1m[22m[2m │ gzip:   0.30 kB[22m
+[2mdist/[22m[36massets/classDiagram-ZZMXUADV-DcrGnxY_.js                   [39m[1m[2m    0.47 kB[22m[1m[22m[2m │ gzip:   0.32 kB[22m
+[2mdist/[22m[36massets/classDiagram-v2-VYDZK3BY-DcrGnxY_.js                [39m[1m[2m    0.47 kB[22m[1m[22m[2m │ gzip:   0.32 kB[22m
+[2mdist/[22m[36massets/chunk-POPQ4Y6H-BH71Nvkf.js                          [39m[1m[2m    0.53 kB[22m[1m[22m[2m │ gzip:   0.37 kB[22m
+[2mdist/[22m[36massets/swimlanesDiagram-VR7AAH4N-hknDEh9a.js               [39m[1m[2m    0.55 kB[22m[1m[22m[2m │ gzip:   0.37 kB[22m
+[2mdist/[22m[36massets/infoDiagram-27XIBGKW-CZs7-vXT.js                    [39m[1m[2m    0.59 kB[22m[1m[22m[2m │ gzip:   0.41 kB[22m
+[2mdist/[22m[36massets/sizeCapture-INFHLROL-DGPYsb7I.js                    [39m[1m[2m    1.00 kB[22m[1m[22m[2m │ gzip:   0.56 kB[22m
+[2mdist/[22m[36massets/ordinal-Cboi1Yqb.js                                 [39m[1m[2m    1.19 kB[22m[1m[22m[2m │ gzip:   0.57 kB[22m
+[2mdist/[22m[36massets/railroadDiagram-O6MQD6OU-pY-GBXqK.js                [39m[1m[2m    1.61 kB[22m[1m[22m[2m │ gzip:   0.75 kB[22m
+[2mdist/[22m[36massets/abnfDiagram-VCTEODGH-Dk6r821x.js                    [39m[1m[2m    1.81 kB[22m[1m[22m[2m │ gzip:   0.89 kB[22m
+[2mdist/[22m[36massets/chunk-F27PBJKO-ONeVVIjv.js                          [39m[1m[2m    1.88 kB[22m[1m[22m[2m │ gzip:   0.83 kB[22m
+[2mdist/[22m[36massets/pegDiagram-XKGWAZYB-DFoaczCs.js                     [39m[1m[2m    1.96 kB[22m[1m[22m[2m │ gzip:   0.92 kB[22m
+[2mdist/[22m[36massets/ebnfDiagram-PWID7BFC-C70QGuGW.js                    [39m[1m[2m    2.01 kB[22m[1m[22m[2m │ gzip:   0.88 kB[22m
+[2mdist/[22m[36massets/arc-BSNhY7Wc.js                                     [39m[1m[2m    3.44 kB[22m[1m[22m[2m │ gzip:   1.48 kB[22m
+[2mdist/[22m[36massets/diagram-Z3DM3KII-BsZJDOG9.js                        [39m[1m[2m    4.24 kB[22m[1m[22m[2m │ gzip:   1.86 kB[22m
+[2mdist/[22m[36massets/defaultLocale-DX6XiGOO.js                           [39m[1m[2m    4.69 kB[22m[1m[22m[2m │ gzip:   2.18 kB[22m
+[2mdist/[22m[36massets/linear-CJZvkhkr.js                                  [39m[1m[2m    5.66 kB[22m[1m[22m[2m │ gzip:   2.31 kB[22m
+[2mdist/[22m[36massets/diagram-UQ7AKVKN-DhUXKdFc.js                        [39m[1m[2m    6.23 kB[22m[1m[22m[2m │ gzip:   2.68 kB[22m
+[2mdist/[22m[36massets/pieDiagram-E7YTZNPT-GX6Or3Yn.js                     [39m[1m[2m    6.35 kB[22m[1m[22m[2m │ gzip:   2.65 kB[22m
+[2mdist/[22m[36massets/diagram-S7CK7UJ4-BbB5siOp.js                        [39m[1m[2m    8.35 kB[22m[1m[22m[2m │ gzip:   3.72 kB[22m
+[2mdist/[22m[36massets/cynefinDiagram-5FMLGOSQ-uPd30ZxF.js                 [39m[1m[2m   10.10 kB[22m[1m[22m[2m │ gzip:   3.63 kB[22m
+[2mdist/[22m[36massets/stateDiagram-D77RDMKH-CLov_8w8.js                   [39m[1m[2m   10.36 kB[22m[1m[22m[2m │ gzip:   3.62 kB[22m
+[2mdist/[22m[36massets/diagram-VSXAHHWV-Bg1izIWn.js                        [39m[1m[2m   10.82 kB[22m[1m[22m[2m │ gzip:   4.17 kB[22m
+[2mdist/[22m[36massets/dagre-GXQ25YYZ-0B_E0gsg.js                          [39m[1m[2m   11.14 kB[22m[1m[22m[2m │ gzip:   4.18 kB[22m
+[2mdist/[22m[36massets/chunk-SVP7TREG-DnxJWdEr.js                          [39m[1m[2m   15.76 kB[22m[1m[22m[2m │ gzip:   4.43 kB[22m
+[2mdist/[22m[36massets/diagram-VX7I27RA-q6jqllD8.js                        [39m[1m[2m   16.07 kB[22m[1m[22m[2m │ gzip:   5.73 kB[22m
+[2mdist/[22m[36massets/ishikawaDiagram-5VMMS53U-CBLGltm0.js                [39m[1m[2m   17.57 kB[22m[1m[22m[2m │ gzip:   6.68 kB[22m
+[2mdist/[22m[36massets/kanban-definition-UXKFOSKX-BMCgrpBh.js              [39m[1m[2m   20.70 kB[22m[1m[22m[2m │ gzip:   7.29 kB[22m
+[2mdist/[22m[36massets/sankeyDiagram-P5KCCOFB-BRWYNjI-.js                  [39m[1m[2m   23.39 kB[22m[1m[22m[2m │ gzip:   8.58 kB[22m
+[2mdist/[22m[36massets/journeyDiagram-3NMN7TZE-B-kJKpAc.js                 [39m[1m[2m   23.57 kB[22m[1m[22m[2m │ gzip:   8.35 kB[22m
+[2mdist/[22m[36massets/mindmap-definition-YA3MSWOX-BvrSEqHt.js             [39m[1m[2m   23.63 kB[22m[1m[22m[2m │ gzip:   8.00 kB[22m
+[2mdist/[22m[36massets/wardleyDiagram-VM6X3IG4-BxeLU-c4.js                 [39m[1m[2m   26.10 kB[22m[1m[22m[2m │ gzip:   6.94 kB[22m
+[2mdist/[22m[36massets/gitGraphDiagram-WWUBYQGX-T7bCRe1M.js                [39m[1m[2m   29.94 kB[22m[1m[22m[2m │ gzip:   8.87 kB[22m
+[2mdist/[22m[36massets/erDiagram-RLTQ6QDP-Ce7Kju8T.js                      [39m[1m[2m   30.93 kB[22m[1m[22m[2m │ gzip:  10.63 kB[22m
+[2mdist/[22m[36massets/requirementDiagram-BXWQKSXE-DbFi128X.js             [39m[1m[2m   31.21 kB[22m[1m[22m[2m │ gzip:   9.82 kB[22m
+[2mdist/[22m[36massets/timeline-definition-24CTP7MA-B-dkkwp0.js            [39m[1m[2m   31.34 kB[22m[1m[22m[2m │ gzip:  10.42 kB[22m
+[2mdist/[22m[36massets/quadrantDiagram-AXDQQJYC-BSQUB8Hc.js                [39m[1m[2m   34.49 kB[22m[1m[22m[2m │ gzip:  10.13 kB[22m
+[2mdist/[22m[36massets/layout-cmYQ0yTM.js                                  [39m[1m[2m   35.44 kB[22m[1m[22m[2m │ gzip:  12.75 kB[22m
+[2mdist/[22m[36massets/chunk-IMKFNOWR-pjj5EB2t.js                          [39m[1m[2m   38.58 kB[22m[1m[22m[2m │ gzip:  12.66 kB[22m
+[2mdist/[22m[36massets/vennDiagram-4TSXK5OY-C2JvTIbW.js                    [39m[1m[2m   42.37 kB[22m[1m[22m[2m │ gzip:  15.80 kB[22m
+[2mdist/[22m[36massets/blockDiagram-I7D4REHJ-BKAOdZh0.js                   [39m[1m[2m   43.16 kB[22m[1m[22m[2m │ gzip:  13.91 kB[22m
+[2mdist/[22m[36massets/xychartDiagram-S5SC5T6Z-CILM8crA.js                 [39m[1m[2m   44.51 kB[22m[1m[22m[2m │ gzip:  12.61 kB[22m
+[2mdist/[22m[36massets/chunk-TICWLB2K-D2PsBm3q.js                          [39m[1m[2m   49.30 kB[22m[1m[22m[2m │ gzip:  15.78 kB[22m
+[2mdist/[22m[36massets/flowDiagram-HODETNUW-DK6QB01A.js                    [39m[1m[2m   62.61 kB[22m[1m[22m[2m │ gzip:  20.04 kB[22m
+[2mdist/[22m[36massets/c4Diagram-7LVT6UL2-rK45Fqv_.js                      [39m[1m[2m   65.56 kB[22m[1m[22m[2m │ gzip:  18.83 kB[22m
+[2mdist/[22m[36massets/ganttDiagram-EL5Y4UJY-DsMAQWhU.js                   [39m[1m[2m   69.70 kB[22m[1m[22m[2m │ gzip:  23.56 kB[22m
+[2mdist/[22m[36massets/cose-bilkent-JH36ORCC-Bizk9bF_.js                   [39m[1m[2m   81.72 kB[22m[1m[22m[2m │ gzip:  22.48 kB[22m
+[2mdist/[22m[36massets/swimlanes-42K2YHIH-CzZ0tcCL.js                      [39m[1m[2m  117.12 kB[22m[1m[22m[2m │ gzip:  42.83 kB[22m
+[2mdist/[22m[36massets/sequenceDiagram-WJ2MYXX4-DtG_7Hby.js                [39m[1m[2m  117.45 kB[22m[1m[22m[2m │ gzip:  31.27 kB[22m
+[2mdist/[22m[36massets/architectureDiagram-5GKGNRK7-Ccbf7vn1.js            [39m[1m[2m  152.02 kB[22m[1m[22m[2m │ gzip:  43.22 kB[22m
+[2mdist/[22m[36massets/katex-C5jXJg4s.js                                   [39m[1m[2m  261.33 kB[22m[1m[22m[2m │ gzip:  77.57 kB[22m
+[2mdist/[22m[36massets/cytoscape.esm-DTSO7Bv0.js                           [39m[1m[2m  443.72 kB[22m[1m[22m[2m │ gzip: 142.36 kB[22m
+[2mdist/[22m[36massets/EmbeddedTerminal-BremXQrY.js                        [39m[1m[2m  497.43 kB[22m[1m[22m[2m │ gzip: 132.76 kB[22m
+[2mdist/[22m[36massets/MarkdownEditorModal-DCfBx-4C.js                     [39m[1m[33m  655.00 kB[39m[22m[2m │ gzip: 218.84 kB[22m
+[2mdist/[22m[36massets/cynefin-OW5HDTMX-DTY67X5F.js                        [39m[1m[33m  690.86 kB[39m[22m[2m │ gzip: 155.11 kB[22m
+[2mdist/[22m[36massets/mermaid.core-BBV2Xn2s.js                            [39m[1m[33m  697.80 kB[39m[22m[2m │ gzip: 172.49 kB[22m
+[2mdist/[22m[36massets/index-CuM2DDhN.js                                   [39m[1m[33m2,007.79 kB[39m[22m[2m │ gzip: 591.58 kB[22m
+[32m✓ built in 10.10s[39m
+
+Running 12 tests using 1 worker
+
+[1A[2K[1/12] [chromium] › e2e\flows\assistant-page.spec.ts:49:3 › Assistant page (assistant-sessions WU 14B) › opens from the lead card name and lists the five newest finished outputs, More shows all twelve
+[1A[2K[2/12] [chromium] › e2e\flows\assistant-page.spec.ts:72:3 › Assistant page (assistant-sessions WU 14B) › on a phone the columns stack and the back arrow returns to the Org page
+[1A[2K[3/12] [chromium] › e2e\flows\assistant-page.spec.ts:85:3 › Assistant page (assistant-sessions WU 14B) › an assistant that is not on the org chart says so
+[1A[2K[4/12] [chromium] › e2e\flows\org-chart-archived.spec.ts:49:3 › Org page tree and archived assistants (assistant-sessions WU 14A) › draws who steers whom under you; an inactive assistant is grey and dashed, and its subscriber says so
+[1A[2K[5/12] [chromium] › e2e\flows\org-chart-archived.spec.ts:71:3 › Org page tree and archived assistants (assistant-sessions WU 14A) › lists the archived assistant behind its link; Restore shows a pending state, then names why it cannot run here
+[1A[2K[6/12] [chromium] › e2e\flows\org-chart-archived.spec.ts:87:3 › Org page tree and archived assistants (assistant-sessions WU 14A) › with no state file the page shows the named not-set-up state, never an empty chart
+[1A[2K[7/12] [chromium] › e2e\flows\org-page.spec.ts:57:3 › Org page — absent chart (AC-6a/AC-6b) › hides the nav entries and shows the not-installed empty state on direct navigation
+[1A[2K[8/12] [chromium] › e2e\flows\org-page.spec.ts:93:3 › Org page — invalid chart (AC-7) › keeps the nav entries and shows a page-level error naming the failure
+[1A[2K[9/12] [chromium] › e2e\flows\org-page.spec.ts:120:3 › Org page — present, one lead (AC-1/AC-2/AC-3/AC-8) › renders chart -> shared docs -> lead cards in that fixed order, five blocks per card, unmeasured fields read 'not measured'
+[1A[2K[10/12] [chromium] › e2e\flows\org-page.spec.ts:158:3 › Org page — present, one lead (AC-1/AC-2/AC-3/AC-8) › two assistants in leadwright.json both show with their stage and whether they are active (B1 AC1)
+[1A[2K[11/12] [chromium] › e2e\flows\org-page.spec.ts:171:3 › Org page — present, one lead (AC-1/AC-2/AC-3/AC-8) › renders a real lead-question-threads.json thread — round order, marker stripped, open + answered rounds (FR-04.42 AC-a/c)
+[1A[2K[12/12] [chromium] › e2e\flows\org-page.spec.ts:235:3 › Org page — present, one lead (AC-1/AC-2/AC-3/AC-8) › the lead card offers no charter edit and the charter file is left alone (assistant-sessions WU B2)
+[1A[2K  12 passed (8.6s)
+
+--- stderr ---
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m

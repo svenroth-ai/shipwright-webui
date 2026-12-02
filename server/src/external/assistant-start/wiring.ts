@@ -11,6 +11,9 @@
  *   - Returns the start router, with the operator-route guard built on the
  *     SAME TrustedOriginPolicy object the CORS middleware uses, its audit in
  *     the WebUI's data folder, after the org write guard.
+ *   - Returns that one operator-route guard (WU 14A), so every other
+ *     operator route (the Org page's restore) shares the same policy and
+ *     the same audit file instead of opening a second sink on it.
  *
  * When the policy trusts any Origin (HONO_HOST, or the `open` network
  * profile) the operator-route guard reduces to the Sec-Fetch-Site check; that
@@ -26,6 +29,7 @@ import { createOperatorRouteGuard, fileOperatorRouteAudit, type OperatorRouteAud
 import type { TrustedOriginPolicy } from "../../lib/resolveTrustedOrigins.js";
 import { orgWriteGuard } from "../../routes/org-write-guard.js";
 import type { PtyManager } from "../../terminal/pty-manager.js";
+import type { MiddlewareHandler } from "hono";
 import { classifyAssistantTask, shellRefusalFor, type ReadStateFn } from "./assistant-task.js";
 import { resolveClaudeExecutable } from "./claude-launch.js";
 import { createStartAuth } from "./start-auth.js";
@@ -54,6 +58,8 @@ export interface AssistantStartWiring {
   router: ReturnType<typeof createStartRouter>;
   /** 409 code for the ordinary launch: an assistant's task, or a claimed task while Leadwright's state is unusable. */
   launchRefusal: (task: ExternalTask) => string | null;
+  /** The operator-route guard the start route uses; mounted by every other operator route (WU 14A). */
+  operatorRouteGuard: MiddlewareHandler;
 }
 
 export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantStartWiring {
@@ -79,9 +85,10 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
   if (deps.policy.mode === "any") {
     console.warn("[assistant-start] the trusted-origin policy accepts any Origin (HONO_HOST or the open network profile): the operator-route guard of the start route checks only Sec-Fetch-Site");
   }
+  const operatorRouteGuard = createOperatorRouteGuard({ policy: deps.policy, audit: deps.audit ?? fileOperatorRouteAudit(deps.dataDir) });
   const auth = createStartAuth({
     verifyToken: (presented) => verifyDaemonToken(presented),
-    browserGuards: [orgWriteGuard, createOperatorRouteGuard({ policy: deps.policy, audit: deps.audit ?? fileOperatorRouteAudit(deps.dataDir) })],
+    browserGuards: [orgWriteGuard, operatorRouteGuard],
   });
   const router = createStartRouter({
     store: deps.store,
@@ -99,5 +106,5 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
     const kind = verdictOf(task).kind;
     return kind === "assistant" ? "assistant_task_uses_start_route" : kind === "unknown" ? "leadwright_state_unusable" : null;
   };
-  return { router, launchRefusal };
+  return { router, launchRefusal, operatorRouteGuard };
 }
