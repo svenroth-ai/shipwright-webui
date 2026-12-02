@@ -37,12 +37,13 @@
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { every } from "hono/combine";
 
+import { answerCliOutcome } from "../core/leadwright-cli-answer.js";
 import { runLeadwrightCli, runLeadwrightOperatorCli, type LeadwrightCliReply } from "../core/leadwright-cli-client.js";
 import { readLeadwrightState, type LeadwrightStateReadDeps } from "../core/leadwright-state-reader.js";
 import { hostAllowlist } from "../external/org/_helpers.js";
 import { stateFailureResponse } from "../external/org/assistants-view.js";
-import type { LearningFoldReminderView, LearningFoldRemindersView, LearningLineView, LearningListView } from "../types/org-learnings.js";
-import { answerCliOutcome } from "./org-assistant.js";
+import type { LearningCurrentView, LearningFoldReminderView, LearningFoldRemindersView, LearningLineView, LearningListView } from "../types/org-learnings.js";
+import { cliReadKey, type CliReadLimiter } from "./org-cli-read-gate.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 
@@ -53,10 +54,26 @@ const isCount = (value: unknown): value is number => typeof value === "number" &
 
 function pickLine(raw: unknown): LearningLineView | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { line, text, folded, valid } = raw as Record<string, unknown>;
+  const { line, text, folded, valid, hash } = raw as Record<string, unknown>;
   if (!isCount(line) || line < 1 || typeof text !== "string" || typeof folded !== "boolean" || typeof valid !== "boolean") return null;
-  return { line, text, folded, valid };
+  if (typeof hash !== "string" || !LIST_HASH_RE.test(hash)) return null;
+  return { line, text, hash, folded, valid };
 }
+
+/**
+ * The lines a conflict (412) carries as they are now (`listBody` of Leadwright's `daemon/leadwright-cli-learnings.ts`:
+ * `lines`, `unfolded`, `listHash`; no `remind`). Null when any field is missing: the 412 then goes without it.
+ */
+export function pickCurrentLearnings(current: Record<string, unknown>): LearningCurrentView | null {
+  const { lines, unfolded, listHash } = current;
+  if (!Array.isArray(lines) || !isCount(unfolded) || typeof listHash !== "string" || !LIST_HASH_RE.test(listHash)) return null;
+  const picked = lines.map(pickLine);
+  if (picked.some((l) => l === null)) return null;
+  return { lines: picked as LearningLineView[], unfolded, listHash };
+}
+
+/** What every learnings call passes `answerCliOutcome`: its log tag and the conflict's current lines. */
+export const LEARNING_ANSWER = { tag: "org-learnings", pickCurrent: pickCurrentLearnings } as const;
 
 /** The list view of a `learning list` or `learning fold` reply, or null when a field is missing. */
 export function pickLearningList(reply: LeadwrightCliReply): LearningListView | null {
@@ -76,6 +93,8 @@ export interface LearningRouteDeps {
   leadwrightCheckoutRoot?: string;
   /** Test seam: the CLI client call (list). */
   runCli?: typeof runLeadwrightCli;
+  /** The limiter the other CLI reads share (`org.ts` builds one): the list is coalesced per assistant and capped. */
+  cliReads?: CliReadLimiter;
 }
 
 /** The open fold reminders of a state file, oldest first; archived or unknown assistants are left out. */
@@ -103,11 +122,15 @@ export function foldReminders(c: Context, deps: Pick<LearningRouteDeps, "leadsRo
 export function registerLearningRoutes(app: Hono, deps: LearningRouteDeps): void {
   app.post("/api/org/leads/:leadId/learnings/list", async (c) => {
     const id = c.req.param("leadId");
-    const gate = requireChartLead(c, id, { leadsRoot: deps.leadsRoot });
+    const gate = requireChartLead(c, id, { leadsRoot: deps.leadsRoot, openSync: deps.openSync });
     if (!gate.ok) return gate.response;
     const args = ["learning", "list", id];
     const run = deps.runCli ?? runLeadwrightCli;
-    const read = answerCliOutcome(c, await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot }), args, pickLearningList);
+    const call = () => run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot });
+    // One run per assistant at a time and a global cap (WU 14C): the list spawns the CLI on every call.
+    const slot = deps.cliReads === undefined ? { ok: true as const, value: await call() } : await deps.cliReads.run(cliReadKey(args), call);
+    if (!slot.ok) return c.json({ error: "leadwright_busy", retryable: true }, 429);
+    const read = answerCliOutcome(c, slot.value, args, pickLearningList, LEARNING_ANSWER);
     return read.ok ? c.json(read.value, 200) : read.response;
   });
 
@@ -116,6 +139,8 @@ export function registerLearningRoutes(app: Hono, deps: LearningRouteDeps): void
 
 export interface LearningFoldRouterDeps {
   leadsRoot: string;
+  /** The injectable open the rest of the org router reads the state file with. */
+  openSync?: LeadwrightStateReadDeps["openSync"];
   honoHost: string;
   leadwrightCheckoutRoot: string | undefined;
   /** The operator-route guard (`createOperatorRouteGuard`), built on the CORS policy and the shared audit sink. */
@@ -135,7 +160,7 @@ export function registerLearningFoldRoute(app: Hono, deps: LearningFoldRouterDep
   const guards = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard);
   app.post("/api/org/leads/:leadId/learnings/fold", guards, async (c) => {
     const id = c.req.param("leadId");
-    const gate = requireChartLead(c, id, { leadsRoot: deps.leadsRoot });
+    const gate = requireChartLead(c, id, { leadsRoot: deps.leadsRoot, openSync: deps.openSync });
     if (!gate.ok) return gate.response;
     let body: unknown;
     try {
@@ -148,7 +173,7 @@ export function registerLearningFoldRoute(app: Hono, deps: LearningFoldRouterDep
     const args = ["learning", "fold", id, "--if-match", listHash];
     const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
     const outcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot });
-    const read = answerCliOutcome(c, outcome, args, pickLearningList);
+    const read = answerCliOutcome(c, outcome, args, pickLearningList, LEARNING_ANSWER);
     return read.ok ? c.json(read.value, 200) : read.response;
   });
 }

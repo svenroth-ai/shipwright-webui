@@ -4,13 +4,15 @@
  * from Leadwright's open fold items, which Leadwright keeps open exactly while
  * an assistant has five or more unfolded lines.
  */
-import { act, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, type Query } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import InboxPage from "../InboxPage";
-import { fetchFoldReminders } from "../../lib/learningsApi";
+import { useFoldReminders } from "./FoldReminders";
+import { fetchFoldReminders, learningKeys } from "../../lib/learningsApi";
 import { ApiError } from "../../lib/externalApi";
 
 vi.mock("../../lib/learningsApi", async (importOriginal) => {
@@ -106,5 +108,30 @@ describe("Inbox fold reminder (WU 10)", () => {
     renderInbox();
     expect(await screen.findByTestId("inbox-empty")).toBeTruthy();
     expect(screen.queryByTestId("inbox-fold-reminders")).toBeNull();
+  });
+});
+
+describe("the reminder poll (WU 14C, from the WU 10 review)", () => {
+  const intervalFor = (qc: QueryClient, error: unknown) => {
+    const options = qc.getQueryCache().find({ queryKey: learningKeys.reminders })!.options;
+    const every = options.refetchInterval as (q: Pick<Query, "state">) => number | false | undefined;
+    return every({ state: { error } } as Pick<Query, "state">);
+  };
+
+  // @covers FR-01.71
+  it("keeps a slow poll while Leadwright's state file is absent, stops only for a host that never serves the Org routes, and polls normally otherwise", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    reminders.mockResolvedValue({ reminders: [] });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    renderHook(() => useFoldReminders(), { wrapper });
+    await waitFor(() => expect(reminders).toHaveBeenCalled());
+    const normal = intervalFor(qc, null);
+    expect(normal).toBe(30_000);
+    const slow = intervalFor(qc, new ApiError("leadwright_absent", 404, { error: "leadwright_absent" }));
+    expect(typeof slow).toBe("number");
+    expect(slow as number).toBeGreaterThan(normal as number);
+    expect(intervalFor(qc, new ApiError("host_not_allowed", 403, { error: "host_not_allowed" }))).toBe(false);
+    expect(intervalFor(qc, new ApiError("leadwright_state_invalid", 502, { error: "x" }))).toBe(30_000);
+    expect(intervalFor(qc, new TypeError("Failed to fetch"))).toBe(30_000);
   });
 });

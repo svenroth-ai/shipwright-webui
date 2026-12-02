@@ -1,0 +1,119 @@
+/*
+ * AssistantLearnedLine — one line of "What it learned" with Edit and Remove
+ * (assistant-sessions WU 14C, AS-11). The line is Leadwright's: Edit sends the
+ * new WORDS only (Leadwright keeps date, tags and pointer and checks the
+ * finished line), Remove names the line by its number and hash. Both go
+ * through the operator routes of `learningsApi.ts`; this component only asks,
+ * `AssistantLearned` runs the mutations and shows their outcome.
+ *
+ * A line Leadwright does not read as a learnings line (`valid === false`) is
+ * shown muted as "not read": it cannot be edited (Leadwright says "remove it
+ * instead"), only removed. A removal asks once more, in the line, before it
+ * is sent. While any change runs, or the list is being read again (its hashes
+ * may be stale), every button is off. The editor stays open until the list
+ * answers with the changed line (a new hash remounts it, see the list's key),
+ * so a refused edit keeps what the operator typed.
+ */
+
+import { useState } from "react";
+
+import type { LearningLineView } from "../../../lib/learningsApi";
+
+/**
+ * The words of a learnings line: `- YYYY-MM-DD[ [tags]]: <words> → <pointer>`. A mirror of Leadwright's
+ * `lib/learnings-format.ts` LINE_RE; Leadwright re-validates every edit, so a drift costs a refusal, never a bad line.
+ */
+const LINE_WORDS_RE = /^- \d{4}-\d{2}-\d{2}(?: \[[^\]\n]*\])?: (.+) → (\S.*)$/;
+
+export function learningLineWords(text: string): string | null {
+  return LINE_WORDS_RE.exec(text)?.[1] ?? null;
+}
+
+export interface LearnedLineProps {
+  line: LearningLineView;
+  /** Another change runs or the list is being read again. */
+  disabled: boolean;
+  /** This line's own change is running (its buttons say so). */
+  pending: boolean;
+  onEdit: (line: LearningLineView, text: string) => void;
+  onRemove: (line: LearningLineView) => void;
+}
+
+export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove }: LearnedLineProps) {
+  const words = line.valid ? learningLineWords(line.text) : null;
+  const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
+  const [draft, setDraft] = useState(words ?? "");
+  const n = line.line;
+  const shown = line.text.replace(/^- /, "");
+  const muted = line.folded || !line.valid;
+  const btn = "rounded border border-[var(--line)] px-2 py-0.5 text-[12px] pointer-coarse:min-h-[44px] disabled:opacity-50";
+
+  return (
+    <li className={muted ? "text-[var(--muted)]" : undefined} data-testid={`assistant-learned-line-${n}`} data-folded={line.folded ? "true" : "false"} data-valid={line.valid ? "true" : "false"}>
+      {mode === "edit" ? (
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[12px] text-[var(--muted)]" htmlFor={`assistant-learned-edit-${n}`}>
+            What it learned (the date and the pointer stay)
+          </label>
+          <textarea
+            id={`assistant-learned-edit-${n}`}
+            className="min-h-[64px] w-full rounded border border-[var(--line)] bg-transparent p-1.5 text-[13px]"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            data-testid={`assistant-learned-edit-input-${n}`}
+          />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={`${btn} btn-primary`}
+              disabled={disabled || draft.trim() === "" || draft.trim() === words}
+              onClick={() => onEdit(line, draft.trim())}
+              data-testid={`assistant-learned-save-${n}`}
+            >
+              Save
+            </button>
+            <button type="button" className={btn} onClick={() => setMode("view")} data-testid={`assistant-learned-cancel-${n}`}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span className="[overflow-wrap:anywhere]">{shown}</span>
+          {line.folded && (
+            <span className="rounded border border-[var(--line)] px-1 text-[11px]" data-testid={`assistant-learned-folded-${n}`}>
+              folded
+            </span>
+          )}
+          {!line.valid && (
+            <span className="rounded border border-[var(--line)] px-1 text-[11px]" data-testid={`assistant-learned-unread-${n}`}>
+              not read
+            </span>
+          )}
+          {mode === "remove" ? (
+            <span className="inline-flex items-center gap-2 text-[12px]" role="group" aria-label={`Remove line ${n}`}>
+              <span>Remove this line?</span>
+              <button type="button" className={btn} disabled={disabled} onClick={() => { onRemove(line); setMode("view"); }} data-testid={`assistant-learned-remove-confirm-${n}`}>
+                Remove
+              </button>
+              <button type="button" className={btn} onClick={() => setMode("view")} data-testid={`assistant-learned-remove-cancel-${n}`}>
+                Keep
+              </button>
+            </span>
+          ) : (
+            <span className="inline-flex gap-2">
+              {words !== null && (
+                <button type="button" className={btn} disabled={disabled} onClick={() => { setDraft(words); setMode("edit"); }} data-testid={`assistant-learned-edit-${n}`}>
+                  Edit
+                </button>
+              )}
+              <button type="button" className={btn} disabled={disabled} aria-busy={pending || undefined} onClick={() => setMode("remove")} data-testid={`assistant-learned-remove-${n}`}>
+                {pending ? "Working…" : "Remove"}
+              </button>
+            </span>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}

@@ -11,7 +11,10 @@
  *     in the Inbox (`AssistantItemActions`, light tone). The page never writes
  *     into a session.
  *   - What it learned: `AssistantLearned.tsx` (WU 10 wired Fold into the
- *     skill; editing a line arrives with WU 14C).
+ *     skill; WU 14C edits and removes single lines through the CLI). Its list
+ *     falls back to the read-only file when a re-read fails (never a stale list
+ *     whose hashes could be offered again; the query key is shared with the lead
+ *     card's viewer).
  */
 
 import { useOrgRoster } from "../../../hooks/useOrgRoster";

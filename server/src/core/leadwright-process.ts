@@ -23,6 +23,22 @@
  * was already free again. Same mechanism as the other CLI bridges
  * (`cli-child-spawn.ts`): win32 `taskkill /T /F` through an args array, POSIX
  * a process-group signal, which needs the child spawned `detached` there.
+ *
+ * Known gap, Windows (WU 9B doubt review, WU 14C): `taskkill /T` walks the
+ * tree from a LIVE parent. When the node CLI has already exited and a
+ * descendant (`control.py`, the skill's own tests) still holds the inherited
+ * pipes, the deadline cannot reach it: the parent PID is dead, Node has
+ * released the handle, and the PID may belong to an unrelated tree by now, so
+ * 14C never runs taskkill for an exited child (win32). It lets go of our end
+ * of the pipes instead, so `close` can fire, and the descendant runs on until
+ * Leadwright's own timeout ends it. A Job Object would close the gap; Node has
+ * none without a native addon. POSIX is unaffected: the group outlives its
+ * leader and a live member keeps its id from being reused.
+ *
+ * `onClosed` reports the child's REAL end (its `close`, or a failed spawn),
+ * which can be long after the result settled at the deadline: a caller that
+ * bounds live processes (the skill-check slots) counts from that, not from
+ * the settle.
  */
 import { spawn as realSpawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 
@@ -40,6 +56,8 @@ export interface LeadwrightProcessOptions {
   treeKill?: typeof realTreeKill;
   /** Injected for tests: overrides `process.platform`. */
   platform?: NodeJS.Platform;
+  /** Called once when the child is really gone (its `close`, or a spawn that failed), whatever the result said. */
+  onClosed?: () => void;
 }
 
 export interface LeadwrightProcessSpec {
@@ -100,6 +118,17 @@ export function runLeadwrightProcess(
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];
 
+    let closedReported = false;
+    const reportClosed = (): void => {
+      if (closedReported) return;
+      closedReported = true;
+      try {
+        options.onClosed?.();
+      } catch {
+        // a caller's bookkeeping must never change the result
+      }
+    };
+
     function finish(result: LeadwrightProcessResult): void {
       if (settled) return;
       settled = true;
@@ -112,6 +141,7 @@ export function runLeadwrightProcess(
       child = spawnFn(spec.command, spec.args, leadwrightSpawnOptions(spec, platform));
     } catch (err) {
       resolvePromise({ ran: false, reason: `could not spawn ${label}: ${(err as Error).message}`, mayHaveRun: false });
+      reportClosed();
       return;
     }
 
@@ -122,6 +152,12 @@ export function runLeadwrightProcess(
     const endTree = (): void => {
       if (killed) return;
       killed = true;
+      if (platform === "win32" && (child.exitCode != null || child.signalCode != null)) {
+        // The CLI already exited and something below it holds the pipes: taskkill by a dead PID reaches nothing and could
+        // hit a stranger's tree. Let go of our ends so `close` can fire (see the Known gap above).
+        for (const stream of [child.stdin, child.stdout, child.stderr]) stream?.destroy();
+        return;
+      }
       try {
         killTree(child, "SIGKILL", { platform });
       } catch {
@@ -159,12 +195,17 @@ export function runLeadwrightProcess(
       }
     };
 
-    child.on("error", (err) => finish({ ran: false, reason: `could not spawn ${label}: ${err.message}`, mayHaveRun: false }));
+    child.on("error", (err) => {
+      finish({ ran: false, reason: `could not spawn ${label}: ${err.message}`, mayHaveRun: false });
+      // A failed spawn emits no `close`; a runtime error of a started child is followed by one, which reportClosed ignores.
+      if (child.pid === undefined) reportClosed();
+    });
     // EPIPE etc.: the eventual 'close' (or the deadline) decides the result.
     child.stdin?.on("error", () => {});
     child.stdout?.on("data", collect("stdout"));
     child.stderr?.on("data", collect("stderr"));
     child.on("close", (code: number | null, signal: NodeJS.Signals | null) => {
+      reportClosed();
       finish({
         ran: true,
         exitCode: code,

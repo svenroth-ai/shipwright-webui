@@ -89,8 +89,15 @@ export const WIZARD_RECORD_KEYS = new Set([
 const MAX_RECORD_CHARS = 32 * 1024;
 /** `skill check` runs the skill's own tests in `control.py check` (Leadwright allows it 120 s). */
 export const SKILL_CHECK_TIMEOUT_MS = 150_000;
-/** How many different skill checks may run at once. */
+/**
+ * How many skill checks may be alive at once. A slot is held until the check's CLI process is really gone (its
+ * `close`), not until the answer settled: a check ended at the deadline frees nothing while its process still runs
+ * (WU 14C, from the WU 9B doubt review). Descendants that outlive the CLI on Windows are a Known gap
+ * (`core/leadwright-process.ts`).
+ */
 export const MAX_CONCURRENT_SKILL_CHECKS = 2;
+/** A slot whose process never reports its end is let go after this long, so one stuck child cannot block checks for good. */
+export const SKILL_CHECK_SLOT_HOLD_CAP_MS = 5 * 60_000;
 const MAX_BODY_BYTES = 64 * 1024;
 
 export interface AssistantWizardRouteDeps {
@@ -166,9 +173,15 @@ const sameSiteReadsOnly: MiddlewareHandler = async (c, next) => {
   await next();
 };
 
-/** An assistant id, or an absolute folder path (never something the CLI could read as an option). */
+/**
+ * An assistant id, or an absolute DRIVE or POSIX folder path (never something the CLI could read as an option). A
+ * UNC share (`\\host\share`) or a device path (`\\?\`, `\\.\`) is refused (WU 14C, from the WU 9B doubt review):
+ * the folder's containment in Leadwright's skillRoots is checked there, and a path that is stat-ed before it is
+ * refused would make this machine open an outbound SMB connection to a host the operator never named.
+ */
 export function isSkillCheckTarget(target: string): boolean {
   if (target === "" || target.length > 1000 || target.startsWith("-") || CONTROL_RE.test(target)) return false;
+  if (/^[\\/]{2}/.test(target)) return false;
   return ASSISTANT_ID_RE.test(target) || path.win32.isAbsolute(target) || path.posix.isAbsolute(target);
 }
 
@@ -194,6 +207,7 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
   app.use("/api/org/assistants", orgWriteGuard, sameSiteReadsOnly);
   const capBody = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "body_too_large" }, 413) });
   const skillChecks = new Map<string, Promise<LeadwrightCliOutcome>>();
+  let liveSkillChecks = 0;
 
   /** null when the routes may run (present or absent); else the broken file's own answer. */
   const brokenState = (c: Context): Response | null => {
@@ -236,10 +250,26 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
     if (broken) return broken;
     let running = skillChecks.get(target);
     if (!running) {
-      if (skillChecks.size >= MAX_CONCURRENT_SKILL_CHECKS) return c.json({ error: "busy" }, 429);
-      running = runCli(deps.leadwrightCheckoutRoot, ["skill", "check", target], { ...cliOptions, timeoutMs: SKILL_CHECK_TIMEOUT_MS });
+      if (skillChecks.size >= MAX_CONCURRENT_SKILL_CHECKS || liveSkillChecks >= MAX_CONCURRENT_SKILL_CHECKS) return c.json({ error: "busy" }, 429);
+      liveSkillChecks++;
+      let released = false;
+      const release = (): void => {
+        if (released) return;
+        released = true;
+        clearTimeout(holdCap);
+        liveSkillChecks--;
+      };
+      const holdCap = setTimeout(release, SKILL_CHECK_SLOT_HOLD_CAP_MS);
+      holdCap.unref?.();
+      running = runCli(deps.leadwrightCheckoutRoot, ["skill", "check", target], { ...cliOptions, timeoutMs: SKILL_CHECK_TIMEOUT_MS, onClosed: release });
       skillChecks.set(target, running);
-      void running.finally(() => skillChecks.delete(target)).catch(() => {});
+      void running
+        .then((outcome) => {
+          // A killed child (deadline or output cap) is still alive until `onClosed`; every other outcome ended with its process.
+          if (!(outcome.kind === "transport_failed" && outcome.code === "not_run" && outcome.outcomeUnknown)) release();
+        }, release)
+        .finally(() => skillChecks.delete(target))
+        .catch(() => {});
     }
     return projected(c, "skill check", await running, (reply) => {
       const view = skillCheckView(reply);
