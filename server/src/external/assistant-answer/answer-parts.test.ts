@@ -118,6 +118,17 @@ describe("screen", () => {
     expect(optionOnScreen(s.block, 2, "Green", "Pick a size")).toBe(false); // another question's picker
     expect(optionOnScreen(s.block, 2, "Green", "")).toBe(false);
   });
+
+  // @covers FR-01.10
+  it("matches labels literally (regex characters, row start, a long label cut after 24 characters)", () => {
+    const block = "Which one?\n❯ 1. a+b (x)\n  2. .*\n  12. Blue\n  3. A very long option label that the picker cuts…";
+    expect(optionOnScreen(block, 1, "a+b (x)", "Which one?")).toBe(true);
+    expect(optionOnScreen(block, 2, ".*", "Which one?")).toBe(true);
+    expect(optionOnScreen(block, 1, "a+", "Which one?")).toBe(false); // the shown label goes on
+    expect(optionOnScreen(block, 2, "Blue", "Which one?")).toBe(false); // "12." is not row 2
+    expect(optionOnScreen(block, 3, "A very long option label that the picker cuts off", "Which one?")).toBe(true);
+    expect(optionOnScreen(block, 3, "A very long option title that differs early", "Which one?")).toBe(false);
+  });
 });
 
 describe("brakes", () => {

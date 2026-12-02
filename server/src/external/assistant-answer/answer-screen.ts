@@ -61,7 +61,8 @@ export function readScreen(screen: string | null): ScreenState {
 }
 
 const squash = (s: string): string => s.replace(/\s+/g, " ").trim();
-const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** What may sit right before an option row's number in squashed picker text. */
+const ROW_LEAD = new Set([" ", "❯", ">"]);
 
 /**
  * The picker shows the pending question and option `n` with `label`: "n. label", as Claude Code
@@ -76,8 +77,15 @@ export function optionOnScreen(block: string, n: number, label: string, question
   if (head === "" || asked === "") return false;
   const shown = squash(block);
   if (!shown.includes(asked)) return false;
-  const end = full.length > 24 ? "" : "(?=\\s|$)";
-  return new RegExp(`(?:^|[\\s❯>])${n}\\.\\s+${escapeRe(head)}${end}`).test(shown);
+  const mustEnd = full.length <= 24;
+  // Plain string search, no RegExp built from the label: `shown` is squashed, so the row is "n. label".
+  const needle = `${n}. ${head}`;
+  for (let at = shown.indexOf(needle); at !== -1; at = shown.indexOf(needle, at + 1)) {
+    const before = at === 0 ? "" : shown[at - 1];
+    const after = shown[at + needle.length];
+    if ((before === "" || ROW_LEAD.has(before)) && (!mustEnd || after === undefined || after === " ")) return true;
+  }
+  return false;
 }
 
 /**
