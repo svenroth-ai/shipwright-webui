@@ -133,17 +133,44 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 0,
-      "findings": [],
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/external-routes-wiring.test.ts",
+          "line": 125,
+          "finding": "No test covers the production wiring added by 581f27fe7 (wireAssistantWizard, external-routes-wiring.ts:127, 162-171): that buildExternalRoutesArgs sets args.assistantWizard, that a cross-site wizard write is refused by start.operatorRouteGuard, and that the refusal lands in the same operator-route audit file. org-assistant-wizard.test.ts builds its own guard with a no-op audit. The wiring is correct by reading today.",
+          "suggestion": "Extend the 'one audit file' test: cross-site POST to /api/org/assistants and /api/org/assistants/skill-check-task, assert 403 operator_route_refused, all four paths in one audit file, no .1 file. Carried to 9B.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/org/mount.ts",
+          "line": 74,
+          "finding": "operatorRouteGuard property indented 8 spaces vs 6 for siblings (merge leftover).",
+          "suggestion": "Re-indent.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/routes/org-assistant-wizard.ts",
+          "line": 99,
+          "finding": "failure() has two consecutive JSDoc blocks; the first is orphaned.",
+          "suggestion": "Merge them.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": "2026-12-01T07:22:33.891856+00:00",
+      "completed_at": "2026-12-02T07:53:55.933119+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "db81b107eddce8fa70aaffda6c4aae7372833f48"
+      "reviewer_notes": "3f-bis Stage-2 at pinned head c84d5f046 (orchestrator-delegated, opus; reviewer read files at HEAD, no shell). Confirmed by reading: both wizard writes (POST /api/org/assistants, POST /api/org/assistants/skill-check-task) mount deps.operatorGuard = start.operatorRouteGuard, behind orgWriteGuard, host check and 64 KB body cap; start, fold, wizard and 14A archived restore share one fileOperatorRouteAudit(registryDir) sink. Operator secret only in the stdin object (spread after input), scrubbed from stderr and replies, never returned. CLI replies projected (no env, claudeOnlyEnv, host paths); failures carry code, slug-checked reason, 422 message, applied/outcomeUnknown/retryable. leadsRoot on every CLI call incl. contract check; operator calls pass sdkSessionsPath = registryDir/sdk-sessions.json. Contract command (v1 + secretsContractVersion 2) before every write. Broken vs absent: create-availability present/broken/cli_ready/absent; broken never asks the CLI. Earlier-round f […truncated]"
     },
     "doubt": {
       "review_type": "doubt",
@@ -152,58 +179,57 @@
       "findings": [
         {
           "severity": "medium",
-          "category": "concurrency",
-          "file": "client/src/components/wizard/AssistantWizard/useAssistantWizardQueries.ts",
-          "line": 60,
-          "finding": "Claim under doubt: Finish cannot run while an intent task is known to be running — errorUpdateCount never resets, so three scattered failed reads plus one more stop polling and offer stop waiting while the last good read said pending",
-          "suggestion": "count failures in a row, reset on a good read (fixed in a186a9e8)",
+          "category": "reversibility / concurrency",
+          "file": "client/src/components/wizard/AssistantWizard/SkillCheckStep.tsx",
+          "line": 108,
+          "finding": "Claim under doubt: a CLI timeout or unknown outcome cannot cause a duplicate create on retry — After a 502 outcomeUnknown on POST /api/org/assistants/skill-check-task, checkTaskId stays null and the button is enabled again; the copy says reload the Org page, which does not list board tasks; each further click writes another draft skill-check task.",
+          "suggestion": "Keep the button disabled after outcomeUnknown/applied and send the operator to the board (or detached state), fix the copy, or rely on a Leadwright refusal of a second open skill-check task. Carried to 9B.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "medium",
-          "category": "reversibility",
-          "file": "client/src/lib/assistantWizardApi.ts",
-          "line": 135,
-          "finding": "Claim under doubt: a successful write is never reported as nothing was written — a failed exit with applied true is shown as try again; the retry's id-exists refusal then says nothing was written; the org chart is not refreshed",
-          "suggestion": "copy for applied true and refresh the org chart on applied/outcomeUnknown (fixed in a186a9e8)",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/wizard/AssistantWizard/SkillCheckStep.tsx",
+          "line": 149,
+          "finding": "Claim under doubt: the failed-read counter cannot strand the wizard — 'Stop waiting' only appears after 3 failed reads; a draft task that stays pending with successful reads polls every 5 s forever and blocks Finish with no exit but a reload that loses all answers.",
+          "suggestion": "Offer stop waiting (detach) whenever the task is pending. Carried to 9B.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "contract",
-          "file": "server/src/core/leadwright-cli-client.ts",
-          "line": 185,
-          "finding": "Claim under doubt: a write's outcome is reported faithfully — a contract mismatch in the reply to the write itself is reported without outcomeUnknown",
-          "suggestion": "mark it outcomeUnknown for writes (fixed in a186a9e8)",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "concurrency",
+          "category": "concurrency & ordering",
           "file": "server/src/routes/org-assistant-wizard.ts",
-          "line": 219,
-          "finding": "Claim under doubt: at most two skill checks run at once — on timeout only the node CLI is killed; on Windows its test processes may keep running, so the cap is best effort",
-          "suggestion": "accepted as a known gap (Leadwright bounds control.py at 120 s)",
+          "line": 224,
+          "finding": "Claim under doubt: skill check runs at most two targets at once — On timeout only the node CLI is killed on Windows; control.py and the skill's test processes keep running while the slot is freed, so repeated timeouts pile up orphaned runs.",
+          "suggestion": "Kill the process tree on timeout or keep the slot until the child's close event. Carried to 9B.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "blast-radius",
+          "category": "boundary & contract",
           "file": "server/src/routes/org-assistant-wizard.ts",
-          "line": 117,
-          "finding": "Claim under doubt: only fixed fields reach the browser — a contract mismatch's actual came unchecked from CLI stdout",
-          "suggestion": "send only error and outcomeUnknown for non-refusal failures (fixed in a186a9e8)",
+          "line": 216,
+          "finding": "Claim under doubt: a forged request cannot make the server run code — GET /skill-check?target=<absolute folder> runs that folder's tests, guarded only by read-side header checks, not the operator guard; a tailnet peer with curl can trigger it.",
+          "suggestion": "Limit folder targets to configured skills roots or put the folder form behind operatorGuard, or record that tailnet peers are trusted like terminal spawning. Carried to 9B.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "client/src/components/wizard/AssistantWizard/assistantWizardState.ts",
+          "line": 128,
+          "finding": "Claim under doubt: the intent-task panel describes the skill being created — pickSkill keeps checkTaskId when the operator picks another skill; the panel shows skill A's task under skill B's check and Finish waits for A's task.",
+          "suggestion": "Name the skill/assistant in the panel or hide it when it does not match checkedSkill. Carried to 9B.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-01T07:28:18.201737+00:00",
-      "disposition": "advisory OBJECT; 4 objections fixed in a186a9e8 (after the reviewed commit, so 3f-bis re-reviews), 1 accepted as a known gap",
+      "completed_at": "2026-12-02T07:58:47.353613+00:00",
+      "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "reviewed_commit": "db81b107eddce8fa70aaffda6c4aae7372833f48"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -336,14 +362,42 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-01T07:12:05.651250+00:00",
+      "completed_at": "2026-12-02T07:51:08.407462+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "aa1577ad4bfdc9d85e2c1e35ef95f905bb0438a5"
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/wizard/AssistantWizard/assistantWizardState.ts:193",
+          "reason": "buildAssistantRecord sends stage proposes, wake {event:{type:'output_approved',from:'content-planner'}} taken from the `wake options --new` option, and approver 'you' when the stage is not watches; the server route passes the record unchanged to `state create <id> --stdin` through runLeadwrightOperatorCli (server/src/routes/org-assistant-wizard.ts:261).",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/wizard/AssistantWizard/WakeStep.tsx:120",
+          "reason": "The approver select is disabled and aria-disabled in watches, and buildAssistantRecord only sets record.approver when stage !== 'watches' (assistantWizardState.ts:215).",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/wizard/AssistantWizard/SkillCheckStep.tsx:32",
+          "reason": "Step 3 runs the synchronous `skill check` as soon as it opens, with no task; the intent task only starts when the operator asks for it. finishCheck blocks Finish while checkTaskId is set and the status is not done or failed (assistantWizardState.ts:179). The only relaxation is 'stop waiting' after 3 failed reads in a row, recorded as a gap in mini-plan.md:34.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/FirstAssistantLink.tsx:24",
+          "reason": "OrgPage renders FirstAssistantLink only when presence is absent (OrgPage.tsx:99-103), and the link shows only for create-availability 'cli_ready'. A broken file gives presence 'broken' and only OrgPageErrorState; the server never turns broken into absent (org-assistant-wizard.ts:198).",
+          "weakens": false
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",
