@@ -228,6 +228,12 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         return c.json({ error: "state_not_saved" }, 503);
       }
       if (!claim.ok) return c.json({ error: claim.error }, claim.error === "task_not_found" ? 404 : 409);
+      // A terminal may have appeared while the record was written (the spawn would hand back that one and this run would tag it).
+      const appeared = liveTerminal(taskId);
+      if (appeared !== null) {
+        await releaseStartSlot(deps.store, taskId, claim.record.runId, claim.prior).catch((e: unknown) => console.warn(`[assistant-start] task ${taskId}: start not taken back: ${(e as Error).message}`));
+        return c.json(appeared, 409);
+      }
       try {
         // `claude` runs Claude Code itself with an argv array: no shell is started and none parses anything.
         const spawned = deps.ptyManager.spawn(taskId, { cwd: plan.cwd, claude: { program: exe.file, args: argv }, env: claudeEnv(plan, process.env, agreement.configPath) });

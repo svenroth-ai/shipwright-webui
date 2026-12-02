@@ -1,0 +1,59 @@
+{
+  "run_id": "iterate-2026-12-02-client-dep-alerts",
+  "date": "2026-12-02T12:23:58.808988Z",
+  "event_at": "2026-12-02T11:31:13.822299+00:00",
+  "type": "bug",
+  "complexity": "small",
+  "prior_source": "keyword",
+  "branch": "iterate/client-dep-alerts",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-02-client-dep-alerts",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "client lockfile resolves react-router, react-router-dom and vite to patched in-range versions and katex to >=0.18.2",
+        "disposition": "tested",
+        "evidence": "npm audit --package-lock-only in client: found 0 vulnerabilities (was 5: 3 high, 2 low)"
+      },
+      {
+        "behavior": "client and server keep working on react-router 7.18.7, vite 6.4.6 and katex 0.18.10",
+        "disposition": "tested",
+        "evidence": "server (5823 passed/35 skipped) and client (5399 passed) vitest suites green in WSL at a011c365; client typecheck, oxlint and vite build green"
+      },
+      {
+        "behavior": "mermaid math path still renders with katex 0.18.10",
+        "disposition": "tested",
+        "evidence": "direct katex renderToString smoke with output mathml and htmlAndMathml (the exact call mermaid makes) succeeded and emitted <math>"
+      }
+    ],
+    "counts": {
+      "testable": 3,
+      "tested": 3,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 3,
+      "covered_acs": 3
+    }
+  },
+  "surface_verification": {
+    "surface": "none",
+    "runner": "none",
+    "exit_code": 0,
+    "tests_run": 0,
+    "evidence_path": ".shipwright/runs/iterate-2026-12-02-client-dep-alerts/surface_verification.json",
+    "timestamp": "2026-12-02T00:00:00Z",
+    "justification": "Lockfile/override-only dependency patch; no source file changed. Full suites green in WSL F0; client typecheck, lint and vite build green."
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_build"
+  ]
+}

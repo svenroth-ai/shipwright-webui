@@ -1237,6 +1237,8 @@ export class PtyManager {
 
   // Orphan grace is attachment-gated (idle-reaper.ts): armed only when no client is attached.
   private touchIdle(entry: PtyEntry): void {
+    // A killed pty that has not exited yet must not re-arm the reaper of the task's NEW pty (reaper is keyed by taskId).
+    if (entry.tornDown || this.entries.get(entry.meta.taskId) !== entry) return;
     this.idleReaper.touch(entry.meta.taskId, entry.connSubs.size, isClaudeProgram(entry.meta.shell));
   }
 

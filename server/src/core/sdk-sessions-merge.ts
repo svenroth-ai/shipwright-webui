@@ -96,8 +96,17 @@ export function mergeSessions(
 
 export type DiskReadResult =
   | { kind: "ok"; disk: Map<string, ExternalTask> }
-  | { kind: "corrupt" } // salvageably-empty: unparseable bytes hold no foreign rows
+  | { kind: "corrupt"; raw: string } // unparseable bytes; `raw` is kept so persist can set it aside before it rewrites the file
   | { kind: "future" }; // a NEWER instance's file — never downgrade/overwrite it
+
+/**
+ * A UTF-8 byte order mark (a file hand-edited with Windows PowerShell 5 `Set-Content -Encoding UTF8`)
+ * is not part of the JSON: `JSON.parse` refuses it, which used to read as "corrupt" and let the next
+ * save rewrite the file without its rows (WU 4A3).
+ */
+export function stripBom(raw: string): string {
+  return raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
+}
 
 /**
  * Classify the on-disk bytes for a merge re-read (pure; no side effects). Empty
@@ -110,21 +119,22 @@ export function classifyDiskRaw(
   current: number,
 ):
   | { kind: "ok"; schemaVersion: 1 | 2 | 3 | 4; sessions: Record<string, unknown> }
-  | { kind: "corrupt" }
+  | { kind: "corrupt"; raw: string }
   | { kind: "future" } {
-  if (!raw.trim()) return { kind: "ok", schemaVersion: current as 1 | 2 | 3 | 4, sessions: {} };
+  const text = stripBom(raw);
+  if (!text.trim()) return { kind: "ok", schemaVersion: current as 1 | 2 | 3 | 4, sessions: {} };
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    parsed = JSON.parse(text);
   } catch {
-    return { kind: "corrupt" };
+    return { kind: "corrupt", raw };
   }
-  if (!parsed || typeof parsed !== "object") return { kind: "corrupt" };
+  if (!parsed || typeof parsed !== "object") return { kind: "corrupt", raw };
   const v = (parsed as { schemaVersion?: unknown }).schemaVersion;
-  if (typeof v !== "number" || !Number.isInteger(v) || v < 1) return { kind: "corrupt" };
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 1) return { kind: "corrupt", raw };
   if (v > current) return { kind: "future" };
   const sessions = (parsed as { sessions?: unknown }).sessions;
-  if (!sessions || typeof sessions !== "object") return { kind: "corrupt" };
+  if (!sessions || typeof sessions !== "object") return { kind: "corrupt", raw };
   return { kind: "ok", schemaVersion: v as 1 | 2 | 3 | 4, sessions: sessions as Record<string, unknown> };
 }
 
@@ -174,10 +184,12 @@ export function ensureFileReady(
  * avoid a store↔merge import cycle).
  */
 export async function reReadDisk(
-  deps: { existsSync: (p: string) => boolean; readFile: (p: string, e: string) => Promise<string> },
+  deps: { existsSync: (p: string) => boolean; readFile: (p: string, e: string) => Promise<string>; writeFile?: (p: string, d: string) => Promise<void> },
   path: string,
   current: number,
   validate: (id: string, value: unknown, schemaVersion: 1 | 2 | 3 | 4) => ExternalTask | null,
+  /** persist(): a corrupt file with content is copied to `<path>.corrupt-<ts>` before the caller rewrites it; a failed copy throws, so nothing is written. */
+  setCorruptAside = false,
 ): Promise<DiskReadResult> {
   const raw = deps.existsSync(path)
     ? await withFsRetry(() =>
@@ -188,11 +200,20 @@ export async function reReadDisk(
       )
     : "";
   const cls = classifyDiskRaw(raw, current);
+  // A lossy decode (UTF-16 or other non-UTF-8 bytes) cannot be set aside byte-exact: refuse rather than overwrite.
+  if (cls.kind === "corrupt" && setCorruptAside && cls.raw.includes(String.fromCharCode(0xfffd))) throw new Error("task list is not valid UTF-8; refusing to rewrite it");
+  if (cls.kind === "corrupt" && setCorruptAside && cls.raw.trim() !== "" && deps.writeFile) await deps.writeFile(`${path}.corrupt-${Date.now()}`, cls.raw);
   if (cls.kind !== "ok") return cls;
   const disk = new Map<string, ExternalTask>();
-  for (const [id, value] of Object.entries(cls.sessions)) {
+  const entries = Object.entries(cls.sessions);
+  for (const [id, value] of entries) {
     const task = validate(id, value, cls.schemaVersion);
     if (task) disk.set(id, task);
+  }
+  // persist(): a file that has rows of which none can be read must not be rewritten from memory (WU 4A3, the
+  // BOM data-loss probe: content that parses to nothing). Refuse loudly instead; the operator repairs the file.
+  if (setCorruptAside && entries.length > 0 && disk.size === 0) {
+    throw new Error(`task list has ${entries.length} row(s) but none could be read; refusing to rewrite it`);
   }
   return { kind: "ok", disk };
 }

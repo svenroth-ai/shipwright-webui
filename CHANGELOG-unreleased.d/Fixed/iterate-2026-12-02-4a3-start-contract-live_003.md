@@ -1,0 +1,1 @@
+A task list whose rows all fail to read is no longer rewritten from memory on the next save (the save is refused); a resumed assistant session whose transcript was not written since the resume now reads 'did not start' after the start window

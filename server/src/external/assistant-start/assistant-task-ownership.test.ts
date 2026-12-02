@@ -72,6 +72,7 @@ describe("ordinary launch of an assistant's task", () => {
       body: JSON.stringify({ title: "t", cwd: projectsDir }),
     });
     const { task } = (await created.json()) as { task: { taskId: string } };
+    await store.persist(); // the row is on disk (and in the merge baseline) before a foreign claim is written
     const launch = () =>
       app.request(`/api/external/tasks/${task.taskId}/launch`, {
         method: "POST",
@@ -79,7 +80,14 @@ describe("ordinary launch of an assistant's task", () => {
         body: JSON.stringify({ dryRun: true }),
       });
     const fork = () => app.request(`/api/external/tasks/${task.taskId}/fork`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-    return { launch, fork };
+    // A claim written to the task list by another process: on disk only, not in this server's memory.
+    const claimOnDisk = (claimedBy: string) => {
+      const file = "/store/sdk-sessions.json"; // not a temp file the atomic write left in the map
+      const doc = JSON.parse(files.get(file) as string);
+      doc.sessions[task.taskId].claimedBy = claimedBy;
+      files.set(file, JSON.stringify(doc));
+    };
+    return { launch, fork, claimOnDisk };
   }
 
   // @covers FR-01.10
@@ -88,6 +96,17 @@ describe("ordinary launch of an assistant's task", () => {
     const res = await fork();
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe("assistant_task_uses_start_route");
+  });
+
+  // @covers FR-01.10
+  it("a fork is refused for a claim that exists only on disk, with a message that names the reason", async () => {
+    const { fork, claimOnDisk } = await appWith((t) => (t.claimedBy === "planner" ? "assistant_task_uses_start_route" : null));
+    claimOnDisk("planner");
+    const res = await fork();
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.error).toBe("assistant_task_uses_start_route");
+    expect(body.message).toMatch(/assistant's task/);
   });
 
   // @covers FR-01.10

@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "**1. Should this mechanism exist?** Yes \u2014 both pieces are the smallest credible answer to real constraints (Leadwright must vendor a file; live claude tests need a sanctioned non-CI channel), and the live gate copies a pattern the project already keeps alive in Leadwright, so it is mechanism reuse rather than new machinery.\n\n**2. The smallest thing that would do.** Option A for the contract (hand-written file + a test that runs the real route and checks every refusal/response shape against it), and the env-var + manifest + CI-exclusion test for the gate, exactly as proposed. Option B (zod/OpenAPI generation) is a *larger* standing mechanism \u2014 a schema library every future route change must now pass through \u2014 bought only to avoid occasionally editing a JSON file by hand; reject it. Option C fails the stated constraint. A non-vitest live script (D alternative) would be a second test harness to keep alive; the vitest gate is smaller because the team already runs vitest.\n\n**3. What it costs to keep.** Two things future changes must reason about: (a) any new/refused/changed response shape on the start route requires editing the contract file and keeping the drift test honest; (b) every future live test must be added to the manifest or the manifest test fails. Both are cheap, and the failure mode is a loud test, not silent rot \u2014 that is the right kind of obligation.\n\n**4. What it forecloses.** The contract file, once vendored by LW 4B, makes breaking changes to the start route's shape a coordinated cross-repo event. That is the point, but it does mean the route can no longer be reshaped unilaterally \u2014 worth an explicit version field in the file (the spec says \"versioned\") so LW can detect rather than mis-parse.\n\n**5. Findings.**\n\n- Category: simpler-alternative\n- Severity: low\n- Finding: \"Scan the sources for refusal codes\" (option A's described check) is a source-parsing test \u2014 brittle machinery that breaks on refactors without proving drift. The route's refusals already exist as a list in the route header and as unit tests; parsing source to verify a JSON file adds a second, fragile inference.\n- Suggestion: Make the drift check exhaustive-by-construction: a single test that hits the real route (fakes) and asserts, for every documented refusal case, both the status code and the error code against the contract file \u2014 plus asserts the contract contains no code the route never emits. No source scanning.\n\n- Category: proportionality\n- Severity: low\n- Finding: The live-gate machinery (env var + manifest + manifest test + CI-exclusion test over workflow files) is sized for many gated tests but initially guards one. It is nevertheless proportionate because it is the existing Leadwright pattern and blocks the real hazard (a future gated test silently running in CI or touching the real daemon), but only if it stays a copy of that pattern, not a new invention.\n- Suggestion: Keep the gate a literal clone of Leadwright's manifest mechanism \u2014 same env-var convention, same guard-test shape \u2014 so there is one mental model, not two.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "The versioned contract should exist, and live verification should use one explicit local entry point outside CI\u2019s Vitest discovery.\n\n**Smallest thing that would do.** Choose A for the vendored JSON contract and check it against the real route through the existing tests. For D, use one environment-gated local command that runs the PTY smoke test against temporary state and names the requirement it proves.\n\n**What it costs to keep.** WebUI maintainers must update the contract with route changes and run the smoke test when changes affect launch behavior. Live proof depends on someone running it and recording the result.\n\n**What it forecloses.** Contract changes now require coordination with Leadwright. The local smoke test is outside the default Vitest run.\n\n**Findings**\n\nCategory: simpler-alternative  \nSeverity: medium  \nFinding: The manifest and workflow-scanning test add two maintenance obligations for a single live check that can sit outside CI\u2019s test discovery.  \nSuggestion: Put the smoke test behind one explicit local command outside default Vitest discovery, and record the requirement it proves alongside that command.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-02-4a3-start-contract-live",
+    "at": "2026-12-02T07:36:52.753958+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

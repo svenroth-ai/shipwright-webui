@@ -124,4 +124,29 @@ describe("server dev-script env-file wiring", () => {
     const pkg = JSON.parse(readFileSync(pkgPath, "utf-8"));
     expect(pkg.scripts?.dev).toMatch(/--env-file-if-exists=\.\.\/.env\.local/);
   });
+
+  // WU 4A3: dev mode (Vite in front, VITE_PORT an own origin) is a program
+  // argument of the dev script only, never an env var or env file, so
+  // `.env.local` and child processes cannot switch it on.
+  // @covers FR-01.71
+  it("server package.json: dev passes --vite-dev after the script, start does not, and no env file sets dev mode", () => {
+    const __filename = fileURLToPath(import.meta.url);
+    const pkgPath = resolve(__filename, "..", "..", "..", "package.json");
+    const pkg = JSON.parse(readFileSync(pkgPath, "utf-8"));
+    expect(pkg.scripts?.dev).toMatch(/\bsrc\/index\.ts --vite-dev$/);
+    expect(pkg.scripts?.start).toBe("node dist/index.js");
+    expect(pkg.scripts?.start).not.toContain("--vite-dev");
+    expect(pkg.scripts?.dev).not.toMatch(/--env-file=/);
+  });
+
+  // @covers FR-01.71
+  it("tsx hands a program argument after the script through to process.argv", () => {
+    const serverRoot = resolve(fileURLToPath(import.meta.url), "..", "..", "..");
+    const tsxCli = resolve(serverRoot, "node_modules", "tsx", "dist", "cli.mjs");
+    const script = join(workDir, "argv-probe.ts");
+    writeFileSync(script, `process.stdout.write(String(process.argv.includes("--vite-dev")));\n`, "utf-8");
+    const result = spawnSync(process.execPath, [tsxCli, script, "--vite-dev"], { encoding: "utf-8" });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toBe("true");
+  });
 });

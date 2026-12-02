@@ -38,9 +38,12 @@ export function restoreErrorText(err: unknown): string {
     }
     if (err.code === "operator_route_refused" && err.payload.reason === "sec_fetch_site_not_same_origin") {
       // The server's operator-route guard decides (WU 4A3 owns its rule); the page only names its reason.
-      return "this browser sent no proof that the request comes from the Command Center's own page; open it over HTTPS or on localhost";
+      return "this browser marked the request as coming from another page; open the Command Center at its own address and try again";
     }
-    if (err.code === "operator_route_refused") return "the Command Center accepts a restore only from its own page in this browser (opened over HTTPS or localhost)";
+    if (err.code === "operator_route_refused" && err.payload.reason === "origin_missing") {
+      return "this browser sent no proof of where the request comes from; open the Command Center at one of its trusted addresses";
+    }
+    if (err.code === "operator_route_refused") return "the Command Center accepts a restore only from its own page, opened at one of its trusted addresses";
     if (err.code === "operator_route_unavailable") return "restoring is not available on this Command Center";
     if (err.code === "operator_secret_unavailable") return "Leadwright's operator secret is not set up";
     if (err.code === "cross_site_refused") return "the request came from another site and was refused";

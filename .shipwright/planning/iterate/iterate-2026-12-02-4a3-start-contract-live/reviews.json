@@ -1,0 +1,388 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-02-4a3-start-contract-live",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T07:39:31.367149+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The spec explicitly assigns several live proofs to the 4A3 gate, and the mini-plan's gated set covers only one (start → PTY alive). Missing: the D5 hard-kill survivor check (does claude.exe survive taskkill /F), the `did_not_start` transcript-file-vs-first-turn check, the `waiting_for_you` idle-screen negative capture, the `% & | ^ \" < >` firstPromptLine live proof, the kill-tree/digit-answer checks, the resume proof, and the trust-dialog check. These are the reason the gate exists; shipping the gate with one test leaves the acceptance criteria \"liveness reports alive\" satisfied but the carried-over probe items silently dropped.",
+          "suggestion": "Either add these to the gated live test list (they're mostly small scripts in the same harness) or explicitly record in the iterate spec which ones remain unproven and where they move next. The manifest (\"the requirement it proves\") is the right place to enumerate them.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The contract drift test \"source-scans every file that writes a refusal code.\" Source-scanning is brittle: it matches strings in comments, misses dynamically composed codes, and breaks on refactors that don't actually change the wire contract. It also inverts the goal — you want the contract file to be the source of truth that LW 4B vendors, not a post-hoc grep.",
+          "suggestion": "Centralize the refusal codes (status + code string) in a single exported const/type next to the route, derive the contract test from driving the real routes (which the plan already does), and have LW 4B's stub generator read the JSON contract. Drop the source scan or reduce it to a cheap sanity check that no literal refusal code string exists outside the central module.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The plain-http Tailscale rule (item 1) is applied to POST routes, but the 4A2 carried-over decision about the GET liveness route (browsers omit `Origin` on same-origin GET → 403 `origin_missing` + an audit line per poll; also \"no JSON body/content type\" on GET) is not in the plan. The spec explicitly asks 4A3 to decide this.",
+          "suggestion": "Decide and implement: either accept `Sec-Fetch-Site: same-origin` / trusted-Origin for safe methods on the liveness GET with a no-Origin test, or document the GET as daemon-only in the contract and the docs. Also decide the audit rate-limit/skip for GET if any poller is contemplated.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Item 4's store fix bundles two independent bugs (BOM data loss, failed-persist stale baseline) plus a new \"set the corrupt file aside before rewrite, refuse to write when the copy fails\" behavior. That last part changes semantics beyond the spec (\"refuse to save when the file had content but parsed to nothing\") and introduces a new failure mode: on a corrupt-but-populated task list, the server now refuses all writes — the operator can't start anything and there's no stated recovery path (where does the set-aside copy live? who tells the operator?).",
+          "suggestion": "Implement the spec's rule (refuse to persist zero-rows-from-content) simply; a plain refusal is already safe and the operator can fix the file by hand. The copy-aside recovery is a separate feature — don't smuggle it in. Keep the two store fixes with their own tests, as the carried-over item asks (\"fix together... in the same store\" is fine, same unit).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Item 5's \"the start route re-checks for a terminal after the record is written\" doesn't match the actual 4A2 finding: the record is written before the spawn, and the real hazard is `ptyManager.spawn` returning an existing entry that then gets tagged with the new runId. A \"re-check after the record\" still leaves the stale-runId tagging window.",
+          "suggestion": "Check the spawn's returned meta is a new Claude Code entry; if not, release the slot and answer 409 `terminal_already_running` — that's the carried-over wording; test the \"terminal appears during the claim await\" race directly (the plan's \"terminal-appears-during-save test\" suggests this; name it precisely).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "\"Close the small 4A1/4A2 review items\" is under-specified. Several lows have concrete actions the plan doesn't name: clearing `interruptedAt` under the lock (CAS by runId) on the next liveness read, fork message wording, the inbox notice wording (it is listed), and the `external-routes-wiring.ts:151` comment (listed). If they're not enumerated, some will be dropped silently — the whole point of the carry-over list.",
+          "suggestion": "Enumerate each in the work item with its file, as the list already does; anything deliberately deferred should be recorded, not folded into \"small items.\"",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "The gated live test spins a real server, real PTY, real claude on a temp task list. The hard rules (no Leadwright daemon, no session_waiting hook, no operator secret / daemon token in PTY env or responses) need to be asserted in the test, not just assumed — e.g. a cheap check that the spawned pty env doesn't contain the token, and that the temp sdk-sessions file is under a temp dir the test cleans up. Also the gate env var and the workflow-exclusion test: the exclusion test should check no default-on mechanism (a workflow `env:` block, a matrix value, a reusable workflow input), not just that the var name doesn't appear.",
+          "suggestion": "Add a secrets-not-in-pty assertion to the live test and grep the workflow files for the env var name in any context (`env:`, `if:`, inputs), with the var name documented in docs/live-tests.md.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The change is specced as \"small\" but the mini-plan spans a contract system, a live-test gate harness with manifest/runner/docs, a guard rewrite across several routes, two store data-integrity fixes, and ~8 small review items. Each is justified, but the sequencing matters: the store fixes (high-severity data loss) shouldn't be hostage to the gate harness if the gate work slips.",
+          "suggestion": "Consider landing the store fixes and the guard rule first (independent, immediately valuable), then the contract + gate. At minimum order the commits that way.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-02T07:37:22.967140+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: approach — Severity: high**\n  **Finding:** The spec explicitly assigns several live proofs to the 4A3 gate, and the mini-plan's gated set covers only one (start → PTY alive). Missing: the D5 hard-kill survivor check (does claude.exe survive taskkill /F), the `did_not_start` transcript-file-vs-first-turn check, the `waiting_for_you` idle-screen negative capture, the `% & | ^ \" < >` firstPromptLine live proof, the kill-tree/digit-answer checks, the resume proof, and the trust-dialog check. These are the *reason* the gate exists; shipping the gate with one test leaves the acceptance criteria \"liveness reports alive\" satisfied but the carried-over probe items silently dropped.\n  **Suggestion:** Either add these to the gated live test list (they're mostly small scripts in the same harness) or explicitly record in the iterate spec which ones remain unproven and where they move next. The manifest (\"the requirement it proves\") is the right place to enumerate them.\n\n- **Category: approach — Severity: medium**\n  **Finding:** The contract drift test \"source-scans every file that writes a refusal code.\" Source-scanning is brittle: it matches strings in comments, misses dynamically composed codes, and breaks on refactors that don't actually change the wire contract. It also inverts the goal — you want the *contract file* to be the source of truth that LW 4B vendors, not a post-hoc grep.\n  **Suggestion:** Centralize the refusal codes (status + code string) in a single exported const/type next to the route, derive the contract test from driving the real routes (which the plan already does), and have LW 4B's stub generator read the JSON contract. Drop the source scan or reduce it to a cheap sanity check that no literal refusal code string exists outside the central module.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** The plain-http Tailscale rule (item 1) is applied to POST routes, but the 4A2 carried-over decision about the * […truncated]\n\n[openai] 1. **Category** dependency · **Severity** high  \n   **Finding.** The live acceptance test requires a real assistant launch, while the hard rules forbid starting one. The mini-plan also leaves the Leadwright checkout, claimed task fixture, and installed Claude CLI unspecified.  \n   **Suggestion.** Implement the gated test and document its prerequisites, isolated fixture, and cleanup. Leave execution pending until the operator explicitly resolves whether the gate permits this launch. A listening server and a temporary task list alone cannot satisfy the live acceptance criterion.\n\n2. **Category** risk · **Severity** high  \n   **Finding.** Checking that workflows never set the gate does not establish that CI excludes live tests. A job can discover a live file through the default test glob or invoke `test:live` directly.  \n   **Suggestion.** Use a dedicated live-test filename pattern excluded by the normal test configuration. Have the gated runner select only manifest entries and require the exact opt-in value before setup. Check both workflow invocations and the normal test selection. Apply the same gate when someone runs a live file directly.\n\n3. **Category** approach · **Severity** medium  \n   **Finding.** Source scans and status assertions leave gaps in the contract consumed by LW 4B. An error body can change while keeping the same status, and a POST that begins requiring a field can still pass if the fixture happens to send it.  \n   **Suggestion.** Exercise POST without a body and validate actual response bodies against the published schema. Include GET liveness states and field presence, the `already_started` liveness body, and CLI-mapped error codes. Use a shared refusal definition where the existing route structure supports it, and drive the consumer-critical mappings through the route.\n\n4. **Category** security · **Severity** medium  \n   **Finding.** The plan changes the shared write guard without defining the browser policy for the liveness GET. A  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T13:32:05.709899+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "3f-bis Stage-2 re-review at pinned head f40b182ee (orchestrator-delegated, opus; Read/Grep only; earlier PASSes at 342fcb4a5, ee905f5be, da54f3282). Delta f40b182ee (scripts/run-live-tests.ts, Semgrep spawn-shell-true fix): server/node_modules/vitest/package.json bin is ./vitest.mjs, so the path is the real CLI entry; under npm run test:live (tsx) process.execPath is node on Windows and POSIX, so shell:false is safe; file args are an argv array from the static manifest; error handling, cwd, stdio, live gate env, config and --no-file-parallelism unchanged. No findings."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "concurrency-ordering",
+          "file": "server/src/test/env-file-loading.test.ts",
+          "line": 148,
+          "finding": "Claim under doubt: tsx hands --vite-dev through to process.argv in dev mode, including after tsx watch restarts — The probe test uses the plain tsx run command, never tsx watch, which has its own parser and re-execs the child on change; a dropped trailing argument would fail closed (phone on :5173 refused) with no test catching it.",
+          "suggestion": "Run the argv probe under tsx watch too (and after a file-touch restart), or record a manual npm run dev boot whose Trusted-Origin policy line lists :5173 and narrow the ADR wording.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T13:32:05.894377+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 9,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "server/src/external/assistant-start/start-route.ts (new `releaseStartSlot(...).catch(...)` block, ~line 234)",
+          "line": null,
+          "finding": "If `releaseStartSlot` fails, the error is swallowed with a `console.warn`, leaving an `assistantSession` start record on the task row with no process behind it. Subsequent starts will answer 409 (`already_started`/`terminal_already_running`) until the row is interrupted by liveness or a restart.",
+          "suggestion": "Keep the row only if the release succeeds; on failure answer 503 (retryable) instead of 409, or at least record the leak in the row so liveness/intervention can clear it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "server/src/core/sdk-sessions-store.ts / sdk-sessions-merge.ts",
+          "line": null,
+          "finding": "The 4A2 carried store item asked for two halves: strip a leading BOM on read (done) and \"refuse to save when the file had content but parsed to nothing.\" The second half is not implemented — a non-BOM file whose bytes are valid JSON that yields zero rows still rewrites silently. The corrupt-set-aside path covers unparseable bytes, not parseable-but-empty content.",
+          "suggestion": "Add the refuse-on-empty-parse guard in `reReadDisk`/persist, or record in the ADR that the BOM fix plus corrupt set-aside is accepted as covering the practical cases and the empty-parse refusal is dropped.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/external/assistant-start/start-route.ts (new `appeared` check) and start-route.test-fixtures.ts",
+          "line": null,
+          "finding": "The pre-spawn `liveTerminal(taskId)` check is only tested with a claude-program pty appearing. If the terminal that appears during the save is the operator's shell (`shell_terminal_open` case), the route answers whatever `liveTerminal` returns — the tests never pin which refusal code that path answers for a shell, so a wrong/unspecific code would pass.",
+          "suggestion": "Add one fixture case (`ptyAppearsDuringSave: \"pwsh.exe\"`) asserting the answer is `shell_terminal_open` (or documenting that any appeared terminal answers `terminal_already_running` by design).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/live-test-gate.test.ts (\"every file named .live.test.ts is in the manifest\" and the gating-idiom reverse scan)",
+          "line": null,
+          "finding": "The reverse scan for `.live.test.ts` covers only `server/src`; a gated live file added under e.g. `client/` or `scripts/` would escape the manifest check (the client exclusion is a hardcoded comment about one known file, not a rule). The GATING_MARKER scan does cover client/src, but only for the marker idiom, not for the `.live.test.` naming convention.",
+          "suggestion": "Either widen the naming scan to the repo (with the documented client exception) or state in the manifest comment that live files live only under `server/src` and add an explicit check that no other directory contains the naming pattern.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/sdk-sessions-store.ts (~line 569, baseline swap)",
+          "line": null,
+          "finding": "this.baseline = cloneSessions(rr.disk)` is set after the merge but the interaction with `deletedSinceBaseline` on a failed write is untested: if `mergeSessions` consumes/removes the pending deletes, a failed write followed by another persist could resurrect a deleted row from disk under the new baseline. The two new failed-write tests cover a foreign value change, not a deletion.",
+          "suggestion": "Add one test: delete a row in memory, fail the write, foreign-change another row on disk, retry the persist — assert the deleted row stays deleted on disk.  Overall the diff implements the unit well: the contract file and its drift test are real (they exercise the actual route answers and status codes, not just constants), the gate/manifest/CI-exclusion tests would catch both unlisted gated files and a workflow that opens the gate, the plain-http Origin rule is applied across all operator routes with the four-case coverage the spec asked for, and the carried store/BOM, fork-on-disk, MENU_MARKER, and reaper fixes match the review items. Findings are low-severity hardening.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec ·",
+          "file": null,
+          "line": null,
+          "finding": "The contract test checks many refusals only by matching their error-code strings in source. Changing `state_not_saved` from HTTP 503 to 500 would leave the new contract test green. The test also checks only the code and status of `already_started`, so removing its `liveness` field would pass. Both are part of the behavior LW 4B consumes.",
+          "suggestion": "Define machine-readable refusal body schemas and assert the status and body of each refusal against the contract through the route. Use the existing fixtures to force error paths such as a failed persist and an already-running session.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec ·",
+          "file": null,
+          "line": null,
+          "finding": "The published contract describes `did_not_start` in terms of the first transcript. The implementation checks whether the transcript file exists, so a metadata-only file can cause GET to report `running` before the first turn. The gated test stubs out the transcript check, so it cannot establish when the real CLI creates the file.",
+          "suggestion": "Document file existence as the current rule. If the gated transcript-timing check shows that the file can precede the first turn, change the implementation and contract together to require a first-turn entry.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test ·",
+          "file": null,
+          "line": null,
+          "finding": "Manifest discovery looks for the exact text `function liveTestsRequested(` and separately checks the filename convention only under `server/src`. An ordinary `.test.ts` file that gates its suite directly on `process.env.SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS` would be missing from the manifest and still pass the guard. The forward check also verifies the actual `=== \"1\"` condition only for the first manifest entry.",
+          "suggestion": "Discover tests that reference the gate variable or use the shared gate helper, then enforce manifest membership and the opt-in condition for every discovered file.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test ·",
+          "file": null,
+          "line": null,
+          "finding": "The workflow check permits CI to invoke `vitest run --config vitest.live.config.ts` directly. That command collects the live suite, and the suite can run if the job inherits the gate from its environment. The workflow test would still pass.",
+          "suggestion": "Reject direct references to the live config and gated test paths in workflows, and check any repository scripts those workflows use to invoke Vitest.  Overall assessment — ship-with-fixes. The contract and gated suite are in place, but the tests leave concrete gaps in the required drift and CI checks. Workspace access was blocked, so this assessment is based on the supplied diff and specification. The live suite was not run.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-02T07:47:15.237280+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Findings:\n\n- Category: bug\n  Severity: low\n  File: server/src/external/assistant-start/start-route.ts (new `releaseStartSlot(...).catch(...)` block, ~line 234)\n  Finding: If `releaseStartSlot` fails, the error is swallowed with a `console.warn`, leaving an `assistantSession` start record on the task row with no process behind it. Subsequent starts will answer 409 (`already_started`/`terminal_already_running`) until the row is interrupted by liveness or a restart.\n  Suggestion: Keep the row only if the release succeeds; on failure answer 503 (retryable) instead of 409, or at least record the leak in the row so liveness/intervention can clear it.\n\n- Category: spec\n  Severity: low\n  File: server/src/core/sdk-sessions-store.ts / sdk-sessions-merge.ts\n  Finding: The 4A2 carried store item asked for two halves: strip a leading BOM on read (done) and \"refuse to save when the file had content but parsed to nothing.\" The second half is not implemented — a non-BOM file whose bytes are valid JSON that yields zero rows still rewrites silently. The corrupt-set-aside path covers unparseable bytes, not parseable-but-empty content.\n  Suggestion: Add the refuse-on-empty-parse guard in `reReadDisk`/persist, or record in the ADR that the BOM fix plus corrupt set-aside is accepted as covering the practical cases and the empty-parse refusal is dropped.\n\n- Category: edge-case\n  Severity: low\n  File: server/src/external/assistant-start/start-route.ts (new `appeared` check) and start-route.test-fixtures.ts\n  Finding: The pre-spawn `liveTerminal(taskId)` check is only tested with a claude-program pty appearing. If the terminal that appears during the save is the operator's shell (`shell_terminal_open` case), the route answers whatever `liveTerminal` returns — the tests never pin which refusal code that path answers for a shell, so a wrong/unspecific code would pass.\n  Suggestion: Add one fixture case (`ptyAppearsDuringSave: \"pwsh.exe\"`) asserting the answer is `shell_terminal_o […truncated]\n\n[openai] - **Category:** spec · **Severity:** high · `server/src/contracts/start-in-terminal.contract.test.ts:122`  \n  **Finding:** The contract test checks many refusals only by matching their error-code strings in source. Changing `state_not_saved` from HTTP 503 to 500 would leave the new contract test green. The test also checks only the code and status of `already_started`, so removing its `liveness` field would pass. Both are part of the behavior LW 4B consumes.  \n  **Suggestion:** Define machine-readable refusal body schemas and assert the status and body of each refusal against the contract through the route. Use the existing fixtures to force error paths such as a failed persist and an already-running session.\n\n- **Category:** spec · **Severity:** medium · `server/src/contracts/start-in-terminal.contract.json:91`  \n  **Finding:** The published contract describes `did_not_start` in terms of the first transcript. The implementation checks whether the transcript file exists, so a metadata-only file can cause GET to report `running` before the first turn. The gated test stubs out the transcript check, so it cannot establish when the real CLI creates the file.  \n  **Suggestion:** Document file existence as the current rule. If the gated transcript-timing check shows that the file can precede the first turn, change the implementation and contract together to require a first-turn entry.\n\n- **Category:** test · **Severity:** medium · `server/src/live-test-gate.test.ts:52`  \n  **Finding:** Manifest discovery looks for the exact text `function liveTestsRequested(` and separately checks the filename convention only under `server/src`. An ordinary `.test.ts` file that gates its suite directly on `process.env.SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS` would be missing from the manifest and still pass the guard. The forward check also verifies the actual `=== \"1\"` condition only for the first manifest entry.  \n  **Suggestion:** Discover tests that reference the gate variable […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T13:32:05.162896+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "AC1-contract-drift",
+          "verdict": "matches",
+          "diff_location": "server/src/contracts/start-in-terminal.contract.test.ts:80-319",
+          "reason": "Contract JSON checked against START_ROUTE, DAEMON_TOKEN_HEADER, LIVENESS_STATES, interrupt and operator-refusal type unions; real POST and GET answers are field-checked both ways; refusal codes are scanned in every source file in both directions and driven through the route. A schema change without a file change fails.",
+          "weakens": false
+        },
+        {
+          "ac": "AC2-manifest-and-CI-exclusion",
+          "verdict": "matches",
+          "diff_location": "server/src/live-test-gate.test.ts:39-142",
+          "reason": "scripts/live-test-manifest.ts names SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS, the gated files and their proofs. The gate test fails when a gated or *.live.test.ts file is missing from the manifest; every workflow file is checked; server/vitest.config.ts excludes **/*.live.test.ts.",
+          "weakens": false
+        },
+        {
+          "ac": "AC3-gated-live-start (existence only, run deliberately deferred)",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-start/start-route.live.test.ts:54-137",
+          "reason": "The gated test exists behind describe.skipIf(!liveTestsRequested()) and is in the manifest. NOT run, per the operator decision of 2026-12-02. No release before the operator's live proof.",
+          "weakens": false
+        },
+        {
+          "ac": "item-exact-own-origin",
+          "verdict": "matches",
+          "diff_location": "server/src/lib/resolveTrustedOrigins.ts:96-116,204-242; server/src/lib/operator-route-guard.ts:142-146",
+          "reason": "Without Sec-Fetch-Site the guard requires policy.isOwnOrigin, an exact match on scheme, host and PORT/VITE_PORT derived from the same policy; under tailscale this machine's IP and Self.DNSName (never the *.ts.net wildcard) plus the portless https front. Tests: operator-route-guard.test.ts:116-140, resolveTrustedOrigins.own-origin.test.ts:21-93, org-approvals.test.ts:397-411.",
+          "weakens": false
+        },
+        {
+          "ac": "item-trust-set-needs-sec-fetch-site",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/org-approvals.ts:278-283; server/src/lib/operator-route-guard.ts:187-193",
+          "reason": "trust set answers 403 sec_fetch_site_missing (audited, before the CLI) unless Sec-Fetch-Site is same-origin. org-approvals.test.ts:364-395 covers refusal with own Origin, acceptance of item approve and trust clear, and trust set over the https front.",
+          "weakens": false
+        },
+        {
+          "ac": "item-mode-any-origin_untrusted-kept",
+          "verdict": "matches",
+          "diff_location": "server/src/lib/operator-route-guard.ts:144",
+          "reason": "The mode any origin_untrusted rule is kept. org-approvals.test.ts:343-360: item approve, trust set, trust clear with Origin http://evil.example and null get 403, CLI not run, audited.",
+          "weakens": false
+        },
+        {
+          "ac": "item-archived-restore-plain-http-and-wiring",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/__tests__/org-archived.test.ts:161-176; server/src/external/org/operator-guard-wiring.test.ts:49-68",
+          "reason": "Restore accepts the own Origin without Sec-Fetch-Site and refuses no Origin and another port; the createExternalRoutes wiring test proves the guard hand-off and fails closed with 503 when missing.",
+          "weakens": false
+        },
+        {
+          "ac": "item-four-plain-http-cases-start-route",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-start/start-route.test.ts:44-76",
+          "reason": "The pinned refusal test is replaced by the four decided cases; JSON content type still enforced (415).",
+          "weakens": false
+        },
+        {
+          "ac": "item-store-bom-and-empty-parse",
+          "verdict": "matches",
+          "diff_location": "server/src/core/sdk-sessions-store.ts:294; server/src/core/sdk-sessions-merge.ts:103-218",
+          "reason": "BOM stripped on load and re-read; rows that all fail validation refuse the save; non-UTF-8 refused; unparseable content copied aside before rewrite. Tests: sdk-sessions-store-bom-and-failed-write.test.ts:68-172.",
+          "weakens": false
+        },
+        {
+          "ac": "item-stale-baseline-after-failed-persist",
+          "verdict": "matches",
+          "diff_location": "server/src/core/sdk-sessions-store.ts:571",
+          "reason": "Baseline set to the disk rows just read before the write. Test: sdk-sessions-store-bom-and-failed-write.test.ts:174-226.",
+          "weakens": false
+        },
+        {
+          "ac": "item-did_not_start-for-resume",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-start/session-run.ts:159-164",
+          "reason": "For mode resume the transcript counts only when its mtime is >= startedAt; wired from sessionWatcher.findByUuid. Tests: liveness.test.ts:88-93, :192-194.",
+          "weakens": false
+        },
+        {
+          "ac": "item-liveness-GET-without-Origin",
+          "verdict": "matches",
+          "diff_location": "server/src/lib/operator-route-guard.ts:136-137",
+          "reason": "Safe GET/HEAD with Sec-Fetch-Site same-origin and no Origin passes unaudited; bare or cross-site GET refused and audited. Tests: operator-route-guard.test.ts:150-172, contract.test.ts:292-301.",
+          "weakens": false
+        },
+        {
+          "ac": "item-touchIdle-old-pty",
+          "verdict": "matches",
+          "diff_location": "server/src/terminal/pty-manager.ts:1239-1242",
+          "reason": "touchIdle returns for a torn-down or replaced entry. Test: pty-manager.assistant-session.test.ts:98.",
+          "weakens": false
+        },
+        {
+          "ac": "OpDec-1 VITE_PORT counts only in dev (delta da54f3282)",
+          "verdict": "matches",
+          "diff_location": "server/src/index.ts:104-108; server/package.json:6; server/src/lib/resolveTrustedOrigins.ts:126-130",
+          "reason": "viteDev comes only from process.argv.includes('--vite-dev'), passed only by the dev script; no env var or env file can switch it on.",
+          "weakens": false
+        },
+        {
+          "ac": "AC2 runner after the shell fix (delta f40b182ee)",
+          "verdict": "matches",
+          "diff_location": "scripts/run-live-tests.ts:15-30",
+          "reason": "Exactly the manifest files, gate env set, file parallelism off, shell:false; still excluded from CI.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T07:37:54.401361+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T07:37:54.889262+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

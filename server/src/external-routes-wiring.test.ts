@@ -138,7 +138,7 @@ describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU
         }),
       );
       const router = args.assistantStart!.router;
-      const headers = { "content-type": "application/json", "user-agent": "test" }; // no Origin, no Sec-Fetch-Site: plain curl
+      const headers = { "content-type": "application/json", "user-agent": "test" }; // no Origin and no Sec-Fetch-Site: refused (WU 4A3 plain-http rule)
       const fold = await router.request("/api/org/leads/planner/learnings/fold", { method: "POST", headers, body: JSON.stringify({ listHash: "0123456789abcdef" }) });
       expect(fold.status).toBe(403);
       expect(await fold.json()).toEqual({ error: "operator_route_refused", reason: "origin_missing" });
@@ -190,7 +190,9 @@ describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU
       build({ HONO_HOST: "0.0.0.0" });
       const ours = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith("[operator-routes]"));
       expect(ours).toHaveLength(1);
-      expect(ours[0]).toContain("approve");
+      for (const route of ["start", "liveness", "fold", "approve", "decline", "confirm", "trust", "wizard", "restore"]) expect(ours[0]).toContain(route);
+      // one any-origin line in all: the start wiring no longer writes its own duplicate
+      expect(warn.mock.calls.filter((c) => /accept(s)? any (browser )?Origin/.test(String(c[0])))).toHaveLength(1);
     } finally {
       warn.mockRestore();
       rmSync(registryDir, { recursive: true, force: true });

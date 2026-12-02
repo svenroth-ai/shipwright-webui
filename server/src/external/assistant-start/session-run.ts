@@ -93,7 +93,10 @@ export const SPAWNED_RUNS = new WeakMap<object, string>();
 /** How long a start waits for a killed pty of the task to exit before it may start again. */
 export const STOP_WAIT_MS = 30_000;
 
-export type Liveness = "not_started" | "running" | "waiting_for_you" | "did_not_start" | "running_elsewhere" | "interrupted" | "done";
+/** Every answer of the liveness read; the published start contract lists the same set (contracts/start-in-terminal.contract.json). */
+export const LIVENESS_STATES = ["not_started", "running", "waiting_for_you", "did_not_start", "running_elsewhere", "interrupted", "done"] as const;
+
+export type Liveness = (typeof LIVENESS_STATES)[number];
 
 export type LivenessReport =
   | { liveness: Exclude<Liveness, "interrupted"> }
@@ -107,6 +110,12 @@ export interface LivenessInput {
   /** The pty's visible screen text (headless mirror), when there is one. */
   screen: string | null;
   transcriptExists: boolean;
+  /**
+   * The transcript's last-modified time (ms), when known. For a RESUMED session the transcript exists from the
+   * earlier run, so only a write at or after the record's `startedAt` shows the resumed session began (WU 4A3).
+   * `undefined` (not read) keeps the existence rule; `null` means no transcript.
+   */
+  transcriptMtimeMs?: number | null;
   now: number;
   self?: { pid: number; instance: string };
   /** This server is starting the task right now (the caller passes STARTS_IN_FLIGHT's answer). */
@@ -124,8 +133,11 @@ const WAITING_CUES = [
 ];
 const WAITING_TAIL_LINES = 20;
 
-/** The CLI's own selection menu under the question (a highlighted numbered option or the confirm footer). */
-const MENU_MARKER = /^\s*❯\s|Enter to confirm|Esc to cancel/m;
+/**
+ * The CLI's own selection menu under the question: a highlighted NUMBERED option or the confirm footer.
+ * A bare line-leading `❯ ` is also Claude Code's idle input box, so it is not a cue on its own (WU 4A3).
+ */
+const MENU_MARKER = /^\s*❯\s*\d+\.|Enter to confirm|Esc to cancel/m;
 
 export function screenWaitsForYou(screen: string | null): boolean {
   if (!screen) return false;
@@ -145,7 +157,11 @@ export function assessLiveness(input: LivenessInput): LivenessReport {
   if (runsHere) {
     if (screenWaitsForYou(input.screen)) return { liveness: "waiting_for_you" };
     const startedAt = Date.parse(record?.startedAt ?? row.launchedAt ?? "");
-    if (!input.transcriptExists && Number.isFinite(startedAt) && input.now - startedAt >= DID_NOT_START_MS) return { liveness: "did_not_start" };
+    // A resume reuses the earlier run's transcript: it counts only once written since this start.
+    const writtenSinceStart = record?.mode !== "resume" || input.transcriptMtimeMs === undefined
+      ? input.transcriptExists
+      : input.transcriptMtimeMs !== null && Number.isFinite(startedAt) && input.transcriptMtimeMs >= startedAt;
+    if (!writtenSinceStart && Number.isFinite(startedAt) && input.now - startedAt >= DID_NOT_START_MS) return { liveness: "did_not_start" };
     return { liveness: "running" };
   }
   if (input.startingHere === true) return { liveness: "running" };

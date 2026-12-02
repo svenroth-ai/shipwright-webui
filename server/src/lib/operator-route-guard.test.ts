@@ -10,7 +10,7 @@ import path from "node:path";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 
-import { createOperatorRouteGuard, fileOperatorRouteAudit, type OperatorRouteAuditEntry } from "./operator-route-guard.js";
+import { createOperatorRouteGuard, fileOperatorRouteAudit, refuseWithoutFetchMetadata, type OperatorRouteAuditEntry } from "./operator-route-guard.js";
 import { resolveTrustedOrigins, type TrustedOriginPolicy } from "./resolveTrustedOrigins.js";
 
 const UA = "Mozilla/5.0 (test browser)";
@@ -27,9 +27,22 @@ function harness(policy: TrustedOriginPolicy) {
 }
 
 const loopback = resolveTrustedOrigins({});
-const tailscale = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale" }, vi.fn(() => "100.64.0.1\n"));
+// `tailscale ip -4` answers the IP, `tailscale status --json` this machine's MagicDNS name.
+const tailnetExec = vi.fn((cmd: string) => (cmd.includes("status") ? JSON.stringify({ Self: { DNSName: "box.tail1234.ts.net." } }) : "100.64.0.1\n"));
+// Dev mode (`npm run dev` passes `--vite-dev`): Vite serves the client on 5173 in front of the server.
+const tailscale = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale" }, tailnetExec, { viteDev: true });
+// Production (`node dist/index.js`): Hono serves client/dist on PORT, no Vite.
+const tailscaleProduction = resolveTrustedOrigins({ SHIPWRIGHT_NETWORK_PROFILE: "tailscale" }, tailnetExec);
 
 describe("operator-route guard (WU B2)", () => {
+  // @covers FR-01.71
+  it("refuses a foreign Origin without Sec-Fetch-Site when the policy accepts any origin", async () => {
+    const { cli, post } = harness(resolveTrustedOrigins({ HONO_HOST: "0.0.0.0" }));
+    const res = await post({ origin: "http://evil.example" });
+    expect(res.status).toBe(403);
+    expect(cli).not.toHaveBeenCalled();
+  });
+
   // @covers FR-01.71
   it("passes a same-origin request from a trusted origin and audits its User-Agent", async () => {
     const { cli, audit, post } = harness(loopback);
@@ -101,6 +114,97 @@ describe("operator-route guard (WU B2)", () => {
     },
   );
 
+  // Operator decision 2026-12-02: without Sec-Fetch-Site only the WebUI's OWN origins count (scheme + host + port).
+  // @covers FR-01.71
+  it.each([
+    ["the exact own origin by MagicDNS on the Vite port", "http://box.tail1234.ts.net:5173"],
+    ["the exact own origin by MagicDNS on the server port", "http://box.tail1234.ts.net:3847"],
+    ["the https tailnet front without a port (tailscale serve on :443)", "https://box.tail1234.ts.net"],
+  ])("under the tailscale profile, no Sec-Fetch-Site: accepts %s", async (_name, origin) => {
+    const { cli, post } = harness(tailscale);
+    expect((await post({ origin })).status).toBe(200);
+    expect(cli).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.71
+  it.each([
+    ["another port on the same tailnet host", "http://box.tail1234.ts.net:8080"],
+    ["another port on the Tailscale IP", "http://100.64.0.1:8080"],
+    ["another tailnet host on the WebUI port", "http://other.tail1234.ts.net:5173"],
+    ["another tailnet host over https", "https://other.tail1234.ts.net"],
+    ["loopback on another port", "http://localhost:9999"],
+  ])("under the tailscale profile, no Sec-Fetch-Site: refuses %s (trusted for CORS, but not the WebUI's own origin)", async (_name, origin) => {
+    const { cli, audit, post } = harness(tailscale);
+    const res = await post({ origin });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "operator_route_refused", reason: "origin_untrusted" });
+    expect(cli).not.toHaveBeenCalled();
+    expect(audit[0]).toMatchObject({ outcome: "refused", reason: "origin_untrusted", origin, secFetchSite: null });
+  });
+
+  // 3f-bis doubt review (medium): own origin = the REAL WebUI port; the Vite port counts only when Vite is in front.
+  // @covers FR-01.71
+  it("under the tailscale profile in production (no Vite), no Sec-Fetch-Site: an Origin on the Vite port 5173 is refused origin_untrusted, the server port passes", async () => {
+    const { cli, audit, post } = harness(tailscaleProduction);
+    const vitePort = await post({ origin: "http://box.tail1234.ts.net:5173" });
+    expect(vitePort.status).toBe(403);
+    expect(await vitePort.json()).toEqual({ error: "operator_route_refused", reason: "origin_untrusted" });
+    expect(cli).not.toHaveBeenCalled();
+    expect(audit[0]).toMatchObject({ outcome: "refused", reason: "origin_untrusted", secFetchSite: null });
+    expect((await post({ origin: "http://box.tail1234.ts.net:3847" })).status).toBe(200);
+    expect(cli).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.71
+  it("with Sec-Fetch-Site: same-origin the trusted policy is unchanged: another tailnet host's https page that the browser itself marks same-origin passes", async () => {
+    const { cli, post } = harness(tailscale);
+    expect((await post({ "sec-fetch-site": "same-origin", origin: "https://other.tail1234.ts.net" })).status).toBe(200);
+    expect(cli).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.71
+  it("a same-origin GET without an Origin (what a browser sends) passes and writes no audit line; a GET with neither header is refused and audited", async () => {
+    const audit: OperatorRouteAuditEntry[] = [];
+    const app = new Hono();
+    app.use("/api/operator/*", createOperatorRouteGuard({ policy: loopback, audit: (e) => audit.push(e) }));
+    app.get("/api/operator/liveness", (c) => c.json({ ok: true }));
+    for (let i = 0; i < 3; i++) {
+      expect((await app.request("/api/operator/liveness", { headers: { "sec-fetch-site": "same-origin" } })).status).toBe(200);
+    }
+    expect(audit).toHaveLength(0);
+    const bare = await app.request("/api/operator/liveness");
+    expect(bare.status).toBe(403);
+    expect(await bare.json()).toEqual({ error: "operator_route_refused", reason: "origin_missing" });
+    const crossSite = await app.request("/api/operator/liveness", { headers: { "sec-fetch-site": "cross-site" } });
+    expect(crossSite.status).toBe(403);
+    expect(audit.map((e) => e.outcome)).toEqual(["refused", "refused"]);
+  });
+
+  // @covers FR-01.71
+  it("a same-origin POST without an Origin is still refused (the GET exception is for safe methods only)", async () => {
+    const { cli, post } = harness(loopback);
+    expect((await post({ "sec-fetch-site": "same-origin" })).status).toBe(403);
+    expect(cli).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.71
+  it("refuseWithoutFetchMetadata: an Origin-only request (plain http) is refused 403 sec_fetch_site_missing and audited; same-origin passes; without the guard it fails closed", async () => {
+    const audit: OperatorRouteAuditEntry[] = [];
+    const cli = vi.fn(() => ({ ok: true }));
+    const app = new Hono();
+    app.use("/api/operator/*", createOperatorRouteGuard({ policy: tailscale, audit: (e) => audit.push(e) }));
+    app.post("/api/operator/strict", (c) => refuseWithoutFetchMetadata(c) ?? c.json(cli()));
+    app.post("/unguarded", (c) => refuseWithoutFetchMetadata(c) ?? c.json(cli()));
+    const plain = await app.request("/api/operator/strict", { method: "POST", headers: { origin: "http://box.tail1234.ts.net:5173" } });
+    expect(plain.status).toBe(403);
+    expect(await plain.json()).toEqual({ error: "operator_route_refused", reason: "sec_fetch_site_missing" });
+    expect(audit.map((e) => [e.outcome, e.reason])).toEqual([["passed", undefined], ["refused", "sec_fetch_site_missing"]]);
+    const secure = await app.request("/api/operator/strict", { method: "POST", headers: { origin: "https://box.tail1234.ts.net", "sec-fetch-site": "same-origin" } });
+    expect(secure.status).toBe(200);
+    expect((await app.request("/unguarded", { method: "POST", headers: { "sec-fetch-site": "same-origin" } })).status).toBe(503);
+    expect(cli).toHaveBeenCalledTimes(1);
+  });
+
   // @covers FR-01.71
   it("a request with no Origin and no Sec-Fetch-Site (plain curl to localhost) is refused with 403, the CLI is not called, and the audit records the User-Agent", async () => {
     const { cli, audit, post } = harness(loopback);
@@ -147,7 +251,7 @@ describe("operator-route guard (WU B2)", () => {
     const ok = await app.request("/api/operator/approve", { method: "POST", headers: { "sec-fetch-site": "same-origin", origin: "http://localhost:5173" } });
     expect(ok.status).toBe(503);
     expect(await ok.json()).toEqual({ error: "operator_route_audit_unavailable" });
-    const refused = await app.request("/api/operator/approve", { method: "POST", headers: { "sec-fetch-site": "cross-site", origin: "http://localhost:5173" } });
+    const refused = await app.request("/api/operator/approve", { method: "POST", headers: {} }); // no Origin, no Sec-Fetch-Site
     expect(refused.status).toBe(403);
     expect(cli).not.toHaveBeenCalled();
     warn.mockRestore();
