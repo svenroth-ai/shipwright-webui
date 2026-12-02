@@ -20,7 +20,8 @@ export type LeadwrightItemKind =
   | "message"
   | "brake"
   | "interrupted"
-  | "learning_fold";
+  | "learning_fold"
+  | "card_proposal";
 
 export type LeadwrightItemState = "open" | "gone" | "approved" | "declined";
 

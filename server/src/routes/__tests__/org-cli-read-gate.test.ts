@@ -121,6 +121,8 @@ const READER_ONLY_GETS = new Set([
   "/api/org/domains",
   // WU 10: the Inbox's fold reminders, read from leadwright.json (no CLI).
   "/api/org/learning-fold-reminders",
+  // WU 6: what waits for the operator, read from leadwright.json (no CLI).
+  "/api/org/assistant-items",
 ]);
 
 describe("every /api/org GET is classified", () => {

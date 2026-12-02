@@ -1,0 +1,139 @@
+{
+  "last_updated": "2026-09-19",
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-02-6-approval-route",
+    "date": "2026-12-02",
+    "unit": {
+      "status": "passed",
+      "passed": 11252,
+      "skipped": 34,
+      "total": 11286
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 8,
+      "skipped": 0,
+      "total": 8
+    },
+    "design_fidelity": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [
+      "F0 ran in WSL (operator decision) at commit 72f460f2: server 5777 passed / 34 skipped / 4 failed of 5815, client 5475/5475. The four failures are WSL-only (codex-oracle-runner, grade-runner, reminder-cli-runner, triage-cli-runner expect a bare uv, WSL resolves an absolute uv path); the same four failed at 42ad6e35 and 76d02602."
+    ],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC1 FR-01.71: approve calls the CLI once with the secret on stdin only and the output reads approved",
+          "disposition": "tested",
+          "evidence": "org-approvals.test.ts approve (one write after the read-only contract check, secret only on stdin, outputStatus approved); org-approvals.leadwright.test.ts approve reads approved in the real state file (real CLI 99da696)",
+          "category": "integration"
+        },
+        {
+          "behavior": "AC1 FR-01.71: a CLI refusal returns the CLI's reason and nothing changes",
+          "disposition": "tested",
+          "evidence": "org-approvals.test.ts refusals (denied, validation, notFound, conflict, invalidState); org-approvals.leadwright.test.ts 'a refusal returns Leadwright's reason and changes nothing' (real CLI)",
+          "category": "integration"
+        },
+        {
+          "behavior": "Decline needs a reason; a reason starting with -- is a value; control characters and over-long reasons are refused",
+          "disposition": "tested",
+          "evidence": "org-approvals.test.ts decline cases; org-approvals.leadwright.test.ts decline with '--not an option' rejects the output (real CLI)"
+        },
+        {
+          "behavior": "Confirm route and trust route pass their replies through explicit field lists (no host path, no secret)",
+          "disposition": "tested",
+          "evidence": "org-approvals.test.ts confirm and trust cases"
+        },
+        {
+          "behavior": "A success reply the route cannot read, or for another id/command, is 502 leadwright_reply_invalid with outcomeUnknown",
+          "disposition": "tested",
+          "evidence": "org-approvals.test.ts 'a success reply for another item ... is 502 leadwright_reply_invalid' (outcomeUnknown)"
+        },
+        {
+          "behavior": "Ids and approver are validated before any spawn; unset checkout 503; absent state 404; broken state 502",
+          "disposition": "tested",
+          "evidence": "org-approvals.test.ts 400/503/404/502 cases"
+        },
+        {
+          "behavior": "AC2 FR-01.71: an open item is listed in the Inbox with a link and counted; a legacy lead_question still shows; a fold reminder is never listed twice",
+          "disposition": "tested",
+          "evidence": "org-approvals.test.ts items list; AssistantItems.test.tsx (list, count, fold+item each once, absent quiet, broken said); e2e approvals-trust.spec.ts Inbox case; org-cli-read-gate.test.ts classification"
+        },
+        {
+          "behavior": "AC3 FR-01.71: the trust switch shows a working state, shows Leadwright's fewer-than-10 warning and still turns on; off again; only for an approver that is an assistant",
+          "disposition": "tested",
+          "evidence": "AssistantTrust.test.tsx (pending, warning, refusal, off); org-approvals.leadwright.test.ts trust set with warning then clear (real CLI); e2e approvals-trust.spec.ts"
+        },
+        {
+          "behavior": "AC4 FR-01.71: no Origin and no Sec-Fetch-Site is 403, the CLI is not called, the audit records the User-Agent (also curl without a content type)",
+          "disposition": "tested",
+          "evidence": "operator-route-guard.test.ts; org-approvals.test.ts per route plain curl and no-content-type curl; external-routes-wiring.test.ts shared sink with UA curl/8"
+        },
+        {
+          "behavior": "AC4 FR-01.71: a phone on Tailscale over plain http or https (MagicDNS name or IP) succeeds; other sites, Origin null, untrusted origins and cross-site are refused",
+          "disposition": "tested",
+          "evidence": "operator-route-guard.test.ts; start-route.test.ts; org-approvals.test.ts tailscale cases; Origin null cases"
+        },
+        {
+          "behavior": "Operator routes mounted on the start router with ONE shared audit sink and one guard; open profile logs at startup",
+          "disposition": "tested",
+          "evidence": "external-routes-wiring.test.ts (shared sink order, open-mode warning)"
+        },
+        {
+          "behavior": "Vendored CLI contract and state schema re-vendored; validator supports maxItems; card_proposal items read",
+          "disposition": "tested",
+          "evidence": "json-schema-subset.test.ts maxItems; leadwright-cli-client contract tests; org-assistant.test.ts trustsApprover; org-items-schema-sync.test.ts"
+        },
+        {
+          "behavior": "A real phone browser over plain-http Tailscale",
+          "disposition": "untestable",
+          "reason_code": "requires-physical-device",
+          "reason": "needs a phone on the operator's tailnet; carried to WU 4A3's live gate"
+        }
+      ],
+      "counts": {
+        "testable": 12,
+        "tested": 12,
+        "untestable": 1,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 4,
+        "covered_acs": 4
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "tests_run": 8,
+      "exit_code": 0,
+      "runner": "cmd /c npm --prefix client run test:e2e:chromium -- client/e2e/flows/approvals-trust.spec.ts client/e2e/flows/fold-learnings.spec.ts client/e2e/flows/assistant-page.spec.ts",
+      "justification": "Isolated Playwright stack (client/e2e/isolated-stack.mjs, temp HOME and leads root, no Leadwright checkout): the Inbox lists an open item with a link and count, the assistant page trust switch shows the real server's refusal without a checkout and, with the route answered in the browser, the working state and Leadwright's warning; fold and assistant-page specs still pass; 8/8. The CLI round trips ran against Leadwright origin/main 99da696 in org-approvals.leadwright.test.ts."
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-09-19-fix-wizard-plan-card-white-text",
+    "commit": "518e204d2f9af2573189699781a2ba29ecb21205",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

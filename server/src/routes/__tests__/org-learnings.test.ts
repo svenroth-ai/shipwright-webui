@@ -186,9 +186,9 @@ describe("POST /api/org/leads/:leadId/learnings/fold — `leadwright learning fo
     write();
     const runOperatorCli = vi.fn();
     const { hono, audit } = app(runOperatorCli);
-    const noFetchSite = await fold(hono, { listHash: HASH }, { ...JSON_HEADERS, origin: "http://localhost:5173" });
-    expect(noFetchSite.status).toBe(403);
-    expect(await noFetchSite.json()).toEqual({ error: "operator_route_refused", reason: "sec_fetch_site_not_same_origin" });
+    const noOrigin = await fold(hono, { listHash: HASH }, { ...JSON_HEADERS });
+    expect(noOrigin.status).toBe(403);
+    expect(await noOrigin.json()).toEqual({ error: "operator_route_refused", reason: "origin_missing" });
     const untrusted = await fold(hono, { listHash: HASH }, { ...BROWSER, origin: "https://evil.example" });
     expect(untrusted.status).toBe(403);
     expect((await fold(hono, { listHash: HASH }, { ...BROWSER, "sec-fetch-site": "cross-site" })).status).toBe(403);

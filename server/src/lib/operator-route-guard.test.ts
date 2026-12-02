@@ -51,11 +51,12 @@ describe("operator-route guard (WU B2)", () => {
 
   // @covers FR-01.71
   it.each([
-    ["no Sec-Fetch-Site", { origin: "http://localhost:5173" }, "sec_fetch_site_not_same_origin"],
     ["Sec-Fetch-Site: same-site", { "sec-fetch-site": "same-site", origin: "http://localhost:5173" }, "sec_fetch_site_not_same_origin"],
     ["Sec-Fetch-Site: cross-site", { "sec-fetch-site": "cross-site", origin: "http://localhost:5173" }, "sec_fetch_site_not_same_origin"],
     ["Sec-Fetch-Site: none", { "sec-fetch-site": "none", origin: "http://localhost:5173" }, "sec_fetch_site_not_same_origin"],
     ["no Origin", { "sec-fetch-site": "same-origin" }, "origin_missing"],
+    ["no Origin and no Sec-Fetch-Site (plain curl)", {}, "origin_missing"],
+    ["no Sec-Fetch-Site and an untrusted Origin", { origin: "http://evil.example" }, "origin_untrusted"],
     ["an untrusted Origin", { "sec-fetch-site": "same-origin", origin: "http://evil.example" }, "origin_untrusted"],
     ["a *.ts.net Origin under the default (loopback) policy", { "sec-fetch-site": "same-origin", origin: "https://box.tail1234.ts.net:5173" }, "origin_untrusted"],
   ])("refuses %s with 403 and never calls the CLI; the refusal is audited", async (_name, headers, reason) => {
@@ -76,12 +77,9 @@ describe("operator-route guard (WU B2)", () => {
     expect(cli).toHaveBeenCalledTimes(1);
   });
 
-  // Header-present unit cases only: a real browser on a plain-http,
-  // non-localhost origin does NOT send Sec-Fetch-Site, so these prove the
-  // Origin policy, not that a phone over plain http can use the route.
   // @covers FR-01.71
   it.each(["http://box.tail1234.ts.net:5173", "http://100.64.0.1:5173"])(
-    "under the tailscale profile, Origin %s with an injected Sec-Fetch-Site passes the Origin check (header-present unit case)",
+    "under the tailscale profile, Origin %s with Sec-Fetch-Site: same-origin passes",
     async (origin) => {
       const { cli, post } = harness(tailscale);
       const res = await post({ "sec-fetch-site": "same-origin", origin });
@@ -90,17 +88,40 @@ describe("operator-route guard (WU B2)", () => {
     },
   );
 
+  // Operator decision 2026-12-01: a browser on plain http over Tailscale sends no Sec-Fetch-Site, only its Origin.
   // @covers FR-01.71
   it.each(["http://box.tail1234.ts.net:5173", "http://100.64.0.1:5173"])(
-    "refuses what a real browser sends over plain http from %s: a trusted Origin but no Sec-Fetch-Site",
+    "under the tailscale profile accepts what a real phone browser sends over plain http from %s: a trusted Origin and no Sec-Fetch-Site",
     async (origin) => {
-      const { cli, post } = harness(tailscale);
+      const { cli, audit, post } = harness(tailscale);
       const res = await post({ origin });
-      expect(res.status).toBe(403);
-      expect(await res.json()).toEqual({ error: "operator_route_refused", reason: "sec_fetch_site_not_same_origin" });
-      expect(cli).not.toHaveBeenCalled();
+      expect(res.status).toBe(200);
+      expect(cli).toHaveBeenCalledTimes(1);
+      expect(audit[0]).toMatchObject({ outcome: "passed", origin, secFetchSite: null, userAgent: UA });
     },
   );
+
+  // @covers FR-01.71
+  it("a request with no Origin and no Sec-Fetch-Site (plain curl to localhost) is refused with 403, the CLI is not called, and the audit records the User-Agent", async () => {
+    const { cli, audit, post } = harness(loopback);
+    const res = await post({ "user-agent": "curl/8.5.0" });
+    expect(res.status).toBe(403);
+    expect(cli).not.toHaveBeenCalled();
+    expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({ outcome: "refused", reason: "origin_missing", origin: null, secFetchSite: null, userAgent: "curl/8.5.0" });
+  });
+
+  // @covers FR-01.71
+  it.each([
+    ["the opaque Origin 'null' (sandboxed frame, file page)", "null"],
+    ["another site's Origin, with no Sec-Fetch-Site", "http://evil.example"],
+  ])("refuses %s under the default policy: the CLI is not called", async (_name, origin) => {
+    const { cli, audit, post } = harness(loopback);
+    const res = await post({ origin });
+    expect(res.status).toBe(403);
+    expect(cli).not.toHaveBeenCalled();
+    expect(audit[0]).toMatchObject({ outcome: "refused", reason: "origin_untrusted" });
+  });
 
   // @covers FR-01.70
   it("an explicit WEBUI_TRUSTED_ORIGINS list is the policy when set (no second list)", async () => {
@@ -126,7 +147,7 @@ describe("operator-route guard (WU B2)", () => {
     const ok = await app.request("/api/operator/approve", { method: "POST", headers: { "sec-fetch-site": "same-origin", origin: "http://localhost:5173" } });
     expect(ok.status).toBe(503);
     expect(await ok.json()).toEqual({ error: "operator_route_audit_unavailable" });
-    const refused = await app.request("/api/operator/approve", { method: "POST", headers: { origin: "http://localhost:5173" } });
+    const refused = await app.request("/api/operator/approve", { method: "POST", headers: { "sec-fetch-site": "cross-site", origin: "http://localhost:5173" } });
     expect(refused.status).toBe(403);
     expect(cli).not.toHaveBeenCalled();
     warn.mockRestore();

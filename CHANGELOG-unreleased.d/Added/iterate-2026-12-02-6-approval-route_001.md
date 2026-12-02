@@ -1,0 +1,1 @@
+The operator can approve, decline (with a reason) and confirm an assistant's output through Leadwright with the operator secret, the Inbox lists every open item an assistant waits on, and a Trust its approvals switch on the assistant page turns trust in its approver on or off, showing Leadwright's warning when fewer than 10 approvals were confirmed unchanged

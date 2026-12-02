@@ -138,16 +138,59 @@ describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU
         }),
       );
       const router = args.assistantStart!.router;
-      const headers = { "content-type": "application/json", origin: "http://localhost:5173", "user-agent": "test" };
+      const headers = { "content-type": "application/json", "user-agent": "test" }; // no Origin, no Sec-Fetch-Site: plain curl
       const fold = await router.request("/api/org/leads/planner/learnings/fold", { method: "POST", headers, body: JSON.stringify({ listHash: "0123456789abcdef" }) });
       expect(fold.status).toBe(403);
-      expect(await fold.json()).toEqual({ error: "operator_route_refused", reason: "sec_fetch_site_not_same_origin" });
+      expect(await fold.json()).toEqual({ error: "operator_route_refused", reason: "origin_missing" });
       const start = await router.request(START_ROUTE.replace(":id", "t1"), { method: "POST", headers, body: "{}" });
       expect(start.status).toBe(403);
+      // WU 6: the approval routes ride on the same router, guard and sink.
+      const approvals = [
+        ["/api/org/items/item-1/approve", "{}"],
+        ["/api/org/items/item-1/decline", JSON.stringify({ reason: "no" })],
+        ["/api/org/outputs/out-1/confirm", "{}"],
+        ["/api/org/leads/planner/trust", JSON.stringify({ approver: "boss", trusted: true })],
+      ] as const;
+      for (const [route, body] of approvals) {
+        const res = await router.request(route, { method: "POST", headers: { ...headers, "user-agent": "curl/8" }, body });
+        expect(res.status).toBe(403);
+        expect(await res.json()).toEqual({ error: "operator_route_refused", reason: "origin_missing" });
+      }
       // One sink: the second route's first write did not move the first one's live file to `.1`.
       const lines = readFileSync(path.join(registryDir, OPERATOR_ROUTE_AUDIT_FILE), "utf8").trim().split("\n");
-      expect(lines.map((l) => JSON.parse(l).path)).toEqual(["/api/org/leads/planner/learnings/fold", START_ROUTE.replace(":id", "t1")]);
+      expect(lines.map((l) => JSON.parse(l).path)).toEqual([
+        "/api/org/leads/planner/learnings/fold",
+        START_ROUTE.replace(":id", "t1"),
+        ...approvals.map(([route]) => route),
+      ]);
+      expect(JSON.parse(lines[lines.length - 1]).userAgent).toBe("curl/8");
       expect(existsSync(path.join(registryDir, `${OPERATOR_ROUTE_AUDIT_FILE}.1`))).toBe(false);
+    } finally {
+      warn.mockRestore();
+      rmSync(registryDir, { recursive: true, force: true });
+    }
+  });
+  // @covers FR-01.71
+  it("says once at startup that the open profile lets every Origin reach the operator routes, and stays quiet otherwise", () => {
+    const registryDir = mkdtempSync(path.join(tmpdir(), "wu6-open-log-"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const build = (env: NodeJS.ProcessEnv) =>
+        buildExternalRoutesArgs(
+          deps({
+            ptyManager: new PtyManager({ spawn: () => ({}) as never }),
+            sdkSessionsStore: { get: () => undefined } as never,
+            config: { leadsRoot: path.join(registryDir, "leads"), registryDir, leadwrightCheckoutRoot: undefined } as unknown as ServerConfig,
+            trustedOriginPolicy: resolveTrustedOrigins(env),
+            honoHost: "127.0.0.1",
+          }),
+        );
+      build({});
+      expect(warn.mock.calls.filter((c) => String(c[0]).startsWith("[operator-routes]"))).toHaveLength(0);
+      build({ HONO_HOST: "0.0.0.0" });
+      const ours = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith("[operator-routes]"));
+      expect(ours).toHaveLength(1);
+      expect(ours[0]).toContain("approve");
     } finally {
       warn.mockRestore();
       rmSync(registryDir, { recursive: true, force: true });

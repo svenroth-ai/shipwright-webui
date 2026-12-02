@@ -102,7 +102,9 @@ export { leadwrightChildEnv };
  */
 export function expectedCommand(args: string[]): string {
   const [group, sub, verb] = args;
-  if (sub === undefined || sub.startsWith("-") || !["state", "watch", "skill", "learning", "output", "message", "inbox", "wake"].includes(group)) return group;
+  if (sub === undefined || sub.startsWith("-") || !["state", "watch", "skill", "learning", "output", "item", "message", "inbox", "wake"].includes(group)) return group;
+  // `state trust set|clear <id> ...` answers for the full three-word command (WU 6).
+  if (group === "state" && sub === "trust" && (args[2] === "set" || args[2] === "clear")) return `state trust ${args[2]}`;
   if (group === "skill" && sub === "check-task" && verb !== undefined && !verb.startsWith("-")) return `skill check-task ${verb}`;
   return group === "state" && sub === "restore" && args.includes("--preview") ? "state restore --preview" : `${group} ${sub}`;
 }

@@ -1,0 +1,148 @@
+{
+  "unattended": true,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.71",
+      "new_text": "Given an assistant's output waits for the operator's approval, when the operator approves it, then Leadwright is asked once with the operator's secret, and the output reads approved; when Leadwright refuses, the operator sees Leadwright's reason and nothing changes.",
+      "files": [
+        "server/src/routes/org-approvals.ts",
+        "server/src/external-routes-wiring.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.71",
+      "new_text": "Given an assistant has an open item in Leadwright's state file, when the operator opens the Inbox, then the item is listed with the assistant's name and a link to its page and counted as open, while an ordinary lead question still shows as before and a fold reminder is never listed twice.",
+      "files": [
+        "server/src/routes/org-approvals.ts",
+        "client/src/pages/inbox/AssistantItems.tsx",
+        "client/src/pages/InboxPage.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.71",
+      "new_text": "Given an assistant is approved by another assistant, when the operator switches on Trust its approvals on the assistant's page, then the switch shows that Leadwright is working and then reads on; when fewer than 10 of that approver's approvals were confirmed unchanged, Leadwright's warning is shown and the switch still turns on.",
+      "files": [
+        "client/src/components/org/assistant/AssistantTrust.tsx",
+        "server/src/routes/org-approvals.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.71",
+      "new_text": "Given a request to approve, decline or trust reaches the Command Center without a trusted Origin and without the browser's own same-origin marker, such as plain curl, when it arrives, then it is refused with 403, Leadwright is not asked, and the record of the call names the calling program; given a phone on the Tailscale network using the machine's Tailscale name over plain http or https, then the same approval succeeds.",
+      "files": [
+        "server/src/lib/operator-route-guard.ts",
+        "server/src/routes/org-approvals.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.71.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.71.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.71.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.71.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 4,
+    "auto": 4,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-02-6-approval-route",
+  "bind_id": "assistant-sessions--6@2026-11-29T22:13:55.999704+00:00",
+  "exemption_check": "tested against the current diff (38 file(s), 4 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      ".gitignore",
+      "client/src/components/org/assistant/AssistantSettings.tsx",
+      "client/src/components/org/assistant/AssistantTrust.test.tsx",
+      "client/src/components/org/assistant/AssistantTrust.tsx",
+      "client/src/lib/assistantApi.ts",
+      "client/src/lib/itemsApi.ts",
+      "client/src/pages/AssistantPage.test.tsx",
+      "client/src/pages/InboxPage.newReminder.test.tsx",
+      "client/src/pages/InboxPage.reminders.test.tsx",
+      "client/src/pages/InboxPage.tsx",
+      "client/src/pages/inbox/AssistantItems.test.tsx",
+      "client/src/pages/inbox/AssistantItems.tsx",
+      "server/src/core/json-schema-subset.test.ts",
+      "server/src/core/json-schema-subset.ts",
+      "server/src/core/leadwright-cli-client.ts",
+      "server/src/core/leadwright-state-items.ts",
+      "server/src/external-routes-wiring.test.ts",
+      "server/src/external-routes-wiring.ts",
+      "server/src/external/assistant-start/start-auth.ts",
+      "server/src/external/assistant-start/start-route.test.ts",
+      "server/src/external/assistant-start/wiring.ts",
+      "server/src/external/org/assistant-page-view.ts",
+      "server/src/lib/operator-route-guard.test.ts",
+      "server/src/lib/operator-route-guard.ts",
+      "server/src/routes/__tests__/org-approvals.test.ts",
+      "server/src/routes/__tests__/org-assistant.test.ts",
+      "server/src/routes/__tests__/org-learnings.test.ts",
+      "server/src/routes/org-approvals.ts",
+      "server/src/routes/org.ts",
+      "server/src/types/org-assistant.ts",
+      "server/src/types/org-items-schema-sync.test.ts",
+      "server/src/types/org-items.ts",
+      "server/src/vendor/leadwright/leadwright-cli-contract.json",
+      "server/src/vendor/leadwright/leadwright-state.schema.json"
+    ],
+    "ignored": 4
+  }
+}

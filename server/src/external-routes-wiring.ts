@@ -22,6 +22,7 @@ import type { TrustedOriginPolicy } from "./lib/resolveTrustedOrigins.js";
 import { wireAssistantStart, type AssistantStartWiring } from "./external/assistant-start/wiring.js";
 import { fileOperatorRouteAudit } from "./lib/operator-route-guard.js";
 import { registerLearningFoldRoute } from "./routes/org-learnings.js";
+import { registerApprovalRoutes } from "./routes/org-approvals.js";
 import { createAssistantWizardRouter } from "./routes/org-assistant-wizard.js";
 
 export interface ExternalRoutesWiringDeps {
@@ -130,10 +131,12 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
 
 /**
  * The routes that act with Leadwright's operator secret: WU 4A1's start
- * route and WU 10's fold route. They share ONE operator-route audit sink: a
- * second sink over the same file would move the first one's live file to
- * `.1` on its first write (`fileOperatorRouteAudit`). The fold route rides on
- * the start router, which `external/routes.ts` already mounts.
+ * route, WU 10's fold route and WU 6's approval routes (item approve/decline,
+ * output confirm, trust). They share ONE operator-route audit sink and ONE
+ * guard: a second sink over the same file would move the first one's live
+ * file to `.1` on its first write (`fileOperatorRouteAudit`). The fold and
+ * approval routes ride on the start router, which `external/routes.ts`
+ * already mounts.
  */
 function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOriginPolicy): AssistantStartWiring {
   const { config, sdkSessionsStore, ptyManager, sessionWatcher, honoHost } = deps;
@@ -149,12 +152,24 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
     jsonlExistsOnDisk: async (uuid) => (await sessionWatcher.findByUuid(uuid)) !== null,
     sweepAtBoot: true, // WU 4A2: sessions a restart interrupted reach the board
   });
+  // The start route's own guard (WU 4A2 returns it): same policy, same audit sink.
+  const operatorGuard = start.operatorRouteGuard;
+  if (policy.mode === "any") {
+    // Open profile: every Origin is trusted, so the operator guard reduces to
+    // "Origin present, Sec-Fetch-Site absent or same-origin". Say so once at startup.
+    console.warn(`[operator-routes] ${policy.describe()}: operator routes (start, fold, approve, decline, confirm, trust) accept any browser Origin`);
+  }
   registerLearningFoldRoute(start.router, {
     leadsRoot: config.leadsRoot,
     honoHost,
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
-    // The start route's own guard (WU 4A2 returns it): same policy, same audit sink.
-    operatorGuard: start.operatorRouteGuard,
+    operatorGuard,
+  });
+  registerApprovalRoutes(start.router, {
+    leadsRoot: config.leadsRoot,
+    honoHost,
+    leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
+    operatorGuard,
   });
   return start;
 }

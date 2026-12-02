@@ -103,6 +103,7 @@ describe("GET /api/org/leads/:leadId/page — the page view", () => {
       wake: { schedule: "0 * * * *", event: null, from: null },
       output: "planner output",
       approver: null,
+      trustsApprover: false,
       readRoots: ["C:/content"],
       writeRoots: [],
       budgetUsd: 20,
@@ -112,9 +113,23 @@ describe("GET /api/org/leads/:leadId/page — the page view", () => {
     expect(writer).toMatchObject({
       reportsTo: { id: "planner", name: "Content planner" },
       approver: { id: "planner", name: "Content planner" },
+      trustsApprover: false,
       wake: { schedule: null, event: "output_approved", from: { id: "planner", name: "Content planner" } },
       budgetUsd: null,
     });
+  });
+
+  // @covers FR-01.71
+  it("trustsApprover is true only when the operator switched on trust for exactly this approver (WU 6)", async () => {
+    const trusting = { ...ASSISTANTS, writer: { ...ASSISTANTS.writer, trustApprovals: { planner: true } } };
+    writeLeadwrightState(leadsRoot, leadwrightStateDoc(trusting));
+    const writer = await (await app().request("/api/org/leads/writer/page")).json();
+    expect(writer.trustsApprover).toBe(true);
+    // Trust recorded for someone who is not the current approver does not count; the operator as approver has none.
+    const other = { ...ASSISTANTS, writer: { ...ASSISTANTS.writer, trustApprovals: { someone: true } } };
+    writeLeadwrightState(leadsRoot, leadwrightStateDoc(other));
+    expect((await (await app().request("/api/org/leads/writer/page")).json()).trustsApprover).toBe(false);
+    expect((await (await app().request("/api/org/leads/planner/page")).json()).trustsApprover).toBe(false);
   });
 
   // @covers FR-01.71

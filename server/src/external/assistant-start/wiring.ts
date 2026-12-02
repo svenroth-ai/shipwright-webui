@@ -23,7 +23,7 @@
  *     usable leadwright.json).
  *
  * When the policy trusts any Origin (HONO_HOST, or the `open` network
- * profile) the operator-route guard reduces to the Sec-Fetch-Site check; that
+ * profile) the operator-route guard reduces to "an Origin is present" plus the Sec-Fetch-Site check; that
  * is logged once here, at startup (WU B2 carry-over).
  */
 import path from "node:path";
@@ -103,7 +103,7 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
   });
 
   if (deps.policy.mode === "any") {
-    console.warn("[assistant-start] the trusted-origin policy accepts any Origin (HONO_HOST or the open network profile): the operator-route guard of the start route checks only Sec-Fetch-Site");
+    console.warn("[assistant-start] the trusted-origin policy accepts any Origin (HONO_HOST or the open network profile): the operator-route guard of the start route checks only that an Origin is present and Sec-Fetch-Site is absent or same-origin");
   }
   const operatorRouteGuard = createOperatorRouteGuard({ policy: deps.policy, audit: deps.audit ?? fileOperatorRouteAudit(deps.dataDir) });
   const auth = createStartAuth({
