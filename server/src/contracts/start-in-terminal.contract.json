@@ -79,7 +79,7 @@
     "state_not_saved: nothing started; retry later, it is not a launch failure",
     "liveness interrupted followed by a new POST resumes (claude --resume <uuid>) with the same freshly checked perimeter",
     "session_already_exists: a transcript exists for a session this WebUI never started; the owner is unknown",
-    "waiting_for_you is never reported as running; did_not_start means no first transcript within 120 seconds of a fresh start"
+    "waiting_for_you is never reported as running; did_not_start means no transcript FILE within 120 seconds of a fresh start (the current rule is file existence; whether the CLI writes the file before the first turn is a pending live proof)"
   ],
   "errors": [
     { "error": "task_not_found", "status": 404, "on": ["POST", "GET"], "source": "start-route" },

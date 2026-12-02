@@ -94,6 +94,16 @@ describe("start once: the route", () => {
   });
 
   // @covers FR-01.10
+  it("an operator shell that comes up while the start is recorded is answered shell_terminal_open and the record is taken back", async () => {
+    const h = harness({ ptyAppearsDuringSave: "pwsh.exe" });
+    const res = await h.post(daemon);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe("shell_terminal_open");
+    expect(h.spawn).not.toHaveBeenCalled();
+    expect(h.row().assistantSession).toBeUndefined();
+  });
+
+  // @covers FR-01.10
   it("a session whose process is gone after a restart is recorded interrupted, then resumes from its transcript with the checked perimeter", async () => {
     const h = harness({ transcript: true, task: { state: "awaiting_external_start", launchedAt: "2026-12-01T09:00:00.000Z", assistantSession: record({ owner: { pid: 999_999_999, instance: "before-restart" } }) } });
     const res = await h.post(daemon);

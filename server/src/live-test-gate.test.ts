@@ -53,6 +53,13 @@ describe("live-test manifest", () => {
       .map(rel)
       .sort();
     expect(gated).toEqual([...LIVE_TEST_FILES].sort());
+    // A test that reads the gate variable without the shared idiom is caught too.
+    const readsGate = [...walk(path.join(REPO_ROOT, "server", "src")), ...walk(path.join(REPO_ROOT, "client", "src"))]
+      .filter((f) => rel(f) !== SELF.split(path.sep).join("/") && !rel(f).endsWith("start-in-terminal.contract.test.ts"))
+      .filter((f) => readFileSync(f, "utf8").includes(LIVE_GATE_ENV))
+      .map(rel)
+      .sort();
+    expect(readsGate).toEqual([...LIVE_TEST_FILES].sort());
   });
 
   // @covers FR-01.10
@@ -113,11 +120,13 @@ describe("the live gate stays out of CI", () => {
     expect(text).not.toMatch(/test:live/);
     expect(text).not.toMatch(/run-live-tests/);
     expect(text).not.toMatch(/live-test-manifest/);
+    expect(text).not.toMatch(/vitest\.live\.config/);
+    expect(text).not.toMatch(/\.live\.test/);
   });
 
   // @covers FR-01.10
-  it("the gate is closed when the variable is not set: a gated file's idiom reads exactly that variable and compares it to 1", () => {
-    const content = readFileSync(path.join(REPO_ROOT, LIVE_TEST_FILES[0]), "utf8");
+  it.each([...LIVE_TEST_FILES])("%s: the gate is closed when the variable is not set (it compares exactly that variable to 1)", (file) => {
+    const content = readFileSync(path.join(REPO_ROOT, file), "utf8");
     expect(content).toMatch(new RegExp(`process\\.env\\.${LIVE_GATE_ENV}\\s*===\\s*"1"`));
   });
 });
