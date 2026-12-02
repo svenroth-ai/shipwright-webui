@@ -34,6 +34,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ORG_ALLOWLIST_LITERALS } from "../_helpers.js";
 import { orgFileWriteCore } from "../file-write.js";
+import { fileFingerprint } from "../../file/_helpers.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = path.resolve(HERE, "..", "..", "..");
@@ -138,8 +139,11 @@ describe("WU 14C — what the kept file PUT can still write", () => {
     mkdirSync(path.join(leadsRoot, "planner", "notes"), { recursive: true });
     for (const [rel, text] of Object.entries(files)) writeFileSync(path.join(leadsRoot, rel), text, "utf8");
     for (const rel of Object.keys(files)) {
-      const result = await orgFileWriteCore({ leadsRoot }, { relpath: rel, contentLengthHeader: undefined, body: "overwritten", ifMatch: '"x"' });
-      expect([403, 409], rel).toContain(result.status);
+      // The REAL fingerprint: a wrong If-Match would also answer 409 and hide a lifted refusal (doubt review).
+      const ifMatch = `"${fileFingerprint(readFileSync(path.join(leadsRoot, rel)))}"`;
+      const result = await orgFileWriteCore({ leadsRoot }, { relpath: rel, contentLengthHeader: undefined, body: "overwritten", ifMatch });
+      const refusedBy = rel.endsWith("charter.md") ? "moved_to_leadwright_json" : "not_allowlisted";
+      expect(result, rel).toMatchObject({ body: { error: refusedBy } });
       expect(readFileSync(path.join(leadsRoot, rel), "utf8"), rel).toBe(files[rel]);
     }
     const learnings = await orgFileWriteCore({ leadsRoot }, { relpath: "planner/learnings.md", contentLengthHeader: undefined, body: "x", ifMatch: '"x"' });

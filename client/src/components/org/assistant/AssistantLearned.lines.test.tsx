@@ -200,6 +200,12 @@ describe("the words of a line and the error texts", () => {
     expect(learningLineWords("- 2026-11-01 [importance=4 pinned source=operator]: a → b → task-1")).toBe("a → b");
     expect(learningLineWords("- no date")).toBeNull();
     expect(learningLineWords("- 2026-11-01: no pointer")).toBeNull();
+    // Boundary probes (WU 14C confidence calibration): non-ASCII, an inline arrow in the words, a stray line break, an empty value.
+    expect(learningLineWords("- 2026-11-01: Kunden mögen Kürze → task-1")).toBe("Kunden mögen Kürze");
+    expect(learningLineWords("- 2026-11-01 [a b]: x → y → task-1")).toBe("x → y");
+    expect(learningLineWords("- 2026-11-01: words → task-1")).toBeNull();
+    expect(learningLineWords("- 2026-11-01:  → task-1")).toBeNull();
+    expect(learningLineWords("﻿- 2026-11-01: words → task-1")).toBeNull();
   });
 
   // @covers FR-01.71

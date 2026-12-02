@@ -38,7 +38,9 @@
  * So on win32 `onClosed` (the skill-check slot) frees when OUR pipes are released,
  * not when the descendants end: the slot bounds live CLI processes, not the tree
  * below an exited one. A slot freed by the hold cap is the same trade, a leak of
- * the bound rather than a correct release.
+ * the bound rather than a correct release. The same holds on the fallback path: when the
+ * deadline's tree kill misses a descendant and only the CLI itself ends, the pipes stay
+ * held, `close` does not fire and the slot waits for the hold cap.
  *
  * `onClosed` reports the child's REAL end (its `close`, or a failed spawn),
  * which can be long after the result settled at the deadline: a caller that
