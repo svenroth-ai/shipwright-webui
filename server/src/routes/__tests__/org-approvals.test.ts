@@ -336,8 +336,8 @@ describe("the operator guard in front of every approval route (decision 5c, plai
   // @covers FR-01.71
   it.each([
     ["the phone over HTTPS MagicDNS (Sec-Fetch-Site: same-origin)", { "sec-fetch-site": "same-origin", origin: "https://box.tail1234.ts.net:5173" }],
-    ["the phone over plain-http MagicDNS (no Sec-Fetch-Site: a browser sends none to an insecure origin)", { origin: "http://box.tail1234.ts.net:5173", host: "box.tail1234.ts.net:5173" }],
-    ["the phone over plain-http by Tailscale IP", { origin: "http://100.64.0.1:5173", host: "100.64.0.1:5173" }],
+    ["the phone over plain-http MagicDNS (no Sec-Fetch-Site: a browser sends none to an insecure origin)", { origin: "http://box.tail1234.ts.net:5173" }],
+    ["the phone over plain-http by Tailscale IP", { origin: "http://100.64.0.1:5173" }],
   ])("under the tailscale profile an approve from %s succeeds", async (_name, extra) => {
     write();
     const { runOperatorCli, calls } = scripted([contractReply(), { stdout: itemReply("item approve"), code: 0 }]);

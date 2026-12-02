@@ -27,7 +27,7 @@
  *
  * Under `HONO_HOST` / `SHIPWRIGHT_NETWORK_PROFILE=open` the policy trusts any
  * Origin, so the guard reduces to "an Origin header is present and
- * Sec-Fetch-Site is absent or same-origin and, when absent, names this server's own host", which a deliberate caller sends
+ * Sec-Fetch-Site is absent or same-origin", which a deliberate caller sends
  * too. Do not run operator routes in that mode.
  *
  * Not an authentication. Both headers can be forged by a deliberate caller
@@ -43,7 +43,7 @@ import type { MiddlewareHandler } from "hono";
 
 import type { TrustedOriginPolicy } from "./resolveTrustedOrigins.js";
 
-export type OperatorRouteRefusal = "sec_fetch_site_not_same_origin" | "origin_missing" | "origin_untrusted" | "origin_host_mismatch";
+export type OperatorRouteRefusal = "sec_fetch_site_not_same_origin" | "origin_missing" | "origin_untrusted";
 
 export interface OperatorRouteAuditEntry {
   at: string;
@@ -108,22 +108,6 @@ export interface OperatorRouteGuardDeps {
   now?: () => Date;
 }
 
-/**
- * With no Sec-Fetch-Site (a browser sends none to a plain-http page) the
- * browser cannot say "same-origin", so the guard works it out: the trusted
- * Origin must be this server's own host and port, the Host the request
- * arrived on. A page on another tailnet host (also a trusted *.ts.net name)
- * is refused; DNS rebinding is covered by the policy check beside it.
- */
-function originNamesThisHost(origin: string, host: string | undefined): boolean {
-  if (host === undefined || host === "") return false;
-  try {
-    return new URL(origin).host.toLowerCase() === host.toLowerCase();
-  } catch {
-    return false;
-  }
-}
-
 export function createOperatorRouteGuard(deps: OperatorRouteGuardDeps): MiddlewareHandler {
   return async (c, next) => {
     const origin = c.req.header("origin");
@@ -132,7 +116,6 @@ export function createOperatorRouteGuard(deps: OperatorRouteGuardDeps): Middlewa
     if (site !== undefined && site !== "same-origin") reason = "sec_fetch_site_not_same_origin";
     else if (origin === undefined || origin === "") reason = "origin_missing";
     else if (!deps.policy.isAllowed(origin)) reason = "origin_untrusted";
-    else if (site === undefined && !originNamesThisHost(origin, c.req.header("host"))) reason = "origin_host_mismatch";
 
     let audited = true;
     try {

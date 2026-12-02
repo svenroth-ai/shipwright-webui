@@ -103,15 +103,16 @@
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
+      "status": "not_run",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-02T07:46:56.821202+00:00",
+      "disposition": "Stage-3 doubt-reviewer (opus) ran twice and ended advisory FAIL: its last objection (a Host-header match for plain-http origins breaks the Vite dev-proxy phone path) was fixed by reverting that match to the operator-decided rule, which no reviewer has seen; the orchestrator re-runs Stage 3 on the final head (ADR-029, campaign mode)",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "delegated-to-orchestrator"
     },
     "external_code": {
       "review_type": "external_code",
