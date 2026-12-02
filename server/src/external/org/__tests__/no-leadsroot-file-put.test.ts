@@ -142,7 +142,7 @@ describe("WU 14C — what the kept file PUT can still write", () => {
       // The REAL fingerprint: a wrong If-Match would also answer 409 and hide a lifted refusal (doubt review).
       const ifMatch = `"${fileFingerprint(readFileSync(path.join(leadsRoot, rel)))}"`;
       const result = await orgFileWriteCore({ leadsRoot }, { relpath: rel, contentLengthHeader: undefined, body: "overwritten", ifMatch });
-      const refusedBy = rel.endsWith("charter.md") || rel === "leadwright.json" ? "moved_to_leadwright_json" : "not_allowlisted";
+      const refusedBy = rel.endsWith("charter.md") || rel.endsWith(".json") ? "moved_to_leadwright_json" : "not_allowlisted";
       expect(result, rel).toMatchObject({ body: { error: refusedBy } });
       expect(readFileSync(path.join(leadsRoot, rel), "utf8"), rel).toBe(files[rel]);
     }
