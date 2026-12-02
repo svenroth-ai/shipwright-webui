@@ -273,6 +273,15 @@ describe("GET: the real answers", () => {
   });
 
   // @covers FR-01.71
+  it("GET is daemon-only in practice: a same-origin browser GET sends no Origin and is refused, as the contract says", async () => {
+    const res = await liveness({ pty: CLAUDE })({ "sec-fetch-site": "same-origin", "user-agent": "t" });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "operator_route_refused", reason: "origin_missing" });
+    const rules = (JSON.parse(readFileSync(path.join(import.meta.dirname, "start-in-terminal.contract.json"), "utf8")) as { auth: { browser: { rules: string[] } } }).auth.browser.rules;
+    expect(rules.some((r) => r.startsWith("GET is daemon-only"))).toBe(true);
+  });
+
+  // @covers FR-01.71
   it("the GET refusals carry the contract's statuses", async () => {
     const cases: Array<[string, Parameters<typeof liveness>[0]]> = [
       ["leadwright_not_set_up", { state: { ok: false, reason: "absent" } as LeadwrightStateResult }],

@@ -18,7 +18,7 @@ const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const serverDir = path.join(repoRoot, "server");
 const files = LIVE_TEST_FILES.map((f) => path.relative(serverDir, path.join(repoRoot, f)));
 
-const result = spawnSync("npx", ["vitest", "run", "--no-file-parallelism", ...files], {
+const result = spawnSync("npx", ["vitest", "run", "--config", "vitest.live.config.ts", "--no-file-parallelism", ...files], {
   cwd: serverDir,
   stdio: "inherit",
   env: { ...process.env, [LIVE_GATE_ENV]: "1" },

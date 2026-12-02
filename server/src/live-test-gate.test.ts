@@ -18,7 +18,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { LIVE_GATE_ENV, LIVE_PROOFS, LIVE_TEST_FILES } from "../../scripts/live-test-manifest.js";
+import { LIVE_GATE_ENV, LIVE_PROOFS, LIVE_TEST_FILES, PENDING_LIVE_PROOFS } from "../../scripts/live-test-manifest.js";
 
 const REPO_ROOT = path.join(import.meta.dirname, "..", "..");
 const GATING_MARKER = "function liveTestsRequested(";
@@ -66,6 +66,33 @@ describe("live-test manifest", () => {
     }
     const proven = new Set(LIVE_PROOFS.flatMap((p) => p.files));
     for (const file of LIVE_TEST_FILES) expect(proven.has(file), `${file} proves no requirement`).toBe(true);
+  });
+});
+
+describe("live files are kept out of the ordinary test run", () => {
+  // @covers FR-01.10
+  it.each([...LIVE_TEST_FILES])("%s is named *.live.test.ts, which the default config excludes and the live config selects", (file) => {
+    expect(file).toMatch(/\.live\.test\.ts$/);
+    const main = readFileSync(path.join(REPO_ROOT, "server", "vitest.config.ts"), "utf8");
+    expect(main).toContain('"**/*.live.test.ts"');
+    expect(main).toMatch(/exclude:/);
+    const live = readFileSync(path.join(REPO_ROOT, "server", "vitest.live.config.ts"), "utf8");
+    expect(live).toContain('include: ["**/*.live.test.ts"]');
+  });
+
+  // @covers FR-01.10
+  it("every file named *.live.test.ts is in the manifest (and no manifest file is named like an ordinary test)", () => {
+    const named = [...walk(path.join(REPO_ROOT, "server", "src")), ...walk(path.join(REPO_ROOT, "client", "src"))]
+      .filter((f) => /\.live\.test\.tsx?$/.test(f))
+      .map(rel)
+      .sort();
+    expect(named).toEqual([...LIVE_TEST_FILES].sort());
+  });
+
+  // @covers FR-01.10
+  it("the live proofs still to write stay listed, each in words", () => {
+    expect(PENDING_LIVE_PROOFS.length).toBeGreaterThan(0);
+    for (const p of PENDING_LIVE_PROOFS) expect(p.trim().length).toBeGreaterThan(20);
   });
 });
 

@@ -32,6 +32,21 @@ export interface LiveProof {
 }
 
 /**
+ * Live proofs the gate is meant to carry that have no test yet (carried over from WU 4A1/4A2 and their
+ * reviews). Each becomes a gated file in the list above, with a proof below, when it is written; the
+ * gate test keeps this list visible so none is dropped silently.
+ */
+export const PENDING_LIVE_PROOFS: readonly string[] = [
+  "claude --resume <uuid> with the full --settings/--tools/--allowedTools perimeter resumes the transcript",
+  "the waiting_for_you screen cues (permission prompt, folder-trust dialog, idle input box) match the real CLI screen",
+  "when the transcript file first appears against the 120 s did_not_start window (file written before the first turn?), and for a resume",
+  "a hard kill of the server (taskkill /F) with a running session: does claude.exe survive",
+  "the transcript first user message equals firstPromptLine byte for byte for a task text with % & | ^ \" < >",
+  "one process and one kill-tree check for the claude.exe pty; one digit answer; no trust dialog when <leadsRoot> is trusted",
+  "whether Leadwright generated --settings denies Read and Bash on daemon.token and the operator secret path",
+];
+
+/**
  * Every requirement a gated file proves. Not exhaustive of what the suites
  * exercise, but everything listed has no non-live proof of the same thing.
  */

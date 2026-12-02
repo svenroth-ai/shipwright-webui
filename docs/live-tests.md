@@ -10,13 +10,14 @@ never run in CI.
 |---|---|
 | The one environment variable | `SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS=1` |
 | The list of gated files and what each proves | `scripts/live-test-manifest.ts` (`LIVE_TEST_FILES`, `LIVE_PROOFS`) |
-| The run command (from `server/`) | `npm run test:live` (runs exactly the manifest's files, one at a time) |
+| The run command (from `server/`) | `npm run test:live` (runs exactly the manifest's files, one at a time, with `server/vitest.live.config.ts`) |
 | The guard test | `server/src/live-test-gate.test.ts` |
 
-A gated test file defines `function liveTestsRequested()` (true only when the
-variable is `1`) and wraps its suite in `describe.skipIf(!liveTestsRequested())`.
-Without the variable the suite is skipped, so an ordinary `npm test` never starts
-a `claude` process.
+A gated test file is named `*.live.test.ts`, which `server/vitest.config.ts`
+excludes: an ordinary `npm test` never collects it. It also defines
+`function liveTestsRequested()` (true only when the variable is `1`) and wraps its
+suite in `describe.skipIf(!liveTestsRequested())`, so running the file directly
+without the variable starts nothing either.
 
 `server/src/live-test-gate.test.ts` fails when
 
@@ -50,7 +51,7 @@ folder for the temp working directory) in the real home, as for any other run of
   real `PtyManager`) reaches "pty alive"; a second start is refused; killing the
   pty makes liveness say `interrupted`.
 
-Still to prove live (recorded as carried-over items of the unit): `claude --resume
+Still to prove live (`PENDING_LIVE_PROOFS` in the manifest; carried-over items of the unit): `claude --resume
 <uuid>` with the full perimeter, the `waiting_for_you` screen cues on a real
 permission prompt and folder-trust dialog, when the transcript file first appears
 (against the `did_not_start` rule), whether a hard-killed server leaves a
