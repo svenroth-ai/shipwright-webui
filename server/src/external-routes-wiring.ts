@@ -62,14 +62,11 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     trustedOriginPolicy,
   } = deps;
 
-  // ONE audit sink for every operator route (inside wireOperatorRoutes): each sink rotates the file on its first write.
-  const operators = trustedOriginPolicy ? wireOperatorRoutes(deps, trustedOriginPolicy) : undefined;
-
   const previewProfiles = createPreviewProfileResolver({
     bundled: (n) => loadProfileReal(n, getProfilesDir()) as ResolvedPreviewProfile | null,
   });
 
-  return {
+  const args: CreateExternalRoutesArgs = {
     store: sdkSessionsStore,
     watcher: sessionWatcher,
     // Section 02 — PATCH/POST projectId validation. Excludes the
@@ -124,10 +121,11 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     getCodexIntegrationMode,
     getCodextenderPort,
     // WU 4A1 — also installs the pty create gate on the real ptyManager (assistant-start/wiring.ts).
-    assistantStart: operators?.start,
-    // WU 9A: the new-assistant wizard; its operator calls sit behind the start route's guard and audit sink.
-    assistantWizard: operators?.wizard,
+    assistantStart: trustedOriginPolicy ? wireOperatorRoutes(deps, trustedOriginPolicy) : undefined,
   };
+  // WU 9A: the new-assistant wizard; its operator calls sit behind the start route's guard (and so its audit sink).
+  if (args.assistantStart) args.assistantWizard = wireAssistantWizard(deps, args.assistantStart);
+  return args;
 }
 
 /**
@@ -137,10 +135,7 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
  * `.1` on its first write (`fileOperatorRouteAudit`). The fold route rides on
  * the start router, which `external/routes.ts` already mounts.
  */
-function wireOperatorRoutes(
-  deps: ExternalRoutesWiringDeps,
-  policy: TrustedOriginPolicy,
-): { start: AssistantStartWiring; wizard: ReturnType<typeof createAssistantWizardRouter> } {
+function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOriginPolicy): AssistantStartWiring {
   const { config, sdkSessionsStore, ptyManager, sessionWatcher, honoHost } = deps;
   const audit = fileOperatorRouteAudit(config.registryDir);
   const start = wireAssistantStart({
@@ -161,12 +156,16 @@ function wireOperatorRoutes(
     // The start route's own guard (WU 4A2 returns it): same policy, same audit sink.
     operatorGuard: start.operatorRouteGuard,
   });
-  const wizard = createAssistantWizardRouter({
+  return start;
+}
+
+function wireAssistantWizard(deps: ExternalRoutesWiringDeps, start: AssistantStartWiring) {
+  const { config, honoHost } = deps;
+  return createAssistantWizardRouter({
     honoHost,
     leadsRoot: config.leadsRoot,
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
     sdkSessionsPath: path.join(config.registryDir, "sdk-sessions.json"),
     operatorGuard: start.operatorRouteGuard,
   });
-  return { start, wizard };
 }
