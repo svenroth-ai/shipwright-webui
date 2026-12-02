@@ -187,7 +187,10 @@ describe("GET /api/org/assistant-items — a held message item carries its text"
       items: Object.fromEntries(Object.keys(many).map((id) => [`item-${id}`, item({ assistant: id, ref: `m-${id}` })])),
     });
     const runCli = vi.fn(async () => ok(listReply({})));
-    await itemsApp(runCli as never).request("/api/org/assistant-items");
+    const res = await itemsApp(runCli as never).request("/api/org/assistant-items");
     expect(runCli).toHaveBeenCalledTimes(4);
+    // The fifth sender is never read: its item stays without text (Approve held), it does not vanish.
+    const items = (await res.json() as { items: { itemId: string; messageText: string | null }[] }).items;
+    expect(items).toHaveLength(5);
   });
 });

@@ -65,7 +65,7 @@ function app(run: typeof runLeadwrightOperatorCli) {
   return hono;
 }
 const post = (hono: Hono, route: string, body: unknown = {}) => hono.request(route, { method: "POST", headers: BROWSER, body: JSON.stringify(body) });
-const tick = () => new Promise((r) => setTimeout(r, 10));
+const tick = () => new Promise((r) => setTimeout(r, 60));
 
 describe("one decision per item at a time", () => {
   // @covers FR-01.71
@@ -119,7 +119,7 @@ describe("one decision per item at a time", () => {
   });
 
   // @covers FR-01.71
-  it("a client that drops its request does not release the item: the second request still gets 409 until the CLI call ends", async () => {
+  it("regression guard: an unfinished first request keeps the item held (a 409 for the second) until the CLI call ends", async () => {
     const cli = handDriven();
     const hono = app(cli.run);
     const controller = new AbortController();

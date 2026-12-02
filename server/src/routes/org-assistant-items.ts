@@ -17,6 +17,7 @@ import type { Context, Hono } from "hono";
 
 import type { runLeadwrightCli } from "../core/leadwright-cli-client.js";
 import { readLeadwrightState, type LeadwrightStateReadDeps } from "../core/leadwright-state-reader.js";
+import { LEAD_ID_RE } from "../external/org/_helpers.js";
 import { stateFailureResponse } from "../external/org/assistants-view.js";
 import type { AssistantItemView, AssistantItemsView } from "../types/org-items.js";
 import { cliReadSiteGuard, createCliReadLimiter, type CliReadLimiter } from "./org-cli-read-gate.js";
@@ -80,14 +81,13 @@ async function attachMessages(
   assistants: Record<string, { name: string }>,
 ): Promise<void> {
   const cliReads = deps.cliReads ?? createCliReadLimiter();
-  const senders = [...new Set(items.filter((i) => refs.has(i.itemId)).map((i) => i.assistantId))].slice(0, MESSAGE_SENDERS_MAX);
+  const senders = [...new Set(items.filter((i) => refs.has(i.itemId)).map((i) => i.assistantId))].filter((id) => LEAD_ID_RE.test(id)).slice(0, MESSAGE_SENDERS_MAX);
   const bySender = new Map<string, Map<string, ReadMessage>>();
-  await Promise.all(
-    senders.map(async (sender) => {
-      const got = await readMessagesOf(c, { leadsRoot: deps.leadsRoot, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot, runCli: deps.runCli, cliReads }, sender);
-      if (got.ok) bySender.set(sender, got.messages);
-    }),
-  );
+  // One after another: a poll holds one slot of the shared read limiter at a time, so it never starves the other CLI reads.
+  for (const sender of senders) {
+    const got = await readMessagesOf(c, { leadsRoot: deps.leadsRoot, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot, runCli: deps.runCli, cliReads }, sender);
+    if (got.ok) bySender.set(sender, got.messages);
+  }
   for (const item of items) {
     const key = refs.get(item.itemId);
     const message = key === undefined ? undefined : bySender.get(item.assistantId)?.get(key);

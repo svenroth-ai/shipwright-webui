@@ -2,8 +2,9 @@
  * resolveTrustedOrigins.null-origin.test.ts — the literal opaque origin `null` is trusted in NO mode
  * (assistant-sessions WU 7, from the 14D review). A sandboxed design page, a data: URL and some redirects send
  * `Origin: null`; `any` mode (HONO_HOST / the open profile) used to accept every non-empty Origin, so the CORS echo,
- * the terminal WebSocket and the org writes were open to such a page. One test per mode, then the three consumers
- * of the policy: the CORS echo shape, the WebSocket gate and the org write guard.
+ * the terminal WebSocket and the org writes were open to such a page. One test per mode, then two consumers
+ * of the policy: the CORS echo shape and the org write guard (the terminal WebSocket gate and the operator-route
+ * guard call the same wrapped function).
  */
 import { describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";

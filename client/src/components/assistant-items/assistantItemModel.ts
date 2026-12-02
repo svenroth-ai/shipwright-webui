@@ -33,7 +33,7 @@ export const canDiscuss = (item: AssistantItemView): boolean => item.sessionTask
 /** Why a verb is off for this item, in one sentence; null when every verb is on. */
 export function unavailableNote(item: AssistantItemView): string | null {
   const parts: string[] = [];
-  if (messageUnreadable(item)) parts.push("the message text could not be read, so Approve is held rather than approving it blind; it is tried again with the next refresh");
+  if (messageUnreadable(item)) parts.push("the message text could not be read, so Approve is held rather than approving it blind; it is read again on the next refresh; when several assistants wait, decide the older items first");
   if (!APPROVE_KINDS.has(item.kind)) parts.push("Leadwright takes no Approve or Decline for this kind of item yet");
   else if (!canDecline(item)) parts.push("a held message cannot be declined: it waits until you approve it");
   if (!canDiscuss(item)) parts.push("it did not come from a session, so Discuss has none to open");
