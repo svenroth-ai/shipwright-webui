@@ -1,0 +1,49 @@
+/*
+ * answer-screen.ts — what a watched session shows right now, from the pty's
+ * headless mirror (`PtyManager.peekTerminalText`), for the answer route
+ * (assistant-sessions WU 11; spike WU S verdicts, binding).
+ *
+ *   unavailable        no mirror text: nothing may be written blind
+ *   trust_dialog       Claude Code's folder-trust dialog
+ *   permission_prompt  a CLI permission prompt (one digit would approve a tool
+ *                      the operator never saw; those stay with the operator)
+ *   menu               a selection menu is open (the AskUserQuestion picker,
+ *                      or any other numbered menu); `block` is the picker as
+ *                      `extractTerminalPrompt` cuts it, when it is one
+ *   prompt             none of the above: the session's own input box
+ *
+ * The cues are the ones WU 4A2's liveness uses (session-run.ts), so "waiting
+ * for you" and "the route refuses" never disagree about a screen. A
+ * permission cue counts only together with a menu marker: an assistant's own
+ * text asking "Do you want to proceed?" is an ordinary prompt to answer.
+ */
+import { extractTerminalPrompt } from "../../core/terminal-prompt-detect.js";
+import { MENU_MARKER, PERMISSION_CUES, TRUST_CUES, WAITING_TAIL_LINES } from "../assistant-start/session-run.js";
+
+export type ScreenState =
+  | { kind: "unavailable" }
+  | { kind: "trust_dialog" }
+  | { kind: "permission_prompt" }
+  | { kind: "menu"; block: string | null }
+  | { kind: "prompt" };
+
+export function readScreen(screen: string | null): ScreenState {
+  if (screen === null || screen.trim() === "") return { kind: "unavailable" };
+  const tail = screen.split("\n").filter((l) => l.trim() !== "").slice(-WAITING_TAIL_LINES).join("\n");
+  if (TRUST_CUES.some((re) => re.test(tail))) return { kind: "trust_dialog" };
+  const menuMarker = MENU_MARKER.test(tail);
+  if (menuMarker && PERMISSION_CUES.some((re) => re.test(tail))) return { kind: "permission_prompt" };
+  const block = extractTerminalPrompt(screen);
+  if (block !== null || menuMarker) return { kind: "menu", block };
+  return { kind: "prompt" };
+}
+
+const squash = (s: string): string => s.replace(/\s+/g, " ").trim();
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The picker shows option `n` with (the start of) `label`: "n. label", as Claude Code renders it. */
+export function optionOnScreen(block: string, n: number, label: string): boolean {
+  const head = squash(label).slice(0, 24);
+  if (head === "") return false;
+  return new RegExp(`(?:^|[\\s❯>])${n}\\.\\s+${escapeRe(head)}`).test(squash(block));
+}

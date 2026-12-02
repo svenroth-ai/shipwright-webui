@@ -124,20 +124,16 @@ export interface LivenessInput {
 }
 
 /** Claude Code's own permission prompt and folder-trust dialog, near the bottom of the screen. */
-const WAITING_CUES = [
-  /Do you want to (proceed|make this edit|create|overwrite|allow|run|fetch)\b/i,
-  /requested permissions to/i,
-  /Yes, I trust this folder/i,
-  /Is this a project you created or one you trust/i,
-  /Do you trust the files in this folder/i,
-];
-const WAITING_TAIL_LINES = 20;
+export const PERMISSION_CUES = [/Do you want to (proceed|make this edit|create|overwrite|allow|run|fetch)\b/i, /requested permissions to/i];
+export const TRUST_CUES = [/Yes, I trust this folder/i, /Is this a project you created or one you trust/i, /Do you trust the files in this folder/i];
+const WAITING_CUES = [...PERMISSION_CUES, ...TRUST_CUES];
+export const WAITING_TAIL_LINES = 20;
 
 /**
  * The CLI's own selection menu under the question: a highlighted NUMBERED option or the confirm footer.
  * A bare line-leading `❯ ` is also Claude Code's idle input box, so it is not a cue on its own (WU 4A3).
  */
-const MENU_MARKER = /^\s*❯\s*\d+\.|Enter to confirm|Esc to cancel/m;
+export const MENU_MARKER = /^\s*❯\s*\d+\.|Enter to confirm|Esc to cancel/m;
 
 export function screenWaitsForYou(screen: string | null): boolean {
   if (!screen) return false;

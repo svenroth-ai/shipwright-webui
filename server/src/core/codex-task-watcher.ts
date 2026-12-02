@@ -274,7 +274,7 @@ export class CodexTaskWatcher {
     // (attachCount !== 0) gets neither, by design (doubt-review, low):
     // someone already has the terminal open.
     if (this.deps.ptyManager.attachCount(task.taskId) !== 0) return;
-    this.deps.ptyManager.write(task.taskId, verdict === "no_oracle" ? SELF_CHECK_PROMPT : WAKER_PROMPT);
+    this.deps.ptyManager.write(task.taskId, verdict === "no_oracle" ? SELF_CHECK_PROMPT : WAKER_PROMPT, "server");
     episode.nudged = true;
     episode.nudgedAt = this.nowFn();
     this.setNotice(task.taskId, "nudge_sent",
