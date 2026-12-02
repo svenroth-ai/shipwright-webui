@@ -10,7 +10,7 @@ export const ANSWER_REFUSAL_REASONS = [
   "not_watched", "assistant_not_active", "assistant_not_acting", "task_done", "answer_in_progress", "no_session",
   "no_transcript", "transcript_unreadable", "turn_moved", "tool_pending", "typing", "screen_unavailable", "trust_dialog",
   "permission_prompt", "multi_question", "multi_select", "not_an_option", "menu_not_on_screen", "menu_open",
-  "input_not_empty", "empty_answer", "too_long", "already_answered", "session_hourly_limit",
+  "not_waiting", "input_not_empty", "empty_answer", "too_long", "already_answered", "session_hourly_limit",
 ] as const;
 export type AnswerRefusal = (typeof ANSWER_REFUSAL_REASONS)[number];
 
@@ -34,6 +34,7 @@ export const REFUSAL_MESSAGES: Record<AnswerRefusal, string> = {
   not_an_option: "the answer is not one of the question's options",
   menu_not_on_screen: "the question is not shown on screen with that option",
   menu_open: "a menu is open; free text is never typed into it",
+  not_waiting: "the model is still working on its turn; free text waits for its reply",
   input_not_empty: "the session's input box is not visibly empty; an unsent draft is never sent with an answer",
   empty_answer: "the answer is empty after cleaning",
   too_long: `the answer is longer than ${MAX_ANSWER_CHARS} characters`,

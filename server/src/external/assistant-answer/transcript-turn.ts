@@ -22,7 +22,9 @@
  * `toolPending`: the last turn entry is an assistant message calling a tool
  * other than AskUserQuestion. Its result would be a later user entry, so the
  * tool still runs or waits for the operator's permission: a transcript-side
- * guard that does not depend on how fresh the screen mirror is.
+ * guard that does not depend on how fresh the screen mirror is. `lastType`
+ * "user" (a tool_result or a just-sent prompt) means the model is still
+ * working: free text waits for its reply (not_waiting).
  */
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 
@@ -40,7 +42,7 @@ export interface PendingQuestion {
 }
 
 export type TurnRead =
-  | { ok: true; lastRef: string; pending: PendingQuestion | null; toolPending: boolean }
+  | { ok: true; lastRef: string; lastType: "user" | "assistant"; pending: PendingQuestion | null; toolPending: boolean }
   | { ok: false; reason: "unreadable" | "empty" | "partial_line" | "no_turn" | "too_large" };
 
 export interface TranscriptFs {
@@ -147,7 +149,7 @@ export function readTurn(file: string, fs: TranscriptFs = REAL_FS): TurnRead {
     for (let i = lines.length - 1; i >= 0; i--) {
       const e = parse(lines[i]);
       if (e === null || !isTurnEntry(e)) continue;
-      return { ok: true, lastRef: e.uuid as string, pending: pendingQuestionOf(e), toolPending: toolPendingOf(e) };
+      return { ok: true, lastRef: e.uuid as string, lastType: e.type as "user" | "assistant", pending: pendingQuestionOf(e), toolPending: toolPendingOf(e) };
     }
     if (tail.fromStart) return { ok: false, reason: "no_turn" };
     if (bytes >= TAIL_MAX) return { ok: false, reason: "too_large" };

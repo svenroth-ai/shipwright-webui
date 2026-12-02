@@ -163,6 +163,7 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
     } else {
       // A menu the transcript does not show as one pending question (or any other menu): never free text into it.
       if (screen.kind === "menu") return { ok: false, reason: "menu_open" };
+      if (turn.lastType !== "assistant") return { ok: false, reason: "not_waiting" };
       if (!screen.inputEmpty) return { ok: false, reason: "input_not_empty" };
       const clean = sanitiseAnswer(req.answer);
       if (clean === "") return { ok: false, reason: "empty_answer" };
@@ -223,6 +224,7 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
       console.warn(`[assistant-answer] daemon token refused (${check.reason}): ${check.message}`);
       return c.json({ error: "daemon_token_refused", reason: check.reason }, 403);
     }
+    if (Number(c.req.header("content-length") ?? 0) > MAX_BODY_CHARS * 4) return c.json({ error: "invalid_request", field: "body too large" }, 400);
     const req = parseRequest(await c.req.text());
     if (typeof req === "string") return c.json({ error: "invalid_request", field: req }, 400);
 

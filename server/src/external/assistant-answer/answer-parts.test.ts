@@ -53,7 +53,7 @@ describe("transcript turn", () => {
   it("the turn is the last user or assistant entry; notes, snapshots and sidechains never move it", () => {
     write([userEntry("u-1"), assistantText("a-1"), { type: "system", uuid: "s-1", subtype: "turn_duration" }, { type: "file-history-snapshot", messageId: "x" }, { ...userEntry("side"), isSidechain: true }]);
     const turn = readTurn(file);
-    expect(turn).toEqual({ ok: true, lastRef: "a-1", pending: null, toolPending: false });
+    expect(turn).toEqual({ ok: true, lastRef: "a-1", lastType: "assistant", pending: null, toolPending: false });
   });
 
   // @covers FR-01.10

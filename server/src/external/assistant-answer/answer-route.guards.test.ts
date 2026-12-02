@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { readScreen } from "./answer-screen.js";
 import {
-  MENU_SCREEN, PROMPT_SCREEN, WATCHER, answerHarness, askEntry, stateWith, toolResult, userEntry, type AnswerHarness, type HarnessOptions,
+  MENU_SCREEN, PROMPT_SCREEN, TOKEN, WATCHER, answerHarness, askEntry, assistantText, stateWith, toolResult, userEntry, type AnswerHarness, type HarnessOptions,
 } from "./answer-route.test-fixtures.js";
 
 let h: AnswerHarness;
@@ -60,7 +60,22 @@ describe("answer route guards", () => {
     expect(h.writes).toEqual([]);
     h.cleanup();
     make({ transcript: [userEntry("u-1"), bashCall("a-b"), toolResult("u-r", "toolu_bash")] });
-    expect((await h.post({ ...TEXT, turnRef: "u-r" })).status).toBe(200);
+    await refusedWith(await h.post({ ...TEXT, turnRef: "u-r" }), "not_waiting"); // the result is back, the model is still working
+    expect(h.writes).toEqual([]);
+  });
+
+  // @covers FR-01.10
+  it("free text only after the model's reply: a just-sent prompt as the last turn is 409 not_waiting", async () => {
+    make({ transcript: [assistantText("a-0"), userEntry("u-1", "operator asked something")] });
+    await refusedWith(await h.post({ ...TEXT, turnRef: "u-1" }), "not_waiting");
+    expect(h.writes).toEqual([]);
+  });
+
+  // @covers FR-01.10
+  it("a body announced larger than the cap is refused before it is read", async () => {
+    make();
+    const res = await h.post(TEXT, { "x-leadwright-daemon-token": TOKEN, "content-type": "application/json", "content-length": String(1024 * 1024) });
+    expect(res.status).toBe(400);
   });
 
   // @covers FR-01.10

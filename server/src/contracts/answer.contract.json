@@ -45,7 +45,7 @@
     "toolPending": "when that entry is an assistant message calling any tool other than AskUserQuestion, the tool still runs or waits for a permission: tool_pending"
   },
   "writes": {
-    "text": "no question pending, no menu on screen and the input box visibly empty (only the prompt glyph or Claude Code's 'Try ...' hint on its line): '\\u001b[200~' + '(from <assistant name>) ' + the sanitised answer + '\\u001b[201~' + exactly one '\\r'. Sanitising: NFC, \\r\\n and \\r become \\n, every C0 control except \\n and \\t, DEL and C1 (0x7F-0x9F) removed, trimmed; longer than 4000 characters after sanitising is refused (too_long), never cut.",
+    "text": "no question pending, the last turn an assistant reply, no menu on screen and the input box visibly empty (only the prompt glyph or Claude Code's 'Try ...' hint on its line): '\\u001b[200~' + '(from <assistant name>) ' + the sanitised answer + '\\u001b[201~' + exactly one '\\r'. Sanitising: NFC, \\r\\n and \\r become \\n, every C0 control except \\n and \\t, DEL and C1 (0x7F-0x9F) removed, trimmed; longer than 4000 characters after sanitising is refused (too_long), never cut.",
     "menu": "a pending single-question, single-select AskUserQuestion whose options include the answer exactly (after trimming), with the picker on screen showing that option: exactly one raw digit (1-9), no bracketed paste, no carriage return (spike WU S).",
     "writtenHash": "sha256 (hex) over the answer-carrying bytes, UTF-8: for text the prefix plus the sanitised answer, for a menu the one digit; never the paste markers or the carriage return."
   },
@@ -125,6 +125,7 @@
     "not_an_option": "the answer is not exactly one of the pending question's option labels (or its number is above 9)",
     "menu_not_on_screen": "a question is pending but its picker, with that option, is not on screen",
     "menu_open": "a menu is open that the transcript does not show as a pending question (or free text was sent into a menu)",
+    "not_waiting": "free text: the transcript's last turn is a user entry (a tool_result or a just-sent prompt), so the model is still working; answer once its reply is there",
     "input_not_empty": "free text: the input box line is not visibly empty (an unsent draft, or no input box found); nothing is sent with or over the operator's text",
     "empty_answer": "the answer is empty after sanitising",
     "too_long": "the answer is longer than 4000 characters after sanitising",
@@ -132,7 +133,7 @@
     "session_hourly_limit": "3 answers were sent to this session within the last hour"
   },
   "consumerRules": [
-    "Every refusal is final for that turnRef except answer_in_progress, typing, tool_pending, input_not_empty, screen_unavailable and transcript_unreadable, which may clear on their own; read the transcript again before a new request.",
+    "Every refusal is final for that turnRef except answer_in_progress, typing, tool_pending, not_waiting, input_not_empty, screen_unavailable and transcript_unreadable, which may clear on their own; read the transcript again before a new request.",
     "On already_answered or session_hourly_limit the watcher falls back to propose for that session (brief 4a) and audits loop_brake_hit on its side.",
     "Store writtenHash with the turnRef. For a TEXT answer, an evidence turn whose text hashes to it was injected by a watcher, not written by the operator (whether Claude Code journals the pasted text byte-identical is not yet proven live). A MENU answer is identified by its turnRef (the tool_use id) and the tool_result that follows, never by writtenHash: the transcript records the chosen label, not the digit.",
     "A menu answer with landed false was written once and is not retried by the WebUI; do not send it again for the same turn (already_answered under either of its names).",
