@@ -18,11 +18,15 @@ const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const serverDir = path.join(repoRoot, "server");
 const files = LIVE_TEST_FILES.map((f) => path.relative(serverDir, path.join(repoRoot, f)));
 
-const result = spawnSync("npx", ["vitest", "run", "--config", "vitest.live.config.ts", "--no-file-parallelism", ...files], {
+// vitest's own JS entry under the running node: no `npx` (a .cmd shim on
+// Windows that would need a shell) and no shell at all.
+const vitestEntry = path.join(serverDir, "node_modules", "vitest", "vitest.mjs");
+const args = [vitestEntry, "run", "--config", "vitest.live.config.ts", "--no-file-parallelism", ...files];
+const result = spawnSync(process.execPath, args, {
   cwd: serverDir,
   stdio: "inherit",
   env: { ...process.env, [LIVE_GATE_ENV]: "1" },
-  shell: process.platform === "win32",
+  shell: false,
 });
 if (result.error) {
   console.error(`live tests did not start: ${result.error.message}`);
