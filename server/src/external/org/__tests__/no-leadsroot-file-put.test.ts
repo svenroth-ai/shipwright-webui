@@ -97,7 +97,7 @@ describe("WU 14C — no caller writes under leadsRoot through the generic file P
     const users = server.filter((f) => /\b(registerOrgFileWrite|orgFileWriteCore|performWrite)\b/.test(f.code)).map((f) => f.rel);
     expect(users).toEqual(["external/org/file-write-core.ts", "external/org/file-write.ts", "external/org/routes.ts"]);
     // And nothing calls the route over HTTP from inside the server.
-    expect(server.filter((f) => /external\/org\/file/.test(f.code)).map((f) => f.rel)).toEqual(["external/org/file-read.ts", "external/org/file-write.ts"]);
+    expect(server.filter((f) => /\/api\/external\/org\/file/.test(f.code)).map((f) => f.rel)).toEqual(["external/org/file-read.ts", "external/org/file-write.ts"]);
   });
 
   // @covers FR-01.71
