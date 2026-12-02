@@ -1,0 +1,11 @@
+{"items": [
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given a content plan waits for the operator, when they open the Inbox or that assistant's page, then both show the same three buttons Approve, Decline and Discuss, visible without hovering also on a 375 pixel wide phone screen; Approve marks the plan approved and nothing is typed into any session.",
+   "files": ["client/src/components/assistant-items/AssistantItemActions.tsx", "client/src/pages/inbox/AssistantItems.tsx", "client/src/components/org/assistant/AssistantSections.tsx"]},
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given an item an assistant waits on came from a session, when the operator presses Discuss, then exactly that session's terminal opens and no decision is sent; an ordinary question from a session still shows only Answer in the terminal.",
+   "files": ["client/src/components/assistant-items/AssistantItemActions.tsx", "client/src/pages/InboxPage.tsx"]},
+  {"kind": "add", "owner_fr": "FR-01.71",
+   "new_text": "Given a design-review page written by an agent is open in the Command Center, when its script tries to approve, confirm or trust anything on the operator's behalf, then the Command Center refuses the request and nothing is decided.",
+   "files": ["server/src/external/design-review/serve.ts", "client/src/components/external/MockupReviewOverlay.tsx"]}
+]}

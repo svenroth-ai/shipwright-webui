@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-02-14d-assistant-item-actions",
+  "risk_recheck": {
+    "changed_file_count": 37,
+    "diff_loc": 1803,
+    "risk_flags": [
+      "touches_auth",
+      "touches_billing",
+      "touches_build",
+      "touches_io_boundary",
+      "touches_migrations",
+      "touches_public_api",
+      "touches_rls",
+      "touches_shared_infra"
+    ],
+    "diff_risk_flags": [],
+    "complexity_floor": "trivial",
+    "stage1_complexity": "medium",
+    "declared_complexity": "medium",
+    "effective_complexity": "medium",
+    "upgraded": false,
+    "plan_review_required": true,
+    "ci_ack_recorded": false,
+    "escalate": {
+      "required": false,
+      "reason_code": null,
+      "paths": []
+    }
+  }
+}

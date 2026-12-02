@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-02-14d-assistant-item-actions",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T14:56:19.785610+00:00",
+      "disposition": null,
+      "recorded_by": "sub-iterate-runner",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The CLI contract declines `message` items (\"message refused\" for decline), but the component spec says every item gets all three buttons \"with per-kind enablement\". The plan doesn't say what a `message` item shows instead of Decline, or what an `output_approval` shows for any verb it can't take. If the button set varies by kind, the acceptance criterion \"inbox and assistant page show the same three buttons\" is ambiguous for message items, and a disabled Decline with no explanation is a poor operator experience.",
+          "suggestion": "Specify per-kind button states explicitly (enabled/disabled-with-tooltip) in the component contract, and add a unit test per item kind. For message items, state whether Decline is hidden or disabled and why.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The `learning_fold` question carried over from WU 10 (\"if AS-19 applies to this item kind… otherwise keep the link and say why in 14D's spec\") is not answered anywhere in the mini-plan. AssistantItems excludes the kind, but the plan should record the decision so the fold reminder doesn't silently diverge from the new action rows.",
+          "suggestion": "Add one line: fold reminders keep the link-only display, Approve-via-fold is out of scope for 14D (or in, with the `--if-match` listHash flow — which would be real extra work and should be a follow-up).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "The design-artifact sandbox fix (item 6) relies on the host \"accepting origin `null` from its own iframe only\". In practice, verifying \"its own iframe\" needs a concrete mechanism — comparing `event.source` against the known iframe's `contentWindow` — and `postMessage(..., '')` from the sandboxed bridge means any embedded content can message the host. Since the host's operator routes are the prize, the acceptance test must be \"a design page cannot POST an operator route\", not just \"CSP header present\".",
+          "suggestion": "Specify the source-window check explicitly and make the E2E gate-flow test actually attempt a fetch/POST to `/api/org/items/:id/approve` from inside the design iframe and assert failure. Also verify `outcomeUnknown`-bearing routes can't be reached from the sandboxed origin at all (Sec-Fetch-Site from an opaque origin should fail the guard — assert it).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The plan drops `confirmOutput` from the client API while the WU 6 carry-over explicitly asks for `approveItem`, `declineItem`, and `confirmOutput` plus mirrored `OutputConfirmView`. Using `item approve` for assistant_approval is defensible, but the schema-sync test extension should still mirror `ItemDecisionView` and the approve/decline paths fully; if `confirmOutput` is intentionally omitted, record it so the carry-over isn't read as unaddressed.",
+          "suggestion": "Either add `confirmOutput` (small, harmless) or add an explicit \"not needed, item approve covers it\" note tied to the WU 6 finding, and assert the decision-view shape in schema-sync.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The 502 `outcomeUnknown: true` flow: the plan says \"re-read the item after every attempt\", but doesn't cover the race where the re-read itself fails (Leadwright momentarily down). Buttons should be re-enabled only when the re-read succeeds, and the \"may have been decided\" copy needs to survive a failed re-read.",
+          "suggestion": "Handle re-read failure distinctly: keep pending disabled, show \"unknown — check the session/assistant page later\" rather than pretending the item state is fresh.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Inbox rows becoming Triage-look rows (`.inbox-row.is-ax`) plus a detail sheet is the biggest blast radius on existing functionality; the plan has no mention of keyboard/focus behavior for the new row group, and the carried focus-order e2e fix shows this area is sensitive.",
+          "suggestion": "Include the decisions-page focus-order fix (already listed, good) and add a quick a11y pass assertion for the new inbox rows (row is focusable, actions reachable, decline popover traps focus) — reuse the existing Triage row tests as the template.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Decline's reason popover at 375 px: a popover anchored to a phone-width row can overflow; the spec mandates visibility of three actions at 375 px but says nothing about the popover's placement/behavior on small screens or when the row is near the viewport bottom.",
+          "suggestion": "Decide popover-vs-bottom-sheet for <500 px and test it in the 375 px E2E.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "bodyLimit` at ~8 KB applied where? If applied only to approval routes, fine; if applied globally, other POSTs (list route with large payloads?) could newly 413. The plan says \"8 KB bodyLimit (413)\" without scope.",
+          "suggestion": "Scope it to the approval/decline routes (or state the global cap is already larger) and add a 413 test.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-02T14:55:20.931085+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review findings\n\n- **Category: edge-case — Severity: high**\n  Finding: The CLI contract declines `message` items (\"message refused\" for decline), but the component spec says every item gets all three buttons \"with per-kind enablement\". The plan doesn't say what a `message` item shows instead of Decline, or what an `output_approval` shows for any verb it can't take. If the button set varies by kind, the acceptance criterion \"inbox and assistant page show the same three buttons\" is ambiguous for message items, and a disabled Decline with no explanation is a poor operator experience.\n  Suggestion: Specify per-kind button states explicitly (enabled/disabled-with-tooltip) in the component contract, and add a unit test per item kind. For message items, state whether Decline is hidden or disabled and why.\n\n- **Category: edge-case — Severity: medium**\n  Finding: The `learning_fold` question carried over from WU 10 (\"if AS-19 applies to this item kind… otherwise keep the link and say why in 14D's spec\") is not answered anywhere in the mini-plan. AssistantItems excludes the kind, but the plan should record the decision so the fold reminder doesn't silently diverge from the new action rows.\n  Suggestion: Add one line: fold reminders keep the link-only display, Approve-via-fold is out of scope for 14D (or in, with the `--if-match` listHash flow — which would be real extra work and should be a follow-up).\n\n- **Category: security — Severity: medium**\n  Finding: The design-artifact sandbox fix (item 6) relies on the host \"accepting origin `null` from its own iframe only\". In practice, verifying \"its own iframe\" needs a concrete mechanism — comparing `event.source` against the known iframe's `contentWindow` — and `postMessage(..., '*')` from the sandboxed bridge means any embedded content can message the host. Since the host's operator routes are the prize, the acceptance test must be \"a design page cannot POST an operator route\", not just \"CSP header present\".\n  Su […truncated]\n\n[openai] 1. **Category** approach · **Severity** medium  \n   **Finding** The plan promises three actions for every open item, but the CLI refuses Decline for `message` and the plan leaves `learning_fold` unresolved. Approving a message delivers it, so the effect should be clear before the operator acts.  \n   **Suggestion** Define an action matrix by item kind across all three surfaces. Specify how unsupported actions appear, explain what approving a message does, and explicitly keep `learning_fold` on the existing reminder flow unless AS-19 requires the separate fold operation with the list hash the operator saw.\n\n2. **Category** risk · **Severity** high  \n   **Finding** Re-reading after every attempt does not by itself prevent a second decision while the refresh is in flight or after it fails. After an `outcomeUnknown` response, the inbox row and detail sheet could still offer actions against the same stale item.  \n   **Suggestion** Share pending and reconciliation state by item ID across the action surfaces. After an ambiguous result, keep Approve and Decline disabled until a fresh read confirms the item is still open. If the read fails, offer a refresh rather than another mutation. Test this with both inbox surfaces mounted.\n\n3. **Category** dependency · **Severity** medium  \n   **Finding** The mini-plan names `sessionTaskId` and a task terminal deep link without establishing that the ID identifies the exact originating session. If a task can have multiple sessions or be resumed into a new one, the link could land in the wrong terminal.  \n   **Suggestion** Verify that the existing read model and terminal route preserve session identity. If the link resolves only by task, carry the originating session ID and use a session-specific destination. Test two items tied to different sessions.\n\n4. **Category** security · **Severity** medium  \n   **Finding** The opaque-origin sandbox addresses the operator-route risk, but `event.source` only identifies the iframe. It d […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T14:52:47.283892+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T14:50:22.382016+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

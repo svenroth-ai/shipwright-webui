@@ -1,0 +1,130 @@
+{
+  "unattended": true,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.71",
+      "new_text": "Given a content plan waits for the operator, when they open the Inbox or that assistant's page, then both show the same three buttons Approve, Decline and Discuss, visible without hovering also on a 375 pixel wide phone screen; Approve marks the plan approved and nothing is typed into any session.",
+      "files": [
+        "client/src/components/assistant-items/AssistantItemActions.tsx",
+        "client/src/pages/inbox/AssistantItems.tsx",
+        "client/src/components/org/assistant/AssistantSections.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.71",
+      "new_text": "Given an item an assistant waits on came from a session, when the operator presses Discuss, then exactly that session's terminal opens and no decision is sent; an ordinary question from a session still shows only Answer in the terminal.",
+      "files": [
+        "client/src/components/assistant-items/AssistantItemActions.tsx",
+        "client/src/pages/InboxPage.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.71",
+      "new_text": "Given a design-review page written by an agent is open in the Command Center, when its script tries to approve, confirm or trust anything on the operator's behalf, then the Command Center refuses the request and nothing is decided.",
+      "files": [
+        "server/src/external/design-review/serve.ts",
+        "client/src/components/external/MockupReviewOverlay.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.71.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.71.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.71.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 3,
+    "auto": 3,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-02-14d-assistant-item-actions",
+  "bind_id": "assistant-sessions--14D@2026-11-29T22:13:55.999704+00:00",
+  "exemption_check": "tested against the current diff (49 file(s), 13 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      "client/e2e/flows/assistant-item-actions.spec.ts",
+      "client/e2e/flows/org-page.decisions-proposed-entry-view.spec.ts",
+      "client/src/components/assistant-items/AssistantItemActions.test.tsx",
+      "client/src/components/assistant-items/AssistantItemActions.tsx",
+      "client/src/components/assistant-items/assistant-item-actions-no-writepath.test.ts",
+      "client/src/components/assistant-items/assistantItemModel.ts",
+      "client/src/components/assistant-items/useAssistantItems.ts",
+      "client/src/components/external/MockupReviewOverlay.test.tsx",
+      "client/src/components/external/MockupReviewOverlay.tsx",
+      "client/src/components/org/assistant/AssistantFinished.tsx",
+      "client/src/components/org/assistant/AssistantSections.tsx",
+      "client/src/components/org/assistant/AssistantTrust.test.tsx",
+      "client/src/components/org/assistant/AssistantWaiting.test.tsx",
+      "client/src/index.css",
+      "client/src/lib/assistantApi.ts",
+      "client/src/lib/itemsApi.ts",
+      "client/src/pages/AssistantPage.test.tsx",
+      "client/src/pages/AssistantPage.tsx",
+      "client/src/pages/inbox/AssistantItemDialog.tsx",
+      "client/src/pages/inbox/AssistantItems.test.tsx",
+      "client/src/pages/inbox/AssistantItems.tsx",
+      "client/src/styles/assistant-items.css",
+      "server/src/core/json-schema-subset.test.ts",
+      "server/src/external/design-review/__tests__/serve.test.ts",
+      "server/src/external/design-review/serve.ts",
+      "server/src/external/org/_helpers.ts",
+      "server/src/external/org/assistant-page-view.test.ts",
+      "server/src/external/org/assistant-page-view.ts",
+      "server/src/routes/__tests__/org-approvals.hardening.test.ts",
+      "server/src/routes/__tests__/org-approvals.test.ts",
+      "server/src/routes/__tests__/org-learnings.test.ts",
+      "server/src/routes/org-approvals.ts",
+      "server/src/routes/org-learnings.ts",
+      "server/src/types/org-assistant.ts",
+      "server/src/types/org-items-schema-sync.test.ts",
+      "server/src/types/org-items.ts"
+    ],
+    "ignored": 13
+  }
+}
