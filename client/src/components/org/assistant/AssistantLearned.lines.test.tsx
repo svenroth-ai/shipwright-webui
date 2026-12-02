@@ -76,6 +76,19 @@ describe("AssistantLearned — Edit a line (WU 14C)", () => {
   });
 
   // @covers FR-01.71
+  it("closes the editor after a successful save even when Leadwright kept the same line (same hash, changed false)", async () => {
+    list.mockResolvedValue(view([line(1), line(2)]));
+    edit.mockResolvedValue(view([line(1), line(2)]));
+    renderLearned();
+    await screen.findByTestId("assistant-learned-line-2");
+    fireEvent.click(screen.getByTestId("assistant-learned-edit-2"));
+    fireEvent.change(screen.getByTestId("assistant-learned-edit-input-2"), { target: { value: "thing two" } });
+    fireEvent.click(screen.getByTestId("assistant-learned-save-2"));
+    await waitFor(() => expect(edit).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByTestId("assistant-learned-edit-input-2")).toBeNull());
+  });
+
+  // @covers FR-01.71
   it("Cancel leaves the line alone and sends nothing", async () => {
     list.mockResolvedValue(view([line(1)]));
     renderLearned();

@@ -89,6 +89,8 @@ export function AssistantLearned({ id }: { id: string }) {
   const list = useQuery({ queryKey: learningKeys.list(id), queryFn: () => fetchLearningList(id), retry: false, staleTime: 30_000 });
   const [done, setDone] = useState<string | null>(null);
   const [lineDone, setLineDone] = useState<string | null>(null);
+  // Successful saves per line number: closes that line's editor (also when Leadwright kept the same hash).
+  const [saves, setSaves] = useState<Record<number, number>>({});
 
   /** After a success the reply is the new list; the file's own read and the Inbox's reminders are the only other readers. */
   const settleOk = (reply: LearningListView) => {
@@ -137,6 +139,7 @@ export function AssistantLearned({ id }: { id: string }) {
     onSuccess: (reply: LearningListView, { verb, line }) => {
       settleOk(reply);
       setLineDone(verb === "save" ? `Saved line ${line.line}.` : `Removed line ${line.line}.`);
+      if (verb === "save") setSaves((s) => ({ ...s, [line.line]: (s[line.line] ?? 0) + 1 }));
     },
     onError: settleError,
   });
@@ -165,6 +168,7 @@ export function AssistantLearned({ id }: { id: string }) {
               line={line}
               disabled={!idle}
               pending={changing === line.line}
+              savedNonce={saves[line.line] ?? 0}
               onEdit={(l, text) => change.mutate({ verb: "save", line: l, text })}
               onRemove={(l) => change.mutate({ verb: "remove", line: l })}
             />

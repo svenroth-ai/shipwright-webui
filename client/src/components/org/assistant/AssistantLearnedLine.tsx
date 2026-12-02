@@ -10,12 +10,13 @@
  * shown muted as "not read": it cannot be edited (Leadwright says "remove it
  * instead"), only removed. A removal asks once more, in the line, before it
  * is sent. While any change runs, or the list is being read again (its hashes
- * may be stale), every button is off. The editor stays open until the list
- * answers with the changed line (a new hash remounts it, see the list's key),
- * so a refused edit keeps what the operator typed.
+ * may be stale), every button is off. The editor stays open until the change
+ * succeeds (then `savedNonce` closes it, and a new hash remounts the line, see the
+ * list's key), so an edit refused for a reason other than a conflict keeps what the
+ * operator typed; a conflict replaces the line with the current one.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { LearningLineView } from "../../../lib/learningsApi";
 
@@ -37,12 +38,17 @@ export interface LearnedLineProps {
   pending: boolean;
   onEdit: (line: LearningLineView, text: string) => void;
   onRemove: (line: LearningLineView) => void;
+  /** Counts successful saves of THIS line: the editor closes when it changes, also when Leadwright kept the same hash. */
+  savedNonce: number;
 }
 
-export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove }: LearnedLineProps) {
+export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove, savedNonce }: LearnedLineProps) {
   const words = line.valid ? learningLineWords(line.text) : null;
   const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
   const [draft, setDraft] = useState(words ?? "");
+  useEffect(() => {
+    if (savedNonce > 0) setMode("view");
+  }, [savedNonce]);
   const n = line.line;
   const shown = line.text.replace(/^- /, "");
   const muted = line.folded || !line.valid;
