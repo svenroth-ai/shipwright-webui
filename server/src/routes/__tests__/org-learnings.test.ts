@@ -194,7 +194,9 @@ describe("POST /api/org/leads/:leadId/learnings/fold — `leadwright learning fo
     expect((await fold(hono, { listHash: HASH }, { ...BROWSER, "sec-fetch-site": "cross-site" })).status).toBe(403);
     expect((await fold(hono, { listHash: HASH }, { ...BROWSER, "content-type": "text/plain" })).status).toBe(415);
     expect(runOperatorCli).not.toHaveBeenCalled();
-    expect(audit.map((e) => e.outcome)).toEqual(["refused", "refused"]);
+    // WU 14D: the operator guard runs before orgWriteGuard (as on the approval routes), so the cross-site call is an
+    // audited refusal too; the form post passes the guard (audited) and orgWriteGuard answers its 415.
+    expect(audit.map((e) => e.outcome)).toEqual(["refused", "refused", "refused", "passed"]);
   });
 
   // @covers FR-01.71

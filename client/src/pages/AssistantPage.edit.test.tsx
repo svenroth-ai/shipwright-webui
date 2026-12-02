@@ -50,6 +50,7 @@ function view(over: Partial<AssistantPageView> = {}): AssistantPageView {
     writeRoots: ["C:/content/drafts"],
     budgetUsd: 20,
     finished: [],
+    finishedTotal: 0,
     finishedError: null,
     ...over,
   };

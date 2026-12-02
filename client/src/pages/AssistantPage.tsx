@@ -5,7 +5,8 @@
  * Settings, Doing now, Waiting for you, What it learned and What it finished.
  * Every Edit opens the wizard's step as a dialog and the control hint's Fix
  * creates a skill-check task with control on (WU 9B); Fold is WU 10's;
- * Waiting for you is filled by 14D.
+ * Waiting for you carries the same Approve, Decline and Discuss as the
+ * Inbox (14D).
  *
  * Presence gating (WU B1): the page shows only when Leadwright's state file
  * exists. `absent` shows the shared "not set up" sentence; `broken` shows the
@@ -62,7 +63,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
           <div className="flex min-w-0 flex-col gap-[18px]">
             <AssistantSettings view={view} />
             <AssistantDoingNow id={view.id} />
-            <AssistantWaiting />
+            <AssistantWaiting id={view.id} />
           </div>
           <div className="flex min-w-0 flex-col gap-[18px]">
             <AssistantLearned id={view.id} />

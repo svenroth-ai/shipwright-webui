@@ -1,23 +1,23 @@
 /*
  * AssistantItems.test.tsx — the Inbox's list of what assistants wait on
- * (assistant-sessions WU 6, AS-19): the open items of Leadwright's state file,
- * counted as open, with no standing warning when Leadwright is simply absent
- * and an honest one when its state cannot be read.
+ * (assistant-sessions WU 6 + WU 14D, AS-19): the open items of Leadwright's
+ * state file, counted as open, with no standing warning when Leadwright is
+ * simply absent and an honest one when its state cannot be read; each with
+ * Approve, Decline and Discuss in the row and in its detail sheet.
  */
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import InboxPage from "../InboxPage";
-import { itemSentence } from "./AssistantItems";
-import { fetchAssistantItems, type AssistantItemView } from "../../lib/itemsApi";
+import { approveItem, fetchAssistantItems, type AssistantItemView } from "../../lib/itemsApi";
 import { fetchFoldReminders } from "../../lib/learningsApi";
 import { ApiError } from "../../lib/externalApi";
 
 vi.mock("../../lib/itemsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/itemsApi")>();
-  return { ...actual, fetchAssistantItems: vi.fn() };
+  return { ...actual, fetchAssistantItems: vi.fn(), approveItem: vi.fn(), declineItem: vi.fn() };
 });
 vi.mock("../../lib/learningsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/learningsApi")>();
@@ -33,6 +33,7 @@ vi.mock("../../hooks/useProjects", () => ({ useProjects: vi.fn(() => ({ data: []
 vi.mock("../../hooks/useLaunchTask", () => ({ useLaunchTask: vi.fn(() => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false })) }));
 
 const items = vi.mocked(fetchAssistantItems);
+const approve = vi.mocked(approveItem);
 const folds = vi.mocked(fetchFoldReminders);
 
 const item = (over: Partial<AssistantItemView> = {}): AssistantItemView => ({
@@ -43,7 +44,6 @@ const item = (over: Partial<AssistantItemView> = {}): AssistantItemView => ({
   at: "2026-12-02T10:00:00Z",
   reason: null,
   outputName: "Content plan",
-  outputRef: "plans/week-49.md",
   sessionTaskId: null,
   ...over,
 });
@@ -70,6 +70,7 @@ describe("Inbox assistant items (WU 6)", () => {
     renderInbox();
     const row = await screen.findByTestId("inbox-assistant-item-item-1");
     expect(row.textContent).toContain("Content planner proposes Content plan for your approval.");
+    expect(row.className).toContain("is-ax");
     expect(screen.getByTestId("inbox-assistant-item-open-item-1").getAttribute("href")).toBe("/org/assistants/planner");
     expect(screen.getByTestId("inbox-header-count").textContent).toBe("(1 open)");
     expect(screen.queryByTestId("inbox-empty")).toBeNull();
@@ -104,20 +105,35 @@ describe("Inbox assistant items (WU 6)", () => {
   });
 
   // @covers FR-01.71
-  it("the Inbox page shows no Approve, Decline or Discuss for an item yet (WU 14D) and never writes into a session", async () => {
+  it("given a content plan waits, its row shows Approve, Decline and Discuss; Approve decides it and the list is read again", async () => {
     folds.mockResolvedValue({ reminders: [] });
-    items.mockResolvedValue({ items: [item({ kind: "assistant_approval", sessionTaskId: "task-1" })] });
+    items.mockResolvedValueOnce({ items: [item({ sessionTaskId: "task-1" })] }).mockResolvedValue({ items: [] });
+    approve.mockResolvedValue({ id: "item-1", kind: "output_approval", state: "approved", result: "approved", outputStatus: "approved" });
     renderInbox();
     const row = await screen.findByTestId("inbox-assistant-item-item-1");
-    expect(row.textContent).toContain("was approved by an assistant and waits for your confirm");
-    expect(row.querySelectorAll("button")).toHaveLength(0);
+    const names = within(row).getAllByRole("button").map((b) => b.textContent?.trim());
+    expect(names).toEqual(expect.arrayContaining(["Approve", "Decline…", "Discuss"]));
+    fireEvent.click(within(row).getByTestId("inbox-assistant-item-actions-item-1-approve"));
+    await waitFor(() => expect(approve).toHaveBeenCalledWith("item-1"));
+    // Approving does not open the detail sheet, and the item leaves once Leadwright says it is decided.
+    expect(screen.queryByTestId("inbox-assistant-item-detail-item-1")).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId("inbox-assistant-item-item-1")).toBeNull());
+    expect(items.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
   // @covers FR-01.71
-  it("says each kind in words, and an unknown kind of a newer Leadwright still reads", () => {
-    expect(itemSentence(item({ kind: "brake" }))).toBe("hit a loop brake and waits for you.");
-    expect(itemSentence(item({ kind: "message" }))).toContain("message");
-    expect(itemSentence(item({ kind: "somethingNew" }))).toBe("waits for you.");
-    expect(itemSentence(item({ kind: "output_approval", outputName: null }))).toBe("proposes an output for your approval.");
+  it("the title opens the detail sheet with the same three actions in the light tone", async () => {
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [item({ kind: "assistant_approval", sessionTaskId: "task-1", reason: "Reads well." })] });
+    renderInbox();
+    const row = await screen.findByTestId("inbox-assistant-item-item-1");
+    expect(row.textContent).toContain("was approved by an assistant and waits for your confirm");
+    fireEvent.click(screen.getByTestId("inbox-assistant-item-title-item-1"));
+    const sheet = await screen.findByTestId("inbox-assistant-item-detail-item-1");
+    expect(within(sheet).getByTestId("inbox-assistant-item-reason-item-1").textContent).toBe("Reads well.");
+    for (const verb of ["approve", "decline", "discuss"]) {
+      expect(within(sheet).getByTestId(`inbox-assistant-item-detail-actions-item-1-${verb}`)).toBeTruthy();
+    }
+    expect(within(sheet).getByTestId("inbox-assistant-item-detail-actions-item-1-approve").className).toContain("btn-primary");
   });
 });

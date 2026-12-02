@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** Yes \u2014 this is a UI component wiring existing routes, not a new standing mechanism; the only permanent additions are a shared component (fine) and a CSP header on an existing route (fine, and necessary before adding one-click actions).\n\n2. **The smallest thing that would do.** Option A without the CSP second-guessing: one shared component calling the WU 6 routes, the existing design-review route gaining a `Content-Security-Policy: sandbox allow-scripts` header with `allow-same-origin` dropped from the iframe. No new route, store, credential, or service.\n\n3. **What it costs to keep.** Whoever changes Leadwright's item kinds must update the shared component's display and the fence test; that obligation already exists via the read-side list and the schema-sync test, so it grows only marginally.\n\n4. **What it forecloses.** none identified \u2014 the inbox-no-writepath fence is preserved, and the CSP sandbox makes future one-click additions safer rather than harder.\n\n5. **Findings.**\n\n- Category: existence\n- Severity: low\n- Finding: The CSP-sandbox half of the plan is fixing an accepted 4A3 residual, not a 14D requirement; bundling it here is justified only because 14D adds the one-click actions that make the residual exploitable, but it must not block or inflate the UI work.\n- Suggestion: Ship the component work independently of the design-review origin fix; treat the CSP change as its own small change on the same route, first.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Decision.** Choose A. A shared action component is proportionate to frequent operator decisions, and the existing design-asset route can isolate agent-authored pages with a sandbox CSP.\n2. **Smallest workable change.** Use one component in all three views. Send Approve and Decline through the existing item routes, and have Discuss open the originating terminal session. Apply the opaque-origin sandbox on the existing design-asset route.\n3. **Ongoing cost.** Whoever changes Leadwright item kinds must keep the shared actions and the Inbox no-write fence correct. The design viewer must preserve the sandbox as it evolves.\n4. **What it forecloses.** Design previews that rely on direct access to WebUI same-origin APIs or storage will need a different integration.\n5. **Findings.** No findings.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-02-14d-assistant-item-actions",
+    "at": "2026-12-02T14:49:59.360016+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "approve"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=approve"
+  }
+}

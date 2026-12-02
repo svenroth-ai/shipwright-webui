@@ -1,0 +1,125 @@
+{
+  "run_id": "iterate-2026-12-02-14d-assistant-item-actions",
+  "date": "2026-12-02T15:37:33.213098Z",
+  "event_at": "2026-12-02T15:24:51.665202+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "prior_source": "keyword",
+  "branch": "iterate/campaign-14D-assistant-item-actions",
+  "spec": ".shipwright/planning/iterate/campaigns/assistant-sessions/sub-iterates/14D-assistant-item-actions.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-02-14d-assistant-item-actions",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "The Inbox row, the Inbox detail sheet and the assistant page show the same Approve, Decline and Discuss",
+        "disposition": "tested",
+        "evidence": "client AssistantItems.test.tsx, AssistantWaiting.test.tsx, AssistantItemActions.test.tsx (passed in WSL F0, commit b0582ce2); e2e assistant-item-actions.spec.ts (passed in F0.5 Playwright on Windows, 16/16)"
+      },
+      {
+        "behavior": "Approve calls item approve once and nothing is typed into any session",
+        "disposition": "tested",
+        "evidence": "AssistantItemActions.test.tsx + assistant-item-actions-no-writepath.test.ts (passed in WSL F0, commit b0582ce2); e2e asserts no /api/terminal traffic (passed in F0.5 Playwright on Windows, 16/16)"
+      },
+      {
+        "behavior": "Decline asks for a reason and sends it trimmed; a blank reason sends nothing",
+        "disposition": "tested",
+        "evidence": "AssistantItemActions.test.tsx (passed in WSL F0, commit b0582ce2)"
+      },
+      {
+        "behavior": "Discuss opens exactly that item's session terminal and decides nothing; disabled without a session",
+        "disposition": "tested",
+        "evidence": "AssistantItemActions.test.tsx (passed in WSL F0, commit b0582ce2); e2e assistant-item-actions.spec.ts (passed in F0.5 Playwright on Windows, 16/16)"
+      },
+      {
+        "behavior": "A verb Leadwright refuses for a kind is disabled with a sentence; a newer kind gets no Approve",
+        "disposition": "tested",
+        "evidence": "AssistantItemActions.test.tsx (passed in WSL F0, commit b0582ce2)"
+      },
+      {
+        "behavior": "A failure that may hide a write holds Approve and Decline for that item everywhere until a real read; a definite refusal does not hold",
+        "disposition": "tested",
+        "evidence": "AssistantItemActions.test.tsx (two-instance, failed re-read, other item's edit, mayHaveRun cases) (passed in WSL F0, commit b0582ce2)"
+      },
+      {
+        "behavior": "The three actions are visible without hover at 375 px and on desktop",
+        "disposition": "tested",
+        "evidence": "e2e assistant-item-actions.spec.ts (passed in F0.5 Playwright on Windows, 16/16)"
+      },
+      {
+        "behavior": "An ordinary session question still shows only Answer in the terminal",
+        "disposition": "tested",
+        "evidence": "e2e inbox-awaiting-user.spec.ts and inbox-lead-question-discuss-terminal.spec.ts (passed in F0.5 Playwright on Windows, 16/16)"
+      },
+      {
+        "behavior": "Approve, decline and trust are success only when Leadwright's reply says what was asked; refusals drop current and problems; bodies over 8 KB get 413; trust without leadwright.json is 404",
+        "disposition": "tested",
+        "evidence": "server org-approvals.hardening.test.ts, org-approvals.test.ts (passed in WSL F0, commit b0582ce2)"
+      },
+      {
+        "behavior": "A design-review page (Origin null) is refused on approve, confirm and trust",
+        "disposition": "tested",
+        "evidence": "org-approvals.hardening.test.ts (passed in WSL F0, commit b0582ce2); e2e 100-design-gate-review.spec.ts drives the sandboxed viewer (passed in F0.5 Playwright on Windows, 16/16)"
+      },
+      {
+        "behavior": "Design responses carry the sandbox CSP; the bridge posts to * and stands in for refused storage; the overlay accepts only its own iframe",
+        "disposition": "tested",
+        "evidence": "serve.test.ts (bridge run in a vm), MockupReviewOverlay.test.tsx (passed in WSL F0, commit b0582ce2)"
+      },
+      {
+        "behavior": "What it finished carries the newest 100 and the total; the More dialog says so",
+        "disposition": "tested",
+        "evidence": "assistant-page-view.test.ts, AssistantPage.test.tsx (passed in WSL F0, commit b0582ce2)"
+      },
+      {
+        "behavior": "The item view no longer carries the output's reference; the server and client mirrors match",
+        "disposition": "tested",
+        "evidence": "org-items-schema-sync.test.ts, org-approvals.test.ts (passed in WSL F0, commit b0582ce2)"
+      },
+      {
+        "behavior": "The assistant page says when the roster or the item list could not be read",
+        "disposition": "tested",
+        "evidence": "AssistantWaiting.test.tsx (passed in WSL F0, commit b0582ce2)"
+      },
+      {
+        "behavior": "The fold route runs the operator guard before the org write guard",
+        "disposition": "tested",
+        "evidence": "org-learnings.test.ts (passed in WSL F0, commit b0582ce2)"
+      }
+    ],
+    "counts": {
+      "testable": 15,
+      "tested": 15,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 3,
+      "covered_acs": 3
+    }
+  },
+  "surface_verification": {
+    "run_id": "iterate-2026-12-02-14d-assistant-item-actions",
+    "surface": "web",
+    "tests_run": 16,
+    "exit_code": 0,
+    "runner": "cmd /c npm --prefix client run test:e2e:chromium -- client/e2e/flows/assistant-item-actions.spec.ts client/e2e/flows/100-design-gate-review.spec.ts client/e2e/flows/approvals-trust.spec.ts client/e2e/flows/org-page.decisions-proposed-entry-view.spec.ts client/e2e/flows/02-inbox.spec.ts client/e2e/flows/inbox-awaiting-user.spec.ts client/e2e/flows/inbox-lead-question-discuss-terminal.spec.ts client/e2e/flows/inbox-reminders-followups.spec.ts",
+    "justification": "The Inbox row, its sheet and the assistant page were driven in real Chromium (isolated stack): three actions visible at 375 px and on desktop, Approve with no terminal traffic, Discuss to that task's terminal, the sandboxed design viewer flow, the approvals trust flow and the existing Inbox flows."
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_auth",
+    "touches_billing",
+    "touches_build",
+    "touches_io_boundary",
+    "touches_migrations",
+    "touches_public_api",
+    "touches_rls",
+    "touches_shared_infra"
+  ]
+}

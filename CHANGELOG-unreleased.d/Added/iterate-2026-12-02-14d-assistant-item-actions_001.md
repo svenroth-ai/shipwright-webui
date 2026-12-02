@@ -1,0 +1,1 @@
+Approve, Decline and Discuss on every item an assistant waits on, in the Inbox row, the Inbox detail sheet and the assistant page's Waiting for you, always visible also on a phone; Discuss opens that item's session terminal and types nothing

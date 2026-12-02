@@ -18,6 +18,7 @@
  */
 
 import { timingSafeEqual, createHash } from "node:crypto";
+import type { MiddlewareHandler } from "hono";
 
 import { pathGuard } from "../../core/path-guard.js";
 
@@ -63,6 +64,15 @@ export function isAllowedOrgRouteHost(host: string): boolean {
   if (h === "::1") return true;
   return isLoopbackIPv4(h) || isTailscaleRangeIPv4(h);
 }
+
+/**
+ * The bind-host allowlist as a route middleware (403 `host_not_allowed`) for
+ * the operator routes mounted on their own (fold, approvals): one copy, not one
+ * per route file (assistant-sessions WU 14D).
+ */
+export const hostAllowlist =
+  (honoHost: string): MiddlewareHandler =>
+  async (c, next) => (isAllowedOrgRouteHost(honoHost) ? next() : c.json({ error: "host_not_allowed" }, 403));
 
 // ---------------------------------------------------------------------------
 // Secret gate (FR-04.38 Auflage 2).

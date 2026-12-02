@@ -1,0 +1,434 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-02-14d-assistant-item-actions",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T15:30:59.208555+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The CLI contract declines `message` items (\"message refused\" for decline), but the component spec says every item gets all three buttons \"with per-kind enablement\". The plan doesn't say what a `message` item shows instead of Decline, or what an `output_approval` shows for any verb it can't take. If the button set varies by kind, the acceptance criterion \"inbox and assistant page show the same three buttons\" is ambiguous for message items, and a disabled Decline with no explanation is a poor operator experience.",
+          "suggestion": "Specify per-kind button states explicitly (enabled/disabled-with-tooltip) in the component contract, and add a unit test per item kind. For message items, state whether Decline is hidden or disabled and why.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The `learning_fold` question carried over from WU 10 (\"if AS-19 applies to this item kind… otherwise keep the link and say why in 14D's spec\") is not answered anywhere in the mini-plan. AssistantItems excludes the kind, but the plan should record the decision so the fold reminder doesn't silently diverge from the new action rows.",
+          "suggestion": "Add one line: fold reminders keep the link-only display, Approve-via-fold is out of scope for 14D (or in, with the `--if-match` listHash flow — which would be real extra work and should be a follow-up).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "The design-artifact sandbox fix (item 6) relies on the host \"accepting origin `null` from its own iframe only\". In practice, verifying \"its own iframe\" needs a concrete mechanism — comparing `event.source` against the known iframe's `contentWindow` — and `postMessage(..., '')` from the sandboxed bridge means any embedded content can message the host. Since the host's operator routes are the prize, the acceptance test must be \"a design page cannot POST an operator route\", not just \"CSP header present\".",
+          "suggestion": "Specify the source-window check explicitly and make the E2E gate-flow test actually attempt a fetch/POST to `/api/org/items/:id/approve` from inside the design iframe and assert failure. Also verify `outcomeUnknown`-bearing routes can't be reached from the sandboxed origin at all (Sec-Fetch-Site from an opaque origin should fail the guard — assert it).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The plan drops `confirmOutput` from the client API while the WU 6 carry-over explicitly asks for `approveItem`, `declineItem`, and `confirmOutput` plus mirrored `OutputConfirmView`. Using `item approve` for assistant_approval is defensible, but the schema-sync test extension should still mirror `ItemDecisionView` and the approve/decline paths fully; if `confirmOutput` is intentionally omitted, record it so the carry-over isn't read as unaddressed.",
+          "suggestion": "Either add `confirmOutput` (small, harmless) or add an explicit \"not needed, item approve covers it\" note tied to the WU 6 finding, and assert the decision-view shape in schema-sync.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The 502 `outcomeUnknown: true` flow: the plan says \"re-read the item after every attempt\", but doesn't cover the race where the re-read itself fails (Leadwright momentarily down). Buttons should be re-enabled only when the re-read succeeds, and the \"may have been decided\" copy needs to survive a failed re-read.",
+          "suggestion": "Handle re-read failure distinctly: keep pending disabled, show \"unknown — check the session/assistant page later\" rather than pretending the item state is fresh.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Inbox rows becoming Triage-look rows (`.inbox-row.is-ax`) plus a detail sheet is the biggest blast radius on existing functionality; the plan has no mention of keyboard/focus behavior for the new row group, and the carried focus-order e2e fix shows this area is sensitive.",
+          "suggestion": "Include the decisions-page focus-order fix (already listed, good) and add a quick a11y pass assertion for the new inbox rows (row is focusable, actions reachable, decline popover traps focus) — reuse the existing Triage row tests as the template.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Decline's reason popover at 375 px: a popover anchored to a phone-width row can overflow; the spec mandates visibility of three actions at 375 px but says nothing about the popover's placement/behavior on small screens or when the row is near the viewport bottom.",
+          "suggestion": "Decide popover-vs-bottom-sheet for <500 px and test it in the 375 px E2E.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "bodyLimit` at ~8 KB applied where? If applied only to approval routes, fine; if applied globally, other POSTs (list route with large payloads?) could newly 413. The plan says \"8 KB bodyLimit (413)\" without scope.",
+          "suggestion": "Scope it to the approval/decline routes (or state the global cap is already larger) and add a 413 test.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-02T14:55:20.931085+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review findings\n\n- **Category: edge-case — Severity: high**\n  Finding: The CLI contract declines `message` items (\"message refused\" for decline), but the component spec says every item gets all three buttons \"with per-kind enablement\". The plan doesn't say what a `message` item shows instead of Decline, or what an `output_approval` shows for any verb it can't take. If the button set varies by kind, the acceptance criterion \"inbox and assistant page show the same three buttons\" is ambiguous for message items, and a disabled Decline with no explanation is a poor operator experience.\n  Suggestion: Specify per-kind button states explicitly (enabled/disabled-with-tooltip) in the component contract, and add a unit test per item kind. For message items, state whether Decline is hidden or disabled and why.\n\n- **Category: edge-case — Severity: medium**\n  Finding: The `learning_fold` question carried over from WU 10 (\"if AS-19 applies to this item kind… otherwise keep the link and say why in 14D's spec\") is not answered anywhere in the mini-plan. AssistantItems excludes the kind, but the plan should record the decision so the fold reminder doesn't silently diverge from the new action rows.\n  Suggestion: Add one line: fold reminders keep the link-only display, Approve-via-fold is out of scope for 14D (or in, with the `--if-match` listHash flow — which would be real extra work and should be a follow-up).\n\n- **Category: security — Severity: medium**\n  Finding: The design-artifact sandbox fix (item 6) relies on the host \"accepting origin `null` from its own iframe only\". In practice, verifying \"its own iframe\" needs a concrete mechanism — comparing `event.source` against the known iframe's `contentWindow` — and `postMessage(..., '*')` from the sandboxed bridge means any embedded content can message the host. Since the host's operator routes are the prize, the acceptance test must be \"a design page cannot POST an operator route\", not just \"CSP header present\".\n  Su […truncated]\n\n[openai] 1. **Category** approach · **Severity** medium  \n   **Finding** The plan promises three actions for every open item, but the CLI refuses Decline for `message` and the plan leaves `learning_fold` unresolved. Approving a message delivers it, so the effect should be clear before the operator acts.  \n   **Suggestion** Define an action matrix by item kind across all three surfaces. Specify how unsupported actions appear, explain what approving a message does, and explicitly keep `learning_fold` on the existing reminder flow unless AS-19 requires the separate fold operation with the list hash the operator saw.\n\n2. **Category** risk · **Severity** high  \n   **Finding** Re-reading after every attempt does not by itself prevent a second decision while the refresh is in flight or after it fails. After an `outcomeUnknown` response, the inbox row and detail sheet could still offer actions against the same stale item.  \n   **Suggestion** Share pending and reconciliation state by item ID across the action surfaces. After an ambiguous result, keep Approve and Decline disabled until a fresh read confirms the item is still open. If the read fails, offer a refresh rather than another mutation. Test this with both inbox surfaces mounted.\n\n3. **Category** dependency · **Severity** medium  \n   **Finding** The mini-plan names `sessionTaskId` and a task terminal deep link without establishing that the ID identifies the exact originating session. If a task can have multiple sessions or be resumed into a new one, the link could land in the wrong terminal.  \n   **Suggestion** Verify that the existing read model and terminal route preserve session identity. If the link resolves only by task, carry the originating session ID and use a session-specific destination. Test two items tied to different sessions.\n\n4. **Category** security · **Severity** medium  \n   **Finding** The opaque-origin sandbox addresses the operator-route risk, but `event.source` only identifies the iframe. It d […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "client/src/components/external/MockupReviewOverlay.tsx",
+          "line": 148,
+          "finding": "The preview can still hide part of what is saved. The <pre> is capped at max-h-[30vh] and scrolls, so the agent script can post a text with a harmless start and a crafted tail below the fold, and Save writes the tail too. The script may also post first, ahead of the operator's own Export, which is then dropped silently. The sentence 'If it is not what you exported, press Discard' relies on the operator reading all of it. Bidi-control or invisible characters in the text could also make the displayed and the saved text read differently.",
+          "suggestion": "Show the line and character count next to Save, or keep Save disabled until the preview has been scrolled to the end. Strip or visibly mark bidi and invisible characters in the preview. The write route could also refuse them, the way org-approvals' hasForbiddenChar does.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/external/design-review/feedback-write.ts",
+          "line": 70,
+          "finding": "Carried over to WU 7: the feedback-write gate refuses only Origin null and cross-site or same-site fetch metadata, never an untrusted Origin. In 'any' mode, over plain http, another site can pass the text/markdown preflight and write a feedback round.",
+          "suggestion": "When an Origin is present, require trustedOriginPolicy.isOwnOrigin or isAllowed, or record the any-mode residual.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/lib/resolveTrustedOrigins.ts",
+          "line": 212,
+          "finding": "Carried over to WU 7: in 'any' mode the CORS middleware (index.ts:113) and the terminal WebSocket gate (index.ts:771) accept Origin 'null'. In that opt-in mode an opaque-origin design page can still open a terminal socket and read CORS responses. This predates 14D.",
+          "suggestion": "Make isAllowed reject the literal 'null' origin in every mode, or record that design isolation holds only in the loopback, allowlist and tailscale modes.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "maintainability",
+          "file": "server/src/routes/org-assistant-edit.ts",
+          "line": 195,
+          "finding": "Carried over to WU 7: org-assistant-edit.ts (9B, from main) still defines its own private hostAllowlist, identical to the shared one in _helpers.ts:73.",
+          "suggestion": "Import hostAllowlist from ../external/org/_helpers.js and delete the local copy.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "tests",
+          "file": "client/src/pages/inbox/AssistantItems.test.tsx",
+          "line": 108,
+          "finding": "Carried over to WU 7: acceptance criterion 3 ('an ordinary session question shows only Answer in the terminal') has no test asserting that a session question row carries no Approve, Decline or Discuss.",
+          "suggestion": "Add an InboxPage-level test with a session question row next to an assistant item. Assert that the question row has the Answer in the terminal button and no inbox-assistant-item-actions test IDs.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "maintainability",
+          "file": "client/src/components/org/assistant/AssistantFinished.tsx",
+          "line": 4,
+          "finding": "Carried over to WU 7: 'What it finished' still sends and renders output.ref, which may be a host path. The component's header comment still says the server sends every finished output, which has been untrue since the FINISHED_MAX cap of 100.",
+          "suggestion": "Update the header comment to say the newest 100 plus the total. Drop ref or make it relative in assistant-page-view.ts.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T21:24:06.517026+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "run_id iterate-2026-12-02-14d-assistant-item-actions. Re-review at pinned head 4f6d6591e0252d74868414dfdd3ab8a384f96da2 (merge-base 704b03c6). The delta from e5806b219 is client/src/components/external/MockupReviewOverlay.tsx plus its unit and e2e tests. The medium finding (the operator could not see what Save writes) is fixed: what Save writes is now exactly the text shown, and the frame cannot change it. No high findings remain; the open items are one new low and five WU 7 carry-overs. No shell, so no tests were run; everything below is from reading the code at this head. What I checked: (1) Can the frame still change what is saved? No. handleMessage (line 72) keeps prev while it is pending or saving, so after the first post nothing the frame sends changes save.markdown until the operator presses Discard or Save, or closes the overlay. The origin null, event.source and payload checks are unchanged (lines 64-66). (2) Can a stale closure in confirmSave write a different te […truncated]"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "boundary-and-contract",
+          "file": "client/src/components/external/MockupReviewOverlay.tsx",
+          "line": 72,
+          "finding": "Claim under doubt: With the host Save and preview, a design page can no longer approve its own mockups — The viewer is agent script and owns the Export button. On the operator's real Export click, it can post a different markdown, for example CHANGES turned into APPROVED, or extra APPROVED entries below the visible part of the preview. The pre is capped at max-h-[30vh] and scrolls (line 148). The operator has just clicked Export and expects 'Feedback ready. Save it?', so the timing gives nothing away. 'First post wins' also lets the page post first and fill the pending slot before the real export. The host shows the text, but nothing makes the per-screen verdicts stand out. The one barrier left is the operator reading a long scrolled block. A third-party page reached by navigating the iframe (allowed under the sandbox) passes the same origin 'null' and source check. This is far smaller than the earlier HIGH doubt.",
+          "suggestion": "Parse the per-screen verdicts on the host (the same regex as design_gate_feedback.py) and show them as a short summary next to Save, for example '3 APPROVED, 1 CHANGES'. Or accept this as a residual risk in writing: verdicts entered in agent-authored UI can only be checked by reading them.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "concurrency-and-ordering",
+          "file": "client/src/components/assistant-items/AssistantItemActions.tsx",
+          "line": 107,
+          "finding": "Claim under doubt: After an ambiguous reply, Approve/Decline stay held until a read shows whether the item was decided (CARRIED TO WU 7) — Unchanged at 4f6d6591e. A drop on the client side ends the hold at the next successful list read. The server-side CLI is not aborted (org-approvals.ts:192 has no abort signal), so that read can come before the CLI writes. Approve or Decline then come back for an item that is still being decided. Only Leadwright's own state check prevents a double decision.",
+          "suggestion": "Carried to the WU 7 spec: a server-side 409 for a decision already in flight on the same item.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary-and-contract",
+          "file": "server/src/lib/resolveTrustedOrigins.ts",
+          "line": 212,
+          "finding": "Claim under doubt: Origin null and foreign pages are refused in every trusted-origin mode (CARRIED TO WU 7) — Unchanged. In 'any' mode, isAllowed('null') is true, so CORS (index.ts:113), the terminal WebSocket (terminal/routes.ts:134) and the countersign/reject routes over plain http (org-write-guard.ts:26) all accept a sandboxed page. feedback-write.ts now refuses 'null' itself. In 'any' mode over plain http, though, any other website's real Origin passes the preflight, and no Sec-Fetch-Site is sent, so it can still write a feedback round. The text/markdown preflight argument at feedback-write.ts:62 does not hold in that mode.",
+          "suggestion": "Carried to the WU 7 spec: treat 'null' as untrusted in isAllowed in every mode, and decide whether operator-verdict writes such as feedback-write and countersign should use the operator-route guard.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency-and-ordering",
+          "file": "client/src/components/assistant-items/AssistantItemActions.tsx",
+          "line": 66,
+          "finding": "Claim under doubt: The hold applies in every place the item is shown (ADR now says per tab; CARRIED TO WU 7) — The holds and the mutationKey only cover one QueryClient. A second tab, or a phone next to the desktop, can send a second decision. The ADR wording now matches the code. The risk itself stays open.",
+          "suggestion": "Covered by the same server-side in-flight 409 in WU 7.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden-coupling-and-blast-radius",
+          "file": "server/src/external/design-review/serve.ts",
+          "line": 115,
+          "finding": "Claim under doubt: The design viewer works for every user, including iOS Safari (CARRIED TO WU 7) — The storage stand-in was probed in Chromium only. If WebKit refuses the defineProperty, the viewer's localStorage calls at review-viewer-template.md:581/754, which have no guard, throw.",
+          "suggestion": "A webkit run of e2e flow 100 (carried).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden-coupling-and-blast-radius",
+          "file": "server/src/routes/org-learnings.ts",
+          "line": 135,
+          "finding": "Claim under doubt: The fold route's guards match the approval routes (CARRIED TO WU 7) — The route still has no bodyLimit, and c.req.json() at line 142 buffers a body of any size.",
+          "suggestion": "Add the 8 KB bodyLimit with a 413 (carried).",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T21:24:06.719506+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 10,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/assistant-items/AssistantItemActions.tsx (~lines 70–90, `heldSince` is `useState` per component instance)",
+          "line": null,
+          "finding": "The \"held after `outcomeUnknown`\" guarantee is per-component-instance. When the Inbox row and its detail sheet (or the assistant page) render `AssistantItemActions` for the same item simultaneously, a lost reply in one instance holds only that instance's Approve/Decline; the other instance's buttons stay enabled, so the operator can re-send the decision from the sibling without the required successful re-read. The mutation itself is shared via `mutationKey`, but `heldSince` is not.",
+          "suggestion": "Derive \"held\" from shared state — e.g. store `heldSince` in the query cache (a small meta entry keyed by item id, or a module-level map) that all instances read via `useSyncExternalStore`, so the hold applies to every instance of the item's actions.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "server/src/routes/org-approvals.ts (pickTrust, `trusted !== requested`)",
+          "line": null,
+          "finding": "Requiring the reply's `trusted` to equal the requested value breaks the legitimate idempotent case: `state trust clear` on an already-untrusted lead plausibly replies `trusted: false, changed: false` (the CLI reports final state; `changed` exists precisely to distinguish this). That success is now returned as 502 `leadwright_reply_invalid` with `outcomeUnknown: true`, holding the operator's buttons for a write that did exactly what was asked.",
+          "suggestion": "Accept a reply when either `trusted === requested` or `changed === false` (and `trusted === !requested` matches current state); only mismatched changed replies are 502. Verify against the vendored CLI contract's `state trust clear` semantics first.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/external/design-review/serve.ts (CSP for non-index files: no `frame-ancestors`)",
+          "line": null,
+          "finding": "Non-`index.html` artifacts (screens, `app.js`) now ship `Content-Security-Policy: sandbox allow-scripts allow-modals` with no `frame-ancestors`, so any third-party site can frame them. The comment argues an opaque viewer frames them, but dropping the directive entirely removes the previous third-party framing block that existed for all responses. On a tailscale-hosted instance (non-443 https per the 4A3 residual), other tailnet peers could embed these artifacts.",
+          "suggestion": "Keep a `frame-ancestors` on every response; for screens, something like `frame-ancestors 'self' 'null'` is not expressible — so keep `'self'` plus allow the sandboxed viewer case (e.g. `frame-ancestors 'self' http://localhost: https://.ts.net` or accept and ADR the residual explicitly).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/src/pages/inbox/AssistantItems.tsx (removed exports `itemSentence`, local `useAssistantItems` redefined as a re-export)",
+          "line": null,
+          "finding": "itemSentence` (and the shape of `useAssistantItems`) were previously exported from `./AssistantItems`; the diff moves them without a compat shim. Any file outside this diff that imports `itemSentence` from `pages/inbox/AssistantItems` will now fail to compile. Also, the re-export means callers who mock `pages/inbox/AssistantItems`' `useAssistantItems` (as its own tests do via `itemsApi`) may behave differently than callers who imported the hook directly before.",
+          "suggestion": "Grep the client for `from \"./AssistantItems\"` / `from \"../../pages/inbox/AssistantItems\"` and repoint any remaining importers to `assistantItemModel`/`useAssistantItems` before shipping.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/assistant-items/AssistantItemActions.tsx (held + `refetchInterval: false`)",
+          "line": null,
+          "finding": "If the re-read after a lost reply fails with a QUIET error (`leadwright_absent`, `host_not_allowed`), polling stops (`refetchInterval: false`) and only the manual \"Check again\" button can clear the hold. That is defensible, but the held message (\"Checking whether it was decided…\") then persists indefinitely with no indication polling stopped.",
+          "suggestion": "When held and the list query is not polling, change the held message to say so and point at \"Check again\" as the only way forward (a one-line copy change).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/external/design-review/__tests__/serve.test.ts (bridge storage test via `vm.runInNewContext`)",
+          "line": null,
+          "finding": "The vm test is a reasonable smoke, but `vm.runInNewContext` supplies `window` as a fresh object without `document`, `location`, etc.; the bridge only touches `window.parent.postMessage` and storage, so it passes — but it would also pass if the bridge broke the viewer's unguarded storage usage in the real browser (the stand-in lacks e.g. `Storage` prototype semantics, index assignment, `JSON` round-tripping guarantees beyond what's asserted). The E2E overlay flow is the real guard; fine, but don't treat this as proving the viewer works with the stand-in.",
+          "suggestion": "If an existing E2E flow exercises the design viewer with draft-in-localStorage, add an assertion there that the draft survives within a session (in-memory stand-in) so a real-browser regression is caught.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/assistant-items/AssistantItemActions.tsx",
+          "line": 69,
+          "finding": "The uncertain-outcome lock belongs to the component instance that submitted the decision. If the Inbox detail sheet receives `outcomeUnknown` and the list refresh fails offline, closing the sheet exposes the same item in the row with Approve and Decline enabled. The operator can retry before a successful read.",
+          "suggestion": "Store the lock by item ID in shared state that survives navigation and closing the sheet. Clear it after a successful fresh read and test the failed-refresh sequence across both surfaces.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/assistant-items/AssistantItemActions.tsx",
+          "line": 85,
+          "finding": "After a confirmed decision, the success handler only clears the form. If the subsequent list refresh fails offline, the shared query retains the old open item and both decision buttons become enabled again.",
+          "suggestion": "Remove the decided item from the shared open-items cache on success, then invalidate the list and assistant page to reconcile with the server. Test a successful decision followed by a failed refresh.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/assistant-items/useAssistantItems.ts",
+          "line": 36,
+          "finding": "A transport failure on the first load returns an empty list, `isPending: false`, and `error: null`. The assistant page then says “Nothing waits for you” even though it could not read the list.",
+          "suggestion": "Expose the initial transport failure to the assistant page and render its load-error state. Preserve the Inbox’s existing offline behavior.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/assistant-item-actions.spec.ts",
+          "line": 36,
+          "finding": "toBeVisible()` can pass for a button that sits outside the viewport or is clipped by its container. The 375 px test could stay green if a layout regression pushes Discuss off the phone screen.",
+          "suggestion": "Assert that all three button bounds fit within the viewport and any clipping container before hovering or clicking. Include the Inbox detail sheet in the mobile check.  Overall assessment: ship-with-fixes. The shared actions fit the requested design, but decision state needs to stay consistent across surfaces when a refresh fails. This review used the supplied diff because workspace access was blocked, so the tests and referenced brief and mockups were unverified.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-02T15:10:18.737338+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: bug\n  Severity: medium\n  File: client/src/components/assistant-items/AssistantItemActions.tsx (~lines 70–90, `heldSince` is `useState` per component instance)\n  Finding: The \"held after `outcomeUnknown`\" guarantee is per-component-instance. When the Inbox row and its detail sheet (or the assistant page) render `AssistantItemActions` for the same item simultaneously, a lost reply in one instance holds only that instance's Approve/Decline; the other instance's buttons stay enabled, so the operator can re-send the decision from the sibling without the required successful re-read. The mutation itself is shared via `mutationKey`, but `heldSince` is not.\n  Suggestion: Derive \"held\" from shared state — e.g. store `heldSince` in the query cache (a small meta entry keyed by item id, or a module-level map) that all instances read via `useSyncExternalStore`, so the hold applies to every instance of the item's actions.\n\n- Category: edge-case\n  Severity: medium\n  File: server/src/routes/org-approvals.ts (pickTrust, `trusted !== requested`)\n  Finding: Requiring the reply's `trusted` to equal the requested value breaks the legitimate idempotent case: `state trust clear` on an already-untrusted lead plausibly replies `trusted: false, changed: false` (the CLI reports final state; `changed` exists precisely to distinguish this). That success is now returned as 502 `leadwright_reply_invalid` with `outcomeUnknown: true`, holding the operator's buttons for a write that did exactly what was asked.\n  Suggestion: Accept a reply when either `trusted === requested` or `changed === false` (and `trusted === !requested` matches current state); only mismatched *changed* replies are 502. Verify against the vendored CLI contract's `state trust clear` semantics first.\n\n- Category: security\n  Severity: low\n  File: server/src/external/design-review/serve.ts (CSP for non-index files: no `frame-ancestors`)\n  Finding: Non-`index.html` artifacts (screens, `app.js`) n […truncated]\n\n[openai] - **Category:** spec  \n  **Severity:** medium  \n  **File:** client/src/components/assistant-items/AssistantItemActions.tsx:69  \n  **Finding:** The uncertain-outcome lock belongs to the component instance that submitted the decision. If the Inbox detail sheet receives `outcomeUnknown` and the list refresh fails offline, closing the sheet exposes the same item in the row with Approve and Decline enabled. The operator can retry before a successful read.  \n  **Suggestion:** Store the lock by item ID in shared state that survives navigation and closing the sheet. Clear it after a successful fresh read and test the failed-refresh sequence across both surfaces.\n\n- **Category:** bug  \n  **Severity:** medium  \n  **File:** client/src/components/assistant-items/AssistantItemActions.tsx:85  \n  **Finding:** After a confirmed decision, the success handler only clears the form. If the subsequent list refresh fails offline, the shared query retains the old open item and both decision buttons become enabled again.  \n  **Suggestion:** Remove the decided item from the shared open-items cache on success, then invalidate the list and assistant page to reconcile with the server. Test a successful decision followed by a failed refresh.\n\n- **Category:** bug  \n  **Severity:** low  \n  **File:** client/src/components/assistant-items/useAssistantItems.ts:36  \n  **Finding:** A transport failure on the first load returns an empty list, `isPending: false`, and `error: null`. The assistant page then says “Nothing waits for you” even though it could not read the list.  \n  **Suggestion:** Expose the initial transport failure to the assistant page and render its load-error state. Preserve the Inbox’s existing offline behavior.\n\n- **Category:** test  \n  **Severity:** low  \n  **File:** client/e2e/flows/assistant-item-actions.spec.ts:36  \n  **Finding:** `toBeVisible()` can pass for a button that sits outside the viewport or is clipped by its container. The 375 px test could stay green if a  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T21:24:05.219888+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "14D AC1 (FR-01.71 row 1709, AS-19): content plan waits -> Inbox and assistant pa",
+          "verdict": "matches",
+          "diff_location": "client/src/components/assistant-items/AssistantItemActions.tsx:84-254; client/src/pages/inbox/AssistantItems.tsx:70-72; client/src/components/org/assistant/AssistantSections.tsx:49-81; server/src/rout",
+          "reason": "One shared component (dark tone in the Inbox row, light in the detail sheet and Waiting for you) calls approveItem -> POST /api/org/items/:id/approve -> leadwright item approve with the operator secret server-side. pickDecision requires item.state === approved. Covered by AssistantItems.test.tsx:108, AssistantWaiting.test.tsx, org-approvals.hardening.test.ts:98-118, the no-writepath fence, and the e2e (no /api/terminal request or socket).",
+          "weakens": false
+        },
+        {
+          "ac": "14D AC2: Discuss opens exactly that item's session",
+          "verdict": "matches",
+          "diff_location": "client/src/components/assistant-items/AssistantItemActions.tsx:221-232; client/src/components/assistant-items/assistantItemModel.ts:29",
+          "reason": "navigate(buildTaskTerminalDeepLink(item.sessionTaskId)), disabled with a sentence when there is no session. Tested in AssistantItemActions.test.tsx:121 and e2e assistant-item-actions.spec.ts:92-95.",
+          "weakens": false
+        },
+        {
+          "ac": "14D AC3: an ordinary session question shows only Answer in the terminal",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/inbox/AssistantItems.tsx:28,71; client/src/pages/inbox/AssistantItemDialog.tsx:64",
+          "reason": "AssistantItemActions is used only for Leadwright assistant items. InboxResumeButton is untouched and keeps its test (InboxResumeButton.test.tsx:77). An InboxPage-level test is a recorded follow-up.",
+          "weakens": false
+        },
+        {
+          "ac": "14D AC4: at a 375 px viewport the three actions are visible without hover",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/assistant-items.css:34-45; client/e2e/flows/assistant-item-actions.spec.ts:43-57",
+          "reason": "The `.inbox-row.is-ax .triage-row-actions{visibility:visible}` rule applies at every width, with the buttons allowed to wrap. The e2e asserts toBeVisible in the Inbox and on the assistant page at 375x812 and on desktop with the mouse elsewhere. A pixel-bounds assertion is a recorded follow-up.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.71 row 1711 (iterate-added): a design-review page cannot approve, confirm ",
+          "verdict": "matches",
+          "diff_location": "server/src/external/design-review/serve.ts:169-170,231-232; client/src/components/external/MockupReviewOverlay.tsx:61-73,138-153; server/src/routes/__tests__/org-approvals.hardening.test.ts:176-198; s",
+          "reason": "Every design answer carries the sandbox CSP and nosniff; the iframe drops allow-same-origin. Opaque-origin POSTs to approve, decline, confirm and trust are 403 before the CLI runs. A design-feedback round is written only on the operator's Save click: the operator first sees the exact text, and the agent script cannot swap it while it is pending.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.45 (regression check, not a 14D claim): the Command Center hosts the desig",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/MockupReviewOverlay.tsx:61-101,138-153,173-195; server/src/external/design-review/feedback-write.ts:65-86; client/e2e/flows/100-design-gate-review.spec.ts:199-202",
+          "reason": "Export in the viewer is held and shown in a host preview. Save writes exactly that text as design-feedback-round{N}.md and shows 'Saved - Round N'; Discard drops it. Round numbering and the contract shape are unchanged. The WebUI's own same-origin text/markdown request still writes (feedback-write.test.ts:139). The e2e checks the preview, clicks Save and sees Round 1. One operator click is not a manual export, so the tracked FR-01.45 row (spec.md:72) holds.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T14:52:47.283892+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T14:50:22.382016+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

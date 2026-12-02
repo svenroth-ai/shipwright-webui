@@ -3,8 +3,10 @@
  * the Inbox's list of Leadwright items (assistant-sessions WU 6, AS-15, AS-19).
  * Verbatim client mirror of AssistantItemView, AssistantItemsView and TrustView:
  * `client/src/lib/itemsApi.ts` (CLAUDE.md DO-NOT #7), guarded by
- * `org-items-schema-sync.test.ts`. ItemDecisionView and OutputConfirmView have
- * no client caller until WU 14D's buttons.
+ * `org-items-schema-sync.test.ts`; ItemDecisionView is mirrored too (WU 14D's
+ * Approve / Decline buttons). OutputConfirmView has no client caller: the
+ * Inbox confirms an assistant's approval through `item approve` on its
+ * assistant_approval item, never through the confirm route (WU 14D).
  *
  *   GET  /api/org/assistant-items                  -> AssistantItemsView (B1's reader, no CLI)
  *   POST /api/org/items/:itemId/approve|decline    -> ItemDecisionView (`leadwright item approve|decline`, operator)
@@ -22,9 +24,12 @@ export interface AssistantItemView {
   assistantName: string;
   at: string;
   reason: string | null;
-  /** The output an output_approval or assistant_approval item is about, when the state file names it. */
+  /**
+   * The name of the output an output_approval or assistant_approval item is about, when the state file names it.
+   * The output's own reference (`Output.ref`, which may be a host path) is deliberately not here (WU 14D): Approve on
+   * the item decides the output (`item approve` also confirms an assistant_approval), so the Inbox never needs it.
+   */
   outputName: string | null;
-  outputRef: string | null;
   /** The session the item came from (Discuss opens it); null when it came from a beat. */
   sessionTaskId: string | null;
 }

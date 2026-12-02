@@ -92,16 +92,20 @@ test.describe("Org page — structured proposal view", () => {
 
     const c1 = page.getByRole("button", { name: `Countersign proposal from ${LEAD_ID} at ${TS1}` });
     const c2 = page.getByRole("button", { name: `Countersign proposal from ${LEAD_ID} at ${TS2}` });
-    // focus order inside the dialog: Close, then each row in list order (Countersign, Edit line, Reject)
+    // focus order inside the dialog: Close, then each row in list order (Countersign, Edit line, Add note, Reject;
+    // "Add note" is the countersign note toggle, DecisionEntryRow.tsx, which this test predates: assistant-sessions WU 14D)
     await page.getByRole("button", { name: "Close" }).focus();
     await page.keyboard.press("Tab");
     await expect(c1).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(row.getByRole("button", { name: /^Edit line of the proposal/ })).toBeFocused();
     await page.keyboard.press("Tab");
+    await expect(row.getByRole("button", { name: /^Add a note to the countersign of the proposal/ })).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(row.getByRole("button", { name: "Reject" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(c2).toBeFocused();
+    await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");

@@ -6,8 +6,10 @@
  * Same chart rules as `assistants-view.ts`: `reports_to` goes through
  * `chartParent` (an archived or unknown parent reads as the operator) and
  * `manages` is derived from the other non-archived records, never stored.
- * "What it finished" = every output of this assistant whose status is
- * `approved` or `rejected`, newest first; drafts and proposed outputs are
+ * "What it finished" = the outputs of this assistant whose status is
+ * `approved` or `rejected`, newest first, capped at the newest
+ * `FINISHED_MAX` with the total beside them (WU 14D: every Approve adds one,
+ * so the page never ships an unbounded list); drafts and proposed outputs are
  * still open, so they belong to "Waiting for you" (WU 14D), not here.
  */
 
@@ -43,6 +45,9 @@ function trustFlag(a: LeadwrightAssistant, approver: string): boolean {
   return typeof trust === "object" && trust !== null && Object.hasOwn(trust, approver) && (trust as Record<string, unknown>)[approver] === true;
 }
 
+/** At most this many finished outputs travel to the page (the More dialog says when there are more). */
+export const FINISHED_MAX = 100;
+
 /** Approved and rejected outputs of `id`, newest first (ties: id, for a stable order). */
 export function finishedOutputs(state: LeadwrightState, id: string): AssistantOutputView[] {
   const done: Array<AssistantOutputView & { t: number }> = [];
@@ -66,6 +71,7 @@ export function toAssistantPageView(state: LeadwrightState, id: string): Assista
     .map(([otherId, other]) => ({ id: otherId, name: other.name }))
     .sort((x, y) => (x.id < y.id ? -1 : 1));
   const approver = a.approver === undefined || a.approver === ORG_ROOT ? null : ref(state, a.approver);
+  const finished = state.outputsInvalid === undefined ? finishedOutputs(state, id) : [];
   return {
     id,
     rev: a.rev,
@@ -82,7 +88,8 @@ export function toAssistantPageView(state: LeadwrightState, id: string): Assista
     readRoots: stringList(a.readRoots),
     writeRoots: stringList(a.writeRoots),
     budgetUsd: budgetUsd(a),
-    finished: state.outputsInvalid === undefined ? finishedOutputs(state, id) : [],
+    finished: finished.slice(0, FINISHED_MAX),
+    finishedTotal: finished.length,
     finishedError: state.outputsInvalid ?? null,
   };
 }

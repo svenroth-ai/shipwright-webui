@@ -1,0 +1,97 @@
+/*
+ * Approve, Decline, Discuss on an assistant's item — real-browser check
+ * (FR-01.71, assistant-sessions WU 14D, AS-19). Runs through the isolated
+ * stack (npm run test:e2e): HOME is a fresh temp dir, and
+ * `<leads>/leadwright.json` is this file's own fixture, seeded and removed per
+ * test.
+ *
+ * What only a browser can show: the three actions are VISIBLE without hover
+ * (the `.inbox-row.is-ax` rule beats the hover-only action zone) at a 375 px
+ * phone width and on a wide desktop, in the Inbox and on the assistant page;
+ * and a decision never touches a session (no terminal request, no
+ * WebSocket). The isolated stack configures no Leadwright checkout, so the
+ * Approve POST is answered here in the browser; the CLI round trip is the
+ * server's own tests.
+ */
+import { test, expect, type Page } from "@playwright/test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
+import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
+
+const LEADS_ROOT = guardedLeadsRoot();
+const AT = "2026-12-02T10:00:00Z";
+const TASK = "7d3f0c2a-1b4e-4c5d-9e8f-0a1b2c3d4e5f";
+
+function writeState(itemState: "open" | "approved" = "open") {
+  const doc = JSON.parse(leadwrightStateJson({ planner: { name: "Content planner", stage: "proposes" } }));
+  doc.outputs = { "out-1": { rev: 2, assistant: "planner", name: "Content plan, week 49", ref: "plans/week-49.md", status: "proposed", at: AT } };
+  doc.items = { "item-1": { rev: 1, kind: "output_approval", assistant: "planner", ref: "out-1", at: AT, state: itemState, sessionTaskId: TASK } };
+  mkdirSync(LEADS_ROOT, { recursive: true });
+  writeFileSync(path.join(LEADS_ROOT, LEADWRIGHT_STATE_FILE), JSON.stringify(doc, null, 2), "utf8");
+}
+
+async function expectThreeVisible(page: Page, base: string) {
+  for (const verb of ["approve", "decline", "discuss"]) {
+    await expect(page.getByTestId(`${base}-${verb}`)).toBeVisible();
+  }
+}
+
+test.describe("Assistant item actions (assistant-sessions WU 14D)", () => {
+  test.afterEach(() => removeLeadsPath(LEADS_ROOT));
+
+  test.describe("at a 375 px phone width", () => {
+    test.use({ viewport: { width: 375, height: 812 } });
+
+    // @covers FR-01.71
+    test("the Inbox row and the assistant page show Approve, Decline and Discuss without hover", async ({ page }) => {
+      removeLeadsPath(LEADS_ROOT);
+      writeState();
+      await page.goto("/inbox");
+      await expect(page.getByTestId("inbox-assistant-item-item-1")).toBeVisible();
+      await expectThreeVisible(page, "inbox-assistant-item-actions-item-1");
+      await page.goto("/org/assistants/planner");
+      await expect(page.getByTestId("assistant-waiting-item-item-1")).toBeVisible();
+      await expectThreeVisible(page, "assistant-waiting-actions-item-1");
+    });
+  });
+
+  // @covers FR-01.71
+  test("on a wide desktop the actions are visible with the mouse elsewhere (never hover-only)", async ({ page }) => {
+    removeLeadsPath(LEADS_ROOT);
+    writeState();
+    await page.setViewportSize({ width: 1366, height: 860 });
+    await page.goto("/inbox");
+    await expect(page.getByTestId("inbox-assistant-item-item-1")).toBeVisible();
+    await page.mouse.move(2, 2);
+    await expectThreeVisible(page, "inbox-assistant-item-actions-item-1");
+  });
+
+  // @covers FR-01.71
+  test("Approve decides the item and touches no session; Discuss opens exactly its session", async ({ page }) => {
+    removeLeadsPath(LEADS_ROOT);
+    writeState();
+    const sessionTraffic: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().includes("/api/terminal")) sessionTraffic.push(r.url());
+    });
+    // The terminal socket is `/api/terminal/:id/ws` (Vite's own HMR socket is not a session).
+    page.on("websocket", (ws) => {
+      if (ws.url().includes("/api/terminal")) sessionTraffic.push(ws.url());
+    });
+    await page.route("**/api/org/items/item-1/approve", async (route) => {
+      expect(route.request().method()).toBe("POST");
+      writeState("approved"); // what Leadwright would have written
+      await route.fulfill({ json: { id: "item-1", kind: "output_approval", state: "approved", result: "approved", outputStatus: "approved" } });
+    });
+    await page.goto("/inbox");
+    await page.getByTestId("inbox-assistant-item-actions-item-1-approve").click();
+    await expect(page.getByTestId("inbox-assistant-item-item-1")).toBeHidden();
+    expect(sessionTraffic).toEqual([]);
+
+    writeState();
+    await page.reload();
+    await page.getByTestId("inbox-assistant-item-actions-item-1-discuss").click();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${TASK}\\?.*pane=terminal`));
+  });
+});

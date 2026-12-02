@@ -110,3 +110,35 @@ describe("POST /design-feedback (round-file write)", () => {
     expect(res.status).toBe(404);
   });
 });
+
+// assistant-sessions WU 14D 3f-bis (doubt review): the design viewer is agent-authored script in an opaque
+// origin. It must not be able to write a feedback round (the operator's verdict on the mockups) itself, by a
+// direct fetch or a no-cors text/plain POST. The WebUI's own page posts same-origin with text/markdown.
+describe("POST /design-feedback refuses a request the WebUI page did not make", () => {
+  // @covers FR-01.71
+  it.each([
+    ["an opaque-origin design page (Origin null)", { origin: "null" }],
+    ["an opaque-origin page with fetch metadata", { origin: "null", "sec-fetch-site": "cross-site" }],
+    ["another website", { origin: "https://evil.example", "sec-fetch-site": "cross-site" }],
+    ["a sibling site", { "sec-fetch-site": "same-site" }],
+  ])("%s is 403 and nothing is written", async (_label, headers) => {
+    const res = await post(makeApp(dir), VIEWER_MD, headers);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "design_feedback_origin_refused" });
+    expect(readdirSync(designsDir)).toEqual([]);
+  });
+
+  // @covers FR-01.71
+  it("a text/plain body (a no-cors simple request) is 415 and nothing is written", async () => {
+    const res = await post(makeApp(dir), VIEWER_MD, { "content-type": "text/plain" });
+    expect(res.status).toBe(415);
+    expect(readdirSync(designsDir)).toEqual([]);
+  });
+
+  // @covers FR-01.71
+  it("the WebUI page's own same-origin request still writes the round", async () => {
+    const res = await post(makeApp(dir), VIEWER_MD, { origin: "http://localhost:3847", "sec-fetch-site": "same-origin" });
+    expect(res.status).toBe(200);
+    expect(readdirSync(designsDir)).toContain("design-feedback-round1.md");
+  });
+});

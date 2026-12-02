@@ -193,8 +193,13 @@ test.describe("Flow 100 — design gate as the Mission view (FR-01.58)", () => {
     await page.getByTestId("design-gate-request-changes").click();
     await expect(page.getByTestId("mockup-review-overlay")).toBeVisible();
     await page.frameLocator('[data-testid="mockup-review-iframe"]').getByTestId("fixture-export").click();
-    await expect(page.getByTestId("mockup-review-saved")).toHaveText(/Saved\s*—\s*Round 1/);
+    // WU 14D: the viewer's message alone writes nothing; the operator confirms in the host bar.
     const roundFile = path.join(dir, ".shipwright", "designs", "design-feedback-round1.md");
+    await expect(page.getByTestId("mockup-review-pending")).toBeVisible();
+    await expect(page.getByTestId("mockup-review-preview")).toContainText("screens/01-dashboard.html");
+    await expect(fs.access(roundFile)).rejects.toThrow();
+    await page.getByTestId("mockup-review-save").click();
+    await expect(page.getByTestId("mockup-review-saved")).toHaveText(/Saved\s*—\s*Round 1/);
     const written = await fs.readFile(roundFile, "utf-8");
     expect(written).toContain("# Design Feedback " + EM_DASH + " Round 1");
     expect(written).toContain("**File:** screens/01-dashboard.html");

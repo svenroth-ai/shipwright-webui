@@ -24,19 +24,22 @@
  *     2026-12-02): without it 403 `operator_route_refused` /
  *     `sec_fetch_site_missing`, audited, before the CLI runs.
  *
- * The four POSTs run behind the host allowlist, `orgWriteGuard` (JSON content
- * type, no cross-site) and the operator-route guard (a trusted Origin, an exact
- * own Origin when Sec-Fetch-Site is absent, audited
- * with the User-Agent), mounted by `external-routes-wiring.ts` on the SAME
+ * The four POSTs run behind the host allowlist, the operator-route guard (a
+ * trusted Origin, an exact own Origin when Sec-Fetch-Site is absent, audited
+ * with the User-Agent), `orgWriteGuard` (JSON content type, no cross-site) and
+ * an 8 KB body limit (413 `body_too_large` before the body is buffered),
+ * mounted by `external-routes-wiring.ts` on the SAME
  * guard and audit sink as the start and fold routes. The operator secret goes
  * to the CLI on stdin only (`runLeadwrightOperatorCli`); the browser never
  * sees it, the CLI's stderr or a host path in a success reply: each reply is
  * projected to the fields in `types/org-items.ts`. A refusal reaches the
  * browser as its status, error code and Leadwright's own message (a reason
- * the operator needs: "an assistant's approval", "only the approver"); a
- * reply that does not name the command asked or lacks a field is 502
- * `leadwright_reply_invalid`. A 502 with `outcomeUnknown: true` means the
- * write may have run: re-read before retrying.
+ * the operator needs: "an assistant's approval", "only the approver"), never
+ * a conflict's `current` record or a validation's `problems` (WU 14D). A
+ * reply that does not name the command asked, lacks a field or does not read
+ * as asked (an approve whose item is not `approved`, a trust `set` that is
+ * not trusted) is 502 `leadwright_reply_invalid` with `outcomeUnknown: true`:
+ * the write may have run, so re-read before retrying.
  *
  * Contract consumed: Leadwright `schemas/leadwright-cli-contract.json` v1
  * (origin/main 99da696, unit 6 #172): `item approve|decline <item id>
@@ -48,6 +51,7 @@
  */
 
 import type { Context, Hono, MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { every } from "hono/combine";
 
 import {
@@ -57,7 +61,7 @@ import {
   type LeadwrightCliReply,
 } from "../core/leadwright-cli-client.js";
 import { readLeadwrightState, type LeadwrightStateReadDeps } from "../core/leadwright-state-reader.js";
-import { isAllowedOrgRouteHost, LEAD_ID_RE } from "../external/org/_helpers.js";
+import { hostAllowlist, LEAD_ID_RE } from "../external/org/_helpers.js";
 import { stateFailureResponse } from "../external/org/assistants-view.js";
 import type { AssistantItemView, AssistantItemsView, ItemDecisionView, OutputConfirmView, TrustView } from "../types/org-items.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
@@ -88,6 +92,8 @@ function hasForbiddenChar(text: string): boolean {
   return false;
 }
 const WARNING_MAX = 300;
+/** A decision body is a reason of at most 2000 characters: anything past 8 KB is refused (413) before it is buffered. */
+const MAX_BODY_BYTES = 8 * 1024;
 
 export interface AssistantItemsDeps {
   leadsRoot: string;
@@ -116,7 +122,6 @@ export function assistantItems(c: Context, deps: AssistantItemsDeps): Response {
       at: item.at,
       reason: item.reason ?? null,
       outputName: output?.name ?? null,
-      outputRef: output?.ref ?? null,
       sessionTaskId: item.sessionTaskId ?? null,
     });
   }
@@ -140,10 +145,6 @@ export interface ApprovalRouterDeps {
   /** Test seam: the operator CLI call. */
   runOperatorCli?: typeof runLeadwrightOperatorCli;
 }
-
-const hostAllowlist =
-  (honoHost: string): MiddlewareHandler =>
-  async (c, next) => (isAllowedOrgRouteHost(honoHost) ? next() : c.json({ error: "host_not_allowed" }, 403));
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const str = (value: unknown): string | null => (typeof value === "string" ? value : null);
@@ -192,7 +193,10 @@ async function operatorCall<T>(
   if (outcome.kind !== "ok") {
     const http = leadwrightCliHttp(outcome);
     if (outcome.kind === "refused") console.warn(`[org-approvals] leadwright ${args.slice(0, 2).join(" ")} refused (${outcome.exit})`);
-    return c.json(http.body, http.status);
+    // A conflict's `current` (the record as it is now) and a validation's `problems` are Leadwright's raw state and
+    // may name host paths; the buttons need neither (they re-read the list), so they stay on the server (WU 14D).
+    const { current: _current, problems: _problems, ...body } = http.body;
+    return c.json(body, http.status);
   }
   const value = pick(outcome.reply);
   if (value === null) {
@@ -202,12 +206,16 @@ async function operatorCall<T>(
   return c.json(value, 200);
 }
 
-function pickDecision(id: string): (reply: LeadwrightCliReply) => ItemDecisionView | null {
+/** The item state each verb must leave: an approve that reads declined (or the reverse) is not trusted (502, re-read). */
+const DECIDED_STATE = { approve: "approved", decline: "declined" } as const;
+
+function pickDecision(id: string, verb: "approve" | "decline"): (reply: LeadwrightCliReply) => ItemDecisionView | null {
   return (reply) => {
     const item = reply.item;
     const kind = str(reply.kind);
-    if (reply.id !== id || kind === null || !isObject(item) || (item.state !== "approved" && item.state !== "declined")) return null;
-    return { id, kind, state: item.state, result: str(reply.result), outputStatus: isObject(reply.output) ? str(reply.output.status) : null };
+    const state = DECIDED_STATE[verb];
+    if (reply.id !== id || kind === null || !isObject(item) || item.state !== state) return null;
+    return { id, kind, state, result: str(reply.result), outputStatus: isObject(reply.output) ? str(reply.output.status) : null };
   };
 }
 
@@ -219,10 +227,11 @@ function pickConfirm(id: string): (reply: LeadwrightCliReply) => OutputConfirmVi
   };
 }
 
-function pickTrust(id: string, approver: string): (reply: LeadwrightCliReply) => TrustView | null {
+function pickTrust(id: string, approver: string, requested: boolean): (reply: LeadwrightCliReply) => TrustView | null {
   return (reply) => {
     const { trusted, changed, confirmedUnchanged, warning } = reply;
-    if (reply.id !== id || reply.approver !== approver || typeof trusted !== "boolean" || typeof changed !== "boolean") return null;
+    // The switch must read as asked: a `set` answered trusted:false (or the reverse) is not trusted (502, re-read).
+    if (reply.id !== id || reply.approver !== approver || trusted !== requested || typeof changed !== "boolean") return null;
     if (typeof confirmedUnchanged !== "number" || !Number.isInteger(confirmedUnchanged) || confirmedUnchanged < 0) return null;
     return { id, approver, trusted, changed, confirmedUnchanged, warning: typeof warning === "string" ? warning.slice(0, WARNING_MAX) : null };
   };
@@ -235,7 +244,8 @@ function pickTrust(id: string, approver: string): (reply: LeadwrightCliReply) =>
  * not run first.
  */
 export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): void {
-  const guards = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard);
+  const capBody = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "body_too_large" }, 413) });
+  const guards = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard, capBody);
 
   const decide = (verb: "approve" | "decline") =>
     app.post(`/api/org/items/:itemId/${verb}`, guards, async (c) => {
@@ -248,7 +258,7 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
       const absent = requireLeadwright(c, deps);
       if (absent !== null) return absent;
       const args = ["item", verb, id, ...(reason.value === undefined ? [] : [`--reason=${reason.value}`])];
-      return operatorCall(c, deps, args, pickDecision(id));
+      return operatorCall(c, deps, args, pickDecision(id, verb));
     });
   decide("approve");
   decide("decline");
@@ -267,6 +277,9 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
 
   app.post("/api/org/leads/:leadId/trust", guards, async (c) => {
     const id = c.req.param("leadId");
+    // Without leadwright.json the switch is absent (404 `leadwright_absent`), like approve/decline/confirm (WU 14D).
+    const absent = requireLeadwright(c, deps);
+    if (absent !== null) return absent;
     const gate = requireChartLead(c, id, { leadsRoot: deps.leadsRoot, openSync: deps.openSync });
     if (!gate.ok) return gate.response;
     const body = await readBody(c);
@@ -281,6 +294,6 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
       const refused = refuseWithoutFetchMetadata(c);
       if (refused !== undefined) return refused;
     }
-    return operatorCall(c, deps, ["state", "trust", trusted ? "set" : "clear", id, "--approver", approver], pickTrust(id, approver));
+    return operatorCall(c, deps, ["state", "trust", trusted ? "set" : "clear", id, "--approver", approver], pickTrust(id, approver, trusted));
   });
 }

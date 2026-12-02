@@ -64,7 +64,7 @@ function FinishedMore({ view }: { view: AssistantPageView }) {
         >
           <div className="flex items-center gap-2 border-b border-[var(--color-border,#e0dbd4)] px-4 py-3">
             <Dialog.Title className="min-w-0 flex-1 text-[14px] font-semibold text-[var(--color-text,#1a1a1a)]">
-              Everything {view.name} finished ({view.finished.length})
+              Everything {view.name} finished ({view.finishedTotal})
             </Dialog.Title>
             <Dialog.Close asChild>
               <button
@@ -81,6 +81,11 @@ function FinishedMore({ view }: { view: AssistantPageView }) {
               {view.finished.map((output) => (
                 <OutputRow key={output.id} output={output} />
               ))}
+              {view.finishedTotal > view.finished.length && (
+                <p className="m-0 px-4 py-3 text-[12px] text-[var(--muted)]" data-testid="assistant-finished-capped">
+                  Showing the newest {view.finished.length} of {view.finishedTotal}.
+                </p>
+              )}
             </ModalScrollBody>
           </div>
         </Dialog.Content>
@@ -90,7 +95,7 @@ function FinishedMore({ view }: { view: AssistantPageView }) {
 }
 
 export function AssistantFinished({ view }: { view: AssistantPageView }) {
-  const total = view.finished.length;
+  const total = view.finishedTotal;
   const caption = total > FINISHED_ON_PAGE ? `last ${FINISHED_ON_PAGE} of ${total}` : undefined;
 
   return (
