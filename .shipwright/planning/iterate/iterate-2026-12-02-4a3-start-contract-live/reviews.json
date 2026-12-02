@@ -106,71 +106,53 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 1,
+      "findings_count": 2,
       "findings": [
         {
           "severity": "low",
-          "category": "security",
-          "file": "server/dev.env",
-          "line": 6,
-          "finding": "../.env.local is loaded by both dev and production; an operator who puts WEBUI_VITE_DEV=1 there would make VITE_PORT an own origin on the production server. docs/guide.md:726 says not to set it for production but does not name .env.local, and nothing warns at boot.",
-          "suggestion": "Say in the guide row and dev.env header that WEBUI_VITE_DEV belongs only in server/dev.env, never in .env.local; optionally warn at boot when the flag is set outside tsx, or print the loopback-mode own-origin list in describe().",
+          "category": "correctness",
+          "file": "server/src/test/env-file-loading.test.ts",
+          "line": 143,
+          "finding": "The argv-forwarding probe runs plain tsx, not tsx watch; survival across watch restarts rests on tsx's design.",
+          "suggestion": "Probe tsx watch briefly, or note it in the test comment.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/test/env-file-loading.test.ts",
+          "line": 132,
+          "finding": "Test title says no env file sets dev mode, but it checks only that the dev script has no --env-file= flag.",
+          "suggestion": "Reword the title to what it checks.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-02T12:59:09.436714+00:00",
+      "completed_at": "2026-12-02T13:17:25.251513+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "reviewer_notes": "3f-bis Stage-2 re-review at pinned head ee905f5be (orchestrator-delegated, opus; Read/Grep only; first PASS at 342fcb4a5). Delta afab9910f: server/dev.env (tracked) is loaded only by server's npm run dev via --env-file; every production start (npm start, deploy-swap.mjs, start-server-production.*, install-windows.ps1) runs node dist/index.js without it; CI e2e runs without it (correct, no Vite). buildSpawnEnv strips WEBUI_VITE_DEV (spawn-env.test.ts:48); strict match on 1. --env-file exists since Node 20.6, inside engines >=20.12.0; a missing dev.env fails dev loudly. No test weakened: tests driving Origin :5173 now set WEBUI_VITE_DEV=1 explicitly; new assertions cover production refusing :5173, invalid ports defaulting, --peers=false + maxBuffer, the MagicDNS warning, and the contract's trust-route-only marker. Earlier lows fixed or recorded as ADR residuals (design-review same-origin MEDIUM carried to 14D). Merge ee905f5be has no conflict markers. One low; carried over b […truncated]"
+      "reviewer_notes": "3f-bis Stage-2 re-review at pinned head da54f3282 (orchestrator-delegated, opus; Read/Grep only; earlier PASSes at 342fcb4a5 and ee905f5be). server/src/index.ts builds one policy with viteDev = process.argv.includes('--vite-dev'), feeding CORS, the WS gate and the operator-route guard; terminal/routes.ts falls back to a policy without viteDev but uses only isAllowed, which viteDev does not affect. Only server's dev script passes --vite-dev; start is node dist/index.js; dev-restart.js respawns npm run dev; CI e2e runs tsx src/index.ts without the flag (correct, no Vite); the deploy tsx-watch sweep regex still matches. No test weakened; production test asserts VITE_PORT in env alone does not widen the set. No leftover dev.env / WEBUI_VITE_DEV references outside stored review records and ADR history. Two lows; carried over by the orchestrator to unit 14D."
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 4,
+      "findings_count": 1,
       "findings": [
         {
           "severity": "low",
-          "category": "boundary-and-contract",
-          "file": "scripts/deploy-swap.mjs",
-          "line": 149,
-          "finding": "Claim under doubt: The flag cannot reach a production server — Production launchers load ../.env.local; WEBUI_VITE_DEV=1 placed there (copied from the dev setup or written by a same-user assistant) reopens M1 with no boot warning; the ADR residuals do not name this path.",
-          "suggestion": "Ignore the flag when running from dist/ or warn at boot; or add an ADR residual line under the same-OS-user risk.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "hidden-coupling",
-          "file": "server/src/core/preview-session-manager.ts",
-          "line": 142,
-          "finding": "Claim under doubt: The flag cannot leak into a process that could widen its own set — sanitizeEnv in the preview manager strips only SHIPWRIGHT_* and CLAUDE_*, so a preview child of a dev-mode WebUI inherits WEBUI_VITE_DEV=1 (and PORT/VITE_PORT).",
-          "suggestion": "Strip WEBUI_VITE_DEV (and PORT/VITE_PORT/HONO_HOST) in sanitizeEnv or record as an accepted dev-only gap.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "regression",
-          "file": "server/package.json",
-          "line": 6,
-          "finding": "Claim under doubt: Dev mode for the phone is protected from regression — No test asserts scripts.dev loads --env-file=dev.env or that dev.env sets WEBUI_VITE_DEV=1; dropping it fails closed silently.",
-          "suggestion": "Extend env-file-loading.test.ts to assert both, and that scripts.start does not load dev.env.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "residual-completeness",
-          "file": ".shipwright/planning/adr/iterate-2026-12-02-4a3-start-contract-live-start-contract-and-live-gate.md",
-          "line": 31,
-          "finding": "Claim under doubt: The recorded residuals are complete — In dev mode Vite serves any file under client/ on an own origin (M2 mechanism through a second server); a non-443 https front relies on the Sec-Fetch-Site path only. Neither is stated.",
-          "suggestion": "Add residual lines: dev mode is outside the operator-route threat model (agent writes to the checkout are code execution); a non-443 https front relies on Sec-Fetch-Site only.",
+          "category": "concurrency-ordering",
+          "file": "server/src/test/env-file-loading.test.ts",
+          "line": 148,
+          "finding": "Claim under doubt: tsx hands --vite-dev through to process.argv in dev mode, including after tsx watch restarts — The probe test uses the plain tsx run command, never tsx watch, which has its own parser and re-execs the child on change; a dropped trailing argument would fail closed (phone on :5173 refused) with no test catching it.",
+          "suggestion": "Run the argv probe under tsx watch too (and after a file-touch restart), or record a manual npm run dev boot whose Trusted-Origin policy line lists :5173 and narrow the ADR wording.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-02T12:59:10.495210+00:00",
+      "completed_at": "2026-12-02T13:17:25.902861+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
@@ -281,7 +263,7 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-02T12:59:08.009366+00:00",
+      "completed_at": "2026-12-02T13:17:24.406621+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
@@ -377,6 +359,13 @@
           "verdict": "matches",
           "diff_location": "server/src/terminal/pty-manager.ts:1239-1242",
           "reason": "touchIdle returns for a torn-down or replaced entry. Test: pty-manager.assistant-session.test.ts:98.",
+          "weakens": false
+        },
+        {
+          "ac": "OpDec-1 VITE_PORT counts only in dev (delta da54f3282)",
+          "verdict": "matches",
+          "diff_location": "server/src/index.ts:104-108; server/package.json:6; server/src/lib/resolveTrustedOrigins.ts:126-130",
+          "reason": "viteDev comes only from process.argv.includes('--vite-dev'), passed only by the dev script; no env var or env file can switch it on.",
           "weakens": false
         }
       ]
