@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Four FR-01.71 criteria and the hardening items are built and tested; the rest is carried over explicitly."},
+{"name":"Error Handling","verdict":"pass","note":"A failed or busy message read leaves the text null and Approve off; the in-flight set is released in finally."},
+{"name":"Security Basics","verdict":"pass","note":"Origin null refused in every mode and in the write guard; sender ids are filtered; message text renders as React text."},
+{"name":"Test Quality","verdict":"pass","note":"Per-mode null origin tests, conformance probe against the vendored schema, in-flight race tests, a browser flow."},
+{"name":"Performance Basics","verdict":"pass","note":"Message reads are sequential, capped at four senders and only run while a message item is open."},
+{"name":"Naming & Structure","verdict":"pass","note":"Item list and body helpers split out of org-approvals.ts to stay under the bloat limit."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Leadwright message list reply probed against the vendored state schema; the server/client item types are guarded by the sync test."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"scan_test_hygiene --diff: no findings."}]}

@@ -4,13 +4,13 @@
   "reviews": {
     "self": {
       "review_type": "self",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-02T22:45:16.191790+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "self-review",
       "parse_status": null,
       "raw_excerpt": null
     },
@@ -96,15 +96,82 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "performance",
+          "file": "server/src/routes/org-assistant-items.ts",
+          "line": null,
+          "finding": "Sender reads ran in parallel and could take every slot of the shared CLI read limiter.",
+          "suggestion": "Read one after another.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/routes/org-assistant-items.ts",
+          "line": null,
+          "finding": "Senders after the first four are never read and the client note promised a retry.",
+          "suggestion": "Make the note truthful; assert the fifth item keeps no text.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/routes/__tests__/org-approvals.inflight.test.ts",
+          "line": null,
+          "finding": "Fixed 10 ms tick timing; abort test proves little.",
+          "suggestion": "Longer settle; rename the test as a regression guard.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/lib/resolveTrustedOrigins.null-origin.test.ts",
+          "line": null,
+          "finding": "Header over-claims WebSocket gate coverage.",
+          "suggestion": "Correct the header.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/routes/org-assistant-items.ts",
+          "line": null,
+          "finding": "Sender id goes into argv without an explicit check.",
+          "suggestion": "Filter with LEAD_ID_RE.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/routes/org-assistant-items.ts",
+          "line": null,
+          "finding": "CLI-read GET can be triggered by a no-cors GET on plain-http LAN.",
+          "suggestion": "Optional: refuse Origin null in cliReadSiteGuard.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/routes/org-messages.ts",
+          "line": null,
+          "finding": "State file read twice per request.",
+          "suggestion": "Optional.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-02T22:43:33.398471+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "code-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "500a76ab8e72f5fd470003ce762282605f6e2bf6"
     },
     "doubt": {
       "review_type": "doubt",
@@ -120,27 +187,89 @@
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/routes/org-messages.ts (pickMessages, ~lines 48–61 of the new file)",
+          "line": null,
+          "finding": "at` is validated only as \"a string\", not as a parseable timestamp. A malformed `at` from the CLI reply flows into `messagesView`'s sort (`Date.parse` → NaN comparator, implementation-defined ordering) and into `formatRelativeTime` on the client. Same for an out-of-range `round` (any integer accepted, negatives included). The contract's own `at` is an ISO timestamp, so a bad value means the reply is malformed and should be dropped like other invalid entries.",
+          "suggestion": "In `pickMessages`, reject entries whose `Date.parse(at)` is NaN (and optionally non-positive `round`), consistent with the \"entries that do not read as messages are left out\" rule.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug (verify, medium-doubt)",
+          "file": "server/src/external/assistant-start/liveness-route.ts (livenessOf signature, `mayRecord = true` default)",
+          "line": null,
+          "finding": "Only the `start-in-terminal` GET route passes `mayRecord = startCallerOf(...) === \"daemon\"`. `livenessOf` is exported and, per the file comment, called from the boot sweep and possibly from other routes/aggregations not shown in this diff; with the default `true` those call sites still write `interruptedAt`, so the \"browser GET is read-only\" guarantee holds only for this one route. If any other browser-reachable path calls `livenessOf`, the carried-over 14D item (unaudited `interruptedAt` write reachable by a no-cors GET) is only partially closed.",
+          "suggestion": "Confirm every caller of `livenessOf` outside the daemon route; if any is browser-reachable, gate it the same way (or invert the default to `mayRecord = false` and pass `true` explicitly where recording is intended).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/preview-session-manager.ts (`/^(PORT|VITE_PORT|HONO_HOST)$/i`)",
+          "line": null,
+          "finding": "The case-insensitive flag also strips lowercase `port`/`host`-named variables a preview child might legitimately need (the new test even drops `port: \"1\"`). The server's own env is conventionally uppercase; matching case-insensitively is broader than the carried-over item asked for.",
+          "suggestion": "Either drop the `i` flag (the server's vars are `PORT`/`VITE_PORT`/`HONO_HOST`) or document why lowercase variants must go.  Everything else checks out against the spec: both ACs are implemented and tested end-to-end (both pages list the message; held message in inbox with three actions, Approve → CLI route only, no session traffic; unreadable text holds Approve); the consumed `message list` contract is honored (no `--unread`, reply shape, 502 on non-object, schema-conformance test against the vendored schema); the null-origin refusal covers every mode with per-mode tests and the write guard + contract JSON updated; the in-flight 409 set has good tests including abort-during-flight and failure-releases-lock; `--if-match` is correctly deferred as not in the contract. The 409/`decision_in_progress` client text and `mayHaveRun(false)` handling are wired. No secrets or operator tokens reach responses; host paths stay server-side (asserted in tests).  Overall: sound work; ship with the two small hardenings (validate `at`, confirm livenessOf call sites) either here or carried forward.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/routes/org-assistant-items.ts",
+          "line": 81,
+          "finding": "The inbox always reads the same four oldest distinct senders. A fifth sender’s held message stays visible with Approve disabled on every refresh until one of the earlier senders has no open message items. If an earlier sender’s message cannot be read, later senders can remain blocked indefinitely. This affects both proposes and round-four messages.",
+          "suggestion": "Keep the per-request process limit and add an on-demand message read when the operator opens an item. Test that a fifth sender’s message can be reviewed and approved while the first four still have open items.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/org/assistant/AssistantSections.tsx",
+          "line": 79,
+          "finding": "The assistant page enables Approve beside a three-line preview. A valid message can contain up to 4,000 characters, and this page offers no way to expand the body before approving. The inbox row also enables Approve beside a clamped preview at `client/src/pages/inbox/AssistantItems.tsx:70`, even though its detail dialog can display the full body.",
+          "suggestion": "Make the full body available in the approval flow on both surfaces. Show it inline, or move approval for truncated messages into the full-text dialog.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/assistant-messages.spec.ts",
+          "line": 61,
+          "finding": "The browser approval test mocks both the inbox data and the approval endpoint, so it would pass if the server failed to deliver the held message through the CLI. The round-four client fixture also supplies an already-enriched item, so it cannot catch a server regression specific to round-four items.",
+          "suggestion": "Add a server integration test with the real CLI transport and a fake executable. Submit approval for proposes and round-four message fixtures and verify the command arguments, operator secret on stdin, and response handling.  Overall assessment: ship-with-fixes. The diff wires both assistant pages and the inbox into the intended CLI flow. Fix the sender starvation and give operators access to the full message before approval.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-02T22:44:57.877551+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Findings:\n\n- Category: edge-case\n  Severity: low\n  File: server/src/routes/org-messages.ts (pickMessages, ~lines 48–61 of the new file)\n  Finding: `at` is validated only as \"a string\", not as a parseable timestamp. A malformed `at` from the CLI reply flows into `messagesView`'s sort (`Date.parse` → NaN comparator, implementation-defined ordering) and into `formatRelativeTime` on the client. Same for an out-of-range `round` (any integer accepted, negatives included). The contract's own `at` is an ISO timestamp, so a bad value means the reply is malformed and should be dropped like other invalid entries.\n  Suggestion: In `pickMessages`, reject entries whose `Date.parse(at)` is NaN (and optionally non-positive `round`), consistent with the \"entries that do not read as messages are left out\" rule.\n\n- Category: bug (verify, medium-doubt)\n  Severity: medium\n  File: server/src/external/assistant-start/liveness-route.ts (livenessOf signature, `mayRecord = true` default)\n  Finding: Only the `start-in-terminal` GET route passes `mayRecord = startCallerOf(...) === \"daemon\"`. `livenessOf` is exported and, per the file comment, called from the boot sweep and possibly from other routes/aggregations not shown in this diff; with the default `true` those call sites still write `interruptedAt`, so the \"browser GET is read-only\" guarantee holds only for this one route. If any other browser-reachable path calls `livenessOf`, the carried-over 14D item (unaudited `interruptedAt` write reachable by a no-cors GET) is only partially closed.\n  Suggestion: Confirm every caller of `livenessOf` outside the daemon route; if any is browser-reachable, gate it the same way (or invert the default to `mayRecord = false` and pass `true` explicitly where recording is intended).\n\n- Category: edge-case\n  Severity: low\n  File: server/src/core/preview-session-manager.ts (`/^(PORT|VITE_PORT|HONO_HOST)$/i`)\n  Finding: The case-insensitive flag also strips lowercase `port`/`host`-named variables  […truncated]\n\n[openai] - **Category:** spec  \n  **Severity:** medium  \n  **File:line:** `server/src/routes/org-assistant-items.ts:81`  \n  **Finding:** The inbox always reads the same four oldest distinct senders. A fifth sender’s held message stays visible with Approve disabled on every refresh until one of the earlier senders has no open message items. If an earlier sender’s message cannot be read, later senders can remain blocked indefinitely. This affects both proposes and round-four messages.  \n  **Suggestion:** Keep the per-request process limit and add an on-demand message read when the operator opens an item. Test that a fifth sender’s message can be reviewed and approved while the first four still have open items.\n\n- **Category:** spec  \n  **Severity:** medium  \n  **File:line:** `client/src/components/org/assistant/AssistantSections.tsx:79`  \n  **Finding:** The assistant page enables Approve beside a three-line preview. A valid message can contain up to 4,000 characters, and this page offers no way to expand the body before approving. The inbox row also enables Approve beside a clamped preview at `client/src/pages/inbox/AssistantItems.tsx:70`, even though its detail dialog can display the full body.  \n  **Suggestion:** Make the full body available in the approval flow on both surfaces. Show it inline, or move approval for truncated messages into the full-text dialog.\n\n- **Category:** test  \n  **Severity:** low  \n  **File:line:** `client/e2e/flows/assistant-messages.spec.ts:61`  \n  **Finding:** The browser approval test mocks both the inbox data and the approval endpoint, so it would pass if the server failed to deliver the held message through the CLI. The round-four client fixture also supplies an already-enriched item, so it cannot catch a server regression specific to round-four items.  \n  **Suggestion:** Add a server integration test with the real CLI transport and a fake executable. Submit approval for proposes and round-four message fixtures and verify the comma […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-02T22:40:32.683067+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "spec-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "2287d07a9228d6776e3bf1d6790891e78050b482"
     },
     "plan_internal": {
       "review_type": "plan_internal",

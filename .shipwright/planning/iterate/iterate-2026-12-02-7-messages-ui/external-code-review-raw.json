@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category:** spec  \n  **Severity:** medium  \n  **File:line:** `server/src/routes/org-assistant-items.ts:81`  \n  **Finding:** The inbox always reads the same four oldest distinct senders. A fifth sender\u2019s held message stays visible with Approve disabled on every refresh until one of the earlier senders has no open message items. If an earlier sender\u2019s message cannot be read, later senders can remain blocked indefinitely. This affects both proposes and round-four messages.  \n  **Suggestion:** Keep the per-request process limit and add an on-demand message read when the operator opens an item. Test that a fifth sender\u2019s message can be reviewed and approved while the first four still have open items.\n\n- **Category:** spec  \n  **Severity:** medium  \n  **File:line:** `client/src/components/org/assistant/AssistantSections.tsx:79`  \n  **Finding:** The assistant page enables Approve beside a three-line preview. A valid message can contain up to 4,000 characters, and this page offers no way to expand the body before approving. The inbox row also enables Approve beside a clamped preview at `client/src/pages/inbox/AssistantItems.tsx:70`, even though its detail dialog can display the full body.  \n  **Suggestion:** Make the full body available in the approval flow on both surfaces. Show it inline, or move approval for truncated messages into the full-text dialog.\n\n- **Category:** test  \n  **Severity:** low  \n  **File:line:** `client/e2e/flows/assistant-messages.spec.ts:61`  \n  **Finding:** The browser approval test mocks both the inbox data and the approval endpoint, so it would pass if the server failed to deliver the held message through the CLI. The round-four client fixture also supplies an already-enriched item, so it cannot catch a server regression specific to round-four items.  \n  **Suggestion:** Add a server integration test with the real CLI transport and a fake executable. Submit approval for proposes and round-four message fixtures and verify the command arguments, operator secret on stdin, and response handling.\n\n**Overall assessment: ship-with-fixes.** The diff wires both assistant pages and the inbox into the intended CLI flow. Fix the sender starvation and give operators access to the full message before approval.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "Findings:\n\n- Category: edge-case\n  Severity: low\n  File: server/src/routes/org-messages.ts (pickMessages, ~lines 48\u201361 of the new file)\n  Finding: `at` is validated only as \"a string\", not as a parseable timestamp. A malformed `at` from the CLI reply flows into `messagesView`'s sort (`Date.parse` \u2192 NaN comparator, implementation-defined ordering) and into `formatRelativeTime` on the client. Same for an out-of-range `round` (any integer accepted, negatives included). The contract's own `at` is an ISO timestamp, so a bad value means the reply is malformed and should be dropped like other invalid entries.\n  Suggestion: In `pickMessages`, reject entries whose `Date.parse(at)` is NaN (and optionally non-positive `round`), consistent with the \"entries that do not read as messages are left out\" rule.\n\n- Category: bug (verify, medium-doubt)\n  Severity: medium\n  File: server/src/external/assistant-start/liveness-route.ts (livenessOf signature, `mayRecord = true` default)\n  Finding: Only the `start-in-terminal` GET route passes `mayRecord = startCallerOf(...) === \"daemon\"`. `livenessOf` is exported and, per the file comment, called from the boot sweep and possibly from other routes/aggregations not shown in this diff; with the default `true` those call sites still write `interruptedAt`, so the \"browser GET is read-only\" guarantee holds only for this one route. If any other browser-reachable path calls `livenessOf`, the carried-over 14D item (unaudited `interruptedAt` write reachable by a no-cors GET) is only partially closed.\n  Suggestion: Confirm every caller of `livenessOf` outside the daemon route; if any is browser-reachable, gate it the same way (or invert the default to `mayRecord = false` and pass `true` explicitly where recording is intended).\n\n- Category: edge-case\n  Severity: low\n  File: server/src/core/preview-session-manager.ts (`/^(PORT|VITE_PORT|HONO_HOST)$/i`)\n  Finding: The case-insensitive flag also strips lowercase `port`/`host`-named variables a preview child might legitimately need (the new test even drops `port: \"1\"`). The server's own env is conventionally uppercase; matching case-insensitively is broader than the carried-over item asked for.\n  Suggestion: Either drop the `i` flag (the server's vars are `PORT`/`VITE_PORT`/`HONO_HOST`) or document why lowercase variants must go.\n\nEverything else checks out against the spec: both ACs are implemented and tested end-to-end (both pages list the message; held message in inbox with three actions, Approve \u2192 CLI route only, no session traffic; unreadable text holds Approve); the consumed `message list` contract is honored (no `--unread`, reply shape, 502 on non-object, schema-conformance test against the vendored schema); the null-origin refusal covers every mode with per-mode tests and the write guard + contract JSON updated; the in-flight 409 set has good tests including abort-during-flight and failure-releases-lock; `--if-match` is correctly deferred as not in the contract. The 409/`decision_in_progress` client text and `mayHaveRun(false)` handling are wired. No secrets or operator tokens reach responses; host paths stay server-side (asserted in tests).\n\nOverall: sound work; ship with the two small hardenings (validate `at`, confirm livenessOf call sites) either here or carried forward.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-02-7-messages-ui",
+    "at": "2026-12-02T22:43:46.085675+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "revise"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

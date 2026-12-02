@@ -43,7 +43,7 @@
       }
     },
     "GET": {
-      "summary": "The session's liveness. Read-only except that an interrupted session not yet recorded on the task row is recorded; nothing is ever started. Only the daemon should poll it (the board reads the task row's assistantSession).",
+      "summary": "The session's liveness. Read-only for a browser; only a call carrying the verified daemon token records an interrupted session on the task row (the boot sweep records too); nothing is ever started. Only the daemon should poll it (the board reads the task row's assistantSession).",
       "request": { "body": "none" },
       "success": {
         "status": 200,

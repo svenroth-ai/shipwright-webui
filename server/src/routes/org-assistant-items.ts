@@ -25,6 +25,8 @@ import { readMessagesOf, type ReadMessage } from "./org-messages.js";
 
 /** At most this many senders' messages are read per request: past it the rest show no text (Approve stays held). */
 const MESSAGE_SENDERS_MAX = 4;
+/** Per-read deadline for the item list: four reads in a row stay under about 10 s even when Leadwright hangs. */
+const MESSAGE_READ_TIMEOUT_MS = 2500;
 
 export interface AssistantItemsDeps {
   leadsRoot: string;
@@ -85,7 +87,7 @@ async function attachMessages(
   const bySender = new Map<string, Map<string, ReadMessage>>();
   // One after another: a poll holds one slot of the shared read limiter at a time, so it never starves the other CLI reads.
   for (const sender of senders) {
-    const got = await readMessagesOf(c, { leadsRoot: deps.leadsRoot, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot, runCli: deps.runCli, cliReads }, sender);
+    const got = await readMessagesOf(c, { leadsRoot: deps.leadsRoot, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot, runCli: deps.runCli, cliReads, timeoutMs: MESSAGE_READ_TIMEOUT_MS }, sender);
     if (got.ok) bySender.set(sender, got.messages);
   }
   for (const item of items) {

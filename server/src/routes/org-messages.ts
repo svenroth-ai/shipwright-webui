@@ -50,6 +50,8 @@ export interface MessageReadDeps {
   leadwrightCheckoutRoot?: string;
   runCli?: typeof runLeadwrightCli;
   cliReads: CliReadLimiter;
+  /** A shorter deadline than the process default (the Inbox list must not wait on a hung Leadwright). */
+  timeoutMs?: number;
 }
 
 /** The messages of a `message list` reply; null when `messages` is not an object. Entries that do not read as messages are left out. */
@@ -60,7 +62,7 @@ export function pickMessages(reply: LeadwrightCliReply): Map<string, ReadMessage
   for (const [id, value] of Object.entries(raw)) {
     if (!ID_RE.test(id) || typeof value !== "object" || value === null) continue;
     const { from, to, text, at, round, state, about } = value as Record<string, unknown>;
-    if (typeof from !== "string" || typeof to !== "string" || typeof text !== "string" || typeof at !== "string") continue;
+    if (typeof from !== "string" || typeof to !== "string" || typeof text !== "string" || typeof at !== "string" || Number.isNaN(Date.parse(at))) continue;
     if (typeof round !== "number" || !Number.isInteger(round) || typeof state !== "string" || !MESSAGE_STATES.has(state)) continue;
     out.set(id, { from, to, about: typeof about === "string" ? about : null, text, at, round, state: state as ReadMessage["state"] });
   }
@@ -73,7 +75,7 @@ export type MessagesRead = { ok: true; messages: Map<string, ReadMessage> } | { 
 export async function readMessagesOf(c: Context, deps: MessageReadDeps, assistantId: string): Promise<MessagesRead> {
   const args = ["message", "list", "--assistant", assistantId];
   const run = deps.runCli ?? runLeadwrightCli;
-  const slot = await deps.cliReads.run(cliReadKey(args), () => run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot }));
+  const slot = await deps.cliReads.run(cliReadKey(args), () => run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }) }));
   if (!slot.ok) return { ok: false, response: c.json({ error: "leadwright_busy", retryable: true }, 429) };
   const read = answerCliOutcome(c, slot.value, args, pickMessages, false);
   return read.ok ? { ok: true, messages: read.value } : { ok: false, response: read.response };

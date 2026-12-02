@@ -76,7 +76,7 @@ export function AssistantWaiting({ id }: { id: string }) {
                 {item.reason !== null && ` ${item.reason.slice(0, 300)}`}
               </span>
               {item.messageText !== null && (
-                <span className="block whitespace-pre-wrap text-[12.5px] font-normal [overflow-wrap:anywhere] line-clamp-3" data-testid={`assistant-waiting-message-${item.itemId}`}>
+                <span className="block whitespace-pre-wrap text-[12.5px] font-normal [overflow-wrap:anywhere]" data-testid={`assistant-waiting-message-${item.itemId}`}>
                   {item.messageText}
                 </span>
               )}
