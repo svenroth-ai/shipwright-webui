@@ -82,8 +82,8 @@ describe("ordinary launch of an assistant's task", () => {
     const fork = () => app.request(`/api/external/tasks/${task.taskId}/fork`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     // A claim written to the task list by another process: on disk only, not in this server's memory.
     const claimOnDisk = (claimedBy: string) => {
-      const [file, text] = [...files.entries()][0];
-      const doc = JSON.parse(text);
+      const file = "/store/sdk-sessions.json"; // not a temp file the atomic write left in the map
+      const doc = JSON.parse(files.get(file) as string);
       doc.sessions[task.taskId].claimedBy = claimedBy;
       files.set(file, JSON.stringify(doc));
     };
