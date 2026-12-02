@@ -192,7 +192,7 @@ async function operatorCall<T>(
   const value = pick(outcome.reply);
   if (value === null) {
     console.warn(`[org-approvals] leadwright ${args.slice(0, 2).join(" ")} gave an unexpected reply`);
-    return c.json({ error: "leadwright_reply_invalid" }, 502);
+    return c.json({ error: "leadwright_reply_invalid", outcomeUnknown: true }, 502); // the write may have committed: re-read before retrying
   }
   return c.json(value, 200);
 }

@@ -177,7 +177,7 @@ describe("POST /api/org/items/:itemId/approve|decline — `leadwright item appro
       const { runOperatorCli } = scripted([contractReply(), { stdout: bad, code: 0 }]);
       const res = await post(app(runOperatorCli).hono, "/api/org/items/item-1/approve");
       expect(res.status).toBe(502);
-      expect(await res.json()).toEqual({ error: "leadwright_reply_invalid" });
+      expect(await res.json()).toEqual({ error: "leadwright_reply_invalid", outcomeUnknown: true });
     }
     warn.mockRestore();
   });
