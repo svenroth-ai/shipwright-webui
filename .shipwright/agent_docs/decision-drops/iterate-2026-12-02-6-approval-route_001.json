@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-02-6-approval-route",
+  "date": "2026-12-02",
+  "section": "Iterate — feature: operator approvals, items in the Inbox and the trust switch",
+  "title": "Approve, decline, confirm and trust through Leadwright's CLI; plain-http Tailscale guard rule",
+  "context": "Campaign assistant-sessions WU 6 (AS-15, AS-19): the operator must decide on assistant outputs, see every open item in the Inbox and switch trust in an approver, including from a phone on plain-http Tailscale where browsers send no Sec-Fetch-Site.",
+  "decision": "Four operator routes call item approve|decline, output confirm and state trust set|clear with the secret on stdin, behind hostAllowlist, orgWriteGuard and the operator guard on the shared audit sink; GET /api/org/assistant-items lists open items except learning_fold. The guard accepts a missing Sec-Fetch-Site when a trusted Origin is present; neither present is refused.",
+  "consequences": "Leadwright stays the only writer; a success reply the route cannot read is 502 with outcomeUnknown, so the client re-reads before retrying. Under the open profile the guard reduces to Origin present; it logs this at startup. The vendored CLI contract and state schema were re-vendored from Leadwright 99da696.",
+  "rationale": "Operator decision 2026-12-01 for plain-http Tailscale; both external architecture reviewers answered approve or revise (no reject). A real-CLI test proves --reason=<text> (also for text starting with --), refusal and trust.",
+  "rejected": "C: require https via tailscale serve (setup cost on every phone; reviewers named it the fallback). Scoping the exception to the exact MagicDNS origin only (kept as a future tightening). B: write the state file directly (breaks the CLI-only write rule).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ""
+}

@@ -37,7 +37,7 @@
  * Contract consumed: Leadwright `schemas/leadwright-cli-contract.json` v1
  * (origin/main 99da696, unit 6 #172): `item approve|decline <item id>
  * [--reason <text>]` -> { id, kind, item, output?, result?, event, ... };
- * `output confirm <id>` -> { id, output, result, item, event, ... };
+ * `output confirm <id> [--reason <text>]` -> { id, output, result, item, event, ... };
  * `state trust set|clear <id> --approver <approver>` -> { id, approver,
  * trusted, changed, assistant, confirmedUnchanged, warning? }. Item shape:
  * vendored `leadwright-state.schema.json` `Item`.

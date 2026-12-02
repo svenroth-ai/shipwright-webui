@@ -18,7 +18,7 @@ import type { CreateExternalRoutesArgs } from "./external/create-external-routes
 import type { CodexTaskWatcher } from "./core/codex-task-watcher.js";
 import type { TrustedOriginPolicy } from "./lib/resolveTrustedOrigins.js";
 import { wireAssistantStart, type AssistantStartWiring } from "./external/assistant-start/wiring.js";
-import { createOperatorRouteGuard, fileOperatorRouteAudit } from "./lib/operator-route-guard.js";
+import { fileOperatorRouteAudit } from "./lib/operator-route-guard.js";
 import { registerLearningFoldRoute } from "./routes/org-learnings.js";
 import { registerApprovalRoutes } from "./routes/org-approvals.js";
 
@@ -146,7 +146,7 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
     jsonlExistsOnDisk: async (uuid) => (await sessionWatcher.findByUuid(uuid)) !== null,
   });
-  const operatorGuard = createOperatorRouteGuard({ policy, audit });
+  const operatorGuard = start.operatorRouteGuard;
   if (policy.mode === "any") {
     // Open profile: every Origin is trusted, so the operator guard reduces to
     // "Origin present, Sec-Fetch-Site absent or same-origin". Say so once at startup.
