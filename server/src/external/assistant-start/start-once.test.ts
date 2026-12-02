@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SdkSessionsStore, type ExternalTask, type SdkSessionsStoreDeps } from "../../core/sdk-sessions-store.js";
 import type { AssistantSessionRecord } from "../../core/task-assistant-session.js";
 import { ASSISTANT, TASK_ID, makeLeadsFixture, type LeadsFixture } from "./assistant-start.test-fixtures.js";
-import { THIS_SERVER, claimStartSlot, recordInterrupted, releaseStartSlot } from "./session-run.js";
+import { THIS_SERVER, UNKNOWN_ASSISTANT, claimStartSlot, recordInterrupted, releaseStartSlot } from "./session-run.js";
 import { TOKEN, harness as harnessFor } from "./start-route.test-fixtures.js";
 
 let fx: LeadsFixture;
@@ -129,9 +129,36 @@ describe("start once: the route", () => {
 
   // @covers FR-01.10
   it("a session the boot pass recorded with an unknown starter is never resumed", async () => {
-    const h = harness({ transcript: true, task: { state: "awaiting_external_start", launchedAt: "2026-12-01T09:00:00.000Z", assistantSession: record({ assistant: "unknown", interruptedAt: "2026-12-01T09:30:00.000Z", interruptReason: "owner_unknown" }) } });
+    const h = harness({ transcript: true, task: { state: "awaiting_external_start", launchedAt: "2026-12-01T09:00:00.000Z", assistantSession: record({ assistant: UNKNOWN_ASSISTANT, owner: { pid: 0, instance: "unknown" }, interruptedAt: "2026-12-01T09:30:00.000Z", interruptReason: "owner_unknown" }) } });
     expect((await (await h.post(daemon)).json()).error).toBe("session_of_another_assistant");
     expect(h.spawn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.10
+  it("an assistant named \"unknown\" never resumes a session whose starter is unknown, with the sentinel or the older bare literal", async () => {
+    const nobody = { pid: 0, instance: "unknown" };
+    const state = { ok: true as const, state: { schemaVersion: 1, assistants: { unknown: {} as never } } };
+    for (const assistant of [UNKNOWN_ASSISTANT, "unknown"]) {
+      const h = harness({ state, transcript: true, task: { claimedBy: "unknown", state: "awaiting_external_start", launchedAt: "2026-12-01T09:00:00.000Z", assistantSession: record({ assistant, owner: nobody, interruptedAt: "2026-12-01T09:30:00.000Z", interruptReason: "owner_unknown" }) } });
+      const res = await h.post(daemon);
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toBe("session_of_another_assistant");
+      expect(h.spawn).not.toHaveBeenCalled();
+    }
+  });
+
+  // @covers FR-01.10
+  it("the compare-and-set refuses an assistant named \"unknown\" an unknown starter's session too, but not its own", async () => {
+    const at = "2026-12-01T09:30:00.000Z";
+    const claim = async (session: AssistantSessionRecord) => {
+      const row = { taskId: "t1", state: "awaiting_external_start", claimedBy: "unknown", launchedAt: "2026-12-01T09:00:00.000Z", assistantSession: session } as ExternalTask;
+      const store = { persist: vi.fn(async (underLock?: (m: Map<string, ExternalTask>) => void) => underLock?.(new Map([["t1", row]]))) };
+      return claimStartSlot(store, "t1", "unknown", { mode: "resume", from: "interrupted" }, new Date());
+    };
+    const nobody = { pid: 0, instance: "unknown" };
+    expect(await claim(record({ assistant: UNKNOWN_ASSISTANT, owner: nobody, interruptedAt: at }))).toEqual({ ok: false, error: "session_of_another_assistant" });
+    expect(await claim(record({ assistant: "unknown", owner: nobody, interruptedAt: at }))).toEqual({ ok: false, error: "session_of_another_assistant" });
+    expect((await claim(record({ assistant: "unknown", interruptedAt: at }))).ok).toBe(true);
   });
 
   // @covers FR-01.10

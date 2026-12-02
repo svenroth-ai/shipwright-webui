@@ -53,7 +53,7 @@ import type { ReadStateFn } from "./assistant-task.js";
 import { claudeArgv, claudeEnv, type ClaudeExecutable } from "./claude-launch.js";
 import { checkFolderTrust, type FolderTrust } from "./folder-trust.js";
 import { ASSISTANT_ID_RE, checkLaunchSpec, type LaunchSpecFsDeps } from "./launch-spec-check.js";
-import { SPAWNED_RUNS, STARTS_IN_FLIGHT, STOP_WAIT_MS, assessLiveness, claimStartSlot, recordInterrupted, releaseStartSlot, slotOf, type RunStore } from "./session-run.js";
+import { SPAWNED_RUNS, STARTS_IN_FLIGHT, STOP_WAIT_MS, assessLiveness, claimStartSlot, recordInterrupted, releaseStartSlot, sessionAssistant, slotOf, type RunStore } from "./session-run.js";
 import { startCallerOf } from "./start-auth.js";
 
 export const START_ROUTE = "/api/external/tasks/:id/start-in-terminal";
@@ -144,7 +144,8 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       if (slot === "taken" && task.assistantSession === undefined) {
         return c.json({ error: "session_already_exists", message: "this task already has a session that was not started here" }, 409);
       }
-      if (task.assistantSession !== undefined && task.assistantSession.assistant !== claimedBy) {
+      // An unknown starter (null) never equals a claimant, even one named "unknown".
+      if (task.assistantSession !== undefined && sessionAssistant(task.assistantSession) !== claimedBy) {
         return c.json({ error: "session_of_another_assistant", message: "the task's session belongs to another assistant; it is never resumed by this one" }, 409);
       }
       if (slot === "taken") {

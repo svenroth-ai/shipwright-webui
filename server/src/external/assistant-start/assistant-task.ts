@@ -12,6 +12,7 @@
  */
 import { readLeadwrightState, type LeadwrightStateResult } from "../../core/leadwright-state-reader.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
+import { sessionAssistant } from "./session-run.js";
 
 export type AssistantTaskVerdict =
   | { kind: "not_assistant" }
@@ -36,7 +37,7 @@ export function classifyAssistantTask(task: TaskFields, leadsRoot: string, read:
   const assistants = state.state.assistants ?? {};
   if (id !== undefined && Object.hasOwn(assistants, id)) return { kind: "assistant", assistant: id };
   if (task.leadTaskKind !== undefined) return { kind: "assistant", assistant: null };
-  if (task.assistantSession !== undefined) return { kind: "assistant", assistant: task.assistantSession.assistant };
+  if (task.assistantSession !== undefined) return { kind: "assistant", assistant: sessionAssistant(task.assistantSession) };
   return { kind: "not_assistant" };
 }
 

@@ -172,6 +172,27 @@ describe("exit listener and launch once", () => {
   });
 
   // @covers FR-01.10
+  it("an exit whose record cannot be saved is retried once, on a timer that never holds the server open", async () => {
+    const real = globalThis.setTimeout;
+    const retry = { unref: vi.fn(() => retry) };
+    const spy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void, ms?: number, ...rest: unknown[]) => {
+      if (ms !== 2_000) return real(fn, ms, ...rest);
+      fn(); // the retry fires at once here
+      return retry;
+    }) as never);
+    try {
+      const h = setup({ assistantSession: record });
+      SPAWNED_RUNS.set(h.mgr.spawn("t1", { cwd: "/tmp", claude: { program: "C:/bin/claude.exe", args: [] } }), "r1");
+      h.store.persist.mockRejectedValueOnce(new Error("task list locked"));
+      h.exit();
+      await vi.waitFor(() => expect(h.row().assistantSession?.interruptReason).toBe("process_exited"));
+      expect(retry.unref).toHaveBeenCalledOnce();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  // @covers FR-01.10
   it("an older run's pty exiting after a newer start writes nothing", async () => {
     const h = setup({ assistantSession: { ...record, runId: "r2" } });
     SPAWNED_RUNS.set(h.mgr.spawn("t1", { cwd: "/tmp", claude: { program: "C:/bin/claude.exe", args: [] } }), "r1"); // spawned for r1; the row holds r2
@@ -197,6 +218,17 @@ describe("exit listener and launch once", () => {
     expect(h.mgr.stoppingSince("t1")).toBeNull();
     // r1's exit: a pty of the task runs again, so the check under the lock leaves the record as it is.
     expect(h.row().assistantSession).toEqual(record);
+    // A second kill: r2 is killed, r3 starts and is killed too; r2 exiting late never clears r3's stopping marker.
+    const killedNext = h.mgr.kill("t1");
+    expect(h.mgr.stoppingSince("t1")).not.toBeNull();
+    SPAWNED_RUNS.set(h.mgr.spawn("t1", claude), "r3");
+    const killedThird = h.mgr.kill("t1");
+    h.exit(1); // r2's process exits late
+    await killedNext;
+    expect(h.mgr.stoppingSince("t1")).not.toBeNull(); // r3 has not exited: a start still waits
+    h.exit(2); // r3's own exit clears it
+    await killedThird;
+    expect(h.mgr.stoppingSince("t1")).toBeNull();
   });
 
   // @covers FR-01.10

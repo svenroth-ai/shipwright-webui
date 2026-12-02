@@ -359,8 +359,12 @@ export class PtyManager {
   private createGate: PtyCreateGate | null = null;
   /** WU 4A2 — told when a pty's process is gone (any cause), after cleanup. */
   private exitListener: ((taskId: string, meta: PtyHandleMeta) => void) | null = null;
-  /** taskId -> when kill() ran, until that pty's exit is seen (WU 4A2: no new start meanwhile). */
-  private stopping = new Map<string, number>();
+  /**
+   * taskId -> when kill() ran and which pty it killed, until that pty's exit
+   * is seen (WU 4A2: no new start meanwhile). Keyed by the entry too: a late
+   * exit of an older killed pty never clears a newer pty's marker.
+   */
+  private stopping = new Map<string, { since: number; entry: PtyEntry }>();
   private readonly watchdogStuckThresholdBytes: number;
   private readonly watchdogStuckDurationMs: number;
   private readonly watchdogIntervalMs: number;
@@ -465,7 +469,7 @@ export class PtyManager {
 
   /** When a killed pty of the task has not exited yet: the time of the kill; else null. */
   stoppingSince(taskId: string): number | null {
-    return this.stopping.get(taskId) ?? null;
+    return this.stopping.get(taskId)?.since ?? null;
   }
 
   /** WU 4A2 — an assistant pty past its first idle timeout: when it will be reaped (epoch ms), else null. */
@@ -592,7 +596,7 @@ export class PtyManager {
       if (entry.closing && this.scrollbackStore) {
         this.appendShellStoppedMarker(taskId);
       }
-      if (entry.closing) this.stopping.delete(taskId);
+      if (this.stopping.get(taskId)?.entry === entry) this.stopping.delete(taskId);
       if (this.entries.get(taskId) === entry) this.cleanup(taskId); // a late exit never tears down a newer pty of the task
       // D01/F01 — release a delete-cascade kill() awaiting full teardown.
       entry.onExitDone?.();
@@ -742,7 +746,7 @@ export class PtyManager {
     // so a parked flush / stuck-shell onData can't resurrect the wiped side-files.
     entry.closing = true;
     entry.tornDown = true;
-    this.stopping.set(taskId, this.nowFn());
+    this.stopping.set(taskId, { since: this.nowFn(), entry });
     // D01/F01 — a live entry guarantees onExit fires; `exited` = the marker append.
     const exited = new Promise<void>((r) => { entry.onExitDone = r; });
     try {

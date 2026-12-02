@@ -29,7 +29,7 @@ import type { PtyManager } from "../../terminal/pty-manager.js";
 import { isClaudeProgram } from "../../terminal/shell-kind.js";
 import type { AggregatedEntry } from "../inbox/_types.js";
 import type { ReadStateFn } from "./assistant-task.js";
-import { STARTS_IN_FLIGHT, UNKNOWN_ASSISTANT, assessLiveness, recordInterrupted, type LivenessReport, type RunStore } from "./session-run.js";
+import { STARTS_IN_FLIGHT, assessLiveness, recordInterrupted, sessionAssistant, type LivenessReport, type RunStore } from "./session-run.js";
 import { START_ROUTE } from "./start-route.js";
 
 export interface LivenessStore extends RunStore {
@@ -131,13 +131,14 @@ export function assistantSessionNotices(store: Pick<LivenessStore, "list">, ptyM
   for (const task of store.list()) {
     const record = task.assistantSession;
     if (record === undefined || task.state === "done") continue;
-    const known = record.assistant !== UNKNOWN_ASSISTANT;
-    const base = { kind: "assistant_session" as const, taskId: task.taskId, sessionUuid: task.sessionUuid, taskTitle: task.title, assistant: known ? record.assistant : null };
+    const starter = sessionAssistant(record);
+    const known = starter !== null;
+    const base = { kind: "assistant_session" as const, taskId: task.taskId, sessionUuid: task.sessionUuid, taskTitle: task.title, assistant: starter };
     if (record.interruptedAt !== undefined) {
       // Released claim: Leadwright decides what happens to the task; nothing to start again from here (the board still shows it).
       if (task.claimedBy === undefined) continue;
       // Resumable only by the assistant that started it; otherwise the task has to be finished or closed.
-      out.push({ ...base, noticeKind: "interrupted", resumable: known && record.assistant === task.claimedBy, at: record.interruptedAt });
+      out.push({ ...base, noticeKind: "interrupted", resumable: known && starter === task.claimedBy, at: record.interruptedAt });
       continue;
     }
     const closeAt = ptyManager.idleHint(task.taskId);

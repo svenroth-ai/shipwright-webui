@@ -44,10 +44,11 @@ import { resolveClaudeExecutable } from "./claude-launch.js";
 import { createStartAuth } from "./start-auth.js";
 import { assistantSessionNotices, createLivenessRouter, sweepInterrupted, type LivenessStore } from "./liveness-route.js";
 import { SPAWNED_RUNS, STARTS_IN_FLIGHT, recordInterrupted } from "./session-run.js";
-
-const EXIT_RETRY_MS = 2_000;
 import { createStartRouter } from "./start-route.js";
 import { createTaskClaimOnDisk, type TaskClaimFields } from "./task-claim-on-disk.js";
+
+/** How long the exit listener waits before its one retry of an unrecorded interruption. */
+const EXIT_RETRY_MS = 2_000;
 
 /** The checkout this server runs from: server/{src,dist}/external/assistant-start -> four levels up. */
 export const WEBUI_CHECKOUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
@@ -137,7 +138,8 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
     const record = () => recordInterrupted(deps.store, taskId, runId, "process_exited", new Date(), () => deps.ptyManager.get(taskId) === undefined && !STARTS_IN_FLIGHT.has(taskId));
     // One retry: an unrecorded exit would read "running elsewhere" on other servers until this one restarts.
     void record()
-      .catch(() => new Promise((r) => setTimeout(r, EXIT_RETRY_MS)).then(record))
+      // unref: a pending retry never keeps the server process alive on shutdown.
+      .catch(() => new Promise((r) => setTimeout(r, EXIT_RETRY_MS).unref()).then(record))
       .catch((err: unknown) => console.warn(`[assistant-start] task ${taskId}: interrupted session not recorded: ${(err as Error).message}`));
   });
   if (deps.sweepAtBoot === true) {

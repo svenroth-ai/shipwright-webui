@@ -17,7 +17,7 @@ import { orgWriteGuard } from "../../routes/org-write-guard.js";
 import { isClaudeProgram } from "../../terminal/shell-kind.js";
 import { ASSISTANT, SESSION_UUID, TASK_ID } from "./assistant-start.test-fixtures.js";
 import { assistantSessionNotices, createLivenessRouter, sweepInterrupted } from "./liveness-route.js";
-import { DID_NOT_START_MS, STARTS_IN_FLIGHT, THIS_SERVER, assessLiveness, screenWaitsForYou } from "./session-run.js";
+import { DID_NOT_START_MS, STARTS_IN_FLIGHT, THIS_SERVER, UNKNOWN_ASSISTANT, assessLiveness, screenWaitsForYou } from "./session-run.js";
 import { createStartAuth } from "./start-auth.js";
 
 const T0 = Date.parse("2026-12-01T10:00:00Z");
@@ -199,7 +199,7 @@ describe("liveness: the pre-spawn window and rows without a record", () => {
     expect(h.row().assistantSession).toBeUndefined();
     expect(await sweepInterrupted(h.deps)).toBe(1);
     // Who started that transcript is unknown (an ordinary launch, or another claimant): no assistant may resume it.
-    expect(h.row().assistantSession).toMatchObject({ assistant: "unknown", interruptReason: "owner_unknown" });
+    expect(h.row().assistantSession).toMatchObject({ assistant: UNKNOWN_ASSISTANT, interruptReason: "owner_unknown" });
   });
 });
 
@@ -247,9 +247,14 @@ describe("liveness: restart sweep and inbox", () => {
   // @covers FR-01.10
   it("an interruption no assistant can resume (unknown starter, or another assistant's) is not resumable and never names \"unknown\"", () => {
     const at = "2026-12-01T10:00:00.000Z";
-    const unknown = { taskId: "a", sessionUuid: "s-a", title: "A", state: "awaiting_external_start", claimedBy: ASSISTANT, assistantSession: record({ assistant: "unknown", interruptedAt: at, interruptReason: "owner_unknown" }) } as ExternalTask;
+    const nobody = { pid: 0, instance: "unknown" };
+    const unknown = { taskId: "a", sessionUuid: "s-a", title: "A", state: "awaiting_external_start", claimedBy: ASSISTANT, assistantSession: record({ assistant: UNKNOWN_ASSISTANT, owner: nobody, interruptedAt: at, interruptReason: "owner_unknown" }) } as ExternalTask;
     const other = { ...unknown, taskId: "b", assistantSession: record({ assistant: "writer", interruptedAt: at }) } as ExternalTask;
-    const notices = assistantSessionNotices({ list: () => [unknown, other] }, { idleHint: () => null });
-    expect(notices.map((n) => [n.kind === "assistant_session" && n.assistant, n.kind === "assistant_session" && n.resumable])).toEqual([[null, false], ["writer", false]]);
+    // A row the boot pass wrote before the sentinel (bare "unknown", no owner), claimed by an assistant really named "unknown".
+    const legacy = { ...unknown, taskId: "c", claimedBy: "unknown", assistantSession: record({ assistant: "unknown", owner: nobody, interruptedAt: at, interruptReason: "owner_unknown" }) } as ExternalTask;
+    // That assistant's own session (a real owner) stays its own and resumable.
+    const own = { ...legacy, taskId: "d", assistantSession: record({ assistant: "unknown", interruptedAt: at }) } as ExternalTask;
+    const notices = assistantSessionNotices({ list: () => [unknown, other, legacy, own] }, { idleHint: () => null });
+    expect(notices.map((n) => [n.kind === "assistant_session" && n.assistant, n.kind === "assistant_session" && n.resumable])).toEqual([[null, false], ["writer", false], [null, false], ["unknown", true]]);
   });
 });

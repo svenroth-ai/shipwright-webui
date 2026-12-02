@@ -61,8 +61,28 @@ export const DID_NOT_START_MS = 120_000;
 /** This server process; `instance` tells it apart from a later process with the same pid. */
 export const THIS_SERVER = { pid: process.pid, instance: randomUUID() } as const;
 
-/** The assistant of a session whose start is not known (recorded by the boot pass); never resumed. */
-export const UNKNOWN_ASSISTANT = "unknown";
+/**
+ * The assistant of a session whose start is not known (recorded by the boot
+ * pass); never resumed. Parentheses keep it outside ASSISTANT_ID_RE
+ * ([a-z0-9-]), so no real assistant id can ever equal it.
+ */
+export const UNKNOWN_ASSISTANT = "(unknown)";
+
+/** The owner such a record carries: no server ran it. */
+const UNKNOWN_OWNER = { pid: 0, instance: "unknown" } as const;
+
+/**
+ * The assistant whose session it is, or null when the starter is not known.
+ * Read compatibility: records written before the sentinel carried the bare
+ * literal "unknown" (a valid assistant id); they are told apart from an
+ * assistant really named "unknown" by their unknown owner (pid 0, instance
+ * "unknown"), which a real start never writes.
+ */
+export function sessionAssistant(record: Pick<AssistantSessionRecord, "assistant" | "owner">): string | null {
+  if (record.assistant === UNKNOWN_ASSISTANT) return null;
+  const legacyUnknown = record.assistant === "unknown" && record.owner.pid === UNKNOWN_OWNER.pid && record.owner.instance === UNKNOWN_OWNER.instance;
+  return legacyUnknown ? null : record.assistant;
+}
 
 /** Tasks whose start route request runs in this server right now (record written, pty maybe not yet). */
 export const STARTS_IN_FLIGHT = new Set<string>();
@@ -182,7 +202,7 @@ export async function claimStartSlot(store: RunStore, taskId: string, assistant:
       if (row.state === "done") return void (result = { ok: false, error: "launch_invalid_state" });
       if (row.claimedBy !== assistant) return void (result = { ok: false, error: "claim_changed" });
       if (slotOf(row) !== from) return void (result = { ok: false, error: "already_started" });
-      if (row.assistantSession !== undefined && row.assistantSession.assistant !== assistant) return void (result = { ok: false, error: "session_of_another_assistant" });
+      if (row.assistantSession !== undefined && sessionAssistant(row.assistantSession) !== assistant) return void (result = { ok: false, error: "session_of_another_assistant" });
       prior = { state: row.state, launchedAt: row.launchedAt, assistantSession: row.assistantSession };
       touched = row;
       Object.assign(row, { state: "awaiting_external_start", launchedAt: record.startedAt, assistantSession: record });
@@ -241,7 +261,7 @@ export async function releaseStartSlot(store: RunStore, taskId: string, runId: s
  * the run that was assessed (or, for a session started before WU 4A2, still
  * none), the task is not done and `stillGone()` still holds under the lock
  * (a start may have created the process meanwhile): a newer start is never marked.
- * A row with no record gets one whose assistant is "unknown": who started that
+ * A row with no record gets one whose assistant is UNKNOWN_ASSISTANT: who started that
  * transcript is not known (an ordinary launch, or another claimant), so no
  * assistant ever resumes it.
  */
@@ -249,7 +269,7 @@ export async function recordInterrupted(store: RunStore, taskId: string, expecte
   return writeRow(store, taskId, (row) => {
     if (row.state === "done" || row.assistantSession?.interruptedAt !== undefined) return false;
     if (row.assistantSession?.runId !== expectedRunId || !stillGone()) return false;
-    const base = row.assistantSession ?? { runId: randomUUID(), assistant: UNKNOWN_ASSISTANT, mode: "start" as const, startedAt: row.launchedAt ?? now.toISOString(), owner: { pid: 0, instance: "unknown" } };
+    const base = row.assistantSession ?? { runId: randomUUID(), assistant: UNKNOWN_ASSISTANT, mode: "start" as const, startedAt: row.launchedAt ?? now.toISOString(), owner: { ...UNKNOWN_OWNER } };
     row.assistantSession = { ...base, interruptedAt: now.toISOString(), interruptReason: reason };
     return true;
   });
