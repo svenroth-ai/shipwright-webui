@@ -1,0 +1,1 @@
+{"v":1,"id":"evt-458f1408e87c4f5e","ts":"2026-12-02T12:24:13.855806+00:00","type":"grade_snapshot","session":"dea969cb-9607-47ec-a7df-33d87f170b09","grade":"F","score":49.0,"dirty":true,"lineage":"branch","branch":"iterate/client-dep-alerts","base":"443c85822d3151c84da7528aa42bf99110e5d066","run":"_branch-iterate-client-dep-alerts"}
