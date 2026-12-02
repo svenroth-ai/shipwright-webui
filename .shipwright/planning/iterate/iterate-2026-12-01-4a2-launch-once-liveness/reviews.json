@@ -106,130 +106,75 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 8,
+      "findings_count": 4,
       "findings": [
         {
           "severity": "medium",
           "category": "correctness",
-          "file": "server/src/external/assistant-start/liveness-route.ts",
-          "line": 135,
-          "finding": "An unknown-owner session is a dead end, yet the inbox tells the operator to start it again and names the assistant 'unknown'.",
-          "suggestion": "Give unresumable records their own notice text; never name 'unknown'; add a test.",
+          "file": "server/src/external/tasks/fork.ts",
+          "line": 79,
+          "finding": "The fork refusal checks only the in-memory row (store.get). A claim the daemon wrote, or a start record another WebUI server wrote, reaches this server's memory only on its own next persist; in that window a fork of an assistant's task is allowed.",
+          "suggestion": "Before launchRefusal, refresh the row from disk as the launch route does (store.refreshRowFromDisk(id)); add a test where the claim exists only on disk.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
           "file": "server/src/external/assistant-start/session-run.ts",
-          "line": 118,
-          "finding": "A recorded interruption outranks a Claude pty that still runs in this server.",
-          "suggestion": "Check runsHere before the recorded interruption.",
+          "line": 148,
+          "finding": "did_not_start is decided by transcript existence; for a resume the transcript already existed, so a resumed session that never produces a first turn reads running.",
+          "suggestion": "For mode resume compare transcript mtime/size with record.startedAt, or document resume as out of scope for did_not_start.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
-          "file": "server/src/external/assistant-start/start-route.ts",
-          "line": 228,
-          "finding": "A spawn that throws after node-pty created a process leaves SPAWNED_RUNS unset, so its exit is never recorded.",
-          "suggestion": "Set SPAWNED_RUNS in the catch when a pty exists.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "test",
-          "file": "server/src/external/assistant-start/start-once.test.ts",
-          "line": 1,
-          "finding": "No test for an old run's exit or a release/interrupt against a row holding a newer runId.",
-          "suggestion": "Add one small test each.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "test",
-          "file": "server/src/terminal/pty-manager.assistant-session.test.ts",
-          "line": 182,
-          "finding": "setup() twice in one test leaks one temp folder.",
-          "suggestion": "Track all folders and remove them in afterEach.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "architecture",
-          "file": "server/src/external/assistant-start/session-run.ts",
-          "line": 68,
-          "finding": "STARTS_IN_FLIGHT and SPAWNED_RUNS are mutable module singletons.",
-          "suggestion": "Create them in wireAssistantStart and inject them.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/external/assistant-start/start-route.ts",
-          "line": 158,
-          "finding": "Resume-or-fresh depends on the session watcher index, which may lag right after boot.",
-          "suggestion": "Decide by a direct existence check of the transcript.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "performance",
           "file": "server/src/external/assistant-start/wiring.ts",
-          "line": 136,
-          "finding": "inboxNotices reads leadwright.json synchronously on every inbox poll.",
-          "suggestion": "Cache by mtime.",
+          "line": 127,
+          "finding": "The fork 409 returns only the code assistant_task_uses_start_route with no message naming the reason.",
+          "suggestion": "Add a message naming the reason to the 409 body and assert it.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external-routes-wiring.ts",
+          "line": 151,
+          "finding": "Comment attributes the operatorRouteGuard return to WU 4A2; WU 14A added it.",
+          "suggestion": "Change it to 'WU 14A returns it'.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-01T07:01:25.889333+00:00",
+      "completed_at": "2026-12-02T06:45:56.308533+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "5cebf800e024b07e29d3be377d46e20e62488924"
+      "reviewer_notes": "3f-bis Stage-2 re-review at pinned head 109dbd78 (orchestrator-delegated, opus; reviewer had no shell, read the changed files at HEAD). Earlier findings #1-#5 fixed; #6 (module singletons) and #8 (inbox reads leadwright.json synchronously per poll) unchanged, low, accepted as residuals; #7 was a false finding (jsonlExistsOnDisk scans the folder via SessionWatcher.findByUuid). Merge resolutions correct: one fileOperatorRouteAudit built in wireOperatorRoutes, shared by wireAssistantStart, the WU 10 fold route (start.operatorRouteGuard) and the WU 14A archived restore; launchRefusal, livenessRouter and inboxNotices mounted correctly. pty-manager.ts and sdk-sessions-store.ts within their bloat baseline."
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 5,
+      "findings_count": 4,
       "findings": [
         {
-          "severity": "high",
-          "category": "concurrency",
-          "file": "server/src/terminal/pty-manager.ts",
-          "line": 587,
-          "finding": "Claim under doubt: start once per session — A killed pty whose exit fires after a new start runs cleanup by taskId (removes the new entry) and the listener reads the new run id, marking a running session interrupted; the next start runs a second claude on the same uuid.",
-          "suggestion": "cleanup only its own entry; key the run by the pty; refuse a start while a killed pty has not exited.",
-          "source": "doubt-reviewer"
-        },
-        {
           "severity": "medium",
-          "category": "merge",
+          "category": "concurrency",
           "file": "server/src/core/sdk-sessions-store.ts",
           "line": 571,
-          "finding": "Claim under doubt: a failed write is taken back — After a failed persist the baseline is stale while memory holds the merged disk value, so a later unrelated save writes another server's old record back as a local change.",
-          "suggestion": "advance the baseline to disk for the touched row after a failed write.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "boundary",
-          "file": "server/src/external/assistant-start/task-claim-on-disk.ts",
-          "line": 28,
-          "finding": "Claim under doubt: a row with a record stays the assistant's — The create gate's on-disk fallback reads only claimedBy and leadTaskKind, so a stale server can create a shell for a released task another server ran.",
-          "suggestion": "parse assistantSession in the on-disk reader.",
+          "finding": "Claim under doubt: A failed persist under the lock writes nothing and takes nothing back wrongly — persist() replaces this.sessions with the merged map before the write; this.baseline is updated only on success. After a failed write, other rows changed by another server differ from the stale baseline, so a later persist re-applies a foreign, older assistantSession (and claimedBy/claimToken) over a newer one, which can defeat start-once. Pre-existing persist behaviour that 4A2's start-once now depends on.",
+          "suggestion": "On write failure set this.baseline to the rows just read from disk (or roll back this.sessions); test: two rows, foreign change on the other row, failed write, later persist keeps the newer foreign value. Carried to 4A3.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "reversibility",
-          "file": "server/src/external/assistant-start/wiring.ts",
-          "line": 129,
-          "finding": "Claim under doubt: every death is recorded — A failed exit-listener write is never retried; other servers read running_elsewhere until the owner restarts or reads that task.",
-          "suggestion": "retry the write, or assess own records in the notices.",
+          "category": "boundary",
+          "file": "server/src/external/assistant-start/liveness-route.ts",
+          "line": 86,
+          "finding": "Claim under doubt: The liveness GET is readable by the operator's own page behind both browser guards — createOperatorRouteGuard refuses a missing Origin; browsers omit Origin on same-origin GET, so a future board poll would get 403 origin_missing and audit a refused line per poll. No client calls it today.",
+          "suggestion": "Accept Sec-Fetch-Site: same-origin for safe methods or a non-auditing read guard, with a no-Origin test; or document daemon-only. Carried to 4A3.",
           "source": "doubt-reviewer"
         },
         {
@@ -237,20 +182,27 @@
           "category": "reversibility",
           "file": "server/src/external/assistant-start/liveness-route.ts",
           "line": 113,
-          "finding": "Claim under doubt: a restart killed the old sessions — After a hard server kill a ConPTY child may survive; the boot pass records owner_gone and a resume can run beside it.",
-          "suggestion": "record the claude child pid, or name the residual in the ADR.",
+          "finding": "Claim under doubt: A restart is when every pty dies — After a hard kill of the server on Windows, the claude.exe child behind ConPTY may survive; the boot sweep records owner_gone and a resume would run beside the survivor.",
+          "suggestion": "Verify on Windows in 4A3's live gate (hard-kill survivor proof is already carried there); or refuse a resume when the transcript changed in the last N seconds.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden-coupling",
+          "file": "server/src/terminal/pty-manager.ts",
+          "line": 549,
+          "finding": "Claim under doubt: A killed pty that has not exited never affects a newer pty of the same task — The killed entry's onData still calls touchIdle(entry), and the reaper is keyed by taskId, so a wedged old pty can re-arm the reaper for the new pty with attach count 0.",
+          "suggestion": "In touchIdle return when this.entries.get(taskId) !== entry or entry.tornDown. Carried to 4A3.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-01T07:28:19.829801+00:00",
+      "completed_at": "2026-12-02T06:50:04.406477+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "7942fccdc770aea01f6165c8c3d487af9ef30834"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -365,14 +317,63 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-01T06:55:46.667382+00:00",
+      "completed_at": "2026-12-02T06:45:56.160774+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "e96f2b4bb64bf13bcb8b66bb35756e891d62935e"
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/terminal/pty-manager.ts:535",
+          "reason": "The claude.exe pty is created with hadDataWritten=true, so a later browser attach gets hadPriorWriter=true and auto-launch types nothing. A second POST is refused by liveTerminal (terminal_already_running, start-route.ts:103) and by claimStartSlot (already_started).",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/terminal/pty-manager.ts:1240",
+          "reason": "For a shell pty, nothing changes on the ordinary path: the reaper flag is false for non-claude programs, the exit listener returns early for non-claude ptys (wiring.ts:137), and the cleanup at :600 still runs for the current entry. Command building and the tool list are untouched.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-start/session-run.ts:192",
+          "reason": "claimStartSlot does a compare-and-set inside store.persist(underLock) before the spawn and refuses already_started whenever the row records a start that is not interrupted, so a second server or a restarted server sees the first one's record.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-start/liveness-route.ts:56",
+          "reason": "An interruption is recorded by the exit listener (with one unref'd retry), the boot sweep, a liveness read and the start route. The board chip (TaskCardAssistantPill) and the inbox notice show it. Nothing restarts it automatically. A new POST runs --resume from a freshly checked launch spec (start-route.ts:167,201).",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-start/session-run.ts:146",
+          "reason": "waiting_for_you (prompt or trust-dialog cues with the menu marker) and did_not_start (no transcript at least 120 s after the start) are separate from running. Doubt carried from the prior review: the check is for the transcript file existing, not for a first turn in it, which 4A3's live gate should verify.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/terminal/idle-reaper.ts:103",
+          "reason": "For an assistant (claude-program) pty, the hint is set after the 12 h timeout with the close time (now + 36 h), the pty is reaped at 48 h (factor 4), and the inbox idle notice names that time.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/external/tasks/fork.ts:81",
+          "reason": "Fork applies the same launchRefusal and answers 409 assistant_task_uses_start_route for an assistant's parent task. It is wired via external/routes.ts:132.",
+          "weakens": false
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",
