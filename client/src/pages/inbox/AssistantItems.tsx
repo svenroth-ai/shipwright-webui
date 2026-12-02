@@ -32,6 +32,9 @@ import { formatRelativeTime } from "../../lib/formatTime";
 import type { AssistantItemView } from "../../lib/itemsApi";
 import { AssistantItemDialog } from "./AssistantItemDialog";
 
+// The Inbox reads the shared hook through this module (its tests replace it here).
+export { useAssistantItems } from "../../components/assistant-items/useAssistantItems";
+
 /** Clicks on interactive bits must not open the sheet. */
 const NO_OPEN = "button,a,textarea,label,[data-no-open]";
 

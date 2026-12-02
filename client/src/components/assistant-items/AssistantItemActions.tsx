@@ -42,7 +42,7 @@ const LOOK = {
       "inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--color-primary)] px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-55 pointer-coarse:min-h-[44px]",
     secondary: "inbox-row-btn",
     note: "text-[12px] text-white/75",
-    error: "text-[12px] text-[#fecdca]",
+    error: "inbox-row-error",
   },
   light: {
     primary: "btn-primary",
