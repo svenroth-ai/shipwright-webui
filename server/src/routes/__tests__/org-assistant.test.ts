@@ -205,6 +205,11 @@ describe("GET /api/org/leads/:leadId/skill — `leadwright skill show`", () => {
     expect(await wrongTarget.json()).toEqual({ error: "leadwright_reply_invalid" });
     const noText = scripted([{ stdout: { ...skillReply, text: 7 }, code: 0 }]);
     expect((await app({ runCli: noText.runCli }).request("/api/org/leads/planner/skill")).status).toBe(502);
+    // WU 9B (from the 14B review): a reply for a skill the state file does not name for this assistant is not shown.
+    const otherSkill = scripted([{ stdout: { ...skillReply, skill: "someone-elses-skill" }, code: 0 }]);
+    const wrongSkill = await app({ runCli: otherSkill.runCli }).request("/api/org/leads/planner/skill");
+    expect(wrongSkill.status).toBe(502);
+    expect(await wrongSkill.json()).toEqual({ error: "leadwright_reply_invalid" });
   });
 
   // @covers FR-01.71

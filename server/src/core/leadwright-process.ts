@@ -15,8 +15,18 @@
  * server runs detached without a console, so every child without it opened a
  * visible console window on the operator's desktop. Never a shell
  * (`shell: false`), so no argument is ever re-parsed by cmd.exe or sh.
+ *
+ * At the deadline or the output cap the whole process TREE is ended, not
+ * just the node CLI (WU 9B, from the 9A review): `skill check` runs
+ * `control.py` and the skill's own tests below it, which a plain
+ * `child.kill()` left running on Windows while the caller's concurrency slot
+ * was already free again. Same mechanism as the other CLI bridges
+ * (`cli-child-spawn.ts`): win32 `taskkill /T /F` through an args array, POSIX
+ * a process-group signal, which needs the child spawned `detached` there.
  */
 import { spawn as realSpawn, type ChildProcess, type SpawnOptions } from "node:child_process";
+
+import { treeKill as realTreeKill } from "./preview-child-lifecycle.js";
 
 export interface LeadwrightProcessOptions {
   /** Injected for tests. */
@@ -26,6 +36,10 @@ export interface LeadwrightProcessOptions {
   /** Caps collected stdout+stderr bytes; exceeding it kills the child.
    *  Default: 10 MiB. */
   maxOutputBytes?: number;
+  /** Injected for tests: ends the child and its descendants. */
+  treeKill?: typeof realTreeKill;
+  /** Injected for tests: overrides `process.platform`. */
+  platform?: NodeJS.Platform;
 }
 
 export interface LeadwrightProcessSpec {
@@ -51,12 +65,15 @@ export const DEFAULT_LEADWRIGHT_TIMEOUT_MS = 45_000;
 export const DEFAULT_LEADWRIGHT_MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
 
 /** The spawn options every Leadwright child gets. Exported so a test can pin them. */
-export function leadwrightSpawnOptions(spec: LeadwrightProcessSpec): SpawnOptions {
+export function leadwrightSpawnOptions(spec: LeadwrightProcessSpec, platform: NodeJS.Platform = process.platform): SpawnOptions {
   return {
     cwd: spec.cwd,
     stdio: "pipe",
     shell: false,
     windowsHide: true,
+    // POSIX: the child leads its own process group, so the tree kill can signal the group (`kill(-pid)`).
+    // Never on win32, where taskkill /T walks the tree instead.
+    detached: platform !== "win32",
     windowsVerbatimArguments: spec.windowsVerbatimArguments,
     ...(spec.env !== undefined ? { env: spec.env } : {}),
   };
@@ -70,6 +87,8 @@ export function runLeadwrightProcess(
   const spawnFn = options.spawn ?? realSpawn;
   const timeoutMs = options.timeoutMs ?? DEFAULT_LEADWRIGHT_TIMEOUT_MS;
   const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_LEADWRIGHT_MAX_OUTPUT_BYTES;
+  const platform = options.platform ?? process.platform;
+  const killTree = options.treeKill ?? realTreeKill;
 
   return new Promise((resolvePromise) => {
     let settled = false;
@@ -88,15 +107,23 @@ export function runLeadwrightProcess(
 
     let child: ChildProcess;
     try {
-      child = spawnFn(spec.command, spec.args, leadwrightSpawnOptions(spec));
+      child = spawnFn(spec.command, spec.args, leadwrightSpawnOptions(spec, platform));
     } catch (err) {
       resolvePromise({ ran: false, reason: `could not spawn ${label}: ${(err as Error).message}`, mayHaveRun: false });
       return;
     }
 
+    const endTree = (): void => {
+      try {
+        killTree(child, "SIGKILL", { platform });
+      } catch {
+        // best-effort: the result is already settled
+      }
+    };
+
     const timer = setTimeout(() => {
       finish({ ran: false, reason: `${label} timed out after ${timeoutMs}ms`, mayHaveRun: true });
-      child.kill();
+      endTree();
     }, timeoutMs);
 
     const collect = (sink: "stdout" | "stderr") => (chunk: Buffer) => {
@@ -108,7 +135,7 @@ export function runLeadwrightProcess(
           reason: `${label} produced more output than the configured cap — treated as a runaway process`,
           mayHaveRun: true,
         });
-        child.kill();
+        endTree();
       }
     };
 

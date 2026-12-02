@@ -3,8 +3,9 @@
  * 07-assistant): the header names it and whom it reports to; the job card
  * shows the skill (its name opens the SKILL.md) and the control hint; then
  * Settings, Doing now, Waiting for you, What it learned and What it finished.
- * Read-only in this unit: every Edit, the control Fix and Fold are placed
- * and wired by later units (9B, 10); Waiting for you is filled by 14D.
+ * Every Edit opens the wizard's step as a dialog and the control hint's Fix
+ * creates a skill-check task with control on (WU 9B); Fold is WU 10's;
+ * Waiting for you is filled by 14D.
  *
  * Presence gating (WU B1): the page shows only when Leadwright's state file
  * exists. `absent` shows the shared "not set up" sentence; `broken` shows the

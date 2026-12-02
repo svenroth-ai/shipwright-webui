@@ -3,13 +3,15 @@
  * `leadwright state create <id> --stdin` on the server, with the operator
  * secret (never in the browser). It shows its pending state, and the error
  * copy tells a network failure apart from a server that answered and refused
- * (WU B2 review carry-over).
+ * (WU B2 review carry-over). Roots and budget are shared with the assistant
+ * page's Edit dialogs (`wizardFields.tsx`, WU 9B).
  */
 import { wizardErrorText } from "../../../lib/assistantWizardApi";
 import type { ExistingAssistant } from "./SkillStep";
 import { WizardStep } from "./WizardStep";
 import { buildAssistantRecord, finishCheck, type AssistantWizardAction, type AssistantWizardAnswers } from "./assistantWizardState";
 import type { useCreateAssistant } from "./useAssistantWizardQueries";
+import { BudgetField, RootsFields } from "./wizardFields";
 
 interface PlaceStepProps {
   answers: AssistantWizardAnswers;
@@ -75,37 +77,8 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create }:
           </option>
         ))}
       </select>
-      <label className="aw-label" htmlFor="assistant-wizard-read-roots">
-        May read (one absolute folder per line)
-      </label>
-      <textarea
-        id="assistant-wizard-read-roots"
-        className="wz-input aw-small"
-        data-testid="assistant-wizard-read-roots"
-        value={answers.readRoots}
-        onChange={(e) => set({ readRoots: e.target.value })}
-      />
-      <label className="aw-label" htmlFor="assistant-wizard-write-roots">
-        May write (one absolute folder per line)
-      </label>
-      <textarea
-        id="assistant-wizard-write-roots"
-        className="wz-input aw-small"
-        data-testid="assistant-wizard-write-roots"
-        value={answers.writeRoots}
-        onChange={(e) => set({ writeRoots: e.target.value })}
-      />
-      <label className="aw-label" htmlFor="assistant-wizard-budget">
-        Weekly budget in USD (empty: no cap)
-      </label>
-      <input
-        id="assistant-wizard-budget"
-        className="wz-input wz-line"
-        data-testid="assistant-wizard-budget"
-        inputMode="decimal"
-        value={answers.budgetUsd}
-        onChange={(e) => set({ budgetUsd: e.target.value })}
-      />
+      <RootsFields answers={answers} set={set} />
+      <BudgetField answers={answers} set={set} />
       {create.isError ? (
         <p className="aw-error" role="alert" data-testid="assistant-wizard-finish-error">
           {wizardErrorText(create.error, true)}

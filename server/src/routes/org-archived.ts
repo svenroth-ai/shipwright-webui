@@ -107,13 +107,17 @@ export function registerArchivedRoutes(app: Hono, deps: ArchivedRouteDeps): void
     if (!gate.ok) return gate.response;
     const read = await cliRead(c, deps, ["state", "restore", id, "--preview"], pickPreview);
     if (!read.ok) return read.response;
+    const gated = (gate.state.assistants ?? {})[id];
+    // A caller that joined a shared preview run may hold a newer rev than the run's stage (archived ->
+    // restored -> stage changed -> archived again while one preview was in flight; WU 9B, from the 14A doubt
+    // review). The rev below pairs with the stage only when both describe the same record: otherwise the
+    // watches fast path could skip the proposes/acts confirmation. 409, the page asks again.
+    if ((gated.stage ?? "watches") !== read.value.stage) return c.json({ error: "changed_meanwhile", retryable: true }, 409);
     const body: RestorePreviewView = {
       id,
       // From the reader's check just before the CLI ran (the preview reply carries no rev). A write in
-      // between makes the restore answer 412, which the page shows as "changed, try again". A caller that
-      // joined a shared preview run may hold a newer rev than the run's stage; that is safe only because
-      // Leadwright keeps an archived assistant read-only until `state restore` (contract v1).
-      rev: (gate.state.assistants ?? {})[id].rev,
+      // between makes the restore answer 412, which the page shows as "changed, try again".
+      rev: gated.rev,
       stage: read.value.stage,
       subscribers: read.value.subscribers.map((sid) => ({ id: sid, name: nameOf(gate.state, sid) })),
     };

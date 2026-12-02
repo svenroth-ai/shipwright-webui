@@ -103,16 +103,23 @@ export async function fetchCreateAvailability(): Promise<CreateAvailabilityView>
   return json(await call(`${BASE}/create-availability`));
 }
 
-export async function fetchWakeOptions(): Promise<WakeOptionsView> {
-  return json(await call(`${BASE}/wake-options`));
+/** `forId`: an existing assistant's picker (`wake options <id>`, without its own output; WU 9B). */
+export async function fetchWakeOptions(forId?: string): Promise<WakeOptionsView> {
+  return json(await call(`${BASE}/wake-options${forId ? `?for=${encodeURIComponent(forId)}` : ""}`));
 }
 
 export async function fetchSkillCheck(target: string): Promise<SkillCheckView> {
   return json(await call(`${BASE}/skill-check?target=${encodeURIComponent(target)}`));
 }
 
-export async function postSkillCheckTask(skill: string): Promise<CheckTaskCreatedView> {
-  return json(await call(`${BASE}/skill-check-task`, postJson({ skill })));
+/** `skill`: a skill name or an assistant id; `control`: the control hint's Fix (`--control on`, WU 9B). */
+export async function postSkillCheckTask(skill: string, control = false): Promise<CheckTaskCreatedView> {
+  return json(await call(`${BASE}/skill-check-task`, postJson(control ? { skill, control: true } : { skill })));
+}
+
+/** A write's answer that says it may have applied: never invite a second try (WU 9B, from the 9A review). */
+export function writeOutcomeUnknown(err: unknown): boolean {
+  return err instanceof ApiError && (err.payload.applied === true || err.payload.outcomeUnknown === true);
 }
 
 export async function fetchSkillCheckTask(taskId: string): Promise<CheckTaskResultView> {
@@ -128,12 +135,13 @@ export async function postCreateAssistant(id: string, record: Record<string, unk
  * could not be reached; a server that answered and refused says so and that
  * nothing was written (WU B2 review carry-over).
  */
-export function wizardErrorText(err: unknown, write = false): string {
+export function wizardErrorText(err: unknown, write = false, recheck = "Reload the Org page"): string {
   if (err instanceof NetworkError) return "Couldn't reach the server. Check that the Command Center is running, then try again.";
   if (!(err instanceof ApiError)) return "Something went wrong. Try again.";
   const p = err.payload;
-  if (p.applied === true) return "Leadwright applied it but reported a failure. Reload the Org page to see the result before doing anything else.";
-  if (p.outcomeUnknown === true) return "Leadwright did not answer clearly, so it is not known whether this was applied. Reload the Org page before trying again.";
+  // `recheck` names where the result shows (WU 9B, from the 9A review: a task shows on the board, not the Org page).
+  if (p.applied === true) return `Leadwright applied it but reported a failure. ${recheck} to see the result before doing anything else.`;
+  if (p.outcomeUnknown === true) return `Leadwright did not answer clearly, so it is not known whether this was applied. ${recheck} before trying again.`;
   // Only a refusal the server gave before anything ran (a 4xx) is known to have written nothing.
   const nothingWritten = write && err.status < 500 ? " Nothing was written." : "";
   switch (err.code) {

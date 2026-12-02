@@ -44,6 +44,7 @@ function finished(n: number): AssistantPageView["finished"] {
 function view(over: Partial<AssistantPageView> = {}): AssistantPageView {
   return {
     id: "planner",
+    rev: 4,
     name: "Content planner",
     skill: "content-planner",
     reportsTo: null,
@@ -156,7 +157,8 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     resolve({ underControl: false, changedSinceControl: false });
     const hint = await screen.findByTestId("assistant-control-hint");
     expect(hint.textContent).toContain("Better put the skill under control");
-    expect((screen.getByTestId("assistant-control-fix") as HTMLButtonElement).disabled).toBe(true);
+    // WU 9B: Fix is a real button now (it creates a skill-check task with control on).
+    expect((screen.getByTestId("assistant-control-fix") as HTMLButtonElement).disabled).toBe(false);
   });
 
   // @covers FR-01.71
@@ -168,7 +170,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
   });
 
   // @covers FR-01.71
-  it("names the settings, places every Edit disabled, and heads the page with whom it reports to and steers", async () => {
+  it("names the settings, gives every setting a working Edit, and heads the page with whom it reports to and steers", async () => {
     setup();
     renderPage();
     const settings = await screen.findByTestId("assistant-settings");
@@ -176,10 +178,12 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     expect(within(settings).getByText("You")).toBeTruthy();
     expect(within(settings).getByText("Only its own folder")).toBeTruthy();
     expect(within(settings).getByText("$20 per 7 days")).toBeTruthy();
-    const edits = within(settings).getAllByRole("button");
-    expect(edits.length).toBe(6);
-    for (const edit of edits) expect((edit as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId("assistant-skill-edit") as HTMLButtonElement).disabled).toBe(true);
+    // WU 9B: an Edit per setting (wakes, hands on, approved by, reads, writes, budget, status), all reachable by keyboard.
+    const edits = within(settings).getAllByRole("button", { name: /^Edit / });
+    expect(edits.length).toBe(7);
+    for (const edit of edits) expect((edit as HTMLButtonElement).disabled).toBe(false);
+    expect(within(settings).getAllByRole("radio")).toHaveLength(3);
+    expect((screen.getByTestId("assistant-skill-edit") as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByTestId("assistant-title").textContent).toBe("Content planner");
     expect(screen.getByText("Reports to you · steers Content writer and Content publisher")).toBeTruthy();
     expect(screen.getByTestId("assistant-back").getAttribute("href")).toBe("/org");

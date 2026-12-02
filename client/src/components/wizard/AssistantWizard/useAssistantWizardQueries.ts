@@ -15,6 +15,7 @@ import {
   fetchWakeOptions,
   postCreateAssistant,
   postSkillCheckTask,
+  type CheckTaskCreatedView,
   type CheckTaskResultView,
 } from "../../../lib/assistantWizardApi";
 import { ApiError } from "../../../lib/externalApi";
@@ -33,8 +34,14 @@ export function useCreateAvailability(enabled: boolean) {
   });
 }
 
-export function useWakeOptions() {
-  return useQuery({ queryKey: ["org", "assistants", "wake-options"], queryFn: fetchWakeOptions, retry: false, staleTime: 30_000 });
+/** `forId`: an existing assistant's wake Edit (WU 9B); without it, the new-assistant picker. */
+export function useWakeOptions(forId?: string) {
+  return useQuery({
+    queryKey: ["org", "assistants", "wake-options", forId ?? null],
+    queryFn: () => fetchWakeOptions(forId),
+    retry: false,
+    staleTime: 30_000,
+  });
 }
 
 export function useSkillCheck(target: string | null) {
@@ -52,8 +59,8 @@ export function useSkillCheck(target: string | null) {
  * the task id is kept even when step 3 has unmounted before the reply came
  * (a per-call `mutate` callback is skipped then). Lives in the wizard root.
  */
-export function useCreateCheckTask(onCreated: (taskId: string) => void) {
-  return useMutation({ mutationFn: (skill: string) => postSkillCheckTask(skill), onSuccess: (r) => onCreated(r.taskId) });
+export function useCreateCheckTask(onCreated: (created: CheckTaskCreatedView) => void) {
+  return useMutation({ mutationFn: (skill: string) => postSkillCheckTask(skill), onSuccess: (r) => onCreated(r) });
 }
 
 /** Reads that may fail in a row before polling stops (the operator can still stop waiting). */

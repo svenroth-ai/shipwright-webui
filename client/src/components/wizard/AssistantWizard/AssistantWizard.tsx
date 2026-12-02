@@ -29,7 +29,7 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
   // With leadwright.json absent (first assistant) the chart read is a 404: no assistants yet.
   const assistants: ExistingAssistant[] = Object.entries(chart.data?.leads ?? {}).map(([id, l]) => ({ id, name: l.name, skill: l.skill }));
   const task = useCheckTaskResult(state.answers.checkTaskId);
-  const createTask = useCreateCheckTask((taskId) => dispatch({ t: "set", patch: { checkTaskId: taskId } }));
+  const createTask = useCreateCheckTask((created) => dispatch({ t: "set", patch: { checkTaskId: created.taskId, checkTaskSkill: created.skill } }));
   const create = useCreateAssistant();
   const a = state.answers;
 

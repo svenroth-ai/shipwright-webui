@@ -24,6 +24,8 @@ import { fileOperatorRouteAudit } from "./lib/operator-route-guard.js";
 import { registerLearningFoldRoute } from "./routes/org-learnings.js";
 import { registerApprovalRoutes } from "./routes/org-approvals.js";
 import { createAssistantWizardRouter } from "./routes/org-assistant-wizard.js";
+import { registerAssistantEditRoutes } from "./routes/org-assistant-edit.js";
+import { createSkillCheckLedger, type SkillCheckLedger } from "./core/skill-check-ledger.js";
 
 export interface ExternalRoutesWiringDeps {
   sdkSessionsStore: SdkSessionsStore;
@@ -43,8 +45,8 @@ export interface ExternalRoutesWiringDeps {
   /** WU 4A1 — the SAME policy object the CORS middleware uses (index.ts); the
    *  one operator-route guard is built on it and fronts every operator route:
    *  the assistant start route (and its liveness GET), fold, approvals (item
-   *  approve/decline, output confirm, trust), the new-assistant wizard and the
-   *  archived restore. Without it none of them is mounted. */
+   *  approve/decline, output confirm, trust), the new-assistant wizard, the
+   *  assistant page's Edit dialogs (WU 9B) and the archived restore. Without it none of them is mounted. */
   trustedOriginPolicy?: TrustedOriginPolicy;
 }
 
@@ -65,6 +67,8 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     trustedOriginPolicy,
   } = deps;
 
+  // WU 9B: the skills the wizard's skill check reported; the assistant page's skill Edit sets only those.
+  const skillCheckLedger = createSkillCheckLedger();
   const previewProfiles = createPreviewProfileResolver({
     bundled: (n) => loadProfileReal(n, getProfilesDir()) as ResolvedPreviewProfile | null,
   });
@@ -124,10 +128,10 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     getCodexIntegrationMode,
     getCodextenderPort,
     // WU 4A1 — also installs the pty create gate on the real ptyManager (assistant-start/wiring.ts).
-    assistantStart: trustedOriginPolicy ? wireOperatorRoutes(deps, trustedOriginPolicy) : undefined,
+    assistantStart: trustedOriginPolicy ? wireOperatorRoutes(deps, trustedOriginPolicy, skillCheckLedger) : undefined,
   };
   // WU 9A: the new-assistant wizard; its operator calls sit behind the start route's guard (and so its audit sink).
-  if (args.assistantStart) args.assistantWizard = wireAssistantWizard(deps, args.assistantStart);
+  if (args.assistantStart) args.assistantWizard = wireAssistantWizard(deps, args.assistantStart, skillCheckLedger);
   return args;
 }
 
@@ -140,7 +144,7 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
  * approval routes ride on the start router, which `external/routes.ts`
  * already mounts.
  */
-function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOriginPolicy): AssistantStartWiring {
+function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOriginPolicy, skillCheckLedger: SkillCheckLedger): AssistantStartWiring {
   const { config, sdkSessionsStore, ptyManager, sessionWatcher, honoHost } = deps;
   const audit = fileOperatorRouteAudit(config.registryDir);
   const start = wireAssistantStart({
@@ -160,7 +164,7 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
   if (policy.mode === "any") {
     // Open profile: every Origin is trusted, so the operator guard reduces to
     // "Sec-Fetch-Site: same-origin and an Origin" (plain http is refused, WU 4A3). Say so once at startup (the only such line).
-    console.warn(`[operator-routes] ${policy.describe()}: operator routes (start, liveness, fold, approve, decline, confirm, trust, wizard, restore) accept any browser Origin that comes with Sec-Fetch-Site: same-origin; plain http is refused`);
+    console.warn(`[operator-routes] ${policy.describe()}: operator routes (start, liveness, fold, approve, decline, confirm, trust, wizard, edit, restore) accept any browser Origin that comes with Sec-Fetch-Site: same-origin; plain http is refused`);
   }
   registerLearningFoldRoute(start.router, {
     leadsRoot: config.leadsRoot,
@@ -174,10 +178,18 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
     operatorGuard,
   });
+  // WU 9B: the assistant page's Edit dialogs, on the same router, guard and sink.
+  registerAssistantEditRoutes(start.router, {
+    leadsRoot: config.leadsRoot,
+    honoHost,
+    leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
+    operatorGuard,
+    skillCheckLedger,
+  });
   return start;
 }
 
-function wireAssistantWizard(deps: ExternalRoutesWiringDeps, start: AssistantStartWiring) {
+function wireAssistantWizard(deps: ExternalRoutesWiringDeps, start: AssistantStartWiring, skillCheckLedger: SkillCheckLedger) {
   const { config, honoHost } = deps;
   return createAssistantWizardRouter({
     honoHost,
@@ -185,5 +197,6 @@ function wireAssistantWizard(deps: ExternalRoutesWiringDeps, start: AssistantSta
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
     sdkSessionsPath: path.join(config.registryDir, "sdk-sessions.json"),
     operatorGuard: start.operatorRouteGuard,
+    skillCheckLedger,
   });
 }
