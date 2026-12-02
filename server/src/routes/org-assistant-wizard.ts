@@ -267,7 +267,7 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
       void running
         .then((outcome) => {
           // A killed child (deadline or output cap) is still alive until `onClosed`; every other outcome ended with its process.
-          if (!(outcome.kind === "transport_failed" && outcome.code === "not_run" && outcome.outcomeUnknown)) release();
+          if (!(outcome.kind === "transport_failed" && outcome.outcomeUnknown)) release();
         }, release)
         .finally(() => skillChecks.delete(target))
         .catch(() => {});

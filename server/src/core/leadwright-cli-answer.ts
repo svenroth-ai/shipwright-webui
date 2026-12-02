@@ -27,6 +27,8 @@ export interface AnswerCliOptions {
   tag?: string;
   /** Projects a conflict's `current` for the browser; null leaves it out. */
   pickCurrent?: (current: Record<string, unknown>) => unknown;
+  /** A write: a reply that cannot be read may follow a change that already landed, so the 502 says the outcome is unknown. */
+  write?: boolean;
 }
 
 export function answerCliOutcome<T>(
@@ -60,7 +62,7 @@ export function answerCliOutcome<T>(
   const value = outcome.reply.id === args[2] ? pick(outcome.reply) : null;
   if (value === null) {
     console.warn(`[${tag}] leadwright ${args.slice(0, 2).join(" ")} gave an unexpected reply`);
-    return { ok: false, response: c.json({ error: "leadwright_reply_invalid" }, 502) };
+    return { ok: false, response: c.json({ error: "leadwright_reply_invalid", ...(options.write === true ? { outcomeUnknown: true } : {}) }, 502) };
   }
   return { ok: true, value };
 }

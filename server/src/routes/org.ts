@@ -251,8 +251,10 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
     operatorRouteGuard: deps.operatorRouteGuard,
   });
   // assistant-sessions WU 10 — the learnings list and the Inbox's fold reminders (the fold itself: org-learnings.ts).
-  // The list is a POST that writes Leadwright's reminder item, so it stays outside the read limiter (a write
-  // must never be answered with another caller's result); the reminders GET only reads leadwright.json.
+  // The list is a POST that may write Leadwright's reminder item. It runs through the shared read limiter (a cap on
+  // live processes; concurrent lists of ONE assistant share one process, which is safe because the reply is a
+  // deterministic projection of the file and the reminder write is idempotent). The fold, edit and remove POSTs
+  // never use it. The reminders GET only reads leadwright.json.
   registerLearningRoutes(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot, cliReads });
   registerAssistantItemsRoute(app, { leadsRoot, openSync: deps.openSync }); // WU 6: what waits for the operator
   // The shared domain vocabulary (the New Issue form's domain select).

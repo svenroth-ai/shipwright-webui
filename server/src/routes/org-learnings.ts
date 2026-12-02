@@ -175,7 +175,7 @@ export function registerLearningFoldRoute(app: Hono, deps: LearningFoldRouterDep
     const args = ["learning", "fold", id, "--if-match", listHash];
     const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
     const outcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot });
-    const read = answerCliOutcome(c, outcome, args, pickLearningList, LEARNING_ANSWER);
+    const read = answerCliOutcome(c, outcome, args, pickLearningList, { ...LEARNING_ANSWER, write: true });
     return read.ok ? c.json(read.value, 200) : read.response;
   });
 }

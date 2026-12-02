@@ -56,6 +56,24 @@ describe("leadLearningsReadCore — relative to <leadsRoot>/<id>/", () => {
   });
 
   // @covers FR-01.71
+  it("refuses an assistant folder that is itself a link to a place outside the leads folder (403)", () => {
+    const outside = mkdtempSync(path.join(tmpdir(), "lead-doc-outside-"));
+    try {
+      writeFileSync(path.join(outside, "learnings.md"), "outside words", "utf8");
+      try {
+        symlinkSync(outside, path.join(leadsRoot, "escaped"), "junction");
+      } catch {
+        return; // no link permission on this host: nothing to prove
+      }
+      const res = read("escaped", "learnings.md");
+      expect(res.status).toBe(403);
+      expect(res.kind === "json" && res.body.error).toBe("symlink_forbidden");
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  // @covers FR-01.71
   it("answers 404 for a file that is not there and does not fall back to a guessed learnings.md", () => {
     const res = read("planner", "notes/missing.md");
     expect(res.status).toBe(404);

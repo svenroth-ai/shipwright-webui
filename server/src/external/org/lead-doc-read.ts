@@ -97,6 +97,12 @@ export function leadLearningsReadCore(
     if (!realGuard.ok) {
       return { status: 403, kind: "json", body: { error: "symlink_forbidden", detail: realGuard.reason } };
     }
+    // The assistant's own folder may itself be a junction to somewhere else: then the file and its root resolve together
+    // outside the leads root and the check above passes. The leads root is the outer trust root (code review, WU 14C).
+    const outerGuard = realPathGuard(leadsRoot, guard.absolute);
+    if (!outerGuard.ok) {
+      return { status: 403, kind: "json", body: { error: "symlink_forbidden", detail: outerGuard.reason } };
+    }
     const body = readFileSync(fd);
     return {
       status: 200,

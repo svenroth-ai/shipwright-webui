@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- Category: regression\n  - Severity: medium\n  - File:line \u2014 `server/src/external/org/lead-doc-read.ts:96`\n  - Finding: The new containment check uses the assistant directory as its trust root without first verifying that the directory itself resolves inside `leadsRoot`. If `<leadsRoot>/<id>` is a junction to an external directory, the root and file resolve under the same external directory, so the check can pass. The previous `leadsRoot`-relative check rejected that case.\n  - Suggestion: Keep the resolved `leadsRoot` check as well as the assistant-directory check. Add a regression test where the assistant directory itself is a junction.\n\n- Category: spec\n  - Severity: low\n  - File:line \u2014 `client/src/components/org/assistant/AssistantLearned.tsx:143`\n  - Finding: A failed background list refresh hides cached learning lines and unmounts the line editors. This drops a draft if a window-focus refresh fails while the operator is editing, and it misses the carried-over requirement to render cached data when available.\n  - Suggestion: Keep cached rows and drafts visible after a refresh failure. Show that the refresh failed and disable writes until the list refreshes successfully.\n\n- Category: test\n  - Severity: medium\n  - File:line \u2014 `server/src/routes/__tests__/org-learning-lines.test.ts:156`\n  - Finding: The removal test asserts that the request passed the WebUI guard and that the CLI received the operator secret. Its scripted CLI never writes an audit record, so the test would still pass if Leadwright omitted the removal audit or attributed it to the wrong caller.\n  - Suggestion: Add a gated contract test using a temporary checkout fixture that runs the removal and asserts the resulting audit record identifies the caller as `operator`.\n\n- Category: test\n  - Severity: low\n  - File:line \u2014 `server/src/external/org/__tests__/no-leadsroot-file-put.test.ts:53`\n  - Finding: The retirement scan excludes test directories and test fixtures, so a legacy PUT caller or mock in those files passes the check. The client scan can also miss a caller when the route and HTTP method are defined in separate modules.\n  - Suggestion: Include tests and mocks with explicit exceptions for intentional contract coverage. Add a scanner fixture that verifies the check catches a PUT built from a shared route constant.\n\nOverall assessment \u2014 **ship-with-fixes**. The edit and removal flow is in place, but the raw-read containment regression needs fixing and the removal audit acceptance criterion still needs direct behavioral coverage. This review used the supplied diff and specification excerpt because workspace commands were blocked.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "Findings (all verified against the diff; this is a large, well-tested change):\n\n- Category: spec | Severity: low | server/src/routes/org.ts (registerLearningRoutes call) \u2014 The comment above the call still says the list \"stays outside the read limiter (a write must never be answered with another caller's result)\", but the code now passes `cliReads`, and the new test asserts concurrent lists of one assistant are coalesced into one process. The WU 10 carry-over asked for a *cap-only* slot; coalescing means a second caller receives the first caller's result. For `learning list` (deterministic projection) this is likely harmless, but the stale comment and the coalescing behavior should be reconciled \u2014 either fix the comment and record why coalescing a reminder-writing POST is safe, or use a cap-only slot.\n\n- Category: spec | Severity: low | client/src/components/org/assistant/AssistantSections.tsx \u2014 The 14B carry-over (\"checks learnings.isError before data, so a failed background refetch hides cached learnings\") is not visibly fixed: only the file-header comment changed; the raw-viewer render logic (`[\"org\",\"lead-learnings\",id]` query) is untouched in this diff. The 14C text claims it is \"resolved for this sheet (data is rendered whenever defined)\", which holds for `AssistantLearned`'s own list query but is not shown for AssistantSections. If the 14B fix landed in an earlier commit, fine; otherwise this carry-over is still open.\n\n- Category: edge-case | Severity: low | server/src/routes/org.ts (learnings read) \u2014 `leadLearningsReadCore(leadDeps, leadId, learningsPath.replace(...))` now throws a TypeError (\u2192 500) if `learnings_path` is ever absent from leadwright.json, where the old code produced a (wrong but non-crashing) path. This is fully safe only if the B1 validated reader makes the field mandatory; confirm that, or guard with a 404/\"no learnings_path\" answer.\n\n- Category: bug | Severity: low | server/src/routes/org-assistant-wizard.ts (skill-check slot release heuristic) \u2014 The slot is held past settle only for `transport_failed && code === \"not_run\" && outcomeUnknown`. If a tree-kill produced by the output cap or a different transport failure code (not `not_run`) reports `outcomeUnknown: true`, the slot is released at settle while the process tree is still dying \u2014 the very case the carry-over targeted. Worth a unit case pinning which outcome shapes hold the slot, or simply holding on any `outcomeUnknown === true`.\n\n- Category: edge-case | Severity: low | client/src/lib/assistantWizardApi.ts (writeOutcomeUnknown) \u2014 `new Error(\"boom\")` (a client-side bug, not a server answer) is classified \"nothing written\", so a broken fetch wrapper would offer a second create for a task that may exist. Only a genuine `NetworkError` or route-marked/5xx-HTML answer should be \"unknown\", and only route-marked refusals \"nothing written\"; consider treating arbitrary non-ApiError/non-NetworkError errors as unknown too.\n\n- Category: edge-case | Severity: low | client/src/components/org/assistant/AssistantLearned.tsx (settleError, 412 branch) \u2014 The current list inherits `remind` from the stale cached view (`old?.remind ?? false`); if the cache is empty the reminder flag silently reads false. This is acknowledged in the test comment, so it is a known trade, not a defect \u2014 but the reminders invalidation right after does cover it in practice.\n\nThings I checked and found sound: the operator-secret handling (stdin only, never in args/PTY/env \u2014 asserted in `org-learning-lines.test.ts`), the 412 `current` projection (`pickCurrentLearnings` drops malformed/secret-bearing payloads, host paths never forwarded), the hash regex reuse, the lead-doc-read confinement to `<leadsRoot>/<id>/` with junction coverage, the no-leadsroot-file-put grep test (scans real module counts, comments stripped, behavior test pins the allowlist), the CheckTaskButton key-at-click-time fix with a rerender-mid-flight test, the `onClosed` / exited-child win32 kill changes with matching tests, and the learnings list now running through the read limiter with a 429 cap test. The tests are behavioral (exit codes, CLI argv, stdin JSON, audit entries), not just smoke calls.\n\nOverall assessment: ship-with-fixes \u2014 no blocking defect; the limiter/coalescing comment contradiction and the wizard slot-hold heuristic are the two items worth addressing before merge, the rest are recorded edge cases.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-02-14c-learning-lines",
+    "at": "2026-12-02T22:51:21.971530+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "revise"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

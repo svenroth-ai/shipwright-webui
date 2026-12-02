@@ -75,12 +75,12 @@ export function registerLearningLineRoutes(app: Hono, deps: LearningFoldRouterDe
       let input: Record<string, unknown> | undefined;
       if (verb === "edit") {
         // Leadwright checks the words (one line, no hidden characters, the finished line within its cap); only the size is bounded here.
-        if (typeof body.text !== "string" || body.text.trim() === "" || body.text.length > LEARNING_TEXT_MAX) return c.json({ error: "invalid_text" }, 400);
+        if (typeof body.text !== "string" || body.text.trim() === "" || [...body.text].length > LEARNING_TEXT_MAX) return c.json({ error: "invalid_text" }, 400);
         input = { text: body.text };
       }
       const args = ["learning", verb, id, "--line", String(body.line), "--if-match", body.hash];
       const outcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, ...(input !== undefined ? { input } : {}) });
-      const read = answerCliOutcome(c, outcome, args, pickLearningList, LEARNING_ANSWER);
+      const read = answerCliOutcome(c, outcome, args, pickLearningList, { ...LEARNING_ANSWER, write: true });
       return read.ok ? c.json(read.value, 200) : read.response;
     });
   }

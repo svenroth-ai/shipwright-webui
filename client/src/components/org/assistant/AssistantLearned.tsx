@@ -49,14 +49,14 @@ export function foldErrorText(err: unknown, verb: "fold" | "save" | "remove" = "
   if (err instanceof ApiError) {
     // A failed write that may have landed must not read as "nothing happened" (the list below is re-read either way).
     if (err.payload.applied === true) return `Leadwright ${verb === "fold" ? "folded" : verb === "save" ? "saved" : "removed"} it but could not record it. The list below is current.`;
-    if (err.payload.outcomeUnknown === true && err.code !== "leadwright_reply_invalid") return `It is not known whether that was ${verb === "fold" ? "folded" : verb === "save" ? "saved" : "removed"}. The list below is current.`;
+    if (err.payload.outcomeUnknown === true) return `It is not known whether that was ${verb === "fold" ? "folded" : verb === "save" ? "saved" : "removed"}. The list below is current.`;
     if (err.code === "conflict") {
       return verb === "fold"
         ? "The list changed since you saw it, so nothing was folded. Fold again once the list below is current."
         : `That line changed since you saw it, so nothing was ${verb === "save" ? "saved" : "removed"}. The list below is current.`;
     }
     if (err.code === "validation") return "Leadwright did not accept those words: they must be one plain line that keeps the line within its length limit.";
-    if (err.code === "operator_route_refused") return "The Command Center refused to fold from this address: open it from one of its trusted addresses.";
+    if (err.code === "operator_route_refused") return `The Command Center refused to ${verb} from this address: open it from one of its trusted addresses.`;
     if (err.code === "operator_secret_unavailable") return "Leadwright's operator secret is not available to the Command Center.";
     if (err.code === "busy") return "Leadwright is busy with the learnings file. Try again in a moment.";
   }
@@ -113,6 +113,7 @@ export function AssistantLearned({ id }: { id: string }) {
     onMutate: async () => {
       // A refetch that started before the click must not land after the reply and bring back old hashes.
       await qc.cancelQueries({ queryKey: learningKeys.list(id) });
+      change.reset();
       setDone(null);
       setLineDone(null);
     },
@@ -129,6 +130,7 @@ export function AssistantLearned({ id }: { id: string }) {
       verb === "save" ? editLearningLine(id, { line: line.line, hash: line.hash, text: text ?? "" }) : removeLearningLine(id, { line: line.line, hash: line.hash }),
     onMutate: async () => {
       await qc.cancelQueries({ queryKey: learningKeys.list(id) });
+      fold.reset();
       setDone(null);
       setLineDone(null);
     },
