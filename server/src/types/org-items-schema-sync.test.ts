@@ -3,8 +3,9 @@
  * server-canonical types (`org-items.ts`) and their verbatim client mirror
  * (`client/src/lib/itemsApi.ts`), CLAUDE.md DO-NOT #7 (assistant-sessions WU
  * 6). Every type is a flat interface, so this compares each field's name AND
- * its declared type text (comments and whitespace stripped). The server-only
- * decision types have no client mirror yet (WU 14D adds their callers).
+ * its declared type text (comments and whitespace stripped). WU 14D adds
+ * ItemDecisionView (the Approve / Decline replies); OutputConfirmView stays
+ * server-only (the Inbox never calls the confirm route).
  *
  * Falsified locally before being declared done: change `warning` to `string`
  * in the client mirror, confirm this test goes red, then restore.
@@ -36,7 +37,7 @@ function interfaceShape(filePath: string, name: string): Record<string, string> 
   return shape;
 }
 
-const TYPES = ["AssistantItemView", "AssistantItemsView", "TrustView"];
+const TYPES = ["AssistantItemView", "AssistantItemsView", "ItemDecisionView", "TrustView"];
 
 describe("org-items schema sync", () => {
   // @covers FR-01.71
@@ -44,5 +45,10 @@ describe("org-items schema sync", () => {
     const server = interfaceShape(SERVER_PATH, name);
     expect(Object.keys(server).length).toBeGreaterThan(0);
     expect(interfaceShape(CLIENT_PATH, name)).toEqual(server);
+  });
+
+  // @covers FR-01.71
+  it("AssistantItemView carries no output reference (Output.ref may be a host path; WU 14D)", () => {
+    expect(Object.keys(interfaceShape(SERVER_PATH, "AssistantItemView"))).not.toContain("outputRef");
   });
 });

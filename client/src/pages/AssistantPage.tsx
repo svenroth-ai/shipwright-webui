@@ -4,7 +4,8 @@
  * shows the skill (its name opens the SKILL.md) and the control hint; then
  * Settings, Doing now, Waiting for you, What it learned and What it finished.
  * Read-only in this unit: every Edit, the control Fix and Fold are placed
- * and wired by later units (9B, 10); Waiting for you is filled by 14D.
+ * and wired by later units (9B, 10); Waiting for you carries the same
+ * Approve, Decline and Discuss as the Inbox (14D).
  *
  * Presence gating (WU B1): the page shows only when Leadwright's state file
  * exists. `absent` shows the shared "not set up" sentence; `broken` shows the
@@ -61,7 +62,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
           <div className="flex min-w-0 flex-col gap-[18px]">
             <AssistantSettings view={view} />
             <AssistantDoingNow id={view.id} />
-            <AssistantWaiting />
+            <AssistantWaiting id={view.id} />
           </div>
           <div className="flex min-w-0 flex-col gap-[18px]">
             <AssistantLearned id={view.id} />

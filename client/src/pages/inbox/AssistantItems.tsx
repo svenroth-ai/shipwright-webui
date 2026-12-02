@@ -1,76 +1,86 @@
 /*
  * AssistantItems — what Leadwright's assistants wait for the operator on
- * (assistant-sessions WU 6; AS-15, AS-19): the open items of leadwright.json
- * (`GET /api/org/assistant-items`, no CLI call), listed above the session
- * groups like the fold reminders. `learning_fold` items are not here: the
- * fold reminder above already shows those, so nothing is listed or counted
- * twice. Legacy lead questions still come through the Inbox's own
- * `lead_question` rows.
+ * (assistant-sessions WU 6 + WU 14D; AS-15, AS-19): the open items of
+ * leadwright.json (`GET /api/org/assistant-items`, no CLI call), one group
+ * above the project groups, like the fold reminders. `learning_fold` items
+ * are not here: the fold reminder above already shows those, so nothing is
+ * listed or counted twice (WU 14D keeps that reminder as a link: folding needs
+ * the list the operator saw, which only the assistant page shows). Legacy lead
+ * questions still come through the Inbox's own `lead_question` rows, and an
+ * ordinary session question keeps "Answer in the terminal".
  *
- * Read-only in this unit: each row names the assistant and what waits, with a
- * link to the assistant's page. The Approve, Decline and Discuss buttons are
- * WU 14D's (`AssistantItemActions`); the routes they call already exist.
- * The Inbox never writes into a session.
+ * Each item is a Triage-look row with the purple assistant pill, a title and a
+ * sentence; its Approve, Decline and Discuss (`AssistantItemActions`, dark
+ * tone) are always visible, also on a phone (`.inbox-row.is-ax`,
+ * `styles/assistant-items.css`). The title opens the light detail sheet with
+ * the same three actions. The Inbox never writes into a session: Discuss only
+ * navigates to the session's terminal.
  *
  * Presence gating (WU B1): no state file (404 `leadwright_absent`) shows
  * nothing; a state file or items subtree that cannot be read is said as such
  * (broken is not absent). A request that never reached the server adds no
  * banner of its own.
  */
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Hand } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 
+import { AssistantItemActions } from "../../components/assistant-items/AssistantItemActions";
+import { itemChip, itemSentence, itemTitle } from "../../components/assistant-items/assistantItemModel";
 import { ApiError } from "../../lib/externalApi";
-import { fetchAssistantItems, itemKeys, type AssistantItemView } from "../../lib/itemsApi";
+import { formatRelativeTime } from "../../lib/formatTime";
+import type { AssistantItemView } from "../../lib/itemsApi";
+import { AssistantItemDialog } from "./AssistantItemDialog";
 
-/** Re-read with the rest of the Inbox: an assistant can open an item at any time. */
-const POLL_MS = 30_000;
-/** Answers that mean "no Leadwright surface here", not "Leadwright is broken" (as for the fold reminders). */
-const QUIET = new Set(["leadwright_absent", "host_not_allowed"]);
+/** Clicks on interactive bits must not open the sheet. */
+const NO_OPEN = "button,a,textarea,label,[data-no-open]";
 
-export function useAssistantItems(): { items: AssistantItemView[]; error: unknown; isPending: boolean } {
-  const query = useQuery({
-    queryKey: itemKeys.list,
-    queryFn: fetchAssistantItems,
-    retry: false,
-    refetchInterval: (q) => (q.state.error instanceof ApiError && QUIET.has(q.state.error.code) ? false : POLL_MS),
-  });
-  const refused = query.error instanceof ApiError;
-  const answered = query.error instanceof ApiError && !QUIET.has(query.error.code);
-  return {
-    // A server refusal drops the items React Query kept from the last good read; offline keeps them.
-    items: refused ? [] : (query.data?.items ?? []),
-    isPending: query.isPending,
-    error: answered ? query.error : null,
-  };
-}
-
-/** What waits, in plain words; an unknown kind of a newer Leadwright still reads sensibly. */
-export function itemSentence(item: AssistantItemView): string {
-  const what = item.outputName ?? "an output";
-  switch (item.kind) {
-    case "output_approval":
-      return `proposes ${what} for your approval.`;
-    case "assistant_approval":
-      return `${what} was approved by an assistant and waits for your confirm.`;
-    case "watcher_answer":
-      return "proposes an answer to a session it watches.";
-    case "message":
-      return "wants to send a message and waits for your OK.";
-    case "brake":
-      return "hit a loop brake and waits for you.";
-    case "interrupted":
-      return "had a task interrupted and waits for you to start it again.";
-    case "card_proposal":
-      return "proposes a task card.";
-    default:
-      return "waits for you.";
-  }
+function AssistantItemRow({ item, onOpen }: { item: AssistantItemView; onOpen: () => void }) {
+  const key = item.itemId;
+  return (
+    <div
+      role="listitem"
+      className="triage-row inbox-row is-ax relative block rounded-[10px] border border-white/[0.09] bg-white/[0.055] text-white/95 transition-colors hover:border-white/20 hover:bg-white/10 focus-within:border-white/20 focus-within:bg-white/10"
+      data-testid={`inbox-assistant-item-${key}`}
+      data-kind={item.kind}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest(NO_OPEN)) return;
+        onOpen();
+      }}
+    >
+      <div className="triage-row-in">
+        <div className="triage-row-main flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span className="inbox-chip is-assistant">{itemChip(item)}</span>
+          <h3 className="m-0 min-w-0 flex-1 basis-full text-sm font-medium leading-snug [overflow-wrap:anywhere] md:basis-0">
+            <button type="button" onClick={onOpen} data-nav-item data-testid={`inbox-assistant-item-title-${key}`} className="inbox-row-title text-left hover:underline focus-visible:underline">
+              {itemTitle(item)}
+            </button>
+          </h3>
+          <p className="m-0 basis-full text-[13px] text-white/75 [overflow-wrap:anywhere]">
+            <Link to={`/org/assistants/${encodeURIComponent(item.assistantId)}`} className="font-semibold text-white underline" data-testid={`inbox-assistant-item-open-${key}`}>
+              {item.assistantName}
+            </Link>{" "}
+            {itemSentence(item)}
+            {item.reason !== null && <span> {item.reason.slice(0, 300)}</span>}
+          </p>
+        </div>
+        <div className="triage-row-actions" data-no-open data-testid={`inbox-row-actions-${key}`}>
+          <AssistantItemActions item={item} tone="dark" testIdBase={`inbox-assistant-item-actions-${key}`} />
+        </div>
+        <div className="triage-row-meta">
+          <span className="inbox-row-due" title={item.at}>
+            {formatRelativeTime(item.at)}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function AssistantItems({ items, error }: { items: AssistantItemView[]; error: unknown }) {
+  const [openId, setOpenId] = useState<string | null>(null);
   if (items.length === 0 && error === null) return null;
+  const open = items.find((i) => i.itemId === openId);
   return (
     <div data-testid="inbox-assistant-items">
       {error !== null && (
@@ -86,18 +96,22 @@ export function AssistantItems({ items, error }: { items: AssistantItemView[]; e
           </div>
         </div>
       )}
-      {items.map((item) => (
-        <div key={item.itemId} className="inbox-banner" role="status" data-testid={`inbox-assistant-item-${item.itemId}`} data-kind={item.kind}>
-          <Hand size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-          <div className="inbox-banner-body">
-            <b>{item.assistantName}</b> {itemSentence(item)}
-            {item.reason !== null && <span className="text-[var(--muted)]"> {item.reason.slice(0, 300)}</span>}
+      {items.length > 0 && (
+        <section className="inbox-group is-ax-group mb-4" aria-labelledby="inbox-assistant-items-head" data-testid="inbox-assistant-items-group">
+          <div className="inbox-group-bar" aria-hidden="true" />
+          <h2 className="inbox-group-head m-0 px-3" id="inbox-assistant-items-head">
+            <span className="min-w-0 truncate">Your assistants</span>
+            <span className="inbox-group-count">{items.length}</span>
+          </h2>
+          <div className="inbox-group-cards" role="list">
+            {items.map((item) => (
+              <AssistantItemRow key={item.itemId} item={item} onOpen={() => setOpenId(item.itemId)} />
+            ))}
           </div>
-          <Link to={`/org/assistants/${encodeURIComponent(item.assistantId)}`} className="shrink-0 underline" data-testid={`inbox-assistant-item-open-${item.itemId}`}>
-            Open assistant
-          </Link>
-        </div>
-      ))}
+        </section>
+      )}
+      {/* A sibling of the rows: a portaled dialog bubbles React events up the tree, and a row's click would reopen it. */}
+      {open !== undefined && <AssistantItemDialog item={open} onClose={() => setOpenId(null)} />}
     </div>
   );
 }

@@ -1,0 +1,185 @@
+/*
+ * AssistantItemActions — Approve, Decline, Discuss: the one set of actions for
+ * every item an assistant waits on (assistant-sessions WU 14D, AS-19,
+ * decision 1). The same component in the Inbox row (`tone="dark"`, the dark
+ * glass), the Inbox detail sheet and the assistant page's "Waiting for you"
+ * (`tone="light"`). Always visible; never shown on hover only.
+ *
+ *   Approve  `POST /api/org/items/:id/approve` -> `leadwright item approve`
+ *   Decline  asks for a reason, then `POST /api/org/items/:id/decline`
+ *   Discuss  navigates to the terminal of the session the item came from
+ *            (`buildTaskTerminalDeepLink`); it opens, it never types.
+ *
+ * Nothing here writes into a session: no terminal socket, no pty frame, no
+ * clipboard (guarded by `assistant-item-actions-no-writepath.test.ts`; the
+ * Inbox's own fence `inbox-no-writepath.test.ts` stays as it is). The operator
+ * secret never reaches the browser: the server passes it to the CLI.
+ *
+ * While a decision runs every button of the item is disabled and says so.
+ * Afterwards (success or not) the list is read again before a retry is
+ * offered: a lost reply (`outcomeUnknown`) may have decided the item anyway.
+ * A verb Leadwright refuses for this kind is disabled with a sentence why
+ * (`assistantItemModel.ts`).
+ */
+import { useId, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import * as Popover from "@radix-ui/react-popover";
+import { Check, MessageSquare, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+
+import { assistantKeys } from "../../lib/assistantApi";
+import { approveItem, declineItem, itemKeys, type AssistantItemView } from "../../lib/itemsApi";
+import { buildTaskTerminalDeepLink } from "../../lib/taskDeepLink";
+import { MENU_CONTENT } from "../triage/triageMenuStyles";
+import { canApprove, canDecline, canDiscuss, decisionErrorText, unavailableNote } from "./assistantItemModel";
+
+/** Leadwright's reason limit (the route refuses longer ones with 400). */
+const REASON_MAX = 2000;
+
+const LOOK = {
+  dark: {
+    primary:
+      "inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--color-primary)] px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-55 pointer-coarse:min-h-[44px]",
+    secondary: "inbox-row-btn",
+    note: "text-[12px] text-white/75",
+    error: "text-[12px] text-[#fecdca]",
+  },
+  light: {
+    primary: "btn-primary",
+    secondary: "ax-btn2",
+    note: "text-[12px] text-[var(--muted)]",
+    error: "text-[12px] text-[var(--err)]",
+  },
+} as const;
+
+type Decision = { verb: "approve" } | { verb: "decline"; reason: string };
+
+/** Keeps a click or Enter/Space on an action from also opening the row's sheet. */
+const stop = (e: MouseEvent | KeyboardEvent) => e.stopPropagation();
+
+export function AssistantItemActions({ item, tone, testIdBase }: { item: AssistantItemView; tone: "dark" | "light"; testIdBase: string }) {
+  const look = LOOK[tone];
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [declineOpen, setDeclineOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const reasonId = useId();
+
+  const decide = useMutation({
+    mutationFn: (d: Decision) => (d.verb === "approve" ? approveItem(item.itemId) : declineItem(item.itemId, d.reason)),
+    onSuccess: () => {
+      setDeclineOpen(false);
+      setReason("");
+    },
+    // Read the list (and the assistant's page: an approved output moves to "What it finished") again before the
+    // buttons come back, also after a failure: a lost reply may have decided the item anyway.
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: itemKeys.list }),
+        qc.invalidateQueries({ queryKey: assistantKeys.page(item.assistantId) }),
+      ]),
+  });
+  const pending = decide.isPending;
+  const verb = decide.variables?.verb;
+  const note = unavailableNote(item);
+  const trimmed = reason.trim();
+
+  return (
+    <div className="ax-actions-wrap" data-testid={testIdBase} onClick={stop} onKeyDown={stop}>
+      <div className="ax-acts" role="group" aria-label={`Decide: ${item.assistantName}`} aria-busy={pending || undefined}>
+        <button
+          type="button"
+          className={look.primary}
+          disabled={pending || !canApprove(item)}
+          onClick={() => decide.mutate({ verb: "approve" })}
+          data-testid={`${testIdBase}-approve`}
+        >
+          <Check size={14} aria-hidden="true" />
+          {pending && verb === "approve" ? "Approving…" : "Approve"}
+        </button>
+        <Popover.Root
+          open={declineOpen}
+          onOpenChange={(open) => {
+            if (open) decide.reset();
+            setDeclineOpen(open);
+          }}
+        >
+          <Popover.Trigger asChild>
+            <button type="button" className={look.secondary} disabled={pending || !canDecline(item)} aria-haspopup="dialog" data-testid={`${testIdBase}-decline`}>
+              <X size={14} aria-hidden="true" />
+              {pending && verb === "decline" ? "Declining…" : "Decline…"}
+            </button>
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Content
+              align="start"
+              sideOffset={6}
+              collisionPadding={8}
+              onClick={stop}
+              className={`${MENU_CONTENT} z-[70] w-[min(26rem,92vw)] p-3`}
+              data-testid={`${testIdBase}-decline-panel`}
+            >
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (trimmed !== "" && !pending) decide.mutate({ verb: "decline", reason: trimmed });
+                }}
+              >
+                <label htmlFor={reasonId} className="mb-1 block text-[13px] font-semibold text-[var(--color-text)]">
+                  Why do you decline? {item.assistantName} reads this.
+                </label>
+                <textarea
+                  id={reasonId}
+                  value={reason}
+                  maxLength={REASON_MAX}
+                  rows={3}
+                  required
+                  onChange={(e) => setReason(e.target.value)}
+                  className="w-full rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-[13px] text-[var(--color-text)]"
+                  data-testid={`${testIdBase}-decline-reason`}
+                />
+                {decide.isError && verb === "decline" && (
+                  <p role="alert" className="m-0 mt-1 text-[12px] text-[var(--err)]" data-testid={`${testIdBase}-decline-error`}>
+                    {decisionErrorText(decide.error)}
+                  </p>
+                )}
+                <div className="mt-2 flex justify-end gap-2">
+                  <Popover.Close asChild>
+                    <button type="button" className="ax-btn2">
+                      Cancel
+                    </button>
+                  </Popover.Close>
+                  <button type="submit" className="ax-btn2 ax-btn2-strong" disabled={pending || trimmed === ""} data-testid={`${testIdBase}-decline-submit`}>
+                    {pending ? "Declining…" : "Decline"}
+                  </button>
+                </div>
+              </form>
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
+        <button
+          type="button"
+          className={look.secondary}
+          disabled={pending || !canDiscuss(item)}
+          onClick={() => {
+            if (item.sessionTaskId !== null) navigate(buildTaskTerminalDeepLink(item.sessionTaskId));
+          }}
+          data-testid={`${testIdBase}-discuss`}
+        >
+          <MessageSquare size={14} aria-hidden="true" />
+          Discuss
+        </button>
+      </div>
+      {note !== null && (
+        <p className={`m-0 mt-1 ${look.note}`} data-testid={`${testIdBase}-note`}>
+          {note}
+        </p>
+      )}
+      {decide.isError && !declineOpen && (
+        <p role="alert" className={`m-0 mt-1 ${look.error}`} data-testid={`${testIdBase}-error`}>
+          {decisionErrorText(decide.error)}
+        </p>
+      )}
+    </div>
+  );
+}

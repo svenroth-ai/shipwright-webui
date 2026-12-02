@@ -183,7 +183,9 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     expect(screen.getByTestId("assistant-title").textContent).toBe("Content planner");
     expect(screen.getByText("Reports to you · steers Content writer and Content publisher")).toBeTruthy();
     expect(screen.getByTestId("assistant-back").getAttribute("href")).toBe("/org");
-    expect(screen.getByTestId("assistant-waiting-placeholder")).toBeTruthy();
+    // WU 14D filled the sheet (its items and actions: AssistantWaiting.test.tsx).
+    expect(screen.getByTestId("assistant-waiting")).toBeTruthy();
+    expect(screen.queryByTestId("assistant-waiting-placeholder")).toBeNull();
     expect(await screen.findByText("A post says what you gain.")).toBeTruthy();
   });
 

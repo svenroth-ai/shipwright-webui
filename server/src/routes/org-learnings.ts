@@ -14,8 +14,8 @@
  *   POST /api/org/leads/:leadId/learnings/fold   body { listHash }
  *     `leadwright learning fold <id> --if-match <listHash>` with the operator
  *     secret on stdin (`runLeadwrightOperatorCli`), behind the host allowlist,
- *     `orgWriteGuard` and the operator-route guard (Sec-Fetch-Site
- *     same-origin AND a trusted Origin, audited). A list that changed since
+ *     the operator-route guard (a trusted Origin, audited) and `orgWriteGuard`
+ *     (JSON content type, no cross-site). A list that changed since
  *     the operator saw it is 412 `conflict`: Leadwright never folds a line
  *     the operator did not see. Mounted by `external-routes-wiring.ts`.
  *   GET /api/org/learning-fold-reminders
@@ -39,7 +39,7 @@ import { every } from "hono/combine";
 
 import { runLeadwrightCli, runLeadwrightOperatorCli, type LeadwrightCliReply } from "../core/leadwright-cli-client.js";
 import { readLeadwrightState, type LeadwrightStateReadDeps } from "../core/leadwright-state-reader.js";
-import { isAllowedOrgRouteHost } from "../external/org/_helpers.js";
+import { hostAllowlist } from "../external/org/_helpers.js";
 import { stateFailureResponse } from "../external/org/assistants-view.js";
 import type { LearningFoldReminderView, LearningFoldRemindersView, LearningLineView, LearningListView } from "../types/org-learnings.js";
 import { answerCliOutcome } from "./org-assistant.js";
@@ -124,18 +124,15 @@ export interface LearningFoldRouterDeps {
   runOperatorCli?: typeof runLeadwrightOperatorCli;
 }
 
-const hostAllowlist =
-  (honoHost: string): MiddlewareHandler =>
-  async (c, next) => (isAllowedOrgRouteHost(honoHost) ? next() : c.json({ error: "host_not_allowed" }, 403));
-
 /**
- * The fold route. Its own guards (host allowlist, orgWriteGuard, then the
- * operator-route guard) run on the route itself: it is mounted before the
- * `/api/org/*` middleware of `createOrgApiRouter`, which therefore does not
- * run first.
+ * The fold route. Its own guards (host allowlist, the operator-route guard,
+ * then orgWriteGuard, the same order as the approval routes so every refusal
+ * a caller can provoke is audited) run on the route itself: it is mounted
+ * before the `/api/org/*` middleware of `createOrgApiRouter`, which therefore
+ * does not run first.
  */
 export function registerLearningFoldRoute(app: Hono, deps: LearningFoldRouterDeps): void {
-  const guards = every(hostAllowlist(deps.honoHost), orgWriteGuard, deps.operatorGuard);
+  const guards = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard);
   app.post("/api/org/leads/:leadId/learnings/fold", guards, async (c) => {
     const id = c.req.param("leadId");
     const gate = requireChartLead(c, id, { leadsRoot: deps.leadsRoot });
