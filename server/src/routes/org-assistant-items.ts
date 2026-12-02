@@ -91,7 +91,7 @@ async function attachMessages(
   for (const item of items) {
     const key = refs.get(item.itemId);
     const message = key === undefined ? undefined : bySender.get(item.assistantId)?.get(key);
-    // The item names its sender; a message that is not from it, or that is no longer held, is not shown for it.
+    // The item names its sender; a message that is not from it is not shown for it (an open item is the hold; Leadwright refuses a decision once the message is no longer open).
     if (message === undefined || message.from !== item.assistantId) continue;
     item.messageText = message.text;
     item.messageToName = Object.hasOwn(assistants, message.to) ? assistants[message.to].name : message.to;
