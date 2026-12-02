@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-02-7-messages-ui",
+  "date": "2026-12-02",
+  "section": "Iterate — feature: Messages between assistants on the pages and as Inbox items",
+  "title": "Messages visible on both assistant pages and as Inbox items with their text; 14D hardening",
+  "context": "Assistants write to each other, but the operator could not see the messages and would have approved a held one blind; the 14D review also left a double decision from a second tab, the null origin in any mode and a browser liveness GET that wrote.",
+  "decision": "A messages route and list under Doing now (one message list CLI read); a held message item gets its text and recipient from one bounded CLI read per sender, Approve off while unread; an in-flight set answers 409 for a second decision; the null origin is trusted in no mode; the liveness GET records only for the daemon.",
+  "consequences": "The item list may start up to four short Leadwright processes while a message item is open; a fifth sender stays unread until older items are decided (carried over). No new store or write path into Leadwright.",
+  "rationale": "The state reader deliberately never holds message bodies, so the owner CLI is asked instead of widening the reader; Leadwright own lock and open-state refusal stay the authority beyond one server.",
+  "rejected": "Keeping message bodies in the state reader; a link without text in the Inbox; dropping the in-flight set in favour of Leadwright alone.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-7-messages-ui.md"
+}
