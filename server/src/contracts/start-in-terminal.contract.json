@@ -19,7 +19,7 @@
         "POST: Content-Type application/json (else 415 unsupported_media_type); the GET has no body and no content-type rule",
         "GET is daemon-only in practice (decided in WU 4A3): a same-origin browser GET carries no Origin and no content type, is refused origin_missing, and each refused call is audited; the board reads the task row's assistantSession instead of polling",
         "Sec-Fetch-Site, when present, is same-origin (else 403 cross_site_refused or operator_route_refused)",
-        "Origin is present and trusted by the server's trusted-origin policy (else 403 operator_route_refused); a request with neither Sec-Fetch-Site nor Origin is refused",
+        "Origin is present and trusted by the server's trusted-origin policy (else 403 operator_route_refused); a request with neither Sec-Fetch-Site nor Origin is refused; without Sec-Fetch-Site and with a policy that accepts any origin (HONO_HOST set or open network profile) the Origin proves nothing and the request is refused (origin_untrusted)",
         "every browser call is audited (operator-route-audit.jsonl); a call that cannot be audited is 503 operator_route_audit_unavailable"
       ]
     }
