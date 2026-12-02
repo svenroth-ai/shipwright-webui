@@ -42,9 +42,16 @@ export function cutWords(text: string, max = PURPOSE_MAX_WORDS): string {
   return words.length <= max ? words.join(" ") : `${words.slice(0, max).join(" ")} …`;
 }
 
+/** One literal pattern per item kind (no RegExp built from a string). */
+const ITEM_ID_RE: Record<"CAP" | "SCN" | "NG", RegExp> = {
+  CAP: /^CAP-\d{1,4}$/,
+  SCN: /^SCN-\d{1,4}$/,
+  NG: /^NG-\d{1,4}$/,
+};
+
 function items(raw: unknown, prefix: "CAP" | "SCN" | "NG"): IntentItemView[] | null {
   if (!Array.isArray(raw)) return null;
-  const idRe = new RegExp(`^${prefix}-\\d{1,4}$`);
+  const idRe = ITEM_ID_RE[prefix];
   const out: IntentItemView[] = [];
   for (const entry of raw) {
     if (!isRecord(entry) || typeof entry.id !== "string" || !idRe.test(entry.id) || typeof entry.text !== "string") continue;
