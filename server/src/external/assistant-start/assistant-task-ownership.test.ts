@@ -72,6 +72,7 @@ describe("ordinary launch of an assistant's task", () => {
       body: JSON.stringify({ title: "t", cwd: projectsDir }),
     });
     const { task } = (await created.json()) as { task: { taskId: string } };
+    await store.persist(); // the row is on disk (and in the merge baseline) before a foreign claim is written
     const launch = () =>
       app.request(`/api/external/tasks/${task.taskId}/launch`, {
         method: "POST",

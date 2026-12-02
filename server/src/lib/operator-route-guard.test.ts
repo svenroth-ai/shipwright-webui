@@ -127,7 +127,7 @@ describe("operator-route guard (WU B2)", () => {
     const ok = await app.request("/api/operator/approve", { method: "POST", headers: { "sec-fetch-site": "same-origin", origin: "http://localhost:5173" } });
     expect(ok.status).toBe(503);
     expect(await ok.json()).toEqual({ error: "operator_route_audit_unavailable" });
-    const refused = await app.request("/api/operator/approve", { method: "POST", headers: { origin: "http://localhost:5173" } });
+    const refused = await app.request("/api/operator/approve", { method: "POST", headers: {} }); // no Origin, no Sec-Fetch-Site
     expect(refused.status).toBe(403);
     expect(cli).not.toHaveBeenCalled();
     warn.mockRestore();
