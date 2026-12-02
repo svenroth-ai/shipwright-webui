@@ -1,0 +1,42 @@
+/*
+ * types/org-learnings.ts — canonical shapes of the learnings list, the fold
+ * and the Inbox's fold reminder (assistant-sessions WU 10, AS-16, decision
+ * 10). Verbatim client mirror: `client/src/lib/learningsApi.ts` (CLAUDE.md
+ * DO-NOT #7), guarded by `org-learnings-schema-sync.test.ts`.
+ *
+ *   POST /api/org/leads/:id/learnings/list  -> LearningListView (`leadwright learning list`)
+ *   POST /api/org/leads/:id/learnings/fold  -> LearningListView (`leadwright learning fold`, operator)
+ *   GET  /api/org/learning-fold-reminders   -> LearningFoldRemindersView (B1's reader, no CLI)
+ */
+
+/** One non-blank line of the assistant's learnings file, as Leadwright numbers it. */
+export interface LearningLineView {
+  line: number;
+  text: string;
+  /** Folded by an earlier fold (the line stays in the file). */
+  folded: boolean;
+  /** false: Leadwright does not read the line as a learnings line. */
+  valid: boolean;
+}
+
+export interface LearningListView {
+  lines: LearningLineView[];
+  /** How many lines are not folded yet. */
+  unfolded: number;
+  /** The fold's If-Match: the hash of the unfolded lines the operator saw. */
+  listHash: string;
+  /** Five or more lines are not folded yet (Leadwright's threshold). */
+  remind: boolean;
+}
+
+/** One open `learning_fold` item of Leadwright's state file. */
+export interface LearningFoldReminderView {
+  itemId: string;
+  assistantId: string;
+  assistantName: string;
+  at: string;
+}
+
+export interface LearningFoldRemindersView {
+  reminders: LearningFoldReminderView[];
+}

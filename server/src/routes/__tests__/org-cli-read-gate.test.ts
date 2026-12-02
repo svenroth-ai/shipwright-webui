@@ -119,6 +119,8 @@ const READER_ONLY_GETS = new Set([
   "/api/org/archived",
   "/api/org/decisions/rejected-keys",
   "/api/org/domains",
+  // WU 10: the Inbox's fold reminders, read from leadwright.json (no CLI).
+  "/api/org/learning-fold-reminders",
 ]);
 
 describe("every /api/org GET is classified", () => {

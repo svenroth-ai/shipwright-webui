@@ -24,6 +24,8 @@
  *   has a skill, not a charter, and Leadwright reads no charter file.)
  *   GET /api/org/leads/:leadId/{page,skill,control-status} — the assistant
  *     page's reads (WU 14B, `org-assistant.ts`).
+ *   POST /api/org/leads/:leadId/learnings/list, GET /api/org/learning-fold-reminders
+ *     — WU 10, `org-learnings.ts`.
  *   GET /api/org/archived, GET /api/org/archived/:leadId/restore-preview,
  *   POST /api/org/archived/:leadId/restore — the archived assistants and
  *     their restore (WU 14A, `org-archived.ts`). Every GET that runs
@@ -54,6 +56,7 @@ import { registerOrgWriteActions } from "./org-writes.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 import { registerLeadSetupWizardRoutes } from "./org-lead-setup-wizard.js";
 import { registerAssistantPageRoutes } from "./org-assistant.js";
+import { registerLearningRoutes } from "./org-learnings.js";
 import { registerArchivedRoutes } from "./org-archived.js";
 import { createCliReadLimiter } from "./org-cli-read-gate.js";
 import type { TaskDomainLookup } from "../external/org/domains.js";
@@ -196,7 +199,12 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
     if (typeof learningsPath !== "string") {
       return c.json({ error: "unknown_lead", detail: "leadId is not a chart entry" }, 403);
     }
-    const result = leadLearningsReadCore(leadDeps, leadId, learningsPath);
+    // Leadwright resolves learnings_path below the assistant's own folder <leadsRoot>/<id>/ (its
+    // lib/assistant-org.ts assistantLearningsRelPath; found by WU 10's real-CLI probe), so this read does too.
+    // No absolute-path check here: the reader's schema already refuses a drive letter, a leading slash or
+    // backslash and `..` in learnings_path, and leadLearningsReadCore's path guards confine the read to leadsRoot.
+    // Leadwright also turns backslashes into `/` (assistantLearningsRelPath), so both name the same file on any host.
+    const result = leadLearningsReadCore(leadDeps, leadId, `${leadId}/${learningsPath.replace(/\\/g, "/")}`);
     if (result.kind === "json") {
       return c.json(result.body, result.status);
     }
@@ -240,6 +248,10 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
     cliReads,
     operatorRouteGuard: deps.operatorRouteGuard,
   });
+  // assistant-sessions WU 10 — the learnings list and the Inbox's fold reminders (the fold itself: org-learnings.ts).
+  // The list is a POST that writes Leadwright's reminder item, so it stays outside the read limiter (a write
+  // must never be answered with another caller's result); the reminders GET only reads leadwright.json.
+  registerLearningRoutes(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot });
   registerLeadSetupWizardRoutes(app, {
     leadsRoot,
     leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot,
