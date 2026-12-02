@@ -52,8 +52,10 @@ export interface AssistantPageView {
   writeRoots: string[];
   /** USD per rolling 7 days; null: no limit set. */
   budgetUsd: number | null;
-  /** Every approved or rejected output, newest first (the page shows 5, More all). */
+  /** The newest approved or rejected outputs, newest first, at most 100 (the page shows 5, More these). */
   finished: AssistantOutputView[];
+  /** How many approved or rejected outputs there are in all; above 100 the list is the newest 100 (WU 14D). */
+  finishedTotal: number;
   /** Set when the outputs in Leadwright's state file could not be read; `finished` is then empty. */
   finishedError: string | null;
 }

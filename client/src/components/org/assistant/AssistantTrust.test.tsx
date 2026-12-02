@@ -39,6 +39,7 @@ function view(over: Partial<AssistantPageView> = {}): AssistantPageView {
     budgetUsd: null,
     finished: [],
     finishedError: null,
+    finishedTotal: 0,
     ...over,
   };
 }

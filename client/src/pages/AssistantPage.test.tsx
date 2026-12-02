@@ -63,6 +63,7 @@ function view(over: Partial<AssistantPageView> = {}): AssistantPageView {
     finished: finished(12),
     finishedError: null,
     ...over,
+    finishedTotal: over.finishedTotal ?? (over.finished ?? finished(12)).length,
   };
 }
 
