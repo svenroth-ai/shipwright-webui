@@ -188,3 +188,29 @@ describe("parseFoldMap — header-driven columns", () => {
     expect(m.entries.get("FR-01.66")).toMatchObject({ area: "TSK", name: "Mission view", description: "Reads clearly." });
   });
 });
+
+describe("parseFoldMap — header edge cases", () => {
+  it("bold header cells and a Capability column still resolve by name", () => {
+    const m = parseFoldMap(`| **ID** | **Area** | **Capability** | **Name** | Priority | **Description** |
+|---|---|---|---|---|---|
+| FR-01.28 | TRM | CAP-03 | Embedded terminal | Must | A real terminal. |
+`);
+    expect(m.entries.get("FR-01.28")).toMatchObject({ area: "TRM", name: "Embedded terminal", description: "A real terminal." });
+  });
+
+  it("a column the header does not name keeps today's position", () => {
+    const m = parseFoldMap(`| ID | Area | Name | Prio | Desc |
+|---|---|---|---|---|
+| FR-01.28 | TRM | Embedded terminal | Must | A real terminal. |
+`);
+    expect(m.entries.get("FR-01.28")).toMatchObject({ name: "Embedded terminal", description: "A real terminal." });
+  });
+
+  it("a short row under a header yields nulls without throwing", () => {
+    const m = parseFoldMap(`| ID | Area | Capability | Name | Priority | Description |
+|---|---|---|---|---|---|
+| FR-01.28 | TRM | CAP-03 |
+`);
+    expect(m.entries.get("FR-01.28")).toMatchObject({ area: "TRM", name: null, description: null });
+  });
+});

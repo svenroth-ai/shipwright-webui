@@ -96,15 +96,22 @@ function columnsOfHeader(cols: readonly string[]): FrColumns | null {
   const name = lower.indexOf("name");
   const description = lower.indexOf("description");
   if (area < 0 && name < 0 && description < 0) return null;
-  return { id, area, name, description };
+  // A field the header does not name (renamed / decorated column) keeps today's
+  // position instead of vanishing, so only a NAMED column ever moves a read.
+  return {
+    id,
+    area: area >= 0 ? area : DEFAULT_COLUMNS.area,
+    name: name >= 0 ? name : DEFAULT_COLUMNS.name,
+    description: description >= 0 ? description : DEFAULT_COLUMNS.description,
+  };
 }
 
 /**
  * Parse the FR table rows + the `## FR-Fold-Map` alias table out of spec.md.
  *
  * Both are pipe tables, distinguished by shape rather than by position: a
- * capability row's 2nd column is an AREA code, a fold row's 2nd column is
- * another FR id. That keeps the parser stable if the sections move.
+ * row whose Area cell (2nd column when there is no header) holds another FR id
+ * is a fold row, any other FR row is a capability row. That keeps the parser stable if the sections move.
  *
  * Capability-row cells are read by HEADER NAME (ID / Area / Name / Description),
  * so an optional `Capability` column or any unknown column, anywhere, cannot
@@ -133,13 +140,13 @@ export function parseFoldMap(specText: string): FoldMap {
     // NB: use the regex, not the `v is string` predicate — the predicate would
     // narrow this already-string cell to `never` in the else branch.
     // A fold row has an FR id where an Area code would be (2nd column by default).
-    const second: string = cols[columns.area >= 0 ? columns.area : 1] ?? "";
+    const second: string = cols[columns.area] ?? "";
     if (FR_ID_RE.test(second)) {
       // Fold row: | `FR-01.44` | `FR-01.28` | delta | description |
       folds.set(first, second);
     } else if (cols.length >= 3) {
       // Capability row: | FR-01.66 | TSK | Mission view (live session) | … |
-      const at = (i: number): string | undefined => (i >= 0 ? cols[i] : undefined);
+      const at = (i: number): string | undefined => cols[i];
       const area = at(columns.area) ?? "";
       const name = at(columns.name) ?? "";
       entries.set(first, {
