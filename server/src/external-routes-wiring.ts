@@ -147,6 +147,11 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
     jsonlExistsOnDisk: async (uuid) => (await sessionWatcher.findByUuid(uuid)) !== null,
   });
   const operatorGuard = createOperatorRouteGuard({ policy, audit });
+  if (policy.mode === "any") {
+    // Open profile: every Origin is trusted, so the operator guard reduces to
+    // "Origin present, Sec-Fetch-Site absent or same-origin". Say so once at startup.
+    console.warn(`[operator-routes] ${policy.describe()}: operator routes (start, fold, approve, decline, confirm, trust) accept any browser Origin`);
+  }
   registerLearningFoldRoute(start.router, {
     leadsRoot: config.leadsRoot,
     honoHost,

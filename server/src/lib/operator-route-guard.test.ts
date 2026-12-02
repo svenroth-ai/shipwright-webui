@@ -111,6 +111,18 @@ describe("operator-route guard (WU B2)", () => {
     expect(audit[0]).toMatchObject({ outcome: "refused", reason: "origin_missing", origin: null, secFetchSite: null, userAgent: "curl/8.5.0" });
   });
 
+  // @covers FR-01.71
+  it.each([
+    ["the opaque Origin 'null' (sandboxed frame, file page)", "null"],
+    ["another site's Origin, with no Sec-Fetch-Site", "http://evil.example"],
+  ])("refuses %s under the default policy: the CLI is not called", async (_name, origin) => {
+    const { cli, audit, post } = harness(loopback);
+    const res = await post({ origin });
+    expect(res.status).toBe(403);
+    expect(cli).not.toHaveBeenCalled();
+    expect(audit[0]).toMatchObject({ outcome: "refused", reason: "origin_untrusted" });
+  });
+
   // @covers FR-01.70
   it("an explicit WEBUI_TRUSTED_ORIGINS list is the policy when set (no second list)", async () => {
     const { post } = harness(resolveTrustedOrigins({ WEBUI_TRUSTED_ORIGINS: "https://cc.example:8443" }));

@@ -171,4 +171,30 @@ describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU
       rmSync(registryDir, { recursive: true, force: true });
     }
   });
+  // @covers FR-01.71
+  it("says once at startup that the open profile lets every Origin reach the operator routes, and stays quiet otherwise", () => {
+    const registryDir = mkdtempSync(path.join(tmpdir(), "wu6-open-log-"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const build = (env: NodeJS.ProcessEnv) =>
+        buildExternalRoutesArgs(
+          deps({
+            ptyManager: new PtyManager({ spawn: () => ({}) as never }),
+            sdkSessionsStore: { get: () => undefined } as never,
+            config: { leadsRoot: path.join(registryDir, "leads"), registryDir, leadwrightCheckoutRoot: undefined } as unknown as ServerConfig,
+            trustedOriginPolicy: resolveTrustedOrigins(env),
+            honoHost: "127.0.0.1",
+          }),
+        );
+      build({});
+      expect(warn.mock.calls.filter((c) => String(c[0]).startsWith("[operator-routes]"))).toHaveLength(0);
+      build({ HONO_HOST: "0.0.0.0" });
+      const ours = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith("[operator-routes]"));
+      expect(ours).toHaveLength(1);
+      expect(ours[0]).toContain("approve");
+    } finally {
+      warn.mockRestore();
+      rmSync(registryDir, { recursive: true, force: true });
+    }
+  });
 });

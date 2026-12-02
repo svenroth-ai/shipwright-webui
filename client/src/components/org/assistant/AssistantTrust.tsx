@@ -20,7 +20,7 @@ import { cliErrorText, assistantKeys, type AssistantPageView } from "../../../li
 import { ApiError } from "../../../lib/externalApi";
 import { setApproverTrust, type TrustView } from "../../../lib/itemsApi";
 
-/** Plain words for a refused switch; the CLI's own text stays on the server. */
+/** Plain words for a refused switch; only a validation refusal shows Leadwright's own sentence (it names assistants, never a host path). */
 export function trustErrorText(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.code === "operator_route_refused") return "The Command Center refused this change from this address: open it from one of its trusted addresses.";
