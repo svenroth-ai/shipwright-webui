@@ -1,0 +1,11 @@
+{
+  "run_id": "iterate-2026-12-02-board-task-state-search-triage-perf",
+  "date": "2026-12-02T14:07:26.271664Z",
+  "event_at": "2026-12-02T11:31:13.822299+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "branch": "iterate/board-task-state-search-triage-perf",
+  "spec": ".shipwright/planning/iterate/iterate-2026-12-02-board-task-state-search-triage-perf/plan.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-02-board-task-state-search-triage-perf"
+}

@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-02-board-task-state-search-triage-perf",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T13:46:47.679820+00:00",
+      "disposition": null,
+      "recorded_by": "iterate-agent: Step 7 self-review (diff read; bloat/lint/tsc/tests clean)",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "sonnet",
+      "transport": "agent"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T13:54:11.545935+00:00",
+      "disposition": "no separate plan review: scope, data model and UI were agreed with the operator in the interactive analysis before build; the spec, code and doubt reviewers covered the built result",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": null,
+          "file": "server/src/core/triage-origin-async.ts",
+          "line": 93,
+          "finding": "failed git show cached as empty origin snapshot [fixed]",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": null,
+          "file": "server/src/core/task-states-store.ts",
+          "line": 46,
+          "finding": "non-atomic write; ELOCKED surfaced as 500 [fixed]",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "server/src/core/triage-origin-async.ts",
+          "line": 65,
+          "finding": "snapshotCache never evicted [fixed]",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/hooks/useTriage.ts",
+          "line": 194,
+          "finding": "stale actions for item dismissed elsewhere [accepted (cosmetic)]",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T13:48:14.290123+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "sonnet",
+      "transport": "agent",
+      "verdict": "pass"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "client/src/hooks/useTriage.ts",
+          "line": null,
+          "finding": "Claim under doubt: nothing needs dismissed/promoted items from GET /api/triage/:project — Searched client, e2e, server, scripts. Only consumer is client/src/hooks/useTriage.ts; useTriageDisplayItem may show stale action buttons for an item dismissed elsewhere (a click is rejected with 409). Cosmetic.",
+          "suggestion": "Accepted as cosmetic.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/external/tasks/patch.ts:219",
+          "line": null,
+          "finding": "Claim under doubt: taskStateId is validated as a user-selectable id — isTaskStateId accepted builtin-* ids via PATCH.",
+          "suggestion": "FIXED: PATCH now rejects builtin- ids (test added).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "server/src/core/task-states.ts:108",
+          "line": null,
+          "finding": "Claim under doubt: editing a custom state keeps tasks attached — A PUT entry without id gets a fresh id; Settings editor always round-trips existing ids, and a dangling id renders as a removed state.",
+          "suggestion": "Accepted: UI always sends ids; dangling ids shown as removed.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-02T13:47:32.231731+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "sonnet",
+      "transport": "agent",
+      "verdict": "pass"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_run",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T13:54:11.386989+00:00",
+      "disposition": "external code review not run: it sends the diff to a third-party model provider and the operator did not authorize that in this session; internal spec, code and doubt reviewers ran",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T13:47:30.435636+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "sonnet",
+      "transport": "agent",
+      "verdict": "pass"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T13:54:11.545935+00:00",
+      "disposition": "no separate plan review: scope, data model and UI were agreed with the operator in the interactive analysis before build; the spec, code and doubt reviewers covered the built result",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-02T13:54:11.545935+00:00",
+      "disposition": "no separate plan review: scope, data model and UI were agreed with the operator in the interactive analysis before build; the spec, code and doubt reviewers covered the built result",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null
+    }
+  }
+}
