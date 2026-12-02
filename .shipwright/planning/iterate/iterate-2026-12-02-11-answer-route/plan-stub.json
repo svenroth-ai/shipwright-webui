@@ -1,0 +1,4 @@
+{"run_id": "iterate-2026-12-02-11-answer-route",
+ "goal": "Add the watcher answer route: Leadwright's daemon, with its token, types one answer into a session an assistant watches, refused with a reason when the operator typed in the last 30 s, the turn moved, or a permission prompt, trust dialog or unsupported menu is open; menu answers are one raw digit, text is sanitised bracketed paste; one answer per turn and three per session per hour from the route's own audit; every send shown in Mission activity; the route contract published for Leadwright 12",
+ "reason": "Brief section 4a and AS-6: an acts assistant watching a session answers it only through this route, and the route must hold its own brakes so a daemon bug cannot exceed them",
+ "ref": "campaign assistant-sessions, sub-iterate 11 (brief rev 3 section 4a; spike WU S verdicts)"}

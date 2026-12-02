@@ -153,6 +153,7 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
     jsonlExistsOnDisk: async (uuid) => (await sessionWatcher.findByUuid(uuid)) !== null,
     transcriptMtimeMs: async (uuid) => (await sessionWatcher.findByUuid(uuid))?.mtimeMs ?? null,
+    transcriptPath: async (uuid) => (await sessionWatcher.findByUuid(uuid))?.path ?? null, // WU 11: the answer route
     sweepAtBoot: true, // WU 4A2: sessions a restart interrupted reach the board
   });
   // The start route's own guard (WU 14A returns it): same policy, same audit sink.

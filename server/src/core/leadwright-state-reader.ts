@@ -33,11 +33,9 @@
  * request either. Leadwright writes by tmp+rename, so a new write is a new inode (a new key in one mtime tick).
  * WU B2: (1) racy-git rule — a file modified within RACY_WINDOW_MS of the read is never cached, so two
  * same-size in-place writes in one timestamp tick cannot share a key; (2) only the consumed slices
- * (schemaVersion + assistants; outputs since WU 14B; items since WU 10) are kept, so message bodies and runtime are never held;
- * (3) an open failing with EPERM/EBUSY/EACCES while Leadwright renames the
- * file is retried briefly (~150 ms in all) before it is `read_failed`;
- * (4) a `read_failed` detail is the error CODE only, never Node's message
- * with its absolute path.
+ * (schemaVersion + assistants; outputs since WU 14B; items since WU 10; watchedBy since WU 11) are kept, so message bodies and runtime are never held;
+ * (3) an open failing with EPERM/EBUSY/EACCES while Leadwright renames the file is retried briefly (~150 ms in all)
+ * before it is `read_failed`; (4) a `read_failed` detail is the error CODE only, never Node's message with its path.
  */
 
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
@@ -47,6 +45,7 @@ import { fileURLToPath } from "node:url";
 import { SchemaValidator, findUnsupportedKeywords } from "./json-schema-subset.js";
 import { itemsSlice, type LeadwrightItem } from "./leadwright-state-items.js";
 import { outputsSlice, type LeadwrightOutput } from "./leadwright-state-outputs.js";
+import { watchedBySlice, type LeadwrightWatch } from "./leadwright-state-watched-by.js";
 
 export const LEADWRIGHT_STATE_FILE = "leadwright.json";
 export const LEADWRIGHT_STATE_SCHEMA_VERSION = 1;
@@ -80,14 +79,15 @@ export interface LeadwrightAssistant {
 export interface LeadwrightState {
   schemaVersion: 1;
   assistants?: Record<string, LeadwrightAssistant>;
-  /** WU 14B / WU 10: each validated on its own (`leadwright-state-{outputs,items}.ts`); broken -> `*Invalid`. */
+  /** WU 14B / WU 10 / WU 11: each validated on its own (`leadwright-state-{outputs,items,watched-by}.ts`); broken -> `*Invalid`. */
   outputs?: Record<string, LeadwrightOutput>;
   outputsInvalid?: string;
   items?: Record<string, LeadwrightItem>;
   itemsInvalid?: string;
+  watchedBy?: Record<string, LeadwrightWatch>;
+  watchedByInvalid?: string;
   // Outside the validated slices: typed `unknown`, validate before use (doubt review).
   messages?: unknown;
-  watchedBy?: unknown;
   runtime?: unknown;
 }
 
@@ -206,8 +206,8 @@ function validateParsed(parsed: unknown): LeadwrightStateResult {
   }
   if ("outputs" in doc) Object.assign(slice, outputsSlice(getValidator(), doc.schemaVersion, doc.outputs));
   if ("items" in doc) Object.assign(slice, itemsSlice(getValidator(), doc.schemaVersion, doc.items)); // WU 10
-  // The result is cached and shared by every caller: freeze it so no caller
-  // can poison the cache by mutating the state (external code review).
+  if ("watchedBy" in doc) Object.assign(slice, watchedBySlice(getValidator(), doc.schemaVersion, doc.watchedBy)); // WU 11
+  // Cached and shared by every caller: frozen so no caller can poison the cache (external code review).
   return { ok: true, state: deepFreeze(slice) as unknown as LeadwrightState };
 }
 
@@ -294,7 +294,7 @@ export function readLeadwrightState(leadsRoot: string, deps: LeadwrightStateRead
     try {
       closeSync(fd);
     } catch {
-      // A failed close must not turn a result into a throw ("never throws").
+      /* a failed close must not turn a result into a throw ("never throws") */
     }
   }
 }

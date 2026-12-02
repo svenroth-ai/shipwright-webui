@@ -1,0 +1,91 @@
+{
+  "unattended": true,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.10",
+      "new_text": "When Leadwright's daemon answers a session that one of its assistants watches, the Command Center types the answer into that session only if the operator has not typed there in the last 30 seconds and the conversation has not moved on; otherwise it refuses with a reason and types nothing.",
+      "files": [
+        "server/src/external/assistant-answer/answer-route.ts",
+        "server/src/terminal/pty-manager.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.10",
+      "new_text": "An answer to an open single-choice question in the session is sent as the one option number it names, and only while that question is on screen; free text goes in only when no question menu, permission prompt or trust dialog is open, and is cleaned of control keys and marked with the assistant's name.",
+      "files": [
+        "server/src/external/assistant-answer/answer-route.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.10",
+      "new_text": "The Command Center sends at most one answer per turn of a watched session and at most three per session per hour, whatever the daemon asks, and every sent answer shows as one line in that task's Mission activity.",
+      "files": [
+        "server/src/external/assistant-answer/answer-route.ts",
+        "client/src/components/external/mission/MissionActivityFeed.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.10.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.10.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.10.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 3,
+    "auto": 3,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-02-11-answer-route",
+  "bind_id": "assistant-sessions--11@2026-11-29T22:13:55.999704+00:00",
+  "exemption_check": "tested against the current diff (3 file(s), 3 not observable)",
+  "surface": {
+    "observable": false,
+    "files": [],
+    "ignored": 3
+  }
+}
