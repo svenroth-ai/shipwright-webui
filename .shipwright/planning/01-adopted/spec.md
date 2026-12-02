@@ -1689,6 +1689,9 @@ write surface; gated, path-guarded, and concurrency-safe.
   is not asked, and the record of the call names the calling program; given a
   phone on the Tailscale network using the machine's Tailscale name over plain
   http or https, then the same approval succeeds.
+- (Y) **(iterate-2026-12-02-14d-assistant-item-actions, AS-19)** Given a content plan waits for the operator, when they open the Inbox or that assistant's page, then both show the same three buttons Approve, Decline and Discuss, visible without hovering also on a 375 pixel wide phone screen; Approve marks the plan approved and nothing is typed into any session.
+- (Y) **(iterate-2026-12-02-14d-assistant-item-actions, AS-19)** Given an item an assistant waits on came from a session, when the operator presses Discuss, then exactly that session's terminal opens and no decision is sent; an ordinary question from a session still shows only Answer in the terminal.
+- (Y) **(iterate-2026-12-02-14d-assistant-item-actions, AS-19)** Given a design-review page written by an agent is open in the Command Center, when its script tries to approve, confirm or trust anything on the operator's behalf, then the Command Center refuses the request and nothing is decided.
 
 ### FR-01.74 Codex CLI as an alternate task runtime ("Codex Light")
 

@@ -54,6 +54,7 @@ describe("GET /designs/* (viewer host)", () => {
     expect(html).not.toContain("shipwright:design-feedback");
   });
 
+  // @covers FR-01.71
   it("does NOT set nosniff / default-src 'none' (would blank the viewer)", async () => {
     writeFileSync(path.join(designsDir, "index.html"), "<html></html>");
     const app = makeApp(dir);
@@ -63,23 +64,27 @@ describe("GET /designs/* (viewer host)", () => {
   });
 
   // assistant-sessions WU 14D: a design artifact never runs on the WebUI's own origin, however it is opened.
-  it.each([
+  for (const [rel, body] of [
     ["index.html", "<html></html>"],
     ["screens/01.html", "<html></html>"],
     ["art/logo.svg", "<svg xmlns='http://www.w3.org/2000/svg'><script>fetch('/api/org/items/x/approve',{method:'POST'})</script></svg>"],
     ["app.js", "console.log(1)"],
-  ])("%s is served with a sandbox CSP that never allows the same origin", async (rel, body) => {
-    mkdirSync(path.dirname(path.join(designsDir, rel)), { recursive: true });
-    writeFileSync(path.join(designsDir, rel), body);
-    const res = await makeApp(dir).request(`/api/external/projects/${PROJECT_ID}/designs/${rel}`);
-    expect(res.status).toBe(200);
-    const csp = res.headers.get("content-security-policy") ?? "";
-    expect(csp).toMatch(/^sandbox allow-scripts allow-modals(;|$)/);
-    expect(csp).not.toContain("allow-same-origin");
-    // Only the viewer (framed by the WebUI itself) pins its ancestors; screens are framed by the opaque viewer.
-    expect(csp.includes("frame-ancestors 'self'")).toBe(rel === "index.html");
-  });
+  ] as const) {
+    // @covers FR-01.71
+    it(`${rel} is served with a sandbox CSP that never allows the same origin`, async () => {
+      mkdirSync(path.dirname(path.join(designsDir, rel)), { recursive: true });
+      writeFileSync(path.join(designsDir, rel), body);
+      const res = await makeApp(dir).request(`/api/external/projects/${PROJECT_ID}/designs/${rel}`);
+      expect(res.status).toBe(200);
+      const csp = res.headers.get("content-security-policy") ?? "";
+      expect(csp).toMatch(/^sandbox allow-scripts allow-modals(;|$)/);
+      expect(csp).not.toContain("allow-same-origin");
+      // Only the viewer (framed by the WebUI itself) pins its ancestors; screens are framed by the opaque viewer.
+      expect(csp.includes("frame-ancestors 'self'")).toBe(rel === "index.html");
+    });
+  }
 
+  // @covers FR-01.71
   it("the bridge posts to its parent with target * (an opaque origin cannot name it) and stands in for refused localStorage and sessionStorage", async () => {
     writeFileSync(path.join(designsDir, "index.html"), "<html><body><p>viewer</p></body></html>");
     const html = await (await makeApp(dir).request(`/api/external/projects/${PROJECT_ID}/designs/index.html`)).text();
