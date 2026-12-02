@@ -21,7 +21,7 @@
  * server, so two servers can never answer the same session; within this
  * server the route's per-task lock orders the reads and appends.
  */
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync } from "node:fs";
 import path from "node:path";
 
 export const ANSWER_AUDIT_FILE = "assistant-answer-audit.jsonl";
@@ -80,6 +80,26 @@ function parseLines(raw: string): AnswerAuditRecord[] {
   return out;
 }
 
+/** True when the file exists, is non-empty and its last byte is not a newline. Throws on any error but ENOENT. */
+function endsMidLine(file: string): boolean {
+  let fd: number;
+  try {
+    fd = openSync(file, "r");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw err;
+  }
+  try {
+    const size = fstatSync(fd).size;
+    if (size === 0) return false;
+    const last = Buffer.alloc(1);
+    readSync(fd, last, 0, 1, size - 1);
+    return last[0] !== 0x0a;
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export function fileAnswerAudit(dataDir: string): AnswerAudit {
   const file = path.join(dataDir, ANSWER_AUDIT_FILE);
   return {
@@ -93,7 +113,10 @@ export function fileAnswerAudit(dataDir: string): AnswerAudit {
     },
     append(record) {
       mkdirSync(dataDir, { recursive: true });
-      appendFileSync(file, `${JSON.stringify(record)}\n`, { encoding: "utf8", mode: 0o600 });
+      // A torn last line (no trailing newline) would swallow this record into one unparseable
+      // line and free a brake slot; start a fresh line first.
+      const lead = endsMidLine(file) ? "\n" : "";
+      appendFileSync(file, `${lead}${JSON.stringify(record)}\n`, { encoding: "utf8", mode: 0o600 });
     },
   };
 }

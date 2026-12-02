@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { brakeHit, type SentRecord } from "./answer-audit.js";
+import { ANSWER_AUDIT_FILE, brakeHit, fileAnswerAudit, type SentRecord } from "./answer-audit.js";
 import { optionOnScreen, readScreen } from "./answer-screen.js";
 import { menuAnswerBytes, originPrefix, sanitiseAnswer, textAnswerBytes } from "./answer-text.js";
 import { MENU_SCREEN, PERMISSION_SCREEN, PROMPT_SCREEN, TRUST_SCREEN, askEntry, assistantText, toolResult, userEntry } from "./answer-route.test-fixtures.js";
@@ -132,5 +132,20 @@ describe("brakes", () => {
     expect(brakeHit(three, "other-task", ["d"], now)).toBeNull();
     expect(brakeHit([sent("a", "2026-12-02T10:59:59Z"), ...three.slice(1)], "t", ["d"], now)).toBeNull();
     expect(brakeHit([sent("a", "garbage"), ...three.slice(1)], "t", ["d"], now)).toBe("session_hourly_limit");
+  });
+
+  // @covers FR-01.10
+  it("a torn last audit line never hides the next sent record from the brakes", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "answer-audit-"));
+    try {
+      writeFileSync(path.join(dir, ANSWER_AUDIT_FILE), `${JSON.stringify(sent("a", "2026-12-02T11:10:00Z"))}\n{"v":1,"event":"sent","at":"2026-12-02T11:1`);
+      const audit = fileAnswerAudit(dir);
+      audit.append(sent("b", "2026-12-02T11:20:00Z"));
+      const records = audit.read();
+      expect(records.map((r) => r.turnRef)).toEqual(["a", "b"]);
+      expect(brakeHit(records, "t", ["b"], now)).toBe("already_answered");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
