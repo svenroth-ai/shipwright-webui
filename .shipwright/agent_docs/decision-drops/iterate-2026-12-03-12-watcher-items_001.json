@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-03-12-watcher-items",
+  "date": "2026-12-03",
+  "section": "Iterate — feature: a watcher's proposed answer in the Inbox and the Watched by control",
+  "title": "Watcher items in the Inbox say what Approve does; the answer route's not-acting refusal stays",
+  "context": "Leadwright proposes answers to questions in watched sessions, but the operator could not see them, tell a sendable proposal from a dead one, or see that a question was already answered in the terminal; the answer route also had three known gaps.",
+  "decision": "Project a watcher view (stage, proposed answer, question open/gone/unknown from the transcript) onto each open watcher item; say up front when Approve cannot send (watcher not current, active and in stage acts) and that a notice only closes; add GET/POST /api/org/tasks/:taskId/watch; keep the route's assistant_not_acting refusal (no route or contract change).",
+  "consequences": "An answered item stays listed with no buttons until Leadwright closes it (carried over); a failed or never-finishing write is 503 answer_write_failed with a landed:false audit, which supersedes the WU 11 record's claim that a failed write is reported as sent.",
+  "rationale": "Brief 3a and Leadwright d97a957 make answering an acts effect; the orchestrator decided the refusal stays and the UX closes the gap. The reason text is parsed only in the part Leadwright writes, since the preview is a model's text.",
+  "rejected": "Send a proposes watcher's approved answer anyway; wait for Leadwright to close answered items and flag notices; plain text with no question check or stage wording.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-03-12-watcher-items.md"
+}
