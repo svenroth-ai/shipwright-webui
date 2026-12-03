@@ -33,133 +33,111 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 7,
-      "findings": [
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "client/src/components/assistant-items/WatcherItemLines.tsx",
-          "line": null,
-          "finding": "The cut-preview note sent the operator to the session, where the full answer is not.",
-          "suggestion": "Say only the start is shown and approving sends the full answer (fixed; test added).",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/external/assistant-answer/answer-route.ts",
-          "line": null,
-          "finding": "On the 30 s timeout the burst is not cancelled and the race timer is not cleared.",
-          "suggestion": "Cancel flag in the chunker; clear the timer (carried over).",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "server/src/external/assistant-answer/answer-route.ts",
-          "line": null,
-          "finding": "PASTE_END duplicates answer-text.ts and holds a raw ESC byte.",
-          "suggestion": "Export one constant (carried over).",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "architecture",
-          "file": "server/src/external/assistant-answer/answer-route.ts",
-          "line": null,
-          "finding": "The route matches the chunker's error message text to decide the paste close.",
-          "suggestion": "A typed started flag from the chunker (carried over).",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/src/components/assistant-items/assistantItemModel.ts",
-          "line": null,
-          "finding": "Comment and a test title said a removed session reads as gone.",
-          "suggestion": "Fixed.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "performance",
-          "file": "server/src/routes/org-assistant-items.ts",
-          "line": null,
-          "finding": "The read cap counts items, not sessions.",
-          "suggestion": "Per-session cache (carried over).",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/routes/org-watch.ts",
-          "line": null,
-          "finding": "An unrecognised stage of the current watcher read as watches.",
-          "suggestion": "Null (fixed).",
-          "source": "code-reviewer"
-        }
-      ],
-      "provider": null,
-      "completed_at": "2026-12-03T01:35:27.235678+00:00",
-      "disposition": null,
-      "recorded_by": "code-reviewer",
-      "parse_status": null,
-      "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "fce761c8553d68a8ed2080a490429e31e905d744"
-    },
-    "doubt": {
-      "review_type": "doubt",
-      "status": "completed",
       "findings_count": 4,
       "findings": [
         {
           "severity": "medium",
-          "category": "boundary & contract",
-          "file": "server/src/routes/org-assistant-items.ts",
-          "line": null,
-          "finding": "Claim under doubt: an item marked sends will really be sent — The stage came from the item's own assistant, not from the session's current watcher; after a watch change or for an inactive assistant the route refuses not_watched.",
-          "suggestion": "Stage null unless watchedBy names that assistant, active (fixed, tested; the control also refreshes the list).",
-          "source": "doubt-reviewer"
+          "category": "correctness",
+          "file": "server/src/external/assistant-answer/answer-route.ts",
+          "line": 265,
+          "finding": "On write timeout PASTE_END is pushed behind operator writes already queued during the stuck burst, so those keystrokes land inside the open bracketed paste before it closes.",
+          "suggestion": "Close the paste inside the chunker on abandon before draining (onAbandon tail) or unshift PASTE_END; test the order answer chunks, PASTE_END, operator bytes. Carried over.",
+          "source": "code-reviewer"
         },
         {
           "severity": "medium",
-          "category": "concurrency & ordering",
-          "file": "server/src/routes/org-exclusive.ts",
-          "line": null,
-          "finding": "Claim under doubt: the in-flight key is held only while a writing child may be alive — A failed contract probe held the key for the full cap although no write was spawned.",
-          "suggestion": "Report the end on every early return before the command (fixed, tested).",
+          "category": "correctness",
+          "file": "server/src/external/assistant-answer/answer-route.ts",
+          "line": 264,
+          "finding": "The abort cannot stop an in-flight final chunk (EAGAIN retries up to 10 s) carrying PASTE_END+CR; the answer may still submit while the route reports 503 landed:false and a stray PASTE_END follows.",
+          "suggestion": "Send the close only when the chunker actually abandoned before the last chunk; record a corrective landed line on late success. Carried over.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/terminal/pty-write-chunker.ts",
+          "line": 250,
+          "finding": "With torn-down now an error, finish() drains queued writes into a killed pty.",
+          "suggestion": "Skip drain and clear the queue when tornDown; check tornDown before shouldAbort. Carried over.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-answer/answer-screen.ts",
+          "line": 44,
+          "finding": "Footer heuristics ('?', 'esc', ...) directly under the glyph row can misread a '\n? text' draft as empty, or a custom statusline as non-empty.",
+          "suggestion": "Accept footer rows only after the closing rule/border; tests. Carried over.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-03T02:32:26.969566+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "server/src/routes/org-watcher-items.ts",
+          "line": 46,
+          "finding": "Claim under doubt: Fail-closed notice classification never shows a real proposal as 'Approve only closes it' — isWatcherNotice cuts only at '; the answer was: '; a Leadwright brake-fallback proposal ('not sent, ...: the watcher falls back to propose for this session; proposed answer: <preview>') whose model preview contains the notice phrase is classified as a notice while Approve sends.",
+          "suggestion": "Cut own reason at the first of ANSWER_WAS or PROPOSED_MARK; test with Leadwright's braked() wording. Disposition: carried over (needs an injected preview; affects only an acts watcher allowed to send).",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "concurrency & ordering",
-          "file": "server/src/terminal/pty-write-chunker.ts",
-          "line": null,
-          "finding": "Claim under doubt: a failed chunked write is closed before anything else reaches the session — Queued writes drain before the route writes the paste end.",
-          "suggestion": "Rebutted for now: the burst is tens of ms behind a typing and idle gate; a close-on-abandon suffix is carried over.",
+          "category": "reversibility",
+          "file": "server/src/external/assistant-answer/answer-route.ts",
+          "line": 265,
+          "finding": "Claim under doubt: PASTE_END after a failed/timed-out burst leaves the session clean — A partial paste stays as a draft in the input box; the operator's next Enter submits truncated assistant text.",
+          "suggestion": "Clear the draft or say so in the 503/notice. Carried over.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
           "category": "boundary & contract",
-          "file": "server/src/routes/org-watch.ts",
-          "line": null,
-          "finding": "Claim under doubt: the operator can set a watcher from any device — set needs Sec-Fetch-Site, absent on plain http off localhost (the trust set trade).",
-          "suggestion": "A plain-words error for it (fixed); the trade matches the operator decision for trust set.",
+          "file": "server/src/terminal/pty-write-chunker.ts",
+          "line": 49,
+          "finding": "Claim under doubt: A chunked answer is one well-formed bracketed paste — 512-byte chunking can split ESC[201~ across chunks.",
+          "suggestion": "Never split inside a trailing escape sequence. Carried over.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "client/src/components/assistant-items/assistantItemModel.ts",
+          "line": 155,
+          "finding": "Claim under doubt: A 'sends' item is one where Approve will send — After 503 answer_write_failed the turn slot is spent; the approved retry is refused already_answered.",
+          "suggestion": "Stuck wording for 'may have been written' proposals, or accept as wording gap (route brake prevents double write). Carried over.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/external/assistant-answer/answer-route.ts",
+          "line": 265,
+          "finding": "Claim under doubt: PASTE_END after torn-down goes nowhere harmful — Written by taskId; a respawned entry within 30 s gets a stray ESC[201~ and hadDataWritten.",
+          "suggestion": "Write PASTE_END only to the same ptyMeta; skip on torn down. Carried over.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-03T01:40:15.639800+00:00",
+      "completed_at": "2026-12-03T02:32:27.125669+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "25d37c45131c74013651c9b6da5e35c2bce314ec"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -283,51 +261,12 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-03T01:32:10.258583+00:00",
+      "completed_at": "2026-12-03T02:32:26.823375+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "fce761c8553d68a8ed2080a490429e31e905d744",
-      "ac_verdicts": [
-        {
-          "ac": "item-1",
-          "verdict": "matches",
-          "diff_location": null,
-          "reason": "Proposed row, aria-describedby, three actions, Approve only posts to the approve route.",
-          "weakens": false
-        },
-        {
-          "ac": "item-2",
-          "verdict": "matches",
-          "diff_location": null,
-          "reason": "A moved turn or done session is gone: Already answered, no buttons.",
-          "weakens": false
-        },
-        {
-          "ac": "item-3",
-          "verdict": "matches",
-          "diff_location": null,
-          "reason": "A note before any click says Approve does not send or only closes.",
-          "weakens": false
-        },
-        {
-          "ac": "item-4",
-          "verdict": "matches",
-          "diff_location": null,
-          "reason": "watch set and clear through the operator CLI call; the task shows its watcher; nothing without Leadwright.",
-          "weakens": false
-        },
-        {
-          "ac": "item-5",
-          "verdict": "matches",
-          "diff_location": null,
-          "reason": "Judged against the reworded text: 503 answer_write_failed with a landed:false audit; trailing backslash stripped.",
-          "weakens": false
-        }
-      ]
+      "model_tier": "opus"
     },
     "plan_internal": {
       "review_type": "plan_internal",
