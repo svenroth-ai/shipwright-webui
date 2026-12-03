@@ -22,6 +22,7 @@ import type { Campaign } from "../../lib/campaignsApi";
 import type { Project } from "../../types";
 import { useLaunchCampaignStep } from "../../hooks/useLaunchCampaignStep";
 import { launchResultFailure, type LaunchFailure } from "../../lib/launchFailure";
+import { useCampaignRuntime } from "../../hooks/useCampaignRuntime";
 import { CampaignLaunchDialog } from "./CampaignLaunchDialog";
 import { LaunchFailureNotice } from "./LaunchFailureNotice";
 
@@ -44,6 +45,7 @@ export function CampaignStepLaunchButton({
   notice?: string | null;
 }) {
   const navigate = useNavigate();
+  const campaignRuntime = useCampaignRuntime();
   const launchStep = useLaunchCampaignStep();
 
   const [open, setOpen] = useState(false);
@@ -75,7 +77,7 @@ export function CampaignStepLaunchButton({
     inFlight.current = true;
     setSubmitting(true);
     setFailure(null);
-    const result = await launchStep({ project: { id: project.id, path: project.path }, slug, stepId: next.id });
+    const result = await launchStep({ project: { id: project.id, path: project.path }, slug, stepId: next.id, runtime: campaignRuntime.effective });
     if (result.ok) {
       setOpen(false);
       navigate(`/tasks/${result.taskId}`);
@@ -129,6 +131,7 @@ export function CampaignStepLaunchButton({
         command={command}
         what={{ stepId: next?.id, stepTitle: nextStep?.title, specPath }}
         where={{ projectName, cwd: project?.path ?? "" }}
+        runtimePicker={campaignRuntime.selectable ? { runtime: campaignRuntime.runtime, onChange: campaignRuntime.setRuntime } : undefined}
         submitting={submitting}
         confirmLabel="Launch"
         notice={notice}

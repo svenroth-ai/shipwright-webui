@@ -138,9 +138,8 @@ const CODEX_GUIDED_HINT = (
 );
 const CODEX_AUTONOMOUS_HINT = (
   <>
-    <strong>Autonomous</strong>: Codex runs without asking for approval
-    (<code>--yolo</code>). Fastest; good for well-scoped work you trust to
-    its spec.
+    <strong>Autonomous</strong>: Codex runs through AskUser defaults without
+    pausing. Fastest; good for well-scoped work you trust to its spec.
   </>
 );
 

@@ -1,0 +1,1 @@
+{"stage":"spec-compliance","verdict":"PASS","spec_citations":[],"summary":"All three spec items met: picker only for codextender+both; runtime omitted from createTask when not chosen; Codex Autonomous hint updated in both forms. No server change in diff, as intended."}

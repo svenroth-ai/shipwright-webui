@@ -1,0 +1,1 @@
+{"section":"iterate-2026-12-03-campaign-runtime-select","review":[],"notes":"No real bugs found. Create route persists runtime; Codextender chokepoint wraps the campaign command; light mode sends no runtime and stays blocked server-side."}

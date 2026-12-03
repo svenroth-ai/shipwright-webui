@@ -1,0 +1,61 @@
+{
+  "run_id": "iterate-2026-12-03-campaign-runtime-select",
+  "date": "2026-12-03T14:24:59.868876Z",
+  "event_at": "2026-12-03T06:33:47.324636+00:00",
+  "type": "feature",
+  "complexity": "small",
+  "prior_source": "keyword",
+  "branch": "iterate/campaign-runtime-select",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-03-campaign-runtime-select",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "campaign launch dialog (autonomous + step) shows the Claude/Codex picker only in Codextender mode with both runtimes",
+        "disposition": "tested",
+        "evidence": "useCampaignRuntime.test.tsx (4 states) + CampaignAutonomousLaunchButton.test.tsx (picker hidden / shown) PASSED; E2E campaign-runtime-picker.spec.ts light=no picker PASSED"
+      },
+      {
+        "behavior": "the chosen runtime reaches createTask and is omitted when no choice is offered",
+        "disposition": "tested",
+        "evidence": "useLaunchCampaign.test.ts runtime pass-through + omission PASSED; E2E picker spec asserts POST /api/external/tasks body runtime=codex PASSED"
+      },
+      {
+        "behavior": "pure (light) Codex is not offered for campaigns and stays blocked server-side",
+        "disposition": "tested",
+        "evidence": "useCampaignRuntime.test.tsx light-mode case; server runtime-chokepoint.test.ts isCodexCampaignBlocked unchanged and green in WSL F0"
+      },
+      {
+        "behavior": "Codex Autonomous hint reads 'runs through AskUser defaults without pausing' (new-task and edit forms)",
+        "disposition": "tested",
+        "evidence": "SimpleFields.test.tsx Autonomy hint (Codex) PASSED; EditTaskModalFields shares the same copy"
+      }
+    ],
+    "counts": {
+      "testable": 4,
+      "tested": 4,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 4,
+      "covered_acs": 4
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "node client/e2e/isolated-stack.mjs --project=chromium client/e2e/flows/campaign-runtime-picker.spec.ts client/e2e/flows/campaign-autonomous-launch.spec.ts client/e2e/flows/campaign-step-launch.spec.ts",
+    "exit_code": 0,
+    "tests_run": 4,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-runtime-select\\.shipwright\\runs\\iterate-2026-12-03-campaign-runtime-select\\surface_verification.log",
+    "timestamp": "2026-12-03T14:23:54.469Z",
+    "attempts": 1
+  },
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": []
+}

@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-03-campaign-runtime-select",
+  "date": "2026-12-03",
+  "section": "Iterate — feature: choose runtime when launching a campaign",
+  "title": "Campaign launch offers Claude or Codex only in Codextender mode",
+  "context": "Operators could pick a runtime for single tasks but campaign launches always ran Claude; pure Codex cannot run campaigns (no slash commands, codex_campaign_unsupported).",
+  "decision": "The campaign launch dialogs show a Claude/Codex picker only when codexIntegrationMode is codextender and availability is both; the choice is sent as runtime on create. No server change: the Codextender chokepoint already wraps the Claude campaign command.",
+  "consequences": "Codextender campaigns can run on Codex models; pure Codex stays blocked and shows no picker. Codex Autonomous hint now matches Claude's wording.",
+  "rationale": "The Codextender path reuses the Claude command unchanged, so only the task's runtime needed to be settable from the dialog.",
+  "rejected": "Enabling pure Codex campaigns (needs a Codex-native campaign prompt and completion oracle); rejected by the operator.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-03-campaign-runtime-select.md"
+}

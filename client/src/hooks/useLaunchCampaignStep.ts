@@ -27,6 +27,7 @@ export interface LaunchCampaignStepArgs {
   project: { id: string; path: string };
   slug: string;
   stepId: string;
+  runtime?: "claude" | "codex";
 }
 
 export interface LaunchCampaignStepDeps {
@@ -48,6 +49,7 @@ export async function launchCampaignStep(
       project: args.project,
       // A short, glanceable task title: "<slug> · <stepId>".
       title: `${args.slug} · ${args.stepId}`,
+      runtime: args.runtime,
       performLaunch: (taskId) => deps.launch(taskId, args.slug, args.stepId),
     },
     { create: deps.create, handoff: deps.handoff },

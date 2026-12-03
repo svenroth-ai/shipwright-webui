@@ -33,6 +33,16 @@ describe("launchCampaign", () => {
     expect(d.handoff).toHaveBeenCalledWith("t-1", COMMANDS);
   });
 
+  // @covers FR-01.33
+  it("sends runtime to createTask only when one is chosen (Codextender)", async () => {
+    const withRt = deps();
+    await launchCampaign({ project: { id: "p1", path: "/proj" }, slug: "s", runtime: "codex" }, withRt);
+    expect(withRt.create).toHaveBeenCalledWith(expect.objectContaining({ runtime: "codex" }));
+    const without = deps();
+    await launchCampaign({ project: { id: "p1", path: "/proj" }, slug: "s" }, without);
+    expect(vi.mocked(without.create).mock.calls[0]![0]).not.toHaveProperty("runtime");
+  });
+
   it("default handoff writes the pending-auto-launch sessionStorage key (resume:false)", async () => {
     const d = deps({ handoff: undefined });
     await launchCampaign({ project: { id: "p1", path: "/proj" }, slug: "s" }, d);

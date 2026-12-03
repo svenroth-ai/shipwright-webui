@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Campaign launch dialogs (autonomous + single step) offer Claude/Codex only in Codextender mode with both runtimes; pure Codex stays blocked server-side (operator decision). Codex autonomous hint now reads 'runs through AskUser defaults without pausing' in both forms + test."},
+{"name":"Error Handling","verdict":"pass","note":"No runtime sent when not selectable, so server default and the existing codex_campaign_unsupported block are unchanged; a failed proxy probe surfaces through the existing launch failure notice."},
+{"name":"Security Basics","verdict":"pass","note":"Client sends only the closed enum claude|codex; command is still built server-side from the validated slug; no server change."},
+{"name":"Test Quality","verdict":"pass","note":"New hook tests (4 states), createTask runtime pass-through/omission test, dialog picker shown/hidden + effective runtime reaches the launch call."},
+{"name":"Performance Basics","verdict":"pass","note":"One cached useSettings read per button."},
+{"name":"Naming & Structure","verdict":"pass","note":"New hook useCampaignRuntime isolates the policy; dialog stays presentational via optional runtimePicker prop."},
+{"name":"Affected Boundaries","verdict":"n/a","note":"No IO boundary touched."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"No skips/only added."}
+]}
