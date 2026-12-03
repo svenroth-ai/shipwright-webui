@@ -72,8 +72,10 @@ proposal execute, and (optionally) show the operator a trust hint.
   `watcher_answer` item in `leadwright.json` the operator approved (in the Inbox or in the session) for this task and
   turn reference, that was not sent before (used item ids are stored), and whose recorded sha256 equals the sha256 of
   the text sent. The item may be `approved` or `executing` (Leadwright marks it `executing` before posting). The used
-  item id is stored durably (it survives a restart) **before** the text is written to the terminal, so an answer is
-  written at most once; a replay of a used id answers `already_sent` with the original result, as a success. Otherwise
+  item id is stored durably (it survives a restart) as `writing` **before** the text is written to the terminal and
+  marked `written` after, so an answer is written at most once; a replay of a `written` id answers `already_sent` with
+  the original result, as a success, and a replay of an id still `writing` answers `send_indeterminate` and writes
+  nothing. Otherwise
   `assistant_not_acting` (or a new documented reason). Bump the answer contract version (Leadwright unit 5 consumes
   it).
 - Leadwright executes an approved proposal in a later step and may retry it; task create dedupes on the idempotency
