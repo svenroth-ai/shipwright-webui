@@ -266,7 +266,7 @@ describe("a watcher's proposed answer (WU 12)", () => {
   });
 
   // @covers FR-01.71
-  it("under the Notices filter the proposal is hidden with its question; under Awaiting reply it stays paired", async () => {
+  it("the Awaiting reply chip counts the proposal and, under that filter, it stays paired under its question", async () => {
     board({ withRow: true });
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem()] });
@@ -302,13 +302,15 @@ describe("a watcher's proposed answer (WU 12)", () => {
   });
 
   // @covers FR-01.71
-  it("when the question row a proposal sat under leaves, the items are read again at once and the proposal shows plain until then", async () => {
+  it("when the question row a proposal sat under leaves, the items are read again at once and the answered proposal leaves with it", async () => {
     board({ withRow: true });
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem()] });
     const view = renderInbox();
     expect((await screen.findByTestId("inbox-assistant-item-item-w")).getAttribute("data-placement")).toBe("pair");
     const reads = items.mock.calls.length;
+    // The fresh read says the question it answered is gone (answered in the terminal).
+    items.mockResolvedValue({ items: [watcherItem({}, { question: "gone", questionText: null })] });
     board({ withRow: false });
     view.rerender(
       <QueryClientProvider client={qcOf(view)}>
@@ -318,7 +320,60 @@ describe("a watcher's proposed answer (WU 12)", () => {
       </QueryClientProvider>,
     );
     await waitFor(() => expect(items.mock.calls.length).toBeGreaterThan(reads));
-    expect(screen.getByTestId("inbox-assistant-item-item-w").getAttribute("data-placement")).toBe("plain");
+    await waitFor(() => expect(screen.queryByTestId("inbox-assistant-item-item-w")).toBeNull());
+    expect(screen.getByTestId("inbox-header-count").textContent).toBe("(0 open)");
+  });
+
+  // @covers FR-01.71
+  it("when another question replaces the one a proposal sat under, it is shown plain until the items are read again", async () => {
+    board({ withRow: true });
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [watcherItem()] });
+    const view = renderInbox();
+    expect((await screen.findByTestId("inbox-assistant-item-item-w")).getAttribute("data-placement")).toBe("pair");
+    let land: (v: { items: AssistantItemView[] }) => void = () => {};
+    items.mockImplementationOnce(() => new Promise((r) => (land = r)));
+    const next: AskToolInboxItem = { ...askRow, toolUseId: "tu-8" };
+    vi.mocked(useExternalInbox).mockImplementation(() => ({ data: [next], isLoading: false }) as never);
+    view.rerender(
+      <QueryClientProvider client={qcOf(view)}>
+        <MemoryRouter initialEntries={["/inbox"]}>
+          <InboxPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("inbox-assistant-item-item-w").getAttribute("data-placement")).toBe("plain"));
+    // The fresh read says the question it answered is gone: the proposal leaves.
+    land({ items: [watcherItem({}, { question: "gone", questionText: null })] });
+    await waitFor(() => expect(screen.queryByTestId("inbox-assistant-item-item-w")).toBeNull());
+  });
+
+  // @covers FR-01.71
+  it("two sessions of one task with the same kind of row: the proposal shows once, under the current session's row", async () => {
+    const tp = (sessionUuid: string) => ({ kind: "terminal_prompt", taskId: "task-7", sessionUuid, taskTitle: "Weekly plan", promptText: "Continue? (y/n)", bestEffort: true });
+    vi.mocked(useExternalInbox).mockImplementation(() => ({ data: [tp("sess-old"), tp("sess-7")], isLoading: false }) as never);
+    vi.mocked(useExternalTasks).mockImplementation(() => ({ data: [task7], isLoading: false }) as never);
+    vi.mocked(useProjects).mockImplementation(() => ({ data: [projA], isLoading: false }) as never);
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [watcherItem()] });
+    renderInbox();
+    await screen.findByTestId("inbox-assistant-item-item-w");
+    expect(screen.getAllByTestId("inbox-assistant-item-item-w")).toHaveLength(1);
+    const target = document.getElementById(screen.getByTestId("inbox-assistant-item-item-w").getAttribute("aria-describedby")!);
+    expect(screen.getByTestId("inbox-session-sess-7").contains(target)).toBe(true);
+    expect(document.querySelectorAll(`[id="${target!.id}"]`)).toHaveLength(1);
+  });
+
+  // @covers FR-01.71
+  it("while the task list is still loading, a proposal is neither shown nor counted", async () => {
+    vi.mocked(useExternalTasks).mockImplementation(() => ({ data: undefined, isLoading: true }) as never);
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [watcherItem()] });
+    renderInbox();
+    await waitFor(() => expect(items).toHaveBeenCalled());
+    await screen.findByTestId("inbox-empty");
+    expect(screen.queryByTestId("inbox-assistant-item-item-w")).toBeNull();
+    expect(screen.getByTestId("inbox-header-count").textContent).toBe("(0 open)");
   });
 
   // @covers FR-01.71

@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- Category: bug\n- Severity: medium\n- File:line \u2014 `client/src/pages/InboxPage.tsx:120`\n- Finding: The immediate refresh tracks paired proposal IDs but ignores which question each proposal was paired with. If the operator answers question A and the session asks question B before the next 3-second Inbox poll, the proposal stays paired by ID, moves under B, and is described as an answer to B. The assistant-items refresh never triggers, so this can persist until the 30-second poll.\n- Suggestion: Track each proposal\u2019s session UUID and anchor key. Refresh when either changes or the anchor disappears, and keep the proposal plain until the refreshed status arrives. Add a test that replaces one awaiting row with another in the same Inbox update.\n\n- Category: test\n- Severity: low\n- File:line \u2014 `client/e2e/flows/assistant-watcher-items.spec.ts:103`\n- Finding: The AC2 browser test waits for the empty state and checks for zero proposals, but those conditions can all be true before the assistant-items response is applied. A regression that renders and counts the answered proposal after the response can therefore pass the test.\n- Suggestion: Return a visible control item in the same response and wait for it to render before checking that the answered proposal is absent and excluded from the count.\n\n- Category: test\n- Severity: low\n- File:line \u2014 `client/e2e/flows/assistant-watcher-items.spec.ts:111`\n- Finding: AC3 calls for unit and browser coverage of the unknown-task fallback to Unassigned. The browser test only exercises a known task with no question row.\n- Suggestion: Add a browser case that returns the proposal with an empty task list and checks that its plain row appears in Unassigned and describes the session.\n\n**Ship-with-fixes.** The placement approach fits the specification, but polling can temporarily attribute a stale proposal to a different question. This review was static because shell access was blocked.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "Review against the spec (AC1\u2013AC3, placement/polling/count rules).\n\n**Findings**\n\n- Category: spec | Severity: low\n  File: client/e2e/flows/assistant-watcher-items.spec.ts (plain-row test, ~line 118 of the new file)\n  Finding: AC3's frozen assertion says \"unknown task -> the Unassigned group (unit + e2e)\". The e2e covers only the known-task/project case; the unknown-task \u2192 Unassigned path is exercised only in the unit test (`watcherPlacement.test.ts`, and `AssistantItems.watcher.test.ts` \"a task not on the board\"). The e2e half of that assertion is missing.\n  Suggestion: add an e2e case with `tasks: []` asserting the row lands in `inbox-project-group-unassigned` with `data-placement=\"plain\"` and working buttons.\n\n- Category: edge-case | Severity: low\n  File: client/src/pages/inbox/watcherPlacement.ts:76\u201383 (`task.projectId !== UNASSIGNED_PROJECT_ID ? task.projectId : UNASSIGNED_PROJECT_ID`)\n  Finding: If `ExternalTask.projectId` can be `null` (unassigned task on the board), the guard passes `null` through, producing a group keyed by `null` (testid `inbox-project-group-null`) instead of routing to the Unassigned group, unlike the row-grouping path in `useInboxData`. If projectId is non-nullable by type this is moot, but the guard suggests it isn't guaranteed.\n  Suggestion: `task.projectId != null && task.projectId !== UNASSIGNED_PROJECT_ID ? task.projectId : UNASSIGNED_PROJECT_ID`.\n\n- Category: edge-case | Severity: low\n  File: client/src/pages/InboxPage.tsx (`hasGroups` vs `orderedGroups.length`)\n  Finding: When only watcher items exist but the active filter hides them (notices/reminders/parked), `hasGroups` is true so the filter bar renders, while `orderedGroups.length === 0` so no group list renders \u2014 chips with counts but an empty body. Narrow, filter-specific state; not user-breaking but looks odd.\n  Suggestion: gate the filter bar on `orderedGroups.length > 0 || projectGroups.length > 0` or reset the filter as the existing fallback already does.\n\n**Things checked and found sound**\n\n- Pairing rule matches the spec: current `sessionUuid`, exactly one awaiting row, `unknown` \u2192 plain with buttons, several proposals age-ordered, input groups not mutated (tested).\n- The 3 s / 30 s polling skew: the lost-pair effect updates `pairedBefore` *before* the `lost` check, so it cannot loop on repeated invalidation; the sheet held at page level survives pair\u2194plain moves.\n- `aria-describedby` chain: `inboxRowId` on the session row's `h3`, describedby on both the pair row and its title button, hook `aria-hidden` \u2014 all asserted in unit and e2e.\n- AC1/AC2 are covered in both unit and e2e, including order (compareDocumentPosition), absence of the \"Your assistants\" group, and approve-route-only traffic.\n- No security surface touched; both reads are pre-existing routes.\n\nOverall: the change implements the spec faithfully with strong tests; the gaps are a missing e2e half of AC3's unknown-task assertion and two narrow edge cases.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-03-watcher-under-session",
+    "at": "2026-12-03T06:22:41.065261+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

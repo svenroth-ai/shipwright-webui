@@ -60,7 +60,7 @@ describe("watcherPlacement (WU 12 rework)", () => {
   it("pairs an open proposal under the only awaiting row of the task's current session", () => {
     const out = placeWatcherItems([group([ask()])], [item()], tasks(task()), projects);
     expect(out).toHaveLength(1);
-    expect(out[0].watchers).toEqual([{ item: item(), pairedWith: { sessionUuid: "sess-7", anchorKey: "tu-7", rowId: "inbox-q-tu-7" } }]);
+    expect(out[0].watchers).toEqual([{ item: item(), pairedWith: { sessionUuid: "sess-7", anchorKey: "tu-7", rowId: "inbox-q-sess-7-tu-7" } }]);
     expect(out[0].totalItems).toBe(2);
   });
 

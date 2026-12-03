@@ -4,13 +4,13 @@
   "reviews": {
     "self": {
       "review_type": "self",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-03T06:19:55.969208+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "self-review",
       "parse_status": null,
       "raw_excerpt": null
     },
@@ -87,15 +87,53 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/pages/inbox/InboxProjectSection.tsx",
+          "line": 62,
+          "finding": "pairedUnder matches on anchorKey only; task-keyed row kinds (tp-/pg-/lq-/...) of an old and the current session of one task share a key, so the proposal renders twice and the inbox-q id is duplicated.",
+          "suggestion": "Match sessionUuid and anchorKey; put the session uuid in the row id; add a two-session test.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/pages/InboxPage.tsx",
+          "line": 90,
+          "finding": "Counts, openCount and hasGroups use watchers while placement uses placeable (empty while tasks load).",
+          "suggestion": "Use placeable for both.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "client/src/pages/InboxPage.tsx",
+          "line": 114,
+          "finding": "The lost-pair effect re-places watchers and re-reads items also when question turns unknown or rows flap.",
+          "suggestion": "Memoise the unfiltered placement; count a pair lost only when its anchor row is gone.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/pages/inbox/AssistantItems.watcher.test.tsx",
+          "line": 305,
+          "finding": "The re-read test does not show the answered proposal leaving.",
+          "suggestion": "Return gone on the second read and assert removal and the count.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-03T06:24:53.442801+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "code-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus"
     },
     "doubt": {
       "review_type": "doubt",
@@ -111,27 +149,110 @@
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "spec |",
+          "file": "client/e2e/flows/assistant-watcher-items.spec.ts (plain-row test, ~line 118 of the new file)",
+          "line": null,
+          "finding": "AC3's frozen assertion says \"unknown task -> the Unassigned group (unit + e2e)\". The e2e covers only the known-task/project case; the unknown-task → Unassigned path is exercised only in the unit test (`watcherPlacement.test.ts`, and `AssistantItems.watcher.test.ts` \"a task not on the board\"). The e2e half of that assertion is missing.",
+          "suggestion": "add an e2e case with `tasks: []` asserting the row lands in `inbox-project-group-unassigned` with `data-placement=\"plain\"` and working buttons.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "client/src/pages/inbox/watcherPlacement.ts:76–83 (`task.projectId !== UNASSIGNED_PROJECT_ID ? task.projectId : UNASSIGNED_PROJECT_ID`)",
+          "line": null,
+          "finding": "If `ExternalTask.projectId` can be `null` (unassigned task on the board), the guard passes `null` through, producing a group keyed by `null` (testid `inbox-project-group-null`) instead of routing to the Unassigned group, unlike the row-grouping path in `useInboxData`. If projectId is non-nullable by type this is moot, but the guard suggests it isn't guaranteed.",
+          "suggestion": "task.projectId != null && task.projectId !== UNASSIGNED_PROJECT_ID ? task.projectId : UNASSIGNED_PROJECT_ID`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "client/src/pages/InboxPage.tsx (`hasGroups` vs `orderedGroups.length`)",
+          "line": null,
+          "finding": "When only watcher items exist but the active filter hides them (notices/reminders/parked), `hasGroups` is true so the filter bar renders, while `orderedGroups.length === 0` so no group list renders — chips with counts but an empty body. Narrow, filter-specific state; not user-breaking but looks odd.",
+          "suggestion": "gate the filter bar on `orderedGroups.length > 0 || projectGroups.length > 0` or reset the filter as the existing fallback already does.  Things checked and found sound  - Pairing rule matches the spec: current `sessionUuid`, exactly one awaiting row, `unknown` → plain with buttons, several proposals age-ordered, input groups not mutated (tested). - The 3 s / 30 s polling skew: the lost-pair effect updates `pairedBefore` before the `lost` check, so it cannot loop on repeated invalidation; the sheet held at page level survives pair↔plain moves. - `aria-describedby` chain: `inboxRowId` on the session row's `h3`, describedby on both the pair row and its title button, hook `aria-hidden` — all asserted in unit and e2e. - AC1/AC2 are covered in both unit and e2e, including order (compareDocumentPosition), absence of the \"Your assistants\" group, and approve-route-only traffic. - No security surface touched; both reads are pre-existing routes.  Overall: the change implements the spec faithfully with strong tests; the gaps are a missing e2e half of AC3's unknown-task assertion and two narrow edge cases.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "line — `client/src/pages/InboxPage.tsx",
+          "line": 120,
+          "finding": "The immediate refresh tracks paired proposal IDs but ignores which question each proposal was paired with. If the operator answers question A and the session asks question B before the next 3-second Inbox poll, the proposal stays paired by ID, moves under B, and is described as an answer to B. The assistant-items refresh never triggers, so this can persist until the 30-second poll.",
+          "suggestion": "Track each proposal’s session UUID and anchor key. Refresh when either changes or the anchor disappears, and keep the proposal plain until the refreshed status arrives. Add a test that replaces one awaiting row with another in the same Inbox update.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "line — `client/e2e/flows/assistant-watcher-items.spec.ts",
+          "line": 103,
+          "finding": "The AC2 browser test waits for the empty state and checks for zero proposals, but those conditions can all be true before the assistant-items response is applied. A regression that renders and counts the answered proposal after the response can therefore pass the test.",
+          "suggestion": "Return a visible control item in the same response and wait for it to render before checking that the answered proposal is absent and excluded from the count.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "line — `client/e2e/flows/assistant-watcher-items.spec.ts",
+          "line": 111,
+          "finding": "AC3 calls for unit and browser coverage of the unknown-task fallback to Unassigned. The browser test only exercises a known task with no question row.",
+          "suggestion": "Add a browser case that returns the proposal with an empty task list and checks that its plain row appears in Unassigned and describes the session.  Ship-with-fixes. The placement approach fits the specification, but polling can temporarily attribute a stale proposal to a different question. This review was static because shell access was blocked.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-03T06:24:53.687288+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Review against the spec (AC1–AC3, placement/polling/count rules).\n\n**Findings**\n\n- Category: spec | Severity: low\n  File: client/e2e/flows/assistant-watcher-items.spec.ts (plain-row test, ~line 118 of the new file)\n  Finding: AC3's frozen assertion says \"unknown task -> the Unassigned group (unit + e2e)\". The e2e covers only the known-task/project case; the unknown-task → Unassigned path is exercised only in the unit test (`watcherPlacement.test.ts`, and `AssistantItems.watcher.test.ts` \"a task not on the board\"). The e2e half of that assertion is missing.\n  Suggestion: add an e2e case with `tasks: []` asserting the row lands in `inbox-project-group-unassigned` with `data-placement=\"plain\"` and working buttons.\n\n- Category: edge-case | Severity: low\n  File: client/src/pages/inbox/watcherPlacement.ts:76–83 (`task.projectId !== UNASSIGNED_PROJECT_ID ? task.projectId : UNASSIGNED_PROJECT_ID`)\n  Finding: If `ExternalTask.projectId` can be `null` (unassigned task on the board), the guard passes `null` through, producing a group keyed by `null` (testid `inbox-project-group-null`) instead of routing to the Unassigned group, unlike the row-grouping path in `useInboxData`. If projectId is non-nullable by type this is moot, but the guard suggests it isn't guaranteed.\n  Suggestion: `task.projectId != null && task.projectId !== UNASSIGNED_PROJECT_ID ? task.projectId : UNASSIGNED_PROJECT_ID`.\n\n- Category: edge-case | Severity: low\n  File: client/src/pages/InboxPage.tsx (`hasGroups` vs `orderedGroups.length`)\n  Finding: When only watcher items exist but the active filter hides them (notices/reminders/parked), `hasGroups` is true so the filter bar renders, while `orderedGroups.length === 0` so no group list renders — chips with counts but an empty body. Narrow, filter-specific state; not user-breaking but looks odd.\n  Suggestion: gate the filter bar on `orderedGroups.length > 0 || projectGroups.length > 0` or reset the filter as the existing fallback already does.\n\n** […truncated]\n\n[openai] - Category: bug\n- Severity: medium\n- File:line — `client/src/pages/InboxPage.tsx:120`\n- Finding: The immediate refresh tracks paired proposal IDs but ignores which question each proposal was paired with. If the operator answers question A and the session asks question B before the next 3-second Inbox poll, the proposal stays paired by ID, moves under B, and is described as an answer to B. The assistant-items refresh never triggers, so this can persist until the 30-second poll.\n- Suggestion: Track each proposal’s session UUID and anchor key. Refresh when either changes or the anchor disappears, and keep the proposal plain until the refreshed status arrives. Add a test that replaces one awaiting row with another in the same Inbox update.\n\n- Category: test\n- Severity: low\n- File:line — `client/e2e/flows/assistant-watcher-items.spec.ts:103`\n- Finding: The AC2 browser test waits for the empty state and checks for zero proposals, but those conditions can all be true before the assistant-items response is applied. A regression that renders and counts the answered proposal after the response can therefore pass the test.\n- Suggestion: Return a visible control item in the same response and wait for it to render before checking that the answered proposal is absent and excluded from the count.\n\n- Category: test\n- Severity: low\n- File:line — `client/e2e/flows/assistant-watcher-items.spec.ts:111`\n- Finding: AC3 calls for unit and browser coverage of the unknown-task fallback to Unassigned. The browser test only exercises a known task with no question row.\n- Suggestion: Add a browser case that returns the proposal with an empty task list and checks that its plain row appears in Unassigned and describes the session.\n\n**Ship-with-fixes.** The placement approach fits the specification, but polling can temporarily attribute a stale proposal to a different question. This review was static because shell access was blocked.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-03T06:22:23.319366+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "spec-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.71.AC65",
+          "verdict": "matches",
+          "diff_location": null,
+          "reason": "",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.71.AC66",
+          "verdict": "matches",
+          "diff_location": null,
+          "reason": "",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": null,
+          "reason": "",
+          "weakens": null
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",

@@ -63,6 +63,8 @@ export function placeWatcherItems(
   watchers: readonly AssistantItemView[],
   tasksById: ReadonlyMap<string, ExternalTask>,
   projectsById: ReadonlyMap<string, Project>,
+  /** Items shown plain whatever their pairing (their question row changed since the items were read; `InboxPage`). */
+  holdPlain: ReadonlySet<string> = new Set(),
 ): ProjectGroup[] {
   const out = groups.map((g) => ({ ...g }));
   if (watchers.length === 0) return out;
@@ -72,7 +74,7 @@ export function placeWatcherItems(
     g.totalItems += 1;
   };
   for (const item of [...watchers].filter(inboxListed).sort(byAt)) {
-    const sessionUuid = item.watcher?.question === "open" ? watchedSession(item, out, tasksById) : null;
+    const sessionUuid = item.watcher?.question === "open" && !holdPlain.has(item.itemId) ? watchedSession(item, out, tasksById) : null;
     let paired = false;
     if (sessionUuid !== null) {
       for (const g of out) {
@@ -81,7 +83,7 @@ export function placeWatcherItems(
         const awaiting = sg.items.filter((i) => inboxRowModel(i).filter === "awaiting");
         if (awaiting.length === 1) {
           const anchorKey = inboxItemKey(awaiting[0]);
-          add(g, { item, pairedWith: { sessionUuid, anchorKey, rowId: inboxRowId(anchorKey) } });
+          add(g, { item, pairedWith: { sessionUuid, anchorKey, rowId: inboxRowId(sessionUuid, anchorKey) } });
           paired = true;
         }
         break;

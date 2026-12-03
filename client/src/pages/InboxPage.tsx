@@ -42,7 +42,8 @@ import { FoldReminders, useFoldReminders } from "./inbox/FoldReminders";
 import { AssistantItems, useAssistantItems } from "./inbox/AssistantItems";
 import { AssistantItemDialog } from "./inbox/AssistantItemDialog";
 import { inboxListed, isWatcherItem, placeWatcherItems, watchersShownUnder, withWatcherCounts } from "./inbox/watcherPlacement";
-import { itemKeys } from "../lib/itemsApi";
+import { inboxItemKey } from "./inbox/InboxCard";
+import { itemKeys, type AssistantItemView } from "../lib/itemsApi";
 import { ReminderStartDialog } from "./inbox/ReminderStartDialog";
 import { useInboxData } from "./inbox/useInboxData";
 import { mergeReminders, useInboxReminders } from "./inbox/useInboxReminders";
@@ -53,6 +54,9 @@ import { useProjectFilter } from "../hooks/useProjectFilter";
 import { useProjects } from "../hooks/useProjects";
 import { glossaryLookup } from "../lib/glossary";
 import { applyProjectOrder, moveProject } from "../lib/triageProjectOrder";
+
+/** One stable empty list, so the placement memos do not recompute on every render while nothing waits. */
+const NO_WATCHERS: AssistantItemView[] = [];
 
 const NOT_SET_UP = "Reminders aren't set up on this machine. They come with the Shipwright plugins.";
 
@@ -78,7 +82,9 @@ export default function InboxPage() {
   // project group, under the question it answers. One whose question was answered is not listed or counted at all.
   const watchers = useMemo(() => assistantItems.items.filter((i) => isWatcherItem(i) && inboxListed(i)), [assistantItems.items]);
   const otherItems = useMemo(() => assistantItems.items.filter((i) => !isWatcherItem(i)), [assistantItems.items]);
-  const openCount = sessionCount + reminders.entries.length + folds.reminders.length + otherItems.length + watchers.length;
+  // Watchers are placed (and counted) once the task list is known: an unknown task would put them in Unassigned for one read.
+  const placeable = useMemo(() => (tasksLoading || watchers.length === 0 ? NO_WATCHERS : watchers), [tasksLoading, watchers]);
+  const openCount = sessionCount + reminders.entries.length + folds.reminders.length + otherItems.length + placeable.length;
   const isLoading = sessionsLoading || reminders.isLoading;
   const nameOf = (id: string): string => projectsById.get(id)?.name ?? id;
   const { ui: reminderUi, startModal } = useReminderActions();
@@ -87,7 +93,7 @@ export default function InboxPage() {
   // "Creating in" only for a genuine single-project selection; All projects (or Unassigned) gets a picker.
   const scopedProject = realProjects.find((p) => p.id === activeProjectId);
   const [filter, setFilter] = useState<InboxFilter>("all");
-  const counts = useMemo(() => withWatcherCounts(countByFilter(projectGroups), watchers.length), [projectGroups, watchers.length]);
+  const counts = useMemo(() => withWatcherCounts(countByFilter(projectGroups), placeable.length), [projectGroups, placeable.length]);
   // A filter whose last entry just left (polling) falls back to all, never an empty page.
   const activeFilter: InboxFilter = counts[filter] > 0 ? filter : "all";
   // ...and the choice itself is reset, so a later notice does not silently narrow the list again.
@@ -95,32 +101,46 @@ export default function InboxPage() {
     if (filter !== activeFilter) setFilter(activeFilter);
   }, [filter, activeFilter]);
 
-  // Watchers are placed once the task list is known (an unknown task would put them in Unassigned for one read).
-  const placeable = useMemo(() => (tasksLoading ? [] : watchers), [tasksLoading, watchers]);
+  // Proposals whose question row changed under them since the last items read: shown plain until that read lands.
+  const [holdPlain, setHoldPlain] = useState<ReadonlySet<string>>(() => new Set());
   // The groups follow the user's own project order (drag handle on a group).
   const orderedGroups = useMemo(
     () =>
       applyProjectOrder(
-        placeWatcherItems(filterGroups(projectGroups, activeFilter), watchersShownUnder(activeFilter) ? placeable : [], tasksById, projectsById).map((g) => ({ ...g, id: g.projectId })),
+        placeWatcherItems(filterGroups(projectGroups, activeFilter), watchersShownUnder(activeFilter) ? placeable : [], tasksById, projectsById, holdPlain).map((g) => ({
+          ...g,
+          id: g.projectId,
+        })),
         view.projectOrder,
       ),
-    [projectGroups, activeFilter, placeable, tasksById, projectsById, view.projectOrder],
+    [projectGroups, activeFilter, placeable, tasksById, projectsById, holdPlain, view.projectOrder],
   );
-  const hasGroups = projectGroups.length > 0 || watchers.length > 0;
-  // The Inbox reads every 3 s, the items every 30 s: when the question row a proposal sat under leaves (answered in the
-  // terminal), read the items again at once so the answered proposal goes too instead of waiting as a plain row.
+  const hasGroups = projectGroups.length > 0 || placeable.length > 0;
+  // The Inbox reads every 3 s, the items every 30 s: when the question row a proposal sat under leaves or is replaced by
+  // another question (answered in the terminal), the proposal's own status is stale. Read the items again at once, and
+  // until that read lands show a proposal that would move under ANOTHER question plain, never as that question's answer.
   const qc = useQueryClient();
-  const pairedBefore = useRef<Set<string>>(new Set());
+  // Only a change of the question ROW counts (it left, or another one took its place); a proposal that turns plain because
+  // its own status changed (open -> unknown) triggers no read, so one read never causes the next.
+  const anchors = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const g of placeWatcherItems(projectGroups, placeable, tasksById, projectsById)) {
+      for (const w of g.watchers ?? []) if (w.pairedWith !== null) m.set(w.item.itemId, `${w.pairedWith.sessionUuid}\n${w.pairedWith.anchorKey}`);
+    }
+    return m;
+  }, [projectGroups, placeable, tasksById, projectsById]);
+  const anchorsBefore = useRef<Map<string, string>>(new Map());
   useEffect(() => {
-    if (tasksLoading) return;
-    const paired = new Set(
-      placeWatcherItems(projectGroups, placeable, tasksById, projectsById).flatMap((g) => (g.watchers ?? []).filter((w) => w.pairedWith !== null).map((w) => w.item.itemId)),
-    );
+    const rows = new Set(projectGroups.flatMap((g) => g.sessions.flatMap((sg) => sg.items.map((i) => `${sg.sessionUuid}\n${inboxItemKey(i)}`))));
     const listed = new Set(placeable.map((w) => w.itemId));
-    const lost = [...pairedBefore.current].some((id) => listed.has(id) && !paired.has(id));
-    pairedBefore.current = paired;
-    if (lost) void qc.invalidateQueries({ queryKey: itemKeys.list });
-  }, [projectGroups, placeable, tasksById, projectsById, tasksLoading, qc]);
+    const stale = [...anchorsBefore.current]
+      .filter(([id, row]) => listed.has(id) && (!rows.has(row) || (anchors.has(id) && anchors.get(id) !== row)))
+      .map(([id]) => id);
+    anchorsBefore.current = anchors;
+    if (stale.length === 0) return;
+    setHoldPlain((held) => new Set([...held, ...stale]));
+    void qc.invalidateQueries({ queryKey: itemKeys.list }).finally(() => setHoldPlain(new Set()));
+  }, [anchors, projectGroups, placeable, qc]);
   // The sheet of a watcher's item lives here, keyed by item id, so a proposal that moves between pair and plain keeps it.
   const [watcherOpenId, setWatcherOpenId] = useState<string | null>(null);
   const openWatcher = watchers.find((w) => w.itemId === watcherOpenId);

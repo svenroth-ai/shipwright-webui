@@ -96,15 +96,17 @@ test.describe("A watcher's proposed answer (assistant-sessions WU 12)", () => {
   });
 
   // @covers FR-01.71
-  test("a proposal whose question was answered is not in the Inbox at all", async ({ page }) => {
+  test("a proposal whose question was answered is not in the Inbox at all, nor counted", async ({ page }) => {
     removeLeadsPath(LEADS_ROOT);
     writeState();
     await board(page, { withRow: false });
-    await page.route("**/api/org/assistant-items", (route) => route.fulfill({ json: { items: [item(watcher({ question: "gone", questionText: null }))] } }));
+    // A second, open proposal in the same response proves the response was applied before the absence is checked.
+    const control = { ...item(watcher()), itemId: "item-c" };
+    await page.route("**/api/org/assistant-items", (route) => route.fulfill({ json: { items: [item(watcher({ question: "gone", questionText: null })), control] } }));
     await page.goto("/inbox");
-    await expect(page.getByTestId("inbox-empty")).toBeVisible();
+    await expect(page.getByTestId("inbox-assistant-item-item-c")).toBeVisible();
     await expect(page.getByTestId("inbox-assistant-item-item-w")).toHaveCount(0);
-    await expect(page.getByTestId("inbox-header-count")).toHaveText("(0 open)");
+    await expect(page.getByTestId("inbox-header-count")).toHaveText("(1 open)");
   });
 
   // @covers FR-01.71
@@ -119,5 +121,21 @@ test.describe("A watcher's proposed answer (assistant-sessions WU 12)", () => {
     const describedBy = await row.getAttribute("aria-describedby");
     await expect(page.locator(`[id="${describedBy}"]`)).toContainText('The session "Weekly plan"');
     for (const verb of ["approve", "decline", "discuss"]) await expect(page.getByTestId(`inbox-assistant-item-actions-item-w-${verb}`)).toBeVisible();
+  });
+
+  // @covers FR-01.71
+  test("a proposal for a task not on the board is a plain row in Unassigned that names the session", async ({ page }) => {
+    removeLeadsPath(LEADS_ROOT);
+    writeState();
+    await page.route("**/api/projects", (r) => r.fulfill({ json: { data: PROJECTS } }));
+    await page.route("**/api/external/tasks*", (r) => r.fulfill({ json: { tasks: [] } }));
+    await page.route("**/api/external/inbox", (r) => r.fulfill({ json: { items: [] } }));
+    await page.route("**/api/org/assistant-items", (route) => route.fulfill({ json: { items: [item(watcher())] } }));
+    await page.goto("/inbox");
+    const row = page.getByTestId("inbox-project-group-unassigned").getByTestId("inbox-assistant-item-item-w");
+    await expect(row).toHaveAttribute("data-placement", "plain");
+    const describedBy = await row.getAttribute("aria-describedby");
+    await expect(page.locator(`[id="${describedBy}"]`)).toContainText('The session "Weekly plan"');
+    await expect(page.getByTestId("inbox-assistant-item-actions-item-w-discuss")).toBeEnabled();
   });
 });

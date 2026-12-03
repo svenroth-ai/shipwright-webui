@@ -59,7 +59,9 @@ export function InboxProjectSection({
   onOpenWatcher?: (itemId: string) => void;
 }) {
   const watchers = group.watchers ?? [];
-  const pairedUnder = (anchorKey: string) => watchers.filter((w) => w.pairedWith?.anchorKey === anchorKey);
+  // Session AND key: some row keys name only the task, so an old and the current session of one task can share one.
+  const pairedUnder = (sessionUuid: string, anchorKey: string) =>
+    watchers.filter((w) => w.pairedWith?.sessionUuid === sessionUuid && w.pairedWith.anchorKey === anchorKey);
   const isUnassigned = group.projectId === UNASSIGNED_PROJECT_ID;
   const accent = isUnassigned
     ? NEUTRAL_ACCENT
@@ -161,7 +163,7 @@ export function InboxProjectSection({
                     <Fragment key={key}>
                       <InboxCard item={item} task={task} />
                       {/* A watcher's proposal right under the question it answers (mockup 01-inbox ax-pair). */}
-                      {pairedUnder(key).map((w) => (
+                      {pairedUnder(sg.sessionUuid, key).map((w) => (
                         <WatcherInboxItem key={w.item.itemId} placed={w} onOpen={onOpenWatcher} />
                       ))}
                     </Fragment>
