@@ -102,6 +102,10 @@ Spec-reviewer: round 1 REJECT (three mockup differences and one criterion: recor
 Code-reviewer (no high): the cut-preview note wording (fixed, tested); a stage parser shared by two routes, a typed chunker result, a per-session read cap, the timeout burst not cancelled, a duplicate paste-end constant (carried over); two comment and stage fixes (done).
 Doubt-reviewer: an item of an assistant that is no longer the session's watcher read as sendable (fixed: no stage unless it is the current active watcher); a failed contract probe held the in-flight key for the cap (fixed: the end is reported before any write); queued writes drain before the paste end (rebutted, close-on-abandon carried over); set needs Sec-Fetch-Site on plain http off localhost (the trust set trade, plain-words error added).
 
+## Orchestrator cascade (round 3f-bis): fixes on the branch
+
+The stuck note now says approving sends only if this assistant is the session's current, active watcher in stage Acts when Leadwright next runs, otherwise a notice follows, and points at Decline to close without sending (the route refusal still stays; no contract change). A reason Leadwright's wording does not positively identify as a proposal reads as a notice (fail closed). A cut-preview line says approving sends only for a sendable item. A write the route gave up on (30 s) is told to write no further chunk, then its paste is closed behind it. Torn-down teardown reports an error, and the empty-input check needs only footer hints or rules below the lowest box. Carried over: the synchronous 8 MiB transcript tail read on the polled list; the live capture of the current Claude Code input layout (operator).
+
 ## Self-Review
 
 See `self-review-payload.json` in the run folder: 8 of 8 pass. The hygiene probe found nothing.

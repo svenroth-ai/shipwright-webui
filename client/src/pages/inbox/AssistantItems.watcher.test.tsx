@@ -116,15 +116,15 @@ describe("a watcher's proposed answer (WU 12)", () => {
   });
 
   // @covers FR-01.71
-  it("a watcher that does not act: the row says Approve does not send and the answer goes in the terminal", async () => {
+  it("a watcher that does not act: the row says Approve sends only if the watcher then acts, and the answer goes in the terminal", async () => {
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem({}, { stage: "proposes" })] });
     renderInbox();
     const row = await screen.findByTestId("inbox-assistant-item-item-w");
     const note = within(row).getByTestId(A("note"));
-    expect(note.textContent).toContain("pproving does not send this answer");
-    expect(note.textContent).toContain("only the session's current watcher, active and in stage Acts, sends");
-    expect(note.textContent).toContain("this one is in proposes");
+    expect(note.textContent).toContain("pproving sends this answer only if");
+    expect(note.textContent).toContain("current watcher, active and in stage Acts, when it next runs");
+    expect(note.textContent).toContain("it is in proposes now");
     expect(note.textContent).toContain("Answer in the terminal (Discuss opens the session)");
     expect(within(row).getByTestId(A("approve")).getAttribute("aria-describedby")).toBe(note.id);
     // Approve and Decline still work (they close the entry); Discuss opens the session.
@@ -142,12 +142,23 @@ describe("a watcher's proposed answer (WU 12)", () => {
   });
 
   // @covers FR-01.71
+  it("a stuck item with a cut preview does not say approving sends the answer", async () => {
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [watcherItem({}, { stage: "proposes", proposedAnswer: "x".repeat(597) + "..." })] });
+    renderInbox();
+    const row = await screen.findByTestId("inbox-assistant-item-item-w");
+    const cut = within(row).getByTestId("inbox-assistant-item-item-w-cut").textContent ?? "";
+    expect(cut).toContain("Only the start of the answer is shown");
+    expect(cut).not.toContain("approving sends");
+  });
+
+  // @covers FR-01.71
   it("a watcher whose record is gone cannot send either", async () => {
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem({}, { stage: null })] });
     renderInbox();
     const row = await screen.findByTestId("inbox-assistant-item-item-w");
-    expect(within(row).getByTestId(A("note")).textContent).toContain("pproving does not send this answer");
+    expect(within(row).getByTestId(A("note")).textContent).toContain("pproving sends this answer only if");
   });
 
   // @covers FR-01.71

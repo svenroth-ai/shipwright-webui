@@ -161,9 +161,10 @@ export class ChunkedPtyWriter {
    * (rather than executing immediately) if a chunked write for this same
    * entry is already draining. `onDone` (WU 12: the answer route must know whether the whole burst was written)
    * is called once the data is written or the burst is abandoned; with a burst already draining it is called at
-   * once with an error and the data is NOT queued (the caller asked to know, so it decides).
+   * once with an error and the data is NOT queued (the caller asked to know, so it decides). `shouldAbort` is checked before
+   * every chunk of a chunked write; true abandons the rest of the burst.
    */
-  write(entry: ChunkedPtyWriteEntry, data: string, onDone?: (err?: Error) => void): void {
+  write(entry: ChunkedPtyWriteEntry, data: string, onDone?: (err?: Error) => void, shouldAbort?: () => boolean): void {
     if (entry.chunkWriteBusy && onDone !== undefined) return onDone(new Error("a write is already draining"));
     if (entry.chunkWriteBusy) {
       const queue = (entry.pendingWrites ??= []);
@@ -183,7 +184,7 @@ export class ChunkedPtyWriter {
       entry.pendingWritesBytes = queuedBytes + dataBytes;
       return;
     }
-    this.deliverOrChunk(entry, data, onDone);
+    this.deliverOrChunk(entry, data, onDone, shouldAbort);
   }
 
   /**
@@ -191,7 +192,7 @@ export class ChunkedPtyWriter {
    * a non-recursive trampoline (`pump`) so a synchronous scheduler can't
    * blow the stack.
    */
-  private deliverOrChunk(entry: ChunkedPtyWriteEntry, data: string, onDone?: (err?: Error) => void): void {
+  private deliverOrChunk(entry: ChunkedPtyWriteEntry, data: string, onDone?: (err?: Error) => void, shouldAbort?: () => boolean): void {
     if (Buffer.byteLength(data, "utf8") <= this.ptyWriteChunkBytes) {
       entry.pty.write(data);
       onDone?.();
@@ -227,6 +228,11 @@ export class ChunkedPtyWriter {
       this.drainPendingWrites(entry);
     };
     const stepOnce = (): void => {
+      // The caller gave up on this burst (WU 12): no further chunk, queued writes continue.
+      if (shouldAbort?.() === true) {
+        finish(new Error("write abandoned"));
+        return;
+      }
       // The task may have been closed/killed mid-flight.
       if (entry.tornDown) {
         entry.chunkWriteBusy = false;

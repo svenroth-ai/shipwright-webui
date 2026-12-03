@@ -64,7 +64,11 @@ describe("a chunked write that fails", () => {
     const res = await post("Yes, publish it.");
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "answer_write_failed" });
-    expect(h.writes).toHaveLength(1); // no paste-end is typed behind a burst that may still be draining
+    // The burst is told to stop (so its submit chunk never goes out late) and the paste is closed behind it.
+    const abort = h.ptyManager.write.mock.calls[0][4] as () => boolean;
+    expect(abort()).toBe(true);
+    expect(h.writes).toHaveLength(2);
+    expect(h.writes[1].data).toBe("\x1b[201~");
   });
 
   // @covers FR-01.10
@@ -107,5 +111,18 @@ describe("the input box is anchored to its structure", () => {
   it("a screen without borders is read by its lowest glyph row, and only footer hints may follow it", () => {
     expect(readScreen("● Done.\n\n> \n  ? for shortcuts")).toEqual({ kind: "prompt", inputEmpty: true });
     expect(readScreen("● Done.\n\n> \nsome draft line")).toEqual({ kind: "prompt", inputEmpty: false });
+
+  });
+
+  // @covers FR-01.10
+  it("the lowest box is the input only if nothing but footer hints or rules lies below it", () => {
+    const empty = "╭────╮\n│ >  │\n╰────╯";
+    const rule = "──────────";
+    expect(readScreen(`● Done.\n${empty}\n  ? for shortcuts`)).toEqual({ kind: "prompt", inputEmpty: true });
+    // an empty box above a rule-framed input that holds a draft is not the input
+    expect(readScreen(`● Done.\n${empty}\n${rule}\n> half a draft\n${rule}`)).toEqual({ kind: "prompt", inputEmpty: false });
+    // rule-framed: empty reads empty, a draft does not
+    expect(readScreen(`● Done.\n${rule}\n> \n${rule}\n  ? for shortcuts`)).toEqual({ kind: "prompt", inputEmpty: true });
+    expect(readScreen(`● Done.\n${rule}\n> draft\n${rule}`)).toEqual({ kind: "prompt", inputEmpty: false });
   });
 });

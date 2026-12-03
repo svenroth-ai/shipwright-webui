@@ -94,6 +94,8 @@ export async function checkQuestion(sessions: WatchedSessions | undefined, taskI
 /** The extra view of one open `watcher_answer` item; `check` is `unknown` when the session could not be read. */
 export function watcherAnswerView(item: { reason?: string }, stage: WatcherAnswerView["stage"], check: QuestionCheck): WatcherAnswerView {
   const reason = item.reason ?? null;
-  const notice = isWatcherNotice(reason);
-  return { stage, form: notice ? "notice" : "answer", proposedAnswer: notice ? null : proposedAnswerOf(reason), why: whyOf(reason, notice), ...check };
+  // Fail closed: only a positively recognised proposal reads as an answer Approve may send; unknown or truncated wording is a notice.
+  const answer = isWatcherNotice(reason) ? null : proposedAnswerOf(reason);
+  const notice = answer === null;
+  return { stage, form: notice ? "notice" : "answer", proposedAnswer: answer, why: whyOf(reason, notice), ...check };
 }

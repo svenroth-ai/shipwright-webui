@@ -282,6 +282,15 @@ describe("a watcher_answer item in the assistant list", () => {
   });
 
   // @covers FR-01.71
+  it("fail closed: a truncated or unrecognised reason is a notice, never an answer Approve may send", async () => {
+    const file = transcript([assistantText(TURN)]);
+    for (const reason of ["not sent, the WebUI refused it: not_an_opt", "something Leadwright words differently next year"]) {
+      const [row] = await list({ "item-w": watcherItem({ reason }) }, sessions(file));
+      expect(row.watcher).toMatchObject({ form: "notice", proposedAnswer: null });
+    }
+  });
+
+  // @covers FR-01.71
   it("other items carry watcher null, and at most WATCHED_SESSIONS_MAX sessions are read per request", async () => {
     const file = transcript([assistantText(TURN)]);
     const many: Record<string, unknown> = {};

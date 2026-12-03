@@ -27,7 +27,7 @@ export function stageHint(stage: WatchCandidateView["stage"] | null): string {
     case "acts":
       return "It answers this session's questions itself, within its limits; every answer is listed in Mission.";
     case "proposes":
-      return "Its answers wait in the Inbox. Approving one does not send it: only a watcher in stage Acts sends into a session, so you answer in the terminal.";
+      return "Its answers wait in the Inbox. Approving one sends it only if the watcher is in stage Acts when it next runs: only a watcher in stage Acts sends into a session, so otherwise you answer in the terminal.";
     case "watches":
       return "It only watches; it never answers.";
     default:

@@ -65,7 +65,7 @@ test.describe("A watcher's proposed answer (assistant-sessions WU 12)", () => {
     writeState();
     await page.route("**/api/org/assistant-items", (route) => route.fulfill({ json: { items: [item(watcher({ stage: "proposes" }))] } }));
     await page.goto("/inbox");
-    await expect(page.getByTestId("inbox-assistant-item-actions-item-w-note")).toContainText("pproving does not send this answer");
+    await expect(page.getByTestId("inbox-assistant-item-actions-item-w-note")).toContainText("pproving sends this answer only if");
   });
 
   // @covers FR-01.71

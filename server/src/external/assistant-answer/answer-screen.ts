@@ -42,6 +42,9 @@ const BOX_BOTTOM = /^\s*[╰└]/;
 const MODE_LINE = /^(?:!|#)(?=\s|$)/;
 /** What Claude Code prints under the box (shortcut hint, mode line): never part of a draft. */
 const FOOTER_LINE = /^(?:\?|⏵|esc\b|ctrl[-+]|shift[-+])/i;
+/** A row of only horizontal box-drawing glyphs: a rule under the prompt (some Claude Code layouts frame the input with rules, not corners). Never part of a draft. */
+const RULE_LINE = /^[─━]{2,}$/;
+const trailingOk = (rows: string[]): boolean => rows.every((r) => r === "" || RULE_LINE.test(r) || FOOTER_LINE.test(r));
 /** The dim placeholder is the whole row: `Try "..."` and nothing after the closing quote. */
 const PLACEHOLDER = /^Try ".*"$/;
 
@@ -72,12 +75,13 @@ function inputBoxEmpty(screen: string): boolean {
     const top = lastIndexWhere(lines.slice(0, bottom), (l) => BOX_TOP.test(l));
     if (top < 0) return false;
     const rows = lines.slice(top + 1, bottom).map((l) => l.replace(BOX, ""));
-    return rows.length > 0 && promptRowEmpty(rows[0]) && rows.slice(1).every((r) => r === "");
+    // Only the lowest box counts if nothing but footer hints or rules lies below it (an empty box above a rule-framed draft is not the input).
+    return rows.length > 0 && promptRowEmpty(rows[0]) && rows.slice(1).every((r) => r === "") && trailingOk(lines.slice(bottom + 1).map((l) => l.replace(BOX, "")));
   }
   const rows = lines.map((l) => l.replace(BOX, ""));
   const glyph = lastIndexWhere(rows, (r) => PROMPT_LINE.test(r) || MODE_LINE.test(r));
   if (glyph < 0 || !promptRowEmpty(rows[glyph])) return false;
-  return rows.slice(glyph + 1).every((r) => r === "" || FOOTER_LINE.test(r));
+  return trailingOk(rows.slice(glyph + 1));
 }
 
 export function readScreen(screen: string | null): ScreenState {

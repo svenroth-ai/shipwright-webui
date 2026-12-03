@@ -53,6 +53,25 @@ describe("ChunkedPtyWriter onDone", () => {
   });
 
   // @covers FR-01.28
+  it("a burst the caller gave up on writes no further chunk, and queued writes still run", () => {
+    const scheduled: Array<() => void> = [];
+    const writes: string[] = [];
+    const entry: ChunkedPtyWriteEntry = { pty: { write: (d: string) => void writes.push(d) } };
+    const writer = new ChunkedPtyWriter({ ptyWriteChunkBytes: 16, scheduleChunkWrite: (cb) => scheduled.push(cb) });
+    let abort = false;
+    const done: Array<Error | undefined> = [];
+    writer.write(entry, "a".repeat(15) + "b".repeat(15) + "LAST\r", (e) => done.push(e), () => abort);
+    expect(writes).toHaveLength(1);
+    abort = true;
+    writer.write(entry, "CLOSE"); // queued behind the burst
+    scheduled.shift()!();
+    expect(done[0]?.message).toBe("write abandoned");
+    expect(writes.join("")).not.toContain("\r"); // the chunk with the submit never goes out
+    expect(writes[writes.length - 1]).toBe("CLOSE");
+    expect(entry.chunkWriteBusy).toBe(false);
+  });
+
+  // @covers FR-01.28
   it("while a burst drains, a write that asked to know is refused at once and not queued", () => {
     const scheduled: Array<() => void> = [];
     const writes: string[] = [];

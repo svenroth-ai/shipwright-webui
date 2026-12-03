@@ -87,9 +87,10 @@ describe("ChunkedPtyWriter over an async chunk write", () => {
 describe("writePtyChunk teardown guard", () => {
   it("does not write to the fd once the entry is torn down", async () => {
     const spy = vi.spyOn(fs, "write");
-    await new Promise<void>((res) =>
-      writePtyChunk({ pty: { write: vi.fn(), fd: 7 }, tornDown: true }, "x", () => res()),
+    const err = await new Promise<Error | undefined>((res) =>
+      writePtyChunk({ pty: { write: vi.fn(), fd: 7 }, tornDown: true }, "x", (e) => res(e)),
     );
     expect(spy).not.toHaveBeenCalled();
+    expect(err?.message).toBe("pty torn down"); // never success for bytes that were not written
   });
 });

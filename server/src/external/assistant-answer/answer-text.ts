@@ -23,7 +23,7 @@ import { createHash } from "node:crypto";
 export const MAX_ANSWER_CHARS = 4_000;
 
 const PASTE_START = "\x1b[200~";
-const PASTE_END = "\x1b[201~";
+export const PASTE_END = "\x1b[201~";
 
 /**
  * Removes every control character a terminal acts on: ESC (so no paste end

@@ -52,11 +52,12 @@ describe("watcher items", () => {
   });
 
   // @covers FR-01.71
-  it("say up front that Approve does not send when the watcher does not act, and name its stage", () => {
+  it("say up front that Approve sends only if the watcher then acts, name its stage, and point at Decline", () => {
     const note = unavailableNote(item({ stage: "proposes" }));
-    expect(note).toMatch(/^Approving does not send this answer: only the session.s current watcher, active and in stage Acts, sends into a session and this one is in proposes./);
-    expect(note).toContain("Answer in the terminal (Discuss opens the session); Approve only closes this entry");
-    expect(unavailableNote(item({ stage: null }))).not.toContain("this one is in");
+    expect(note).toMatch(/^Approving sends this answer only if this assistant is the session.s current watcher, active and in stage Acts, when it next runs \(it is in proposes now\); otherwise a notice follows\./);
+    expect(note).toContain("Answer in the terminal (Discuss opens the session), or Decline to close this entry without sending");
+    expect(note).not.toContain("does not send");
+    expect(unavailableNote(item({ stage: null }))).not.toContain("is in null");
     expect(unavailableNote(item({ stage: "acts" }))).toBeNull();
   });
 

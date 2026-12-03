@@ -6,6 +6,7 @@
  * Pure display. Nothing here writes into a session: Discuss (in `AssistantItemActions`) only navigates.
  */
 import type { AssistantItemView } from "../../lib/itemsApi";
+import { watcherSituation } from "./assistantItemModel";
 
 /** The id of an item's question line; the row (or the sheet) names it in `aria-describedby`. null for any item that is not a watcher's. `place` keeps the row's and the sheet's ids apart. */
 export const watcherQuestionId = (item: AssistantItemView, place: "row" | "sheet" = "row"): string | null =>
@@ -28,7 +29,9 @@ export function WatcherItemLines({ item, tone, testIdBase, place = "row" }: { it
       {/* Leadwright cuts the preview in its reason at 600 characters (daemon/watcher-send.ts answerPreview); near that length the answer may be longer. */}
       {w.proposedAnswer !== null && w.proposedAnswer.length >= 590 && (
         <p className={`m-0 basis-full text-[12px] ${TONE[tone]}`} data-testid={`${testIdBase}-cut`}>
-          Only the start of the answer is shown; approving sends the full answer, which is not shown here.
+          {watcherSituation(item) === "sends"
+            ? "Only the start of the answer is shown; approving sends the full answer, which is not shown here."
+            : "Only the start of the answer is shown; the full answer is not shown here."}
         </p>
       )}
       {w.why !== null && (
