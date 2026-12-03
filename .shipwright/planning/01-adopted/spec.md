@@ -75,7 +75,7 @@ Functional Requirements are **capability-level** and grouped by feature area (th
 
 | ID | Area | Name | Priority | Description | Basis | Layers |
 |----|------|------|----------|-------------|--------|--------|
-| FR-01.33 | CMP | Campaigns lane (view & launch) | Should | A read-only Campaigns lane above the board that lists your Shipwright iterate campaigns. Each card shows the campaign name, a one-line intent, a done/total progress bar, and its ordered steps (complete / next / pending), plus a one-click Copy-launch button for the next step. The lane refreshes every few seconds and hides itself when every campaign is finished or none exist.<br>**Updates:** Gained one-click copy-launch of the next campaign step (and the concept of autonomous campaign launching). | code | (inferred) |
+| FR-01.33 | CMP | Campaigns lane (view & launch) | Should | A read-only Campaigns lane above the board that lists your Shipwright iterate campaigns. Each card shows the campaign name, a one-line intent, a done/total progress bar, and its ordered steps (complete / next / pending), plus a one-click Copy-launch button for the next step. The lane refreshes every few seconds and hides itself when every campaign is finished or none exist.<br>**Updates:** Gained one-click copy-launch of the next campaign step (and the concept of autonomous campaign launching). When Codextender is enabled with both runtimes, the campaign launch dialogs let you choose Claude or Codex for the run; pure Codex is not offered for campaigns. | code | (inferred) |
 
 ### Area TRG — Triage
 
