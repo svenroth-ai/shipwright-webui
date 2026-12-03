@@ -129,12 +129,14 @@ describe("CampaignAutonomousLaunchButton", () => {
     });
   });
 
+  // @covers FR-01.33
   it("shows no runtime picker unless the choice is offered (pure Codex / single runtime)", () => {
     renderBtn(makeCampaign());
     fireEvent.click(screen.getByTestId(`campaign-autonomous-launch-${SLUG}`));
     expect(screen.queryByTestId(`campaign-autonomous-runtime-${SLUG}`)).toBeNull();
   });
 
+  // @covers FR-01.33
   it("offers Claude/Codex when selectable and sends the effective runtime on launch", async () => {
     campaignRuntime.value = { selectable: true, runtime: "codex", setRuntime: () => {}, effective: "codex" };
     renderBtn(makeCampaign());

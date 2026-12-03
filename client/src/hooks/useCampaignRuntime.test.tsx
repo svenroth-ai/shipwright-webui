@@ -11,6 +11,7 @@ describe("useCampaignRuntime", () => {
     settings.data = undefined;
   });
 
+  // @covers FR-01.33
   it("offers no choice and sends nothing in light (pure Codex) mode", () => {
     settings.data = { codexIntegrationMode: "light", codexAvailability: "both" };
     const { result } = renderHook(() => useCampaignRuntime());
@@ -18,6 +19,7 @@ describe("useCampaignRuntime", () => {
     expect(result.current.effective).toBeUndefined();
   });
 
+  // @covers FR-01.33
   it("offers the choice in codextender mode with both runtimes", () => {
     settings.data = { codexIntegrationMode: "codextender", codexAvailability: "both" };
     const { result } = renderHook(() => useCampaignRuntime());
@@ -27,12 +29,14 @@ describe("useCampaignRuntime", () => {
     expect(result.current.effective).toBe("codex");
   });
 
+  // @covers FR-01.33
   it("seeds from runtimeDefault", () => {
     settings.data = { codexIntegrationMode: "codextender", codexAvailability: "both", runtimeDefault: "codex" };
     const { result } = renderHook(() => useCampaignRuntime());
     expect(result.current.effective).toBe("codex");
   });
 
+  // @covers FR-01.33
   it("forces codex when codextender is the only runtime", () => {
     settings.data = { codexIntegrationMode: "codextender", codexAvailability: "codex_only" };
     const { result } = renderHook(() => useCampaignRuntime());

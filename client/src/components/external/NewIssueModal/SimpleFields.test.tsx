@@ -81,6 +81,7 @@ describe("SimpleFields — Codex Light AC3 runtime-aware hint copy", () => {
     expect(screen.queryByText(/Claude pauses at every AskUser/)).not.toBeInTheDocument();
   });
 
+  // @covers FR-01.38
   it("Autonomy hint shows Codex-accurate copy for runtime='codex' (Autonomous)", () => {
     render(<AutonomyFieldFragment autonomy="autonomous" setAutonomy={vi.fn()} runtime="codex" />);
     expect(screen.getByText(/Codex runs through AskUser defaults without pausing/)).toBeInTheDocument();
