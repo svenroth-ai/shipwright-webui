@@ -61,7 +61,7 @@ export function writePtyChunk(
     // The master fd is closed on kill(): never write (or retry) into a closed
     // or OS-reused fd once the entry is torn down.
     if (entry.tornDown) {
-      done();
+      done(new Error("pty torn down")); // a burst must not report success for bytes it never wrote
       return;
     }
     fs.write(fd, buf, offset, buf.length - offset, null, (err, written) => {

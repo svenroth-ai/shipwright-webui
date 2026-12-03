@@ -23,7 +23,7 @@ import { createHash } from "node:crypto";
 export const MAX_ANSWER_CHARS = 4_000;
 
 const PASTE_START = "\x1b[200~";
-const PASTE_END = "\x1b[201~";
+export const PASTE_END = "\x1b[201~";
 
 /**
  * Removes every control character a terminal acts on: ESC (so no paste end
@@ -32,12 +32,17 @@ const PASTE_END = "\x1b[201~";
  * (an interior carriage return would submit early). Keeps `\n` and `\t`.
  */
 export function sanitiseAnswer(text: string): string {
-  return text
+  let out = text
     .normalize("NFC")
     .replace(/\r\n?/g, "\n")
     // eslint-disable-next-line no-control-regex
     .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "")
     .trim();
+  // Claude Code's input box continues the line on backslash + Enter instead of submitting, so an answer ending in a
+  // backslash would sit as an unsent draft while the route reports `sent` and spends the brakes (WU 11 carry-over,
+  // fixed in WU 12). The trailing backslashes are dropped, so the hash still covers exactly what is written.
+  while (out.endsWith("\\")) out = out.slice(0, -1).trimEnd();
+  return out;
 }
 
 /** The origin prefix: the assistant's name, sanitised and on one line. */

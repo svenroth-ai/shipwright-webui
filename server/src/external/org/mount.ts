@@ -15,6 +15,7 @@ import type { Hono } from "hono";
 
 import { createOrgRouter, type OrgRouterDeps } from "./routes.js";
 import { createOrgApiRouter, type OrgApiRouterDeps } from "../../routes/org.js";
+import type { WatchedSessions } from "../../routes/org-watcher-items.js";
 
 export interface MountOrgRoutersDeps {
   honoHost?: string;
@@ -31,6 +32,8 @@ export interface MountOrgRoutersDeps {
   /** The configured Leadwright checkout, passed through to the org routes
    *  that call Leadwright; unset ⇒ those fail closed. */
   leadwrightCheckoutRoot?: string;
+  /** assistant-sessions WU 12 — the watched sessions' tasks and transcripts, for the Inbox's watcher items. */
+  watchedSessions?: WatchedSessions;
   /** assistant-sessions WU 9A — the new-assistant wizard (`routes/org-assistant-wizard.ts`); absent: not mounted. */
   assistantWizard?: Hono;
   /** WU 14A: the operator-route guard for the archived restore (unset: that route answers 503). */
@@ -48,6 +51,7 @@ export function mountOrgRouters(app: Hono, deps: MountOrgRoutersDeps): void {
     store,
     leadwrightCheckoutRoot,
     operatorRouteGuard,
+    watchedSessions,
   } = deps;
   if (!honoHost || !leadsRoot) return;
 
@@ -72,6 +76,7 @@ export function mountOrgRouters(app: Hono, deps: MountOrgRoutersDeps): void {
       store,
       leadwrightCheckoutRoot,
       operatorRouteGuard,
+      watchedSessions,
     }),
   );
   if (deps.assistantWizard) app.route("/", deps.assistantWizard);

@@ -1,0 +1,106 @@
+{
+  "run_id": "iterate-2026-12-03-12-watcher-items",
+  "date": "2026-12-03T01:46:35.894639Z",
+  "event_at": "2026-12-03T01:46:13.297858+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "prior_source": "keyword",
+  "branch": "iterate/campaign-assistant-sessions--12",
+  "spec": ".shipwright/planning/iterate/campaigns/assistant-sessions/sub-iterates/12-watcher-items.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-03-12-watcher-items",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "An open watcher item reads Proposed with the answer, is tied to its question (aria-describedby) and offers Approve, Decline and Discuss; Approve only calls the approve route",
+        "disposition": "tested",
+        "evidence": "AssistantItems.watcher.test.tsx, assistantItemModel.test.ts (WSL F0 --full on the final commit (server 6219 passed, 40 skipped; client 5517 passed)); e2e assistant-watcher-items.spec.ts (F0.5 Playwright on Windows, 10/10)"
+      },
+      {
+        "behavior": "A question answered in the terminal (moved turn, finished session) shows Already answered, nothing sent, and no buttons; an unreadable transcript or unknown task keeps the buttons",
+        "disposition": "tested",
+        "evidence": "org-watch.test.ts (projection), AssistantItems.watcher.test.tsx (WSL F0 --full on the final commit (server 6219 passed, 40 skipped; client 5517 passed)); e2e assistant-watcher-items.spec.ts"
+      },
+      {
+        "behavior": "An item whose assistant is not the session's current active watcher, or does not act, says before any click that Approve does not send; a notice says Approve only closes it",
+        "disposition": "tested",
+        "evidence": "org-watch.test.ts, assistantItemModel.test.ts, AssistantItems.watcher.test.tsx (WSL F0 --full on the final commit (server 6219 passed, 40 skipped; client 5517 passed)); e2e assistant-watcher-items.spec.ts"
+      },
+      {
+        "behavior": "Leadwright's reason templates are parsed only in the part it writes: both notice forms, the proposal forms, the brake form, a preview carrying the marker, the first-mark split",
+        "disposition": "tested",
+        "evidence": "org-watch.test.ts wording tests (WSL F0 --full on the final commit (server 6219 passed, 40 skipped; client 5517 passed))"
+      },
+      {
+        "behavior": "GET/POST /api/org/tasks/:taskId/watch: set and clear call the CLI once with the secret on stdin only, operator/origin/body guards, Sec-Fetch-Site for set, refusals, invalid reply is 502 unknown outcome, absent Leadwright is 404, a second change is 409",
+        "disposition": "tested",
+        "evidence": "org-watch.test.ts (WSL F0 --full on the final commit (server 6219 passed, 40 skipped; client 5517 passed))"
+      },
+      {
+        "behavior": "WatchedByControl shows nothing without Leadwright, sets and clears, shows the watcher and stage, says a refusal in words",
+        "disposition": "tested",
+        "evidence": "WatchedByControl.test.tsx (WSL F0 --full on the final commit (server 6219 passed, 40 skipped; client 5517 passed))"
+      },
+      {
+        "behavior": "The in-flight key is held until the CLI child's real end or the cap, released by a settled normal call, a refusal, a probe failure and a throw",
+        "disposition": "tested",
+        "evidence": "org-exclusive.test.ts, org-watch.test.ts probe test (WSL F0 --full on the final commit (server 6219 passed, 40 skipped; client 5517 passed))"
+      },
+      {
+        "behavior": "A read with another deadline never joins a run (limiter key); Origin null is refused for CLI reads",
+        "disposition": "tested",
+        "evidence": "org-cli-read-gate.test.ts (WSL F0 --full on the final commit (server 6219 passed, 40 skipped; client 5517 passed))"
+      },
+      {
+        "behavior": "A held message whose text is missing, empty or not a string keeps Approve off (fail closed)",
+        "disposition": "tested",
+        "evidence": "assistantItemModel.test.ts (WSL F0 --full on the final commit (server 6219 passed, 40 skipped; client 5517 passed))"
+      },
+      {
+        "behavior": "The answer route: a trailing backslash is stripped, a chunked write that fails is 503 answer_write_failed with a landed:false audit, a write that never reports ends the request, no stray paste end; the input-box check is anchored",
+        "disposition": "tested",
+        "evidence": "answer-route.carryover.test.ts, pty-write-chunker.ondone.test.ts (WSL F0 --full on the final commit (server 6219 passed, 40 skipped; client 5517 passed))"
+      },
+      {
+        "behavior": "The server and client view types of the watcher item and the watch routes stay identical",
+        "disposition": "tested",
+        "evidence": "org-items-schema-sync.test.ts, org-watch-schema-sync.test.ts (WSL F0 --full on the final commit (server 6219 passed, 40 skipped; client 5517 passed))"
+      },
+      {
+        "behavior": "A real Leadwright process answering watch set|clear and a real claude session answering through the route",
+        "disposition": "untestable",
+        "reason_code": "requires-external-nondeterministic-service",
+        "reason": "live suites stay behind LEADWRIGHT_LIVE_CLAUDE_TESTS; the 4A3 live proof is the operator's"
+      }
+    ],
+    "counts": {
+      "testable": 11,
+      "tested": 11,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 5,
+      "covered_acs": 5
+    }
+  },
+  "surface_verification": {
+    "run_id": "iterate-2026-12-03-12-watcher-items",
+    "surface": "web",
+    "tests_run": 10,
+    "exit_code": 0,
+    "runner": "cmd /c npm --prefix client run test:e2e:chromium -- assistant-watcher-items assistant-messages assistant-item-actions 02-inbox",
+    "justification": "The watcher item flow, the message flow, the item actions flow and the Inbox flow were driven in real Chromium on the isolated stack: Proposed row linked to its question with the three actions at 375 px, Approve touching no session, the stage note, and Already answered with no buttons."
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_auth",
+    "touches_billing",
+    "touches_public_api"
+  ]
+}

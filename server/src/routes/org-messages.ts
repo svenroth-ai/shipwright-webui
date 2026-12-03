@@ -8,7 +8,7 @@
  *     an assistant's own task the CLI marks nothing read, and the WebUI never sends or types anything into a session.
  *
  * `readMessagesOf` is also what the Inbox's item list uses to give an open `message` item its text and recipient
- * (`org-approvals.ts`): the state reader never holds message bodies (`leadwright-state-reader.ts`), so Approve would be
+ * (`org-assistant-items.ts`): the state reader never holds message bodies (`leadwright-state-reader.ts`), so Approve would be
  * blind without it.
  *
  * Contract consumed: Leadwright `lib/leadwright-cli-contract.ts` (origin/main 99da696, unit 7 #173), contractVersion 1:
@@ -75,7 +75,7 @@ export type MessagesRead = { ok: true; messages: Map<string, ReadMessage> } | { 
 export async function readMessagesOf(c: Context, deps: MessageReadDeps, assistantId: string): Promise<MessagesRead> {
   const args = ["message", "list", "--assistant", assistantId];
   const run = deps.runCli ?? runLeadwrightCli;
-  const slot = await deps.cliReads.run(cliReadKey(args), () => run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }) }));
+  const slot = await deps.cliReads.run(cliReadKey(args, deps.timeoutMs), () => run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }) }));
   if (!slot.ok) return { ok: false, response: c.json({ error: "leadwright_busy", retryable: true }, 429) };
   const read = answerCliOutcome(c, slot.value, args, pickMessages, { tag: "org-cli-read", checkId: false });
   return read.ok ? { ok: true, messages: read.value } : { ok: false, response: read.response };

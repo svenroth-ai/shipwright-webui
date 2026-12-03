@@ -26,6 +26,11 @@
  * list at once, so a failed re-read cannot bring its buttons back.
  * A verb Leadwright refuses for this kind is disabled with a sentence why
  * (`assistantItemModel.ts`).
+ *
+ * A watcher's item (WU 12): when its question was answered in the terminal there are no buttons at all (the row says
+ * so); when Approve cannot send (the watcher is not in stage Acts, or the item is a notice) the note under the buttons
+ * says that Approve only closes the entry and the answer goes in the terminal, and the Approve button points at it
+ * with `aria-describedby`.
  */
 import { useCallback, useEffect, useId, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from "react";
 import { useIsMutating, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -37,7 +42,7 @@ import { assistantKeys } from "../../lib/assistantApi";
 import { approveItem, declineItem, itemKeys, type AssistantItemView, type AssistantItemsView } from "../../lib/itemsApi";
 import { buildTaskTerminalDeepLink } from "../../lib/taskDeepLink";
 import { MENU_CONTENT } from "../triage/triageMenuStyles";
-import { canApprove, canDecline, canDiscuss, decisionErrorText, mayHaveRun, unavailableNote } from "./assistantItemModel";
+import { canApprove, canDecline, canDiscuss, decisionErrorText, hasActions, mayHaveRun, unavailableNote } from "./assistantItemModel";
 
 /** Leadwright's reason limit (the route refuses longer ones with 400). */
 const REASON_MAX = 2000;
@@ -88,6 +93,7 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
   const [declineOpen, setDeclineOpen] = useState(false);
   const [reason, setReason] = useState("");
   const reasonId = useId();
+  const noteId = useId();
   // When a reply was lost: hold Approve and Decline until the list has been read successfully since then.
   const holds = holdsOf(qc);
   const heldAt = useSyncExternalStore(
@@ -147,6 +153,8 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
   const note = unavailableNote(item);
   const trimmed = reason.trim();
 
+  if (!hasActions(item)) return null; // the question was answered in the terminal: nothing to approve, decline or discuss
+
   return (
     <div className="ax-actions-wrap" data-testid={testIdBase} onClick={stop} onKeyDown={stop}>
       <div className="ax-acts" role="group" aria-label={`Decide: ${item.assistantName}`} aria-busy={pending || undefined}>
@@ -154,6 +162,7 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
           type="button"
           className={look.primary}
           disabled={pending || held || !canApprove(item)}
+          aria-describedby={note !== null ? noteId : undefined}
           onClick={() => decide.mutate({ verb: "approve" })}
           data-testid={`${testIdBase}-approve`}
         >
@@ -234,7 +243,7 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
         </button>
       </div>
       {note !== null && (
-        <p className={`m-0 mt-1 ${look.note}`} data-testid={`${testIdBase}-note`}>
+        <p id={noteId} className={`m-0 mt-1 ${look.note}`} data-testid={`${testIdBase}-note`}>
           {note}
         </p>
       )}

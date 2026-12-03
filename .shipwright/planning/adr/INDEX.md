@@ -85,3 +85,4 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [Start contract file, WebUI live-test gate, plain-http operator guard, task-store fixes](iterate-2026-12-02-4a3-start-contract-live-start-contract-and-live-gate.md)
 - [Iterate ADR: Messages between assistants on the pages and as inbox items (WU 7, AS-17, AS-19)](iterate-2026-12-02-7-messages-ui.md)
 - [Assistant settings edited per Leadwright group, with If-Match and a check-first skill change](iterate-2026-12-02-9b-edit-dialogs-assistant-edit-dialogs.md)
+- [Iterate ADR: A watcher's proposed answer in the Inbox and the Watched by control (WU 12, AS-6, AS-19)](iterate-2026-12-03-12-watcher-items.md)

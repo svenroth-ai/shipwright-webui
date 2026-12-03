@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** Yes \u2014 this change is overwhelmingly a projection over machinery that already exists (Inbox list, CLI client, answer route), and the only new standing pieces are two thin CLI-wrapper routes and wording, which is the right size for the problem.\n\n2. **The smallest thing that would do.** Option A, and it is close to what is proposed: read the watched session's question state through the existing transcript reader, render the item with stage-accurate Approve wording, and add `watch set|clear` as two routes that forward to the existing CLI client. No new data store, no new gate, no Leadwright contract change. Option B would override an explicit orchestrator decision and silently grant `proposes` watchers an authority the system deliberately withholds; option C outsources correctness to a cross-repo change that the decision record already declined; option D leaves the operator unable to distinguish a sendable proposal from a dead one, which is the actual complaint.\n\n3. **What it costs to keep.** The per-item question-still-open check (a transcript read per watched item per Inbox refresh) and the watch GET/POST routes. The wording must track Leadwright's stage semantics \u2014 if a stage is renamed or `assistant_not_acting` behavior changes, the Inbox copy goes stale silently; nobody will notice until an operator approves something expecting a send.\n\n4. **What it forecloses.** Nothing significant. The projection reads, it does not write, and the write path stays the single existing CLI route. It slightly hard-codes the \"no structured flag for notice items\" gap: relying on reason-text heuristics now makes a later Leadwright field *easier* to adopt, not harder.\n\n**Findings**\n\n- Category: proportionality\n- Severity: medium\n- Finding: The question-still-open check multiplies transcript reads by watcher items on every Inbox poll (and `useAssistantItems` currently refetches on focus and every 30 s, per the carried-over findings). This is the one genuinely new recurring cost in the change.\n- Suggestion: Reuse the carried-over short-TTL message-read cache for the transcript reads rather than adding a second per-item read path, and land the `refetchOnWindowFocus: false` fix as part of this unit, not as a carried-over nice-to-have.\n\n- Category: ownership\n- Severity: low\n- Finding: The stage wording (\"Approve sends\" vs \"Approve only closes it\") will silently rot if Leadwright's watcher-stage semantics change; nothing in either repo will flag it.\n- Suggestion: Where the distinction is robust (stage read through B1's reader) derive wording from the stage value, not from free text; for notice items, follow the brief's own instruction \u2014 show the reason verbatim and record the missing structured field under Carried over rather than heuristically classifying.\n\n- Category: proportionality\n- Severity: low\n- Finding: The carried-over lists attached to this unit (WU 11 route gaps, 14C Windows process handling, 7's limiter-key fixes) are large relative to the unit itself and mostly pre-existing; bundling them risks the review treating WU 12 as their owner by accident.\n- Suggestion: Only the answer-route fixes and the Inbox limiter-key/deadline items are genuinely on 12's path; explicitly re-carry the rest to the campaign close-out as the brief already allows, so the unit's standing surface stays two routes and wording.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "Use option A and add the inbox projection and watch control, with the current watcher included in the existing task read.\n\n**Smallest thing that would do.** Extend the inbox item view with the proposed answer, the watcher\u2019s stage from the existing state reader, and the question\u2019s status from the existing transcript reader. Use the existing item actions, explain what Approve does at the current stage, and hide actions when the question has already been answered. Show the current watcher in the task view and use a single operator-only endpoint for set and clear through the existing CLI transport.\n\n**What it costs to keep.** The WebUI owns keeping its transcript-based question status and approval wording aligned with Leadwright\u2019s turn references and stage semantics. The watch control adds one operator mutation to maintain.\n\n**What it forecloses.** None identified.\n\nCategory: simpler-alternative  \nSeverity: low  \nFinding: A dedicated watcher GET adds a second read contract for task data the WebUI can already obtain through the validated reader.  \nSuggestion: Include the current watcher in the existing task response and keep a single CLI-backed endpoint for set and clear.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-03-12-watcher-items",
+    "at": "2026-12-03T01:21:52.601482+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

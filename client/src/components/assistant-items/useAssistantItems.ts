@@ -1,8 +1,13 @@
 /*
  * useAssistantItems — the one read of what Leadwright's assistants wait on
- * (`GET /api/org/assistant-items`, no CLI call; assistant-sessions WU 6, moved
+ * (`GET /api/org/assistant-items`; assistant-sessions WU 6, moved
  * here by WU 14D so the Inbox and the assistant page share the same query and
  * a decision in one place updates the other).
+ *
+ * The state file is read without the CLI, but an open `message` item's text and recipient come from one
+ * `leadwright message list` read per sender (at most four per request), and a watcher's item reads its session's
+ * transcript tail. So the query is not refetched on window focus: it runs on mount and every 30 s, and a decision
+ * in `AssistantItemActions` invalidates it (WU 7 3f-bis, fixed in WU 12).
  *
  * Presence gating (WU B1): no state file (404 `leadwright_absent`) and a host
  * outside the allowlist are quiet (no items, no banner, no polling); any other
@@ -26,6 +31,7 @@ export function useAssistantItems(): { items: AssistantItemView[]; error: unknow
     queryKey: itemKeys.list,
     queryFn: fetchAssistantItems,
     retry: false,
+    refetchOnWindowFocus: false,
     refetchInterval: (q) => (q.state.error instanceof ApiError && QUIET.has(q.state.error.code) ? false : POLL_MS),
   });
   const refused = query.error instanceof ApiError;

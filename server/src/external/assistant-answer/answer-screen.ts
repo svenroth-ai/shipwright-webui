@@ -36,16 +36,52 @@ export type ScreenState =
 const BOX = /^[\s│┃|]+|[\s│┃|]+$/g;
 const PROMPT_LINE = /^(?:>|❯)(?=\s|$)(.*)$/;
 
-/** The input box's line (the lowest line starting with the prompt glyph) holds nothing typed. */
+const BOX_TOP = /^\s*[╭┌]/;
+const BOX_BOTTOM = /^\s*[╰└]/;
+/** Claude Code's other input modes (bash `!`, memory `#`): the box then shows that glyph, never an empty prompt. */
+const MODE_LINE = /^(?:!|#)(?=\s|$)/;
+/** What Claude Code prints under the box (shortcut hint, mode line): never part of a draft. */
+const FOOTER_LINE = /^(?:\?|⏵|esc\b|ctrl[-+]|shift[-+])/i;
+/** A row of only horizontal box-drawing glyphs: a rule under the prompt (some Claude Code layouts frame the input with rules, not corners). Never part of a draft. */
+const RULE_LINE = /^[─━]{2,}$/;
+const trailingOk = (rows: string[]): boolean => rows.every((r) => r === "" || RULE_LINE.test(r) || FOOTER_LINE.test(r));
+/** The dim placeholder is the whole row: `Try "..."` and nothing after the closing quote. */
+const PLACEHOLDER = /^Try ".*"$/;
+
+/** The index of the last element that passes `test`, or -1 (`findLastIndex` needs a newer lib than this project targets). */
+const lastIndexWhere = <T>(items: T[], test: (item: T) => boolean): number => {
+  for (let i = items.length - 1; i >= 0; i--) if (test(items[i])) return i;
+  return -1;
+};
+
+/** One prompt row holds nothing typed: the glyph alone, or the whole-row placeholder. */
+function promptRowEmpty(row: string): boolean {
+  const m = PROMPT_LINE.exec(row);
+  if (m === null) return false; // a mode glyph or anything else: not an empty prompt
+  const rest = m[1].trim();
+  return rest === "" || PLACEHOLDER.test(rest);
+}
+
+/**
+ * The input box holds nothing typed. Anchored to the box: the lowest bordered box, whose FIRST row is the prompt glyph
+ * (a bash or memory mode glyph is a draft) and whose other rows are all empty (a multi-line draft with an empty first
+ * line is not). A screen with no border is read by its lowest glyph row, and only footer hints may follow it. No box
+ * found: not visibly empty.
+ */
 function inputBoxEmpty(screen: string): boolean {
   const lines = screen.split("\n");
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const m = PROMPT_LINE.exec(lines[i].replace(BOX, ""));
-    if (m === null) continue;
-    const rest = m[1].trim();
-    return rest === "" || rest.startsWith('Try "');
+  const bottom = lastIndexWhere(lines, (l) => BOX_BOTTOM.test(l));
+  if (bottom >= 0) {
+    const top = lastIndexWhere(lines.slice(0, bottom), (l) => BOX_TOP.test(l));
+    if (top < 0) return false;
+    const rows = lines.slice(top + 1, bottom).map((l) => l.replace(BOX, ""));
+    // Only the lowest box counts if nothing but footer hints or rules lies below it (an empty box above a rule-framed draft is not the input).
+    return rows.length > 0 && promptRowEmpty(rows[0]) && rows.slice(1).every((r) => r === "") && trailingOk(lines.slice(bottom + 1).map((l) => l.replace(BOX, "")));
   }
-  return false; // no input box found: not visibly empty
+  const rows = lines.map((l) => l.replace(BOX, ""));
+  const glyph = lastIndexWhere(rows, (r) => PROMPT_LINE.test(r) || MODE_LINE.test(r));
+  if (glyph < 0 || !promptRowEmpty(rows[glyph])) return false;
+  return trailingOk(rows.slice(glyph + 1));
 }
 
 export function readScreen(screen: string | null): ScreenState {

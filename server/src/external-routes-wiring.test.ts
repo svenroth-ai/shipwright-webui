@@ -160,6 +160,7 @@ describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU
         ["/api/org/items/item-1/decline", JSON.stringify({ reason: "no" })],
         ["/api/org/outputs/out-1/confirm", "{}"],
         ["/api/org/leads/planner/trust", JSON.stringify({ approver: "boss", trusted: true })],
+        ["/api/org/tasks/task-1/watch", JSON.stringify({ assistant: "planner" })], // WU 12
       ] as const;
       for (const [route, body] of approvals) {
         const res = await router.request(route, { method: "POST", headers: { ...headers, "user-agent": "curl/8" }, body });
@@ -250,7 +251,7 @@ describe("buildExternalRoutesArgs — the operator routes (assistant-sessions WU
       build({ HONO_HOST: "0.0.0.0" });
       const ours = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith("[operator-routes]"));
       expect(ours).toHaveLength(1);
-      for (const route of ["start", "liveness", "fold", "approve", "decline", "confirm", "trust", "wizard", "edit", "restore"]) expect(ours[0]).toContain(route);
+      for (const route of ["start", "liveness", "fold", "approve", "decline", "confirm", "trust", "watch", "wizard", "edit", "restore"]) expect(ours[0]).toContain(route);
       // one any-origin line in all: the start wiring no longer writes its own duplicate
       expect(warn.mock.calls.filter((c) => /accept(s)? any (browser )?Origin/.test(String(c[0])))).toHaveLength(1);
     } finally {

@@ -60,6 +60,8 @@ import { orgWriteGuard } from "./org-write-guard.js";
 import { registerAssistantPageRoutes } from "./org-assistant.js";
 import { registerLearningRoutes } from "./org-learnings.js";
 import { registerAssistantItemsRoute } from "./org-approvals.js";
+import type { WatchedSessions } from "./org-watcher-items.js";
+import { registerWatchReadRoute } from "./org-watch.js";
 import { registerAssistantMessagesRoute } from "./org-messages.js";
 import { registerArchivedRoutes } from "./org-archived.js";
 import { createCliReadLimiter } from "./org-cli-read-gate.js";
@@ -89,6 +91,8 @@ export interface OrgApiRouterDeps {
   leadwrightCheckoutRoot?: string;
   /** WU 14A: the operator-route guard (built on the CORS policy, `external-routes-wiring.ts`) for the restore. */
   operatorRouteGuard?: MiddlewareHandler;
+  /** WU 12: the watched sessions' tasks and transcripts (the Inbox's "already answered in the terminal"). */
+  watchedSessions?: WatchedSessions;
 }
 
 export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
@@ -257,8 +261,9 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
   // deterministic projection of the file and the reminder write is idempotent). The fold, edit and remove POSTs
   // never use it. The reminders GET only reads leadwright.json.
   registerLearningRoutes(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot, cliReads });
-  registerAssistantItemsRoute(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot, cliReads }); // WU 6: what waits for the operator (WU 7: a message item reads its text)
+  registerAssistantItemsRoute(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot, cliReads, watchedSessions: deps.watchedSessions }); // WU 6: what waits for the operator (WU 7: a message item reads its text; WU 12: a watcher item its question)
   registerAssistantMessagesRoute(app, { leadsRoot, openSync: deps.openSync, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot, cliReads }); // WU 7: the messages of an assistant
+  registerWatchReadRoute(app, { leadsRoot, openSync: deps.openSync }); // WU 12: who watches a task
   // The shared domain vocabulary (the New Issue form's domain select).
   app.get("/api/org/domains", (c) => {
     const result = domainsCore({ leadsRoot, store: deps.store ?? { list: () => [] } });

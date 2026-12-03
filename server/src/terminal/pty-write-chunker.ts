@@ -49,17 +49,8 @@ export const DEFAULT_PTY_WRITE_CHUNK_DELAY_MS = 5;
 export function chunkUtf8ForPtyWrite(data: string, maxBytes: number): string[] {
   const buf = Buffer.from(data, "utf8");
   if (buf.length === 0) return [data];
-  // Code-review finding (2026-09-05): an unclamped maxBytes <= 0 never lets
-  // `start` advance below, spinning the while-loop forever — exactly the
-  // "whole main thread blocked" failure this chunking exists to eliminate,
-  // just triggered by a bad config value instead of an oversized burst. A
-  // UTF-8 code point is at most 4 bytes, so clamping the floor to 4
-  // guarantees both termination and that a chunk boundary always has room
-  // to land clear of a multi-byte sequence.
-  // External-review finding (2026-09-05, Tier-3): Math.max(4, NaN) is NaN,
-  // so a non-finite maxBytes (misconfiguration, not just <= 0) must also
-  // fall back rather than silently propagate NaN into subarray() below,
-  // which would clamp to an empty first chunk and drop the whole write.
+  // A maxBytes <= 0 would never let `start` advance (an endless loop on the main thread), and a UTF-8 code point is
+  // at most 4 bytes, so the floor is 4; a non-finite maxBytes (Math.max(4, NaN) is NaN) falls back to the default.
   const safeMaxBytes = Math.max(
     4,
     Number.isFinite(maxBytes) ? Math.floor(maxBytes) : DEFAULT_PTY_WRITE_CHUNK_BYTES,
@@ -168,9 +159,13 @@ export class ChunkedPtyWriter {
   /**
    * Write `data` to `entry`, chunking it if oversized and queuing it
    * (rather than executing immediately) if a chunked write for this same
-   * entry is already draining.
+   * entry is already draining. `onDone` (WU 12: the answer route must know whether the whole burst was written)
+   * is called once the data is written or the burst is abandoned; with a burst already draining it is called at
+   * once with an error and the data is NOT queued (the caller asked to know, so it decides). `shouldAbort` is checked before
+   * every chunk of a chunked write; true abandons the rest of the burst.
    */
-  write(entry: ChunkedPtyWriteEntry, data: string): void {
+  write(entry: ChunkedPtyWriteEntry, data: string, onDone?: (err?: Error) => void, shouldAbort?: () => boolean): void {
+    if (entry.chunkWriteBusy && onDone !== undefined) return onDone(new Error("a write is already draining"));
     if (entry.chunkWriteBusy) {
       const queue = (entry.pendingWrites ??= []);
       const queuedBytes = entry.pendingWritesBytes ?? 0;
@@ -189,7 +184,7 @@ export class ChunkedPtyWriter {
       entry.pendingWritesBytes = queuedBytes + dataBytes;
       return;
     }
-    this.deliverOrChunk(entry, data);
+    this.deliverOrChunk(entry, data, onDone, shouldAbort);
   }
 
   /**
@@ -197,9 +192,10 @@ export class ChunkedPtyWriter {
    * a non-recursive trampoline (`pump`) so a synchronous scheduler can't
    * blow the stack.
    */
-  private deliverOrChunk(entry: ChunkedPtyWriteEntry, data: string): void {
+  private deliverOrChunk(entry: ChunkedPtyWriteEntry, data: string, onDone?: (err?: Error) => void, shouldAbort?: () => boolean): void {
     if (Buffer.byteLength(data, "utf8") <= this.ptyWriteChunkBytes) {
       entry.pty.write(data);
+      onDone?.();
       this.drainPendingWrites(entry);
       return;
     }
@@ -226,18 +222,22 @@ export class ChunkedPtyWriter {
         running = false;
       }
     };
-    const finish = (): void => {
+    const finish = (err?: Error): void => {
       entry.chunkWriteBusy = false;
+      onDone?.(err);
       this.drainPendingWrites(entry);
     };
     const stepOnce = (): void => {
+      // The caller gave up on this burst (WU 12): no further chunk, queued writes continue.
+      if (shouldAbort?.() === true) {
+        finish(new Error("write abandoned"));
+        return;
+      }
       // The task may have been closed/killed mid-flight.
       if (entry.tornDown) {
         entry.chunkWriteBusy = false;
-        // Doubt-review finding (2026-09-05): any writes still queued
-        // behind a torn-down burst are intentionally DROPPED here (not
-        // delivered, not logged) — there is nothing left to deliver
-        // them to.
+        onDone?.(new Error("pty torn down"));
+        // Writes still queued behind a torn-down burst are dropped: there is nothing left to deliver them to.
         return;
       }
       writePtyChunk(entry, chunks[i]!, (err) => {
@@ -247,7 +247,7 @@ export class ChunkedPtyWriter {
           // by later chunks) and let queued writes continue.
           // eslint-disable-next-line no-console
           console.warn(`[pty-write-chunker] chunk write failed — abandoning burst: ${err.message}`);
-          finish();
+          finish(err);
           return;
         }
         i++;

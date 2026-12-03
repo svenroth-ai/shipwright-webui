@@ -1,0 +1,53 @@
+{
+ "section": "iterate-2026-12-03-12-watcher-items",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "server/src/external/assistant-answer/answer-screen.ts",
+   "line": 68,
+   "finding": "Anchored inputBoxEmpty knows only corner-framed boxes; a rule-framed input box (plain horizontal rules, as in the spike's MENU_SCREEN fixture from CLI 2.1.332) reads as not empty, so every free-text watcher answer would be refused input_not_empty on the current CLI (fails safe, silently disables free text).",
+   "suggestion": "Capture a real idle-prompt screen from the current CLI as a fixture; treat rows of box-drawing horizontals as borders in both paths; add rule-framed tests."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/assistant-items/WatcherItemLines.tsx",
+   "line": 29,
+   "finding": "The cut-preview line says approving sends the full answer even for a stuck item whose note says Approve does not send.",
+   "suggestion": "Say 'approving sends' only when watcherSituation is 'sends'."
+  },
+  {
+   "severity": "low",
+   "category": "performance",
+   "file": "server/src/routes/org-watcher-items.ts",
+   "line": 84,
+   "finding": "checkQuestion reads up to 8 MiB transcript tail synchronously per session on the polled list GET.",
+   "suggestion": "Smaller tail cap for the list check or a per-(session, mtime, size) cache."
+  },
+  {
+   "severity": "low",
+   "category": "performance",
+   "file": "server/src/external/assistant-answer/answer-route.ts",
+   "line": 261,
+   "finding": "The losing 30 s race timer is never cleared or unref'd.",
+   "suggestion": "Cancellable or unref'd timer."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/external/assistant-answer/answer-route.ts",
+   "line": 265,
+   "finding": "On a failed chunked burst the chunker drains queued operator input before the route closes the bracketed paste.",
+   "suggestion": "Close the paste in the chunker's failure path before draining (onAbandon tail)."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/external/assistant-answer/answer-route.ts",
+   "line": 262,
+   "finding": "WRITE_TIMEOUT reports landed:false although the chunked write may still finish and submit.",
+   "suggestion": "Report the timeout as outcome unknown (landed:null)."
+  }
+ ]
+}

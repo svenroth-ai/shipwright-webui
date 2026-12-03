@@ -1,7 +1,7 @@
 /*
  * AssistantItems — what Leadwright's assistants wait for the operator on
  * (assistant-sessions WU 6 + WU 14D; AS-15, AS-19): the open items of
- * leadwright.json (`GET /api/org/assistant-items`, no CLI call), one group
+ * leadwright.json (`GET /api/org/assistant-items`), one group
  * above the project groups, like the fold reminders. `learning_fold` items
  * are not here: the fold reminder above already shows those, so nothing is
  * listed or counted twice (WU 14D keeps that reminder as a link: folding needs
@@ -27,6 +27,7 @@ import { AlertTriangle } from "lucide-react";
 
 import { AssistantItemActions } from "../../components/assistant-items/AssistantItemActions";
 import { itemChip, itemSentence, itemTitle } from "../../components/assistant-items/assistantItemModel";
+import { WatcherItemLines, watcherQuestionId } from "../../components/assistant-items/WatcherItemLines";
 import { ApiError } from "../../lib/externalApi";
 import { formatRelativeTime } from "../../lib/formatTime";
 import type { AssistantItemView } from "../../lib/itemsApi";
@@ -46,6 +47,7 @@ function AssistantItemRow({ item, onOpen }: { item: AssistantItemView; onOpen: (
       className="triage-row inbox-row is-ax relative block rounded-[10px] border border-white/[0.09] bg-white/[0.055] text-white/95 transition-colors hover:border-white/20 hover:bg-white/10 focus-within:border-white/20 focus-within:bg-white/10"
       data-testid={`inbox-assistant-item-${key}`}
       data-kind={item.kind}
+      aria-describedby={watcherQuestionId(item) ?? undefined}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest(NO_OPEN)) return;
         onOpen();
@@ -64,8 +66,9 @@ function AssistantItemRow({ item, onOpen }: { item: AssistantItemView; onOpen: (
               {item.assistantName}
             </Link>{" "}
             {itemSentence(item)}
-            {item.reason !== null && <span> {item.reason.slice(0, 300)}</span>}
+            {item.reason !== null && item.watcher == null && <span> {item.reason.slice(0, 300)}</span>}
           </p>
+          <WatcherItemLines item={item} tone="dark" testIdBase={`inbox-assistant-item-${key}`} />
           {item.messageText !== null && (
             <p className="m-0 basis-full whitespace-pre-wrap border-l-2 border-white/25 pl-2 text-[13px] text-white/90 [overflow-wrap:anywhere]" data-testid={`inbox-assistant-item-message-${key}`}>
               {item.messageText}

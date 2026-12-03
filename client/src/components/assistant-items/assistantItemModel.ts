@@ -13,6 +13,10 @@
  *   item decline — output_approval (rejects the output), assistant_approval
  *                  (declines; the output stays proposed), card_proposal
  *                  (closed, no card); a message is refused.
+ *   watcher_answer (origin/main d97a9577, unit 12): approve closes the item approved and the watcher's next tick sends
+ *                  its kept answer through the WU 11 route, which answers only for a watcher in stage `acts`; decline
+ *                  closes it, nothing is ever sent. A notice item (Leadwright could not send; no structured flag, the
+ *                  server recognises its wording) is closed the same way: approving it only closes it (WU 12).
  * The buttons are always shown (AS-19: the same three actions everywhere); a
  * verb Leadwright would refuse is disabled and the row says why, rather than
  * letting the click fail.
@@ -21,18 +25,41 @@ import { ApiError } from "../../lib/externalApi";
 import { cliErrorText } from "../../lib/assistantApi";
 import type { AssistantItemView } from "../../lib/itemsApi";
 
-const APPROVE_KINDS = new Set(["output_approval", "assistant_approval", "message", "card_proposal"]);
-const DECLINE_KINDS = new Set(["output_approval", "assistant_approval", "card_proposal"]);
+const APPROVE_KINDS = new Set(["output_approval", "assistant_approval", "message", "card_proposal", "watcher_answer"]);
+const DECLINE_KINDS = new Set(["output_approval", "assistant_approval", "card_proposal", "watcher_answer"]);
 
-/** A held message is approved only when its text was read: an Approve the operator could not read first is held (WU 7). */
-export const messageUnreadable = (item: AssistantItemView): boolean => item.kind === "message" && item.messageText === null;
+/** A held message is approved only when its text was read: fail closed on anything that is not a non-empty string (a missing field under a client/server version mismatch must not give a blind Approve). */
+export const messageUnreadable = (item: AssistantItemView): boolean => item.kind === "message" && (typeof item.messageText !== "string" || item.messageText === "");
 export const canApprove = (item: AssistantItemView): boolean => APPROVE_KINDS.has(item.kind) && !messageUnreadable(item);
 export const canDecline = (item: AssistantItemView): boolean => DECLINE_KINDS.has(item.kind);
 export const canDiscuss = (item: AssistantItemView): boolean => item.sessionTaskId !== null;
 
+/**
+ * What a watcher_answer item is (WU 12), from the server's view of it:
+ *   gone    the question was answered in the terminal (or the session is done): nothing to send, no buttons;
+ *   notice  Leadwright could not send and says so: Approve only closes the entry, the operator answers in the terminal;
+ *   stuck   a proposal whose watcher is not in stage `acts` (or whose record is gone): the WU 11 route answers only for
+ *           an acting watcher, so Approve never sends it; Leadwright then opens a notice and the operator answers in
+ *           the terminal;
+ *   sends   a proposal of an acting watcher: Approve lets it send on its next turn;
+ *   null    not a watcher item (or an older server that sent no `watcher` field).
+ */
+export type WatcherSituation = "gone" | "notice" | "stuck" | "sends";
+export function watcherSituation(item: AssistantItemView): WatcherSituation | null {
+  const w = item.watcher;
+  if (item.kind !== "watcher_answer" || w === null || w === undefined) return null;
+  if (w.question === "gone") return "gone";
+  if (w.form === "notice") return "notice";
+  return w.stage === "acts" ? "sends" : "stuck";
+}
+/** The buttons of an item whose question is gone are not shown at all (AC 2). */
+export const hasActions = (item: AssistantItemView): boolean => watcherSituation(item) !== "gone";
+
 /** Why a verb is off for this item, in one sentence; null when every verb is on. */
 export function unavailableNote(item: AssistantItemView): string | null {
   const parts: string[] = [];
+  const watcher = watcherNote(item);
+  if (watcher !== null) parts.push(watcher);
   if (messageUnreadable(item)) parts.push("the message text could not be read, so Approve is held rather than approving it blind; it is read again on the next refresh; when several assistants wait, decide the older items first");
   if (!APPROVE_KINDS.has(item.kind)) parts.push("Leadwright takes no Approve or Decline for this kind of item yet");
   else if (!canDecline(item)) parts.push("a held message cannot be declined: it waits until you approve it");
@@ -42,8 +69,31 @@ export function unavailableNote(item: AssistantItemView): string | null {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
+/** Said next to the buttons of a watcher item that Approve cannot send (WU 12): what Approve does, and where the answer goes. */
+export function watcherNote(item: AssistantItemView): string | null {
+  switch (watcherSituation(item)) {
+    case "stuck":
+      return `approving sends this answer only if this assistant is the session's current watcher, active and in stage Acts, when it next runs${item.watcher?.stage ? ` (it is in ${item.watcher.stage} now)` : " (it is not that watcher now)"}; otherwise a notice follows. Answer in the terminal (Discuss opens the session), or Decline to close this entry without sending`;
+    case "notice":
+      return "this is a notice, not an answer waiting to be sent: Approve only closes it. Answer in the terminal (Discuss opens the session)";
+    default:
+      return null;
+  }
+}
+
 /** The pill on the row and in the sheet (the purple "an assistant produced this" pill). */
 export function itemChip(item: AssistantItemView): string {
+  switch (watcherSituation(item)) {
+    case "gone":
+      return "already answered";
+    case "notice":
+      return "not sent";
+    case "stuck":
+    case "sends":
+      return "watcher proposes";
+    case null:
+      break;
+  }
   switch (item.kind) {
     case "assistant_approval":
       return "assistant approved";
@@ -60,6 +110,18 @@ export function itemChip(item: AssistantItemView): string {
 
 /** The row's title: what the item is about. */
 export function itemTitle(item: AssistantItemView): string {
+  const answer = item.watcher?.proposedAnswer;
+  switch (watcherSituation(item)) {
+    case "gone":
+      return "Already answered in the terminal, nothing sent";
+    case "notice":
+      return "A watched session is waiting: answer it in the terminal";
+    case "stuck":
+    case "sends":
+      return typeof answer === "string" && answer !== "" ? `Proposed: ${answer}` : "Proposed: an answer to a session it watches";
+    case null:
+      break;
+  }
   switch (item.kind) {
     case "output_approval":
     case "assistant_approval":
@@ -82,6 +144,18 @@ export function itemTitle(item: AssistantItemView): string {
 /** What waits, in plain words; an unknown kind of a newer Leadwright still reads sensibly. */
 export function itemSentence(item: AssistantItemView): string {
   const what = item.outputName ?? "an output";
+  switch (watcherSituation(item)) {
+    case "gone":
+      return "proposed an answer to a session it watches; the question has been answered since, so nothing was sent.";
+    case "notice":
+      return "could not send its answer to a session it watches.";
+    case "stuck":
+      return "proposes an answer to a session it watches.";
+    case "sends":
+      return "proposes this answer to the question of a session it watches. Approve lets it send the answer into that session; nothing is typed from here.";
+    case null:
+      break;
+  }
   switch (item.kind) {
     case "output_approval":
       return `proposes ${what} for your approval.`;
