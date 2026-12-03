@@ -111,15 +111,55 @@
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "server/src/routes/org-assistant-items.ts",
+          "line": null,
+          "finding": "Claim under doubt: an item marked sends will really be sent — The stage came from the item's own assistant, not from the session's current watcher; after a watch change or for an inactive assistant the route refuses not_watched.",
+          "suggestion": "Stage null unless watchedBy names that assistant, active (fixed, tested; the control also refreshes the list).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "server/src/routes/org-exclusive.ts",
+          "line": null,
+          "finding": "Claim under doubt: the in-flight key is held only while a writing child may be alive — A failed contract probe held the key for the full cap although no write was spawned.",
+          "suggestion": "Report the end on every early return before the command (fixed, tested).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/terminal/pty-write-chunker.ts",
+          "line": null,
+          "finding": "Claim under doubt: a failed chunked write is closed before anything else reaches the session — Queued writes drain before the route writes the paste end.",
+          "suggestion": "Rebutted for now: the burst is tens of ms behind a typing and idle gate; a close-on-abandon suffix is carried over.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/routes/org-watch.ts",
+          "line": null,
+          "finding": "Claim under doubt: the operator can set a watcher from any device — set needs Sec-Fetch-Site, absent on plain http off localhost (the trust set trade).",
+          "suggestion": "A plain-words error for it (fixed); the trade matches the operator decision for trust set.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-03T01:40:15.639800+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "doubt-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "25d37c45131c74013651c9b6da5e35c2bce314ec"
     },
     "external_code": {
       "review_type": "external_code",

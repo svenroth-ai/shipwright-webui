@@ -98,7 +98,9 @@ excluded tests; `org-watch.test.ts` covers it). glm: the paste-end byte (checked
 
 ## Review cascade
 
-See the review rows in the run folder (`reviews.json`).
+Spec-reviewer: round 1 REJECT (three mockup differences and one criterion: recorded as design decisions above, criterion reworded), round 2 PASS.
+Code-reviewer (no high): the cut-preview note wording (fixed, tested); a stage parser shared by two routes, a typed chunker result, a per-session read cap, the timeout burst not cancelled, a duplicate paste-end constant (carried over); two comment and stage fixes (done).
+Doubt-reviewer: an item of an assistant that is no longer the session's watcher read as sendable (fixed: no stage unless it is the current active watcher); a failed contract probe held the in-flight key for the cap (fixed: the end is reported before any write); queued writes drain before the paste end (rebutted, close-on-abandon carried over); set needs Sec-Fetch-Site on plain http off localhost (the trust set trade, plain-words error added).
 
 ## Self-Review
 
