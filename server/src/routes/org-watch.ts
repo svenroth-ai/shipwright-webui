@@ -60,7 +60,7 @@ export function registerWatchReadRoute(app: Hono, deps: { leadsRoot: string; ope
       taskId,
       assistantId: watch?.assistant ?? null,
       assistantName: watch === undefined ? null : (known?.name ?? watch.assistant),
-      stage: known === undefined ? null : stageOf(known.stage),
+      stage: known === undefined || !STAGES.has(known.stage as string) ? null : stageOf(known.stage),
       at: watch?.at ?? null,
       candidates,
     };

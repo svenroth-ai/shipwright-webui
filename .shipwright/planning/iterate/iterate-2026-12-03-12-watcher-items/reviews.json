@@ -172,15 +172,55 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-03T01:32:10.258583+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "spec-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "fce761c8553d68a8ed2080a490429e31e905d744",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": null,
+          "reason": "Proposed row, aria-describedby, three actions, Approve only posts to the approve route.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": null,
+          "reason": "A moved turn or done session is gone: Already answered, no buttons.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": null,
+          "reason": "A note before any click says Approve does not send or only closes.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": null,
+          "reason": "watch set and clear through the operator CLI call; the task shows its watcher; nothing without Leadwright.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": null,
+          "reason": "Judged against the reworded text: 503 answer_write_failed with a landed:false audit; trailing backslash stripped.",
+          "weakens": false
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",

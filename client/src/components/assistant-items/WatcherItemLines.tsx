@@ -25,9 +25,10 @@ export function WatcherItemLines({ item, tone, testIdBase, place = "row" }: { it
         {session}
         {asked}
       </p>
+      {/* Leadwright cuts the preview in its reason at 600 characters (daemon/watcher-send.ts answerPreview); near that length the answer may be longer. */}
       {w.proposedAnswer !== null && w.proposedAnswer.length >= 590 && (
         <p className={`m-0 basis-full text-[12px] ${TONE[tone]}`} data-testid={`${testIdBase}-cut`}>
-          This is the start of the answer; the full answer is longer. Read it in the session before you approve.
+          Only the start of the answer is shown; approving sends the full answer, which is not shown here.
         </p>
       )}
       {w.why !== null && (

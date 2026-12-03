@@ -133,6 +133,15 @@ describe("a watcher's proposed answer (WU 12)", () => {
   });
 
   // @covers FR-01.71
+  it("a preview near Leadwright's 600 character cut says only the start is shown and approving sends the whole answer", async () => {
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [watcherItem({}, { proposedAnswer: "x".repeat(597) + "..." })] });
+    renderInbox();
+    const row = await screen.findByTestId("inbox-assistant-item-item-w");
+    expect(within(row).getByTestId("inbox-assistant-item-item-w-cut").textContent).toContain("approving sends the full answer");
+  });
+
+  // @covers FR-01.71
   it("a watcher whose record is gone cannot send either", async () => {
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem({}, { stage: null })] });

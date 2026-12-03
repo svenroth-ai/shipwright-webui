@@ -36,7 +36,7 @@ export const canDiscuss = (item: AssistantItemView): boolean => item.sessionTask
 
 /**
  * What a watcher_answer item is (WU 12), from the server's view of it:
- *   gone    the question was answered in the terminal (or the session is done or removed): nothing to send, no buttons;
+ *   gone    the question was answered in the terminal (or the session is done): nothing to send, no buttons;
  *   notice  Leadwright could not send and says so: Approve only closes the entry, the operator answers in the terminal;
  *   stuck   a proposal whose watcher is not in stage `acts` (or whose record is gone): the WU 11 route answers only for
  *           an acting watcher, so Approve never sends it; Leadwright then opens a notice and the operator answers in

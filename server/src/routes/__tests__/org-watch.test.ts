@@ -236,7 +236,7 @@ describe("a watcher_answer item in the assistant list", () => {
   });
 
   // @covers FR-01.71
-  it("a question answered in the terminal (the transcript moved on) reads as gone, and so does a finished or removed session", async () => {
+  it("a question answered in the terminal (the transcript moved on) reads as gone, and so does a finished session; a task the store does not know stays unknown", async () => {
     const moved = transcript([assistantText(TURN), userEntry("u2", "answered in the terminal"), assistantText("turn-10", "Next")]);
     expect(((await list({ "item-w": watcherItem() }, sessions(moved)))[0].watcher as { question: string }).question).toBe("gone");
     expect(((await list({ "item-w": watcherItem() }, sessions(moved, "done")))[0].watcher as { question: string }).question).toBe("gone");
