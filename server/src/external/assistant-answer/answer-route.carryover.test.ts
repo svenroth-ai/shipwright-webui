@@ -64,6 +64,18 @@ describe("a chunked write that fails", () => {
     const res = await post("Yes, publish it.");
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "answer_write_failed" });
+    expect(h.writes).toHaveLength(1); // no paste-end is typed behind a burst that may still be draining
+  });
+
+  // @covers FR-01.10
+  it("a write refused because another burst is draining closes no paste (none was opened)", async () => {
+    make();
+    h.ptyManager.write.mockImplementationOnce((_id: string, data: string, from?: "operator" | "server", onDone?: (err?: Error) => void) => {
+      h.writes.push({ data, from });
+      onDone?.(new Error("a write is already draining"));
+    });
+    expect((await post("Yes, publish it.")).status).toBe(503);
+    expect(h.writes).toHaveLength(1);
   });
 });
 

@@ -31,6 +31,7 @@ import { readBody } from "./org-approval-input.js";
 import { operatorCall, requireLeadwright, RECORD_KEY_RE, type ApprovalRouterDeps } from "./org-approvals.js";
 import { cliReadSiteGuard } from "./org-cli-read-gate.js";
 import { orgWriteGuard } from "./org-write-guard.js";
+import { refuseWithoutFetchMetadata } from "../lib/operator-route-guard.js";
 import { createExclusive } from "./org-exclusive.js";
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -91,6 +92,11 @@ export function registerWatchWriteRoute(app: Hono, deps: ApprovalRouterDeps): vo
     if (!body.ok) return body.response;
     const { assistant } = body.value;
     if (assistant !== null && (typeof assistant !== "string" || !LEAD_ID_RE.test(assistant))) return c.json({ error: "invalid_watch_request" }, 400);
+    // Putting a watcher on a session lets it answer there: like `trust set` it needs the browser's own Sec-Fetch-Site (`clear` is the safe way back).
+    if (assistant !== null) {
+      const refused = refuseWithoutFetchMetadata(c);
+      if (refused !== undefined) return refused;
+    }
     const absent = requireLeadwright(c, deps);
     if (absent !== null) return absent;
     const args = assistant === null ? ["watch", "clear", taskId] : ["watch", "set", taskId, "--assistant", assistant];

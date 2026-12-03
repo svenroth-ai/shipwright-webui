@@ -61,6 +61,7 @@ export const LAND_TIMEOUT_MS = 15_000;
 const LAND_POLL_MS = 500;
 /** How long the route waits for a chunked free-text write to finish before it reports `answer_write_failed`. */
 export const WRITE_DONE_MAX_MS = 30_000;
+const WRITE_TIMEOUT = new Error("the terminal write did not finish");
 const PASTE_END = "[201~";
 const MAX_BODY_CHARS = 64 * 1024;
 const TURN_REF_RE = /^[A-Za-z0-9_-]{1,128}$/;
@@ -257,11 +258,11 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
         if ("gateFail" in decision) return c.json(decision.gateFail.body, decision.gateFail.status);
         return refuse(decision.reason, req.assistant);
       }
-      const writeError = await Promise.race([decision.written, sleep(WRITE_DONE_MAX_MS).then(() => new Error("the terminal write did not finish"))]);
+      const writeError = await Promise.race([decision.written, sleep(WRITE_DONE_MAX_MS).then(() => WRITE_TIMEOUT)]);
       if (writeError !== undefined) {
-        // The turn stays spent. A burst abandoned half way leaves the bracketed paste open: close it (WU 12).
+        // The turn stays spent. A burst abandoned half way leaves the paste open: close it, but not for a write that never started or still runs (WU 12).
         console.warn(`[assistant-answer] task ${taskId}: pty write abandoned: ${writeError.message}`);
-        if (decision.record.kind === "text") deps.ptyManager.write(taskId, PASTE_END, "server");
+        if (decision.record.kind === "text" && writeError !== WRITE_TIMEOUT && writeError.message !== "a write is already draining") deps.ptyManager.write(taskId, PASTE_END, "server");
         try {
           deps.audit.append({ v: 1, event: "landed", at: new Date(now()).toISOString(), taskId, turnRef: req.turnRef, landed: false });
         } catch {} // the sent line alone still spends the slot

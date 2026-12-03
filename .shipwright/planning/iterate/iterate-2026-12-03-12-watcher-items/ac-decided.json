@@ -1,0 +1,188 @@
+{
+  "unattended": true,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.71",
+      "new_text": "Given an assistant that watches a session proposes an answer to a question that session is still asking, when the operator opens the Inbox, then an item reads Proposed with that answer, is tied to the question it answers, and offers Approve, Decline and Discuss; pressing Approve only tells Leadwright, and nothing is typed into the session from the Inbox.",
+      "files": [
+        "client/src/pages/inbox/AssistantItems.tsx",
+        "client/src/pages/inbox/AssistantItemDialog.tsx",
+        "client/src/components/assistant-items/assistantItemModel.ts",
+        "client/src/components/assistant-items/WatcherItemLines.tsx",
+        "server/src/routes/org-watcher-items.ts",
+        "server/src/routes/org-assistant-items.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.71",
+      "new_text": "Given the question an assistant proposed an answer to was answered in the terminal, when the operator opens the Inbox, then the item says it was already answered, that nothing was sent, and shows no buttons.",
+      "files": [
+        "client/src/components/assistant-items/AssistantItemActions.tsx",
+        "client/src/components/assistant-items/assistantItemModel.ts",
+        "server/src/routes/org-watcher-items.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.71",
+      "new_text": "Given an assistant that only proposes answers, or a notice that an answer could not be sent, when the operator reads its Inbox item, then it says before any button is pressed that approving does not send an answer and that the answer is given in the terminal, which Discuss opens.",
+      "files": [
+        "client/src/components/assistant-items/assistantItemModel.ts",
+        "client/src/components/assistant-items/AssistantItemActions.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.71",
+      "new_text": "Given a session on the board, when the operator picks an assistant to watch it or stops its watcher, then Leadwright is asked to set or clear it with the operator secret that never leaves the server, the session shows who watches it and in which stage, and a user without Leadwright sees no such control.",
+      "files": [
+        "client/src/components/external/WatchedByControl.tsx",
+        "client/src/components/external/mission/MissionTopRow.tsx",
+        "server/src/routes/org-watch.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.71",
+      "new_text": "Given an answer is sent into a session and the terminal write fails part-way, or ends in a backslash, when the answer route handles it, then the operator is told the answer did not land and the input box is never left holding half of it, and a trailing backslash cannot turn the submit into a line break.",
+      "files": [
+        "server/src/external/assistant-answer/answer-route.ts",
+        "server/src/external/assistant-answer/answer-text.ts",
+        "server/src/external/assistant-answer/answer-screen.ts",
+        "server/src/terminal/pty-write-chunker.ts",
+        "server/src/terminal/pty-manager.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.71.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.71.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.71.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.71.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.71.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 5,
+    "auto": 5,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-03-12-watcher-items",
+  "bind_id": "assistant-sessions--12@2026-11-29T22:13:55.999704+00:00",
+  "exemption_check": "tested against the current diff (47 file(s), 1 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      "client/src/components/assistant-items/AssistantItemActions.test.tsx",
+      "client/src/components/assistant-items/AssistantItemActions.tsx",
+      "client/src/components/assistant-items/WatcherItemLines.tsx",
+      "client/src/components/assistant-items/assistantItemModel.test.ts",
+      "client/src/components/assistant-items/assistantItemModel.ts",
+      "client/src/components/assistant-items/useAssistantItems.ts",
+      "client/src/components/external/WatchedByControl.test.tsx",
+      "client/src/components/external/WatchedByControl.tsx",
+      "client/src/components/external/mission/MissionTopRow.tsx",
+      "client/src/components/org/assistant/AssistantWaiting.test.tsx",
+      "client/src/lib/itemsApi.ts",
+      "client/src/lib/watchApi.ts",
+      "client/src/pages/inbox/AssistantItemDialog.tsx",
+      "client/src/pages/inbox/AssistantItems.test.tsx",
+      "client/src/pages/inbox/AssistantItems.tsx",
+      "client/src/pages/inbox/AssistantItems.watcher.test.tsx",
+      "server/src/core/leadwright-cli-client.ts",
+      "server/src/external-routes-wiring.test.ts",
+      "server/src/external-routes-wiring.ts",
+      "server/src/external/assistant-answer/answer-route.carryover.test.ts",
+      "server/src/external/assistant-answer/answer-route.test-fixtures.ts",
+      "server/src/external/assistant-answer/answer-route.ts",
+      "server/src/external/assistant-answer/answer-screen.ts",
+      "server/src/external/assistant-answer/answer-text.ts",
+      "server/src/external/create-external-routes-args.ts",
+      "server/src/external/org/mount.ts",
+      "server/src/external/routes.ts",
+      "server/src/routes/__tests__/org-approvals.test.ts",
+      "server/src/routes/__tests__/org-cli-read-gate.test.ts",
+      "server/src/routes/__tests__/org-exclusive.test.ts",
+      "server/src/routes/__tests__/org-watch.test.ts",
+      "server/src/routes/org-approvals.ts",
+      "server/src/routes/org-assistant-items.ts",
+      "server/src/routes/org-cli-read-gate.ts",
+      "server/src/routes/org-exclusive.ts",
+      "server/src/routes/org-messages.ts",
+      "server/src/routes/org-watch.ts",
+      "server/src/routes/org-watcher-items.ts",
+      "server/src/routes/org.ts",
+      "server/src/terminal/pty-manager.ts",
+      "server/src/terminal/pty-write-chunker.ondone.test.ts",
+      "server/src/terminal/pty-write-chunker.ts",
+      "server/src/types/org-items-schema-sync.test.ts",
+      "server/src/types/org-items.ts",
+      "server/src/types/org-watch-schema-sync.test.ts",
+      "server/src/types/org-watch.ts"
+    ],
+    "ignored": 1
+  }
+}

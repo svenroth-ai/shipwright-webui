@@ -25,6 +25,11 @@ export function WatcherItemLines({ item, tone, testIdBase, place = "row" }: { it
         {session}
         {asked}
       </p>
+      {w.proposedAnswer !== null && w.proposedAnswer.length >= 590 && (
+        <p className={`m-0 basis-full text-[12px] ${TONE[tone]}`} data-testid={`${testIdBase}-cut`}>
+          This is the start of the answer; the full answer is longer. Read it in the session before you approve.
+        </p>
+      )}
       {w.why !== null && (
         <p className={`m-0 basis-full whitespace-pre-wrap text-[12px] ${TONE[tone]} [overflow-wrap:anywhere]`} data-testid={`${testIdBase}-why`}>
           {w.why}

@@ -94,10 +94,12 @@ async function attachWatchers(
 ): Promise<void> {
   const unread: QuestionCheck = { question: "unknown", questionText: null, sessionTitle: null };
   let read = 0;
-  for (const item of items) {
+  // Newest first: answered items are never closed by Leadwright and are the oldest, so they must not use up the cap.
+  for (const item of [...items].reverse()) {
     const w = watchers.get(item.itemId);
     if (w === undefined) continue;
-    const stage = Object.hasOwn(assistants, item.assistantId) ? ((assistants[item.assistantId].stage ?? "watches") as "watches" | "proposes" | "acts") : null;
+    const raw = Object.hasOwn(assistants, item.assistantId) ? assistants[item.assistantId].stage : undefined;
+    const stage = Object.hasOwn(assistants, item.assistantId) ? (raw === "proposes" || raw === "acts" ? raw : "watches") : null;
     // Reads are one after another and bounded; past the cap a session reads as unknown, which keeps its buttons.
     const check = read < WATCHED_SESSIONS_MAX ? await checkQuestion(sessions, item.sessionTaskId, w.turnRef) : unread;
     read += 1;

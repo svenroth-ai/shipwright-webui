@@ -33,24 +33,37 @@ export const WATCHED_SESSIONS_MAX = 8;
 const QUESTION_TEXT_MAX = 400;
 const PROPOSED_MARK = "; proposed answer: ";
 const NOTICE_MARK = "(approving this entry only closes it)";
+const NOTICE_START = "not sent, "; // a proposal's failed send reads "not sent: ", with a colon
+const ANSWER_WAS = "; the answer was: ";
 const PROMPT_NOTICE_START = "the watched session waits on ";
 const ANSWER_MAX = 700;
 
-/** A notice item names itself in its reason (Leadwright has no flag for it): approving it only closes it. */
-export const isWatcherNotice = (reason: string | null): boolean => reason !== null && (reason.includes(NOTICE_MARK) || reason.startsWith(PROMPT_NOTICE_START));
+/**
+ * A notice item names itself in its reason (Leadwright has no flag for it): approving it only closes it. Only the part
+ * Leadwright writes itself counts: a proposal's preview is a model's text and may contain any phrase, so the marker must
+ * come before `; the answer was: ` and the reason must open with the notice's own start.
+ */
+export function isWatcherNotice(reason: string | null): boolean {
+  if (reason === null) return false;
+  if (reason.startsWith(PROMPT_NOTICE_START)) return true;
+  if (!reason.startsWith(NOTICE_START)) return false;
+  const was = reason.indexOf(ANSWER_WAS);
+  const own = was < 0 ? reason : reason.slice(0, was);
+  return own.includes(NOTICE_MARK);
+}
 
-/** The proposed answer's preview, the part of the reason after the last `; proposed answer: `; null when it has none. */
+/** The proposed answer's preview, the part of the reason after the FIRST `; proposed answer: ` (Leadwright's own words before it never contain the mark; the answer after it may); null when it has none. */
 export function proposedAnswerOf(reason: string | null): string | null {
-  const at = reason === null ? -1 : reason.lastIndexOf(PROPOSED_MARK);
+  const at = reason === null ? -1 : reason.indexOf(PROPOSED_MARK);
   if (reason === null || at < 0) return null;
   const text = reason.slice(at + PROPOSED_MARK.length).trim();
   return text === "" ? null : text.slice(0, ANSWER_MAX);
 }
 
-/** Leadwright's own words without the proposed answer: the reason up to `; proposed answer: ` (a notice: all of it). */
+/** Leadwright's own words without the proposed answer: the reason up to the first `; proposed answer: ` (a notice: all of it). */
 export function whyOf(reason: string | null, notice: boolean): string | null {
   if (reason === null) return null;
-  const at = reason.lastIndexOf(PROPOSED_MARK);
+  const at = reason.indexOf(PROPOSED_MARK);
   const text = (notice || at < 0 ? reason : reason.slice(0, at)).trim();
   return text === "" ? null : text.slice(0, ANSWER_MAX);
 }
@@ -63,7 +76,7 @@ export async function checkQuestion(sessions: WatchedSessions | undefined, taskI
   if (sessions === undefined || taskId === null || turnRef === null) return unknown;
   try {
     const task = sessions.task(taskId);
-    if (task === undefined) return { question: "gone", questionText: null, sessionTitle: null };
+    if (task === undefined) return unknown; // the store may not know it (yet): the buttons stay, the answer route checks again
     const base = { sessionTitle: task.title };
     if (task.state === "done") return { ...base, question: "gone", questionText: null };
     const file = await sessions.transcriptPath(task.sessionUuid);

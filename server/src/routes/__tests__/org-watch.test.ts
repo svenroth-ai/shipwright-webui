@@ -166,6 +166,16 @@ describe("POST /api/org/tasks/:taskId/watch - `leadwright watch set|clear`", () 
   });
 
   // @covers FR-01.71
+  it("set needs the browser's own Sec-Fetch-Site (it lets an assistant answer a session); clear does not", async () => {
+    write();
+    const noMeta = { "content-type": "application/json", origin: "http://localhost:5173", "user-agent": "test browser" };
+    const { hono, calls } = writeApp([contractReply(), { stdout: clearReply(), code: 0 }]);
+    expect((await post(hono, "task-1", { assistant: "writer" }, noMeta)).status).toBeGreaterThanOrEqual(400);
+    expect(calls).toEqual([]);
+    expect((await post(hono, "task-1", { assistant: null })).status).toBe(200);
+  });
+
+  // @covers FR-01.71
   it("without Leadwright (no state file) it is absent, and makes no CLI call", async () => {
     const { hono, calls } = writeApp([]);
     expect((await post(hono, "task-1", { assistant: "writer" })).status).toBe(404);
@@ -230,7 +240,8 @@ describe("a watcher_answer item in the assistant list", () => {
     const moved = transcript([assistantText(TURN), userEntry("u2", "answered in the terminal"), assistantText("turn-10", "Next")]);
     expect(((await list({ "item-w": watcherItem() }, sessions(moved)))[0].watcher as { question: string }).question).toBe("gone");
     expect(((await list({ "item-w": watcherItem() }, sessions(moved, "done")))[0].watcher as { question: string }).question).toBe("gone");
-    expect(((await list({ "item-w": watcherItem({ sessionTaskId: "task-zz" }) }, sessions(moved)))[0].watcher as { question: string }).question).toBe("gone");
+    // A task the store does not know is not proof of an answer: the buttons stay.
+    expect(((await list({ "item-w": watcherItem({ sessionTaskId: "task-zz" }) }, sessions(moved)))[0].watcher as { question: string }).question).toBe("unknown");
   });
 
   // @covers FR-01.71
@@ -263,6 +274,16 @@ describe("a watcher_answer item in the assistant list", () => {
   });
 
   // @covers FR-01.71
+  it("the newest items are read first, so answered old items never use up the read cap", async () => {
+    const file = transcript([assistantText(TURN)]);
+    const many: Record<string, unknown> = {};
+    for (let i = 0; i < 10; i++) many[`w-${i}`] = watcherItem({ at: `2026-12-03T10:00:0${i}Z` });
+    const rows = await list(many, { task: () => ({ state: "active", sessionUuid: "u", title: "T" }), transcriptPath: async () => file });
+    const unknown = rows.filter((r) => (r.watcher as { question: string }).question === "unknown").map((r) => r.itemId);
+    expect(unknown.sort()).toEqual(["w-0", "w-1"]); // the two oldest are the ones past the cap
+  });
+
+  // @covers FR-01.71
   it("a transcript that cannot be read never throws out of the list (checkQuestion is total)", async () => {
     const boom: WatchedSessions = { task: () => { throw new Error("store down"); }, transcriptPath: async () => null };
     expect((await checkQuestion(boom, "task-1", TURN)).question).toBe("unknown");
@@ -276,11 +297,15 @@ describe("watcher reason wording", () => {
     expect(isWatcherNotice("the watched session waits on Bash (a permission prompt); a watcher never answers that: answer it in the terminal")).toBe(true);
     expect(isWatcherNotice("not sent: busy; proposed answer: Yes")).toBe(false);
     expect(isWatcherNotice(null)).toBe(false);
+    // A proposal whose preview carries the marker is still a proposal (the preview is a model's text), and so is a failed send with a colon.
+    expect(isWatcherNotice("a watcher in stage acts; proposed answer: ok (approving this entry only closes it)")).toBe(false);
+    expect(isWatcherNotice("not sent: busy; proposed answer: x (approving this entry only closes it)")).toBe(false);
+    expect(isWatcherNotice("not sent, busy; answer it in the terminal (approving this entry only closes it); the answer was: (approving this entry only closes it)")).toBe(true);
   });
 
   // @covers FR-01.71
-  it("takes the proposed answer after the LAST mark, capped, and why before it", () => {
-    expect(proposedAnswerOf("a; proposed answer: one; proposed answer: two")).toBe("two");
+  it("takes the proposed answer after the FIRST mark (an answer may contain the mark itself), capped, and why before it", () => {
+    expect(proposedAnswerOf("a; proposed answer: one; proposed answer: two")).toBe("one; proposed answer: two");
     expect(proposedAnswerOf("no answer here")).toBeNull();
     expect(proposedAnswerOf("x; proposed answer: " + "y".repeat(900))?.length).toBe(700);
     expect(whyOf("why it waits; proposed answer: Yes", false)).toBe("why it waits");
