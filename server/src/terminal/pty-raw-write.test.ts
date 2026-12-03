@@ -85,6 +85,7 @@ describe("ChunkedPtyWriter over an async chunk write", () => {
 });
 
 describe("writePtyChunk teardown guard", () => {
+  // @covers FR-01.28
   it("does not write to the fd once the entry is torn down", async () => {
     const spy = vi.spyOn(fs, "write");
     const err = await new Promise<Error | undefined>((res) =>
