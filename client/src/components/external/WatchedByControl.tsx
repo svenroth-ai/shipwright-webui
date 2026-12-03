@@ -78,6 +78,7 @@ export function WatchedByControl({ taskId }: { taskId: string }) {
     );
   }
   const view = query.data;
+  if (!Array.isArray(view.candidates)) return null; // not a watch view (an older server): show nothing
   if (view.assistantId === null && view.candidates.length === 0) return null; // nothing to choose from
   const chosen = view.candidates.find((c) => c.id === choice) ?? null;
   const hint = stageHint(view.assistantId === null ? (chosen?.stage ?? null) : view.stage);

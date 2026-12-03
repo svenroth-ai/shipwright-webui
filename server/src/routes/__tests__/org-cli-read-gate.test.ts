@@ -13,7 +13,7 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import { Hono } from "hono";
 
-import { cliReadSiteGuard, createCliReadLimiter, DEFAULT_CLI_READ_MAX_IN_FLIGHT } from "../org-cli-read-gate.js";
+import { cliReadKey, cliReadSiteGuard, createCliReadLimiter, DEFAULT_CLI_READ_MAX_IN_FLIGHT } from "../org-cli-read-gate.js";
 import { registerAssistantPageRoutes } from "../org-assistant.js";
 import { registerArchivedRoutes } from "../org-archived.js";
 import { createOrgApiRouter } from "../org.js";
@@ -142,7 +142,7 @@ describe("every /api/org GET is classified", () => {
     const guarded = paths.filter((p) => gets.some((r) => r.path === p && r.handler === cliReadSiteGuard));
     const unclassified = paths.filter((p) => !READER_ONLY_GETS.has(p) && !guarded.includes(p));
     expect(unclassified).toEqual([]);
-    expect(guarded.sort()).toEqual(["/api/org/archived/:leadId/restore-preview", "/api/org/assistant-items", "/api/org/leads/:leadId/control-status", "/api/org/leads/:leadId/messages", "/api/org/leads/:leadId/skill"]);
+    expect(guarded.sort()).toEqual(["/api/org/archived/:leadId/restore-preview", "/api/org/assistant-items", "/api/org/leads/:leadId/control-status", "/api/org/leads/:leadId/messages", "/api/org/leads/:leadId/skill", "/api/org/tasks/:taskId/watch"]);
   });
 });
 
@@ -202,5 +202,29 @@ describe("createCliReadLimiter — one run per (command, id), a global cap", () 
     await expect(joined).rejects.toThrow("boom");
     expect(limiter.inFlight()).toBe(0);
     expect(await limiter.run("other", async () => "ok")).toEqual({ ok: true, value: "ok" });
+  });
+});
+
+describe("cliReadKey - reads with different deadlines never share a run (WU 7 3f-bis, fixed in WU 12)", () => {
+  // @covers FR-01.71
+  it("the same command and id under another deadline is another key; no deadline keeps the plain key", () => {
+    const args = ["message", "list", "--from", "writer"];
+    expect(cliReadKey(args, 2_500)).not.toBe(cliReadKey(args, 45_000));
+    expect(cliReadKey(args, 2_500)).toBe(cliReadKey(args, 2_500));
+    expect(cliReadKey(args)).toBe(args.join("\u0000"));
+    expect(cliReadKey(args, 2_500)).not.toBe(cliReadKey(args));
+  });
+
+  // @covers FR-01.71
+  it("so a short-deadline read does not join a long-deadline run of the same read", async () => {
+    const limiter = createCliReadLimiter(4);
+    let starts = 0;
+    let release!: () => void;
+    const long = limiter.run(cliReadKey(["m"], 45_000), () => new Promise<string>((r) => { starts++; release = () => r("long"); }));
+    const short = limiter.run(cliReadKey(["m"], 2_500), async () => { starts++; return "short"; });
+    expect(await short).toEqual({ ok: true, value: "short" });
+    release();
+    expect(await long).toEqual({ ok: true, value: "long" });
+    expect(starts).toBe(2);
   });
 });

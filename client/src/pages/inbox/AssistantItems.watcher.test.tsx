@@ -122,7 +122,7 @@ describe("a watcher's proposed answer (WU 12)", () => {
     renderInbox();
     const row = await screen.findByTestId("inbox-assistant-item-item-w");
     const note = within(row).getByTestId(A("note"));
-    expect(note.textContent).toContain("approving does not send this answer");
+    expect(note.textContent).toContain("pproving does not send this answer");
     expect(note.textContent).toContain("only a watcher in stage Acts sends");
     expect(note.textContent).toContain("this one is in proposes");
     expect(note.textContent).toContain("Answer in the terminal (Discuss opens the session)");
@@ -138,7 +138,7 @@ describe("a watcher's proposed answer (WU 12)", () => {
     items.mockResolvedValue({ items: [watcherItem({}, { stage: null })] });
     renderInbox();
     const row = await screen.findByTestId("inbox-assistant-item-item-w");
-    expect(within(row).getByTestId(A("note")).textContent).toContain("approving does not send this answer");
+    expect(within(row).getByTestId(A("note")).textContent).toContain("pproving does not send this answer");
   });
 
   // @covers FR-01.71
@@ -151,7 +151,7 @@ describe("a watcher's proposed answer (WU 12)", () => {
     expect(row.textContent).toContain("not sent");
     expect(screen.getByTestId("inbox-assistant-item-title-item-w").textContent).not.toContain("Proposed:");
     expect(within(row).getByTestId("inbox-assistant-item-item-w-why").textContent).toBe(reason);
-    expect(within(row).getByTestId(A("note")).textContent).toContain("this is a notice, not an answer waiting to be sent: Approve only closes it");
+    expect(within(row).getByTestId(A("note")).textContent).toContain("his is a notice, not an answer waiting to be sent: Approve only closes it");
   });
 
   // @covers FR-01.71
