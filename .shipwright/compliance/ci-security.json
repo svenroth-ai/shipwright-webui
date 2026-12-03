@@ -2,15 +2,15 @@
   "by_severity": {
     "critical": 0,
     "high": 0,
-    "low": 4,
-    "medium": 12
+    "low": 37,
+    "medium": 0
   },
   "critical_gate": "pass",
   "degraded": false,
   "open_high_critical": 0,
   "prompt_injection": 0,
-  "scan_date": "2026-11-23T17:21:39Z",
+  "scan_date": "2026-12-02T12:35:54Z",
   "schema": 1,
-  "source": "security.yml#45226808988",
-  "total": 16
+  "source": "security.yml#46882698664",
+  "total": 37
 }
