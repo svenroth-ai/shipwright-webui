@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-03-12-watcher-items",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-03T01:26:02.127301+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-12-03T01:25:39.794600+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: dependency — Severity: medium** — The \"already answered\" check requires reading the *watched* session's transcript and applying the answer route's `turnRef` rule (last turn entry's uuid, or a pending question's tool_use id). The plan names `org-watcher-items.ts` but never names the existing validated transcript-read path or CLI command it uses, nor whether it's covered by the B1 reader / read limiter. If no such read path exists for another task's session, this is a missing prerequisite (a new route or CLI read, plus a guard decision like the assistant-items route's). Name the exact file/command/route before implementation; if it must be new, say so in the spec.\n\n- **Category: edge-case — Severity: medium** — Race between render and Approve: the item's \"question still open\" state is computed at read time; an operator can hit Approve seconds after answering in the terminal. The plan doesn't state what happens then — does Leadwright's `stillMayAnswer` also refuse on a moved turn, or could an approve after terminal answering send a duplicate answer through the WU 11 route? Confirm Leadwright's behavior at d97a957 and, if it can double-send, disable the buttons on approve-in-flight and re-verify before the CLI call (or accept Leadwright's refusal as the only guard and say so explicitly, mirroring the org-approvals decision pattern).\n\n- **Category: edge-case — Severity: low** — Stage read freshness: the \"Approve does not send\" note reads the watcher's stage through B1's reader at list time. A watcher promoted to `acts` between read and click makes the warning stale. Acceptable for display-only, but the approve path should not itself assume the stale stage — it goes through `item approve` and Leadwright decides, which the plan already honors; just record that the note may be briefly wrong.\n\n- **Category: security — Severity: low** — The new watch POST (`/api/org/tasks/:taskId/watch`) carries the operator secret on stdin. The plan re […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding** A transcript check during the inbox read can go stale before Approve, and an unreadable transcript proves nothing about whether the question was answered. The plan also equates a moved turn with a terminal answer, although a moved turn alone cannot establish how the question was resolved.  \n   **Suggestion** Distinguish an open question, a confirmed terminal answer, a moved turn, and an unavailable transcript. Recheck the item’s saved `sessionTaskId` and `ref` before the approval CLI call, refresh the row on a stale target, and retain the watcher’s send-time check for changes after approval. Test the operator answering between list and approve.\n\n2. **Category** risk · **Severity** high  \n   **Finding** The chunked-write change treats failure as `landed: false`, even though earlier chunks may already be in the terminal. A 30-second timeout also needs a defined outcome if the writer is still active when the route responds. Retrying can append to a partial paste or duplicate an answer.  \n   **Suggestion** Define how the route stops or drains the writer before releasing the session write guard. Close bracketed paste only after writes have stopped, prevent a late submit, and distinguish confirmed no-write from partial or unknown delivery in the audit and retry behavior. Test failure after the first chunk and a timeout followed by a late callback.\n\n3. **Category** dependency · **Severity** medium  \n   **Finding** The plan names the merged Leadwright contract but also says the vendored CLI is behind it. That leaves open whether the checkout the WebUI actually invokes supports the item shape and commands.  \n   **Suggestion** Record the minimum compatible revision and verify the configured checkout against the consumed commands and state shape. Add a compatibility test using the existing CLI test setup. Keep menu-answer live verification explicitly gated on WU 4A3.\n\n4. **Category** security · **Sever […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-03T01:25:39.966367+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-03T01:25:40.135286+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

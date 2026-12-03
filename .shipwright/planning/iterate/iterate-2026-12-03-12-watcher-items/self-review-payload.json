@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"The four sub-iterate criteria, the stage-semantics decision and the five frozen FR-01.71 criteria are built and tested; the remaining carried-over items are re-carried in result.json."},
+{"name":"Error Handling","verdict":"pass","note":"An unreadable transcript, a missing task or a store failure reads as unknown and keeps the buttons; a failed or never-finishing pty write is 503 answer_write_failed with a landed:false audit; the in-flight key is released on every path."},
+{"name":"Security Basics","verdict":"pass","note":"Watch POST is operator-guarded, origin-guarded, body-limited, validates ids, needs Sec-Fetch-Site for set, and keeps the secret on stdin; notice detection and the answer split use only the part Leadwright writes; Origin null is refused for CLI reads."},
+{"name":"Test Quality","verdict":"pass","note":"Server routes, projection, exclusive timing (fake timers), limiter key, answer-route carry-over and client model/rows/control are covered, plus a browser flow; spoofed-reason cases are pinned."},
+{"name":"Performance Basics","verdict":"pass","note":"Transcript reads are one after another, capped at 8 per list request and newest first; the list no longer refetches on window focus. A TTL cache for the sync tail read is carried over."},
+{"name":"Naming & Structure","verdict":"pass","note":"New logic sits in org-watcher-items, org-watch, org-exclusive and WatcherItemLines; answer-route.ts, org-approvals.ts and routes.ts stay under their bloat limits."},
+{"name":"Affected Boundaries","verdict":"pass","note":"The Leadwright item reason wording and the watch set/clear replies were read from origin/main and are pinned by tests; the server/client view types are guarded by two schema-sync tests."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"scan_test_hygiene --diff: no findings."}]}
