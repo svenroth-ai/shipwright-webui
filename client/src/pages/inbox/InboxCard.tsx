@@ -42,6 +42,9 @@ export function inboxItemKey(item: InboxItem): string {
   }
 }
 
+/** The DOM id of an entry's row title (its question): the target a watcher's proposal paired under it names in aria-describedby (WU 12 rework). */
+export const inboxRowId = (itemKey: string): string => `inbox-q-${itemKey}`;
+
 export function unhandledInboxItemKind(item: never): never {
   throw new Error(
     `inboxItemKey: unhandled inbox item kind: ${(item as InboxItem).kind}`,
@@ -64,6 +67,7 @@ export function InboxCard({
     <>
       <InboxRow
         itemKey={itemKey}
+        rowId={inboxRowId(itemKey)}
         sessionUuid={item.sessionUuid}
         model={model}
         task={task}

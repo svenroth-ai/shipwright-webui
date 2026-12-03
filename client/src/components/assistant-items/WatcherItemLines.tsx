@@ -14,7 +14,11 @@ export const watcherQuestionId = (item: AssistantItemView, place: "row" | "sheet
 
 const TONE = { dark: "text-white/75", light: "text-[var(--body,#44403c)]" } as const;
 
-export function WatcherItemLines({ item, tone, testIdBase, place = "row" }: { item: AssistantItemView; tone: keyof typeof TONE; testIdBase: string; place?: "row" | "sheet" }) {
+/**
+ * `question={false}`: the item sits right under the Inbox row of the question it answers (WU 12 rework), which already
+ * shows that question; the row then points its aria-describedby at that row instead of a line of its own.
+ */
+export function WatcherItemLines({ item, tone, testIdBase, place = "row", question = true }: { item: AssistantItemView; tone: keyof typeof TONE; testIdBase: string; place?: "row" | "sheet"; question?: boolean }) {
   const w = item.watcher;
   const id = watcherQuestionId(item, place);
   if (w === null || w === undefined || id === null) return null;
@@ -22,10 +26,12 @@ export function WatcherItemLines({ item, tone, testIdBase, place = "row" }: { it
   const asked = w.questionText === null ? "" : ` asked: "${w.questionText}"`;
   return (
     <>
-      <p id={id} className={`m-0 basis-full text-[12px] ${TONE[tone]} [overflow-wrap:anywhere]`} data-testid={`${testIdBase}-question`}>
-        {session}
-        {asked}
-      </p>
+      {question && (
+        <p id={id} className={`m-0 basis-full text-[12px] ${TONE[tone]} [overflow-wrap:anywhere]`} data-testid={`${testIdBase}-question`}>
+          {session}
+          {asked}
+        </p>
+      )}
       {/* Leadwright cuts the preview in its reason at 600 characters (daemon/watcher-send.ts answerPreview); near that length the answer may be longer. */}
       {w.proposedAnswer !== null && w.proposedAnswer.length >= 590 && (
         <p className={`m-0 basis-full text-[12px] ${TONE[tone]}`} data-testid={`${testIdBase}-cut`}>

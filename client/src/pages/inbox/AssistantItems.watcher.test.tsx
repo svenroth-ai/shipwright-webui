@@ -1,12 +1,16 @@
 /*
- * AssistantItems.watcher.test.tsx — a watcher's proposed answer in the Inbox (assistant-sessions WU 12, AS-6, AS-19).
+ * AssistantItems.watcher.test.tsx — a watcher's proposed answer in the Inbox (assistant-sessions WU 12, AS-6, AS-19,
+ * and its rework: placed under the session row it answers, answered ones gone).
  * Rendered through the real InboxPage with the items list mocked at the fetch seam:
+ *   - paired: right under the session's question row, inside that project's group, aria-describedby = that row's
+ *     question; never also in the "Your assistants" group;
+ *   - no session row: a plain row in the task's project group (Unassigned for an unknown task);
+ *   - answered: not listed anywhere and not counted;
  *   - a question still open: the row reads "Proposed: <answer>", is linked to its question for screen readers and has
  *     Approve, Decline and Discuss;
  *   - a watcher that does not act (stage Proposes): the row says up front that Approve does not send and the answer goes
  *     in the terminal (stage-semantics decision of the orchestrator, 2026-12-03);
  *   - a notice item reads as a notice: its reason shown, Approve only closes it;
- *   - the question answered in the terminal: "Already answered in the terminal, nothing sent" and no buttons;
  *   - Approve calls the approve route only: nothing is written into a session from the Inbox.
  */
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -15,6 +19,10 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import InboxPage from "../InboxPage";
+import { useExternalInbox } from "../../hooks/useExternalInbox";
+import { useExternalTasks } from "../../hooks/useExternalTasks";
+import { useProjects } from "../../hooks/useProjects";
+import type { AskToolInboxItem, ExternalTask } from "../../lib/externalApi";
 import { approveItem, fetchAssistantItems, type AssistantItemView, type WatcherAnswerView } from "../../lib/itemsApi";
 import { fetchFoldReminders } from "../../lib/learningsApi";
 
@@ -65,19 +73,48 @@ const watcherItem = (over: Partial<AssistantItemView> = {}, w: Partial<WatcherAn
   ...over,
 });
 
+const clients = new WeakMap<object, QueryClient>();
+const qcOf = (view: object): QueryClient => clients.get(view)!;
+
 function renderInbox() {
-  return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(
+    <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={["/inbox"]}>
         <InboxPage />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  clients.set(view, qc);
+  return view;
 }
 
 afterEach(() => {
   vi.clearAllMocks();
+  vi.mocked(useExternalInbox).mockImplementation(() => ({ data: [], isLoading: false }) as never);
+  vi.mocked(useExternalTasks).mockImplementation(() => ({ data: [], isLoading: false }) as never);
+  vi.mocked(useProjects).mockImplementation(() => ({ data: [], isLoading: false }) as never);
 });
+
+const askRow: AskToolInboxItem = {
+  kind: "ask_tool",
+  taskId: "task-7",
+  sessionUuid: "sess-7",
+  taskTitle: "Weekly plan",
+  toolUseId: "tu-7",
+  toolName: "AskUserQuestion",
+  input: { questions: [{ question: "Keep the old --legacy-gate flag for one release, or drop it now?", options: [] }] },
+  bestEffort: true,
+};
+const task7 = { taskId: "task-7", sessionUuid: "sess-7", cwd: "/tmp", pluginDirs: [], title: "Weekly plan", projectId: "proj-a", state: "active", createdAt: "2026-12-03T09:00:00Z", inbox: { pendingToolUseIds: [], dismissedToolUseIds: [], lastProcessedByteOffset: 0 } } as ExternalTask;
+const projA = { id: "proj-a", name: "Project A", path: "/tmp/a", profile: "generic", status: "active", lastActive: "2026-12-03T09:00:00Z", createdAt: "2026-12-03T09:00:00Z" };
+
+/** The board: task-7 in Project A, and (when `withRow`) its session asking a question in the Inbox. */
+function board({ withRow }: { withRow: boolean }) {
+  vi.mocked(useExternalInbox).mockImplementation(() => ({ data: withRow ? [askRow] : [], isLoading: false }) as never);
+  vi.mocked(useExternalTasks).mockImplementation(() => ({ data: [task7], isLoading: false }) as never);
+  vi.mocked(useProjects).mockImplementation(() => ({ data: [projA], isLoading: false }) as never);
+}
 
 const A = (verb: string) => `inbox-assistant-item-actions-item-w-${verb}`;
 
@@ -175,16 +212,124 @@ describe("a watcher's proposed answer (WU 12)", () => {
   });
 
   // @covers FR-01.71
-  it("the question answered in the terminal: Already answered, nothing sent, and no buttons", async () => {
+  it("the question answered (in the terminal or by the assistant): the proposal is not listed anywhere and not counted", async () => {
+    board({ withRow: true });
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem({}, { question: "gone", questionText: null })] });
     renderInbox();
+    await waitFor(() => expect(items).toHaveBeenCalled());
+    await screen.findByTestId("inbox-card-tu-7");
+    expect(screen.queryByTestId("inbox-assistant-item-item-w")).toBeNull();
+    expect(screen.queryByTestId("inbox-assistant-items-group")).toBeNull();
+    expect(screen.getByTestId("inbox-header-count").textContent).toBe("(1 open)");
+  });
+
+  // @covers FR-01.71
+  it("only answered proposals: the Inbox reads as clear", async () => {
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [watcherItem({}, { question: "gone", questionText: null })] });
+    renderInbox();
+    await waitFor(() => expect(items).toHaveBeenCalled());
+    expect(await screen.findByTestId("inbox-empty")).toBeTruthy();
+    expect(screen.getByTestId("inbox-header-count").textContent).toBe("(0 open)");
+  });
+
+  // @covers FR-01.71
+  it("paired: right under the session's question row in its project group, described by that question, not under Your assistants", async () => {
+    board({ withRow: true });
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [watcherItem()] });
+    renderInbox();
     const row = await screen.findByTestId("inbox-assistant-item-item-w");
-    expect(screen.getByTestId("inbox-assistant-item-title-item-w").textContent).toBe("Already answered in the terminal, nothing sent");
-    expect(within(row).queryAllByRole("button").map((b) => b.textContent?.trim())).toEqual(["Already answered in the terminal, nothing sent"]); // only the title opens the sheet
-    expect(within(row).queryByTestId(A("approve"))).toBeNull();
-    expect(within(row).queryByTestId(A("decline"))).toBeNull();
-    expect(within(row).queryByTestId(A("discuss"))).toBeNull();
+    expect(row.getAttribute("data-placement")).toBe("pair");
+    expect(row.className).toContain("ax-pair");
+    expect(within(row).getByTestId("inbox-assistant-item-hook-item-w").getAttribute("aria-hidden")).toBe("true");
+    const group = screen.getByTestId("inbox-project-group-proj-a");
+    expect(group.contains(row)).toBe(true);
+    expect(screen.getByTestId("inbox-group-count-proj-a").textContent).toBe("2");
+    // Right after the question row: nothing listed between the two.
+    const session = screen.getByTestId("inbox-card-tu-7");
+    const listed = [...group.querySelectorAll('[role="listitem"]')];
+    expect(listed.indexOf(row)).toBe(listed.indexOf(session) + 1);
+    expect(session.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The description is the session row's question, on the row and on its title button.
+    const target = document.getElementById(row.getAttribute("aria-describedby")!);
+    expect(target?.textContent).toBe("Keep the old --legacy-gate flag for one release, or drop it now?");
+    expect(session.contains(target)).toBe(true);
+    expect(screen.getByTestId("inbox-assistant-item-title-item-w").getAttribute("aria-describedby")).toBe(target?.id);
+    // No own question line, and the sentence points up.
+    expect(within(row).queryByTestId("inbox-assistant-item-item-w-question")).toBeNull();
+    expect(row.textContent).toContain("proposes this answer to the question above");
+    expect(screen.queryByTestId("inbox-assistant-items-group")).toBeNull();
+    for (const verb of ["approve", "decline", "discuss"]) expect(within(row).getByTestId(A(verb))).toBeTruthy();
+    expect(screen.getByTestId("inbox-header-count").textContent).toBe("(2 open)");
+  });
+
+  // @covers FR-01.71
+  it("under the Notices filter the proposal is hidden with its question; under Awaiting reply it stays paired", async () => {
+    board({ withRow: true });
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [watcherItem()] });
+    renderInbox();
+    await screen.findByTestId("inbox-assistant-item-item-w");
+    expect(screen.getByTestId("inbox-filter-awaiting").textContent).toContain("2");
+    fireEvent.click(screen.getByTestId("inbox-filter-awaiting"));
+    expect(screen.getByTestId("inbox-assistant-item-item-w").getAttribute("data-placement")).toBe("pair");
+  });
+
+  // @covers FR-01.71
+  it("no session row in the Inbox: a plain row in the task's project group that names the session", async () => {
+    board({ withRow: false });
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [watcherItem()] });
+    renderInbox();
+    const row = await screen.findByTestId("inbox-assistant-item-item-w");
+    expect(row.getAttribute("data-placement")).toBe("plain");
+    expect(screen.getByTestId("inbox-project-group-proj-a").contains(row)).toBe(true);
+    expect(document.getElementById(row.getAttribute("aria-describedby")!)?.textContent).toContain('The session "Weekly plan"');
+    expect(screen.queryByTestId("inbox-assistant-items-group")).toBeNull();
+    expect(screen.getByTestId("inbox-filter-all")).toBeTruthy();
+  });
+
+  // @covers FR-01.71
+  it("a task not on the board: the plain row is in the Unassigned group and Discuss still opens its session", async () => {
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [watcherItem()] });
+    renderInbox();
+    const row = await screen.findByTestId("inbox-assistant-item-item-w");
+    expect(screen.getByTestId("inbox-project-group-unassigned").contains(row)).toBe(true);
+    expect((within(row).getByTestId(A("discuss")) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  // @covers FR-01.71
+  it("when the question row a proposal sat under leaves, the items are read again at once and the proposal shows plain until then", async () => {
+    board({ withRow: true });
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [watcherItem()] });
+    const view = renderInbox();
+    expect((await screen.findByTestId("inbox-assistant-item-item-w")).getAttribute("data-placement")).toBe("pair");
+    const reads = items.mock.calls.length;
+    board({ withRow: false });
+    view.rerender(
+      <QueryClientProvider client={qcOf(view)}>
+        <MemoryRouter initialEntries={["/inbox"]}>
+          <InboxPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(items.mock.calls.length).toBeGreaterThan(reads));
+    expect(screen.getByTestId("inbox-assistant-item-item-w").getAttribute("data-placement")).toBe("plain");
+  });
+
+  // @covers FR-01.71
+  it("other assistant items stay in the Your assistants group", async () => {
+    board({ withRow: true });
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [watcherItem(), { ...watcherItem({ itemId: "item-o", kind: "card_proposal", reason: "proposed card: X" }), watcher: null }] });
+    renderInbox();
+    const group = await screen.findByTestId("inbox-assistant-items-group");
+    expect(within(group).getByTestId("inbox-assistant-item-item-o")).toBeTruthy();
+    expect(within(group).queryByTestId("inbox-assistant-item-item-w")).toBeNull();
   });
 
   // @covers FR-01.71

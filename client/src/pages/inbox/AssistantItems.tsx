@@ -9,6 +9,11 @@
  * questions still come through the Inbox's own `lead_question` rows, and an
  * ordinary session question keeps "Answer in the terminal".
  *
+ * A watcher's proposed answer (`watcher_answer`, WU 12 rework) is not in this
+ * group: the page places it in the session's project group, right under the
+ * row of the question it answers (`watcherPlacement.ts`, `WatcherInboxItem`),
+ * with this file's row in its `pair` or `plain` form.
+ *
  * Each item is a Triage-look row with the purple assistant pill, a title and a
  * sentence; its Approve, Decline and Discuss (`AssistantItemActions`, dark
  * tone) are always visible, also on a phone (`.inbox-row.is-ax`,
@@ -23,7 +28,7 @@
  */
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, CornerDownRight } from "lucide-react";
 
 import { AssistantItemActions } from "../../components/assistant-items/AssistantItemActions";
 import { itemChip, itemSentence, itemTitle } from "../../components/assistant-items/assistantItemModel";
@@ -39,15 +44,25 @@ export { useAssistantItems } from "../../components/assistant-items/useAssistant
 /** Clicks on interactive bits must not open the sheet. */
 const NO_OPEN = "button,a,textarea,label,[data-no-open]";
 
-function AssistantItemRow({ item, onOpen }: { item: AssistantItemView; onOpen: () => void }) {
+/**
+ * Where a row stands: in the "Your assistants" group (`group`), right under the Inbox row of the question it answers
+ * (`pair`, mockup 01-inbox `ax-pair`: indented, a hook icon, aria-describedby = that row's id), or as a row of its own
+ * in a project group (`plain`: its own question line names the session and is its aria-describedby target).
+ */
+export type AssistantRowPlacement = { kind: "group" } | { kind: "pair"; describedBy: string } | { kind: "plain" };
+
+export function AssistantItemRow({ item, onOpen, placement = { kind: "group" } }: { item: AssistantItemView; onOpen: () => void; placement?: AssistantRowPlacement }) {
   const key = item.itemId;
+  const pair = placement.kind === "pair";
+  const describedBy = pair ? placement.describedBy : (watcherQuestionId(item) ?? undefined);
   return (
     <div
       role="listitem"
-      className="triage-row inbox-row is-ax relative block rounded-[10px] border border-white/[0.09] bg-white/[0.055] text-white/95 transition-colors hover:border-white/20 hover:bg-white/10 focus-within:border-white/20 focus-within:bg-white/10"
+      className={`triage-row inbox-row is-ax${pair ? " ax-pair" : ""} relative block rounded-[10px] border border-white/[0.09] bg-white/[0.055] text-white/95 transition-colors hover:border-white/20 hover:bg-white/10 focus-within:border-white/20 focus-within:bg-white/10`}
       data-testid={`inbox-assistant-item-${key}`}
       data-kind={item.kind}
-      aria-describedby={watcherQuestionId(item) ?? undefined}
+      data-placement={placement.kind}
+      aria-describedby={describedBy}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest(NO_OPEN)) return;
         onOpen();
@@ -55,9 +70,14 @@ function AssistantItemRow({ item, onOpen }: { item: AssistantItemView; onOpen: (
     >
       <div className="triage-row-in">
         <div className="triage-row-main flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+          {pair && (
+            <span className="ax-pair-hook" aria-hidden="true" data-testid={`inbox-assistant-item-hook-${key}`}>
+              <CornerDownRight size={16} />
+            </span>
+          )}
           <span className="inbox-chip is-assistant">{itemChip(item)}</span>
           <h3 className="m-0 min-w-0 flex-1 basis-full text-sm font-medium leading-snug [overflow-wrap:anywhere] md:basis-0">
-            <button type="button" onClick={onOpen} data-nav-item data-testid={`inbox-assistant-item-title-${key}`} className="inbox-row-title text-left hover:underline focus-visible:underline">
+            <button type="button" onClick={onOpen} aria-describedby={describedBy} data-nav-item data-testid={`inbox-assistant-item-title-${key}`} className="inbox-row-title text-left hover:underline focus-visible:underline">
               {itemTitle(item)}
             </button>
           </h3>
@@ -65,10 +85,10 @@ function AssistantItemRow({ item, onOpen }: { item: AssistantItemView; onOpen: (
             <Link to={`/org/assistants/${encodeURIComponent(item.assistantId)}`} className="font-semibold text-white underline" data-testid={`inbox-assistant-item-open-${key}`}>
               {item.assistantName}
             </Link>{" "}
-            {itemSentence(item)}
+            {itemSentence(item, { above: pair })}
             {item.reason !== null && item.watcher == null && <span> {item.reason.slice(0, 300)}</span>}
           </p>
-          <WatcherItemLines item={item} tone="dark" testIdBase={`inbox-assistant-item-${key}`} />
+          <WatcherItemLines item={item} tone="dark" testIdBase={`inbox-assistant-item-${key}`} question={!pair} />
           {item.messageText !== null && (
             <p className="m-0 basis-full whitespace-pre-wrap border-l-2 border-white/25 pl-2 text-[13px] text-white/90 [overflow-wrap:anywhere]" data-testid={`inbox-assistant-item-message-${key}`}>
               {item.messageText}

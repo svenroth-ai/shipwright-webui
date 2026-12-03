@@ -29,6 +29,8 @@ interface Props {
   onReorderProject: (movedId: string, overId: string) => void;
   /** Actions of the reminder rows (W3). */
   reminderUi?: ReminderUi;
+  /** Opens a watcher item's detail sheet (WU 12 rework). */
+  onOpenWatcher?: (itemId: string) => void;
 }
 
 export function InboxGroupList({
@@ -38,6 +40,7 @@ export function InboxGroupList({
   onToggle,
   onReorderProject,
   reminderUi,
+  onOpenWatcher,
 }: Props) {
   // A click on the handle must stay a click; touch needs a press-hold so the page still scrolls.
   const sensors = useSensors(
@@ -62,6 +65,7 @@ export function InboxGroupList({
             isCollapsed={collapsed.has(g.projectId)}
             onToggle={() => onToggle(g.projectId)}
             reminderUi={reminderUi}
+            onOpenWatcher={onOpenWatcher}
             reorder={
               reorderable
                 ? {

@@ -141,18 +141,23 @@ export function itemTitle(item: AssistantItemView): string {
   }
 }
 
-/** What waits, in plain words; an unknown kind of a newer Leadwright still reads sensibly. */
-export function itemSentence(item: AssistantItemView): string {
+/**
+ * What waits, in plain words; an unknown kind of a newer Leadwright still reads sensibly. `above`: the Inbox shows a
+ * watcher's item right under the row of the question it answers (WU 12 rework), so it says "the question above".
+ */
+export function itemSentence(item: AssistantItemView, { above = false }: { above?: boolean } = {}): string {
   const what = item.outputName ?? "an output";
   switch (watcherSituation(item)) {
     case "gone":
       return "proposed an answer to a session it watches; the question has been answered since, so nothing was sent.";
     case "notice":
-      return "could not send its answer to a session it watches.";
+      return above ? "could not send its answer to the question above." : "could not send its answer to a session it watches.";
     case "stuck":
-      return "proposes an answer to a session it watches.";
+      return above ? "proposes an answer to the question above." : "proposes an answer to a session it watches.";
     case "sends":
-      return "proposes this answer to the question of a session it watches. Approve lets it send the answer into that session; nothing is typed from here.";
+      return above
+        ? "proposes this answer to the question above. Approve lets it send the answer into that session; nothing is typed from here."
+        : "proposes this answer to the question of a session it watches. Approve lets it send the answer into that session; nothing is typed from here.";
     case null:
       break;
   }

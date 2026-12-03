@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-03-watcher-under-session",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Pairing is by `sessionTaskId == session group taskId`, with \"the last session group of that task\" chosen when several exist. If a task has multiple session rows in the Inbox (e.g., a session per question/attempt), the watcher's answer can be paired to the wrong row, and `aria-describedby` will point at a row the proposal doesn't answer. Also, `PlacedWatcher.pairedWith.sessionUuid` vs the Inbox row's id (`inbox-q-<key>` keyed by inbox item key) needs a deterministic derivation — the plan implies it but doesn't state it.",
+          "suggestion": "Pin down the mapping explicitly: pair only when exactly one session row matches, or when the watcher payload carries the session uuid, match on that; document the fallback (plain row) when ambiguous rather than silently picking \"last\".",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The two data sources (`/api/org/assistant-items` and `/api/external/inbox`) are independent reads. A watcher item can reference a session whose Inbox row was removed in the moments between fetches, or vice versa. The plain-row fallback handles the watcher-orphan case, but the reverse (session row exists, watcher item says `question: \"gone\"` but still arrives) is covered only by the `gone` check — confirm `gone` is the only staleness signal and that a non-`gone` watcher whose session row vanished renders plain (AC3 covers the task-missing case, not the transient-race case).",
+          "suggestion": "Add a unit test for \"watcher item present, session task exists, but no session row in this render\" → plain placement, and note in the ADR that placement is recomputed each render (not cached), so races self-heal on the next poll.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "AC1 asserts `inbox-assistant-items-group` does not exist, meaning the \"Your assistants\" group must be removed entirely when only watcher items remain after re-routing. The plan covers this (\"group list shown when only watchers exist\") but the existing `AssistantItems.watcher.test.tsx` rewrite is the regression point — the header count (\"Open\") must now include paired watchers while the group disappears, which is easy to get subtly wrong.",
+          "suggestion": "Add an explicit unit assertion that the Open/Awaiting-reply chip counts include watchers while the \"Your assistants\" group node is absent.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The spec says \"if the filter hides the session row, the paired item is shown plain.\" The plan's `watchersShownUnder(filter)` plus \"place watchers after filtering\" appears to handle this, but the interaction with placement ordering isn't tested in the listed cases (pair at 375px, gone hidden, plain). A filter that hides session rows but not watcher items is a distinct state worth an assertion.",
+          "suggestion": "Add one unit/e2e case: filter active that hides the session row → watcher renders `data-placement=\"plain\"` in the correct project group.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "The change requires an `id` on `InboxRow`/`InboxCard` (`inbox-q-<key>`). If those components are used elsewhere (other pages, e2e selectors relying on absence of ids), adding ids is low-risk but should be checked for uniqueness — multiple groups could theoretically render the same inbox key if the same item appears in more than one context.",
+          "suggestion": "Verify key uniqueness across the rendered Inbox before relying on it as an `aria-describedby` target; if keys can repeat, namespace the id by group.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The rejected alternative (new `InboxItem` kind) is correctly rejected — mixing Leadwright items into the server's inbox contract would be over-production. The chosen composition approach (`watcherPlacement.ts` pure module + dedicated row component) is proportionate. One nit: `withWatcherCounts` as a separate exported helper risks count logic drifting from placement logic.",
+          "suggestion": "Have `placeWatcherItems` return the placed count alongside the groups so counts can't diverge from placement.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-03T06:15:23.898188+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** Pairing is by `sessionTaskId == session group taskId`, with \"the last session group of that task\" chosen when several exist. If a task has multiple session rows in the Inbox (e.g., a session per question/attempt), the watcher's answer can be paired to the wrong row, and `aria-describedby` will point at a row the proposal doesn't answer. Also, `PlacedWatcher.pairedWith.sessionUuid` vs the Inbox row's id (`inbox-q-<key>` keyed by inbox item key) needs a deterministic derivation — the plan implies it but doesn't state it.\n  **Suggestion:** Pin down the mapping explicitly: pair only when exactly one session row matches, or when the watcher payload carries the session uuid, match on that; document the fallback (plain row) when ambiguous rather than silently picking \"last\".\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** The two data sources (`/api/org/assistant-items` and `/api/external/inbox`) are independent reads. A watcher item can reference a session whose Inbox row was removed in the moments between fetches, or vice versa. The plain-row fallback handles the watcher-orphan case, but the reverse (session row exists, watcher item says `question: \"gone\"` but still arrives) is covered only by the `gone` check — confirm `gone` is the only staleness signal and that a non-`gone` watcher whose session row vanished renders plain (AC3 covers the task-missing case, not the transient-race case).\n  **Suggestion:** Add a unit test for \"watcher item present, session task exists, but no session row in this render\" → plain placement, and note in the ADR that placement is recomputed each render (not cached), so races self-heal on the next poll.\n\n- **Category: risk — Severity: low**\n  **Finding:** AC1 asserts `inbox-assistant-items-group` does not exist, meaning the \"Your assistants\" group must be removed entirely when only watcher items remain after re-routing. The plan covers th […truncated]\n\n[openai] 1. **Category** — approach · **Severity** — high  \n   **Finding** — The plan pairs a proposal with the last visible session for the same task. If two sessions share a task, the proposal can appear under the wrong question, and its “question above” copy and screen-reader description will reinforce that mismatch.  \n   **Suggestion** — Match on the watched session’s UUID if the existing payload exposes it. If `sessionTaskId` is the only identifier, pair only when it identifies a single eligible session in the unfiltered Inbox. Render ambiguous matches as plain rows and test that changing the order of two sessions on the same task does not change placement.\n\n2. **Category** — edge-case · **Severity** — medium  \n   **Finding** — The plan renders the proposal after all cards for a session but describes it using a single card ID. If a session has multiple cards, the visually preceding card and the `aria-describedby` target can differ. The single-card acceptance fixture would miss this.  \n   **Suggestion** — Define the anchor explicitly. Use the matching question card when the payload identifies it, or render the proposal plain when the question card is ambiguous. Add a multi-card case that checks both adjacency and the description target.\n\n3. **Category** — dependency · **Severity** — medium  \n   **Finding** — The unknown-task fallback specifies where the plain row goes, but the plan leaves open which existing fields supply the session name and Discuss destination when task lookup fails. The Unassigned row still needs both.  \n   **Suggestion** — Confirm which watcher fields supply the question line and reuse the existing Discuss navigation. Extend the unknown-task test to verify that the description names the session and Discuss opens the watched terminal.\n\nKeeping placement in the client and reusing the existing assistant actions is proportionate to this change. Resolve session and question identity before shipping, since placement determines the context in w […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-03T06:15:23.647557+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-03T06:12:13.265096+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
