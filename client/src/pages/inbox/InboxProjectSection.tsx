@@ -10,7 +10,12 @@
  * Sessions are no longer a visual level: each row carries its own session id
  * (InboxRow). The `inbox-session-<uuid>` wrapper stays (display: contents) so
  * the DOM keeps one node per session, in input order.
+ *
+ * A watcher's proposed answer (WU 12 rework, `group.watchers`) sits right under
+ * the row of the question it answers; one whose question row is not in the
+ * Inbox is a row of its own after the sessions.
  */
+import { Fragment } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ChevronDown, ChevronRight, GripVertical } from "lucide-react";
 
@@ -22,6 +27,7 @@ import { InboxCard, inboxItemKey } from "./InboxCard";
 import { ReminderCard } from "./ReminderCard";
 import { sortEntries } from "./reminderModel";
 import type { ReminderUi } from "./useReminderActions";
+import { WatcherInboxItem } from "./WatcherInboxItem";
 
 /** No project colour (the Unassigned bucket): a neutral white tint, like an unowned Triage lane. */
 const NEUTRAL_ACCENT = "rgba(255, 255, 255, 0.35)";
@@ -39,6 +45,7 @@ export function InboxProjectSection({
   onToggle,
   reorder,
   reminderUi,
+  onOpenWatcher = () => {},
 }: {
   group: ProjectGroup;
   tasksById: Map<string, ExternalTask>;
@@ -48,7 +55,13 @@ export function InboxProjectSection({
   reorder?: InboxGroupReorder;
   /** Actions of the reminder rows (W3); absent = the rows are read-only. */
   reminderUi?: ReminderUi;
+  /** Opens a watcher item's detail sheet (the page renders it, WU 12 rework). */
+  onOpenWatcher?: (itemId: string) => void;
 }) {
+  const watchers = group.watchers ?? [];
+  // Session AND key: some row keys name only the task, so an old and the current session of one task can share one.
+  const pairedUnder = (sessionUuid: string, anchorKey: string) =>
+    watchers.filter((w) => w.pairedWith?.sessionUuid === sessionUuid && w.pairedWith.anchorKey === anchorKey);
   const isUnassigned = group.projectId === UNASSIGNED_PROJECT_ID;
   const accent = isUnassigned
     ? NEUTRAL_ACCENT
@@ -144,12 +157,27 @@ export function InboxProjectSection({
                 className="contents"
                 data-testid={`inbox-session-${sg.sessionUuid}`}
               >
-                {sg.items.map((item) => (
-                  <InboxCard key={inboxItemKey(item)} item={item} task={task} />
-                ))}
+                {sg.items.map((item) => {
+                  const key = inboxItemKey(item);
+                  return (
+                    <Fragment key={key}>
+                      <InboxCard item={item} task={task} />
+                      {/* A watcher's proposal right under the question it answers (mockup 01-inbox ax-pair). */}
+                      {pairedUnder(sg.sessionUuid, key).map((w) => (
+                        <WatcherInboxItem key={w.item.itemId} placed={w} onOpen={onOpenWatcher} />
+                      ))}
+                    </Fragment>
+                  );
+                })}
               </div>
             );
           })}
+          {/* Proposals whose question row is not in the Inbox: a row of their own (WU 12 rework). */}
+          {watchers
+            .filter((w) => w.pairedWith === null)
+            .map((w) => (
+              <WatcherInboxItem key={w.item.itemId} placed={w} onOpen={onOpenWatcher} />
+            ))}
         </div>
       )}
     </section>

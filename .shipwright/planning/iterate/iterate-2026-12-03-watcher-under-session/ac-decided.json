@@ -1,0 +1,102 @@
+{
+  "unattended": true,
+  "resolved_items": [
+    {
+      "kind": "change",
+      "ac": "FR-01.71.AC65",
+      "old_text": "Given an assistant that watches a session proposes an answer to a question that session is still asking, when the operator opens the Inbox, then an item reads Proposed with that answer, is tied to the question it answers, and offers Approve, Decline and Discuss; pressing Approve only tells Leadwright, and nothing is typed into the session from the Inbox.",
+      "new_text": "Given an assistant that watches a session proposes an answer to a question that session is still asking, when the operator opens the Inbox, then the proposal reads Proposed with that answer directly under that session's row in its project's group, is tied to that row for screen readers, is not listed a second time under Your assistants, and offers Approve, Decline and Discuss; pressing Approve only tells Leadwright, and nothing is typed into the session from the Inbox.",
+      "files": [
+        "client/src/pages/InboxPage.tsx",
+        "client/src/pages/inbox/InboxProjectSection.tsx"
+      ],
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "kind": "change",
+      "ac": "FR-01.71.AC66",
+      "old_text": "Given the question an assistant proposed an answer to was answered in the terminal, when the operator opens the Inbox, then the item says it was already answered, that nothing was sent, and shows no buttons.",
+      "new_text": "Given the question an assistant proposed an answer to was answered, by the operator in the terminal or by the assistant after Approve, when the operator opens the Inbox, then the proposal is no longer listed anywhere in the Inbox and is not counted as open.",
+      "files": [
+        "client/src/pages/InboxPage.tsx"
+      ],
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.71",
+      "new_text": "Given an assistant proposes an answer to a question that is still open but the session has no row in the Inbox, when the operator opens the Inbox, then the proposal is listed as a row of its own in that session's project group, naming the session it answers, with Approve, Decline and Discuss.",
+      "files": [
+        "client/src/pages/InboxPage.tsx",
+        "client/src/pages/inbox/InboxProjectSection.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.71.AC65",
+      "mode": "auto-assigned",
+      "answer": "auto",
+      "kind": "change",
+      "answered_via": "none",
+      "unconfirmed": true,
+      "note": "changed FR-01.71.AC65: \"Given an assistant that watches a session proposes an answer to a question that session is still asking, when the operator opens the Inbox, then an item read...\" -> \"Given an assistant that watches a session proposes an answer to a question that session is still asking, when the operator opens the Inbox, then the proposal...\"",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.71.AC66",
+      "mode": "auto-assigned",
+      "answer": "auto",
+      "kind": "change",
+      "answered_via": "none",
+      "unconfirmed": true,
+      "note": "changed FR-01.71.AC66: \"Given the question an assistant proposed an answer to was answered in the terminal, when the operator opens the Inbox, then the item says it was already answ...\" -> \"Given the question an assistant proposed an answer to was answered, by the operator in the terminal or by the assistant after Approve, when the operator open...\"",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.71.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 3,
+    "auto": 3,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 2,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "unconfirmed_assignments": [
+    "Assignments made without you (auto-assigned, unconfirmed):",
+    "1. EXISTING CRITERION changed FR-01.71.AC65: \"Given an assistant that watches a session proposes an answer to a question that session is still asking, when the operator opens the Inbox, then an item read...\" -> \"Given an assistant that watches a session proposes an answer to a question that session is still asking, when the operator opens the Inbox, then the proposal...\" (decided_by=auto, confirmed=false)",
+    "2. EXISTING CRITERION changed FR-01.71.AC66: \"Given the question an assistant proposed an answer to was answered in the terminal, when the operator opens the Inbox, then the item says it was already answ...\" -> \"Given the question an assistant proposed an answer to was answered, by the operator in the terminal or by the assistant after Approve, when the operator open...\" (decided_by=auto, confirmed=false)"
+  ],
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "default (unattended)"
+  },
+  "run_id": "iterate-2026-12-03-watcher-under-session",
+  "bind_id": "iterate-2026-12-03-watcher-under-session",
+  "exemption_check": "tested against the current diff (1 file(s), 1 not observable)",
+  "surface": {
+    "observable": false,
+    "files": [],
+    "ignored": 1
+  }
+}

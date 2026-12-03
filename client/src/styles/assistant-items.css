@@ -69,6 +69,20 @@
   }
 }
 
+/* Inbox: a watcher's proposal sits under the question it answers (WU 12 rework; mockup 01-inbox markers.css round 3). */
+.ax-pair {
+  margin-left: 28px;
+}
+.ax-pair-hook {
+  display: inline-flex;
+  color: rgba(255, 255, 255, 0.7);
+}
+@media (max-width: 767px) {
+  .ax-pair {
+    margin-left: 14px;
+  }
+}
+
 /* Assistant page: the actions sit under the title of their entry. */
 .ships-log .logentry.ax-wait {
   flex-wrap: wrap;

@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"The two reworded criteria (pair under the session row, answered proposal not listed) and the new one (plain row in the project group) are built and tested in unit and e2e tests; actions and the no-editable-field call are unchanged."},
+{"name":"Error Handling","verdict":"pass","note":"An unknown question, an unknown task, a session row with no or several awaiting rows, or a task list still loading never guess a pairing: the proposal is plain (or placed once tasks load) and keeps its buttons."},
+{"name":"Security Basics","verdict":"pass","note":"Client-only rendering; no new request, write path or secret; Approve, Decline and Discuss are the existing component, which writes nothing into a session."},
+{"name":"Test Quality","verdict":"pass","note":"Pure placement is unit-tested (pairing key, anchor kind, ambiguity, unknown, immutability, Unassigned, order, filters, counts); the page test covers pair adjacency and aria target, plain, Unassigned, gone not listed, empty state, filters and the re-read on a lost pair (mutation-checked)."},
+{"name":"Performance Basics","verdict":"pass","note":"Placement is linear in groups times watchers and memoised; the re-read fires only when a pair loses its row."},
+{"name":"Naming & Structure","verdict":"pass","note":"Placement lives in watcherPlacement.ts, the row is shared from AssistantItems.tsx in three placements, the sheet is held by the page; InboxPage stays under its size limit."},
+{"name":"Affected Boundaries","verdict":"pass","note":"No serialized format changes: the two existing reads are composed on the client only."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"scan_test_hygiene covers Python tests only; no Python test changed. The new TS tests carry @covers FR-01.71."}]}

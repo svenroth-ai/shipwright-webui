@@ -29,8 +29,9 @@
  * groups foldable + reorderable (remembered in localStorage), same body box as
  * the Triage page.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { InboxFilterBar } from "./inbox/InboxFilterBar";
 import { InboxGroupList } from "./inbox/InboxGroupList";
 import { countByFilter, filterGroups, type InboxFilter } from "./inbox/inboxRowModel";
@@ -39,6 +40,9 @@ import { ReminderBanners } from "./inbox/ReminderBanners";
 import { MailFailedBanner } from "./inbox/MailFailedBanner";
 import { FoldReminders, useFoldReminders } from "./inbox/FoldReminders";
 import { AssistantItems, useAssistantItems } from "./inbox/AssistantItems";
+import { AssistantItemDialog } from "./inbox/AssistantItemDialog";
+import { inboxListed, isWatcherItem, placeWatcherItems, rowIdentity, watchersShownUnder, withWatcherCounts } from "./inbox/watcherPlacement";
+import { itemKeys, type AssistantItemView } from "../lib/itemsApi";
 import { ReminderStartDialog } from "./inbox/ReminderStartDialog";
 import { useInboxData } from "./inbox/useInboxData";
 import { mergeReminders, useInboxReminders } from "./inbox/useInboxReminders";
@@ -50,10 +54,13 @@ import { useProjects } from "../hooks/useProjects";
 import { glossaryLookup } from "../lib/glossary";
 import { applyProjectOrder, moveProject } from "../lib/triageProjectOrder";
 
+/** One stable empty list, so the placement memos do not recompute on every render while nothing waits. */
+const NO_WATCHERS: AssistantItemView[] = [];
+
 const NOT_SET_UP = "Reminders aren't set up on this machine. They come with the Shipwright plugins.";
 
 export default function InboxPage() {
-  const { projectGroups: sessionGroups, openCount: sessionCount, isLoading: sessionsLoading, tasksById } = useInboxData();
+  const { projectGroups: sessionGroups, openCount: sessionCount, isLoading: sessionsLoading, tasksLoading, tasksById } = useInboxData();
   const navigate = useNavigate();
   const view = useInboxViewState();
   // Reminders + expired parked triage (campaign reminders-webui, W3): one shared read, merged into the project groups.
@@ -70,7 +77,13 @@ export default function InboxPage() {
   const folds = useFoldReminders();
   // What assistants wait on (assistant-sessions WU 6): Leadwright's open items, never the fold reminders counted above.
   const assistantItems = useAssistantItems();
-  const openCount = sessionCount + reminders.entries.length + folds.reminders.length + assistantItems.items.length;
+  // A watcher's proposed answer (WU 12 rework) is not in the "Your assistants" group: it is placed in the session's
+  // project group, under the question it answers. One whose question was answered is not listed or counted at all.
+  const watchers = useMemo(() => assistantItems.items.filter((i) => isWatcherItem(i) && inboxListed(i)), [assistantItems.items]);
+  const otherItems = useMemo(() => assistantItems.items.filter((i) => !isWatcherItem(i)), [assistantItems.items]);
+  // Watchers are placed (and counted) once the task list is known: an unknown task would put them in Unassigned for one read.
+  const placeable = useMemo(() => (tasksLoading || watchers.length === 0 ? NO_WATCHERS : watchers), [tasksLoading, watchers]);
+  const openCount = sessionCount + reminders.entries.length + folds.reminders.length + otherItems.length + placeable.length;
   const isLoading = sessionsLoading || reminders.isLoading;
   const nameOf = (id: string): string => projectsById.get(id)?.name ?? id;
   const { ui: reminderUi, startModal } = useReminderActions();
@@ -79,7 +92,7 @@ export default function InboxPage() {
   // "Creating in" only for a genuine single-project selection; All projects (or Unassigned) gets a picker.
   const scopedProject = realProjects.find((p) => p.id === activeProjectId);
   const [filter, setFilter] = useState<InboxFilter>("all");
-  const counts = useMemo(() => countByFilter(projectGroups), [projectGroups]);
+  const counts = useMemo(() => withWatcherCounts(countByFilter(projectGroups), placeable.length), [projectGroups, placeable.length]);
   // A filter whose last entry just left (polling) falls back to all, never an empty page.
   const activeFilter: InboxFilter = counts[filter] > 0 ? filter : "all";
   // ...and the choice itself is reset, so a later notice does not silently narrow the list again.
@@ -87,15 +100,59 @@ export default function InboxPage() {
     if (filter !== activeFilter) setFilter(activeFilter);
   }, [filter, activeFilter]);
 
+  // Proposals whose question row changed under them since the last items read, with when they were held: shown plain
+  // until a read that LANDED after the hold (not merely a settled request: a cancelled or failed re-read keeps them held).
+  const [held, setHeld] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const holdPlain = useMemo(() => new Set(held.keys()), [held]);
+  const readAt = assistantItems.readAt;
+  useEffect(() => {
+    setHeld((h) => {
+      const keep = [...h].filter(([, at]) => at >= readAt);
+      return keep.length === h.size ? h : new Map(keep);
+    });
+  }, [readAt]);
   // The groups follow the user's own project order (drag handle on a group).
   const orderedGroups = useMemo(
     () =>
       applyProjectOrder(
-        filterGroups(projectGroups, activeFilter).map((g) => ({ ...g, id: g.projectId })),
+        placeWatcherItems(filterGroups(projectGroups, activeFilter), watchersShownUnder(activeFilter) ? placeable : [], tasksById, projectsById, holdPlain).map((g) => ({
+          ...g,
+          id: g.projectId,
+        })),
         view.projectOrder,
       ),
-    [projectGroups, activeFilter, view.projectOrder],
+    [projectGroups, activeFilter, placeable, tasksById, projectsById, holdPlain, view.projectOrder],
   );
+  const hasGroups = projectGroups.length > 0 || placeable.length > 0;
+  // The Inbox reads every 3 s, the items every 30 s: when the question row a proposal sat under leaves or is replaced by
+  // another question (answered in the terminal), the proposal's own status is stale. Read the items again at once, and
+  // until that read lands show a proposal that would move under ANOTHER question plain, never as that question's answer.
+  const qc = useQueryClient();
+  // Only a change of the question ROW counts (it left, or another question took its place, also under the same key); a proposal that turns plain because
+  // its own status changed (open -> unknown) triggers no read, so one read never causes the next.
+  const anchors = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const g of placeWatcherItems(projectGroups, placeable, tasksById, projectsById)) {
+      for (const w of g.watchers ?? []) if (w.pairedWith !== null) m.set(w.item.itemId, w.pairedWith.question);
+    }
+    return m;
+  }, [projectGroups, placeable, tasksById, projectsById]);
+  const anchorsBefore = useRef<Map<string, string>>(new Map());
+  useEffect(() => {
+    const rows = new Set(projectGroups.flatMap((g) => g.sessions.flatMap((sg) => sg.items.map((i) => rowIdentity(sg.sessionUuid, i)))));
+    const listed = new Set(placeable.map((w) => w.itemId));
+    const stale = [...anchorsBefore.current]
+      .filter(([id, row]) => listed.has(id) && (!rows.has(row) || (anchors.has(id) && anchors.get(id) !== row)))
+      .map(([id]) => id);
+    anchorsBefore.current = anchors;
+    if (stale.length === 0) return;
+    const now = Date.now();
+    setHeld((h) => new Map([...h, ...stale.map((id) => [id, now] as const)]));
+    void qc.invalidateQueries({ queryKey: itemKeys.list });
+  }, [anchors, projectGroups, placeable, qc]);
+  // The sheet of a watcher's item lives here, keyed by item id, so a proposal that moves between pair and plain keeps it.
+  const [watcherOpenId, setWatcherOpenId] = useState<string | null>(null);
+  const openWatcher = watchers.find((w) => w.itemId === watcherOpenId);
   const onReorderProject = (movedId: string, overId: string): void => {
     // Move inside the FULL saved order (also projects with no open item today) so they keep their slot.
     const visible = orderedGroups.map((g) => g.projectId);
@@ -161,7 +218,7 @@ export default function InboxPage() {
           <ReminderBanners problems={reminders.problems} nameOf={nameOf} onRetry={reminders.refetch} />
           <MailFailedBanner />
           <FoldReminders reminders={folds.reminders} error={folds.error} />
-          <AssistantItems items={assistantItems.items} error={assistantItems.error} />
+          <AssistantItems items={otherItems} error={assistantItems.error} />
           {created && (
             <div className="inbox-banner is-ok" role="status" data-testid="inbox-reminder-created">
               <div className="inbox-banner-body">
@@ -173,7 +230,7 @@ export default function InboxPage() {
             </div>
           )}
 
-          {!isLoading && projectGroups.length === 0 && !reminders.problems.any && folds.reminders.length === 0 && assistantItems.items.length === 0 && (
+          {!isLoading && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && otherItems.length === 0 && (
             // A07 teaching empty state — copy lifted VERBATIM from the approved
             // prototype (Spec/prototype/screens/inbox.js). One sentence + exactly
             // one action (go to the board, where the running work lives). The
@@ -226,7 +283,7 @@ export default function InboxPage() {
           )}
 
           {/* Filter chips, then one dark-glass card per project (inbox-cards.css). */}
-          {projectGroups.length > 0 && (
+          {hasGroups && (
             <InboxFilterBar
               counts={counts}
               active={activeFilter}
@@ -234,7 +291,7 @@ export default function InboxPage() {
               damagedLines={reminders.problems.corruptLines}
             />
           )}
-          {projectGroups.length > 0 && (
+          {orderedGroups.length > 0 && (
             <InboxGroupList
               groups={orderedGroups}
               tasksById={tasksById}
@@ -242,8 +299,11 @@ export default function InboxPage() {
               onToggle={view.toggleCollapsed}
               onReorderProject={onReorderProject}
               reminderUi={reminderUi}
+              onOpenWatcher={setWatcherOpenId}
             />
           )}
+          {/* A sibling of the rows: a portaled dialog bubbles React events up the tree, and a row's click would reopen it. */}
+          {openWatcher !== undefined && <AssistantItemDialog item={openWatcher} onClose={() => setWatcherOpenId(null)} />}
         </div>
       </div>
       {newOpen && (

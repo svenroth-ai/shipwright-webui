@@ -26,7 +26,7 @@ const POLL_MS = 30_000;
 /** Answers that mean "no Leadwright surface here", not "Leadwright is broken" (as for the fold reminders). */
 const QUIET = new Set(["leadwright_absent", "host_not_allowed"]);
 
-export function useAssistantItems(): { items: AssistantItemView[]; error: unknown; isPending: boolean; unread: boolean } {
+export function useAssistantItems(): { items: AssistantItemView[]; error: unknown; isPending: boolean; unread: boolean; readAt: number } {
   const query = useQuery({
     queryKey: itemKeys.list,
     queryFn: fetchAssistantItems,
@@ -42,5 +42,8 @@ export function useAssistantItems(): { items: AssistantItemView[]; error: unknow
     isPending: query.isPending,
     error: answered ? query.error : null,
     unread: query.isError && !refused && query.data === undefined,
+    // When the list last came back from the server (0 before the first read): the Inbox releases a held proposal only
+    // after a read that landed later than the hold (WU 12 rework).
+    readAt: query.dataUpdatedAt,
   };
 }

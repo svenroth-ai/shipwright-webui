@@ -22,13 +22,15 @@ const NO_OPEN = "button,a,input,select,textarea,label,[data-no-open]";
 
 interface Props {
   itemKey: string;
+  /** The DOM id of the row's title (the question): a watcher's proposal paired under the row points at it with aria-describedby. */
+  rowId?: string;
   sessionUuid: string;
   model: InboxRowModel;
   task: ExternalTask | undefined;
   onOpen: () => void;
 }
 
-export function InboxRow({ itemKey, sessionUuid, model, task, onOpen }: Props) {
+export function InboxRow({ itemKey, rowId, sessionUuid, model, task, onOpen }: Props) {
   const timeAgo = useMemo<string | null>(() => {
     const stamp = task?.launchedAt ?? task?.createdAt;
     return stamp ? formatRelativeTime(stamp) : null;
@@ -52,7 +54,7 @@ export function InboxRow({ itemKey, sessionUuid, model, task, onOpen }: Props) {
           <span className={`inbox-chip is-${model.chip.tone}`} data-testid={`inbox-chip-${itemKey}`}>
             {model.chip.label}
           </span>
-          <h3 className="m-0 min-w-0 flex-1 basis-full text-sm font-medium leading-snug [overflow-wrap:anywhere] md:basis-0">
+          <h3 id={rowId} className="m-0 min-w-0 flex-1 basis-full text-sm font-medium leading-snug [overflow-wrap:anywhere] md:basis-0">
             <button
               type="button"
               onClick={onOpen}

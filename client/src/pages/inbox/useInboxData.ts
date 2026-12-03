@@ -35,6 +35,8 @@ export interface InboxData {
   projectGroups: ProjectGroup[];
   openCount: number;
   isLoading: boolean;
+  /** The task list's first read is still on its way (a watcher's proposal is placed only once tasks are known, WU 12 rework). */
+  tasksLoading: boolean;
   tasksById: Map<string, ExternalTask>;
 }
 
@@ -101,7 +103,7 @@ export function useInboxData(): InboxData {
     [projectGroups],
   );
 
-  return { projectGroups, openCount, isLoading, tasksById };
+  return { projectGroups, openCount, isLoading, tasksLoading: tasksQuery.isLoading, tasksById };
 }
 
 function groupBySession(items: InboxItem[]): SessionGroup[] {

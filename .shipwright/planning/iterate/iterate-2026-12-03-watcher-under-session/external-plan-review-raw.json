@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "1. **Category** \u2014 approach \u00b7 **Severity** \u2014 high  \n   **Finding** \u2014 The plan pairs a proposal with the last visible session for the same task. If two sessions share a task, the proposal can appear under the wrong question, and its \u201cquestion above\u201d copy and screen-reader description will reinforce that mismatch.  \n   **Suggestion** \u2014 Match on the watched session\u2019s UUID if the existing payload exposes it. If `sessionTaskId` is the only identifier, pair only when it identifies a single eligible session in the unfiltered Inbox. Render ambiguous matches as plain rows and test that changing the order of two sessions on the same task does not change placement.\n\n2. **Category** \u2014 edge-case \u00b7 **Severity** \u2014 medium  \n   **Finding** \u2014 The plan renders the proposal after all cards for a session but describes it using a single card ID. If a session has multiple cards, the visually preceding card and the `aria-describedby` target can differ. The single-card acceptance fixture would miss this.  \n   **Suggestion** \u2014 Define the anchor explicitly. Use the matching question card when the payload identifies it, or render the proposal plain when the question card is ambiguous. Add a multi-card case that checks both adjacency and the description target.\n\n3. **Category** \u2014 dependency \u00b7 **Severity** \u2014 medium  \n   **Finding** \u2014 The unknown-task fallback specifies where the plain row goes, but the plan leaves open which existing fields supply the session name and Discuss destination when task lookup fails. The Unassigned row still needs both.  \n   **Suggestion** \u2014 Confirm which watcher fields supply the question line and reuse the existing Discuss navigation. Extend the unknown-task test to verify that the description names the session and Discuss opens the watched terminal.\n\nKeeping placement in the client and reusing the existing assistant actions is proportionate to this change. Resolve session and question identity before shipping, since placement determines the context in which the operator approves the proposal.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Review Findings\n\n- **Category: edge-case \u2014 Severity: medium**\n  **Finding:** Pairing is by `sessionTaskId == session group taskId`, with \"the last session group of that task\" chosen when several exist. If a task has multiple session rows in the Inbox (e.g., a session per question/attempt), the watcher's answer can be paired to the wrong row, and `aria-describedby` will point at a row the proposal doesn't answer. Also, `PlacedWatcher.pairedWith.sessionUuid` vs the Inbox row's id (`inbox-q-<key>` keyed by inbox item key) needs a deterministic derivation \u2014 the plan implies it but doesn't state it.\n  **Suggestion:** Pin down the mapping explicitly: pair only when exactly one session row matches, or when the watcher payload carries the session uuid, match on that; document the fallback (plain row) when ambiguous rather than silently picking \"last\".\n\n- **Category: edge-case \u2014 Severity: medium**\n  **Finding:** The two data sources (`/api/org/assistant-items` and `/api/external/inbox`) are independent reads. A watcher item can reference a session whose Inbox row was removed in the moments between fetches, or vice versa. The plain-row fallback handles the watcher-orphan case, but the reverse (session row exists, watcher item says `question: \"gone\"` but still arrives) is covered only by the `gone` check \u2014 confirm `gone` is the only staleness signal and that a non-`gone` watcher whose session row vanished renders plain (AC3 covers the task-missing case, not the transient-race case).\n  **Suggestion:** Add a unit test for \"watcher item present, session task exists, but no session row in this render\" \u2192 plain placement, and note in the ADR that placement is recomputed each render (not cached), so races self-heal on the next poll.\n\n- **Category: risk \u2014 Severity: low**\n  **Finding:** AC1 asserts `inbox-assistant-items-group` does not exist, meaning the \"Your assistants\" group must be removed entirely when only watcher items remain after re-routing. The plan covers this (\"group list shown when only watchers exist\") but the existing `AssistantItems.watcher.test.tsx` rewrite is the regression point \u2014 the header count (\"Open\") must now include paired watchers while the group disappears, which is easy to get subtly wrong.\n  **Suggestion:** Add an explicit unit assertion that the Open/Awaiting-reply chip counts include watchers while the \"Your assistants\" group node is absent.\n\n- **Category: edge-case \u2014 Severity: low**\n  **Finding:** The spec says \"if the filter hides the session row, the paired item is shown plain.\" The plan's `watchersShownUnder(filter)` plus \"place watchers after filtering\" appears to handle this, but the interaction with placement ordering isn't tested in the listed cases (pair at 375px, gone hidden, plain). A filter that hides session rows but not watcher items is a distinct state worth an assertion.\n  **Suggestion:** Add one unit/e2e case: filter active that hides the session row \u2192 watcher renders `data-placement=\"plain\"` in the correct project group.\n\n- **Category: dependency \u2014 Severity: low**\n  **Finding:** The change requires an `id` on `InboxRow`/`InboxCard` (`inbox-q-<key>`). If those components are used elsewhere (other pages, e2e selectors relying on absence of ids), adding ids is low-risk but should be checked for uniqueness \u2014 multiple groups could theoretically render the same inbox key if the same item appears in more than one context.\n  **Suggestion:** Verify key uniqueness across the rendered Inbox before relying on it as an `aria-describedby` target; if keys can repeat, namespace the id by group.\n\n- **Category: approach \u2014 Severity: low**\n  **Finding:** The rejected alternative (new `InboxItem` kind) is correctly rejected \u2014 mixing Leadwright items into the server's inbox contract would be over-production. The chosen composition approach (`watcherPlacement.ts` pure module + dedicated row component) is proportionate. One nit: `withWatcherCounts` as a separate exported helper risks count logic drifting from placement logic.\n  **Suggestion:** Have `placeWatcherItems` return the placed count alongside the groups so counts can't diverge from placement.\n\n## Overall Assessment\n\nThe approach is sound and well-scoped: pure placement module, no contract changes, correct rejection of the alternative, and good test coverage planned. The main gaps are edge-case determinism (multi-session-task pairing, filter-hides-row plain fallback) that should be pinned down with explicit tests before shipping.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-03-watcher-under-session",
+    "at": "2026-12-03T06:11:33.528926+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

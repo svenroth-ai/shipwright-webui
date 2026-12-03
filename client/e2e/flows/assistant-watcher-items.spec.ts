@@ -5,12 +5,14 @@
  * no Leadwright CLI and no session, so the items list is answered in the browser (as the messages flow does); the
  * server projection, the CLI round trip and the transcript check are the server's own tests (org-watch.test.ts).
  *
- * What only a browser can show: at 375 px the item reads "Proposed: <answer>", its question line is the target of the
- * row's aria-describedby, Approve / Decline / Discuss are visible, a watcher that does not act says up front that
- * Approve does not send, an answered question shows no buttons, and pressing Approve calls the approve route and
- * touches no session.
+ * What only a browser can show: at 375 px the item reads "Proposed: <answer>", it sits indented right under the
+ * session row of the question it answers in that project's group (WU 12 rework, mockup 01-inbox ax-pair) and its
+ * aria-describedby names that question, Approve / Decline / Discuss are visible, a watcher that does not act says up
+ * front that Approve does not send, an answered proposal is gone from the Inbox, a proposal whose session has no row is
+ * a plain row naming the session, and pressing Approve calls the approve route and touches no session. The board (the
+ * task, its project and the session's question) is answered in the browser too.
  */
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
@@ -29,6 +31,18 @@ function writeState() {
 const watcher = (over: Record<string, unknown> = {}) => ({ stage: "acts", form: "answer", proposedAnswer: "Keep it one release.", why: "a watcher proposes", question: "open", questionText: "Keep the old flag?", sessionTitle: "Weekly plan", ...over });
 const item = (w: Record<string, unknown>) => ({ itemId: "item-w", kind: "watcher_answer", assistantId: "watcher", assistantName: "Campaign assistant", at: AT, reason: null, outputName: null, sessionTaskId: "task-7", messageText: null, messageToName: null, watcher: w });
 
+const SESSION = "7c1b2a3d-7777-4777-8777-777777777777";
+const PROJECTS = [{ id: "proj-a", name: "Shipwright", path: "C:/tmp/a", profile: "generic", status: "active", lastActive: AT, createdAt: AT }];
+const TASK = { taskId: "task-7", sessionUuid: SESSION, cwd: "C:/tmp", pluginDirs: [], title: "Weekly plan", projectId: "proj-a", state: "idle", createdAt: AT, launchedAt: AT, inbox: { pendingToolUseIds: [], dismissedToolUseIds: [], lastProcessedByteOffset: 0 } };
+const QUESTION = { kind: "text_question", taskId: "task-7", sessionUuid: SESSION, taskTitle: "Weekly plan", questionId: "q-7", questionText: "Keep the old flag?", bestEffort: true };
+
+/** The board: task-7 in project Shipwright; with `withRow` its session asks a question in the Inbox. */
+async function board(page: Page, { withRow }: { withRow: boolean }) {
+  await page.route("**/api/projects", (r) => r.fulfill({ json: { data: PROJECTS } }));
+  await page.route("**/api/external/tasks*", (r) => r.fulfill({ json: { tasks: [TASK] } }));
+  await page.route("**/api/external/inbox", (r) => r.fulfill({ json: { items: withRow ? [QUESTION] : [] } }));
+}
+
 test.describe("A watcher's proposed answer (assistant-sessions WU 12)", () => {
   test.use({ viewport: { width: 375, height: 812 } });
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
@@ -41,6 +55,7 @@ test.describe("A watcher's proposed answer (assistant-sessions WU 12)", () => {
     page.on("request", (r) => {
       if (r.url().includes("/api/terminal") || r.url().includes("/answer")) sessionTraffic.push(r.url());
     });
+    await board(page, { withRow: true });
     await page.route("**/api/org/assistant-items", (route) => route.fulfill({ json: { items: [item(watcher())] } }));
     let approved = 0;
     await page.route("**/api/org/items/item-w/approve", (route) => {
@@ -50,9 +65,20 @@ test.describe("A watcher's proposed answer (assistant-sessions WU 12)", () => {
     await page.goto("/inbox");
     await expect(page.getByTestId("inbox-assistant-item-title-item-w")).toHaveText("Proposed: Keep it one release.");
     const row = page.getByTestId("inbox-assistant-item-item-w");
+    await expect(row).toHaveAttribute("data-placement", "pair");
+    // In the project's group, right under the question row, indented, and described by that question.
+    const group = page.getByTestId("inbox-project-group-proj-a");
+    await expect(group.getByTestId("inbox-assistant-item-item-w")).toHaveCount(1);
+    await expect(page.getByTestId("inbox-assistant-items-group")).toHaveCount(0);
+    const order = await group.locator('[role="listitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+    expect(order).toEqual(["inbox-card-q-7", "inbox-assistant-item-item-w"]);
+    const question = await page.getByTestId("inbox-card-q-7").boundingBox();
+    const pair = await row.boundingBox();
+    expect(pair!.x).toBeGreaterThan(question!.x + 10);
+    expect(pair!.y).toBeGreaterThan(question!.y);
     const describedBy = await row.getAttribute("aria-describedby");
     expect(describedBy).toBeTruthy();
-    await expect(page.locator(`[id="${describedBy}"]`)).toContainText("Keep the old flag?");
+    await expect(page.locator(`[id="${describedBy}"]`)).toHaveText("Keep the old flag?");
     for (const verb of ["approve", "decline", "discuss"]) await expect(page.getByTestId(`inbox-assistant-item-actions-item-w-${verb}`)).toBeVisible();
     await page.getByTestId("inbox-assistant-item-actions-item-w-approve").click();
     await expect.poll(() => approved).toBe(1);
@@ -63,20 +89,53 @@ test.describe("A watcher's proposed answer (assistant-sessions WU 12)", () => {
   test("a watcher that only proposes says Approve does not send", async ({ page }) => {
     removeLeadsPath(LEADS_ROOT);
     writeState();
+    await board(page, { withRow: true });
     await page.route("**/api/org/assistant-items", (route) => route.fulfill({ json: { items: [item(watcher({ stage: "proposes" }))] } }));
     await page.goto("/inbox");
     await expect(page.getByTestId("inbox-assistant-item-actions-item-w-note")).toContainText("pproving sends this answer only if");
   });
 
   // @covers FR-01.71
-  test("a question answered in the terminal shows Already answered and no buttons", async ({ page }) => {
+  test("a proposal whose question was answered is not in the Inbox at all, nor counted", async ({ page }) => {
     removeLeadsPath(LEADS_ROOT);
     writeState();
-    await page.route("**/api/org/assistant-items", (route) => route.fulfill({ json: { items: [item(watcher({ question: "gone", questionText: null }))] } }));
+    await board(page, { withRow: false });
+    // A second, open proposal in the same response proves the response was applied before the absence is checked.
+    const control = { ...item(watcher()), itemId: "item-c" };
+    await page.route("**/api/org/assistant-items", (route) => route.fulfill({ json: { items: [item(watcher({ question: "gone", questionText: null })), control] } }));
     await page.goto("/inbox");
-    await expect(page.getByTestId("inbox-assistant-item-title-item-w")).toHaveText("Already answered in the terminal, nothing sent");
-    await expect(page.getByTestId("inbox-assistant-item-actions-item-w-approve")).toHaveCount(0);
-    await expect(page.getByTestId("inbox-assistant-item-actions-item-w-decline")).toHaveCount(0);
-    await expect(page.getByTestId("inbox-assistant-item-actions-item-w-discuss")).toHaveCount(0);
+    await expect(page.getByTestId("inbox-assistant-item-item-c")).toBeVisible();
+    await expect(page.getByTestId("inbox-assistant-item-item-w")).toHaveCount(0);
+    await expect(page.getByTestId("inbox-header-count")).toHaveText("(1 open)");
+  });
+
+  // @covers FR-01.71
+  test("a proposal whose session has no row is a plain row in the project's group that names the session", async ({ page }) => {
+    removeLeadsPath(LEADS_ROOT);
+    writeState();
+    await board(page, { withRow: false });
+    await page.route("**/api/org/assistant-items", (route) => route.fulfill({ json: { items: [item(watcher())] } }));
+    await page.goto("/inbox");
+    const row = page.getByTestId("inbox-project-group-proj-a").getByTestId("inbox-assistant-item-item-w");
+    await expect(row).toHaveAttribute("data-placement", "plain");
+    const describedBy = await row.getAttribute("aria-describedby");
+    await expect(page.locator(`[id="${describedBy}"]`)).toContainText('The session "Weekly plan"');
+    for (const verb of ["approve", "decline", "discuss"]) await expect(page.getByTestId(`inbox-assistant-item-actions-item-w-${verb}`)).toBeVisible();
+  });
+
+  // @covers FR-01.71
+  test("a proposal for a task not on the board is a plain row in Unassigned that names the session", async ({ page }) => {
+    removeLeadsPath(LEADS_ROOT);
+    writeState();
+    await page.route("**/api/projects", (r) => r.fulfill({ json: { data: PROJECTS } }));
+    await page.route("**/api/external/tasks*", (r) => r.fulfill({ json: { tasks: [] } }));
+    await page.route("**/api/external/inbox", (r) => r.fulfill({ json: { items: [] } }));
+    await page.route("**/api/org/assistant-items", (route) => route.fulfill({ json: { items: [item(watcher())] } }));
+    await page.goto("/inbox");
+    const row = page.getByTestId("inbox-project-group-unassigned").getByTestId("inbox-assistant-item-item-w");
+    await expect(row).toHaveAttribute("data-placement", "plain");
+    const describedBy = await row.getAttribute("aria-describedby");
+    await expect(page.locator(`[id="${describedBy}"]`)).toContainText('The session "Weekly plan"');
+    await expect(page.getByTestId("inbox-assistant-item-actions-item-w-discuss")).toBeEnabled();
   });
 });
