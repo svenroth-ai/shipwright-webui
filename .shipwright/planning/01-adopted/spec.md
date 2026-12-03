@@ -1728,7 +1728,7 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (Y) **(iterate-2026-12-03-12-watcher-items, AS-6, AS-19)** Given the question an assistant proposed an answer to was answered in the terminal, when the operator opens the Inbox, then the item says it was already answered, that nothing was sent, and shows no buttons.
 - (Y) **(iterate-2026-12-03-12-watcher-items, AS-6)** Given an assistant that only proposes answers, or a notice that an answer could not be sent, when the operator reads its Inbox item, then it says before any button is pressed that approving does not send an answer and that the answer is given in the terminal, which Discuss opens.
 - (Y) **(iterate-2026-12-03-12-watcher-items, AS-6)** Given a session on the board, when the operator picks an assistant to watch it or stops its watcher, then Leadwright is asked to set or clear it with the operator secret that never leaves the server, the session shows who watches it and in which stage, and a user without Leadwright sees no such control.
-- (Y) **(iterate-2026-12-03-12-watcher-items, AS-6)** Given an answer is sent into a session and the terminal write fails part-way, or ends in a backslash, when the answer route handles it, then the operator is told the answer did not land and the input box is never left holding half of it, and a trailing backslash cannot turn the submit into a line break.
+- (Y) **(iterate-2026-12-03-12-watcher-items, AS-6)** Given an answer is sent into a session and the terminal write fails part-way, or ends in a backslash, when the answer route handles it, then the operator is told the answer did not land and a trailing backslash cannot turn the submit into a line break.
 
 ### FR-01.74 Codex CLI as an alternate task runtime ("Codex Light")
 

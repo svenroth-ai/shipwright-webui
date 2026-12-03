@@ -1,0 +1,1 @@
+An assistant's proposed answer to a question in a session it watches shows in the Inbox as Proposed with the answer, tied to its question, with Approve, Decline and Discuss; a question already answered in the terminal reads Already answered with no buttons, and an assistant that only proposes says up front that Approve does not send

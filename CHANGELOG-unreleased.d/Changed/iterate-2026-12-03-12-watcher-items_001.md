@@ -1,0 +1,1 @@
+Reads of a held message and of the item list no longer share one deadline, the item list stops refetching on window focus, and a decision in flight is held until the Leadwright process has really ended

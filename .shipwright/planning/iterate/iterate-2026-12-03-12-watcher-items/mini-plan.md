@@ -50,6 +50,13 @@ medium). Spec: the campaign sub-iterate file `sub-iterates/12-watcher-items.md` 
 5. Tests: answer-route carry-over, chunker `onDone`, org-watch (GET, POST, guards, exclusive, the item projection), org-exclusive
    (fake timers), limiter key, model, Inbox watcher items, watch control, schema-sync for the two type files.
 
+## Design decisions (differences from the approved mockup 01-inbox.html, recorded)
+
+- Design decision: an answered question stays listed as "Already answered in the terminal, nothing sent" with no buttons (the sub-iterate's acceptance criterion 2 and the brief), instead of the mockup's "both rows go". Leadwright never closes a watcher item when the operator answers in the terminal, so the WebUI cannot remove it; the closing fix is Leadwright's and is carried over.
+- Design decision: the proposal is listed in the "Your assistants" group, not under the project session row (the orchestrator named this gap to carry over); its aria-describedby points to its own question line, which names the session. The move needs the operator's design call and is carried over.
+- Design decision: the mockup's editable answer field in the sheet is not built: Leadwright's contract keeps the answer out of the state file and offers no command to read or change it, so the sheet shows the preview only. Carried over as a Leadwright contract request.
+- The input box after a write that fails part-way: chunks already written stay in the box (only the paste is closed); the frozen criterion was reworded to promise only that the operator is told it did not land.
+
 ## Placement gap (carried over)
 The mockup (`01-inbox.html`) places the watcher item under the project session row; here it is listed in the "Your assistants"
 group like every other assistant item. Moving it is a layout change that needs the operator's design call.

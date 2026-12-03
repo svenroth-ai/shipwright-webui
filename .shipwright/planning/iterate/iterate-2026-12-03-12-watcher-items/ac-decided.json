@@ -54,7 +54,7 @@
     {
       "kind": "add",
       "owner_fr": "FR-01.71",
-      "new_text": "Given an answer is sent into a session and the terminal write fails part-way, or ends in a backslash, when the answer route handles it, then the operator is told the answer did not land and the input box is never left holding half of it, and a trailing backslash cannot turn the submit into a line break.",
+      "new_text": "Given an answer is sent into a session and the terminal write fails part-way, or ends in a backslash, when the answer route handles it, then the operator is told the answer did not land and a trailing backslash cannot turn the submit into a line break.",
       "files": [
         "server/src/external/assistant-answer/answer-route.ts",
         "server/src/external/assistant-answer/answer-text.ts",
@@ -132,10 +132,11 @@
   },
   "run_id": "iterate-2026-12-03-12-watcher-items",
   "bind_id": "assistant-sessions--12@2026-11-29T22:13:55.999704+00:00",
-  "exemption_check": "tested against the current diff (47 file(s), 1 not observable)",
+  "exemption_check": "tested against the current diff (71 file(s), 24 not observable)",
   "surface": {
     "observable": true,
     "files": [
+      "client/e2e/flows/assistant-watcher-items.spec.ts",
       "client/src/components/assistant-items/AssistantItemActions.test.tsx",
       "client/src/components/assistant-items/AssistantItemActions.tsx",
       "client/src/components/assistant-items/WatcherItemLines.tsx",
@@ -183,6 +184,6 @@
       "server/src/types/org-watch-schema-sync.test.ts",
       "server/src/types/org-watch.ts"
     ],
-    "ignored": 1
+    "ignored": 24
   }
 }

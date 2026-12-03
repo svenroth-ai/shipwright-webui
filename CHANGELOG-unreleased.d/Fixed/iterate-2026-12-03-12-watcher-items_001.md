@@ -1,0 +1,1 @@
+An answer sent into a session no longer turns into a line break when it ends in a backslash, a terminal write that fails part-way is reported as not delivered, and the check that the input box is empty looks only at the real input box
