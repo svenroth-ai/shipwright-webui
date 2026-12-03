@@ -65,7 +65,7 @@ const get = (hono: Hono, taskId = "task-1") => hono.request(`/api/org/tasks/${ta
 describe("GET /api/org/tasks/:taskId/watch", () => {
   // @covers FR-01.71
   it("says who watches the task and lists the assistants that may be put on it (not archived), by name", async () => {
-    write({ watchedBy: { "task-1": { assistant: "writer", setBy: "you", at: AT } } });
+    write({ watchedBy: { "task-1": { assistant: "writer", setBy: "operator", at: AT } } });
     const res = await get(readApp());
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
@@ -86,7 +86,7 @@ describe("GET /api/org/tasks/:taskId/watch", () => {
   it("an unwatched task has no watcher; a watcher whose record is gone keeps its id", async () => {
     write();
     expect(await (await get(readApp())).json()).toMatchObject({ assistantId: null, assistantName: null, stage: null, at: null });
-    write({ watchedBy: { "task-1": { assistant: "ghost", setBy: "you", at: AT } } });
+    write({ watchedBy: { "task-1": { assistant: "ghost", setBy: "operator", at: AT } } });
     expect(await (await get(readApp())).json()).toMatchObject({ assistantId: "ghost", assistantName: "ghost", stage: null });
   });
 
@@ -107,8 +107,8 @@ describe("GET /api/org/tasks/:taskId/watch", () => {
 });
 
 describe("POST /api/org/tasks/:taskId/watch - `leadwright watch set|clear`", () => {
-  const setReply = (over: Record<string, unknown> = {}) => ({ contractVersion: 1, ok: true, command: "watch set", taskId: "task-1", watch: { assistant: "writer", setBy: "you", at: AT }, changed: true, ...over });
-  const clearReply = (over: Record<string, unknown> = {}) => ({ contractVersion: 1, ok: true, command: "watch clear", taskId: "task-1", cleared: { assistant: "writer", setBy: "you", at: AT }, ...over });
+  const setReply = (over: Record<string, unknown> = {}) => ({ contractVersion: 1, ok: true, command: "watch set", taskId: "task-1", watch: { assistant: "writer", setBy: "operator", at: AT }, changed: true, ...over });
+  const clearReply = (over: Record<string, unknown> = {}) => ({ contractVersion: 1, ok: true, command: "watch clear", taskId: "task-1", cleared: { assistant: "writer", setBy: "operator", at: AT }, ...over });
 
   // @covers FR-01.71
   it("set calls the CLI once with the secret on stdin only", async () => {
@@ -139,10 +139,10 @@ describe("POST /api/org/tasks/:taskId/watch - `leadwright watch set|clear`", () 
   it("a Leadwright refusal comes back as its status, not as success", async () => {
     write();
     const refused = { ...refusal("not-found"), command: "watch set" };
-    const { hono } = writeApp([contractReply(), { stdout: refused, code: 1 }]);
+    const { hono } = writeApp([contractReply(), { stdout: refused, code: 6 }]);
     const res = await post(hono, "task-1", { assistant: "writer" });
-    expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(res.status).toBeLessThan(500);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: "not_found" });
   });
 
   // @covers FR-01.71
