@@ -3,7 +3,7 @@
 - **Run ID:** iterate-2026-12-03-watcher-under-session
 - **Type:** change (MODIFY)
 - **Complexity:** medium
-- **Status:** draft
+- **Status:** implemented
 - **Reference:** rework of assistant-sessions WU 12 (PR #671, 9562460c); operator design call 2026-12-03 on the two design
   decisions WU 12 recorded against mockup `01-inbox.html` (placement, answered item left listed).
 

@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-03-watcher-under-session",
+  "date": "2026-12-03",
+  "section": "Iterate - change: a watcher's proposed answer under the Inbox session row it answers",
+  "title": "A watcher's proposed answer sits under the Inbox session row it answers",
+  "context": "WU 12 listed a watcher's proposal in the Inbox's Your assistants group and kept an answered one listed without buttons, two recorded deviations from the approved 01-inbox mockup (ax-pair row). The operator decided to follow the mockup.",
+  "decision": "Client-only placement (watcherPlacement.ts): an open proposal is a hooked, indented row right under its task's current session's only awaiting row, tied by aria-describedby; otherwise a plain row in the task's project group (Unassigned when unknown). Answered proposals are not listed or counted; watcher items leave Your assistants.",
+  "consequences": "No server change. A question row is identified by session, key and question text; a moved row triggers an items re-read and holds the proposal plain until a later read lands. Carried over: Leadwright never closes a moved-turn item; a first-look skew for non-menu questions is display only.",
+  "rationale": "Follows the approved mockup and never guesses a pairing: ambiguity, an unknown question or an unknown session shows the proposal plain, so it is never presented as the answer to a question it may not answer.",
+  "rejected": "A new InboxItem kind for proposals (widens the server inbox contract for a client-only placement); pairing with the task's last session or after any row of the session (guesses).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-03-watcher-under-session.md"
+}

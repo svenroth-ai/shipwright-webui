@@ -1,0 +1,1 @@
+Inbox: a watcher's proposed answer now sits directly under the session row of the question it answers, inside that project's group (a plain row there when the session has no row), no longer in Your assistants, and it leaves the Inbox once the question is answered.

@@ -1,0 +1,105 @@
+{
+  "run_id": "iterate-2026-12-03-watcher-under-session",
+  "date": "2026-12-03T06:33:46.906124Z",
+  "event_at": "2026-12-03T01:46:13.297858+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "prior_source": "keyword",
+  "branch": "iterate/iterate-watcher-under-session",
+  "spec": ".shipwright/planning/iterate/iterate-2026-12-03-watcher-under-session.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-03-watcher-under-session",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "An open proposal sits right under its session's only awaiting row in the project group, indented with a hook, aria-describedby on that row's question title",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/AssistantItems.watcher.test.tsx pair test + client/src/pages/inbox/watcherPlacement.test.ts pairs test + client/e2e/flows/assistant-watcher-items.spec.ts pair test (order, indent, describedby) PASSED"
+      },
+      {
+        "behavior": "A watcher proposal is not listed in the Your assistants group; other assistant items stay there",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/AssistantItems.watcher.test.tsx other items test PASSED"
+      },
+      {
+        "behavior": "An answered (gone) proposal is not listed and not counted",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/watcherPlacement.test.ts answered test + client/e2e/flows/assistant-watcher-items.spec.ts gone test with control item PASSED"
+      },
+      {
+        "behavior": "No awaiting row, several awaiting rows, notice-only row, unknown question, other session of the task: plain row in the project group",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/watcherPlacement.test.ts plain/ambiguous/notice/unknown/current-session tests PASSED"
+      },
+      {
+        "behavior": "No session row: plain row in the task's project group (created when missing); task not on board: Unassigned",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/watcherPlacement.test.ts no-row and Unassigned tests + client/e2e/flows/assistant-watcher-items.spec.ts plain and Unassigned tests PASSED"
+      },
+      {
+        "behavior": "Counts and filters: proposals count under Open and Awaiting reply and the header total, hidden under other filters; empty state",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/AssistantItems.watcher.test.tsx filter/count/empty tests + client/src/pages/inbox/watcherPlacement.test.ts counts test PASSED"
+      },
+      {
+        "behavior": "Two sessions of one task: the proposal renders once, unique session-scoped row id",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/AssistantItems.watcher.test.tsx two-sessions test PASSED"
+      },
+      {
+        "behavior": "Task list loading: proposal neither shown nor counted",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/AssistantItems.watcher.test.tsx loading test PASSED"
+      },
+      {
+        "behavior": "Question row leaves: items re-read at once, answered proposal leaves (mutation-checked)",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/AssistantItems.watcher.test.tsx re-read test PASSED"
+      },
+      {
+        "behavior": "Another question replaces the row (also under a task-named key): proposal held plain until a later read lands, also when the re-read fails (mutation-checked)",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/AssistantItems.watcher.test.tsx replaced-question and terminal_prompt tests PASSED"
+      },
+      {
+        "behavior": "A menu question the server read that differs from the row's question: plain",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/watcherPlacement.test.ts menu question test PASSED"
+      },
+      {
+        "behavior": "Actions Approve, Decline, Discuss unchanged; Approve types nothing into the session",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/assistant-watcher-items.spec.ts + assistant-item-actions e2e PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 12,
+      "tested": 12,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 3,
+      "covered_acs": 3
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "cmd /c npm --prefix client run test:e2e:chromium -- assistant-watcher-items assistant-item-actions inbox-triage-look 02-inbox",
+    "exit_code": 0,
+    "tests_run": 18,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\iterate-watcher-under-session\\.shipwright\\runs\\iterate-2026-12-03-watcher-under-session\\surface_verification.log",
+    "timestamp": "2026-12-03T06:30:32.158Z",
+    "attempts": 1,
+    "justification": "The watcher proposal flow and the Inbox flows were driven in real Chromium on the isolated stack: the proposal indented right under its question row in the project's group at 375 px with aria-describedby on that question, the three actions, Approve touching no session, the stage note, an answered proposal gone from the Inbox and not counted, a plain row naming the session when the session has no row, and a plain row in Unassigned for a task not on the board."
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_auth"
+  ]
+}
