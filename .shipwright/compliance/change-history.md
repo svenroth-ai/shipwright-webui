@@ -1,21 +1,21 @@
 # Commit Change Log
 
-Generated: 2026-11-30T09:51:10.989960+00:00
-Source-State: run=iterate-2026-11-30-reminders-not-installed-quiet base=a01f29df49d0 release=v0.36.0
-Consistency-audit: last run 2026-09-29 (62 days earlier) — PASS
-Total commits: 1064
+Generated: 2026-12-03T01:46:13.297858+00:00
+Source-State: run=iterate-2026-12-03-12-watcher-items base=9562460c724c
+Consistency-audit: last run 2026-09-29 (65 days earlier) — PASS
+Total commits: 1087
 
 ## Commit Distribution
 
 ```mermaid
 pie title Commit Types
-    "fix" : 411
-    "feat" : 287
-    "chore" : 173
-    "docs" : 88
+    "fix" : 414
+    "feat" : 304
+    "chore" : 172
+    "docs" : 90
+    "test" : 37
     "refactor" : 37
-    "test" : 36
-    "other" : 17
+    "other" : 18
     "ci" : 8
     "perf" : 5
     "build" : 2
@@ -23,10 +23,13 @@ pie title Commit Types
 
 ## Changes by Type
 
-### Fixes (fix) — 411 commits
+### Fixes (fix) — 414 commits
 
 | Date | Scope | Description | Commit |
 |------|-------|-------------|--------|
+| 2026-12-02 | mission-context | read FR-table cells by header name (Capability column) (#664) | f624926e311f |
+| 2026-12-02 | security | bump react-router, vite and katex to patched versions (#663) | c4c489d588e8 |
+| 2026-12-02 | security | bump ws to 8.23.1 (CVE-2026-140009) (#662) | 443c85822d31 |
 | 2026-11-30 | tasks | resolve a missing task cwd from the project, never the server dir (#645) | 92e140768295 |
 | 2026-11-28 | security | bump hono, @hono/node-server 2.x and @hono/node-ws (#638) | 9a7f77ed1d67 |
 | 2026-11-25 | terminal | write chunked pty input off the event loop (#632) (#633) | e58eb7025cb6 |
@@ -439,10 +442,27 @@ pie title Commit Types
 | 2026-04-11 | webui | resolve visual mockup deviations and 10 dead-write persistence gaps | 2fb62940177a |
 | 2026-04-11 | server | replace __dirname with ESM-compatible import.meta.url | db137a78054b |
 
-### Features (feat) — 287 commits
+### Features (feat) — 304 commits
 
 | Date | Scope | Description | Commit |
 |------|-------|-------------|--------|
+| 2026-12-03 | inbox | a watcher's proposed answer and the Watched by control (assistant-sessions 12) (#671) | 9562460c724c |
+| 2026-12-03 | org | messages between assistants on the pages and as Inbox items (assistant-sessions 7) (#669) | 0cb3f81621fc |
+| 2026-12-03 | learnings | edit and remove learnings lines through the Leadwright CLI (campaign assistant-sessions 14C) (#670) | 7803f9d82047 |
+| 2026-12-02 | org | Approve, Decline and Discuss on assistant items (campaign assistant-sessions 14D) (#668) | a24811adea86 |
+| 2026-12-02 | org | assistant Edit dialogs (campaign assistant-sessions 9B) (#667) | 704b03c6ab4d |
+| 2026-12-02 | assistant-answer | watcher answer route (campaign assistant-sessions 11) (#666) | 52e1ab292ff3 |
+| 2026-12-02 | board | task state, tags, search + filters; fix edit-dialog typing; faster triage (#665) | e38b150997c3 |
+| 2026-12-02 | assistant-sessions | start contract, live-test gate, plain-http guard (4A3) (#659) | 7b6eeb375110 |
+| 2026-12-02 | org | approvals, assistant items in the Inbox and the trust switch (campaign assistant-sessions 6) (#658) | 365c9be149d9 |
+| 2026-12-02 | org | new assistant wizard through the Leadwright CLI (campaign assistant-sessions 9A) (#657) | f52fc04d4328 |
+| 2026-12-02 | assistant-start | launch once across browser attach; liveness and interrupted state (campaign assistant-sessions 4A2) (#656) | 1acdb51874f8 |
+| 2026-12-02 | org | fold an assistant's learnings and remind in the Inbox (campaign assistant-sessions 10) (#654) | 61fd2dad68e8 |
+| 2026-12-02 | org | Org page tree, archived assistants and restore (campaign assistant-sessions 14A) (#655) | f06eb2862e14 |
+| 2026-12-01 | assistant-start | start route for Leadwright assistant tasks (campaign 4A1) (#653) | 03e214463689 |
+| 2026-12-01 | org | read-only assistant page (campaign assistant-sessions 14B) (#652) | c644ffb509ea |
+| 2026-12-01 | org | freeze legacy Leadwright writes; Leadwright CLI client and operator-route guard (campaign B2) (#651) | ae407786f363 |
+| 2026-11-30 | org | read assistants from leadwright.json, gate Leadwright features on it (campaign B1) (#649) | f4c5f7fbf721 |
 | 2026-11-30 | reminders | a missing reminder tool is a quiet setup state, not a fault (#646) | 68e55b63995a |
 | 2026-11-30 | board | whose session - one purple assistant pill per card (AS-3) (#641) | 18eb76a75ca7 |
 | 2026-11-28 | org | show the operator's own words a lead cites, and the learning label (#637) | 6b03b3c66995 |
@@ -731,11 +751,10 @@ pie title Commit Types
 | 2026-04-11 | types | add shared TypeScript type definitions | 111b1ee75c90 |
 | 2026-04-10 | server | scaffold Hono server with health endpoint, CORS, and error handling | b002cd6e5a40 |
 
-### Chores (chore) — 173 commits
+### Chores (chore) — 172 commits
 
 | Date | Scope | Description | Commit |
 |------|-------|-------------|--------|
-| 2026-11-30 | events | fold 1 event files older than 14 days into the archive | a01f29df49d0 |
 | 2026-11-18 | release | v0.34.1 (#614) | 50b61397a034 |
 | 2026-11-15 | compliance | reconcile B7 and H1 audit findings (#607) | ce715dba297b |
 | 2026-11-14 | events | switch to the per-run drops event layout (#606) | 591ed6ddb899 |
@@ -909,10 +928,12 @@ pie title Commit Types
 | 2026-04-11 | test | add missing test prerequisites and design artifacts | eb43882cf8e8 |
 | 2026-04-11 | client | scaffold Vite 6 + React 19 project with TailwindCSS 4 | 5e114b881034 |
 
-### Documentation (docs) — 88 commits
+### Documentation (docs) — 90 commits
 
 | Date | Scope | Description | Commit |
 |------|-------|-------------|--------|
+| 2026-11-30 | campaign | carry B1's review follow-ups into the B2 unit brief (#650) | 91f9dbc61a0c |
+| 2026-11-30 | campaign | sync the assistant-sessions units file with the live B1 spec (#648) | 1bb094718ff0 |
 | 2026-11-30 | spike | assistant-sessions spike findings (server PTY, menu keys, guard, env, CLI cold start) (#642) | 555ab307ba8a |
 | 2026-11-30 | campaign | apply the spike verdicts to the assistant-sessions plan (#643) | f6ebf390f6aa |
 | 2026-11-29 | lead-sessions | W0 mockups (#639) | 873e5e4d089f |
@@ -1002,6 +1023,48 @@ pie title Commit Types
 | 2026-04-13 | — | refresh README, guide, CLAUDE.md for Early Access first impression | fd9efff02ce4 |
 | 2026-04-11 | — | track agent_docs, planning, designs, and configs in git | 07b04211b083 |
 
+### Tests (test) — 37 commits
+
+| Date | Scope | Description | Commit |
+|------|-------|-------------|--------|
+| 2026-12-02 | server | make the uv resolver tests independent of a real uv on the machine (#661) | 245de02143e1 |
+| 2026-11-24 | — | CRLF-safe W1 fixtures and a home guard for Org/Lead e2e specs (#628) | d6828ba73dee |
+| 2026-11-13 | triage | split TriageItemRow tests under the 300-line cap; tighten bloat baseline (#600) | 4832243c263b |
+| 2026-10-09 | e2e | repair the 25 stale specs - full isolated suite green (#518) | 5e852211f1fa |
+| 2026-10-09 | e2e | specs 55/80/80b seed and clean up their own fixtures (#517) | f683c8b688be |
+| 2026-10-09 | client | disambiguate useSplitterKeydown test names (tag-binding gate) (#516) | bb3a3c8e444f |
+| 2026-10-07 | — | backfill @covers FR-01.38 tags on PR #465 mobile triage tests (#503) | c211320c44f2 |
+| 2026-07-30 | terminal | gate the drop-resync spec in CI and make its waits assertion-based (#336) | bedbb55f47db |
+| 2026-07-29 | mermaid | render real diagrams in a real browser so a dependency bump cannot pass green (#331) | fa475c1e6ae9 |
+| 2026-07-18 | traceability | webUI retrofit — @covers tags, manifest, RTM, D-orphan (reconciled to #287) (#289) | d19b6b9081fb |
+| 2026-07-15 | e2e | stop v0-9-5 replay-snapshot specs flaky-failing on Windows (harness half of #254) (#256) | daf1e386f8e8 |
+| 2026-07-15 | e2e | harness hardening — isolated suite, CI gate, visual regression, terminal byte-path guard (A00) (#252) | ed624369543a |
+| 2026-07-11 | e2e | repair the two ADR-038 schema E2E guards on an isolated store (D05/F19,F20) (#227) | 2bf31c211664 |
+| 2026-07-09 | e2e | single-session pipeline cross-surface capstone (campaign W4) (#220) | 032f170c0b65 |
+| 2026-07-06 | e2e | project-delete cascade regression guard (#200 follow-up) (#202) | 8f538bc071d8 |
+| 2026-06-30 | compliance | empirical E2E coverage for both Grade render sites + graceful absence (FR-01.43) (#185) | 738dddc58e34 |
+| 2026-06-23 | terminal | real-browser E2E proving the renderer override switches WebGL<->DOM (#172) | 37a39ae8ef3c |
+| 2026-06-20 | terminal | split useTerminalResize.test.ts under the 300-LOC guideline (#165) | 9499eba74590 |
+| 2026-06-18 | terminal | split WS-liveness specs under the 300-LOC guideline (#160) | b682e6a7f7de |
+| 2026-06-09 | campaigns | split loop-state annotation tests to clear the 300-LOC ceiling | c2b328d42c9f |
+| 2026-06-08 | triage | split union read tests into triage-store.union.test.ts | 431e40b6b62b |
+| 2026-06-07 | terminal | empirically reproduce touch-scroll alt-buffer no-op (ADR-131) | 626b9989891b |
+| 2026-06-05 | campaigns | split selector tests into campaignsApi.selectors.test.ts | 3281bc527a14 |
+| 2026-05-31 | terminal | prove WS heartbeat reaps a dead writer + promotes the reader (real sockets) | 09027b20ee11 |
+| 2026-05-27 | terminal | split ws-upgrade-handler.test.ts to clear bloat gate | 4f73c063778b |
+| 2026-05-27 | terminal | remove wait-for-first-ready workaround from C5 smoke spec | 31e1f23ce501 |
+| 2026-05-27 | external | commit C2 API contract sweep as tracked vitest suite | 6d86a69c7ea1 |
+| 2026-05-27 | terminal | add Campaign-C/C5 split E2E smoke for ADR-068-A1 auto-execute | 85e75eb18777 |
+| 2026-05-23 | terminal | empirical F0.5 evidence for mouse-mode banner + Shift+Drag bypass | 633eacf200f9 |
+| 2026-05-12 | client | post-campaign E2E matrix for task types × scenarios (ADR-090) | 0c9e517499e7 |
+| 2026-05-13 | e2e | migrate readXtermRows helper from DOM-locator to buffer-peek | f09b669220b8 |
+| 2026-05-08 | e2e | v0.8.7 Spec 83 — empirical regression for AC-1/2/3/4 | 465f638fcb3e |
+| 2026-05-07 | e2e | Spec 81 — v0.8.5 terminal fixes empirical regression (AC-1/AC-4/AC-6) | 7eefa72ab1fa |
+| 2026-05-06 | e2e | Spec 77 — fixture timing fix found by live smoke run | e1daa300c22c |
+| 2026-04-20 | webui | iterate 2.5 — bump spec 33 + 37c tolerances for full-suite | f33f9d70f991 |
+| 2026-04-11 | — | complete test phase — 299 unit tests, 5 E2E tests, smoke PASS | 8741d7487b3d |
+| 2026-04-11 | e2e | set up Playwright with E2E specs and smoke test results | 7aba77a0232f |
+
 ### Refactoring (refactor) — 37 commits
 
 | Date | Scope | Description | Commit |
@@ -1044,51 +1107,11 @@ pie title Commit Types
 | 2026-04-18 | webui/chat | sub-iterate A — assistant-ui renderer foundation | f7b64b4ef893 |
 | 2026-04-14 | webui | remove effort/thinking-depth UI and wire-through entirely | 43e8fc8a51ee |
 
-### Tests (test) — 36 commits
+### Other (other) — 18 commits
 
 | Date | Scope | Description | Commit |
 |------|-------|-------------|--------|
-| 2026-11-24 | — | CRLF-safe W1 fixtures and a home guard for Org/Lead e2e specs (#628) | d6828ba73dee |
-| 2026-11-13 | triage | split TriageItemRow tests under the 300-line cap; tighten bloat baseline (#600) | 4832243c263b |
-| 2026-10-09 | e2e | repair the 25 stale specs - full isolated suite green (#518) | 5e852211f1fa |
-| 2026-10-09 | e2e | specs 55/80/80b seed and clean up their own fixtures (#517) | f683c8b688be |
-| 2026-10-09 | client | disambiguate useSplitterKeydown test names (tag-binding gate) (#516) | bb3a3c8e444f |
-| 2026-10-07 | — | backfill @covers FR-01.38 tags on PR #465 mobile triage tests (#503) | c211320c44f2 |
-| 2026-07-30 | terminal | gate the drop-resync spec in CI and make its waits assertion-based (#336) | bedbb55f47db |
-| 2026-07-29 | mermaid | render real diagrams in a real browser so a dependency bump cannot pass green (#331) | fa475c1e6ae9 |
-| 2026-07-18 | traceability | webUI retrofit — @covers tags, manifest, RTM, D-orphan (reconciled to #287) (#289) | d19b6b9081fb |
-| 2026-07-15 | e2e | stop v0-9-5 replay-snapshot specs flaky-failing on Windows (harness half of #254) (#256) | daf1e386f8e8 |
-| 2026-07-15 | e2e | harness hardening — isolated suite, CI gate, visual regression, terminal byte-path guard (A00) (#252) | ed624369543a |
-| 2026-07-11 | e2e | repair the two ADR-038 schema E2E guards on an isolated store (D05/F19,F20) (#227) | 2bf31c211664 |
-| 2026-07-09 | e2e | single-session pipeline cross-surface capstone (campaign W4) (#220) | 032f170c0b65 |
-| 2026-07-06 | e2e | project-delete cascade regression guard (#200 follow-up) (#202) | 8f538bc071d8 |
-| 2026-06-30 | compliance | empirical E2E coverage for both Grade render sites + graceful absence (FR-01.43) (#185) | 738dddc58e34 |
-| 2026-06-23 | terminal | real-browser E2E proving the renderer override switches WebGL<->DOM (#172) | 37a39ae8ef3c |
-| 2026-06-20 | terminal | split useTerminalResize.test.ts under the 300-LOC guideline (#165) | 9499eba74590 |
-| 2026-06-18 | terminal | split WS-liveness specs under the 300-LOC guideline (#160) | b682e6a7f7de |
-| 2026-06-09 | campaigns | split loop-state annotation tests to clear the 300-LOC ceiling | c2b328d42c9f |
-| 2026-06-08 | triage | split union read tests into triage-store.union.test.ts | 431e40b6b62b |
-| 2026-06-07 | terminal | empirically reproduce touch-scroll alt-buffer no-op (ADR-131) | 626b9989891b |
-| 2026-06-05 | campaigns | split selector tests into campaignsApi.selectors.test.ts | 3281bc527a14 |
-| 2026-05-31 | terminal | prove WS heartbeat reaps a dead writer + promotes the reader (real sockets) | 09027b20ee11 |
-| 2026-05-27 | terminal | split ws-upgrade-handler.test.ts to clear bloat gate | 4f73c063778b |
-| 2026-05-27 | terminal | remove wait-for-first-ready workaround from C5 smoke spec | 31e1f23ce501 |
-| 2026-05-27 | external | commit C2 API contract sweep as tracked vitest suite | 6d86a69c7ea1 |
-| 2026-05-27 | terminal | add Campaign-C/C5 split E2E smoke for ADR-068-A1 auto-execute | 85e75eb18777 |
-| 2026-05-23 | terminal | empirical F0.5 evidence for mouse-mode banner + Shift+Drag bypass | 633eacf200f9 |
-| 2026-05-12 | client | post-campaign E2E matrix for task types × scenarios (ADR-090) | 0c9e517499e7 |
-| 2026-05-13 | e2e | migrate readXtermRows helper from DOM-locator to buffer-peek | f09b669220b8 |
-| 2026-05-08 | e2e | v0.8.7 Spec 83 — empirical regression for AC-1/2/3/4 | 465f638fcb3e |
-| 2026-05-07 | e2e | Spec 81 — v0.8.5 terminal fixes empirical regression (AC-1/AC-4/AC-6) | 7eefa72ab1fa |
-| 2026-05-06 | e2e | Spec 77 — fixture timing fix found by live smoke run | e1daa300c22c |
-| 2026-04-20 | webui | iterate 2.5 — bump spec 33 + 37c tolerances for full-suite | f33f9d70f991 |
-| 2026-04-11 | — | complete test phase — 299 unit tests, 5 E2E tests, smoke PASS | 8741d7487b3d |
-| 2026-04-11 | e2e | set up Playwright with E2E specs and smoke test results | 7aba77a0232f |
-
-### Other (other) — 17 commits
-
-| Date | Scope | Description | Commit |
-|------|-------|-------------|--------|
+| 2026-11-30 | — | Release v0.36.0 (#647) | 02ab5636b8d6 |
 | 2026-11-30 | — | Release v0.35.0 (#644) | a9c56ef2fdcf |
 | 2026-11-17 | — | Release v0.34.0 (#610) | accf88f4bd87 |
 | 2026-11-12 | — | Release v0.33.1 (#597) | 816e515ad933 |
@@ -1141,7 +1164,7 @@ pie title Commit Types
 
 | Metric | Value |
 |--------|-------|
-| Total commits | 1064 |
-| AI-assisted commits | 991 |
-| Human-authored commits | 73 |
+| Total commits | 1087 |
+| AI-assisted commits | 1013 |
+| Human-authored commits | 74 |
 
