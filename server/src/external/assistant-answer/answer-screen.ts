@@ -45,6 +45,12 @@ const FOOTER_LINE = /^(?:\?|⏵|esc\b|ctrl[-+]|shift[-+])/i;
 /** The dim placeholder is the whole row: `Try "..."` and nothing after the closing quote. */
 const PLACEHOLDER = /^Try ".*"$/;
 
+/** The index of the last element that passes `test`, or -1 (`findLastIndex` needs a newer lib than this project targets). */
+const lastIndexWhere = <T>(items: T[], test: (item: T) => boolean): number => {
+  for (let i = items.length - 1; i >= 0; i--) if (test(items[i])) return i;
+  return -1;
+};
+
 /** One prompt row holds nothing typed: the glyph alone, or the whole-row placeholder. */
 function promptRowEmpty(row: string): boolean {
   const m = PROMPT_LINE.exec(row);
@@ -61,15 +67,15 @@ function promptRowEmpty(row: string): boolean {
  */
 function inputBoxEmpty(screen: string): boolean {
   const lines = screen.split("\n");
-  const bottom = lines.findLastIndex((l) => BOX_BOTTOM.test(l));
+  const bottom = lastIndexWhere(lines, (l) => BOX_BOTTOM.test(l));
   if (bottom >= 0) {
-    const top = lines.slice(0, bottom).findLastIndex((l) => BOX_TOP.test(l));
+    const top = lastIndexWhere(lines.slice(0, bottom), (l) => BOX_TOP.test(l));
     if (top < 0) return false;
     const rows = lines.slice(top + 1, bottom).map((l) => l.replace(BOX, ""));
     return rows.length > 0 && promptRowEmpty(rows[0]) && rows.slice(1).every((r) => r === "");
   }
   const rows = lines.map((l) => l.replace(BOX, ""));
-  const glyph = rows.findLastIndex((r) => PROMPT_LINE.test(r) || MODE_LINE.test(r));
+  const glyph = lastIndexWhere(rows, (r) => PROMPT_LINE.test(r) || MODE_LINE.test(r));
   if (glyph < 0 || !promptRowEmpty(rows[glyph])) return false;
   return rows.slice(glyph + 1).every((r) => r === "" || FOOTER_LINE.test(r));
 }

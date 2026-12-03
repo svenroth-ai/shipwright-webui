@@ -11,6 +11,10 @@
  * sender (at most `MESSAGE_SENDERS_MAX`). Without them (Leadwright unreachable, the message gone) the item is still
  * listed, with `messageText: null`, and the client holds Approve rather than let the operator approve it blind.
  * Nothing is read through the CLI when no message item is open.
+ *
+ * An open `watcher_answer` item (WU 12) gets its `watcher` view (`org-watcher-items.ts`): the watcher's stage, the
+ * proposed answer, and whether the question it answers is still the session's last turn (the watched session's
+ * transcript tail, at most `WATCHED_SESSIONS_MAX` per request).
  */
 
 import type { Context, Hono } from "hono";

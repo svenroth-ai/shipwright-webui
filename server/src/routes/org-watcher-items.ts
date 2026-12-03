@@ -47,6 +47,14 @@ export function proposedAnswerOf(reason: string | null): string | null {
   return text === "" ? null : text.slice(0, ANSWER_MAX);
 }
 
+/** Leadwright's own words without the proposed answer: the reason up to `; proposed answer: ` (a notice: all of it). */
+export function whyOf(reason: string | null, notice: boolean): string | null {
+  if (reason === null) return null;
+  const at = reason.lastIndexOf(PROPOSED_MARK);
+  const text = (notice || at < 0 ? reason : reason.slice(0, at)).trim();
+  return text === "" ? null : text.slice(0, ANSWER_MAX);
+}
+
 export type QuestionCheck = Pick<WatcherAnswerView, "question" | "questionText" | "sessionTitle">;
 
 /** Whether the question the item answers is still the session's last turn. Never throws; a failed read is `unknown`. */
@@ -74,5 +82,5 @@ export async function checkQuestion(sessions: WatchedSessions | undefined, taskI
 export function watcherAnswerView(item: { reason?: string }, stage: WatcherAnswerView["stage"], check: QuestionCheck): WatcherAnswerView {
   const reason = item.reason ?? null;
   const notice = isWatcherNotice(reason);
-  return { stage, form: notice ? "notice" : "answer", proposedAnswer: notice ? null : proposedAnswerOf(reason), ...check };
+  return { stage, form: notice ? "notice" : "answer", proposedAnswer: notice ? null : proposedAnswerOf(reason), why: whyOf(reason, notice), ...check };
 }

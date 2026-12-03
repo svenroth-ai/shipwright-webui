@@ -13,6 +13,7 @@ import { Link } from "react-router-dom";
 
 import { AssistantItemActions } from "../../components/assistant-items/AssistantItemActions";
 import { itemChip, itemSentence, itemTitle } from "../../components/assistant-items/assistantItemModel";
+import { WatcherItemLines, watcherQuestionId } from "../../components/assistant-items/WatcherItemLines";
 import type { AssistantItemView } from "../../lib/itemsApi";
 
 export function AssistantItemDialog({ item, onClose }: { item: AssistantItemView; onClose: () => void }) {
@@ -22,7 +23,7 @@ export function AssistantItemDialog({ item, onClose }: { item: AssistantItemView
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[4px]" />
         <Dialog.Content
-          aria-describedby={undefined}
+          aria-describedby={watcherQuestionId(item, "sheet") ?? undefined}
           // No Dialog.Trigger (the row opens it): hand focus back to the row title.
           onCloseAutoFocus={(e) => {
             e.preventDefault();
@@ -60,7 +61,10 @@ export function AssistantItemDialog({ item, onClose }: { item: AssistantItemView
               {item.messageText}
             </blockquote>
           )}
-          {item.reason !== null && (
+          <div className="mt-2 flex flex-col gap-1">
+            <WatcherItemLines item={item} tone="light" testIdBase={`inbox-assistant-item-detail-${key}`} place="sheet" />
+          </div>
+          {item.reason !== null && item.watcher == null && (
             <p className="m-0 mt-2 whitespace-pre-wrap text-sm text-[var(--body,#44403c)] [overflow-wrap:anywhere]" data-testid={`inbox-assistant-item-reason-${key}`}>
               {item.reason}
             </p>

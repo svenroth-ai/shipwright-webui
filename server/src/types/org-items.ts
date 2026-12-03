@@ -8,7 +8,7 @@
  * Inbox confirms an assistant's approval through `item approve` on its
  * assistant_approval item, never through the confirm route (WU 14D).
  *
- *   GET  /api/org/assistant-items                  -> AssistantItemsView (B1's reader, no CLI)
+ *   GET  /api/org/assistant-items                  -> AssistantItemsView (B1's reader; a held message's text through `message list`, a watcher item's question from its transcript)
  *   GET  /api/org/leads/:leadId/messages           -> AssistantMessagesView (`leadwright message list --assistant`, WU 7)
  *   POST /api/org/items/:itemId/approve|decline    -> ItemDecisionView (`leadwright item approve|decline`, operator)
  *   POST /api/org/outputs/:outputId/confirm        -> OutputConfirmView (`leadwright output confirm`, operator)
@@ -53,6 +53,8 @@ export interface WatcherAnswerView {
   form: "answer" | "notice";
   /** The proposed answer (the preview in the reason, up to 700 characters); null for a notice and when the reason has none. */
   proposedAnswer: string | null;
+  /** Leadwright's own words for the item without the proposed answer (up to 700 characters): why it waits, or for a notice what it says; null when empty. */
+  why: string | null;
   /** open: the question is still the session's last turn; gone: answered in the terminal (or the session is done or removed); unknown: could not be read. */
   question: "open" | "gone" | "unknown";
   /** The pending menu question's text; null when it is no menu question or is not open. */

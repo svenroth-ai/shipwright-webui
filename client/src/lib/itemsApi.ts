@@ -53,6 +53,8 @@ export interface WatcherAnswerView {
   form: "answer" | "notice";
   /** The proposed answer (the preview in the reason, up to 700 characters); null for a notice and when the reason has none. */
   proposedAnswer: string | null;
+  /** Leadwright's own words for the item without the proposed answer (up to 700 characters): why it waits, or for a notice what it says; null when empty. */
+  why: string | null;
   /** open: the question is still the session's last turn; gone: answered in the terminal (or the session is done or removed); unknown: could not be read. */
   question: "open" | "gone" | "unknown";
   /** The pending menu question's text; null when it is no menu question or is not open. */
@@ -120,7 +122,7 @@ export const itemKeys = {
 
 const JSON_POST = { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store" as const };
 
-/** `GET /api/org/assistant-items` — the open items (no CLI call). */
+/** `GET /api/org/assistant-items` — the open items (a held message's text is read through the CLI by the server). */
 export async function fetchAssistantItems(): Promise<AssistantItemsView> {
   const r = await fetch(`${ORG_API}/assistant-items`, { cache: "no-store" });
   if (!r.ok) throw await decodeApiError(r);

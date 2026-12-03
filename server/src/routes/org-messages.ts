@@ -8,7 +8,7 @@
  *     an assistant's own task the CLI marks nothing read, and the WebUI never sends or types anything into a session.
  *
  * `readMessagesOf` is also what the Inbox's item list uses to give an open `message` item its text and recipient
- * (`org-approvals.ts`): the state reader never holds message bodies (`leadwright-state-reader.ts`), so Approve would be
+ * (`org-assistant-items.ts`): the state reader never holds message bodies (`leadwright-state-reader.ts`), so Approve would be
  * blind without it.
  *
  * Contract consumed: Leadwright `lib/leadwright-cli-contract.ts` (origin/main 99da696, unit 7 #173), contractVersion 1:
