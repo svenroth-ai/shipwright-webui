@@ -56,15 +56,119 @@
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
+      "status": "completed",
+      "findings_count": 11,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/assistant-watcher-items.spec.ts:12-14 (and absence of any server test in the diff)",
+          "line": null,
+          "finding": "The e2e comment claims \"the server projection, the CLI round trip and the transcript check are the server's own tests (org-watch.test.ts)\", but no `org-watch.test.ts` (or any server test for `org-watch.ts`, `org-watcher-items.ts`, `attachWatchers`, `checkQuestion`, `isWatcherNotice`, `createExclusive`, the chunked-write `onDone` path, or the answer-route write-timeout path) appears in this diff. Acceptance criterion 4 (watch set/clear calls the CLI with the secret and the task shows its watcher) and the orchestrator's required timeout-path test for the exclusive-key carry-over are therefore unverified. The e2e tests intercept the routes, so they would pass even if the server side were completely broken.",
+          "suggestion": "Include the server test files in this change (watch set/clear CLI round trip with the secret on stdin, notice-vs-proposal reason parsing, gone-question transcript check, and the `createExclusive` timeout/`onClosed` retry path).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/external/assistant-answer/answer-route.ts (new `PASTE_END` constant)",
+          "line": null,
+          "finding": "The new `const PASTE_END = \"\u001b[201~\"` appears to lack the ESC byte (`\\x1b`) that `answer-text.ts` uses (`\"\\x1b[201~\"`). If the file really contains the literal string without `\\x1b`, the \"close the paste\" fallback writes plain printable text (`[201~`) into the operator's terminal as input instead of closing the bracketed-paste mode — the exact failure the code claims to fix.",
+          "suggestion": "Verify the byte in the file; if it is missing, change to `\"\\x1b[201~\"` (and consider reusing the constant from `answer-text.ts` instead of duplicating it).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "server/src/routes/org-assistant-items.ts (`attachWatchers`, stage coercion line)",
+          "line": null,
+          "finding": "const stage = ... (raw === \"proposes\" || raw === \"acts\" ? raw : \"watches\")` coerces any unknown/missing stage string of a known assistant to `\"watches\"`. A newer Leadwright stage value (or a damaged record) then shows the operator \"only a watcher in stage Acts sends… this one is in watches\" — a fabricated fact — instead of failing open to `null` (which correctly maps to \"stuck\"/\"Approve does not send\").",
+          "suggestion": "Map unrecognized stage strings to `null`, not `\"watches\"`; reserve `\"watches\"` for the literal value.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "server/src/routes/org-exclusive.ts (`onSettled` release condition)",
+          "line": null,
+          "finding": "The carry-over bug was \"the key is released when the CLI promise settles at the deadline/output cap, before the tree kill ends the child\". The fix only holds the key when `outcome.kind === \"transport_failed\" && outcome.outcomeUnknown`. If a deadline/output-cap kill is reported under a different outcome kind (e.g. `refused` with the kill, or a dedicated `timeout`/`output_capped` kind — not visible in this diff), `onSettled` releases the key while the child is still dying and the retry race the comment describes is reintroduced.",
+          "suggestion": "Confirm in `leadwright-cli-client.ts` that deadline/output-cap kills always surface as `transport_failed` + `outcomeUnknown`; if not, widen the hold condition to all killed outcomes and pin it with a test.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/assistant-items/WatcherItemLines.tsx (`length >= 590` cut note)",
+          "line": null,
+          "finding": "The \"the full answer is longer\" note appears when the preview reaches 590 chars, but the server caps `proposedAnswer` at 700 (`ANSWER_MAX`). Between 590 and 700 the title still shows the full 700-char preview, so the note's threshold doesn't correspond to any actual truncation boundary; a 595-char answer that is not truncated in the reason still gets \"the full answer is longer\", which may be false if the reason carried it in full.",
+          "suggestion": "Have the server mark truncation explicitly (a boolean or length field) rather than the client guessing from length, or lower the client display cut to match the server's slice boundary.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/assistant-watcher-items.spec.ts (test \"a watcher that only proposes\")",
+          "line": null,
+          "finding": "The stuck-watcher test only asserts the note text; it does not verify that Approve is still enabled (per the orchestrator decision, Approve must be available and only close the entry), nor that the Approve button's `aria-describedby` points at the note. A regression that disabled Approve entirely for stuck items would pass.",
+          "suggestion": "Add assertions that the approve button is visible/enabled and references the note id.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec ·",
+          "file": null,
+          "line": null,
+          "finding": "Only the eight newest watcher items have their target turns checked. An older item whose question was answered in the terminal stays `unknown` and keeps Approve, Decline, and Discuss on every refresh while eight newer items remain open. This violates the second acceptance criterion.",
+          "suggestion": "Reuse transcript reads for items on the same task and use pagination or progressive checks to resolve older items. Keep Approve disabled while the target turn is unverified.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec ·",
+          "file": null,
+          "line": null,
+          "finding": "A notice whose target turn has moved is classified as `gone` before its notice status is checked. The row still displays Leadwright’s reason, but it loses the notice-specific title and closes-only behavior. A terminal response after a failed send can therefore make a notice impossible to dismiss from the inbox.",
+          "suggestion": "Treat notices separately from pending answers. Keep the reason and closes-only action visible, and apply the no-buttons rule to stale proposals.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug ·",
+          "file": null,
+          "line": null,
+          "finding": "The answer route tries to close an interrupted bracketed paste after the chunker has already begun draining queued writes. Queued operator keystrokes can reach the terminal while the paste is still open. The cleanup write is also unguarded, so if it throws, the route skips the failure audit and its intended `503 answer_write_failed` response.",
+          "suggestion": "Handle paste cleanup inside the writer before it drains queued input. Preserve the failure audit and structured response if cleanup fails.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec ·",
+          "file": null,
+          "line": null,
+          "finding": "The question lookup returns text only for the first pending menu question. For a free-text proposal, `aria-describedby` points to a session title without the target question. The browser test supplies `questionText` in a mocked response, so it passes despite this gap in the server projection.",
+          "suggestion": "Project the text of the matched free-text turn as well as the pending menu question. Test both with real transcript fixtures.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test ·",
+          "file": null,
+          "line": null,
+          "finding": "The browser suite describes coverage of the watch control but never opens a task or uses set or clear. The supplied diff contains no server test for the new watch route either. These tests would still pass if the route were unmounted or the CLI invocation omitted the operator secret.",
+          "suggestion": "Add a task-view test that sets and clears a watcher and verifies the displayed state. Exercise the mounted write route with a fake CLI and assert the arguments, stdin secret handoff, and refusal path.  Overall assessment: Ship-with-fixes. The core flow is present, but stale items can remain actionable, the question link is incomplete, and failed answer writes can interfere with queued terminal input. This assessment is based on the supplied diff because workspace commands were blocked.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-03T01:26:55.148354+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: test — Severity: medium\n  File: client/e2e/flows/assistant-watcher-items.spec.ts:12-14 (and absence of any server test in the diff)\n  Finding: The e2e comment claims \"the server projection, the CLI round trip and the transcript check are the server's own tests (org-watch.test.ts)\", but no `org-watch.test.ts` (or any server test for `org-watch.ts`, `org-watcher-items.ts`, `attachWatchers`, `checkQuestion`, `isWatcherNotice`, `createExclusive`, the chunked-write `onDone` path, or the answer-route write-timeout path) appears in this diff. Acceptance criterion 4 (watch set/clear calls the CLI with the secret and the task shows its watcher) and the orchestrator's required timeout-path test for the exclusive-key carry-over are therefore unverified. The e2e tests intercept the routes, so they would pass even if the server side were completely broken.\n  Suggestion: Include the server test files in this change (watch set/clear CLI round trip with the secret on stdin, notice-vs-proposal reason parsing, gone-question transcript check, and the `createExclusive` timeout/`onClosed` retry path).\n\n- Category: bug — Severity: medium\n  File: server/src/external/assistant-answer/answer-route.ts (new `PASTE_END` constant)\n  Finding: The new `const PASTE_END = \"\u001b[201~\"` appears to lack the ESC byte (`\\x1b`) that `answer-text.ts` uses (`\"\\x1b[201~\"`). If the file really contains the literal string without `\\x1b`, the \"close the paste\" fallback writes plain printable text (`[201~`) into the operator's terminal as input instead of closing the bracketed-paste mode — the exact failure the code claims to fix.\n  Suggestion: Verify the byte in the file; if it is missing, change to `\"\\x1b[201~\"` (and consider reusing the constant from `answer-text.ts` instead of duplicating it).\n\n- Category: bug — Severity: low\n  File: server/src/routes/org-assistant-items.ts (`attachWatchers`, stage coercion line)\n  Finding: `const stage = ... (raw === \"proposes\" || raw === […truncated]\n\n[openai] - **Category:** spec · **Severity:** medium · `server/src/routes/org-assistant-items.ts:104`  \n  **Finding:** Only the eight newest watcher items have their target turns checked. An older item whose question was answered in the terminal stays `unknown` and keeps Approve, Decline, and Discuss on every refresh while eight newer items remain open. This violates the second acceptance criterion.  \n  **Suggestion:** Reuse transcript reads for items on the same task and use pagination or progressive checks to resolve older items. Keep Approve disabled while the target turn is unverified.\n\n- **Category:** spec · **Severity:** medium · `client/src/components/assistant-items/assistantItemModel.ts:47`  \n  **Finding:** A notice whose target turn has moved is classified as `gone` before its notice status is checked. The row still displays Leadwright’s reason, but it loses the notice-specific title and closes-only behavior. A terminal response after a failed send can therefore make a notice impossible to dismiss from the inbox.  \n  **Suggestion:** Treat notices separately from pending answers. Keep the reason and closes-only action visible, and apply the no-buttons rule to stale proposals.\n\n- **Category:** bug · **Severity:** medium · `server/src/external/assistant-answer/answer-route.ts:265`  \n  **Finding:** The answer route tries to close an interrupted bracketed paste after the chunker has already begun draining queued writes. Queued operator keystrokes can reach the terminal while the paste is still open. The cleanup write is also unguarded, so if it throws, the route skips the failure audit and its intended `503 answer_write_failed` response.  \n  **Suggestion:** Handle paste cleanup inside the writer before it drains queued input. Preserve the failure audit and structured response if cleanup fails.\n\n- **Category:** spec · **Severity:** medium · `server/src/routes/org-watcher-items.ts:87`  \n  **Finding:** The question lookup returns text only for the first pendin […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
     },
     "spec": {
       "review_type": "spec",

@@ -304,6 +304,27 @@ describe("watcher reason wording", () => {
   });
 
   // @covers FR-01.71
+  it("reads every reason template Leadwright origin/main d97a957 writes (daemon/watcher-send.ts, watcher-wakes.ts)", () => {
+    const forms: Array<[string, boolean, string | null]> = [
+      // itemFor: a proposes watcher, and a failed send that may clear
+      ["a watcher in stage proposes asks to answer the watched session; proposed answer: Yes", false, "Yes"],
+      ["not sent: the session is busy; proposed answer: Yes", false, "Yes"],
+      // the brake form: comma, no notice marker, still a proposal
+      ["not sent, the answer brake was hit: the watcher falls back to propose for this session; proposed answer: Yes", false, "Yes"],
+      // openNoticeItem, with and without the kept answer
+      ["not sent, the session moved on; answer it in the terminal (approving this entry only closes it)", true, null],
+      ["not sent, the session moved on; answer it in the terminal (approving this entry only closes it); the answer was: Yes", true, null],
+      // watcher-wakes: a permission prompt or a running tool
+      ["the watched session waits on the tool Bash (a permission prompt of the Claude Code command line, or a tool still running); a watcher never answers that: answer it in the terminal", true, null],
+    ];
+    for (const [reason, notice, answer] of forms) {
+      expect(isWatcherNotice(reason), reason).toBe(notice);
+      expect(notice ? null : proposedAnswerOf(reason), reason).toBe(answer);
+      expect(whyOf(reason, notice), reason).not.toBeNull();
+    }
+  });
+
+  // @covers FR-01.71
   it("takes the proposed answer after the FIRST mark (an answer may contain the mark itself), capped, and why before it", () => {
     expect(proposedAnswerOf("a; proposed answer: one; proposed answer: two")).toBe("one; proposed answer: two");
     expect(proposedAnswerOf("no answer here")).toBeNull();

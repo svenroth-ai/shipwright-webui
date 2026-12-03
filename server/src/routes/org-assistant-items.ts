@@ -99,7 +99,7 @@ async function attachWatchers(
     const w = watchers.get(item.itemId);
     if (w === undefined) continue;
     const raw = Object.hasOwn(assistants, item.assistantId) ? assistants[item.assistantId].stage : undefined;
-    const stage = Object.hasOwn(assistants, item.assistantId) ? (raw === "proposes" || raw === "acts" ? raw : "watches") : null;
+    const stage = Object.hasOwn(assistants, item.assistantId) ? (raw === "watches" || raw === "proposes" || raw === "acts" ? raw : null) : null;
     // Reads are one after another and bounded; past the cap a session reads as unknown, which keeps its buttons.
     const check = read < WATCHED_SESSIONS_MAX ? await checkQuestion(sessions, item.sessionTaskId, w.turnRef) : unread;
     read += 1;
