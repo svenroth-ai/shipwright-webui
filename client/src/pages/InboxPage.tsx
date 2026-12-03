@@ -41,8 +41,7 @@ import { MailFailedBanner } from "./inbox/MailFailedBanner";
 import { FoldReminders, useFoldReminders } from "./inbox/FoldReminders";
 import { AssistantItems, useAssistantItems } from "./inbox/AssistantItems";
 import { AssistantItemDialog } from "./inbox/AssistantItemDialog";
-import { inboxListed, isWatcherItem, placeWatcherItems, watchersShownUnder, withWatcherCounts } from "./inbox/watcherPlacement";
-import { inboxItemKey } from "./inbox/InboxCard";
+import { inboxListed, isWatcherItem, placeWatcherItems, rowIdentity, watchersShownUnder, withWatcherCounts } from "./inbox/watcherPlacement";
 import { itemKeys, type AssistantItemView } from "../lib/itemsApi";
 import { ReminderStartDialog } from "./inbox/ReminderStartDialog";
 import { useInboxData } from "./inbox/useInboxData";
@@ -101,8 +100,17 @@ export default function InboxPage() {
     if (filter !== activeFilter) setFilter(activeFilter);
   }, [filter, activeFilter]);
 
-  // Proposals whose question row changed under them since the last items read: shown plain until that read lands.
-  const [holdPlain, setHoldPlain] = useState<ReadonlySet<string>>(() => new Set());
+  // Proposals whose question row changed under them since the last items read, with when they were held: shown plain
+  // until a read that LANDED after the hold (not merely a settled request: a cancelled or failed re-read keeps them held).
+  const [held, setHeld] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const holdPlain = useMemo(() => new Set(held.keys()), [held]);
+  const readAt = assistantItems.readAt;
+  useEffect(() => {
+    setHeld((h) => {
+      const keep = [...h].filter(([, at]) => at >= readAt);
+      return keep.length === h.size ? h : new Map(keep);
+    });
+  }, [readAt]);
   // The groups follow the user's own project order (drag handle on a group).
   const orderedGroups = useMemo(
     () =>
@@ -120,26 +128,27 @@ export default function InboxPage() {
   // another question (answered in the terminal), the proposal's own status is stale. Read the items again at once, and
   // until that read lands show a proposal that would move under ANOTHER question plain, never as that question's answer.
   const qc = useQueryClient();
-  // Only a change of the question ROW counts (it left, or another one took its place); a proposal that turns plain because
+  // Only a change of the question ROW counts (it left, or another question took its place, also under the same key); a proposal that turns plain because
   // its own status changed (open -> unknown) triggers no read, so one read never causes the next.
   const anchors = useMemo(() => {
     const m = new Map<string, string>();
     for (const g of placeWatcherItems(projectGroups, placeable, tasksById, projectsById)) {
-      for (const w of g.watchers ?? []) if (w.pairedWith !== null) m.set(w.item.itemId, `${w.pairedWith.sessionUuid}\n${w.pairedWith.anchorKey}`);
+      for (const w of g.watchers ?? []) if (w.pairedWith !== null) m.set(w.item.itemId, w.pairedWith.question);
     }
     return m;
   }, [projectGroups, placeable, tasksById, projectsById]);
   const anchorsBefore = useRef<Map<string, string>>(new Map());
   useEffect(() => {
-    const rows = new Set(projectGroups.flatMap((g) => g.sessions.flatMap((sg) => sg.items.map((i) => `${sg.sessionUuid}\n${inboxItemKey(i)}`))));
+    const rows = new Set(projectGroups.flatMap((g) => g.sessions.flatMap((sg) => sg.items.map((i) => rowIdentity(sg.sessionUuid, i)))));
     const listed = new Set(placeable.map((w) => w.itemId));
     const stale = [...anchorsBefore.current]
       .filter(([id, row]) => listed.has(id) && (!rows.has(row) || (anchors.has(id) && anchors.get(id) !== row)))
       .map(([id]) => id);
     anchorsBefore.current = anchors;
     if (stale.length === 0) return;
-    setHoldPlain((held) => new Set([...held, ...stale]));
-    void qc.invalidateQueries({ queryKey: itemKeys.list }).finally(() => setHoldPlain(new Set()));
+    const now = Date.now();
+    setHeld((h) => new Map([...h, ...stale.map((id) => [id, now] as const)]));
+    void qc.invalidateQueries({ queryKey: itemKeys.list });
   }, [anchors, projectGroups, placeable, qc]);
   // The sheet of a watcher's item lives here, keyed by item id, so a proposal that moves between pair and plain keeps it.
   const [watcherOpenId, setWatcherOpenId] = useState<string | null>(null);

@@ -20,7 +20,7 @@
  * 30 s, so a session row can leave before its proposal does: the page then reads the items again at once
  * (`InboxPage`), and until that read lands the proposal is shown plain.
  */
-import type { ExternalTask } from "../../lib/externalApi";
+import type { ExternalTask, InboxItem } from "../../lib/externalApi";
 import type { AssistantItemView } from "../../lib/itemsApi";
 import { UNASSIGNED_PROJECT_ID } from "../../lib/projectIds";
 import type { Project } from "../../types";
@@ -39,6 +39,18 @@ export const watchersShownUnder = (filter: InboxFilter): boolean => filter === "
 /** The filter chips with the listed watcher items counted under Open and Awaiting reply. */
 export function withWatcherCounts(counts: Record<InboxFilter, number>, watchers: number): Record<InboxFilter, number> {
   return { ...counts, all: counts.all + watchers, awaiting: counts.awaiting + watchers };
+}
+
+/**
+ * A question row's identity: its session, its key and its question text. Some keys name only the task (a terminal
+ * prompt, a phase gate, a lead question), so the next question of the same session keeps the key; the text tells them apart.
+ */
+export const rowIdentity = (sessionUuid: string, row: InboxItem): string => `${sessionUuid}\n${inboxItemKey(row)}\n${inboxRowModel(row).text}`;
+
+/** A menu question the server read (`watcher.questionText`) that is not the row's own question: the proposal is not its answer. */
+function otherQuestion(item: AssistantItemView, row: InboxItem): boolean {
+  const asked = item.watcher?.questionText ?? null;
+  return asked !== null && row.kind === "ask_tool" && !inboxRowModel(row).text.trim().startsWith(asked);
 }
 
 const byAt = (a: AssistantItemView, b: AssistantItemView): number => a.at.localeCompare(b.at) || a.itemId.localeCompare(b.itemId);
@@ -81,9 +93,9 @@ export function placeWatcherItems(
         const sg = g.sessions.find((s) => s.sessionUuid === sessionUuid);
         if (sg === undefined) continue;
         const awaiting = sg.items.filter((i) => inboxRowModel(i).filter === "awaiting");
-        if (awaiting.length === 1) {
+        if (awaiting.length === 1 && !otherQuestion(item, awaiting[0])) {
           const anchorKey = inboxItemKey(awaiting[0]);
-          add(g, { item, pairedWith: { sessionUuid, anchorKey, rowId: inboxRowId(sessionUuid, anchorKey) } });
+          add(g, { item, pairedWith: { sessionUuid, anchorKey, rowId: inboxRowId(sessionUuid, anchorKey), question: rowIdentity(sessionUuid, awaiting[0]) } });
           paired = true;
         }
         break;

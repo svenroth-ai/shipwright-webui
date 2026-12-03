@@ -28,9 +28,13 @@ operator. The operator decided to follow the mockup.
 - **Never twice.** Watcher items are taken out of the "Your assistants" group; every other assistant item stays there.
 - **Counts and filters.** Listed proposals count under Open and Awaiting reply and the header total; under Notices, Reminders
   and Parked they are hidden. Placement runs after filtering, so a filter that hides the question row shows the proposal plain.
-- **Polling skew.** The Inbox reads every 3 s, the items every 30 s: when a proposal loses its paired row, the page reads the
-  items again at once, so an answered proposal leaves instead of lingering as a plain row; the detail sheet is held by the
-  page (by item id), so a proposal that moves keeps its sheet open.
+- **Polling skew.** The Inbox reads every 3 s, the items every 30 s. A question row is identified by session, row key AND
+  question text (some row keys name only the task, so the next question keeps the key). When a proposal's question row leaves
+  or another question takes its place, the page reads the items again at once and holds the proposal plain until a read that
+  landed after the hold (a cancelled or failed re-read keeps it held), so an answered proposal leaves instead of lingering and
+  is never shown as the answer to the next question. A menu question the server read must match an `ask_tool` row's question
+  to pair. Placement and counts wait for the task list. The detail sheet is held by the page (by item id), so a proposal that
+  moves keeps its sheet open. Row ids are session-scoped (`inbox-q-<session>-<key>`), unique in the page.
 - **Unchanged.** Actions (Approve, Decline with reason, Discuss), the stage and notice notes, and the design call that there
   is no editable answer field (Leadwright keeps the answer out of the state file and offers no command to read or change it).
   The assistant page's "Waiting for you" still lists an answered proposal without buttons (out of scope: the request is the Inbox).
@@ -49,11 +53,28 @@ operator. The operator decided to follow the mockup.
 - Pairing with the task's last session group, or after any row of the session: both guess (a task can have an old and a new
   session; a session can show a notice that is no question). Reviewers (internal plan, GLM, GPT) flagged it; rejected.
 
+## Reviews
+
+- Internal plan review (opus): 9 fixed, 2 disclosed. Internal architecture review (opus): build as proposed, 1 fixed, 1 disclosed.
+- External plan review: openai revise, glm findings; all fixed (pairing key, anchor, unknown, races, counts). Architecture
+  review: glm approve, openai approve, as proposed.
+- Spec review (opus): PASS. Code review (opus): 1 medium (duplicate render and id across two sessions of one task: fixed by
+  session-scoped matching and ids, tested), 3 low (counts while tasks load, effect cost and re-read cascade, re-read test
+  outcome: all fixed). External code review: openai revise (re-pair under a new question: fixed; e2e control item and
+  Unassigned case: added), glm approve (null project id: declined, `ExternalTask.projectId` is a non-null string and the
+  rule matches `useInboxData`; filter bar over an empty body: declined, unreachable because the filter falls back to Open when
+  its count is 0).
+- Doubt review (opus): 1 medium (a new question under a task-named row key not detected: fixed by question identity, test
+  mutation-checked), 2 low (hold released by a cancelled or failed read: fixed by releasing on a later landed read, tested; a
+  first observation with no earlier anchor: menu questions now must match, the rest accepted, display only).
+
 ## Carried over
 
 - Leadwright never closes a `watcher_answer` item whose turn moved: the Inbox now hides it, so it stays open in Leadwright and
   only the assistant page lists it (a Leadwright follow-up: close an item whose turn moved). Already on the WU 12 close-out list.
 - An open Decline popover of a proposal that moves between pair and plain (its question row leaves while the operator types a
   reason) is remounted and loses the typed reason; the items re-read makes such a move rare and short.
-- The proposal may answer an earlier turn while the server still reads `open` for up to one items poll (30 s); Leadwright's
-  watcher re-checks the turn before sending (`stillMayAnswer`, and the WU 11 route refuses a moved turn), so nothing wrong is sent.
+- A first look at the Inbox whose question rows are newer than the server's question check has no earlier pairing to compare
+  with; for a non-menu question (a terminal prompt, free text) the proposal can show under the newer question until the next
+  items poll (30 s). Display only: Leadwright's watcher re-checks the turn before sending (`stillMayAnswer`, and the WU 11 route
+  refuses a moved turn), so nothing wrong is sent. Closing it needs the matched turn ref in the item view (a server change).

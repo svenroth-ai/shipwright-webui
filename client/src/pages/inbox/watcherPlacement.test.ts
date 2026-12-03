@@ -9,7 +9,7 @@ import type { AssistantItemView, WatcherAnswerView } from "../../lib/itemsApi";
 import { UNASSIGNED_PROJECT_ID } from "../../lib/projectIds";
 import type { Project } from "../../types";
 import type { ProjectGroup } from "./types";
-import { inboxListed, isWatcherItem, placeWatcherItems, watchersShownUnder, withWatcherCounts } from "./watcherPlacement";
+import { inboxListed, isWatcherItem, placeWatcherItems, rowIdentity, watchersShownUnder, withWatcherCounts } from "./watcherPlacement";
 
 const ask = (over: Partial<AskToolInboxItem> = {}): AskToolInboxItem => ({
   kind: "ask_tool",
@@ -60,7 +60,7 @@ describe("watcherPlacement (WU 12 rework)", () => {
   it("pairs an open proposal under the only awaiting row of the task's current session", () => {
     const out = placeWatcherItems([group([ask()])], [item()], tasks(task()), projects);
     expect(out).toHaveLength(1);
-    expect(out[0].watchers).toEqual([{ item: item(), pairedWith: { sessionUuid: "sess-7", anchorKey: "tu-7", rowId: "inbox-q-sess-7-tu-7" } }]);
+    expect(out[0].watchers).toEqual([{ item: item(), pairedWith: { sessionUuid: "sess-7", anchorKey: "tu-7", rowId: "inbox-q-sess-7-tu-7", question: rowIdentity("sess-7", ask()) } }]);
     expect(out[0].totalItems).toBe(2);
   });
 
@@ -99,6 +99,20 @@ describe("watcherPlacement (WU 12 rework)", () => {
     const old: ProjectGroup = { ...group([ask({ sessionUuid: "sess-old", toolUseId: "tu-old" })]), sessions: [{ sessionUuid: "sess-old", taskId: "task-7", taskTitle: "Weekly plan", items: [ask({ sessionUuid: "sess-old", toolUseId: "tu-old" })] }] };
     const out = placeWatcherItems([old], [item()], tasks(task()), projects);
     expect(out[0].watchers?.[0].pairedWith).toBeNull();
+  });
+
+  // @covers FR-01.71
+  it("a menu question the server read that is not the row's question: plain, not its answer", () => {
+    const out = placeWatcherItems([group([ask()])], [item({}, { questionText: "Another question?" })], tasks(task()), projects);
+    expect(out[0].watchers?.[0].pairedWith).toBeNull();
+    const same = placeWatcherItems([group([ask()])], [item({}, { questionText: "Keep the flag?" })], tasks(task()), projects);
+    expect(same[0].watchers?.[0].pairedWith).not.toBeNull();
+  });
+
+  // @covers FR-01.71
+  it("a row identity tells two questions apart under one task-named key", () => {
+    const tp = (promptText: string): InboxItem => ({ kind: "terminal_prompt", taskId: "task-7", sessionUuid: "sess-7", taskTitle: "Weekly plan", promptText, bestEffort: true }) as InboxItem;
+    expect(rowIdentity("sess-7", tp("Continue A?"))).not.toBe(rowIdentity("sess-7", tp("Continue B?")));
   });
 
   // @covers FR-01.71

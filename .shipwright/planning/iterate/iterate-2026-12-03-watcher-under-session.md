@@ -90,10 +90,14 @@ format changes.
   (F0 through `scripts/f0.py` in WSL) plus Vitest unit tests.
 
 ## Confidence Calibration
-- **Boundaries touched:** none (client-side composition of two existing reads).
-- **Empirical probes run:** see ADR (filled before F0).
-- **Test Completeness Ledger:** see F5 block (filled before F0).
-- **Confidence-pattern check:** see ADR.
+- **Boundaries touched:** none (client-side composition of `/api/org/assistant-items` and `/api/external/inbox`).
+- **Empirical probes run:** mutation probes - disabling the items re-read made the "row leaves" test fail; disabling the
+  hold-plain made the "another question replaces it" test fail; real Chromium (isolated stack) placed the pair 10+ px
+  indented right under its question row at 375 px with `aria-describedby` resolving to the question text; a two-session
+  task with two `terminal_prompt` rows shows the proposal once with a unique describedby target.
+- **Test Completeness Ledger:** see the F5 block (`iterate_latest.test_completeness`): every behavior tested, 0 untested.
+- **Confidence-pattern check:** depth - pairing key, anchor kind, ambiguity, unknown, polling skew, ids; breadth - pair,
+  plain, Unassigned, gone, filters, counts, loading, empty state, sheet; no cross-component framework machinery touched.
 
 ## Internal Plan Review (opus-plan-reviewer)
 - **Ran:** yes

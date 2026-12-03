@@ -38,5 +38,6 @@ export interface ProjectGroup {
 /** One watcher item in a project group: under its session's awaiting row (`pairedWith`), or a plain row of its own. */
 export interface PlacedWatcher {
   item: AssistantItemView;
-  pairedWith: { sessionUuid: string; anchorKey: string; rowId: string } | null;
+  /** `question`: the anchor row's identity including its question text (`rowIdentity`), so a new question under a key that names only the task is told apart. */
+  pairedWith: { sessionUuid: string; anchorKey: string; rowId: string; question: string } | null;
 }

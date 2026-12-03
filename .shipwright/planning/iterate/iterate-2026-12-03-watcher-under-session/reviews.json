@@ -137,15 +137,44 @@
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "client/src/pages/InboxPage.tsx",
+          "line": null,
+          "finding": "Claim under doubt: Task-named row keys (terminal_prompt, phase_gate, lead_question, codex_approval) keep one key across successive questions, so a new question under the same key is not detected and the proposal shows under it for up to 30 s. — Task-named row keys (terminal_prompt, phase_gate, lead_question, codex_approval) keep one key across successive questions, so a new question under the same key is not detected and the proposal shows under it for up to 30 s.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/pages/InboxPage.tsx",
+          "line": null,
+          "finding": "Claim under doubt: holdPlain is cleared by any settled invalidate, including a cancelled or failed one. — holdPlain is cleared by any settled invalidate, including a cancelled or failed one.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/pages/InboxPage.tsx",
+          "line": null,
+          "finding": "Claim under doubt: A first observation with rows newer than the server's check has no earlier anchor to compare. — A first observation with rows newer than the server's check has no earlier anchor to compare.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-03T06:29:37.821136+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "doubt-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",

@@ -377,6 +377,33 @@ describe("a watcher's proposed answer (WU 12)", () => {
   });
 
   // @covers FR-01.71
+  it("a new question under the same task-named row (a terminal prompt): plain and read again, never shown as its answer", async () => {
+    const tp = (promptText: string) => ({ kind: "terminal_prompt", taskId: "task-7", sessionUuid: "sess-7", taskTitle: "Weekly plan", promptText, bestEffort: true });
+    vi.mocked(useExternalInbox).mockImplementation(() => ({ data: [tp("Continue A? (y/n)")], isLoading: false }) as never);
+    vi.mocked(useExternalTasks).mockImplementation(() => ({ data: [task7], isLoading: false }) as never);
+    vi.mocked(useProjects).mockImplementation(() => ({ data: [projA], isLoading: false }) as never);
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [watcherItem({}, { questionText: null })] });
+    const view = renderInbox();
+    expect((await screen.findByTestId("inbox-assistant-item-item-w")).getAttribute("data-placement")).toBe("pair");
+    const reads = items.mock.calls.length;
+    // The re-read fails: the proposal stays held plain rather than pairing under B on the old status.
+    items.mockRejectedValue(new TypeError("offline"));
+    vi.mocked(useExternalInbox).mockImplementation(() => ({ data: [tp("Continue B? (y/n)")], isLoading: false }) as never);
+    view.rerender(
+      <QueryClientProvider client={qcOf(view)}>
+        <MemoryRouter initialEntries={["/inbox"]}>
+          <InboxPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(items.mock.calls.length).toBeGreaterThan(reads));
+    await waitFor(() => expect(screen.getByTestId("inbox-assistant-item-item-w").getAttribute("data-placement")).toBe("plain"));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByTestId("inbox-assistant-item-item-w").getAttribute("data-placement")).toBe("plain");
+  });
+
+  // @covers FR-01.71
   it("other assistant items stay in the Your assistants group", async () => {
     board({ withRow: true });
     folds.mockResolvedValue({ reminders: [] });
