@@ -250,7 +250,8 @@ export async function runLeadwrightOperatorCli(
   options: RunLeadwrightOperatorCliOptions = {},
 ): Promise<LeadwrightCliOutcome> {
   if (!checkoutRoot) return { kind: "not_configured" };
-  const contract = await checkLeadwrightCliContract(checkoutRoot, options);
+  // `onClosed` belongs to the command, not to the read-only contract probe in front of it (WU 14C 3f-bis, fixed in WU 12).
+  const contract = await checkLeadwrightCliContract(checkoutRoot, { ...options, onClosed: undefined });
   if (contract.kind !== "ok") return contract;
   if (contract.reply.secretsContractVersion !== LEADWRIGHT_SECRETS_CONTRACT_VERSION) {
     return { kind: "contract_mismatch", expected: LEADWRIGHT_SECRETS_CONTRACT_VERSION, actual: contract.reply.secretsContractVersion };

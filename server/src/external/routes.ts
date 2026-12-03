@@ -232,7 +232,7 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
     orgWithDecisionsLock,
     store,
     leadwrightCheckoutRoot,
-    assistantWizard: args.assistantWizard, // WU 9A
+    assistantWizard: args.assistantWizard, watchedSessions: args.watchedSessions, // WU 9A; WU 12
     operatorRouteGuard: args.assistantStart?.operatorRouteGuard, // WU 14A: the archived restore
   });
 

@@ -10,7 +10,7 @@
  * it liked, each child living up to 45 s.
  *
  *   - `cliReadSiteGuard` refuses a request the browser marks
- *     `Sec-Fetch-Site: cross-site` or `same-site` (another website, another
+ *     `Sec-Fetch-Site: cross-site` or `same-site`, or that carries `Origin: null` (another website, another
  *     localhost port) with 403 `cross_site_refused` before the handler runs.
  *     Exactly those two values (operator decision 2026-12-01, plain http over
  *     Tailscale): `same-origin`, `none`, any other value, and a request with
@@ -33,7 +33,8 @@ import type { MiddlewareHandler } from "hono";
 
 export const cliReadSiteGuard: MiddlewareHandler = async (c, next) => {
   const site = c.req.header("sec-fetch-site");
-  if (site === "cross-site" || site === "same-site") return c.json({ error: "cross_site_refused" }, 403);
+  // `Origin: null` (a sandboxed frame, a privacy redirect) is no page of ours either (WU 7 3f-bis, WU 12).
+  if (site === "cross-site" || site === "same-site" || c.req.header("origin") === "null") return c.json({ error: "cross_site_refused" }, 403);
   return next();
 };
 
@@ -69,7 +70,11 @@ export function createCliReadLimiter(maxInFlight = DEFAULT_CLI_READ_MAX_IN_FLIGH
   };
 }
 
-/** The key of one CLI read: the command and the assistant it reads. NUL cannot occur in either. */
-export function cliReadKey(args: string[]): string {
-  return args.join("\u0000");
+/**
+ * The key of one CLI read: the command and the assistant it reads, plus its deadline when it has its own. NUL cannot
+ * occur in either. A caller with a shorter deadline (the Inbox's 2.5 s list read) must not join a run that keeps the
+ * default 45 s one, nor the other way round: a joined caller inherits the first caller's deadline (WU 7 3f-bis).
+ */
+export function cliReadKey(args: string[], timeoutMs?: number): string {
+  return timeoutMs === undefined ? args.join("\u0000") : `${args.join("\u0000")}\u0000\u0000timeout=${timeoutMs}`;
 }

@@ -75,7 +75,7 @@ export type MessagesRead = { ok: true; messages: Map<string, ReadMessage> } | { 
 export async function readMessagesOf(c: Context, deps: MessageReadDeps, assistantId: string): Promise<MessagesRead> {
   const args = ["message", "list", "--assistant", assistantId];
   const run = deps.runCli ?? runLeadwrightCli;
-  const slot = await deps.cliReads.run(cliReadKey(args), () => run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }) }));
+  const slot = await deps.cliReads.run(cliReadKey(args, deps.timeoutMs), () => run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }) }));
   if (!slot.ok) return { ok: false, response: c.json({ error: "leadwright_busy", retryable: true }, 429) };
   const read = answerCliOutcome(c, slot.value, args, pickMessages, { tag: "org-cli-read", checkId: false });
   return read.ok ? { ok: true, messages: read.value } : { ok: false, response: read.response };

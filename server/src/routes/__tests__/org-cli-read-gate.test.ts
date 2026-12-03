@@ -83,6 +83,16 @@ describe("cliReadSiteGuard — no Leadwright run for another site", () => {
   });
 
   // @covers FR-01.71
+  it("refuses a request that carries Origin: null (a sandboxed frame), even without Fetch Metadata", async () => {
+    const guarded = new Hono();
+    guarded.get("/x", cliReadSiteGuard, (c) => c.text("ran"));
+    const res = await guarded.request("/x", { headers: { Origin: "null" } });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "cross_site_refused" });
+    expect((await guarded.request("/x", { headers: { Origin: "http://localhost:5173" } })).status).toBe(200);
+  });
+
+  // @covers FR-01.71
   it("lets the page's own request, a typed address and a caller without Fetch Metadata through", async () => {
     const guarded = new Hono();
     guarded.get("/x", cliReadSiteGuard, (c) => c.text("ran"));

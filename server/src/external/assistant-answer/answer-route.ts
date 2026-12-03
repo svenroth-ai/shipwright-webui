@@ -59,6 +59,9 @@ export const ANSWER_LINES_ROUTE = "/api/external/tasks/:id/answers";
 export const TYPING_WINDOW_MS = 30_000;
 export const LAND_TIMEOUT_MS = 15_000;
 const LAND_POLL_MS = 500;
+/** How long the route waits for a chunked free-text write to finish before it reports `answer_write_failed`. */
+export const WRITE_DONE_MAX_MS = 30_000;
+const PASTE_END = "[201~";
 const MAX_BODY_CHARS = 64 * 1024;
 const TURN_REF_RE = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -101,9 +104,8 @@ function parseRequest(raw: string): AnswerRequest | string {
   return { assistant: b.assistant, turnRef: b.turnRef, answer: b.answer };
 }
 
-type Decision = { ok: true; bytes: AnswerBytes; record: SentRecord; menuToolUseId: string | null } | { ok: false; reason: AnswerRefusal } | { ok: false; audit: true } | { ok: false; writeFailed: true } | { ok: false; gateFail: { body: Record<string, string>; status: 404 | 503 } };
+type Decision = { ok: true; bytes: AnswerBytes; record: SentRecord; menuToolUseId: string | null; written: Promise<Error | undefined> } | { ok: false; reason: AnswerRefusal } | { ok: false; audit: true } | { ok: false; writeFailed: true } | { ok: false; gateFail: { body: Record<string, string>; status: 404 | 503 } };
 type Gate = { ok: false; status: 404 | 503; body: Record<string, string> } | { ok: false; reason: AnswerRefusal } | { ok: true; name: string };
-
 
 export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
   const now = deps.now ?? Date.now;
@@ -190,8 +192,11 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
       console.warn(`[assistant-answer] audit not written, nothing sent: ${(err as NodeJS.ErrnoException).code ?? "error"}`);
       return { ok: false, audit: true };
     }
+    // Over one chunk the write runs over several ticks and its failures arrive in the callback, not as a throw (WU 12).
+    let settle: (err?: Error) => void = () => undefined;
+    const written = new Promise<Error | undefined>((resolve) => (settle = resolve));
     try {
-      deps.ptyManager.write(taskId, bytes.bytes, "server");
+      deps.ptyManager.write(taskId, bytes.bytes, "server", (err) => settle(err));
     } catch (err) {
       // The audit line stays: the slot is spent (fail-safe), and the 503 tells the daemon nothing may be assumed sent.
       console.warn(`[assistant-answer] task ${taskId}: pty write failed: ${(err as Error).message}`);
@@ -202,7 +207,7 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
       }
       return { ok: false, writeFailed: true };
     }
-    return { ok: true, bytes, record: full, menuToolUseId: record.kind === "menu" ? turn.pending!.toolUseId : null };
+    return { ok: true, bytes, record: full, menuToolUseId: record.kind === "menu" ? turn.pending!.toolUseId : null, written };
   }
 
   async function waitLanded(transcript: string, toolUseId: string): Promise<boolean> {
@@ -251,6 +256,16 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
         if ("writeFailed" in decision) return c.json({ error: "answer_write_failed" }, 503);
         if ("gateFail" in decision) return c.json(decision.gateFail.body, decision.gateFail.status);
         return refuse(decision.reason, req.assistant);
+      }
+      const writeError = await Promise.race([decision.written, sleep(WRITE_DONE_MAX_MS).then(() => new Error("the terminal write did not finish"))]);
+      if (writeError !== undefined) {
+        // The turn stays spent. A burst abandoned half way leaves the bracketed paste open: close it (WU 12).
+        console.warn(`[assistant-answer] task ${taskId}: pty write abandoned: ${writeError.message}`);
+        if (decision.record.kind === "text") deps.ptyManager.write(taskId, PASTE_END, "server");
+        try {
+          deps.audit.append({ v: 1, event: "landed", at: new Date(now()).toISOString(), taskId, turnRef: req.turnRef, landed: false });
+        } catch {} // the sent line alone still spends the slot
+        return c.json({ error: "answer_write_failed" }, 503);
       }
       let landed: boolean | null = null;
       if (decision.menuToolUseId !== null) {

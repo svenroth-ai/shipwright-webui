@@ -12,6 +12,7 @@ import type { PreviewSessionManager, PreviewProfile } from "../core/preview-sess
 import type { RunConfigReadResult } from "../core/run-config-reader.js";
 import type { ComplianceReadResult } from "../core/compliance-reader.js";
 import type { OrgRouterDeps } from "./org/routes.js";
+import type { WatchedSessions } from "../routes/org-watcher-items.js";
 import type { ExternalRouteProjectView } from "./_shared/helpers.js";
 import type { CodexTaskWatcher } from "../core/codex-task-watcher.js";
 
@@ -136,4 +137,6 @@ export interface CreateExternalRoutesArgs {
   assistantStart?: AssistantStartWiring;
   /** assistant-sessions WU 9A — the new-assistant wizard's routes (`routes/org-assistant-wizard.ts`), mounted with the org routers. */
   assistantWizard?: Hono;
+  /** assistant-sessions WU 12 — the watched sessions' tasks and transcripts, for the Inbox's "already answered in the terminal". */
+  watchedSessions?: WatchedSessions;
 }

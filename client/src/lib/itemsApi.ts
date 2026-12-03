@@ -41,6 +41,24 @@ export interface AssistantItemView {
   messageText: string | null;
   /** The display name of the held message's recipient; null with `messageText`. */
   messageToName: string | null;
+  /** Only for kind watcher_answer (WU 12): what the row says about the watcher's answer and its question; null for every other kind. */
+  watcher: WatcherAnswerView | null;
+}
+
+/** What a watcher_answer item says beyond the common fields (WU 12, AS-6). Read from the item's reason and the watched session. */
+export interface WatcherAnswerView {
+  /** The stage of the watcher at read time; only a watcher in acts can send through the answer route. Null when the record is gone. */
+  stage: "watches" | "proposes" | "acts" | null;
+  /** answer: a proposed answer Approve may send (when the watcher acts); notice: Leadwright could not send it, Approve only closes the entry. */
+  form: "answer" | "notice";
+  /** The proposed answer (the preview in the reason, up to 700 characters); null for a notice and when the reason has none. */
+  proposedAnswer: string | null;
+  /** open: the question is still the session's last turn; gone: answered in the terminal (or the session is done or removed); unknown: could not be read. */
+  question: "open" | "gone" | "unknown";
+  /** The pending menu question's text; null when it is no menu question or is not open. */
+  questionText: string | null;
+  /** The watched session's title; null when the session is gone. */
+  sessionTitle: string | null;
 }
 
 export interface AssistantItemsView {

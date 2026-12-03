@@ -638,13 +638,13 @@ export class PtyManager {
   }
 
   /** Chunked + serialized per task (pty-write-chunker.ts). `from: "server"` (answer route, Codex nudge) leaves `lastInputAt` alone (WU 11). */
-  write(taskId: string, data: string, from: "operator" | "server" = "operator"): void {
+  write(taskId: string, data: string, from: "operator" | "server" = "operator", onDone?: (err?: Error) => void): void {
     const entry = this.entries.get(taskId);
-    if (!entry) return;
+    if (!entry) return void onDone?.(new Error("no session"));
     this.touchIdle(entry);
     entry.hadDataWritten = true; // "no longer virgin": real input, never attach-time (iterate-2026-08-16-task-lifecycle-ux-fixes)
     if (from === "operator") entry.lastInputAt = this.nowFn();
-    this.chunkedWriter.write(entry, data);
+    this.chunkedWriter.write(entry, data, onDone);
   }
 
   lastInputAt(taskId: string): number | null { return this.entries.get(taskId)?.lastInputAt ?? null; } // WU 11: the operator's last input (ms)

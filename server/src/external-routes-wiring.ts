@@ -24,6 +24,7 @@ import { fileOperatorRouteAudit } from "./lib/operator-route-guard.js";
 import { registerLearningLineRoutes } from "./routes/org-learning-lines.js";
 import { registerLearningFoldRoute } from "./routes/org-learnings.js";
 import { registerApprovalRoutes } from "./routes/org-approvals.js";
+import { registerWatchWriteRoute } from "./routes/org-watch.js";
 import { createAssistantWizardRouter } from "./routes/org-assistant-wizard.js";
 import { registerAssistantEditRoutes } from "./routes/org-assistant-edit.js";
 import { createSkillCheckLedger, type SkillCheckLedger } from "./core/skill-check-ledger.js";
@@ -128,6 +129,8 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     codexWatcher,
     getCodexIntegrationMode,
     getCodextenderPort,
+    // WU 12: "already answered in the terminal" is read from the watched session's own task row and transcript.
+    watchedSessions: { task: (id) => sdkSessionsStore.get(id), transcriptPath: async (uuid) => (await sessionWatcher.findByUuid(uuid))?.path ?? null },
     // WU 4A1 — also installs the pty create gate on the real ptyManager (assistant-start/wiring.ts).
     assistantStart: trustedOriginPolicy ? wireOperatorRoutes(deps, trustedOriginPolicy, skillCheckLedger) : undefined,
   };
@@ -166,7 +169,7 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
   if (policy.mode === "any") {
     // Open profile: every Origin is trusted, so the operator guard reduces to
     // "Sec-Fetch-Site: same-origin and an Origin" (plain http is refused, WU 4A3). Say so once at startup (the only such line).
-    console.warn(`[operator-routes] ${policy.describe()}: operator routes (start, liveness, fold, approve, decline, confirm, trust, wizard, edit, restore) accept any browser Origin that comes with Sec-Fetch-Site: same-origin; plain http is refused`);
+    console.warn(`[operator-routes] ${policy.describe()}: operator routes (start, liveness, fold, approve, decline, confirm, trust, watch, wizard, edit, restore) accept any browser Origin that comes with Sec-Fetch-Site: same-origin; plain http is refused`);
   }
   const learningDeps = { leadsRoot: config.leadsRoot, honoHost, leadwrightCheckoutRoot: config.leadwrightCheckoutRoot, operatorGuard };
   registerLearningFoldRoute(start.router, learningDeps);
@@ -177,6 +180,14 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
     honoHost,
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
     operatorGuard,
+  });
+  // WU 12: the "Watched by" control of a task (`watch set|clear`), same router, guard and sink; the CLI reads the WebUI's own task list.
+  registerWatchWriteRoute(start.router, {
+    leadsRoot: config.leadsRoot,
+    honoHost,
+    leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
+    operatorGuard,
+    sdkSessionsPath: path.join(config.registryDir, "sdk-sessions.json"),
   });
   // WU 9B: the assistant page's Edit dialogs, on the same router, guard and sink.
   registerAssistantEditRoutes(start.router, {

@@ -22,6 +22,7 @@ import { stateFailureResponse } from "../external/org/assistants-view.js";
 import type { AssistantItemView, AssistantItemsView } from "../types/org-items.js";
 import { cliReadSiteGuard, createCliReadLimiter, type CliReadLimiter } from "./org-cli-read-gate.js";
 import { readMessagesOf, type ReadMessage } from "./org-messages.js";
+import { WATCHED_SESSIONS_MAX, checkQuestion, watcherAnswerView, type QuestionCheck, type WatchedSessions } from "./org-watcher-items.js";
 
 /** At most this many senders' messages are read per request: past it the rest show no text (Approve stays held). */
 const MESSAGE_SENDERS_MAX = 4;
@@ -37,6 +38,8 @@ export interface AssistantItemsDeps {
   runCli?: typeof runLeadwrightCli;
   /** Shared with the other org reads that run Leadwright (`org.ts`); default: its own. */
   cliReads?: CliReadLimiter;
+  /** WU 12: the watched sessions' tasks and transcripts, for "already answered in the terminal"; unset: the question reads as unknown. */
+  watchedSessions?: WatchedSessions;
 }
 
 /** The open items of a state file that wait for the operator, oldest first. */
@@ -51,10 +54,12 @@ export async function assistantItems(c: Context, deps: AssistantItemsDeps): Prom
   const outputs = read.state.outputsInvalid === undefined ? (read.state.outputs ?? {}) : {};
   const items: AssistantItemView[] = [];
   const messageRefs = new Map<string, string>(); // item id -> message key
+  const watcherItems = new Map<string, { turnRef: string | null; reason: string | undefined }>(); // WU 12
   for (const [itemId, item] of Object.entries(read.state.items ?? {})) {
     if (item.state !== "open" || item.kind === "learning_fold") continue;
     const output = (item.kind === "output_approval" || item.kind === "assistant_approval") && item.ref !== undefined && Object.hasOwn(outputs, item.ref) ? outputs[item.ref] : undefined;
     if (item.kind === "message" && item.ref !== undefined) messageRefs.set(itemId, item.ref);
+    if (item.kind === "watcher_answer") watcherItems.set(itemId, { turnRef: item.ref ?? null, reason: item.reason });
     items.push({
       itemId,
       kind: item.kind,
@@ -66,12 +71,34 @@ export async function assistantItems(c: Context, deps: AssistantItemsDeps): Prom
       sessionTaskId: item.sessionTaskId ?? null,
       messageText: null,
       messageToName: null,
+      watcher: null,
     });
   }
   items.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.itemId.localeCompare(b.itemId));
   if (messageRefs.size > 0) await attachMessages(c, deps, items, messageRefs, assistants);
+  if (watcherItems.size > 0) await attachWatchers(deps.watchedSessions, items, watcherItems, assistants);
   const body: AssistantItemsView = { items };
   return c.json(body, 200);
+}
+
+/** Gives each open `watcher_answer` item its view (WU 12): the watcher's stage, the proposal, and whether its question is still open. */
+async function attachWatchers(
+  sessions: WatchedSessions | undefined,
+  items: AssistantItemView[],
+  watchers: Map<string, { turnRef: string | null; reason: string | undefined }>,
+  assistants: Record<string, { stage?: string }>,
+): Promise<void> {
+  const unread: QuestionCheck = { question: "unknown", questionText: null, sessionTitle: null };
+  let read = 0;
+  for (const item of items) {
+    const w = watchers.get(item.itemId);
+    if (w === undefined) continue;
+    const stage = Object.hasOwn(assistants, item.assistantId) ? ((assistants[item.assistantId].stage ?? "watches") as "watches" | "proposes" | "acts") : null;
+    // Reads are one after another and bounded; past the cap a session reads as unknown, which keeps its buttons.
+    const check = read < WATCHED_SESSIONS_MAX ? await checkQuestion(sessions, item.sessionTaskId, w.turnRef) : unread;
+    read += 1;
+    item.watcher = watcherAnswerView({ reason: w.reason }, stage, check);
+  }
 }
 
 /** Gives each open `message` item its text and its recipient's name, from the sender's `message list`. */

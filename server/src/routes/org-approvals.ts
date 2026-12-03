@@ -68,6 +68,7 @@ import type { AssistantItemView, AssistantItemsView, ItemDecisionView, OutputCon
 import { requireChartLead } from "./org-chart-lead-guard.js";
 import { refuseWithoutFetchMetadata } from "../lib/operator-route-guard.js";
 import { orgWriteGuard } from "./org-write-guard.js";
+import { createExclusive, type CliLifecycle } from "./org-exclusive.js";
 
 /** An item or output key (Leadwright's record key pattern): starts alphanumeric, so it never reads as an option. */
 export const RECORD_KEY_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -86,13 +87,15 @@ export interface ApprovalRouterDeps {
   openSync?: LeadwrightStateReadDeps["openSync"];
   /** Test seam: the operator CLI call. */
   runOperatorCli?: typeof runLeadwrightOperatorCli;
+  /** The WebUI's task list, for a command that must read the same one (WU 12: `watch set` checks the task exists). */
+  sdkSessionsPath?: string;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const str = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
 /** Leadwright must be set up (a state file exists): the Leadwright features are absent, not broken, without it. */
-function requireLeadwright(c: Context, deps: ApprovalRouterDeps): Response | null {
+export function requireLeadwright(c: Context, deps: ApprovalRouterDeps): Response | null {
   const read = readLeadwrightState(deps.leadsRoot, { openSync: deps.openSync });
   if (read.ok) return null;
   const failure = stateFailureResponse(read);
@@ -100,14 +103,16 @@ function requireLeadwright(c: Context, deps: ApprovalRouterDeps): Response | nul
 }
 
 /** One operator CLI call, answered as the browser sees it: a refusal as its status and Leadwright's message, a success projected by `pick`. */
-async function operatorCall<T>(
+export async function operatorCall<T>(
   c: Context,
   deps: ApprovalRouterDeps,
   args: string[],
   pick: (reply: LeadwrightCliReply) => T | null,
+  life?: CliLifecycle,
 ): Promise<Response> {
   const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
-  const outcome: LeadwrightCliOutcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot });
+  const outcome: LeadwrightCliOutcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, ...(deps.sdkSessionsPath === undefined ? {} : { sdkSessionsPath: deps.sdkSessionsPath }), ...(life === undefined ? {} : { onClosed: life.onClosed }) });
+  life?.onSettled(outcome);
   if (outcome.kind !== "ok") {
     const http = leadwrightCliHttp(outcome);
     if (outcome.kind === "refused") console.warn(`[org-approvals] leadwright ${args.slice(0, 2).join(" ")} refused (${outcome.exit})`);
@@ -164,18 +169,9 @@ function pickTrust(id: string, approver: string, requested: boolean): (reply: Le
 export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): void {
   const capBody = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "body_too_large" }, 413) });
   const guards = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard, capBody);
-  // One decision per item (or output) at a time, across every tab and device of this server: the CLI call is not
-  // aborted when a client drops, so a second request while it runs is answered 409 instead of a second CLI call (WU 7).
-  const inFlight = new Set<string>();
-  const exclusive = async (key: string, run: () => Promise<Response>, c: Context): Promise<Response> => {
-    if (inFlight.has(key)) return c.json({ error: "decision_in_progress", retryable: true }, 409);
-    inFlight.add(key);
-    try {
-      return await run();
-    } finally {
-      inFlight.delete(key);
-    }
-  };
+  // One decision per item (or output) at a time, across every tab and device of this server (WU 7): a second request
+  // while the CLI runs is answered 409. The key follows the child process, not the promise (`org-exclusive.ts`).
+  const exclusive = createExclusive();
 
   const decide = (verb: "approve" | "decline") =>
     app.post(`/api/org/items/:itemId/${verb}`, guards, async (c) => {
@@ -188,7 +184,7 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
       const absent = requireLeadwright(c, deps);
       if (absent !== null) return absent;
       const args = ["item", verb, id, ...(reason.value === undefined ? [] : [`--reason=${reason.value}`])];
-      return exclusive(`item:${id}`, () => operatorCall(c, deps, args, pickDecision(id, verb)), c);
+      return exclusive(c, `item:${id}`, (life) => operatorCall(c, deps, args, pickDecision(id, verb), life));
     });
   decide("approve");
   decide("decline");
@@ -203,7 +199,7 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
     const absent = requireLeadwright(c, deps);
     if (absent !== null) return absent;
     const args = ["output", "confirm", id, ...(reason.value === undefined ? [] : [`--reason=${reason.value}`])];
-    return exclusive(`output:${id}`, () => operatorCall(c, deps, args, pickConfirm(id)), c);
+    return exclusive(c, `output:${id}`, (life) => operatorCall(c, deps, args, pickConfirm(id), life));
   });
 
   app.post("/api/org/leads/:leadId/trust", guards, async (c) => {

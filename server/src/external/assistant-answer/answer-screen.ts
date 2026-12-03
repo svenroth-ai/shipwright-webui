@@ -36,16 +36,42 @@ export type ScreenState =
 const BOX = /^[\s│┃|]+|[\s│┃|]+$/g;
 const PROMPT_LINE = /^(?:>|❯)(?=\s|$)(.*)$/;
 
-/** The input box's line (the lowest line starting with the prompt glyph) holds nothing typed. */
+const BOX_TOP = /^\s*[╭┌]/;
+const BOX_BOTTOM = /^\s*[╰└]/;
+/** Claude Code's other input modes (bash `!`, memory `#`): the box then shows that glyph, never an empty prompt. */
+const MODE_LINE = /^(?:!|#)(?=\s|$)/;
+/** What Claude Code prints under the box (shortcut hint, mode line): never part of a draft. */
+const FOOTER_LINE = /^(?:\?|⏵|esc\b|ctrl[-+]|shift[-+])/i;
+/** The dim placeholder is the whole row: `Try "..."` and nothing after the closing quote. */
+const PLACEHOLDER = /^Try ".*"$/;
+
+/** One prompt row holds nothing typed: the glyph alone, or the whole-row placeholder. */
+function promptRowEmpty(row: string): boolean {
+  const m = PROMPT_LINE.exec(row);
+  if (m === null) return false; // a mode glyph or anything else: not an empty prompt
+  const rest = m[1].trim();
+  return rest === "" || PLACEHOLDER.test(rest);
+}
+
+/**
+ * The input box holds nothing typed. Anchored to the box: the lowest bordered box, whose FIRST row is the prompt glyph
+ * (a bash or memory mode glyph is a draft) and whose other rows are all empty (a multi-line draft with an empty first
+ * line is not). A screen with no border is read by its lowest glyph row, and only footer hints may follow it. No box
+ * found: not visibly empty.
+ */
 function inputBoxEmpty(screen: string): boolean {
   const lines = screen.split("\n");
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const m = PROMPT_LINE.exec(lines[i].replace(BOX, ""));
-    if (m === null) continue;
-    const rest = m[1].trim();
-    return rest === "" || rest.startsWith('Try "');
+  const bottom = lines.findLastIndex((l) => BOX_BOTTOM.test(l));
+  if (bottom >= 0) {
+    const top = lines.slice(0, bottom).findLastIndex((l) => BOX_TOP.test(l));
+    if (top < 0) return false;
+    const rows = lines.slice(top + 1, bottom).map((l) => l.replace(BOX, ""));
+    return rows.length > 0 && promptRowEmpty(rows[0]) && rows.slice(1).every((r) => r === "");
   }
-  return false; // no input box found: not visibly empty
+  const rows = lines.map((l) => l.replace(BOX, ""));
+  const glyph = rows.findLastIndex((r) => PROMPT_LINE.test(r) || MODE_LINE.test(r));
+  if (glyph < 0 || !promptRowEmpty(rows[glyph])) return false;
+  return rows.slice(glyph + 1).every((r) => r === "" || FOOTER_LINE.test(r));
 }
 
 export function readScreen(screen: string | null): ScreenState {

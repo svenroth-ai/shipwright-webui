@@ -82,7 +82,10 @@ export function answerHarness(o: HarnessOptions = {}) {
   const writes: { data: string; from: string | undefined }[] = [];
   const ptyManager = {
     get: vi.fn(() => (o.ptyProgram === null ? undefined : (meta as never))),
-    write: vi.fn((_id: string, data: string, from?: "operator" | "server") => void writes.push({ data, from })),
+    write: vi.fn((_id: string, data: string, from?: "operator" | "server", onDone?: (err?: Error) => void) => {
+      writes.push({ data, from });
+      onDone?.();
+    }),
     lastInputAt: vi.fn(() => lastInput),
     writeIdle: vi.fn(() => true),
     peekTerminalText: vi.fn(() => screen),
