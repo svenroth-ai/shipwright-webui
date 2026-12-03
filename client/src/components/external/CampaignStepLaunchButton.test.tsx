@@ -8,6 +8,10 @@ import type { Project } from "../../types";
 
 // ── mocks ────────────────────────────────────────────────────────────────
 const launchStepMock = vi.fn();
+const campaignRuntime = vi.hoisted(() => ({
+  value: { selectable: false, runtime: "claude", setRuntime: () => {}, effective: undefined } as Record<string, unknown>,
+}));
+vi.mock("../../hooks/useCampaignRuntime", () => ({ useCampaignRuntime: () => campaignRuntime.value }));
 vi.mock("../../hooks/useLaunchCampaignStep", () => ({
   useLaunchCampaignStep: () => launchStepMock,
 }));

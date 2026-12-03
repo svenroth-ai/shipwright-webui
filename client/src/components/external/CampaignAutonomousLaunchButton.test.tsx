@@ -8,6 +8,10 @@ import type { Project } from "../../types";
 
 // ── mocks ────────────────────────────────────────────────────────────────
 const launchMock = vi.fn();
+const campaignRuntime = vi.hoisted(() => ({
+  value: { selectable: false, runtime: "claude", setRuntime: () => {}, effective: undefined } as Record<string, unknown>,
+}));
+vi.mock("../../hooks/useCampaignRuntime", () => ({ useCampaignRuntime: () => campaignRuntime.value }));
 vi.mock("../../hooks/useLaunchCampaign", () => ({
   useLaunchCampaign: () => launchMock,
 }));
@@ -52,6 +56,7 @@ describe("CampaignAutonomousLaunchButton", () => {
   beforeEach(() => {
     launchMock.mockReset();
     navigateMock.mockReset();
+    campaignRuntime.value = { selectable: false, runtime: "claude", setRuntime: () => {}, effective: undefined };
     launchMock.mockResolvedValue({ ok: true, taskId: "t-9", commands: {} });
   });
 
@@ -122,6 +127,28 @@ describe("CampaignAutonomousLaunchButton", () => {
       });
       expect(navigateMock).toHaveBeenCalledWith("/tasks/t-9");
     });
+  });
+
+  it("shows no runtime picker unless the choice is offered (pure Codex / single runtime)", () => {
+    renderBtn(makeCampaign());
+    fireEvent.click(screen.getByTestId(`campaign-autonomous-launch-${SLUG}`));
+    expect(screen.queryByTestId(`campaign-autonomous-runtime-${SLUG}`)).toBeNull();
+  });
+
+  it("offers Claude/Codex when selectable and sends the effective runtime on launch", async () => {
+    campaignRuntime.value = { selectable: true, runtime: "codex", setRuntime: () => {}, effective: "codex" };
+    renderBtn(makeCampaign());
+    fireEvent.click(screen.getByTestId(`campaign-autonomous-launch-${SLUG}`));
+    expect(screen.getByTestId(`campaign-autonomous-runtime-${SLUG}`)).toBeInTheDocument();
+    expect(screen.getByTestId("runtime-codex")).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByTestId(`campaign-autonomous-confirm-${SLUG}`));
+    await waitFor(() =>
+      expect(launchMock).toHaveBeenCalledWith({
+        project: { id: "p1", path: "/proj" },
+        slug: SLUG,
+        runtime: "codex",
+      }),
+    );
   });
 
   it("AC-8: a clean campaign has no ack checkbox and confirm is enabled", () => {

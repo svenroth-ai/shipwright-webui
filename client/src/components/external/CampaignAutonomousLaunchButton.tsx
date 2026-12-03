@@ -22,6 +22,7 @@ import { selectRiskyPendingSteps } from "../../lib/campaignsApi";
 import type { Project } from "../../types";
 import { useLaunchCampaign } from "../../hooks/useLaunchCampaign";
 import { launchResultFailure, type LaunchFailure } from "../../lib/launchFailure";
+import { useCampaignRuntime } from "../../hooks/useCampaignRuntime";
 import { CampaignLaunchDialog } from "./CampaignLaunchDialog";
 import { LaunchFailureNotice } from "./LaunchFailureNotice";
 
@@ -33,6 +34,7 @@ export function CampaignAutonomousLaunchButton({
   project: Project | null | undefined;
 }) {
   const navigate = useNavigate();
+  const campaignRuntime = useCampaignRuntime();
   const launchCampaign = useLaunchCampaign();
 
   const [open, setOpen] = useState(false);
@@ -68,7 +70,7 @@ export function CampaignAutonomousLaunchButton({
     inFlight.current = true;
     setSubmitting(true);
     setFailure(null);
-    const result = await launchCampaign({ project: { id: project.id, path: project.path }, slug });
+    const result = await launchCampaign({ project: { id: project.id, path: project.path }, slug, runtime: campaignRuntime.effective });
     if (result.ok) {
       setOpen(false);
       navigate(`/tasks/${result.taskId}`);
@@ -115,6 +117,7 @@ export function CampaignAutonomousLaunchButton({
         risky={risky}
         ack={ack}
         onAckChange={setAck}
+        runtimePicker={campaignRuntime.selectable ? { runtime: campaignRuntime.runtime, onChange: campaignRuntime.setRuntime } : undefined}
         submitting={submitting}
         confirmDisabled={risky.length > 0 && !ack}
         confirmLabel="Launch autonomous"

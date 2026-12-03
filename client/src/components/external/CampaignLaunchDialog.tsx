@@ -20,6 +20,7 @@ import { Bot, Play, TriangleAlert, X } from "lucide-react";
 import type { CampaignStep } from "../../lib/campaignsApi";
 import type { LaunchFailure } from "../../lib/launchFailure";
 import { LaunchFailureNotice } from "./LaunchFailureNotice";
+import { RuntimeToggle, type RuntimeValue } from "./RuntimeToggle";
 
 export interface CampaignLaunchDialogProps {
   open: boolean;
@@ -39,6 +40,8 @@ export interface CampaignLaunchDialogProps {
   risky?: CampaignStep[];
   ack?: boolean;
   onAckChange?: (v: boolean) => void;
+  /** Present only when the operator may choose (Codextender + both runtimes). */
+  runtimePicker?: { runtime: RuntimeValue; onChange: (r: RuntimeValue) => void };
   submitting: boolean;
   confirmDisabled?: boolean;
   confirmLabel: string;
@@ -61,7 +64,7 @@ function riskyReason(step: CampaignStep): string {
 export function CampaignLaunchDialog(props: CampaignLaunchDialogProps) {
   const {
     open, onOpenChange, slug, testIdPrefix, variant, title, command, what, where,
-    remaining = [], risky = [], ack = false, onAckChange, submitting, confirmDisabled,
+    remaining = [], risky = [], runtimePicker, ack = false, onAckChange, submitting, confirmDisabled,
     confirmLabel, failure, notice, onConfirm, onRetry, onCopyCommand, onOpenTerminal,
   } = props;
   const tid = (s: string) => `${testIdPrefix}-${s}-${slug}`;
@@ -104,6 +107,15 @@ export function CampaignLaunchDialog(props: CampaignLaunchDialogProps) {
               <span className="font-medium">{where.projectName}</span>
               <div className="mt-0.5 font-mono text-[11px] text-[var(--color-muted)]">{where.cwd}</div>
             </Field>
+
+            {runtimePicker && (
+              <Field label="Runtime" testId={tid("runtime")}>
+                <RuntimeToggle value={runtimePicker.runtime} onChange={runtimePicker.onChange} />
+                <div className="mt-1 text-[11px] text-[var(--color-muted)]">
+                  Codex runs the campaign through Codextender (Claude Code on a Codex model).
+                </div>
+              </Field>
+            )}
 
             {/* HOW — the verbatim command */}
             <Field label="Command" testId={tid("command-field")}>

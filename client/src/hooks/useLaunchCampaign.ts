@@ -24,6 +24,8 @@ import { launchCampaignRun } from "../lib/campaignsApi";
 export interface LaunchCampaignArgs {
   project: { id: string; path: string };
   slug: string;
+  /** Codextender-only choice (see useCampaignRuntime); undefined = server default. */
+  runtime?: "claude" | "codex";
 }
 
 export type LaunchCampaignResult =
@@ -43,6 +45,7 @@ export interface LaunchCampaignDeps {
     cwd: string;
     pluginDirs: string[];
     projectId: string;
+    runtime?: "claude" | "codex";
   }) => Promise<{ taskId: string }>;
   launch: (
     taskId: string,
@@ -77,6 +80,7 @@ function writePendingAutoLaunch(taskId: string, commands: CopyCommandForms): voi
 export interface CampaignTaskLaunchArgs {
   project: { id: string; path: string };
   title: string;
+  runtime?: "claude" | "codex";
   performLaunch: (taskId: string) => Promise<{ commands: CopyCommandForms; readinessChecked?: false }>;
 }
 export interface CampaignTaskLaunchDeps {
@@ -95,6 +99,7 @@ export async function launchCampaignTask(
       cwd: args.project.path,
       pluginDirs: [],
       projectId: args.project.id,
+      ...(args.runtime ? { runtime: args.runtime } : {}),
     });
     taskId = task.taskId;
   } catch (err) {
@@ -133,6 +138,7 @@ export async function launchCampaign(
     {
       project: args.project,
       title: `campaign: ${args.slug}`,
+      runtime: args.runtime,
       performLaunch: (taskId) => deps.launch(taskId, args.slug),
     },
     { create: deps.create, handoff: deps.handoff },
