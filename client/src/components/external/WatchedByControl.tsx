@@ -15,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { decisionErrorText, outcomeUnknown } from "../assistant-items/assistantItemModel";
 import { ApiError } from "../../lib/externalApi";
+import { itemKeys } from "../../lib/itemsApi";
 import { changeTaskWatch, fetchTaskWatch, watchKeys, type WatchCandidateView } from "../../lib/watchApi";
 import { AssistantPill } from "./TaskCardAssistantPill";
 
@@ -47,6 +48,8 @@ export function watchErrorText(err: unknown): string {
         return said ?? `Leadwright refused (${err.code}).`;
       case "invalid_watch_request":
         return "That assistant cannot be chosen.";
+      case "sec_fetch_site_missing":
+        return "Setting a watcher needs a browser that sends its origin details: open the Command Center on this machine (or over https) and try again.";
       case "decision_in_progress":
         return "Another change of this session's watcher is still running (another tab or device). Wait a moment.";
     }
@@ -65,7 +68,10 @@ export function WatchedByControl({ taskId }: { taskId: string }) {
     mutationFn: (assistant: string | null) => changeTaskWatch(taskId, assistant),
     onSuccess: () => setChoice(""),
     // Also after a failure: a lost reply may have changed it anyway.
-    onSettled: () => qc.invalidateQueries({ queryKey: watchKeys.task(taskId) }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: watchKeys.task(taskId) });
+      void qc.invalidateQueries({ queryKey: itemKeys.list }); // an open item's wording depends on who watches
+    },
   });
 
   if (query.isPending) return null;

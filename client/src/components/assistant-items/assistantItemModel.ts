@@ -73,7 +73,7 @@ export function unavailableNote(item: AssistantItemView): string | null {
 export function watcherNote(item: AssistantItemView): string | null {
   switch (watcherSituation(item)) {
     case "stuck":
-      return `approving does not send this answer: only a watcher in stage Acts sends into a session${item.watcher?.stage ? ` and this one is in ${item.watcher.stage}` : ""}. Answer in the terminal (Discuss opens the session); Approve only closes this entry`;
+      return `approving does not send this answer: only the session's current watcher, active and in stage Acts, sends into a session${item.watcher?.stage ? ` and this one is in ${item.watcher.stage}` : " (this assistant is not that watcher now)"}. Answer in the terminal (Discuss opens the session); Approve only closes this entry`;
     case "notice":
       return "this is a notice, not an answer waiting to be sent: Approve only closes it. Answer in the terminal (Discuss opens the session)";
     default:

@@ -123,7 +123,7 @@ describe("a watcher's proposed answer (WU 12)", () => {
     const row = await screen.findByTestId("inbox-assistant-item-item-w");
     const note = within(row).getByTestId(A("note"));
     expect(note.textContent).toContain("pproving does not send this answer");
-    expect(note.textContent).toContain("only a watcher in stage Acts sends");
+    expect(note.textContent).toContain("only the session's current watcher, active and in stage Acts, sends");
     expect(note.textContent).toContain("this one is in proposes");
     expect(note.textContent).toContain("Answer in the terminal (Discuss opens the session)");
     expect(within(row).getByTestId(A("approve")).getAttribute("aria-describedby")).toBe(note.id);

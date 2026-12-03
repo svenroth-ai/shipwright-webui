@@ -80,7 +80,7 @@ export async function assistantItems(c: Context, deps: AssistantItemsDeps): Prom
   }
   items.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.itemId.localeCompare(b.itemId));
   if (messageRefs.size > 0) await attachMessages(c, deps, items, messageRefs, assistants);
-  if (watcherItems.size > 0) await attachWatchers(deps.watchedSessions, items, watcherItems, assistants);
+  if (watcherItems.size > 0) await attachWatchers(deps.watchedSessions, items, watcherItems, assistants, read.state.watchedBy ?? {});
   const body: AssistantItemsView = { items };
   return c.json(body, 200);
 }
@@ -90,7 +90,8 @@ async function attachWatchers(
   sessions: WatchedSessions | undefined,
   items: AssistantItemView[],
   watchers: Map<string, { turnRef: string | null; reason: string | undefined }>,
-  assistants: Record<string, { stage?: string }>,
+  assistants: Record<string, { stage?: string; status?: string }>,
+  watchedBy: Record<string, { assistant: string }>,
 ): Promise<void> {
   const unread: QuestionCheck = { question: "unknown", questionText: null, sessionTitle: null };
   let read = 0;
@@ -99,7 +100,10 @@ async function attachWatchers(
     const w = watchers.get(item.itemId);
     if (w === undefined) continue;
     const raw = Object.hasOwn(assistants, item.assistantId) ? assistants[item.assistantId].stage : undefined;
-    const stage = Object.hasOwn(assistants, item.assistantId) ? (raw === "watches" || raw === "proposes" || raw === "acts" ? raw : null) : null;
+    // The answer route sends only for the session's CURRENT, active watcher: any other assistant reads as having no stage (Approve cannot send).
+    const current = item.sessionTaskId !== null && Object.hasOwn(watchedBy, item.sessionTaskId) && watchedBy[item.sessionTaskId].assistant === item.assistantId;
+    const active = Object.hasOwn(assistants, item.assistantId) && assistants[item.assistantId].status === "active";
+    const stage = current && active && (raw === "watches" || raw === "proposes" || raw === "acts") ? raw : null;
     // Reads are one after another and bounded; past the cap a session reads as unknown, which keeps its buttons.
     const check = read < WATCHED_SESSIONS_MAX ? await checkQuestion(sessions, item.sessionTaskId, w.turnRef) : unread;
     read += 1;

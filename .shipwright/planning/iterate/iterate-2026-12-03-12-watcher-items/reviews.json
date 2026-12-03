@@ -32,15 +32,82 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/assistant-items/WatcherItemLines.tsx",
+          "line": null,
+          "finding": "The cut-preview note sent the operator to the session, where the full answer is not.",
+          "suggestion": "Say only the start is shown and approving sends the full answer (fixed; test added).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-answer/answer-route.ts",
+          "line": null,
+          "finding": "On the 30 s timeout the burst is not cancelled and the race timer is not cleared.",
+          "suggestion": "Cancel flag in the chunker; clear the timer (carried over).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/assistant-answer/answer-route.ts",
+          "line": null,
+          "finding": "PASTE_END duplicates answer-text.ts and holds a raw ESC byte.",
+          "suggestion": "Export one constant (carried over).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "server/src/external/assistant-answer/answer-route.ts",
+          "line": null,
+          "finding": "The route matches the chunker's error message text to decide the paste close.",
+          "suggestion": "A typed started flag from the chunker (carried over).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/assistant-items/assistantItemModel.ts",
+          "line": null,
+          "finding": "Comment and a test title said a removed session reads as gone.",
+          "suggestion": "Fixed.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/routes/org-assistant-items.ts",
+          "line": null,
+          "finding": "The read cap counts items, not sessions.",
+          "suggestion": "Per-session cache (carried over).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/routes/org-watch.ts",
+          "line": null,
+          "finding": "An unrecognised stage of the current watcher read as watches.",
+          "suggestion": "Null (fixed).",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-03T01:35:27.235678+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "code-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "fce761c8553d68a8ed2080a490429e31e905d744"
     },
     "doubt": {
       "review_type": "doubt",

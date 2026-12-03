@@ -155,6 +155,16 @@ describe("POST /api/org/tasks/:taskId/watch - `leadwright watch set|clear`", () 
   });
 
   // @covers FR-01.71
+  it("a failed contract probe holds no key: no write was spawned, so a retry is not 409", async () => {
+    write();
+    // The probe prints nothing and exits 1 (a broken checkout); then a healthy retry.
+    const { hono, calls } = writeApp([{ stdout: "", code: 1 }, contractReply(), { stdout: setReply(), code: 0 }]);
+    expect((await post(hono, "task-1", { assistant: "writer" })).status).toBe(502);
+    expect(calls).toHaveLength(1);
+    expect((await post(hono, "task-1", { assistant: "writer" })).status).toBe(200);
+  });
+
+  // @covers FR-01.71
   it("is operator only: a cross-site POST, a bad assistant id and a bad task id never reach the CLI", async () => {
     write();
     const { hono, calls } = writeApp([]);
@@ -219,8 +229,9 @@ describe("a watcher_answer item in the assistant list", () => {
     reason: "a watcher in stage proposes asks to answer the watched session; proposed answer: Keep it.",
     ...over,
   });
-  async function list(items: Record<string, unknown>, ws?: WatchedSessions) {
-    write({ items });
+  const WATCHES = { "task-1": { assistant: "writer", setBy: "operator", at: AT } };
+  async function list(items: Record<string, unknown>, ws?: WatchedSessions, watchedBy: Record<string, unknown> = WATCHES) {
+    write({ items, watchedBy });
     const hono = new Hono();
     registerAssistantItemsRoute(hono, { leadsRoot: root, watchedSessions: ws });
     const res = await hono.request("/api/org/assistant-items");
@@ -242,6 +253,17 @@ describe("a watcher_answer item in the assistant list", () => {
     expect(((await list({ "item-w": watcherItem() }, sessions(moved, "done")))[0].watcher as { question: string }).question).toBe("gone");
     // A task the store does not know is not proof of an answer: the buttons stay.
     expect(((await list({ "item-w": watcherItem({ sessionTaskId: "task-zz" }) }, sessions(moved)))[0].watcher as { question: string }).question).toBe("unknown");
+  });
+
+  // @covers FR-01.71
+  it("an item of an assistant that is not the session's current watcher, or is inactive, has no stage (Approve cannot send)", async () => {
+    const file = transcript([assistantText(TURN)]);
+    const stageOf = async (item: Record<string, unknown>, watchedBy?: Record<string, unknown>) =>
+      ((await list({ "item-w": item }, sessions(file), watchedBy))[0].watcher as { stage: string | null }).stage;
+    expect(await stageOf(watcherItem())).toBe("acts");
+    expect(await stageOf(watcherItem(), {})).toBeNull(); // watch cleared
+    expect(await stageOf(watcherItem(), { "task-1": { assistant: "planner", setBy: "operator", at: AT } })).toBeNull(); // another assistant watches
+    expect(await stageOf(watcherItem({ assistant: "sleeper" }), { "task-1": { assistant: "sleeper", setBy: "operator", at: AT } })).toBeNull(); // inactive
   });
 
   // @covers FR-01.71

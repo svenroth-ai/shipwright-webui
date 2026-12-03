@@ -252,8 +252,13 @@ export async function runLeadwrightOperatorCli(
   if (!checkoutRoot) return { kind: "not_configured" };
   // `onClosed` belongs to the command, not to the read-only contract probe in front of it (WU 14C 3f-bis, fixed in WU 12).
   const contract = await checkLeadwrightCliContract(checkoutRoot, { ...options, onClosed: undefined });
-  if (contract.kind !== "ok") return contract;
+  // Nothing that writes was spawned before the command: report the end now so a caller's in-flight key is not held for a probe.
+  if (contract.kind !== "ok") {
+    options.onClosed?.();
+    return contract;
+  }
   if (contract.reply.secretsContractVersion !== LEADWRIGHT_SECRETS_CONTRACT_VERSION) {
+    options.onClosed?.();
     return { kind: "contract_mismatch", expected: LEADWRIGHT_SECRETS_CONTRACT_VERSION, actual: contract.reply.secretsContractVersion };
   }
   const secretDeps: OperatorSecretDeps = { ...options.secretDeps };
@@ -261,7 +266,10 @@ export async function runLeadwrightOperatorCli(
     secretDeps.env = { ...process.env, LEADWRIGHT_LEADS_ROOT: options.leadsRoot };
   }
   const secret = readOperatorSecret(secretDeps);
-  if (!secret.ok) return { kind: "secret_unavailable", reason: secret.reason, message: secret.message };
+  if (!secret.ok) {
+    options.onClosed?.();
+    return { kind: "secret_unavailable", reason: secret.reason, message: secret.message };
+  }
   const outcome = await runCli(checkoutRoot, args, { ...options.input, operatorSecret: secret.secret }, options, secret.secret);
   return scrubSecret(outcome, secret.secret);
 }
