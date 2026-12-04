@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-04-webui-config-new-place",
+  "date": "2026-12-04",
+  "section": "webui config new place",
+  "title": "Read the Shipwright project files from .shipwright/config first, the root second",
+  "context": "Shipwright release 0.38.0 moves a project's settings, bloat baseline and accepted-risk register into .shipwright/config/, leaving a signpost at the root run config. Each project migrates on its own; the draft migration of the webui itself (PR 676) went red on five CI checks.",
+  "decision": "Read every moved file from .shipwright/config/ first and from the root second: server resolver shipwright-config-path.ts, vendored CI scripts, hook, bloat-check. The signpost is never parsed or overwritten. A symlinked .shipwright, config folder or file is refused. The sensitive-path list gains the exact entries .shipwright/config and .shipwright. The webui itself migrates in a later PR.",
+  "consequences": "Migrated and unmigrated projects both work. Accepted: one-poll missing window, probe latency on a lasting EBUSY, updateAutonomy path/write race, EACCES transient on POSIX, drift if both copies exist (new place wins). A refresh of the vendored accepted_risks.py must keep register_path (guard: test_config_new_place.py). Signpost-only counts as adopted; a UI hint is a follow-up.",
+  "rationale": "Dual-read lets each project migrate on its own and follows the framework order. Refusing links is stricter than the framework on purpose: a link could swap in an unreviewed baseline or register.",
+  "rejected": "Migrating the webui first (its CI goes red); a hard switch to the new place (breaks unmigrated projects); importing the framework resolver (ADR-080 forbids a cross-package import).",
+  "commit": "",
+  "architecture_impact": "convention",
+  "spec_ref": ".shipwright/planning/iterate/iterate-2026-12-04-webui-config-new-place.md"
+}

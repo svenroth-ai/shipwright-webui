@@ -1,0 +1,93 @@
+{
+  "run_id": "iterate-2026-12-04-webui-config-new-place",
+  "date": "2026-12-04T20:52:28.620209Z",
+  "event_at": "2026-12-03T14:25:00.194694+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "prior_source": "keyword",
+  "branch": "iterate/webui-config-new-place",
+  "spec": ".shipwright/planning/iterate/iterate-2026-12-04-webui-config-new-place.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-04-webui-config-new-place",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "A project with its run config at the new place, or at the old root place, is adopted and found by discovery; a project that only has the root signpost still counts as adopted",
+        "disposition": "tested",
+        "evidence": "server/src/core/project-manager.layout.test.ts (isAdopted, discover, stub-only case) (WSL F0 full run, vitest JSON + pytest, d58978e33..17601cb67; browser run native Windows)"
+      },
+      {
+        "behavior": "The run config of a project is read from the new place first and the root second; the signpost is read as missing and never parsed; the last-good copy survives a migration (one cache key for both places, nested projects stay apart)",
+        "disposition": "tested",
+        "evidence": "server/src/core/run-config-reader.layout.test.ts, shipwright-config-path.test.ts (logicalConfigKey incl. nested project) (WSL F0 full run, vitest JSON + pytest, d58978e33..17601cb67; browser run native Windows)"
+      },
+      {
+        "behavior": "The model-tier config is read from the new place first and the root second",
+        "disposition": "tested",
+        "evidence": "server/src/core/model-tier-config-reader.layout.test.ts (WSL F0 full run, vitest JSON + pytest, d58978e33..17601cb67; browser run native Windows)"
+      },
+      {
+        "behavior": "updateAutonomy writes into the new place, never overwrites the signpost, and never writes through a symlinked .shipwright, config folder or file",
+        "disposition": "tested",
+        "evidence": "server/src/core/project-manager.layout.test.ts, shipwright-config-path.test.ts (isSymlinkedConfig) (WSL F0 full run, vitest JSON + pytest, d58978e33..17601cb67; browser run native Windows)"
+      },
+      {
+        "behavior": "A transient fault (EBUSY/EPERM/EACCES) on the new place keeps the new place and serves last-good; a stable fault (ENOTDIR) falls back to the root; the pipeline watcher watches both places",
+        "disposition": "tested",
+        "evidence": "server/src/core/shipwright-config-path.test.ts (pickConfigPath, pipelineRevPaths), run-config-reader.layout.test.ts (WSL F0 full run, vitest JSON + pytest, d58978e33..17601cb67; browser run native Windows)"
+      },
+      {
+        "behavior": "The vendored register and baseline readers look at the new place first and fall back to the root, and refuse a symlink at .shipwright, the config folder or the file (RegisterError, fail closed)",
+        "disposition": "tested",
+        "evidence": "scripts/ci/tests/test_config_new_place.py (register_path, default_baseline, TestSymlinkedConfigFolder) (WSL F0 full run, vitest JSON + pytest, d58978e33..17601cb67; browser run native Windows)"
+      },
+      {
+        "behavior": "The two moved files and the exact folders .shipwright/config and .shipwright are sensitive paths; ordinary configs under .shipwright/config and look-alike names are not; the prompt and the tier stay in sync",
+        "disposition": "tested",
+        "evidence": "scripts/ci/tests/test_pr_review_sensitive_paths_sync.py, test_pr_review_stage2_decide.py (decide rows need jq: skipped in WSL, run in CI; the grep -E regex was checked by hand on 13 paths in WSL) (WSL F0 full run, vitest JSON + pytest, d58978e33..17601cb67; browser run native Windows)"
+      },
+      {
+        "behavior": "The projects API reports a project adopted for the root place, the new place, the new place behind the signpost, and not adopted without a run config - in real Chromium through the real server",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/config-new-place.spec.ts + projects-gallery.spec.ts (3 passed, native Windows Playwright) (WSL F0 full run, vitest JSON + pytest, d58978e33..17601cb67; browser run native Windows)"
+      },
+      {
+        "behavior": "The anti-ratchet hook entry point fails closed (exit 1, message) on a link instead of skipping the check",
+        "disposition": "tested",
+        "evidence": "scripts/ci/tests/test_config_new_place.py::TestSymlinkedConfigFolder::test_main_fails_closed_on_a_link_instead_of_skipping (main() of the real hook script) (WSL F0 full run, vitest JSON + pytest, d58978e33..17601cb67; browser run native Windows)",
+        "category": "integration"
+      }
+    ],
+    "counts": {
+      "testable": 9,
+      "tested": 9,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 1,
+      "covered_acs": 1
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "cmd /c npm --prefix client run test:e2e:chromium -- e2e/flows/config-new-place.spec.ts e2e/flows/projects-gallery.spec.ts",
+    "exit_code": 0,
+    "tests_run": 3,
+    "timestamp": "2026-12-04T20:49:55.958Z",
+    "justification": "The Command Center listed projects through the real server and the real projects API in real Chromium: a project with its run config at the old root place, one at .shipwright/config, one with the root signpost plus the new place, and one with none.",
+    "run_id": "iterate-2026-12-04-webui-config-new-place",
+    "evidence_path": ".shipwright/runs/iterate-2026-12-04-webui-config-new-place/surface_verification.json"
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_io_boundary",
+    "touches_ci_supplychain",
+    "cross_component"
+  ]
+}

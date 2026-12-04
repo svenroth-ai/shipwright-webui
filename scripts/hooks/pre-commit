@@ -13,7 +13,14 @@ if [ -z "$repo_root" ]; then
     exit 0
 fi
 
-if [ ! -f "$repo_root/shipwright_bloat_baseline.json" ]; then
+# The baseline lives in .shipwright/config/ since release 0.38.0; older checkouts keep it at the root.
+if [ -L "$repo_root/.shipwright" ] || [ -L "$repo_root/.shipwright/config" ] || [ -L "$repo_root/.shipwright/config/shipwright_bloat_baseline.json" ]; then
+  echo "pre-commit: refusing a symlinked .shipwright or config folder (it could shadow the bloat baseline)" >&2
+  exit 1
+fi
+baseline="$repo_root/.shipwright/config/shipwright_bloat_baseline.json"
+[ -f "$baseline" ] || baseline="$repo_root/shipwright_bloat_baseline.json"
+if [ ! -f "$baseline" ]; then
     exit 0
 fi
 

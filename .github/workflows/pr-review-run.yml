@@ -180,7 +180,7 @@ jobs:
           # even though grep MATCHED, and the `if` takes the else branch.
           # Fail-open, in the one direction a gate must never fail.
           sensitive=false
-          if grep -qE '^(\.github/workflows/|\.github/actions/|scripts/ci/|scripts/hooks/|scripts/install-hooks\.|\.trivyignore\.yaml|shipwright_accepted_risks\.yaml|\.semgrepignore|\.claude/settings\.json|shipwright_bloat_baseline\.json|\.gitattributes)' <<<"$changed"; then
+          if grep -qE '^(\.github/workflows/|\.github/actions/|scripts/ci/|scripts/hooks/|scripts/install-hooks\.|\.trivyignore\.yaml|shipwright_accepted_risks\.yaml|\.semgrepignore|\.claude/settings\.json|shipwright_bloat_baseline\.json|\.shipwright/config/shipwright_accepted_risks\.yaml|\.shipwright/config/shipwright_bloat_baseline\.json|\.shipwright/config$|\.shipwright$|\.gitattributes)' <<<"$changed"; then
             sensitive=true
           fi
           # `pulls/{n}/files` caps at 3000 entries however it is paginated. At

@@ -129,6 +129,21 @@ def _tier(tmp_path, files, author="svroch", labels=()):
         ("svroch", [], [".claude/settings.json"], "true", "sensitive path"),
         ("svroch", [], ["scripts/install-hooks.ps1"], "true", "sensitive path"),
         ("svroch", [], ["shipwright_bloat_baseline.json"], "true", "sensitive path"),
+        # Release 0.38.0 moved both into .shipwright/config/: the policy must follow
+        # them, or editing the register / baseline would silently stop needing a review.
+        ("svroch", [], [".shipwright/config/shipwright_accepted_risks.yaml"], "true", "sensitive path"),
+        ("svroch", [], [".shipwright/config/shipwright_bloat_baseline.json"], "true", "sensitive path"),
+        ("svroch", ["skip-pr-review"], [".shipwright/config/shipwright_accepted_risks.yaml"], "true", "sensitive path"),
+        # A symlink (or file) AT the config folder would shadow both moved files without naming them.
+        ("svroch", [], [".shipwright/config", "docs/x/shipwright_bloat_baseline.json"], "true", "sensitive path"),
+        ("svroch", [], [".shipwright"], "true", "sensitive path"),
+        # The exact entries stay exact: dropping the `$` would route every planning file to review.
+        ("svroch", [], [".shipwright/planning/x.md"], "false", "internal PR"),
+        ("svroch", [], [".shipwright-foo"], "false", "internal PR"),
+        ("svroch", [], [".shipwright/configx"], "false", "internal PR"),
+        ("svroch", [], [".shipwright/config/x/y.json"], "false", "internal PR"),
+        # ...and the other moved configs stay ordinary, exactly as they were at the root.
+        ("svroch", [], [".shipwright/config/shipwright_build_config.json"], "false", "internal PR"),
         ("svroch", ["needs-review"], ["README.md"], "true", "needs-review label"),
         ("svroch", ["skip-pr-review"], ["README.md"], "false", "skip-pr-review label"),
         # The self-exemption rule: a waiver cannot cover a change to the checks.

@@ -1,0 +1,1 @@
+- **iterate-2026-12-04-webui-config-new-place** (2026-12-04): Component — shipwright-config-path.ts resolves each moved Shipwright file, new place first and root second; the vendored CI scripts and the hook do the same. → decision_log (ADR via Run-ID: iterate-2026-12-04-webui-config-new-place)

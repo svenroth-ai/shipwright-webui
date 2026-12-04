@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-04-webui-config-new-place",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-04T20:50:49.646450+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 10,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "The plan handles \"new config + stub\" and \"old config only\", but not \"stub at root with NO new config\" — i.e., a migration that started (stub written) but failed before producing `.shipwright/config/<name>`, or a partially synced checkout. In that state the project silently reads as `missing`/not adopted with no signal, which is exactly the failure mode the stub exists to surface.",
+          "suggestion": "Decide explicitly: either treat stub-without-new as an error/diagnostic state surfaced by `isAdopted`/UI, or document that it reads as not-adopted and add a test pinning the behavior. Also ensure `isPointerStub` is checked before falling back to the root in `pickConfigPath` regardless of order, so the stub can never shadow a legitimate fallback.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "Vendored `accepted_risks.py` is being modified and marked ADAPTED with a re-pinned hash. This creates permanent drift from upstream: the next vendor sync will either revert the dual-path read (breaking migrated projects in CI) or conflict. The plan doesn't say how the adaptation is kept across re-vendoring.",
+          "suggestion": "Keep the adaptation minimal and locatable (one clearly-commented block), record it in the vendor manifest's ADAPTED notes, and add a sync test asserting the adapted block survives a re-vendor (or at least a reminder in the vendor-sync procedure/ADR).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "A project that has BOTH a real (non-stub) root file and a new config will read from the new place, but `updateAutonomy` writes only there — the old root file goes stale and any out-of-scope tool still reading the root (Leadwright is declared out of scope, but future consumers) sees stale autonomy values.",
+          "suggestion": "Acceptable for now if deliberate; note it in the ADR drop so the stale-root-file case is a known transition state, and consider whether the eventual repo migration should delete (not leave) root files for this repo.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "The \"transient fault on the new place keeps the NEW path (serves last-good)\" decision is sound for reads, but `updateAutonomy` must not write to the new path if the new-place stat faulted and last-good served stale data — a write against a possibly-deleted/newly-migrated file could race a concurrent migration.",
+          "suggestion": "Confirm `updateAutonomy` writes to the path it successfully re-read (read-then-write same path), or re-resolves immediately before writing.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency |",
+          "file": null,
+          "line": null,
+          "finding": "isPointerStub` couples to `SHIPWRIGHT-POINTER/1`. If 0.39 changes the stub version or format, the Command Center's stub detection breaks silently.",
+          "suggestion": "Make detection tolerant (match the `SHIPWRIGHT-POINTER` marker, don't hard-fail on the version digit) or add a unit test per known stub version with a note to update on plugin releases.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security |",
+          "file": null,
+          "line": null,
+          "finding": "No injection/exposure issues: the config names are a fixed set, the stub is skipped not parsed, and no new write locations are introduced for un-migrated projects. Only note: ensure `resolveConfigPath` composes `<root>/.shipwright/config/<fixed-name>` only — never a name derived from user input.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Coordinate the update with the migration mechanism if they can run concurrently. Verify that the write path never creates a missing run config, and add a regression case that replaces the legacy file with a pointer between selection and update.  2. Edge-case · Medium — Cover migration in an already-running server. Watching both paths may miss the first migrated config if `.shipwright/config/` does not exist when the watchers attach. Projects can migrate while the Command Center is running, so startup tests against two fixed layouts would miss stale state.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Verify that the watcher detects creation of the settings directory and invalidates cached state when the preferred path changes. Test a live transition from a root config to a nested config plus root pointer without restarting the server.  3. Risk · Medium — Preserve the Git snapshot used by each guard. A new-first lookup based on working-tree existence can make a pre-commit check use an unstaged baseline. In CI, it can make a comparison resolve both sides using the checked-out layout even when the base and head use different layouts.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Resolve the baseline and register independently within whichever Git snapshot each check already uses. Exercise a migration commit with different layouts on base and head, and an unstaged nested baseline alongside a staged legacy one.  4. Approach · Low — Share the fallback decision across the two resolvers. The synchronous helper and its asynchronous twin could diverge on which errors mean “absent.” In particular, discovery could fall back to the root while the run-config reader keeps the preferred path and serves its last-good value.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Share the candidate ordering and error classification, keeping retry and backoff in the async reader. Test that confirmed absence permits fallback and a transient error on the preferred path preserves precedence.  Per-project, new-first lookup is the right migration strategy. Before merging, verify pointer safety during updates, live watcher behavior, and baseline selection across Git snapshots.  SHIPWRIGHT_VERDICT: revise",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-04T20:51:09.577303+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Review Findings\n\n- **Category: edge-case | Severity: medium**\n  **Finding:** The plan handles \"new config + stub\" and \"old config only\", but not \"stub at root with NO new config\" — i.e., a migration that started (stub written) but failed before producing `.shipwright/config/<name>`, or a partially synced checkout. In that state the project silently reads as `missing`/not adopted with no signal, which is exactly the failure mode the stub exists to surface.\n  **Suggestion:** Decide explicitly: either treat stub-without-new as an error/diagnostic state surfaced by `isAdopted`/UI, or document that it reads as not-adopted and add a test pinning the behavior. Also ensure `isPointerStub` is checked *before* falling back to the root in `pickConfigPath` regardless of order, so the stub can never shadow a legitimate fallback.\n\n- **Category: risk | Severity: medium**\n  **Finding:** Vendored `accepted_risks.py` is being modified and marked ADAPTED with a re-pinned hash. This creates permanent drift from upstream: the next vendor sync will either revert the dual-path read (breaking migrated projects in CI) or conflict. The plan doesn't say how the adaptation is kept across re-vendoring.\n  **Suggestion:** Keep the adaptation minimal and locatable (one clearly-commented block), record it in the vendor manifest's ADAPTED notes, and add a sync test asserting the adapted block survives a re-vendor (or at least a reminder in the vendor-sync procedure/ADR).\n\n- **Category: edge-case | Severity: low**\n  **Finding:** A project that has BOTH a real (non-stub) root file and a new config will read from the new place, but `updateAutonomy` writes only there — the old root file goes stale and any out-of-scope tool still reading the root (Leadwright is declared out of scope, but future consumers) sees stale autonomy values.\n  **Suggestion:** Acceptable for now if deliberate; note it in the ADR drop so the stale-root-file case is a known transition state, and consider whether the  […truncated]\n\n[openai] 1. **Risk · High — Protect the pointer at the point of writing.** The plan says `updateAutonomy` skips a pointer, but it does not specify what happens if migration replaces the root config between the read and the write, or if the selected config disappears before the write. A write that truncates or creates by pathname can overwrite the pointer or recreate the legacy config.  \n   **Suggestion:** Coordinate the update with the migration mechanism if they can run concurrently. Verify that the write path never creates a missing run config, and add a regression case that replaces the legacy file with a pointer between selection and update.\n\n2. **Edge-case · Medium — Cover migration in an already-running server.** Watching both paths may miss the first migrated config if `.shipwright/config/` does not exist when the watchers attach. Projects can migrate while the Command Center is running, so startup tests against two fixed layouts would miss stale state.  \n   **Suggestion:** Verify that the watcher detects creation of the settings directory and invalidates cached state when the preferred path changes. Test a live transition from a root config to a nested config plus root pointer without restarting the server.\n\n3. **Risk · Medium — Preserve the Git snapshot used by each guard.** A new-first lookup based on working-tree existence can make a pre-commit check use an unstaged baseline. In CI, it can make a comparison resolve both sides using the checked-out layout even when the base and head use different layouts.  \n   **Suggestion:** Resolve the baseline and register independently within whichever Git snapshot each check already uses. Exercise a migration commit with different layouts on base and head, and an unstaged nested baseline alongside a staged legacy one.\n\n4. **Approach · Low — Share the fallback decision across the two resolvers.** The synchronous helper and its asynchronous twin could diverge on which errors mean “absent.” In particular, discovery c […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "security",
+          "file": "scripts/hooks/anti_ratchet_check.py",
+          "line": 44,
+          "finding": "When `.shipwright/config` is a symlink, the code skips it and uses the root file instead. In a migrated project there is no root baseline, so main() gets to the 'baseline not found -- skipping check (fail-open)' branch (lines 223-230) and returns 0 with status 'skipped'. A symlinked config folder therefore switches the anti-ratchet gate off. Before this change, a link would at least have been read. The same link also gives inconsistent results across the scripts: pre-commit (`[ -f ... ]`, line 18) and bloat-check.yml `head_baseline` (line 71) both follow the link, while the Python check ignores it. As a result the PR comment's diff is built from the linked baseline, but the ratchet verdict says 'skipped'. Scenario: a PR replaces `.shipwright/config` with a link to `docs/cfg/`. The tier does route `.shipwright/config` to review, but if that review approves, every later PR runs with no anti-ratchet gate.",
+          "suggestion": "Fail closed instead of falling back. In default_baseline (or main), when `moved.parent.is_symlink()` (or any component under the root is a link), print an error and return 1 / emit {status: error, reason: symlinked-config}. Do the same check in pre-commit and bloat-check.yml (`[ -L .shipwright/config ] || [ -L .shipwright ]`) so all three agree. Add a test asserting main() returns 1 in the symlink fixture, not just that the path falls back.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "security",
+          "file": "scripts/ci/accepted_risks.py",
+          "line": 126,
+          "finding": "The symlink refusal only checks `moved.parent` (`.shipwright/config`). Two other links get through. (a) If `.shipwright` itself is a symlink to a directory that contains a real `config/shipwright_accepted_risks.yaml`, `moved.parent.is_symlink()` is False, so the register is read through the link. (b) If the register file itself is a symlink (`.shipwright/config/shipwright_accepted_risks.yaml -> ../../docs/notes.yaml`), `is_file()` follows it and it is accepted. In both cases, once the link has been merged, later edits to the target (an unguarded path such as docs/) change the suppression register without touching any sensitive path. The tier's exact `\\.shipwright$` entry covers creating link (a) once, but the Python guard, which exists precisely as defense in depth, does not. anti_ratchet_check.default_baseline (line 44) has the same gap. The test class docstring claims 'A symlink at .shipwright/config must not be able to shadow...' but only that one case is covered.",
+          "suggestion": "Check the whole chain: `any(p.is_symlink() for p in (root/'.shipwright', root/'.shipwright'/'config', moved))`, or check that `moved.resolve()` lies within `Path(project_root).resolve()/'.shipwright'/'config'` and is a regular file. Combine this with the fail-closed behavior from finding 1. Extend TestSymlinkedConfigFolder with a `.shipwright`-is-a-link case and a file-is-a-link case, and re-pin the vendor sha.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "scripts/ci/tests/test_pr_review_sensitive_paths_sync.py",
+          "line": 47,
+          "finding": "`.rstrip('$')` drops the exact-match meaning, which makes both directions of the meta-test weaker. Tier to prompt: the needle `.shipwright` (and `.shipwright/config`) is a substring of `.shipwright/config/shipwright_accepted_risks.yaml`, so that test passes for the wrong reason. It would stay green if the new prompt line 157 were deleted. Prompt to tier: line 84 does `base.startswith(p)` with p = '.shipwright', so ANY future backticked prompt token starting with `.shipwright` (for example `.shipwright/planning/x.md`) counts as 'routed', even though the tier routes only the exact path `.shipwright`. The dead-policy check is now vacuous for the whole `.shipwright*` namespace.",
+          "suggestion": "Parse the alternation into two sets: prefixes and exact entries (those ending in `$`). For exact entries, require a backticked token equal to the entry in the prompt (for example re.search(r'`' + re.escape(e) + r'`', prompt)). In prompt to tier, accept a token for an exact entry only when token == entry, and use startswith only for the prefix set.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/run-config-reader.ts",
+          "line": 138,
+          "finding": "The last-good cache is keyed by the resolved path (lastGoodCache.get(path), line 85). After a project migrates, the cache entry is still under the legacy path. If the first stat or read of the new place then hits a transient EBUSY/EPERM (exactly the case pickConfigPath now keeps on the NEW path), serveLastGood(current) misses and the reader returns `invalid`. That is the F15 outcome the comment says must never happen (the lane flaps to invalid and the client poll latches OFF). The window is short (from migration until the first successful read of the new place), but it falls right at migration time, when the plugin is actively renaming files.",
+          "suggestion": "Key lastGoodCache by projectPath + RUN_CONFIG_FILENAME (the logical config) instead of the resolved physical path, or on a miss also fall back to the legacy-path entry. Add a test: a good read at the legacy place, then the new place exists but stat throws EBUSY; expect last-good, not invalid.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/shipwright-config-path.ts",
+          "line": 924,
+          "finding": "isRetryableTornRead treats EACCES as transient (Windows rename window), so pickConfigPath keeps the NEW place on EACCES. On POSIX, EACCES on `.shipwright/config` is a permanent permission fault. The reader then reports `invalid` on every poll, after twice the retry budget, while ProjectManager (existsSync reads EACCES as false) uses the root file. The two views disagree, which the code comment says they should not. This is narrow and close to accepted item (b), but it is a different failure: a lasting wrong answer, not just added latency.",
+          "suggestion": "Either document it next to accepted item (b), or treat EACCES as retryable only on win32 inside pickConfigPath (for example `process.platform === 'win32' && isRetryableTornRead(e)`).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/core/shipwright-config-path.test.ts",
+          "line": 815,
+          "finding": "There are two `// @covers FR-01.03` tags in a row above the ENOTDIR test. This looks like a leftover from an edit.",
+          "suggestion": "Delete one of the two lines.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "scripts/ci/tests/test_pr_review_stage2_decide.py",
+          "line": 332,
+          "finding": "The new exact-match entries have no negative test that pins the boundary. Nothing asserts that `.shipwright-foo`, `.shipwright/planning/a.md` or `.shipwright/config/x/y` stay non-sensitive, so someone could later drop the `$` (which turns `\\.shipwright` into a prefix that routes every planning file to review) and the suite would stay green. The `.shipwright/config/shipwright_build_config.json` case only partly covers this.",
+          "suggestion": "Add parametrized cases: [\".shipwright/planning/x.md\"] -> \"false\", [\".shipwright-foo\"] -> \"false\", [\".shipwright/configx\"] -> \"false\".",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-04T20:51:09.056403+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewed_commit": "862c3dc391e88912aad5440055435cdddc12711e",
+      "reviewer_notes": "No high defects. Answers to the specific questions: (1) The ERE is correct. grep matches line by line, so inside `^( ... )` the entry `\\.shipwright$` matches only the exact line `.shipwright`, and `\\.shipwright/config$` matches only `.shipwright/config`. Neither matches `.shipwright/config/x`, `.shipwright-foo` or `.shipwright/planning/...`, and `$changed` comes from jq, so it has no CR. The other entries are still prefix matches, as before. (2) isRetryableTornRead handles any non-Error value safely: `(null|undefined|string|number)?.code` gives undefined, which returns false, so it does not throw. (3) The symlink checks have gaps; see findings 1 and 2. I did not check the architecture rules block (webui conventions.md not read in this round). No external LLM review was run. Files: C:\\01_Development\\shipwright-webui\\.worktrees\\webui-config-new-place\\scripts\\ci\\accepted_risks.py, ...\\scripts\\hooks\\anti_ratchet_check.py, ...\\scripts\\ci\\tests\\test_pr_review_sensitive_paths_syn […truncated]"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "scripts/hooks/anti_ratchet_check.py:default_baseline, scripts/ci/accepted_risks.py:register_path",
+          "line": null,
+          "finding": "Claim under doubt: anti_ratchet_check / register_path refuse a symlinked config folder, so a symlink cannot shadow the baseline or register — The Python guard checks only one level: `moved.parent.is_symlink()` looks at `.shipwright/config` alone. If `.shipwright` itself is a symlink to a directory that contains `config/shipwright_bloat_baseline.json`, then `.shipwright/config` is a real directory inside the link target. is_symlink() returns False and the shadow baseline is read and trusted. A symlink at the file itself is not refused either, because is_file() follows links. Today only the tier regex (`\\.shipwright$`, plus the exact file paths) stops these cases, so the round-1 claim that the scripts refuse symlinked folders holds for one of the three link points, not all of them.",
+          "suggestion": "Replace the parent check with a containment check: accept `moved` only when `moved.resolve() == project_root.resolve() / '.shipwright' / 'config' / NAME`. That one check covers a link at the file, at the folder and at `.shipwright`. Add one test with a symlink at `.shipwright`. The alternative is to rebut in writing that the tier is the only gate and the Python check is cosmetic, and to correct the comment and docs to say so.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "reversibility / fail direction",
+          "file": "scripts/hooks/anti_ratchet_check.py:main + .github/workflows/bloat-check.yml 'Build allowlist diff'",
+          "line": null,
+          "finding": "Claim under doubt: refusing the symlink is fail-safe — Scenario after this repo is migrated (no root baseline): a PR replaces `.shipwright/config` with a symlink. default_baseline refuses the link and falls back to the root, where nothing exists. main() then prints 'baseline not found - skipping check (fail-open)' and exits 0 with status 'skipped'. In the same run, the 'Build allowlist diff' step picks its file with `[ -f ]`, which follows the link, so the PR comment shows a plausible allowlist diff taken from the shadow file while the actual verdict skipped the check. The tier still sends the PR to sensitive review, so this is no bypass. It is a misleading pair of signals: the comment the human reads does not match what was enforced. The register side does not have this problem: a missing register with suppressions present fails `check`.",
+          "suggestion": "When the new place exists but was refused, fail closed: return the moved path and treat a refused path as malformed (exit 1). Make the shell step ask Python which file it used, for example via a `baseline_path` field in the --json output, instead of re-deciding with `[ -f ]`. The pre-commit `[ -f ]` site does not matter, because it is only an existence short-circuit and Python re-resolves the path.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "scripts/ci/tests/accepted_risks_paths.py",
+          "line": null,
+          "finding": "Claim under doubt: the test helpers read the same file the gate reads — scripts/ci/tests/accepted_risks_paths.py REGISTER and test_pr_review_script.py pick the new place with a plain is_file() and no symlink rule. In the symlink case the repo-invariant tests would validate the shadow register while security.yml's `accepted_risks_cli check` validates the root one. This affects tests only, not the gate.",
+          "suggestion": "Have REGISTER call AR.register_path(REPO_ROOT) so there is one resolver. Do the same for the baseline with ARC.default_baseline.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "server/src/core/shipwright-config-path.ts:pickConfigPath",
+          "line": null,
+          "finding": "Claim under doubt: pickConfigPath keeping the new place on a retryable fault only affects transient rename windows — EACCES is classed as retryable, but on Linux it can also be permanent, for example a `.shipwright/config` without read or execute permission. readRunConfig then keeps the new place, and once retries are exhausted it serves invalid until the cache expires, then invalid indefinitely. Meanwhile ProjectManager's existsSync reads EACCES as absent and uses the root. The two views disagree, but the failure is visible (invalid), not silent.",
+          "suggestion": "Accept and document this as a known edge case, or fall back to the root after the full retry budget when the error is EACCES. Rebuttal is reasonable.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-04T20:51:09.185956+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewed_commit": "862c3dc391e88912aad5440055435cdddc12711e"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/shipwright-config-path.ts:52-54 (`logicalConfigKey`)",
+          "line": null,
+          "finding": "path.replace(\"/.shipwright/config/\", \"/\")` strips the first occurrence anywhere in the path. If a project path itself contains `.shipwright/config` (e.g. `/repos/.shipwright/config/proj`), the key becomes `/repos/proj/shipwright_run_config.json`, which can collide with a different project's legacy key (`/repos/proj/...`). The last-good cache in `run-config-reader.ts` is keyed by this, so a torn read could serve one project's config under another project's key.",
+          "suggestion": "Build the key from `(projectPath, name)` like `configPaths` does, or anchor the replacement so only the segment between project root and file name is removed.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "server/src/core/shipwright-config-path.ts:80-87 (`pickConfigPath`)",
+          "line": null,
+          "finding": "A stable error on the current path (comment names ENOTDIR, ELOOP) falls back to legacy. But EACCES on `.shipwright/config` is stable per `isRetryableTornRead` (only EPERM/EBUSY/EACCES? — if EACCES is retryable this is fine, but EPERM is listed retryable while a genuinely permission-blocked directory on Linux typically yields EACCES on stat, which the helper presumably treats as transient). If so, an unreadable config dir would keep returning `current` and the reader then reports `invalid`/last-good rather than the root fallback `existsSync` would give — a divergence between `isAdopted` (sync) and `readRunConfig` (async). Verify `isRetryableTornRead` classification matches; if EACCES is transient there, the two views can disagree for a locked directory.",
+          "suggestion": "Confirm `isRetryableTornRead` treats only torn-window codes as retryable; consider distinguishing \"transient fault seen N times in a row\" from \"permission denied\".",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/core/project-manager.test.ts:420-427 (`depsAdoptionState`)",
+          "line": null,
+          "finding": "The updated helper makes `existsSync` return `runConfigExists` for both the root and new-place paths, so it can no longer distinguish \"file at new place only\" from \"file at root only\". The original test's purpose (adoption state mapping) is preserved, but the modification weakens it: a broken `hasConfig` that always returns the OR of two fixed strings would still pass. The dedicated layout test covers the real cases, so this is acceptable, but the comment \"root or new place\" hides that the test no longer pins which one.",
+          "suggestion": "Optional — leave as is; the new `project-manager.layout.test.ts` covers both layouts explicitly.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": ".github/workflows/bloat-check.yml:70-71",
+          "line": null,
+          "finding": "The symlink guard checks `.shipwright` and `.shipwright/config` but not the baseline file itself being a symlink (the Python helpers do check the file). A symlinked `.shipwright/config/shipwright_bloat_baseline.json` would be passed to `build_bloat_diff.py` unguarded here.",
+          "suggestion": "Add `[ -L \"$head_baseline\" ]` to the guard, or note that `anti_ratchet_check.py` (whose `default_baseline` does check the file) covers that path for the hook/CI entry points that use it.  Spec compliance: AC1 is fully covered — new-place-first reads for run config, model config, project config (`discover`), `isAdopted`, `updateAutonomy` stub protection with bytes-unchanged test, stub-reads-as-missing, sensitive-path regex plus stage2 tests, vendored scripts, pre-commit, bloat workflow, and the reviewer prompt sync tests. The `pickConfigPath` transient-fault → serve-last-good behavior is a thoughtful touch that matches F15. No missing acceptance criterion found; no regressions visible (all call sites updated in-diff, `pipelineRevPaths` extended).  Overall assessment: ship-with-fixes — the implementation is sound and well-tested; the findings are low-severity hardening items, of which the `logicalConfigKey` collision is the only one worth fixing before merge.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-04T20:51:09.713306+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] Findings:\n\n- Category: edge-case\n  Severity: low\n  File: server/src/core/shipwright-config-path.ts:52-54 (`logicalConfigKey`)\n  Finding: `path.replace(\"/.shipwright/config/\", \"/\")` strips the **first** occurrence anywhere in the path. If a project path itself contains `.shipwright/config` (e.g. `/repos/.shipwright/config/proj`), the key becomes `/repos/proj/shipwright_run_config.json`, which can collide with a *different* project's legacy key (`/repos/proj/...`). The last-good cache in `run-config-reader.ts` is keyed by this, so a torn read could serve one project's config under another project's key.\n  Suggestion: Build the key from `(projectPath, name)` like `configPaths` does, or anchor the replacement so only the segment between project root and file name is removed.\n\n- Category: bug\n  Severity: low\n  File: server/src/core/shipwright-config-path.ts:80-87 (`pickConfigPath`)\n  Finding: A *stable* error on the current path (comment names ENOTDIR, ELOOP) falls back to legacy. But EACCES on `.shipwright/config` is stable per `isRetryableTornRead` (only EPERM/EBUSY/EACCES? — if EACCES *is* retryable this is fine, but EPERM is listed retryable while a genuinely permission-blocked directory on Linux typically yields EACCES on stat, which the helper presumably treats as transient). If so, an unreadable config dir would keep returning `current` and the reader then reports `invalid`/last-good rather than the root fallback `existsSync` would give — a divergence between `isAdopted` (sync) and `readRunConfig` (async). Verify `isRetryableTornRead` classification matches; if EACCES is transient there, the two views can disagree for a locked directory.\n  Suggestion: Confirm `isRetryableTornRead` treats only torn-window codes as retryable; consider distinguishing \"transient fault seen N times in a row\" from \"permission denied\".\n\n- Category: test\n  Severity: low\n  File: server/src/core/project-manager.test.ts:420-427 (`depsAdoptionState`)\n  Finding: The updated helper […truncated]\n\n[openai] - **Category** spec · **Severity** medium · `server/src/core/project-manager.ts:143`  \n  **Finding** A project with only a root pointer stub is still marked as adopted. Discovery also includes it based on that stub alone (`server/src/core/project-manager.ts:359`), even though the pipeline reports the run config as missing. The adoption tests omit the stub-only case.  \n  **Suggestion** Make the run-config presence check reject pointer stubs and use it for both adoption and discovery. Preserve discovery through a valid project config and add a stub-only test.\n\n- **Category** bug · **Severity** high · `server/src/core/project-manager.ts:318`  \n  **Finding** The pointer check protects only the contents read earlier. If migration replaces the legacy config with a pointer after that read and before the write, `updateAutonomy` overwrites the pointer. If migration removes the file in that window, the write can recreate it. The new tests cover static layouts and miss this interleaving.  \n  **Suggestion** Coordinate the write with migration so it can only update the same existing config that was read. Add a test that replaces the legacy file with a pointer between the read and the write.\n\n- **Category** bug · **Severity** medium · `server/src/core/shipwright-config-path.ts:59`  \n  **Finding** `logicalConfigKey` removes the first `/.shipwright/config/` anywhere in the path. Distinct projects at `/p/child` and `/p/.shipwright/config/child` therefore share a last-good cache key. During a retryable read failure, one project can receive the other project’s pipeline state.  \n  **Suggestion** Key the cache by the normalized project root and config filename, independently of the selected file path. Test that both layouts share a key within one project and that nested projects keep separate keys.\n\n- **Category** bug · **Severity** medium · `scripts/hooks/pre-commit:22`  \n  **Finding** A dangling symlink at the moved baseline path fails the hook’s `-f` check. With no legac […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-04T20:51:08.930188+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "862c3dc391e88912aad5440055435cdddc12711e"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-04T20:51:09.316644+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-04T20:51:09.451239+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

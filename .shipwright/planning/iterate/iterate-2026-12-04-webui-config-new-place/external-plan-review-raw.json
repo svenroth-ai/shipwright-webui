@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Review Findings\n\n- **Category: edge-case | Severity: medium**\n  **Finding:** The plan handles \"new config + stub\" and \"old config only\", but not \"stub at root with NO new config\" \u2014 i.e., a migration that started (stub written) but failed before producing `.shipwright/config/<name>`, or a partially synced checkout. In that state the project silently reads as `missing`/not adopted with no signal, which is exactly the failure mode the stub exists to surface.\n  **Suggestion:** Decide explicitly: either treat stub-without-new as an error/diagnostic state surfaced by `isAdopted`/UI, or document that it reads as not-adopted and add a test pinning the behavior. Also ensure `isPointerStub` is checked *before* falling back to the root in `pickConfigPath` regardless of order, so the stub can never shadow a legitimate fallback.\n\n- **Category: risk | Severity: medium**\n  **Finding:** Vendored `accepted_risks.py` is being modified and marked ADAPTED with a re-pinned hash. This creates permanent drift from upstream: the next vendor sync will either revert the dual-path read (breaking migrated projects in CI) or conflict. The plan doesn't say how the adaptation is kept across re-vendoring.\n  **Suggestion:** Keep the adaptation minimal and locatable (one clearly-commented block), record it in the vendor manifest's ADAPTED notes, and add a sync test asserting the adapted block survives a re-vendor (or at least a reminder in the vendor-sync procedure/ADR).\n\n- **Category: edge-case | Severity: low**\n  **Finding:** A project that has BOTH a real (non-stub) root file and a new config will read from the new place, but `updateAutonomy` writes only there \u2014 the old root file goes stale and any out-of-scope tool still reading the root (Leadwright is declared out of scope, but future consumers) sees stale autonomy values.\n  **Suggestion:** Acceptable for now if deliberate; note it in the ADR drop so the stale-root-file case is a known transition state, and consider whether the eventual repo migration should delete (not leave) root files for this repo.\n\n- **Category: risk | Severity: low**\n  **Finding:** The \"transient fault on the new place keeps the NEW path (serves last-good)\" decision is sound for reads, but `updateAutonomy` must not write to the new path if the new-place stat faulted and last-good served stale data \u2014 a write against a possibly-deleted/newly-migrated file could race a concurrent migration.\n  **Suggestion:** Confirm `updateAutonomy` writes to the path it successfully re-read (read-then-write same path), or re-resolves immediately before writing.\n\n- **Category: dependency | Severity: low**\n  **Finding:** `isPointerStub` couples to `SHIPWRIGHT-POINTER/1`. If 0.39 changes the stub version or format, the Command Center's stub detection breaks silently.\n  **Suggestion:** Make detection tolerant (match the `SHIPWRIGHT-POINTER` marker, don't hard-fail on the version digit) or add a unit test per known stub version with a note to update on plugin releases.\n\n- **Category: security | Severity: low (no significant concern)**\n  **Finding:** No injection/exposure issues: the config names are a fixed set, the stub is skipped not parsed, and no new write locations are introduced for un-migrated projects. Only note: ensure `resolveConfigPath` composes `<root>/.shipwright/config/<fixed-name>` only \u2014 never a name derived from user input.\n\n## Overall Assessment\n\nThe dual-read, new-first approach is the right shape for a fleet where each project migrates independently, and the read-only fallback plus stub-never-parsed rule correctly closes the gap that broke draft PR #676. The findings above are refinements \u2014 the stub-without-new-config state and the vendored-script drift are the two worth resolving before or immediately after merge.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Risk \u00b7 High \u2014 Protect the pointer at the point of writing.** The plan says `updateAutonomy` skips a pointer, but it does not specify what happens if migration replaces the root config between the read and the write, or if the selected config disappears before the write. A write that truncates or creates by pathname can overwrite the pointer or recreate the legacy config.  \n   **Suggestion:** Coordinate the update with the migration mechanism if they can run concurrently. Verify that the write path never creates a missing run config, and add a regression case that replaces the legacy file with a pointer between selection and update.\n\n2. **Edge-case \u00b7 Medium \u2014 Cover migration in an already-running server.** Watching both paths may miss the first migrated config if `.shipwright/config/` does not exist when the watchers attach. Projects can migrate while the Command Center is running, so startup tests against two fixed layouts would miss stale state.  \n   **Suggestion:** Verify that the watcher detects creation of the settings directory and invalidates cached state when the preferred path changes. Test a live transition from a root config to a nested config plus root pointer without restarting the server.\n\n3. **Risk \u00b7 Medium \u2014 Preserve the Git snapshot used by each guard.** A new-first lookup based on working-tree existence can make a pre-commit check use an unstaged baseline. In CI, it can make a comparison resolve both sides using the checked-out layout even when the base and head use different layouts.  \n   **Suggestion:** Resolve the baseline and register independently within whichever Git snapshot each check already uses. Exercise a migration commit with different layouts on base and head, and an unstaged nested baseline alongside a staged legacy one.\n\n4. **Approach \u00b7 Low \u2014 Share the fallback decision across the two resolvers.** The synchronous helper and its asynchronous twin could diverge on which errors mean \u201cabsent.\u201d In particular, discovery could fall back to the root while the run-config reader keeps the preferred path and serves its last-good value.  \n   **Suggestion:** Share the candidate ordering and error classification, keeping retry and backoff in the async reader. Test that confirmed absence permits fallback and a transient error on the preferred path preserves precedence.\n\nPer-project, new-first lookup is the right migration strategy. Before merging, verify pointer safety during updates, live watcher behavior, and baseline selection across Git snapshots.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-04-webui-config-new-place",
+    "at": "2026-12-04T20:31:23.758077+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

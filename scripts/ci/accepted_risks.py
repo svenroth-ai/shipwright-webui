@@ -47,19 +47,17 @@ self-contained copy under ``scripts/ci/`` (same pattern as the vendored
 # canonical-source-version: iterate-2026-07-31-accepted-risk-gate-holes
 # canonical-source-commit: 987e49c6ed290f74242f91645bd812610dad9e7e
 #
-# Body below this block is BYTE-IDENTICAL to canonical.
+# ADAPTED - NOT byte-identical to canonical: `register_path` looks in
+#   `.shipwright/config/` first, then the repo root (release 0.38.0 layout);
+#   canonical asks its shared path module, which this repo does not have.
 #
 # The hash above is of canonical's GIT BLOB (LF), reproducible on any
 # platform from a clone of the canonical repo:
 #
 #     git show 987e49c6ed290f74242f91645bd812610dad9e7e:shared/scripts/accepted_risks.py | sha256sum
 #
-# Use the COMMIT, not the version: the version is an iterate run id and is
-# not a git ref, so it cannot be resolved. And the hash is deliberately NOT
-# that of a Windows working-tree checkout - with core.autocrlf=true that
-# yields a different, unreproducible value. Every canonical hash recorded
-# before iterate-2026-07-31-revendor-accepted-risk-gate was that CRLF
-# variant, and so matched no upstream blob at all.
+# Use the COMMIT, not the version (an iterate run id is no git ref); the hash
+# is of the LF blob, never a Windows working-tree checkout (core.autocrlf).
 
 Drift guard: ``scripts/ci/accepted_risks_vendor.json`` records this file's
 sha256 and ``scripts/ci/tests/test_accepted_risks_vendored.py`` recomputes it,
@@ -74,8 +72,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
-#: Repo-root register filename. Follows the ``shipwright_`` config prefix
-#: convention; YAML (not JSON) because it is hand-written and needs comments.
+#: Register filename (``shipwright_`` prefix); YAML, not JSON: hand-written, needs comments.
 REGISTER_NAME = "shipwright_accepted_risks.yaml"
 SCHEMA_VERSION = 1
 
@@ -154,7 +151,10 @@ def today_utc() -> date:
 
 
 def register_path(project_root: Path | str) -> Path:
-    return Path(project_root) / REGISTER_NAME
+    moved = Path(project_root) / ".shipwright" / "config" / REGISTER_NAME
+    if any(p.is_symlink() for p in (moved, moved.parent, moved.parent.parent)):  # a link could shadow the reviewed register
+        raise RegisterError("refusing a symlinked .shipwright, config folder or register")
+    return moved if moved.is_file() else Path(project_root) / REGISTER_NAME
 
 
 def register_exists(project_root: Path | str) -> bool:

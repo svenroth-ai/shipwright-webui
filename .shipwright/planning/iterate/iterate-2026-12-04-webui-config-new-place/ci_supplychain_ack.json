@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-04-webui-config-new-place",
+  "ci_supplychain_ack": {
+    "run_id": "iterate-2026-12-04-webui-config-new-place",
+    "paths_fingerprint": "2f8ae5d42904d719a4b9a3206a22e8923cdc60458f22e777bbe49c06364726a2",
+    "consistent_with": "iterate-2026-12-04-webui-config-new-place",
+    "statement": "The change only teaches the bloat gate, the sensitive-path tier and the reviewer prompt about the new place of two files and refuses symlinks there; it adds no action, permission, secret or network access and keeps the accepted-risk posture of the repository.",
+    "ci_paths": [
+      ".github/workflows/bloat-check.yml",
+      ".github/workflows/pr-review-run.yml"
+    ],
+    "provenance": "commit",
+    "provenance_ref": "17601cb677adb9e684f9ec67e21f4b744f0caa6f"
+  }
+}

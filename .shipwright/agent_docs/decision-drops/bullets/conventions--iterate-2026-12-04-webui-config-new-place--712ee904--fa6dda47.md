@@ -1,0 +1,1 @@
+- **iterate-2026-12-04-webui-config-new-place** (2026-12-04): Convention — A Shipwright project file is read from .shipwright/config/ first and from the project root second; the root signpost is never parsed or overwritten and a symlinked .shipwright, config folder or file is refused (release 0.38.0). → decision_log (ADR via Run-ID: iterate-2026-12-04-webui-config-new-place)

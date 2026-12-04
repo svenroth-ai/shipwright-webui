@@ -16,6 +16,7 @@ import {
 // F07 (D08) — corrupt-file-tolerant load + atomic write, split out because
 // this file is at its bloat ceiling. See project-registry-io.ts.
 import { loadProjectRegistry, atomicWriteRegistry } from "./project-registry-io.js";
+import { hasConfig, isPointerStub, isSymlinkedConfig, resolveConfigPath } from "./shipwright-config-path.js";
 
 /**
  * Section 02 (iterate 3) — reserved projectId for the synthesized
@@ -139,7 +140,7 @@ export class ProjectManager {
    */
   isAdopted(projectPath: string): boolean {
     if (!projectPath) return false;
-    return this.deps.existsSync(`${projectPath}/shipwright_run_config.json`);
+    return hasConfig(projectPath, "shipwright_run_config.json", this.deps.existsSync);
   }
 
   /**
@@ -158,7 +159,7 @@ export class ProjectManager {
    * Public for direct use by the preview-route authorization check.
    */
   hasPreviewCapability(projectPath: string): boolean {
-    const runCfgPath = `${projectPath}/shipwright_run_config.json`;
+    const runCfgPath = resolveConfigPath(projectPath, "shipwright_run_config.json", this.deps.existsSync);
     if (!this.deps.existsSync(runCfgPath)) return false;
 
     // Try to stat for mtime-based cache. If the injected stat helper is
@@ -309,12 +310,13 @@ export class ProjectManager {
       settings: { ...existing.settings, autonomy },
     });
 
-    const runConfigPath = `${existing.path}/shipwright_run_config.json`;
+    const runConfigPath = resolveConfigPath(existing.path, "shipwright_run_config.json", this.deps.existsSync);
     // 2. Only sync an EXISTING run_config: never create a file in a non-Shipwright repo.
     if (!this.deps.existsSync(runConfigPath)) return updated;
     try {
       let runConfig: Record<string, unknown> = {};
       const content = await this.deps.readFile(runConfigPath, "utf-8");
+      if (isPointerStub(content) || isSymlinkedConfig(existing.path, runConfigPath)) return updated; // never overwrite a signpost or write through a link
       try {
         runConfig = JSON.parse(content) as Record<string, unknown>;
       } catch {
@@ -354,8 +356,8 @@ export class ProjectManager {
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
       const fullPath = `${directory}/${entry.name}`;
-      const hasRunConfig = this.deps.existsSync(`${fullPath}/shipwright_run_config.json`);
-      const hasProjectConfig = this.deps.existsSync(`${fullPath}/shipwright_project_config.json`);
+      const hasRunConfig = hasConfig(fullPath, "shipwright_run_config.json", this.deps.existsSync);
+      const hasProjectConfig = hasConfig(fullPath, "shipwright_project_config.json", this.deps.existsSync);
       if (hasRunConfig || hasProjectConfig) {
         const now = new Date().toISOString();
         found.push({

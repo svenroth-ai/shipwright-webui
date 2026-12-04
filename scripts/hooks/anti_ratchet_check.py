@@ -13,6 +13,9 @@ Vendored from the canonical shipwright implementation at
 #   shared/scripts/hooks/anti_ratchet_check.py
 # canonical-source-version: iterate-2026-06-17-anti-ratchet-corrupt-failclosed
 # canonical-source-hash = sha256(anti_ratchet.py || anti_ratchet_check.py)
+# local adaptation (iterate-2026-12-04-webui-config-new-place): the baseline is
+# read from .shipwright/config/ first, then the repo root (release 0.38.0 layout);
+# canonical asks its shared path module, which this repo does not have.
 
 Block rule (state-agnostic): for every entry in
 ``shipwright_bloat_baseline.json``, if measured-LOC > entry.current
@@ -33,6 +36,14 @@ import sys
 from pathlib import Path
 
 BASELINE_FILENAME = "shipwright_bloat_baseline.json"
+
+
+def default_baseline(project_root: Path) -> Path:
+    """The baseline at its new place when it is there, else at the repo root; a symlink on the way is refused."""
+    moved = project_root / ".shipwright" / "config" / BASELINE_FILENAME
+    if any(p.is_symlink() for p in (moved, moved.parent, moved.parent.parent)):
+        raise ValueError("refusing a symlinked .shipwright, config folder or baseline")
+    return moved if moved.is_file() else project_root / BASELINE_FILENAME
 
 
 def _normalize(p: str) -> str:
@@ -189,10 +200,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     project_root = Path(args.project_root).resolve()
-    baseline_path = (
-        Path(args.baseline) if args.baseline
-        else project_root / BASELINE_FILENAME
-    )
+    try:
+        baseline_path = Path(args.baseline) if args.baseline else default_baseline(project_root)
+    except ValueError as exc:  # a link could shadow the reviewed baseline: never a silent skip
+        print(f"anti_ratchet_check: {exc} - failing closed", file=sys.stderr)
+        return 1
     doc = _load_baseline(baseline_path)
     if doc is None:
         # A PRESENT-but-unreadable/malformed/wrong-shape baseline must NOT

@@ -5,10 +5,10 @@
   "canonical_commit": "987e49c6ed290f74242f91645bd812610dad9e7e",
   "modules": {
     "accepted_risks.py": {
-      "sha256": "0c1497d4201f0048cab0f7354ccc01a78d666a8479b51a3dd012033e1bfca2a4",
+      "sha256": "c50194e63e60d38143788bb811e96cb019540505d32a5a43c148398b06953038",
       "canonical_path": "shared/scripts/accepted_risks.py",
       "canonical_sha256": "e1a5e295862e90d7cd77dc444afc75653350ee71e7235844db1e0f833b30d1eb",
-      "adapted": false
+      "adapted": true
     },
     "gh_action_tag_owner.py": {
       "sha256": "16441f3c742d7339e956ff6b36614a16ddb1f6ea73079e7f1996d16a1c7b3ebf",

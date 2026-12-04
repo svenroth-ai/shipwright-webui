@@ -1,5 +1,5 @@
 /*
- * Read `<projectPath>/shipwright_run_config.json` and return a typed view.
+ * Read the project's run config (`.shipwright/config/`, else the root) as a typed view.
  *
  * The orchestrator writes the file atomically (rename), but on Windows the
  * brief rename window can still produce EBUSY/EPERM/EACCES, and a polling
@@ -25,7 +25,8 @@
  */
 
 import { readFile, stat } from "node:fs/promises";
-import { join } from "node:path";
+
+import { isPointerStub, logicalConfigKey, pickConfigPath } from "./shipwright-config-path.js";
 
 import {
   isRetryableTornRead,
@@ -81,7 +82,7 @@ function serveLastGood(
   now: () => number,
   warning: string,
 ): Extract<RunConfigReadResult, { status: "ok" }> | null {
-  const cached = lastGoodCache.get(path);
+  const cached = lastGoodCache.get(logicalConfigKey(path));
   if (!cached || cached.expiresAt <= now()) return null;
   return {
     ...cached.result,
@@ -111,7 +112,6 @@ export async function readRunConfig(
   projectPath: string,
   deps: ReadRunConfigDeps = {},
 ): Promise<RunConfigReadResult> {
-  const path = join(projectPath, RUN_CONFIG_FILENAME);
   const fsRead = deps.readFile ?? ((p: string) => readFile(p, "utf-8"));
   const fsStat =
     deps.stat ??
@@ -127,11 +127,11 @@ export async function readRunConfig(
     });
   const wait = deps.sleep ?? sleep;
   const now = deps.now ?? (() => Date.now());
+  const path = await pickConfigPath(projectPath, RUN_CONFIG_FILENAME, fsStat, wait);
 
-  // Existence probe — retry a Windows rename-window fault (EPERM/EBUSY/EACCES)
-  // exactly like the read path; ENOENT resolves to null (stable state, no
-  // retry). On exhaustion serve last-good so a transient stat fault never
-  // flaps the lane to `invalid` and latches the client poll OFF (F15).
+  // Existence probe: retry a rename-window fault (EPERM/EBUSY/EACCES) like the
+  // read path; ENOENT is null (stable). On exhaustion serve last-good so a
+  // transient stat fault never flaps the lane to `invalid` (F15).
   const statAttempt = await retryTornRead(() => fsStat(path), wait);
   if (!statAttempt.ok) {
     return (
@@ -142,8 +142,7 @@ export async function readRunConfig(
   const st = statAttempt.value;
   if (st === null) return { status: "missing" };
 
-  // Read with retry budget (EBUSY/EPERM/EACCES → retry); on exhaustion fall
-  // back to the last-good cache within TTL.
+  // Read with retry budget (EBUSY/EPERM/EACCES); on exhaustion serve the last-good cache.
   const readAttempt = await retryTornRead(() => fsRead(path), wait);
   if (!readAttempt.ok) {
     return (
@@ -152,6 +151,7 @@ export async function readRunConfig(
     );
   }
   const raw = readAttempt.value;
+  if (isPointerStub(raw)) return { status: "missing" }; // a signpost, not a config
 
   // Parse with retry budget on SyntaxError (torn-read mid-rename window).
   let parsed: unknown;
@@ -198,7 +198,7 @@ export async function readRunConfig(
     config: validation.config,
     diagnostics: validation.diagnostics,
   };
-  lastGoodCache.set(path, {
+  lastGoodCache.set(logicalConfigKey(path), {
     expiresAt: now() + LAST_GOOD_TTL_MS,
     result,
   });

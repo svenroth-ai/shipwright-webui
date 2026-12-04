@@ -1,0 +1,62 @@
+{
+  "section": "iterate-2026-12-04-webui-config-new-place (code review round 2)",
+  "notes": "No high defects. Answers to the specific questions: (1) The ERE is correct. grep matches line by line, so inside `^( ... )` the entry `\\.shipwright$` matches only the exact line `.shipwright`, and `\\.shipwright/config$` matches only `.shipwright/config`. Neither matches `.shipwright/config/x`, `.shipwright-foo` or `.shipwright/planning/...`, and `$changed` comes from jq, so it has no CR. The other entries are still prefix matches, as before. (2) isRetryableTornRead handles any non-Error value safely: `(null|undefined|string|number)?.code` gives undefined, which returns false, so it does not throw. (3) The symlink checks have gaps; see findings 1 and 2. I did not check the architecture rules block (webui conventions.md not read in this round). No external LLM review was run. Files: C:\\01_Development\\shipwright-webui\\.worktrees\\webui-config-new-place\\scripts\\ci\\accepted_risks.py, ...\\scripts\\hooks\\anti_ratchet_check.py, ...\\scripts\\ci\\tests\\test_pr_review_sensitive_paths_sync.py, ...\\server\\src\\core\\run-config-reader.ts, ...\\server\\src\\core\\shipwright-config-path.test.ts.",
+  "review": [
+    {
+      "severity": "medium",
+      "category": "security",
+      "file": "scripts/hooks/anti_ratchet_check.py",
+      "line": 44,
+      "finding": "When `.shipwright/config` is a symlink, the code skips it and uses the root file instead. In a migrated project there is no root baseline, so main() gets to the 'baseline not found -- skipping check (fail-open)' branch (lines 223-230) and returns 0 with status 'skipped'. A symlinked config folder therefore switches the anti-ratchet gate off. Before this change, a link would at least have been read. The same link also gives inconsistent results across the scripts: pre-commit (`[ -f ... ]`, line 18) and bloat-check.yml `head_baseline` (line 71) both follow the link, while the Python check ignores it. As a result the PR comment's diff is built from the linked baseline, but the ratchet verdict says 'skipped'. Scenario: a PR replaces `.shipwright/config` with a link to `docs/cfg/`. The tier does route `.shipwright/config` to review, but if that review approves, every later PR runs with no anti-ratchet gate.",
+      "suggestion": "Fail closed instead of falling back. In default_baseline (or main), when `moved.parent.is_symlink()` (or any component under the root is a link), print an error and return 1 / emit {status: error, reason: symlinked-config}. Do the same check in pre-commit and bloat-check.yml (`[ -L .shipwright/config ] || [ -L .shipwright ]`) so all three agree. Add a test asserting main() returns 1 in the symlink fixture, not just that the path falls back."
+    },
+    {
+      "severity": "medium",
+      "category": "security",
+      "file": "scripts/ci/accepted_risks.py",
+      "line": 126,
+      "finding": "The symlink refusal only checks `moved.parent` (`.shipwright/config`). Two other links get through. (a) If `.shipwright` itself is a symlink to a directory that contains a real `config/shipwright_accepted_risks.yaml`, `moved.parent.is_symlink()` is False, so the register is read through the link. (b) If the register file itself is a symlink (`.shipwright/config/shipwright_accepted_risks.yaml -> ../../docs/notes.yaml`), `is_file()` follows it and it is accepted. In both cases, once the link has been merged, later edits to the target (an unguarded path such as docs/) change the suppression register without touching any sensitive path. The tier's exact `\\.shipwright$` entry covers creating link (a) once, but the Python guard, which exists precisely as defense in depth, does not. anti_ratchet_check.default_baseline (line 44) has the same gap. The test class docstring claims 'A symlink at .shipwright/config must not be able to shadow...' but only that one case is covered.",
+      "suggestion": "Check the whole chain: `any(p.is_symlink() for p in (root/'.shipwright', root/'.shipwright'/'config', moved))`, or check that `moved.resolve()` lies within `Path(project_root).resolve()/'.shipwright'/'config'` and is a regular file. Combine this with the fail-closed behavior from finding 1. Extend TestSymlinkedConfigFolder with a `.shipwright`-is-a-link case and a file-is-a-link case, and re-pin the vendor sha."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "scripts/ci/tests/test_pr_review_sensitive_paths_sync.py",
+      "line": 47,
+      "finding": "`.rstrip('$')` drops the exact-match meaning, which makes both directions of the meta-test weaker. Tier to prompt: the needle `.shipwright` (and `.shipwright/config`) is a substring of `.shipwright/config/shipwright_accepted_risks.yaml`, so that test passes for the wrong reason. It would stay green if the new prompt line 157 were deleted. Prompt to tier: line 84 does `base.startswith(p)` with p = '.shipwright', so ANY future backticked prompt token starting with `.shipwright` (for example `.shipwright/planning/x.md`) counts as 'routed', even though the tier routes only the exact path `.shipwright`. The dead-policy check is now vacuous for the whole `.shipwright*` namespace.",
+      "suggestion": "Parse the alternation into two sets: prefixes and exact entries (those ending in `$`). For exact entries, require a backticked token equal to the entry in the prompt (for example re.search(r'`' + re.escape(e) + r'`', prompt)). In prompt to tier, accept a token for an exact entry only when token == entry, and use startswith only for the prefix set."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "server/src/core/run-config-reader.ts",
+      "line": 138,
+      "finding": "The last-good cache is keyed by the resolved path (lastGoodCache.get(path), line 85). After a project migrates, the cache entry is still under the legacy path. If the first stat or read of the new place then hits a transient EBUSY/EPERM (exactly the case pickConfigPath now keeps on the NEW path), serveLastGood(current) misses and the reader returns `invalid`. That is the F15 outcome the comment says must never happen (the lane flaps to invalid and the client poll latches OFF). The window is short (from migration until the first successful read of the new place), but it falls right at migration time, when the plugin is actively renaming files.",
+      "suggestion": "Key lastGoodCache by projectPath + RUN_CONFIG_FILENAME (the logical config) instead of the resolved physical path, or on a miss also fall back to the legacy-path entry. Add a test: a good read at the legacy place, then the new place exists but stat throws EBUSY; expect last-good, not invalid."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "server/src/core/shipwright-config-path.ts",
+      "line": 924,
+      "finding": "isRetryableTornRead treats EACCES as transient (Windows rename window), so pickConfigPath keeps the NEW place on EACCES. On POSIX, EACCES on `.shipwright/config` is a permanent permission fault. The reader then reports `invalid` on every poll, after twice the retry budget, while ProjectManager (existsSync reads EACCES as false) uses the root file. The two views disagree, which the code comment says they should not. This is narrow and close to accepted item (b), but it is a different failure: a lasting wrong answer, not just added latency.",
+      "suggestion": "Either document it next to accepted item (b), or treat EACCES as retryable only on win32 inside pickConfigPath (for example `process.platform === 'win32' && isRetryableTornRead(e)`)."
+    },
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "server/src/core/shipwright-config-path.test.ts",
+      "line": 815,
+      "finding": "There are two `// @covers FR-01.03` tags in a row above the ENOTDIR test. This looks like a leftover from an edit.",
+      "suggestion": "Delete one of the two lines."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "scripts/ci/tests/test_pr_review_stage2_decide.py",
+      "line": 332,
+      "finding": "The new exact-match entries have no negative test that pins the boundary. Nothing asserts that `.shipwright-foo`, `.shipwright/planning/a.md` or `.shipwright/config/x/y` stay non-sensitive, so someone could later drop the `$` (which turns `\\.shipwright` into a prefix that routes every planning file to review) and the suite would stay green. The `.shipwright/config/shipwright_build_config.json` case only partly covers this.",
+      "suggestion": "Add parametrized cases: [\".shipwright/planning/x.md\"] -> \"false\", [\".shipwright-foo\"] -> \"false\", [\".shipwright/configx\"] -> \"false\"."
+    }
+  ]
+}

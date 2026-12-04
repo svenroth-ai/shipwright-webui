@@ -78,8 +78,10 @@ class TestFileContract:
         it). A baseline entry still wins, so a DELIBERATE exception is a
         one-line record rather than a fight with this test.
         """
+        repo = CI_DIR.parent.parent
+        moved = repo / ".shipwright" / "config" / "shipwright_bloat_baseline.json"
         baseline = json.loads(
-            (CI_DIR.parent.parent / "shipwright_bloat_baseline.json").read_text(encoding="utf-8"))
+            (moved if moved.is_file() else repo / "shipwright_bloat_baseline.json").read_text(encoding="utf-8"))
         excepted = {e["path"] for e in baseline["entries"]}
         oversize = {
             path.name: len(path.read_text(encoding="utf-8").splitlines())

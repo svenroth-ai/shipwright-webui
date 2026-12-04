@@ -11,6 +11,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import { resolveConfigPath } from "./shipwright-config-path.js";
+
 export const MODEL_TIER_ROLES = [
   "plan_review",
   "review",
@@ -105,7 +107,7 @@ export function readModelTierConfig(projectPath: string): ModelTierConfigReadRes
   const tiers = inheritedTiers();
   const root = resolveModelConfigRoot(projectPath);
   if (!root) return { tiers, warning: "model_config_unreadable" };
-  const path = join(root, FILENAME);
+  const path = resolveConfigPath(root, FILENAME);
   if (!existsSync(path)) return { tiers, warning: "model_config_missing" };
 
   let raw: unknown;

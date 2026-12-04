@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 // bootstrapper/test -> bootstrapper -> repo root
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..", "..");
-const CONFIG = path.join(REPO, "shipwright_changelog_config.json");
+// Release 0.38.0 moves the project configs into .shipwright/config/; read whichever place this checkout has.
+const MOVED = path.join(REPO, ".shipwright", "config", "shipwright_changelog_config.json");
+const CONFIG = existsSync(MOVED) ? MOVED : path.join(REPO, "shipwright_changelog_config.json");
 
 /**
  * Guards `shipwright_changelog_config.json` — the project-config file that
@@ -46,7 +48,7 @@ function loadConfig() {
 }
 
 describe("shipwright_changelog_config.json — published-manifest declaration", () => {
-  it("exists at the repo root", () => {
+  it("exists (in .shipwright/config/, or at the repo root until the project is migrated)", () => {
     expect(existsSync(CONFIG)).toBe(true);
   });
 
