@@ -102,6 +102,7 @@ function resolveDoc(
 /** Paths whose mtime a pipeline response depends on (absent ones included). */
 export function pipelineRevPaths(projectRoot: string): string[] {
   return [
+    path.join(projectRoot, ".shipwright", "config", "shipwright_run_config.json"),
     path.join(projectRoot, "shipwright_run_config.json"),
     path.join(projectRoot, ...SPEC_REL_PARTS),
   ];

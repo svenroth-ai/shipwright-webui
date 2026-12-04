@@ -30,7 +30,12 @@ SECURITY_YML = REPO_ROOT / ".github" / "workflows" / "security.yml"
 PR_REVIEW_YML = REPO_ROOT / ".github" / "workflows" / "pr-review.yml"
 TRIVYIGNORE = REPO_ROOT / ".trivyignore.yaml"
 CLAUDE_SETTINGS = REPO_ROOT / ".claude" / "settings.json"
-REGISTER = REPO_ROOT / "shipwright_accepted_risks.yaml"
+# Release 0.38.0 moves the register to .shipwright/config/; read whichever place this checkout has.
+REGISTER = next(
+    (p for p in (REPO_ROOT / ".shipwright" / "config" / "shipwright_accepted_risks.yaml",
+                 REPO_ROOT / "shipwright_accepted_risks.yaml") if p.is_file()),
+    REPO_ROOT / "shipwright_accepted_risks.yaml",
+)
 
 
 def workflow(path: Path) -> dict:

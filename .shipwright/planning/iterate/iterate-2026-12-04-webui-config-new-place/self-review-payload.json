@@ -1,0 +1,12 @@
+{
+ "items": [
+  {"name": "Spec Compliance", "verdict": "pass", "note": "AC1 checked against the tree: isAdopted, discover, readRunConfig, readModelTierConfig, updateAutonomy and the preview check read the new place first and the root second; the root signpost is never parsed or overwritten. The spec reviewer's round 2 is PASS after a round-1 REJECT that was fixed."},
+  {"name": "Error Handling", "verdict": "pass", "note": "pickConfigPath keeps the new place on a transient fault (EBUSY/EPERM/EACCES) and serves last-good, and falls back to the root on a stable one; the CI scripts fail closed with a message on a symlinked .shipwright, config folder or file."},
+  {"name": "Security Basics", "verdict": "pass", "note": "A symlink at .shipwright, the config folder or the file is refused by register_path, default_baseline, the pre-commit hook and bloat-check, and updateAutonomy never writes through one; the two folders are sensitive paths so editing them needs a review. Two round-2 gaps (whole-chain link check, fail-closed instead of skipping) were fixed."},
+  {"name": "Test Quality", "verdict": "pass", "note": "New server layout tests, CI-script tests, a sensitive-path decide test with negative rows, and one real-Chromium flow for root, new place, signpost plus new place, and none. The last untagged test and a skip that was not CI-gated were fixed. Full F0 green; the jq-dependent decide rows skip in WSL and run in CI, so the regex was checked once by hand with grep -E on 13 paths."},
+  {"name": "Performance Basics", "verdict": "pass", "note": "One or two extra existsSync calls per project listing and one extra stat per run-config poll for a project not yet migrated; about 1.3 s extra only while a fault lasts."},
+  {"name": "Naming & Structure", "verdict": "pass", "note": "One new module (shipwright-config-path.ts) holds the resolver; the callers changed by a line each, and the bloat caps of run-config-reader.ts, project-manager.ts and accepted_risks.py hold at their current size."},
+  {"name": "Documentation", "verdict": "pass", "note": "The mini-plan now names the decisions the build took (version-free stub marker, link refusal, exact sensitive entries, one cache key, stub-only state, accepted risks and follow-ups); the ADR and changelog drops record them."},
+  {"name": "Operations", "verdict": "pass", "note": "The webui itself is migrated in a separate PR after this one is merged; until then both layouts work. Follow-ups: a hasPreviewCapability layout test, a cross-repo layout fixture, an incomplete-migration diagnostic."}
+ ]
+}

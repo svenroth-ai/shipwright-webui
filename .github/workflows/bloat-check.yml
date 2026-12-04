@@ -48,8 +48,10 @@ jobs:
 
       - name: Capture base baseline
         run: |
-          git show "${{ steps.base.outputs.base_sha }}:shipwright_bloat_baseline.json" \
-              > /tmp/baseline_base.json 2>/dev/null || echo '{"version":1,"entries":[]}' > /tmp/baseline_base.json
+          base="${{ steps.base.outputs.base_sha }}"
+          git show "$base:.shipwright/config/shipwright_bloat_baseline.json" > /tmp/baseline_base.json 2>/dev/null \
+              || git show "$base:shipwright_bloat_baseline.json" > /tmp/baseline_base.json 2>/dev/null \
+              || echo '{"version":1,"entries":[]}' > /tmp/baseline_base.json
 
       - name: Run anti-ratchet check (worktree mode)
         id: ratchet
@@ -65,9 +67,14 @@ jobs:
 
       - name: Build allowlist diff
         run: |
+          if [ -L .shipwright ] || [ -L .shipwright/config ] || [ -L .shipwright/config/shipwright_bloat_baseline.json ]; then
+            echo "::error::a symlinked .shipwright or config folder could shadow the bloat baseline"; exit 1
+          fi
+          head_baseline=.shipwright/config/shipwright_bloat_baseline.json
+          [ -f "$head_baseline" ] || head_baseline=shipwright_bloat_baseline.json
           python scripts/hooks/build_bloat_diff.py \
               --base /tmp/baseline_base.json \
-              --head shipwright_bloat_baseline.json \
+              --head "$head_baseline" \
               --ratchet /tmp/ratchet.json \
               > /tmp/diff.md
 

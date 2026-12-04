@@ -43,11 +43,20 @@ def _tier_paths() -> set[str]:
     assert match, "could not find the sensitive-path alternation in the tier step"
     out = set()
     for alt in match.group("alts").split("|"):
-        cleaned = alt.replace("\\", "").strip()
+        # a trailing `$` is an exact-match entry (a path that is itself the surface, not a prefix)
+        cleaned = alt.replace("\\", "").strip().rstrip("$")
         if cleaned:
             out.add(cleaned)
     assert out, "parsed an empty sensitive-path set"
     return out
+
+
+def _exact_paths() -> set[str]:
+    """Entries that end in `$`: the path itself is the surface (a symlink replacing a folder), not a prefix."""
+    body = STAGE2.read_text(encoding="utf-8")
+    match = re.search(r"grep -qE '\^\((?P<alts>[^']+)\)'", body)
+    assert match
+    return {a.replace("\\", "").strip()[:-1] for a in match.group("alts").split("|") if a.strip().endswith("$")}
 
 
 def _prompt_text() -> str:
@@ -60,6 +69,8 @@ def test_every_routed_path_is_named_in_the_reviewer_prompt(path: str) -> None:
     assert _PATH_TOKEN.match(path), f"unexpected alternation entry {path!r}"
     # Trailing-slash directories are written either way in prose.
     needles = {path, path.rstrip("/"), path.rstrip(".")}
+    if path in _exact_paths():  # an exact entry must be named as its own token, not as part of a longer path
+        needles = {f"`{path}`"}
     assert any(n in _prompt_text() for n in needles), (
         f"the tier routes {path!r} to the reviewer, but "
         f"scripts/ci/pr_reviewer/system never mentions it — the review will "
@@ -80,7 +91,8 @@ def test_the_prompt_names_no_path_the_tier_never_routes() -> None:
         if any(s in token for s in ignore_substrings) or "/" not in token and "." not in token:
             continue
         base = token.rstrip("*").rstrip("/")
-        if any(base.startswith(p.rstrip("*").rstrip("/")) for p in tier):
+        exact = _exact_paths()
+        if base in exact or any(base.startswith(p.rstrip("*").rstrip("/")) for p in tier - exact):
             continue
         stray.add(token)
     assert not stray, (

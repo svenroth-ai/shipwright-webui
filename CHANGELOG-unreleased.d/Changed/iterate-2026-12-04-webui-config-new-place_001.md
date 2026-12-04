@@ -1,0 +1,1 @@
+The Command Center reads a project's Shipwright settings, bloat baseline and accepted-risk register from .shipwright/config/ first and from the project root second, so projects migrated to Shipwright 0.38.0 and projects not yet migrated both work; the signpost file a migrated project leaves at the root is never read as settings and never overwritten.

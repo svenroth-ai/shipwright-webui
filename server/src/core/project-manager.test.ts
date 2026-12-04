@@ -417,13 +417,13 @@ describe("ProjectManager", () => {
   // `adopt` phase in NewIssueModal.
   describe("adopted flag (2026-04-23)", () => {
     function depsAdoptionState(runConfigExists: boolean): ProjectManagerDeps {
-      const runCfgPath = "/tmp/proj/shipwright_run_config.json";
+      const runCfgPaths = ["/tmp/proj/shipwright_run_config.json", "/tmp/proj/.shipwright/config/shipwright_run_config.json"]; // root or new place
       const projectPath = "/tmp/proj";
       return {
         readFile: vi.fn(async () => "[]"),
         writeFile: vi.fn(async () => {}),
         existsSync: vi.fn((p: string) => {
-          if (p === runCfgPath) return runConfigExists;
+          if (runCfgPaths.includes(p)) return runConfigExists;
           if (p === projectPath) return true;
           return true;
         }),

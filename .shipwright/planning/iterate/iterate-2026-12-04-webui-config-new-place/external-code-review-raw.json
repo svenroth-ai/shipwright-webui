@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "Findings:\n\n- Category: edge-case\n  Severity: low\n  File: server/src/core/shipwright-config-path.ts:52-54 (`logicalConfigKey`)\n  Finding: `path.replace(\"/.shipwright/config/\", \"/\")` strips the **first** occurrence anywhere in the path. If a project path itself contains `.shipwright/config` (e.g. `/repos/.shipwright/config/proj`), the key becomes `/repos/proj/shipwright_run_config.json`, which can collide with a *different* project's legacy key (`/repos/proj/...`). The last-good cache in `run-config-reader.ts` is keyed by this, so a torn read could serve one project's config under another project's key.\n  Suggestion: Build the key from `(projectPath, name)` like `configPaths` does, or anchor the replacement so only the segment between project root and file name is removed.\n\n- Category: bug\n  Severity: low\n  File: server/src/core/shipwright-config-path.ts:80-87 (`pickConfigPath`)\n  Finding: A *stable* error on the current path (comment names ENOTDIR, ELOOP) falls back to legacy. But EACCES on `.shipwright/config` is stable per `isRetryableTornRead` (only EPERM/EBUSY/EACCES? \u2014 if EACCES *is* retryable this is fine, but EPERM is listed retryable while a genuinely permission-blocked directory on Linux typically yields EACCES on stat, which the helper presumably treats as transient). If so, an unreadable config dir would keep returning `current` and the reader then reports `invalid`/last-good rather than the root fallback `existsSync` would give \u2014 a divergence between `isAdopted` (sync) and `readRunConfig` (async). Verify `isRetryableTornRead` classification matches; if EACCES is transient there, the two views can disagree for a locked directory.\n  Suggestion: Confirm `isRetryableTornRead` treats only torn-window codes as retryable; consider distinguishing \"transient fault seen N times in a row\" from \"permission denied\".\n\n- Category: test\n  Severity: low\n  File: server/src/core/project-manager.test.ts:420-427 (`depsAdoptionState`)\n  Finding: The updated helper makes `existsSync` return `runConfigExists` for **both** the root and new-place paths, so it can no longer distinguish \"file at new place only\" from \"file at root only\". The original test's purpose (adoption state mapping) is preserved, but the modification weakens it: a broken `hasConfig` that always returns the OR of two fixed strings would still pass. The dedicated layout test covers the real cases, so this is acceptable, but the comment \"root or new place\" hides that the test no longer pins which one.\n  Suggestion: Optional \u2014 leave as is; the new `project-manager.layout.test.ts` covers both layouts explicitly.\n\n- Category: edge-case\n  Severity: low\n  File: .github/workflows/bloat-check.yml:70-71\n  Finding: The symlink guard checks `.shipwright` and `.shipwright/config` but not the baseline file itself being a symlink (the Python helpers do check the file). A symlinked `.shipwright/config/shipwright_bloat_baseline.json` would be passed to `build_bloat_diff.py` unguarded here.\n  Suggestion: Add `[ -L \"$head_baseline\" ]` to the guard, or note that `anti_ratchet_check.py` (whose `default_baseline` does check the file) covers that path for the hook/CI entry points that use it.\n\nSpec compliance: AC1 is fully covered \u2014 new-place-first reads for run config, model config, project config (`discover`), `isAdopted`, `updateAutonomy` stub protection with bytes-unchanged test, stub-reads-as-missing, sensitive-path regex plus stage2 tests, vendored scripts, pre-commit, bloat workflow, and the reviewer prompt sync tests. The `pickConfigPath` transient-fault \u2192 serve-last-good behavior is a thoughtful touch that matches F15. No missing acceptance criterion found; no regressions visible (all call sites updated in-diff, `pipelineRevPaths` extended).\n\nOverall assessment: ship-with-fixes \u2014 the implementation is sound and well-tested; the findings are low-severity hardening items, of which the `logicalConfigKey` collision is the only one worth fixing before merge.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "- **Category** spec \u00b7 **Severity** medium \u00b7 `server/src/core/project-manager.ts:143`  \n  **Finding** A project with only a root pointer stub is still marked as adopted. Discovery also includes it based on that stub alone (`server/src/core/project-manager.ts:359`), even though the pipeline reports the run config as missing. The adoption tests omit the stub-only case.  \n  **Suggestion** Make the run-config presence check reject pointer stubs and use it for both adoption and discovery. Preserve discovery through a valid project config and add a stub-only test.\n\n- **Category** bug \u00b7 **Severity** high \u00b7 `server/src/core/project-manager.ts:318`  \n  **Finding** The pointer check protects only the contents read earlier. If migration replaces the legacy config with a pointer after that read and before the write, `updateAutonomy` overwrites the pointer. If migration removes the file in that window, the write can recreate it. The new tests cover static layouts and miss this interleaving.  \n  **Suggestion** Coordinate the write with migration so it can only update the same existing config that was read. Add a test that replaces the legacy file with a pointer between the read and the write.\n\n- **Category** bug \u00b7 **Severity** medium \u00b7 `server/src/core/shipwright-config-path.ts:59`  \n  **Finding** `logicalConfigKey` removes the first `/.shipwright/config/` anywhere in the path. Distinct projects at `/p/child` and `/p/.shipwright/config/child` therefore share a last-good cache key. During a retryable read failure, one project can receive the other project\u2019s pipeline state.  \n  **Suggestion** Key the cache by the normalized project root and config filename, independently of the selected file path. Test that both layouts share a key within one project and that nested projects keep separate keys.\n\n- **Category** bug \u00b7 **Severity** medium \u00b7 `scripts/hooks/pre-commit:22`  \n  **Finding** A dangling symlink at the moved baseline path fails the hook\u2019s `-f` check. With no legacy baseline, the hook exits successfully before invoking the Python checker that would reject the symlink.  \n  **Suggestion** Check the moved baseline itself with `-L` before falling back, or delegate baseline selection and missing-file handling to the Python checker. Test the hook entry point with a dangling moved baseline and no legacy file.\n\n**Overall assessment \u2014 ship-with-fixes.** The new-first lookup is sound, but the pointer handling, cache isolation, and hook behavior need fixes before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-04-webui-config-new-place",
+    "at": "2026-12-04T20:31:41.283622+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}
