@@ -1,0 +1,1 @@
+A proposing watcher's answer is typed into its session only for an item the operator approved (Inbox or in the session), once: the answer route (contract version 2) takes an itemId, checks task, turn and hash, stores the used id durably before typing, and answers already sent or send indeterminate on a repeat.

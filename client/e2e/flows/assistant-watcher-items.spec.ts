@@ -90,7 +90,7 @@ test.describe("A watcher's proposed answer (assistant-sessions WU 12)", () => {
     removeLeadsPath(LEADS_ROOT);
     writeState();
     await board(page, { withRow: true });
-    await page.route("**/api/org/assistant-items", (route) => route.fulfill({ json: { items: [item(watcher({ stage: "proposes" }))] } }));
+    await page.route("**/api/org/assistant-items", (route) => route.fulfill({ json: { items: [item(watcher({ stage: "watches" }))] } }));
     await page.goto("/inbox");
     await expect(page.getByTestId("inbox-assistant-item-actions-item-w-note")).toContainText("pproving sends this answer only if");
   });

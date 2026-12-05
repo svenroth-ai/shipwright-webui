@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-05-5-go-executes",
+  "date": "2026-12-05",
+  "section": "Iterate - feature: approved answer sent once",
+  "title": "A proposing watcher's approved answer is sent once; Approve executes",
+  "context": "Leadwright 3B records who approved a watcher answer, its hash and length, and accepts --if-match; the answer route typed only for acting watchers and an Approve did not say what it executes.",
+  "decision": "The answer route (contract v2) types a proposing watcher answer only for an operator-approved item, once, with a write-ahead fsynced item store; the Inbox labels what Approve executes, sends the item revision, shows the full answer with hash and consent text; keyed creates need the daemon token.",
+  "consequences": "Leadwright 5 must publish the executing state and the WebUI must re-vendor with it; mandatory rev on the approve routes; one more durable file in the data folder.",
+  "rationale": "Once-only needs a WebUI-owned record because Leadwright state is read-only for the WebUI and the original result lives here.",
+  "rejected": "Trusting the Leadwright pre-post mark alone (no restart-safe already_sent); an item-transaction through the CLI.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-05-5-go-executes.md"
+}

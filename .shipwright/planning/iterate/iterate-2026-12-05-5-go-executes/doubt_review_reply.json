@@ -1,0 +1,50 @@
+{
+  "stage": 3,
+  "doubts": [
+    {
+      "file": "server/src/external/assistant-answer/answer-items.ts",
+      "lens": "reversibility",
+      "what_would_resolve_it": "FIXED: every line fsynced, ADR corrected",
+      "disproof_attempt": "without fsync the line is lost and the item reads free",
+      "severity": "low",
+      "line": 125,
+      "claim_under_doubt": "ADR: a lost writing line after an OS crash is the indeterminate case"
+    },
+    {
+      "file": "client/src/components/assistant-items/WatcherItemLines.tsx",
+      "lens": "boundary",
+      "what_would_resolve_it": "FIXED: verified full text shown whenever it differs from the preview",
+      "disproof_attempt": "short multi-line answers show flattened from the preview",
+      "severity": "low",
+      "line": 36,
+      "claim_under_doubt": "the operator sees exactly the text he approves"
+    },
+    {
+      "file": "server/src/external/assistant-answer/answer-text.ts",
+      "lens": "boundary",
+      "what_would_resolve_it": "Deferred: pre-existing, recorded in the ADR",
+      "disproof_attempt": "bidi and zero-width characters pass",
+      "severity": "low",
+      "line": 34,
+      "claim_under_doubt": "sanitising removes dangerous characters"
+    },
+    {
+      "file": "server/src/external/assistant-answer/answer-route.ts",
+      "lens": "reversibility",
+      "what_would_resolve_it": "Accepted: fails safe as send_indeterminate",
+      "disproof_attempt": "crash between markWriting and audit append",
+      "severity": "info",
+      "line": 211,
+      "claim_under_doubt": "an item is never wrongly spent"
+    },
+    {
+      "file": "server/src/external/assistant-answer/answer-item-check.ts",
+      "lens": "hidden coupling",
+      "what_would_resolve_it": "Recorded: Leadwright alone guarantees consent",
+      "disproof_attempt": "WebUI checks only the prefix",
+      "severity": "info",
+      "line": 37,
+      "claim_under_doubt": "operator-turn proves consent"
+    }
+  ]
+}

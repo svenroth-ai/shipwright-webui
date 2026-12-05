@@ -1,0 +1,97 @@
+{
+  "run_id": "iterate-2026-12-05-5-go-executes",
+  "date": "2026-12-05T14:49:04.425834Z",
+  "event_at": "2026-12-05T12:00:07.688617+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "branch": "iterate/campaign-wake-session--5",
+  "spec": ".shipwright/planning/iterate/campaigns/wake-session/sub-iterates/5-go-executes.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-05-5-go-executes",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "FR-01.79: a proposing watcher answer is typed once for an operator-approved item; every refusal (no id, not approved, other task or turn, other text, used id) types nothing",
+        "disposition": "tested",
+        "evidence": "server/src/external/assistant-answer/answer-route.items.test.ts PASSED (F0 full suite)"
+      },
+      {
+        "behavior": "FR-01.79: replay answers already_sent with the stored result after a restart; crash between store and write answers send_indeterminate",
+        "disposition": "tested",
+        "evidence": "server/src/external/assistant-answer/answer-route.items.test.ts, answer-items.test.ts PASSED (F0 full suite)"
+      },
+      {
+        "behavior": "FR-01.79: answer contract version 2 pinned with itemId, result and the new refusal reasons",
+        "disposition": "tested",
+        "evidence": "server/src/contracts/answer.contract.test.ts PASSED (F0 full suite)"
+      },
+      {
+        "behavior": "FR-01.79: Approve and Decline carry the item revision as --if-match; missing rev is 400; a conflict keeps its status and hides the raw record",
+        "disposition": "tested",
+        "evidence": "server/src/routes/__tests__/org-approvals.rev.test.ts, org-approvals.test.ts PASSED (F0 full suite)"
+      },
+      {
+        "behavior": "FR-01.79: a timed-out decision keeps the in-flight key until the child closed, and frees it at the hold cap",
+        "disposition": "tested",
+        "evidence": "server/src/routes/__tests__/org-approvals.rev.test.ts PASSED (F0 full suite)"
+      },
+      {
+        "behavior": "FR-01.79: a keyed create needs the daemon token; keyless creates stay open",
+        "disposition": "tested",
+        "evidence": "server/src/external/tasks/wake-create.test.ts PASSED (F0 full suite)"
+      },
+      {
+        "behavior": "FR-01.79: the list route carries rev, decidedBy, consentText, the notice flag and the verified full answer; a tampered kept file shows no text",
+        "disposition": "tested",
+        "evidence": "server/src/routes/__tests__/org-watch.test.ts, org-watcher-answer-file.test.ts PASSED (F0 full suite)"
+      },
+      {
+        "behavior": "FR-01.79: the Inbox names what Approve executes, shows task proposals with three actions, shows the full answer with its hash, holds Approve when unverified, shows consent text",
+        "disposition": "tested",
+        "evidence": "client/src/components/assistant-items/assistantItemModel.wu5.test.tsx; e2e assistant-item-actions, assistant-watcher-items PASSED"
+      },
+      {
+        "behavior": "FR-01.79: Leadwright executing state read through the production state reader",
+        "disposition": "untestable",
+        "reason_code": "requires-prod-credential",
+        "reason": "the vendored schema has no executing state until Leadwright 5 publishes it; recorded gap"
+      }
+    ],
+    "counts": {
+      "testable": 8,
+      "tested": 8,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 5,
+      "covered_acs": 5
+    }
+  },
+  "unit": {
+    "status": "passed",
+    "passed": 11942,
+    "skipped": 41,
+    "total": 11983
+  },
+  "e2e": {
+    "status": "passed",
+    "passed": 14,
+    "skipped": 0,
+    "total": 14
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "cmd /c npm --prefix client run test:e2e:chromium -- e2e/flows/assistant-item-actions.spec.ts e2e/flows/assistant-watcher-items.spec.ts e2e/flows/assistant-messages.spec.ts e2e/flows/assistant-page.spec.ts",
+    "exit_code": 0,
+    "tests_run": 14,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-wake-session--5\\.shipwright\\runs\\iterate-2026-12-05-5-go-executes\\surface_verification.log",
+    "timestamp": "2026-12-05T14:46:40.05Z",
+    "attempts": 1
+  },
+  "risk_flags": [
+    "touches_auth",
+    "touches_public_api"
+  ]
+}
