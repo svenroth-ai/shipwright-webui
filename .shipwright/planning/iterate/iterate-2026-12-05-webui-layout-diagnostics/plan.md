@@ -1,0 +1,1 @@
+Goal: Finish the webui follow-ups of the root-files campaign: a layout test for the preview check on real directories and a diagnostic for an incomplete migration | Reason: Section 15.3 of the campaign brief lists them as open | Reference: iterate-2026-12-05-webui-layout-diagnostics

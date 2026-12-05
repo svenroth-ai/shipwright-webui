@@ -1,4 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ProjectManager, type ProjectManagerDeps } from "./project-manager.js";
 
@@ -68,5 +71,81 @@ describe("ProjectManager - config layout (release 0.38.0)", () => {
     await pm.updateAutonomy(p.id, "autonomous");
 
     expect(store[OLD_RUN]).toBe(STUB);
+  });
+});
+
+// Real directories, not mocked paths: the tests above describe the layout through an in-memory store.
+describe("hasPreviewCapability on real directories", () => {
+  const REAL_STUB = "SHIPWRIGHT-POINTER/1\nmoved_to: .shipwright/config/\nmin_plugin_version: 0.38.0\n";
+  const PROFILE = { name: "supabase-nextjs", dev_server: { command: "npm run dev", port: 3000 } };
+  const dirs: string[] = [];
+  afterEach(() => {
+    vi.restoreAllMocks();
+    for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+  });
+
+  function project(layout: "root" | "migrated" | "stub-only" | "broken-root"): string {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pm-layout-"));
+    dirs.push(dir);
+    const config = JSON.stringify({ profile: "supabase-nextjs" });
+    const root = path.join(dir, "shipwright_run_config.json");
+    if (layout === "root") fs.writeFileSync(root, config);
+    else if (layout === "broken-root") fs.writeFileSync(root, "{not json");
+    else {
+      fs.writeFileSync(root, REAL_STUB);
+      if (layout === "migrated") {
+        fs.mkdirSync(path.join(dir, ".shipwright", "config"), { recursive: true });
+        fs.writeFileSync(path.join(dir, ".shipwright", "config", "shipwright_run_config.json"), config);
+      }
+    }
+    return dir;
+  }
+
+  function manager(): ProjectManager {
+    return new ProjectManager("/tmp/projects.json", {
+      readFile: async () => "[]",
+      writeFile: async () => {},
+      existsSync: fs.existsSync,
+      mkdirSync: () => {},
+      readdirSync: () => [],
+      loadProfile: () => PROFILE as never,
+    });
+  }
+
+  // @covers FR-01.03
+  it("reads the run config at the project root (not migrated yet)", () => {
+    expect(manager().hasPreviewCapability(project("root"))).toBe(true);
+  });
+
+  // @covers FR-01.03
+  it("reads the migrated copy and ignores the pointer stub at the root", () => {
+    expect(manager().hasPreviewCapability(project("migrated"))).toBe(true);
+  });
+
+  // @covers FR-01.03
+  it("says nothing for a clean layout or for a config that is simply broken", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    manager().hasPreviewCapability(project("root"));
+    manager().hasPreviewCapability(project("migrated"));
+    expect(manager().hasPreviewCapability(project("broken-root"))).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.03
+  it("incomplete migration: no preview, and one warning per project that names the missing file", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const first = project("stub-only");
+    const second = project("stub-only");
+    const pm = manager();
+    expect(pm.hasPreviewCapability(first)).toBe(false);
+    expect(pm.hasPreviewCapability(first)).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(pm.hasPreviewCapability(second)).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(2);
+    const [a, b] = warn.mock.calls.map((c) => String(c[0]));
+    expect(a).toContain("incomplete");
+    expect(a).toContain(".shipwright/config/shipwright_run_config.json");
+    expect(a).toContain(first);
+    expect(b).toContain(second);
   });
 });

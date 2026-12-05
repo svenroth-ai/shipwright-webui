@@ -1,0 +1,67 @@
+{
+  "run_id": "iterate-2026-12-05-webui-layout-diagnostics",
+  "date": "2026-12-05T10:06:59.255034Z",
+  "event_at": "2026-12-04T20:52:46.119646+00:00",
+  "type": "change",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/webui-layout-diagnostics",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-05-webui-layout-diagnostics",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "the preview check reads the run config at the project root on a project that is not migrated",
+        "disposition": "tested",
+        "evidence": "server/src/core/project-manager.layout.test.ts reads the run config at the project root PASSED"
+      },
+      {
+        "behavior": "the preview check reads the moved copy and ignores the pointer stub at the root",
+        "disposition": "tested",
+        "evidence": "server/src/core/project-manager.layout.test.ts reads the migrated copy PASSED"
+      },
+      {
+        "behavior": "a clean layout and a broken non-stub config print no warning",
+        "disposition": "tested",
+        "evidence": "server/src/core/project-manager.layout.test.ts says nothing for a clean layout or a broken config PASSED"
+      },
+      {
+        "behavior": "an incomplete migration (stub, no moved copy) shows no preview and warns once per project, naming the missing file",
+        "disposition": "tested",
+        "evidence": "server/src/core/project-manager.layout.test.ts incomplete migration PASSED"
+      },
+      {
+        "behavior": "the triage race test accepts both valid outcomes (UI 409 + CLI 0, or UI 200 + CLI 3)",
+        "disposition": "tested",
+        "evidence": "server/src/routes/triage-cli-routes.test.ts interleaves a Python producer PASSED; F0 WSL green"
+      }
+    ],
+    "counts": {
+      "testable": 5,
+      "tested": 5,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 0,
+      "covered_acs": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "cli",
+    "runner": "node server/node_modules/vitest/vitest.mjs run --root server src/core/project-manager.layout.test.ts",
+    "exit_code": 0,
+    "tests_run": 9,
+    "evidence_path": ".shipwright/runs/iterate-2026-12-05-webui-layout-diagnostics/surface_verification.log",
+    "timestamp": "2026-12-05T10:05:00.673Z",
+    "attempts": 1
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": []
+}

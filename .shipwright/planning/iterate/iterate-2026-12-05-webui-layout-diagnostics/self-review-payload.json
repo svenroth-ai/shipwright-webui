@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Layout test on real directories for the preview check, plus a once-per-project warning when the root run config is a pointer stub and the moved copy is missing."},
+{"name":"Error Handling","verdict":"pass","note":"The diagnostic never throws: an unreadable file or a non-stub parse failure stays silent and returns false as before."},
+{"name":"Security Basics","verdict":"pass","note":"Logs only the project path the server already knows; no config content is logged."},
+{"name":"Test Quality","verdict":"pass","note":"Review round added: broken non-stub config stays silent, second project warns on its own, tests merged into the existing layout test file."},
+{"name":"Performance Basics","verdict":"pass","note":"The extra read happens only on the failure path and at most once per project (Set short-circuit before the read)."},
+{"name":"Naming & Structure","verdict":"pass","note":"New module beside shipwright-config-path.ts; project-manager.ts stays at 420 lines (bloat ceiling)."},
+{"name":"Affected Boundaries","verdict":"n/a","note":"No serialized format changed."},
+{"name":"Verification","verdict":"pass","note":"vitest 43 passed in the two project-manager files, tsc clean, oxlint clean; full F0 run pending."}]}
