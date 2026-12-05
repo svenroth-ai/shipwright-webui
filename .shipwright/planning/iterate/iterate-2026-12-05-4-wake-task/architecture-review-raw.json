@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** Yes \u2014 a \"wake\" task kind is a standing mechanism worth having, and it should live inside the existing task machinery (Option A), not as a new store (Option B), because the constraint that Leadwright reads the task list file directly already settles that.\n\n2. **The smallest thing that would do.** Extend the existing task API in place: one new kind string, a daemon-only gate on create and close, an idempotency key column, `lastActivityAt` added to the existing liveness answer, and a single filter at the list-route level. Two trims against the brief as written: (a) take Option C \u2014 hide wake tasks in the list route on the server, not in each client list, so the rule lives in one place and any future consumer inherits it; (b) scope the idempotency key to daemon-created tasks only, not \"any kind\" \u2014 browser creates have a human in the loop and a browser refresh; the key's 409/restart-matching logic is permanent surface area that only the daemon needs.\n\n3. **What it costs to keep.** The WebUI team must keep the wake kind, its daemon gates, the idempotency semantics, the pruning rule, and the `lastActivityAt` computation correct forever, and keep the vendored Leadwright contract synced to origin/main with a drift test \u2014 that last one is the heaviest recurring obligation (someone must notice Leadwright moved and re-vendor).\n\n4. **What it forecloses.** Little. The task kind enum grows; any future task-list consumer must decide what to do with wake rows, and the idempotency key becomes part of the create contract others may start relying on.\n\n5. **Findings**\n\n- Category: simpler-alternative\n- Severity: low\n- Finding: Hiding wake tasks is split across client board and backlog lists (Option A) when the server list route is one place every consumer reads.\n- Suggestion: Filter wake tasks in the list route (Option C); keep only the assistant-page \"Doing now\"/stuck rendering client-side, since that is presentation, not hiding.\n\n- Category: proportionality\n- Severity: medium\n- Finding: The idempotency key with body-hash and 409-on-different-body is specified for all creates, but only the daemon's automated retries need it; browser creates are idempotent already (a human pressing the button twice).\n- Suggestion: Store and honor the idempotency key only when the request carries the daemon token; leave browser-created tasks without the key so the create contract does not grow a new failure mode for human users.\n\n- Category: ownership\n- Severity: low\n- Finding: Pruning done wake tasks \"up to 20 per assistant per day\" is a standing correctness obligation; if implemented as anything resembling a sweep job it becomes a thing that must be noticed when broken.\n- Suggestion: Prune lazily \u2014 on write of a new wake task, drop the oldest done wake tasks past the limit for that assistant. No timer, no watcher; the rule executes only when someone is using the feature.\n\n- Category: forecloses\n- Severity: low\n- Finding: The pinned minimum Leadwright revision plus drift test is a standing coupling to another repo's main.\n- Suggestion: Keep it as a single recorded revision consumed by the existing drift test \u2014 do not add a per-feature compatibility matrix later; one pinned revision is the smallest honest form of this obligation.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "The wake lifecycle should exist in the existing task API, with server-side filtering for board and backlog views and the existing close operation reused.\n\n**Smallest implementation.** Take option C with the in-place task model from A. Store wake tasks as ordinary rows, use the existing daemon credential for wake creation and closure, and store the idempotency key and request hash on rows created with a key. Keep wake tasks out of board and backlog responses, expose running and stuck wakes through the assistant view, and prune completed wakes when a wake completes.\n\n**Ongoing cost.** WebUI owns the launch contract and drift check, the daemon authorization rules, and the retention window for completed wakes and their idempotency records.\n\n**What it forecloses.** WebUI cannot independently replace the task file\u2019s storage format while Leadwright reads it directly. Pruning also ends replay protection for the removed keys.\n\n**Findings**\n\nCategory: simpler-alternative  \nSeverity: medium  \nFinding: Client-side hiding makes each future board or backlog consumer responsible for excluding internal tasks. A dedicated wake close route adds a second lifecycle entry point to maintain.  \nSuggestion: Filter board and backlog responses on the server, include active wakes in the assistant view, and enforce daemon authorization for wake rows in the existing close operation.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-05-4-wake-task",
+    "at": "2026-12-05T11:07:02.905485+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}
