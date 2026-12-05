@@ -30,10 +30,10 @@
  * the Triage page.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { InboxFilterBar } from "./inbox/InboxFilterBar";
 import { InboxGroupList } from "./inbox/InboxGroupList";
+import { InboxEmptyState } from "./inbox/InboxEmptyState";
 import { countByFilter, filterGroups, type InboxFilter } from "./inbox/inboxRowModel";
 import { NewReminderDialog } from "../components/reminders/NewReminderDialog";
 import { ReminderBanners } from "./inbox/ReminderBanners";
@@ -51,7 +51,6 @@ import { PageHead } from "../components/common/PageHead";
 import { useInboxViewState } from "../hooks/useInboxViewState";
 import { useProjectFilter } from "../hooks/useProjectFilter";
 import { useProjects } from "../hooks/useProjects";
-import { glossaryLookup } from "../lib/glossary";
 import { applyProjectOrder, moveProject } from "../lib/triageProjectOrder";
 
 /** One stable empty list, so the placement memos do not recompute on every render while nothing waits. */
@@ -61,7 +60,6 @@ const NOT_SET_UP = "Reminders aren't set up on this machine. They come with the 
 
 export default function InboxPage() {
   const { projectGroups: sessionGroups, openCount: sessionCount, isLoading: sessionsLoading, tasksLoading, tasksById } = useInboxData();
-  const navigate = useNavigate();
   const view = useInboxViewState();
   // Reminders + expired parked triage (campaign reminders-webui, W3): one shared read, merged into the project groups.
   const reminders = useInboxReminders();
@@ -231,55 +229,7 @@ export default function InboxPage() {
           )}
 
           {!isLoading && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && otherItems.length === 0 && (
-            // A07 teaching empty state — copy lifted VERBATIM from the approved
-            // prototype (Spec/prototype/screens/inbox.js). One sentence + exactly
-            // one action (go to the board, where the running work lives). The
-            // "approval gate" jargon carries its glossary explanation right here.
-            <div
-              className="inbox-card flex !max-w-[600px] flex-col items-start p-6 text-left"
-              data-testid="inbox-empty"
-            >
-              <p
-                className="text-lg font-semibold"
-                style={{ color: "var(--color-text)" }}
-              >
-                Your inbox is clear
-              </p>
-              <p
-                className="mt-2 text-sm"
-                style={{ color: "var(--color-muted)", lineHeight: 1.55 }}
-                data-testid="inbox-empty-sentence"
-              >
-                When Shipwright needs a decision from you mid-run — a question, or
-                an{" "}
-                <span
-                  data-testid="inbox-empty-gloss-approval-gate"
-                  title={glossaryLookup("approval gate")}
-                  style={{
-                    textDecorationLine: "underline",
-                    textDecorationStyle: "dotted",
-                    cursor: "help",
-                  }}
-                >
-                  approval gate
-                </span>{" "}
-                — it lands here so you never have to watch the terminal. Nothing is
-                waiting right now.
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate("/")}
-                data-testid="inbox-empty-cta"
-                className="mt-4 inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-4 py-2 pointer-coarse:min-h-[44px] text-[13px] font-semibold transition-colors"
-                style={{
-                  border: "1px solid var(--color-border)",
-                  color: "var(--color-text)",
-                  background: "var(--color-muted-bg)",
-                }}
-              >
-                Go to the board
-              </button>
-            </div>
+            <InboxEmptyState />
           )}
 
           {/* Filter chips, then one dark-glass card per project (inbox-cards.css). */}

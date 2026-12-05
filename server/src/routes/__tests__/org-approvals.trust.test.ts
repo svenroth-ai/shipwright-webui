@@ -1,0 +1,112 @@
+/*
+ * org-approvals.trust.test.ts - trust cases of org-approvals.test (split out to keep each file under 300 lines; pure move).
+ */
+import { describe, expect, it, vi } from "vitest";
+import path from "node:path";
+import { Hono } from "hono";
+import { registerAssistantItemsRoute } from "../org-approvals.js";
+import { SECRET, contractReply, refusal } from "../../core/leadwright-cli-client.test-fixtures.js";
+import { AT, output, item, leadsRoot, write, scripted, app, post, trustReply } from "./org-approvals.fixtures.js";
+
+describe("POST /api/org/leads/:leadId/trust — `leadwright state trust set|clear`", () => {
+  // @covers FR-01.71
+  it("switches trust on with fewer than 10 confirmed approvals: the warning is passed on and the call still succeeds", async () => {
+    write();
+    const warning = "only 3 approval(s) by 'planner' of 'writer' were confirmed unchanged (fewer than 10); trust is on anyway";
+    const { runOperatorCli, calls } = scripted([contractReply(), { stdout: trustReply("state trust set", { warning }), code: 0 }]);
+    const res = await post(app(runOperatorCli).hono, "/api/org/leads/writer/trust", { approver: "planner", trusted: true });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: "writer", approver: "planner", trusted: true, changed: true, confirmedUnchanged: 3, warning });
+    expect(calls[1].args.slice(1)).toEqual(["state", "trust", "set", "writer", "--approver", "planner", "--stdin"]);
+    expect(JSON.parse(calls[1].stdin)).toEqual({ operatorSecret: SECRET });
+  });
+
+  // @covers FR-01.71
+  it("switches trust off: `state trust clear`, no warning", async () => {
+    write();
+    const { runOperatorCli, calls } = scripted([contractReply(), { stdout: trustReply("state trust clear"), code: 0 }]);
+    const res = await post(app(runOperatorCli).hono, "/api/org/leads/writer/trust", { approver: "planner", trusted: false });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: "writer", approver: "planner", trusted: false, changed: true, confirmedUnchanged: 3, warning: null });
+    expect(calls[1].args.slice(1, 4)).toEqual(["state", "trust", "clear"]);
+  });
+
+  // @covers FR-01.71
+  it("passes Leadwright's refusal on (the approver is not the assistant's approver) and refuses a malformed request or an unknown assistant before the CLI", async () => {
+    write();
+    const refused = { ...refusal("validation"), command: "state trust set", error: { code: "validation", message: "the approver of 'writer' is 'planner', not 'boss'" } };
+    const { runOperatorCli, calls } = scripted([contractReply(), { stdout: refused, code: 3 }]);
+    const { hono } = app(runOperatorCli);
+    const res = await post(hono, "/api/org/leads/writer/trust", { approver: "boss", trusted: true });
+    expect(res.status).toBe(422);
+    expect((await res.json()).message).toContain("not 'boss'");
+    const before = calls.length;
+    for (const body of [{}, { approver: "you", trusted: true }, { approver: "../x", trusted: true }, { approver: "planner", trusted: "yes" }]) {
+      expect((await post(hono, "/api/org/leads/writer/trust", body)).status).toBe(400);
+    }
+    expect((await post(hono, "/api/org/leads/ghost/trust", { approver: "planner", trusted: true })).status).toBe(403);
+    expect((await post(hono, "/api/org/leads/old/trust", { approver: "planner", trusted: true })).status).toBe(403);
+    expect(calls).toHaveLength(before);
+  });
+});
+
+describe("GET /api/org/assistant-items — what waits for the operator", () => {
+  function items() {
+    const hono = new Hono();
+    registerAssistantItemsRoute(hono, { leadsRoot });
+    return hono;
+  }
+
+  // @covers FR-01.71
+  it("lists an open item with its assistant and output; learning_fold, decided and gone items are left out", async () => {
+    write({
+      items: {
+        "item-1": item(),
+        "item-2": item({ kind: "assistant_approval", assistant: "writer", ref: "out-1", at: "2026-12-02T09:00:00Z", sessionTaskId: "task-9" }),
+        "item-3": item({ kind: "learning_fold", ref: undefined }),
+        "item-4": item({ state: "approved", decidedBy: "you" }),
+        "item-5": item({ state: "gone" }),
+        "item-6": item({ kind: "brake", assistant: "ghost", ref: undefined, reason: "3 rounds", at: "2026-12-02T11:00:00Z" }),
+        "item-7": item({ kind: "card_proposal", ref: "card-1", at: "2026-12-02T12:00:00Z" }),
+      },
+    });
+    const res = await items().request("/api/org/assistant-items");
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.items.map((i: { itemId: string }) => i.itemId)).toEqual(["item-2", "item-1", "item-6", "item-7"]);
+    expect(body.items[1]).toEqual({
+      itemId: "item-1",
+      kind: "output_approval",
+      assistantId: "planner",
+      assistantName: "Content planner",
+      at: AT,
+      reason: null,
+      outputName: "Content plan",
+      sessionTaskId: null,
+      messageText: null,
+      messageToName: null,
+      watcher: null,
+      rev: 1,
+      decidedBy: null,
+      consentText: null,
+    });
+    expect(JSON.stringify(body)).not.toContain("plans/week-49.md"); // WU 14D: the output's ref (maybe a host path) stays on the server
+    expect(body.items[0]).toMatchObject({ assistantId: "writer", sessionTaskId: "task-9", kind: "assistant_approval" });
+    // An unknown assistant shows its id; a kind without an output names none.
+    expect(body.items[2]).toMatchObject({ assistantName: "ghost", outputName: null, reason: "3 rounds" });
+  });
+
+  // @covers FR-01.71
+  it("no state file is 404 leadwright_absent (no Leadwright surface), a damaged items subtree is 502, never an empty list", async () => {
+    const hono = items();
+    const absent = await hono.request("/api/org/assistant-items");
+    expect(absent.status).toBe(404);
+    expect(await absent.json()).toEqual({ error: "leadwright_absent" });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    write({ items: { "item-1": { rev: 1, kind: "nonsense" } } });
+    const broken = await hono.request("/api/org/assistant-items");
+    expect(broken.status).toBe(502);
+    expect((await broken.json()).error).toBe("leadwright_state_invalid");
+    warn.mockRestore();
+  });
+});

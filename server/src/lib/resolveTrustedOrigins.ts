@@ -78,6 +78,10 @@
 
 import { resolveNetworkProfile } from "./resolveNetworkProfile.js";
 import type { TailscaleIpExec } from "./resolveTailscaleIp.js";
+import { webuiPorts } from "./webuiPorts.js";
+import { resolveTailscaleDnsName } from "./tailscaleDnsName.js";
+
+export { webuiPorts, resolveTailscaleDnsName };
 
 export type TrustedOriginMode =
   | "loopback"
@@ -111,24 +115,6 @@ export interface TrustedOriginOptions {
   viteDev?: boolean;
 }
 
-function portOrDefault(raw: string | undefined, fallback: string): string {
-  const p = raw?.trim();
-  if (!p || !/^\d{1,5}$/.test(p)) return fallback;
-  const n = Number(p);
-  return n >= 1 && n <= 65535 ? String(n) : fallback;
-}
-
-/**
- * The ports a browser really loads the WebUI from: the server's PORT always,
- * the Vite dev server's VITE_PORT only in dev mode (`viteDev`, from `--vite-dev`).
- * An invalid entry falls back to its own default instead of being dropped.
- */
-export function webuiPorts(env: Record<string, string | undefined>, viteDev = false): string[] {
-  const ports = [portOrDefault(env.PORT, "3847")];
-  if (viteDev) ports.push(portOrDefault(env.VITE_PORT, "5173"));
-  return [...new Set(ports)];
-}
-
 /** Exact matcher: the Origin must already be in serialized form (as browsers send it) and in the set. */
 function exactOrigins(origins: Iterable<string>): (origin: string) => boolean {
   const set = new Set(origins);
@@ -144,26 +130,6 @@ function exactOrigins(origins: Iterable<string>): (origin: string) => boolean {
 
 function httpOrigins(hosts: string[], ports: string[]): string[] {
   return hosts.flatMap((host) => ports.map((port) => `http://${host}:${port}`));
-}
-
-// `--peers=false` keeps the output to this node (a large tailnet's peer list
-// could otherwise outgrow execSync's buffer); maxBuffer is a second cushion.
-const TAILSCALE_STATUS_CMD = "tailscale status --json --peers=false";
-const DNS_NAME_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
-
-/** This machine's MagicDNS name (`Self.DNSName` without the trailing dot), or null when it cannot be read. */
-export function resolveTailscaleDnsName(exec: TailscaleIpExec): string | null {
-  try {
-    const status = JSON.parse(
-      String(exec(TAILSCALE_STATUS_CMD, { encoding: "utf8", timeout: 2000, maxBuffer: 4 * 1024 * 1024 })),
-    ) as { Self?: { DNSName?: unknown } };
-    const raw = status.Self?.DNSName;
-    if (typeof raw !== "string") return null;
-    const name = raw.trim().replace(/\.$/, "").toLowerCase();
-    return DNS_NAME_RE.test(name) && name.endsWith(".ts.net") ? name : null;
-  } catch {
-    return null;
-  }
 }
 
 function isLoopbackOrigin(origin: string): boolean {

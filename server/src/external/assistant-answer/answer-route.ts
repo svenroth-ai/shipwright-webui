@@ -46,10 +46,12 @@ import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import type { PtyManager } from "../../terminal/pty-manager.js";
 import { isClaudeProgram } from "../../terminal/shell-kind.js";
 import type { ReadStateFn } from "../assistant-start/assistant-task.js";
-import { ASSISTANT_ID_RE } from "../assistant-start/launch-spec-check.js";
-import { itemRefusal, sha256Hex } from "./answer-item-check.js";
+import { sha256Hex } from "./answer-item-check.js";
+import { answerGate } from "./answer-gate.js";
+import { auditAndWrite } from "./answer-send.js";
+import { INDETERMINATE_MESSAGE, MAX_BODY_CHARS, parseRequest, type AnswerRequest, type Decision, type Gate } from "./answer-types.js";
 import type { AnswerItemStore, StoredResult } from "./answer-items.js";
-import { PREVIEW_CHARS, answerLinesFor, brakeHit, type AnswerAudit, type SentRecord } from "./answer-audit.js";
+import { PREVIEW_CHARS, answerLinesFor, type AnswerAudit, type SentRecord } from "./answer-audit.js";
 import { focusOnOption, optionOnScreen, readScreen } from "./answer-screen.js";
 import { REFUSAL_MESSAGES as MESSAGES, type AnswerRefusal } from "./answer-reasons.js";
 import { MAX_ANSWER_CHARS, PASTE_END, quoteOriginLines, menuAnswerBytes, sanitiseAnswer, textAnswerBytes, type AnswerBytes } from "./answer-text.js";
@@ -65,11 +67,6 @@ export const LAND_TIMEOUT_MS = 15_000;
 const LAND_POLL_MS = 500;
 /** How long the route waits for a chunked free-text write to finish before it reports `answer_write_failed`. */
 export const WRITE_DONE_MAX_MS = 30_000;
-const MAX_BODY_CHARS = 64 * 1024;
-const TURN_REF_RE = /^[A-Za-z0-9_-]{1,128}$/;
-/** Leadwright's record key pattern (an item id). */
-const ITEM_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
-const INDETERMINATE_MESSAGE = "an earlier send of this item was started and never finished; it may or may not have reached the terminal, and nothing is written again";
 
 export { ANSWER_REFUSAL_REASONS } from "./answer-reasons.js";
 
@@ -90,34 +87,6 @@ export interface AnswerRouteDeps {
   transcriptFs?: TranscriptFs;
 }
 
-interface AnswerRequest {
-  assistant: string;
-  turnRef: string;
-  answer: string;
-  /** The approved `watcher_answer` item this answer is for; required for a watcher in stage proposes. */
-  itemId?: string;
-}
-
-function parseRequest(raw: string): AnswerRequest | string {
-  if (raw.length > MAX_BODY_CHARS) return "body too large";
-  let v: unknown;
-  try {
-    v = JSON.parse(raw);
-  } catch {
-    return "body is not JSON";
-  }
-  const b = v as Partial<Record<keyof AnswerRequest, unknown>> | null;
-  if (typeof b !== "object" || b === null || Array.isArray(b)) return "body is not an object";
-  if (typeof b.assistant !== "string" || !ASSISTANT_ID_RE.test(b.assistant)) return "assistant";
-  if (typeof b.turnRef !== "string" || !TURN_REF_RE.test(b.turnRef)) return "turnRef";
-  if (typeof b.answer !== "string") return "answer";
-  if (b.itemId !== undefined && (typeof b.itemId !== "string" || !ITEM_ID_RE.test(b.itemId))) return "itemId";
-  return { assistant: b.assistant, turnRef: b.turnRef, answer: b.answer, ...(b.itemId === undefined ? {} : { itemId: b.itemId }) };
-}
-
-type Decision = { ok: true; bytes: AnswerBytes; record: SentRecord; menuToolUseId: string | null; written: Promise<Error | undefined>; abort: { on: boolean } } | { ok: false; reason: AnswerRefusal } | { ok: false; audit: true } | { ok: false; writeFailed: true } | { ok: false; gateFail: { body: Record<string, string>; status: 404 | 503 } };
-type Gate = { ok: false; status: 404 | 503; body: Record<string, string> } | { ok: false; reason: AnswerRefusal } | { ok: true; name: string };
-
 export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
   const now = deps.now ?? Date.now;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => void setTimeout(r, ms).unref?.())); // unref: a lost race's timer never holds the process open
@@ -130,28 +99,7 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
     return at !== null && now() - at < TYPING_WINDOW_MS;
   };
 
-  /** Who may answer, from leadwright.json and the task row. Synchronous (readState is cached), so it runs again right before the write. */
-  function gate(task: ExternalTask, req: AnswerRequest): Gate {
-    const state = deps.readState(deps.leadsRoot);
-    if (!state.ok) return state.reason === "absent" ? { ok: false, body: { error: "leadwright_not_set_up" }, status: 404 } : { ok: false, body: { error: "leadwright_state_unusable", reason: state.reason }, status: 503 };
-    if (state.state.watchedByInvalid !== undefined) return { ok: false, body: { error: "leadwright_state_unusable", reason: "watched_by_invalid" }, status: 503 };
-    const watch = state.state.watchedBy && Object.hasOwn(state.state.watchedBy, task.taskId) ? state.state.watchedBy[task.taskId] : undefined;
-    if (watch === undefined || watch.assistant !== req.assistant) return { ok: false, reason: "not_watched" };
-    const record = state.state.assistants && Object.hasOwn(state.state.assistants, req.assistant) ? state.state.assistants[req.assistant] : undefined;
-    if (record === undefined || record.status !== "active") return { ok: false, reason: "assistant_not_active" };
-    // A proposing watcher sends only what the operator approved (WU 5): its request names the item. Any request that
-    // names one is checked against it, in stage acts too.
-    if (record.stage === "proposes" && req.itemId === undefined) return { ok: false, reason: "item_required" };
-    if (record.stage !== "acts" && record.stage !== "proposes") return { ok: false, reason: "assistant_not_acting" };
-    if (task.state === "done") return { ok: false, reason: "task_done" };
-    if (req.itemId !== undefined) {
-      if (state.state.itemsInvalid !== undefined) return { ok: false, body: { error: "leadwright_state_unusable", reason: "items_invalid" }, status: 503 };
-      const item = state.state.items && Object.hasOwn(state.state.items, req.itemId) ? state.state.items[req.itemId] : undefined;
-      const refusal = itemRefusal(item, { assistant: req.assistant, taskId: task.taskId, turnRef: req.turnRef, answer: req.answer });
-      if (refusal !== null) return { ok: false, reason: refusal };
-    }
-    return { ok: true, name: typeof record.name === "string" && record.name.trim() !== "" ? record.name : req.assistant };
-  }
+  const gate = (task: ExternalTask, req: AnswerRequest): Gate => answerGate(deps, task, req);
 
   /** The last checks, the audit line and the write: synchronous, so nothing lands in between. */
   function decideAndWrite(taskAtStart: ExternalTask, req: AnswerRequest, ptyMeta: object, transcript: string): Decision {
@@ -198,53 +146,7 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
       bytes = textAnswerBytes(name, clean);
       record = { ...base, kind: "text", preview: clean.slice(0, PREVIEW_CHARS) };
     }
-    let records;
-    try {
-      records = deps.audit.read();
-    } catch (err) {
-      console.warn(`[assistant-answer] audit unreadable: ${(err as NodeJS.ErrnoException).code ?? "error"}`);
-      return { ok: false, audit: true };
-    }
-    const brake = brakeHit(records, taskId, keys, now());
-    if (brake !== null) return { ok: false, reason: brake };
-    const full: SentRecord = { ...record, writtenHash: bytes.writtenHash };
-    // The approved item is spent BEFORE anything is written (`writing`): a crash from here on is `send_indeterminate`, never a second write.
-    if (req.itemId !== undefined) {
-      try {
-        deps.items.markWriting(req.itemId, { taskId, assistant: req.assistant, turnRef: req.turnRef, answerSha256: sha256Hex(req.answer) }, at);
-      } catch (err) {
-        console.warn(`[assistant-answer] item not marked, nothing sent: ${(err as NodeJS.ErrnoException).code ?? "error"}`);
-        return { ok: false, audit: true };
-      }
-    }
-    try {
-      deps.audit.append(full);
-    } catch (err) {
-      console.warn(`[assistant-answer] audit not written, nothing sent: ${(err as NodeJS.ErrnoException).code ?? "error"}`);
-      if (req.itemId !== undefined) {
-        try {
-          deps.items.release(req.itemId, at); // nothing was written: the item is unused again (when this fails too it stays `writing`: fail-safe)
-        } catch {}
-      }
-      return { ok: false, audit: true };
-    }
-    // Over one chunk the write runs over several ticks and its failures arrive in the callback, not as a throw (WU 12).
-    let settle: (err?: Error) => void = () => undefined;
-    const written = new Promise<Error | undefined>((resolve) => (settle = resolve));
-    const abort = { on: false }; // set when the route gives up: no further chunk (a late CR would double the answer)
-    try {
-      deps.ptyManager.write(taskId, bytes.bytes, "server", (err) => settle(err), () => abort.on);
-    } catch (err) {
-      // The audit line stays: the slot is spent (fail-safe), and the 503 tells the daemon nothing may be assumed sent.
-      console.warn(`[assistant-answer] task ${taskId}: pty write failed: ${(err as Error).message}`);
-      try {
-        deps.audit.append({ v: 1, event: "landed", at: new Date(now()).toISOString(), taskId, turnRef: req.turnRef, landed: false });
-      } catch {
-        /* the sent line alone still spends the slot */
-      }
-      return { ok: false, writeFailed: true };
-    }
-    return { ok: true, bytes, record: full, menuToolUseId: record.kind === "menu" ? turn.pending!.toolUseId : null, written, abort };
+    return auditAndWrite(deps, now, req, taskId, at, keys, record, bytes, record.kind === "menu" ? turn.pending!.toolUseId : null);
   }
 
   async function waitLanded(transcript: string, toolUseId: string): Promise<boolean> {

@@ -58,7 +58,6 @@ import {
   runLeadwrightCli,
   runLeadwrightOperatorCli,
   type LeadwrightCliOutcome,
-  type LeadwrightCliReply,
 } from "../core/leadwright-cli-client.js";
 import { readLeadwrightState, type LeadwrightStateResult } from "../core/leadwright-state-reader.js";
 import type { SkillCheckLedger } from "../core/skill-check-ledger.js";
@@ -73,12 +72,14 @@ import {
 } from "../external/org/assistant-wizard-views.js";
 import type { CreateAvailabilityView } from "../types/org-assistant-wizard.js";
 import { orgWriteGuard } from "./org-write-guard.js";
+import { projected, REASON_SLUG } from "./org-assistant-wizard-reply.js";
+
+export { REASON_SLUG };
 
 export const ASSISTANT_ID_RE = /^(?!you$)[a-z0-9][a-z0-9-]*$/;
 /** Leadwright's SKILL_NAME_RE (lib/leadwright-state-schema.ts). */
 export const SKILL_NAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?(\/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$/;
 const TASK_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const REASON_SLUG = /^[a-z0-9-]{1,64}$/;
 // oxlint-disable-next-line no-control-regex -- control characters are what is refused
 export const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
 /** The record fields the wizard sets; anything else is refused before the CLI runs. */
@@ -114,41 +115,6 @@ export interface AssistantWizardRouteDeps {
   checkContract?: typeof checkLeadwrightCliContract;
   /** Records every skill a check reported (WU 9B); shared with the skill Edit route. */
   skillCheckLedger?: SkillCheckLedger;
-}
-
-/** The browser's answer for a call that did not end in a usable reply; `keepValidationMessage` is set for the two writes (create, check-task create). */
-function failure(c: Context, label: string, outcome: Exclude<LeadwrightCliOutcome, { kind: "ok" }>, keepValidationMessage = false): Response {
-  const http = leadwrightCliHttp(outcome);
-  if (outcome.kind === "refused") {
-    console.warn(`[assistant-wizard] leadwright ${label} refused (${outcome.exit}): ${String(outcome.reply.error?.message ?? "").slice(0, 300)}`);
-    const raw = outcome.reply.error?.reason;
-    const reason = typeof raw === "string" && REASON_SLUG.test(raw) ? raw : undefined;
-    const keep = keepValidationMessage && outcome.exit === "validation";
-    const b = http.body as { applied?: unknown; outcomeUnknown?: unknown; retryable?: unknown };
-    const signals = {
-      // A write Leadwright failed without saying whether it applied: the browser must not invite a blind retry.
-      ...(keepValidationMessage && outcome.exit === "failed" ? { applied: b.applied ?? null, outcomeUnknown: b.outcomeUnknown ?? true } : {}),
-      ...(outcome.exit === "busy" ? { retryable: true } : {}),
-    };
-    const body = { error: http.body.error, ...(reason ? { reason } : {}), ...(keep ? { message: http.body.message } : {}), ...signals };
-    return c.json(body, http.status);
-  }
-  // Only fixed fields reach the browser (a mismatch's `actual` comes unchecked from the CLI's stdout).
-  const b = http.body as { outcomeUnknown?: unknown };
-  const unknown = b.outcomeUnknown === true || (keepValidationMessage && outcome.kind === "contract_mismatch");
-  if (outcome.kind === "contract_mismatch") console.warn(`[assistant-wizard] leadwright ${label}: contract mismatch`);
-  return c.json({ error: http.body.error, ...(unknown ? { outcomeUnknown: true } : {}) }, http.status);
-}
-
-function projected<T>(c: Context, label: string, outcome: LeadwrightCliOutcome, pick: (r: LeadwrightCliReply) => T | null, write = false): Response {
-  if (outcome.kind !== "ok") return failure(c, label, outcome, write);
-  const view = pick(outcome.reply);
-  if (view === null) {
-    console.warn(`[assistant-wizard] leadwright ${label} gave an unexpected reply`);
-    // A write Leadwright answered `ok` to has happened; only its reply is unreadable.
-    return c.json({ error: "leadwright_reply_invalid", ...(write ? { outcomeUnknown: true } : {}) }, 502);
-  }
-  return c.json(view, 200);
 }
 
 /** The header the wizard client sends on every call (client/src/lib/assistantWizardApi.ts). */
