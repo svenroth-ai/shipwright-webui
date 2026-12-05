@@ -11,7 +11,7 @@
  * folder, and builds the path only from an assistant id and an item id that match Leadwright's own key patterns, so no
  * other file can be reached.
  */
-import { readFileSync, statSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
 
@@ -28,14 +28,22 @@ export function readKeptAnswer(
 ): string | null {
   if (expect.answerSha256 === undefined || !ASSISTANT_RE.test(assistant) || !ITEM_ID_RE.test(itemId)) return null;
   const file = path.join(leadsRoot, assistant, "watcher-answers", `${itemId}.json`);
+  let fd: number | null = null;
   try {
-    if (statSync(file).size > KEPT_FILE_MAX_BYTES) return null;
-    const v = JSON.parse(readFileSync(file, "utf8")) as { answer?: unknown } | null;
+    // One open handle for the size check and the read: no gap in which the file could be swapped (CodeQL js/file-system-race).
+    fd = openSync(file, "r");
+    const size = fstatSync(fd).size;
+    if (size > KEPT_FILE_MAX_BYTES) return null;
+    const buf = Buffer.alloc(size);
+    const got = readSync(fd, buf, 0, size, 0);
+    const v = JSON.parse(buf.subarray(0, got).toString("utf8")) as { answer?: unknown } | null;
     if (v === null || typeof v !== "object" || typeof v.answer !== "string") return null;
     if (createHash("sha256").update(v.answer, "utf8").digest("hex") !== expect.answerSha256) return null;
     if (expect.answerLength !== undefined && v.answer.length !== expect.answerLength) return null;
     return v.answer;
   } catch {
     return null; // absent, unreadable or not JSON: the text cannot be shown
+  } finally {
+    if (fd !== null) closeSync(fd);
   }
 }
