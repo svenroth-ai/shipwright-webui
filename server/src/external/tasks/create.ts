@@ -6,7 +6,7 @@
  * — see inline comments for the contract for each optional field.
  */
 
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 
 import { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
 import { loadActionsForProjectRecord } from "../../core/project-actions-loader.js";
@@ -41,7 +41,18 @@ export function registerTasksCreate(
   const { store, ptyManager, getKnownProjectIds, getProjectById } = deps;
   const verifyToken = deps.verifyToken ?? ((presented: string) => verifyDaemonToken(presented));
 
+  // A create with an idempotency key waits for the one before it: a retry must see the first create's saved row, or its
+  // failure, never a row that is still being written (and then taken back out).
+  let keyedCreates: Promise<unknown> = Promise.resolve();
   app.post("/api/external/tasks", async (c) => {
+    const peek = await c.req.json().catch(() => ({}));
+    if (typeof peek?.idempotencyKey !== "string") return createTask(c);
+    const run = keyedCreates.then(() => createTask(c));
+    keyedCreates = run.catch(() => undefined);
+    return run;
+  });
+
+  const createTask = async (c: Context) => {
     const body = await c.req.json().catch(() => ({}));
     // Wake-session WU 4 (FR-01.78): a wake task only with the daemon token; the idempotency key of any kind.
     // Synchronous from here to `store.create`: two equal creates cannot both pass the key lookup.
@@ -238,5 +249,5 @@ export function registerTasksCreate(
       if (stale.length > 0) await store.persist().catch((err) => console.warn(`[wake-retention] prune not saved: ${(err as Error).message}`));
     }
     return c.json({ task: withLiveSession(task, ptyManager) });
-  });
+  };
 }

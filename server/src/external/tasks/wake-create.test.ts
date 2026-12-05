@@ -194,6 +194,18 @@ describe("a create that cannot be saved (FR-01.78)", () => {
   });
 
   // @covers FR-01.78
+  it("an equal retry that arrives while the first create is being saved waits for it, and is not told 'reused' when the save fails", async () => {
+    const locked = Object.assign(new Error("locked"), { code: "ELOCKED" });
+    vi.spyOn(store, "persist").mockRejectedValueOnce(locked);
+    const [first, retry] = await Promise.all([create(WAKE, DAEMON), create(WAKE, DAEMON)]);
+    expect(first.status).toBe(409);
+    const body = (await retry.json()) as Reply;
+    expect(retry.status).toBe(200);
+    expect(body.reused).toBeUndefined();
+    expect(store.list()).toHaveLength(1);
+  });
+
+  // @covers FR-01.78
   it("pruning never removes a done wake task whose terminal still runs", async () => {
     const make = (n: number) => {
       const t = store.create({ title: `w${n}`, cwd: LEADS_ROOT });

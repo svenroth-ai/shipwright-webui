@@ -86,3 +86,15 @@ export function specReply(fx: LeadsFixture, overrides: Record<string, unknown> =
     ...overrides,
   };
 }
+
+/**
+ * For the gated live tests: a one-skill plugin in the fixture's plugin folder, so the first prompt is a valid skill
+ * call (the launch check refuses plain text) that makes the model answer one word and use no tool.
+ */
+export function writeHelloSkill(fx: LeadsFixture): string {
+  mkdirSync(path.join(fx.pluginDir, ".claude-plugin"), { recursive: true });
+  mkdirSync(path.join(fx.pluginDir, "skills", "hello"), { recursive: true });
+  writeFileSync(path.join(fx.pluginDir, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "content", version: "0.0.1", description: "live test plugin" }));
+  writeFileSync(path.join(fx.pluginDir, "skills", "hello", "SKILL.md"), "---\nname: hello\ndescription: Answer with one word\n---\nAnswer with the single word hello and nothing else. Do not use any tool.\n");
+  return "/content:hello";
+}

@@ -42,7 +42,7 @@ import { resolveTrustedOrigins } from "../../lib/resolveTrustedOrigins.js";
 import { orgWriteGuard } from "../../routes/org-write-guard.js";
 import { PtyManager } from "../../terminal/pty-manager.js";
 import { createNodePtySpawnFn } from "../../terminal/routes.js";
-import { ASSISTANT, makeLeadsFixture, specReply, type LeadsFixture } from "./assistant-start.test-fixtures.js";
+import { ASSISTANT, makeLeadsFixture, specReply, writeHelloSkill, type LeadsFixture } from "./assistant-start.test-fixtures.js";
 import { resolveClaudeExecutable } from "./claude-launch.js";
 import { createLivenessRouter } from "./liveness-route.js";
 import { createStartAuth } from "./start-auth.js";
@@ -101,7 +101,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: a real wake task started through t
       taskId,
       kind: "wake",
       permissionMode: "dontAsk",
-      firstPromptLine: "Say hello in one word. Do not use any tool.",
+      firstPromptLine: writeHelloSkill(fx),
       allowedTools: ["Bash(lwcli *)", "Read"],
       env: { ...(specReply(fx).env as Record<string, string>), LEADWRIGHT_TASK_ID: taskId },
     });

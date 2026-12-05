@@ -222,6 +222,8 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       // The claim may have moved while Leadwright answered (about a second on Windows, spike 6a).
       const again = await deps.store.refreshRowFromDisk(taskId);
       if (again?.claimedBy !== plan.assistant) return c.json({ error: "claim_changed" }, 409);
+      // A close that landed while Leadwright answered must not be followed by a terminal for the closed task.
+      if (again.state === "done") return c.json({ error: "launch_invalid_state", state: again.state }, 409);
       const late = liveTerminal(taskId);
       if (late !== null) return c.json(late, 409);
 
