@@ -58,15 +58,22 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
   });
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
+  // @covers FR-01.80
+  test("a proposing assistant shows 5 proposals in a row approved next to its stage, and the stage stays proposes", async ({ page }) => {
+    // Items 3..7 were approved (Inbox and session), item 2 declined, item 1 older: the count stops at the decline.
+    await page.goto("/org/assistants/planner");
+    await expect(page.getByTestId("assistant-approved-run")).toHaveText("5 proposals in a row approved");
+    await expect(page.getByTestId("assistant-stage-proposes")).toHaveAttribute("aria-checked", "true");
+    await page.goto("/org/assistants/writer");
+    await expect(page.getByTestId("assistant-approved-run")).toHaveCount(0);
+  });
+
   // @covers FR-01.71
   test("opens from the lead card name and lists the five newest finished outputs, More shows all twelve", async ({ page }) => {
     await page.goto("/org");
     await page.locator('[data-testid="lead-card"][data-lead-id="planner"]').getByTestId("lead-page-link").click();
     await expect(page).toHaveURL(/\/org\/assistants\/planner$/);
     await expect(page.getByTestId("assistant-title")).toHaveText("Content planner");
-    // @covers FR-01.80 - items 3..7 approved, item 2 declined: 5 in a row, read only (the stage stays proposes).
-    await expect(page.getByTestId("assistant-approved-run")).toHaveText("5 proposals in a row approved");
-    await expect(page.getByTestId("assistant-stage-proposes")).toHaveAttribute("aria-checked", "true");
     await expect(page.getByText("Reports to you · steers Content writer")).toBeVisible();
 
     const finished = page.getByTestId("assistant-finished");
