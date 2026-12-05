@@ -1,0 +1,77 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-05-webui-bloat-gate-failclosed",
+    "date": "2026-12-05",
+    "unit": {
+      "status": "passed",
+      "passed": 5,
+      "total": 5
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "not_run"
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "surface_verification": {
+      "surface": "cli",
+      "runner": "wsl -e bash /mnt/c/Users/SvenRoth/AppData/Local/Temp/wsl_bloat_tests.sh",
+      "exit_code": 0,
+      "tests_run": 40,
+      "evidence_path": ".shipwright/runs/iterate-2026-12-05-webui-bloat-gate-failclosed/surface_verification.log",
+      "timestamp": "2026-12-05T14:38:50.228Z",
+      "attempts": 1
+    },
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "the workflow's base-capture step stops on a missing base commit, a link at .shipwright, the config folder or either baseline, and a baseline at both places",
+          "disposition": "tested",
+          "evidence": "scripts/ci/tests/test_bloat_gate_fail_closed.py::TestCaptureBaseBaseline PASSED (real workflow shell, throw-away git repos, WSL)"
+        },
+        {
+          "behavior": "the workflow's diff step stops on a link, a baseline that is not a file (either place), both places, an invalid base baseline and a head that would enforce nothing; an absent baseline in a repo that never had one passes",
+          "disposition": "tested",
+          "evidence": "test_bloat_gate_fail_closed.py::TestBuildAllowlistDiff PASSED",
+          "category": "integration"
+        },
+        {
+          "behavior": "the pre-commit hook blocks on both places, a baseline that is not a file (either place) and a link; no baseline lets the commit through",
+          "disposition": "tested",
+          "evidence": "test_bloat_gate_fail_closed.py::TestPreCommitHook PASSED"
+        },
+        {
+          "behavior": "anti_ratchet_check fails closed on both places, a non-file baseline, a symlinked explicit baseline and invalid UTF-8, and answers JSON in --json mode",
+          "disposition": "tested",
+          "evidence": "scripts/ci/tests/test_config_new_place.py::TestDefaultBaseline PASSED"
+        },
+        {
+          "behavior": "the new tests fail on the old workflow and hooks",
+          "disposition": "tested",
+          "evidence": "15 tests red against the first-commit files with the old workflow, hook and pre-commit restored; F0 WSL green"
+        }
+      ],
+      "counts": {
+        "testable": 5,
+        "tested": 5,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 0,
+        "covered_acs": 0
+      }
+    }
+  }
+}

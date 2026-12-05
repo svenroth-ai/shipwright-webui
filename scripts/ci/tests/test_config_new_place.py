@@ -9,9 +9,12 @@ the root, so a project works before AND after its own migration.
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
+
+import pytest
 
 CI_DIR = Path(__file__).resolve().parents[1]
 HOOKS_DIR = CI_DIR.parent / "hooks"
@@ -52,8 +55,6 @@ class TestSymlinkedConfigFolder:
     """A link on the way to the moved files must not shadow the reviewed ones: refused, never a silent skip."""
 
     def _link(self, root: Path, where: str) -> None:
-        import pytest
-
         (root / "elsewhere" / ".shipwright" / "config").mkdir(parents=True)
         for name in (AR.REGISTER_NAME, ARC.BASELINE_FILENAME):
             (root / "elsewhere" / ".shipwright" / "config" / name).write_text("x", encoding="utf-8")
@@ -77,8 +78,6 @@ class TestSymlinkedConfigFolder:
     LINKS = ("shipwright", "config", "file")
 
     def test_the_register_refuses_a_link_anywhere_on_the_way(self, tmp_path_factory):
-        import pytest
-
         for where in self.LINKS:
             root = tmp_path_factory.mktemp(f"reg-{where}")
             self._link(root, where)
@@ -86,8 +85,6 @@ class TestSymlinkedConfigFolder:
                 AR.register_path(root)
 
     def test_the_baseline_refuses_a_link_anywhere_on_the_way(self, tmp_path_factory):
-        import pytest
-
         for where in self.LINKS:
             root = tmp_path_factory.mktemp(f"base-{where}")
             self._link(root, where)
@@ -101,9 +98,8 @@ class TestSymlinkedConfigFolder:
 
 
 class TestDefaultBaseline:
-    def test_the_new_place_wins_when_the_file_is_there(self, tmp_path):
+    def test_the_new_place_is_used_when_the_file_is_there(self, tmp_path):
         _touch(tmp_path, NEW / ARC.BASELINE_FILENAME)
-        _touch(tmp_path, Path(ARC.BASELINE_FILENAME))
         assert ARC.default_baseline(tmp_path) == tmp_path / NEW / ARC.BASELINE_FILENAME
 
     def test_the_root_is_the_fallback_before_the_move(self, tmp_path):
@@ -115,3 +111,46 @@ class TestDefaultBaseline:
             '{"version": 1, "entries": []}', encoding="utf-8")
         assert ARC.main(["--project-root", str(tmp_path), "--worktree"]) == 0
         assert "baseline not found" not in capsys.readouterr().err
+
+    def test_both_places_fail_closed(self, tmp_path):
+        _touch(tmp_path, NEW / ARC.BASELINE_FILENAME)
+        _touch(tmp_path, Path(ARC.BASELINE_FILENAME))
+        with pytest.raises(ValueError, match="both"):
+            ARC.default_baseline(tmp_path)
+
+    def test_a_baseline_that_is_not_a_file_fails_closed(self, tmp_path):
+        (tmp_path / NEW / ARC.BASELINE_FILENAME).mkdir(parents=True)
+        with pytest.raises(ValueError, match="not a file"):
+            ARC.default_baseline(tmp_path)
+        (tmp_path / ARC.BASELINE_FILENAME).mkdir()
+        (tmp_path / NEW / ARC.BASELINE_FILENAME).rmdir()
+        with pytest.raises(ValueError, match="not a file"):
+            ARC.default_baseline(tmp_path)
+
+    def test_main_fails_closed_on_both_places(self, tmp_path, capsys):
+        for rel in (NEW / ARC.BASELINE_FILENAME, Path(ARC.BASELINE_FILENAME)):
+            _touch(tmp_path, rel).write_text('{"version": 1, "entries": []}', encoding="utf-8")
+        assert ARC.main(["--project-root", str(tmp_path), "--worktree"]) == 1
+        assert "failing closed" in capsys.readouterr().err
+
+    def test_a_baseline_with_invalid_utf8_fails_closed_not_with_a_traceback(self, tmp_path, capsys):
+        _touch(tmp_path, NEW / ARC.BASELINE_FILENAME).write_bytes(b"\xff\xfe{")
+        assert ARC.main(["--project-root", str(tmp_path), "--worktree"]) == 1
+        assert "failing closed" in capsys.readouterr().err
+
+    def test_an_explicit_baseline_that_is_a_symlink_is_refused(self, tmp_path, capsys):
+        target = _touch(tmp_path, Path("real.json"))
+        target.write_text('{"version": 1, "entries": []}', encoding="utf-8")
+        link = tmp_path / "linked.json"
+        try:
+            os.symlink(target, link)
+        except (OSError, NotImplementedError):
+            pytest.skip("this host cannot create symlinks")
+        assert ARC.main(["--project-root", str(tmp_path), "--baseline", str(link), "--worktree"]) == 1
+        assert "symlinked baseline" in capsys.readouterr().err
+
+    def test_a_refused_baseline_still_answers_json_in_json_mode(self, tmp_path, capsys):
+        for rel in (NEW / ARC.BASELINE_FILENAME, Path(ARC.BASELINE_FILENAME)):
+            _touch(tmp_path, rel).write_text('{"version": 1, "entries": []}', encoding="utf-8")
+        assert ARC.main(["--project-root", str(tmp_path), "--worktree", "--json"]) == 1
+        assert json.loads(capsys.readouterr().out)["reason"] == "refused-baseline"

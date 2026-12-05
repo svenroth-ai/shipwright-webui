@@ -14,12 +14,25 @@ if [ -z "$repo_root" ]; then
 fi
 
 # The baseline lives in .shipwright/config/ since release 0.38.0; older checkouts keep it at the root.
-if [ -L "$repo_root/.shipwright" ] || [ -L "$repo_root/.shipwright/config" ] || [ -L "$repo_root/.shipwright/config/shipwright_bloat_baseline.json" ]; then
-  echo "pre-commit: refusing a symlinked .shipwright or config folder (it could shadow the bloat baseline)" >&2
+if [ -L "$repo_root/.shipwright" ] || [ -L "$repo_root/.shipwright/config" ] || [ -L "$repo_root/.shipwright/config/shipwright_bloat_baseline.json" ] || [ -L "$repo_root/shipwright_bloat_baseline.json" ]; then
+  echo "pre-commit: refusing a symlinked .shipwright, config folder or baseline (it could shadow the bloat baseline)" >&2
   exit 1
 fi
 baseline="$repo_root/.shipwright/config/shipwright_bloat_baseline.json"
-[ -f "$baseline" ] || baseline="$repo_root/shipwright_bloat_baseline.json"
+root_baseline="$repo_root/shipwright_bloat_baseline.json"
+if [ -e "$baseline" ] && [ ! -f "$baseline" ]; then
+  echo "pre-commit: the bloat baseline at .shipwright/config is not a file" >&2
+  exit 1
+fi
+if [ -e "$root_baseline" ] && [ ! -f "$root_baseline" ]; then
+  echo "pre-commit: the bloat baseline at the project root is not a file" >&2
+  exit 1
+fi
+if [ -f "$baseline" ] && [ -e "$root_baseline" ]; then
+  echo "pre-commit: a bloat baseline exists at both .shipwright/config and the project root - remove the root copy" >&2
+  exit 1
+fi
+[ -f "$baseline" ] || baseline="$root_baseline"
 if [ ! -f "$baseline" ]; then
     exit 0
 fi

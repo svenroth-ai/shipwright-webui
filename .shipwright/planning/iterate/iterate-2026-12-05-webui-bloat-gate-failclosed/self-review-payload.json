@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"The workflow, anti_ratchet_check and pre-commit stop on a link, a baseline that is not a file, a baseline at both places, an invalid base baseline and a head that would enforce nothing; dual-read stays."},
+{"name":"Error Handling","verdict":"pass","note":"Every default_baseline ValueError exits 1 (JSON answer under --json); invalid UTF-8 is a ValueError and fails closed instead of a traceback."},
+{"name":"Security Basics","verdict":"pass","note":"The change closes ways a shadowed or empty baseline could let the gate pass; the github expression in the run blocks is a GitHub-set hex sha, parity with leadwright."},
+{"name":"Test Quality","verdict":"pass","note":"The workflow tests run the real shell taken from the YAML in throw-away git repos; 15 tests were red on the old files in the first commit and more cases were added after review; 40 pass in WSL."},
+{"name":"Performance Basics","verdict":"n/a","note":"CI gate, no hot path."},
+{"name":"Naming & Structure","verdict":"pass","note":"New test file beside the existing config tests; same guard wording as leadwright."},
+{"name":"Affected Boundaries","verdict":"pass","note":"The ratchet JSON gains a refused-baseline error status next to the existing malformed-baseline one. Line endings: git ls-files --eol shows i/lf for the three hook files (only the local Windows copy is CRLF), so no renormalize is needed (own check, run after the code review asked for it)."},
+{"name":"Verification","verdict":"pass","note":"ruff 0.15.15 clean on the changed files; F0 rerun on the final commit."}
+]}

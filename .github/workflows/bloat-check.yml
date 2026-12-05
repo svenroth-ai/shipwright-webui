@@ -49,8 +49,20 @@ jobs:
       - name: Capture base baseline
         run: |
           base="${{ steps.base.outputs.base_sha }}"
-          git show "$base:.shipwright/config/shipwright_bloat_baseline.json" > /tmp/baseline_base.json 2>/dev/null \
-              || git show "$base:shipwright_bloat_baseline.json" > /tmp/baseline_base.json 2>/dev/null \
+          new=.shipwright/config/shipwright_bloat_baseline.json
+          old=shipwright_bloat_baseline.json
+          if [ -n "$base" ]; then
+            git cat-file -e "$base^{commit}" || { echo "::error::the base commit is not available in this checkout"; exit 1; }
+            # The base commit is judged by the same rules as the head: no link on the way, never both places.
+            if git ls-tree "$base" -- .shipwright .shipwright/config "$new" "$old" | grep -q '^120000 '; then
+              echo "::error::the base commit has a symlink at .shipwright, the config folder or a bloat baseline"; exit 1
+            fi
+            if git cat-file -e "$base:$new" 2>/dev/null && git cat-file -e "$base:$old" 2>/dev/null; then
+              echo "::error::the base commit has a bloat baseline at both .shipwright/config and the project root"; exit 1
+            fi
+          fi
+          git show "$base:$new" > /tmp/baseline_base.json 2>/dev/null \
+              || git show "$base:$old" > /tmp/baseline_base.json 2>/dev/null \
               || echo '{"version":1,"entries":[]}' > /tmp/baseline_base.json
 
       - name: Run anti-ratchet check (worktree mode)
@@ -67,11 +79,27 @@ jobs:
 
       - name: Build allowlist diff
         run: |
-          if [ -L .shipwright ] || [ -L .shipwright/config ] || [ -L .shipwright/config/shipwright_bloat_baseline.json ]; then
-            echo "::error::a symlinked .shipwright or config folder could shadow the bloat baseline"; exit 1
+          if [ -L .shipwright ] || [ -L .shipwright/config ] || [ -L .shipwright/config/shipwright_bloat_baseline.json ] || [ -L shipwright_bloat_baseline.json ]; then
+            echo "::error::a symlinked .shipwright, config folder or baseline could shadow the bloat baseline"; exit 1
+          fi
+          if [ -e .shipwright/config/shipwright_bloat_baseline.json ] && [ ! -f .shipwright/config/shipwright_bloat_baseline.json ]; then
+            echo "::error::the bloat baseline at .shipwright/config is not a file"; exit 1
+          fi
+          if [ -e shipwright_bloat_baseline.json ] && [ ! -f shipwright_bloat_baseline.json ]; then
+            echo "::error::the bloat baseline at the project root is not a file"; exit 1
+          fi
+          if [ -f .shipwright/config/shipwright_bloat_baseline.json ] && [ -e shipwright_bloat_baseline.json ]; then
+            echo "::error::a bloat baseline exists at both .shipwright/config and the project root - remove the root copy"; exit 1
           fi
           head_baseline=.shipwright/config/shipwright_bloat_baseline.json
           [ -f "$head_baseline" ] || head_baseline=shipwright_bloat_baseline.json
+          base_entries=$(python -c "import json; d=json.load(open('/tmp/baseline_base.json', encoding='utf-8')); print(len(d.get('entries') or []))" 2>/dev/null || echo unreadable)
+          if [ "$base_entries" = unreadable ]; then
+            echo "::error::the bloat baseline of the base commit is not valid JSON"; exit 1
+          fi
+          if [ ! -f "$head_baseline" ] && [ "$base_entries" != 0 ]; then
+            echo "::error::the base commit has a bloat baseline but this branch has none in either place - the gate would enforce nothing"; exit 1
+          fi
           python scripts/hooks/build_bloat_diff.py \
               --base /tmp/baseline_base.json \
               --head "$head_baseline" \
