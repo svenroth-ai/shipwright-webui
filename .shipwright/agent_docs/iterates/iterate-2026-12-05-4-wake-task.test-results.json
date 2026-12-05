@@ -1,0 +1,122 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-05-4-wake-task",
+    "date": "2026-12-05",
+    "unit": {
+      "status": "passed",
+      "passed": 11866,
+      "skipped": 41,
+      "total": 11907
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 5,
+      "skipped": 0,
+      "total": 5
+    },
+    "design_fidelity": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "surface_verification": {
+      "surface": "web",
+      "runner": "cmd /c npm --prefix client run test:e2e:chromium -- client/e2e/flows/111-wake-doing-now.spec.ts client/e2e/flows/assistant-page.spec.ts",
+      "exit_code": 0,
+      "tests_run": 5,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-wake-session--4\\.shipwright\\runs\\iterate-2026-12-05-4-wake-task\\surface_verification.log",
+      "timestamp": "2026-12-05T11:10:14.961Z",
+      "attempts": 1
+    },
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "FR-01.78: wake create needs the verified daemon token, stored with kind kept, no project needed, hidden from lists",
+          "disposition": "tested",
+          "evidence": "server/src/external/tasks/wake-create.test.ts PASSED (F0 full suite)"
+        },
+        {
+          "behavior": "FR-01.78: daemon-only close route marks done and ends the terminal; browser and other tokens refused",
+          "disposition": "tested",
+          "evidence": "server/src/external/assistant-start/wake-close.test.ts PASSED (F0 full suite)"
+        },
+        {
+          "behavior": "FR-01.78: liveness reports lastActivityAt from the later of output and operator input",
+          "disposition": "tested",
+          "evidence": "server/src/external/assistant-start/wake-close.test.ts PASSED (F0 full suite)"
+        },
+        {
+          "behavior": "FR-01.78: stuck rule on the client, pruning limit of done wake tasks on the server",
+          "disposition": "tested",
+          "evidence": "client/src/lib/wakeTasks.test.ts; server/src/external/tasks/wake-create.test.ts PASSED (F0 full suite)"
+        },
+        {
+          "behavior": "FR-01.78: verified caller set in the request context, caller_unverified when the auth is absent",
+          "disposition": "tested",
+          "evidence": "server/src/external/assistant-start/start-caller.test.ts PASSED (F0 full suite)"
+        },
+        {
+          "behavior": "FR-01.78: create without a token or with another token refused, nothing stored",
+          "disposition": "tested",
+          "evidence": "server/src/external/tasks/wake-create.test.ts PASSED (F0 full suite)"
+        },
+        {
+          "behavior": "FR-01.78: claimed wake task starts with the version 2 launch-spec perimeter; Doing now shows it",
+          "disposition": "tested",
+          "evidence": "server/src/external/assistant-start/start-route.wake.test.ts; client AssistantWakeNow.test.tsx; e2e 111-wake-doing-now PASSED (F0 full suite)"
+        },
+        {
+          "behavior": "FR-01.78: start and liveness without a valid credential refused",
+          "disposition": "tested",
+          "evidence": "server/src/external/assistant-start/start-caller.test.ts PASSED (F0 full suite)"
+        },
+        {
+          "behavior": "FR-01.78: a wake session's own task done closes the task and ends its terminal",
+          "disposition": "tested",
+          "evidence": "server/src/external/tasks/wake-create.test.ts PASSED (F0 full suite)"
+        },
+        {
+          "behavior": "FR-01.78: done wake tasks never appear in any task list",
+          "disposition": "tested",
+          "evidence": "server/src/external/tasks/wake-create.test.ts PASSED (F0 full suite)"
+        },
+        {
+          "behavior": "FR-01.78: vendored contract identical to Leadwright 4a927cc, minimum revision recorded",
+          "disposition": "tested",
+          "evidence": "server/src/types/leadwright-vendor-revision.test.ts PASSED (F0 full suite)"
+        },
+        {
+          "behavior": "FR-01.78: gated live test starts a real wake session in temp folders",
+          "disposition": "untestable",
+          "reason_code": "requires-prod-credential",
+          "reason": "needs a real authenticated claude CLI run by a person; gated by SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS and excluded from CI"
+        }
+      ],
+      "counts": {
+        "testable": 11,
+        "tested": 11,
+        "untestable": 1,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 12,
+        "covered_acs": 12
+      }
+    }
+  }
+}
