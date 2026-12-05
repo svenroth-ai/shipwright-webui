@@ -14,7 +14,10 @@
  *   2. The idempotency key (any kind): a repeat with the same key and body
  *      returns the existing task, another body is a 409 (task-idempotency.ts).
  *      A wake create MUST carry a key of kind `wake` (the daemon's crash order
- *      and its orphan sweep match wake tasks by that key).
+ *      and its orphan sweep match wake tasks by that key). WU 5 (FR-01.79)
+ *      hardening: a create that carries ANY key needs the daemon token too
+ *      (`idempotency_requires_daemon_token`), so the key space is Leadwright's
+ *      alone; creates without a key (the browser's own) stay open.
  *
  * The auth check comes first, so an unauthenticated caller can never learn
  * whether a key exists. Everything here is synchronous: the caller does the
@@ -39,12 +42,20 @@ const refuse = (status: 400 | 403 | 409, error: string, detail?: string): Create
 
 export function gateCreate<T extends TaskIdempotencyFields>(daemonToken: string | undefined, body: Record<string, unknown>, deps: CreateGateDeps<T>): CreateGate<T> {
   const wake = body.leadTaskKind === "wake";
-  if (wake) {
-    if (daemonToken === undefined) return refuse(403, "wake_requires_daemon_token", "a wake task is created only by Leadwright's daemon, with its token");
+  // WU 5 hardening: the idempotency key is Leadwright's own mechanism (a retry of an approved task proposal), so a keyed
+  // create of ANY kind needs the daemon token too; before, any local page could plant a key and so claim or probe a
+  // key Leadwright is about to use. The browser's own creates carry no key and need no token.
+  const keyed = body.idempotencyKey !== undefined;
+  if (wake || keyed) {
+    if (daemonToken === undefined) {
+      return wake
+        ? refuse(403, "wake_requires_daemon_token", "a wake task is created only by Leadwright's daemon, with its token")
+        : refuse(403, "idempotency_requires_daemon_token", "a create with an idempotency key is Leadwright's daemon only, with its token");
+    }
     const check = deps.verifyToken(daemonToken);
     if (!check.ok) {
       // The message may name the token file and the account: server log only.
-      console.warn(`[tasks-create] daemon token refused for a wake task (${check.reason}): ${check.message}`);
+      console.warn(`[tasks-create] daemon token refused for a ${wake ? "wake task" : "keyed create"} (${check.reason}): ${check.message}`);
       return refuse(403, "daemon_token_refused");
     }
   }

@@ -68,7 +68,9 @@ function app(replies: Scripted[]) {
 }
 
 const BROWSER = { "content-type": "application/json", "sec-fetch-site": "same-origin", origin: "http://localhost:5173", "user-agent": "test browser" };
-const post = (hono: Hono, route: string, body: unknown = {}) => hono.request(route, { method: "POST", headers: BROWSER, body: typeof body === "string" ? body : JSON.stringify(body) });
+/** The item revision the Inbox sends with a decision (WU 5): added to every item approve/decline body unless a test sets its own. */
+const withRev = (route: string, body: unknown): unknown => (/\/items\/[^/]+\/(approve|decline)$/.test(route) && typeof body === "object" && body !== null && !("rev" in body) ? { rev: 1, ...(body as object) } : body);
+const post = (hono: Hono, route: string, body: unknown = {}) => hono.request(route, { method: "POST", headers: BROWSER, body: typeof body === "string" ? body : JSON.stringify(withRev(route, body)) });
 
 const decided = (command: "item approve" | "item decline", state: string) => ({
   contractVersion: 2,

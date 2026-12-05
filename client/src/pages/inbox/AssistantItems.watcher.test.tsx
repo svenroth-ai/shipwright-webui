@@ -55,11 +55,15 @@ const watcher = (over: Partial<WatcherAnswerView> = {}): WatcherAnswerView => ({
   question: "open",
   questionText: "Keep the old --legacy-gate flag for one release, or drop it now?",
   sessionTitle: "Weekly plan",
+    answerLength: null,
+    answerSha256: null,
+    fullAnswer: null,
   ...over,
 });
 
 const watcherItem = (over: Partial<AssistantItemView> = {}, w: Partial<WatcherAnswerView> = {}): AssistantItemView => ({
   itemId: "item-w",
+  rev: 1,
   kind: "watcher_answer",
   assistantId: "watcher",
   assistantName: "Campaign assistant",
@@ -69,6 +73,8 @@ const watcherItem = (over: Partial<AssistantItemView> = {}, w: Partial<WatcherAn
   sessionTaskId: "task-7",
   messageText: null,
   messageToName: null,
+  decidedBy: null,
+  consentText: null,
   watcher: watcher(w),
   ...over,
 });
@@ -133,7 +139,7 @@ describe("a watcher's proposed answer (WU 12)", () => {
     const question = document.getElementById(describedBy!);
     expect(question?.textContent).toBe('The session "Weekly plan" asked: "Keep the old --legacy-gate flag for one release, or drop it now?"');
     const names = within(row).getAllByRole("button").map((b) => b.textContent?.trim());
-    expect(names).toEqual(expect.arrayContaining(["Approve", "Decline…", "Discuss"]));
+    expect(names).toEqual(expect.arrayContaining(["Send answer", "Decline…", "Discuss"]));
     // An acting watcher's Approve sends: no warning that it would not.
     expect(within(row).queryByTestId(`${A("note")}`)).toBeNull();
     expect((within(row).getByTestId(A("approve")) as HTMLButtonElement).disabled).toBe(false);
@@ -147,7 +153,7 @@ describe("a watcher's proposed answer (WU 12)", () => {
     renderInbox();
     const row = await screen.findByTestId("inbox-assistant-item-item-w");
     fireEvent.click(within(row).getByTestId(A("approve")));
-    await waitFor(() => expect(approve).toHaveBeenCalledWith("item-w"));
+    await waitFor(() => expect(approve).toHaveBeenCalledWith("item-w", 1));
     expect(approve).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.queryByTestId("inbox-assistant-item-item-w")).toBeNull());
   });
@@ -155,13 +161,13 @@ describe("a watcher's proposed answer (WU 12)", () => {
   // @covers FR-01.71
   it("a watcher that does not act: the row says Approve sends only if the watcher then acts, and the answer goes in the terminal", async () => {
     folds.mockResolvedValue({ reminders: [] });
-    items.mockResolvedValue({ items: [watcherItem({}, { stage: "proposes" })] });
+    items.mockResolvedValue({ items: [watcherItem({}, { stage: "watches" })] });
     renderInbox();
     const row = await screen.findByTestId("inbox-assistant-item-item-w");
     const note = within(row).getByTestId(A("note"));
     expect(note.textContent).toContain("pproving sends this answer only if");
-    expect(note.textContent).toContain("current watcher, active and in stage Acts, when it next runs");
-    expect(note.textContent).toContain("it is in proposes now");
+    expect(note.textContent).toContain("current watcher, active and in stage Proposes or Acts, when it next runs");
+    expect(note.textContent).toContain("it is in watches now");
     expect(note.textContent).toContain("Answer in the terminal (Discuss opens the session)");
     expect(within(row).getByTestId(A("approve")).getAttribute("aria-describedby")).toBe(note.id);
     // Approve and Decline still work (they close the entry); Discuss opens the session.
@@ -181,7 +187,7 @@ describe("a watcher's proposed answer (WU 12)", () => {
   // @covers FR-01.71
   it("a stuck item with a cut preview does not say approving sends the answer", async () => {
     folds.mockResolvedValue({ reminders: [] });
-    items.mockResolvedValue({ items: [watcherItem({}, { stage: "proposes", proposedAnswer: "x".repeat(597) + "..." })] });
+    items.mockResolvedValue({ items: [watcherItem({}, { stage: "watches", proposedAnswer: "x".repeat(597) + "..." })] });
     renderInbox();
     const row = await screen.findByTestId("inbox-assistant-item-item-w");
     const cut = within(row).getByTestId("inbox-assistant-item-item-w-cut").textContent ?? "";

@@ -21,9 +21,15 @@ export type LeadwrightItemKind =
   | "brake"
   | "interrupted"
   | "learning_fold"
-  | "card_proposal";
+  | "card_proposal"
+  | "task_proposal";
 
-export type LeadwrightItemState = "open" | "gone" | "approved" | "declined";
+/**
+ * `executing`: Leadwright 5 marks an approved item `executing` before it posts (brief 6). The vendored schema
+ * (e5ea56f) does not list that state yet, so a state file holding one reads as `itemsInvalid` until Leadwright 5
+ * ships the schema change and this repo re-vendors it; the answer route accepts it already (answer-item-check.ts).
+ */
+export type LeadwrightItemState = "open" | "gone" | "approved" | "executing" | "declined";
 
 /** One item record — the fields this repo reads (Leadwright's `Item`). */
 export interface LeadwrightItem {
@@ -35,7 +41,15 @@ export interface LeadwrightItem {
   at: string;
   reason?: string;
   state: LeadwrightItemState;
+  /** `you` (the operator's Approve in the Inbox), `operator-turn:<turn>` (the operator's Go in the session) or an assistant id. */
   decidedBy?: string;
+  /** A watcher_answer item (wake-session 3B, e5ea56f): the full answer's length in UTF-16 code units and the sha256 (hex) of its UTF-8 bytes. */
+  answerLength?: number;
+  answerSha256?: string;
+  /** true: the item only tells the operator something; approving it sends nothing. */
+  notice?: boolean;
+  /** The operator's consent turn text of an item decided in the session. */
+  consentText?: string;
 }
 
 export type ItemsSlice = { items: Record<string, LeadwrightItem> } | { itemsInvalid: string };

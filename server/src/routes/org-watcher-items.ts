@@ -11,9 +11,10 @@
  *     WU 11 route, which answers only for a watcher in stage `acts`.
  *   - a notice: reason `not sent, <why>; answer it in the terminal (approving this entry only closes it)[; the answer
  *     was: <preview>]` (`noticeInDraft`), or `the watched session waits on <tool> (a permission prompt ...); a watcher
- *     never answers that: answer it in the terminal` (`daemon/watcher-wakes.ts`). Leadwright carries NO structured flag
- *     for either, so the two texts are recognised by their fixed wording; anything else reads as a proposal and its
- *     reason is shown verbatim. The missing field is recorded as a Leadwright follow-up (carried over).
+ *     never answers that: answer it in the terminal` (`daemon/watcher-wakes.ts`). Since Leadwright 3B (e5ea56f) a notice
+ *     item carries the structured flag `notice: true`, which decides; only an item WITHOUT the field (an older
+ *     Leadwright) is still recognised by the two fixed wordings, and anything else reads as a proposal and its reason is
+ *     shown verbatim (wake-session WU 5, FR-01.79).
  *   - whether the question is still open is not in Leadwright's state: a `watcher_answer` item is never closed when
  *     the operator answers in the terminal. The WebUI reads it from the watched session's transcript, by the rule of
  *     the answer route (`turnRef` = the last turn entry's uuid, or a pending question's tool_use id).
@@ -50,6 +51,11 @@ export function isWatcherNotice(reason: string | null): boolean {
   const was = reason.indexOf(ANSWER_WAS);
   const own = was < 0 ? reason : reason.slice(0, was);
   return own.includes(NOTICE_MARK);
+}
+
+/** Whether an item is a notice: Leadwright's structured flag when the item carries one (3B), else the old wording match (an older Leadwright). */
+export function itemIsNotice(item: { reason?: string; notice?: boolean }): boolean {
+  return item.notice !== undefined ? item.notice : isWatcherNotice(item.reason ?? null);
 }
 
 /** The proposed answer's preview, the part of the reason after the FIRST `; proposed answer: ` (Leadwright's own words before it never contain the mark; the answer after it may); null when it has none. */
@@ -92,10 +98,24 @@ export async function checkQuestion(sessions: WatchedSessions | undefined, taskI
 }
 
 /** The extra view of one open `watcher_answer` item; `check` is `unknown` when the session could not be read. */
-export function watcherAnswerView(item: { reason?: string }, stage: WatcherAnswerView["stage"], check: QuestionCheck): WatcherAnswerView {
+export function watcherAnswerView(
+  item: { reason?: string; notice?: boolean; answerLength?: number; answerSha256?: string },
+  stage: WatcherAnswerView["stage"],
+  check: QuestionCheck,
+  fullAnswer: string | null = null,
+): WatcherAnswerView {
   const reason = item.reason ?? null;
   // Fail closed: only a positively recognised proposal reads as an answer Approve may send; unknown or truncated wording is a notice.
-  const answer = isWatcherNotice(reason) ? null : proposedAnswerOf(reason);
+  const answer = itemIsNotice(item) ? null : proposedAnswerOf(reason);
   const notice = answer === null;
-  return { stage, form: notice ? "notice" : "answer", proposedAnswer: answer, why: whyOf(reason, notice), ...check };
+  return {
+    stage,
+    form: notice ? "notice" : "answer",
+    proposedAnswer: answer,
+    why: whyOf(reason, notice),
+    ...check,
+    answerLength: notice ? null : (item.answerLength ?? null),
+    answerSha256: notice ? null : (item.answerSha256 ?? null),
+    fullAnswer: notice ? null : fullAnswer,
+  };
 }

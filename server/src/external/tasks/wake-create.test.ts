@@ -119,8 +119,8 @@ describe("the idempotency key of any kind (FR-01.78)", () => {
 
   // @covers FR-01.78
   it("the order of the body's keys does not matter, and the key itself is not part of the hash", async () => {
-    await create({ title: "t", cwd: "/tmp", tags: ["a"], idempotencyKey: "task:planner:k-1" });
-    const res = await create({ tags: ["a"], cwd: "/tmp", idempotencyKey: "task:planner:k-1", title: "t" });
+    await create({ title: "t", cwd: "/tmp", tags: ["a"], idempotencyKey: "task:planner:k-1" }, DAEMON);
+    const res = await create({ tags: ["a"], cwd: "/tmp", idempotencyKey: "task:planner:k-1", title: "t" }, DAEMON);
     expect(((await res.json()) as Reply).reused).toBe(true);
     expect(store.list()).toHaveLength(1);
   });
@@ -132,9 +132,9 @@ describe("the idempotency key of any kind (FR-01.78)", () => {
     expect(res.status).toBe(409);
     expect(((await res.json()) as Reply).error).toBe("idempotency_conflict");
     expect(store.list()).toHaveLength(1);
-    const plain = await create({ title: "t", cwd: "/tmp", idempotencyKey: "task:planner:k-2" });
+    const plain = await create({ title: "t", cwd: "/tmp", idempotencyKey: "task:planner:k-2" }, DAEMON);
     expect(plain.status).toBe(200);
-    expect((await create({ title: "other", cwd: "/tmp", idempotencyKey: "task:planner:k-2" })).status).toBe(409);
+    expect((await create({ title: "other", cwd: "/tmp", idempotencyKey: "task:planner:k-2" }, DAEMON)).status).toBe(409);
   });
 
   // @covers FR-01.78
@@ -157,10 +157,39 @@ describe("the idempotency key of any kind (FR-01.78)", () => {
   // @covers FR-01.78
   it("a key that is not of the form <kind>:<assistant>:<id> is refused", async () => {
     for (const idempotencyKey of ["w-1", "wake:planner", "Wake:planner:1", 7]) {
-      const res = await create({ title: "t", cwd: "/tmp", idempotencyKey });
+      const res = await create({ title: "t", cwd: "/tmp", idempotencyKey }, DAEMON);
       expect(res.status).toBe(400);
       expect(((await res.json()) as Reply).error).toBe("invalid_idempotency_key");
     }
+  });
+
+  // @covers FR-01.79
+  it.each([
+    ["without a token (the browser's create, or any local caller)", {}, "idempotency_requires_daemon_token"],
+    ["with a token that is not the daemon token", { "x-leadwright-daemon-token": "X".repeat(43) }, "daemon_token_refused"],
+    ["from a browser page: Origin and Sec-Fetch-Site headers are no credential", { origin: "http://localhost:5173", "sec-fetch-site": "same-origin" }, "idempotency_requires_daemon_token"],
+  ])("refuses a create of a non-wake kind that carries a key, %s, and stores nothing (WU 5 hardening)", async (_label, headers, error) => {
+    const res = await create({ title: "t", cwd: "/tmp", idempotencyKey: "request:planner:r-1" }, headers);
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as Reply).error).toBe(error);
+    expect(store.list()).toHaveLength(0);
+  });
+
+  // @covers FR-01.79
+  it("a create without a key stays open, and a keyed create with the daemon token still works", async () => {
+    expect((await create({ title: "t", cwd: "/tmp" })).status).toBe(200);
+    const keyed = await create({ title: "k", cwd: "/tmp", idempotencyKey: "task_proposal:planner:i-1" }, DAEMON);
+    expect(keyed.status).toBe(200);
+    expect(((await keyed.json()) as Reply).task?.idempotencyKey).toBe("task_proposal:planner:i-1");
+    expect(store.list()).toHaveLength(2);
+  });
+
+  // @covers FR-01.79
+  it("an unauthenticated repeat of a non-wake key never learns whether the key exists", async () => {
+    await create({ title: "t", cwd: "/tmp", idempotencyKey: "request:planner:r-2" }, DAEMON);
+    const res = await create({ title: "t", cwd: "/tmp", idempotencyKey: "request:planner:r-2" });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as Reply).task).toBeUndefined();
   });
 });
 

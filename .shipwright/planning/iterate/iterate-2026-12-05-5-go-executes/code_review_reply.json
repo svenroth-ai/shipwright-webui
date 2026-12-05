@@ -1,0 +1,38 @@
+{
+  "verdict": "pass",
+  "section": "5-go-executes",
+  "review": [
+    {
+      "file": "server/src/routes/org-approvals.ts",
+      "line": 17,
+      "finding": "Header comment said a stale revision is 409; the real status is 412.",
+      "severity": "low",
+      "suggestion": "FIXED: comment says 412.",
+      "category": "readability"
+    },
+    {
+      "file": "client/src/components/assistant-items/WatcherItemLines.tsx",
+      "line": 78,
+      "finding": "WatcherItemLines checks null instead of loose null on the new fields (version skew would throw).",
+      "severity": "low",
+      "suggestion": "FIXED: loose null checks.",
+      "category": "correctness"
+    },
+    {
+      "file": "server/src/external/assistant-answer/answer-route.ts",
+      "line": 292,
+      "finding": "activeItems replay guard, markWritten failure and write timeout with an item id have no dedicated test.",
+      "severity": "low",
+      "suggestion": "Recorded in the ADR as accepted: all fail toward send_indeterminate.",
+      "category": "test"
+    },
+    {
+      "file": "server/src/routes/org-assistant-items.ts",
+      "line": 141,
+      "finding": "Rows approved in the session stay listed until Leadwright 5 adds done/failed.",
+      "severity": "low",
+      "suggestion": "Recorded in the ADR as a transitional gap.",
+      "category": "correctness"
+    }
+  ]
+}

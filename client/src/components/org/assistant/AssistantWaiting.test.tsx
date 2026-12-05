@@ -30,6 +30,7 @@ const roster = vi.mocked(fetchLeadsRoster);
 
 const item = (over: Partial<AssistantItemView> = {}): AssistantItemView => ({
   itemId: "item-1",
+  rev: 1,
   kind: "output_approval",
   assistantId: "planner",
   assistantName: "Content planner",
@@ -39,6 +40,8 @@ const item = (over: Partial<AssistantItemView> = {}): AssistantItemView => ({
   sessionTaskId: "task-1",
   messageText: null,
   messageToName: null,
+  decidedBy: null,
+  consentText: null,
   watcher: null,
   ...over,
 });
@@ -76,7 +79,7 @@ describe("Waiting for you (WU 14D)", () => {
       expect((within(entry).getByTestId(`assistant-waiting-actions-item-1-${verb}`) as HTMLButtonElement).disabled).toBe(false);
     }
     fireEvent.click(within(entry).getByTestId("assistant-waiting-actions-item-1-approve"));
-    await waitFor(() => expect(approve).toHaveBeenCalledWith("item-1"));
+    await waitFor(() => expect(approve).toHaveBeenCalledWith("item-1", 1));
   });
 
   // @covers FR-01.71

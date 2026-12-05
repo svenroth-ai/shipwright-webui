@@ -16,9 +16,9 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { DAEMON_TOKEN_HEADER } from "../core/leadwright-daemon-token.js";
-import { ANSWER_REFUSAL_REASONS, ANSWER_ROUTE, LAND_TIMEOUT_MS, TYPING_WINDOW_MS } from "../external/assistant-answer/answer-route.js";
+import { ANSWER_CONTRACT_VERSION, ANSWER_REFUSAL_REASONS, ANSWER_ROUTE, LAND_TIMEOUT_MS, TYPING_WINDOW_MS } from "../external/assistant-answer/answer-route.js";
 import { MAX_ANSWER_CHARS } from "../external/assistant-answer/answer-text.js";
-import { MENU_SCREEN, WATCHER, answerHarness, askEntry, toolResult, userEntry, type AnswerHarness } from "../external/assistant-answer/answer-route.test-fixtures.js";
+import { MENU_SCREEN, TASK_ID, WATCHER, answerHarness, stateWith, askEntry, toolResult, userEntry, type AnswerHarness } from "../external/assistant-answer/answer-route.test-fixtures.js";
 
 interface FieldSpec {
   type: string;
@@ -26,6 +26,8 @@ interface FieldSpec {
   enum?: string[];
 }
 interface Contract {
+  contractVersion: number;
+  request: { fields: Record<string, { type: string; optional?: boolean; pattern?: string }> };
   route: { path: string; methods: string[] };
   auth: { daemon: { header: string } };
   typingWindowMs: number;
@@ -61,6 +63,17 @@ let h: AnswerHarness | undefined;
 afterEach(() => h?.cleanup());
 
 describe("answer contract: constants", () => {
+  // @covers FR-01.79
+  it("the new contract version is pinned: 2, with the itemId request field and the result success field", () => {
+    expect(contract.contractVersion).toBe(2);
+    expect(ANSWER_CONTRACT_VERSION).toBe(contract.contractVersion);
+    expect(Object.keys(contract.request.fields).sort()).toEqual(["answer", "assistant", "itemId", "turnRef"]);
+    expect(contract.request.fields.itemId).toMatchObject({ type: "string", optional: true });
+    expect(contract.success.fields.result).toMatchObject({ type: "string", enum: ["sent", "already_sent"] });
+    expect(contract.refusalReasons).toHaveProperty("item_required");
+    expect(contract.errors.find((e) => e.error === "send_indeterminate")).toMatchObject({ status: 409 });
+  });
+
   // @covers FR-01.10
   it("path, header, typing window, land timeout and length cap match the code", () => {
     expect(contract.route.path).toBe(ANSWER_ROUTE);
@@ -84,6 +97,20 @@ describe("answer contract: real answers", () => {
     const res = await h.post({ assistant: WATCHER, turnRef: "a-1", answer: "go" });
     expect(res.status).toBe(contract.success.status);
     expect(problemsOf(await res.json(), contract.success.fields)).toEqual([]);
+  });
+
+  // @covers FR-01.79
+  it("a replayed item's answer (already_sent) has the success fields of the file", async () => {
+    const sha = (await import("node:crypto")).createHash("sha256").update("go", "utf8").digest("hex");
+    h = answerHarness({ state: stateWith({ stage: "proposes", items: { "item-1": { rev: 1, kind: "watcher_answer", assistant: WATCHER, ref: "a-1", sessionTaskId: TASK_ID, at: "2026-12-02T09:00:00Z", state: "approved", decidedBy: "you", answerSha256: sha, answerLength: 2 } } }) });
+    const request = { assistant: WATCHER, turnRef: "a-1", answer: "go", itemId: "item-1" };
+    const first = await h.post(request);
+    expect(problemsOf(await first.json(), contract.success.fields)).toEqual([]);
+    const again = await h.post(request);
+    expect(again.status).toBe(contract.success.status);
+    const body = await again.json();
+    expect(problemsOf(body, contract.success.fields)).toEqual([]);
+    expect(body.result).toBe("already_sent");
   });
 
   // @covers FR-01.10

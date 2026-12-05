@@ -42,7 +42,7 @@ import { assistantKeys } from "../../lib/assistantApi";
 import { approveItem, declineItem, itemKeys, type AssistantItemView, type AssistantItemsView } from "../../lib/itemsApi";
 import { buildTaskTerminalDeepLink } from "../../lib/taskDeepLink";
 import { MENU_CONTENT } from "../triage/triageMenuStyles";
-import { canApprove, canDecline, canDiscuss, decisionErrorText, hasActions, mayHaveRun, unavailableNote } from "./assistantItemModel";
+import { approveLabel, canApprove, canDecline, canDiscuss, decisionErrorText, hasActions, mayHaveRun, unavailableNote } from "./assistantItemModel";
 
 /** Leadwright's reason limit (the route refuses longer ones with 400). */
 const REASON_MAX = 2000;
@@ -121,7 +121,7 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
   const decidingElsewhere = useIsMutating({ mutationKey }) > 0;
   const decide = useMutation({
     mutationKey,
-    mutationFn: (d: Decision) => (d.verb === "approve" ? approveItem(item.itemId) : declineItem(item.itemId, d.reason)),
+    mutationFn: (d: Decision) => (d.verb === "approve" ? approveItem(item.itemId, item.rev) : declineItem(item.itemId, item.rev, d.reason)),
     onMutate: () => setHeld(holds, item.itemId, null),
     onSuccess: () => {
       setDeclineOpen(false);
@@ -151,6 +151,7 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
   const pending = decide.isPending || decidingElsewhere;
   const verb = decide.variables?.verb;
   const note = unavailableNote(item);
+  const label = approveLabel(item);
   const trimmed = reason.trim();
 
   if (!hasActions(item)) return null; // the question was answered in the terminal: nothing to approve, decline or discuss
@@ -163,11 +164,12 @@ export function AssistantItemActions({ item, tone, testIdBase }: { item: Assista
           className={look.primary}
           disabled={pending || held || !canApprove(item)}
           aria-describedby={note !== null ? noteId : undefined}
+          aria-label={label === "Approve" ? undefined : `Approve: ${label}`}
           onClick={() => decide.mutate({ verb: "approve" })}
           data-testid={`${testIdBase}-approve`}
         >
           <Check size={14} aria-hidden="true" />
-          {pending && verb === "approve" ? "Approving…" : "Approve"}
+          {pending && verb === "approve" ? "Approving…" : label}
         </button>
         <Popover.Root
           open={declineOpen}

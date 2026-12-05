@@ -28,9 +28,10 @@ const task = (over: Partial<ExternalTask> = {}): ExternalTask =>
 
 const project = { id: "proj-a", name: "Project A", path: "/tmp/a", profile: "generic", status: "active", lastActive: "2026-12-03T09:00:00Z", createdAt: "2026-12-03T09:00:00Z" } as Project;
 
-const w = (over: Partial<WatcherAnswerView> = {}): WatcherAnswerView => ({ stage: "acts", form: "answer", proposedAnswer: "Keep it.", why: null, question: "open", questionText: null, sessionTitle: "Weekly plan", ...over });
+const w = (over: Partial<WatcherAnswerView> = {}): WatcherAnswerView => ({ stage: "acts", form: "answer", proposedAnswer: "Keep it.", why: null, question: "open", questionText: null, sessionTitle: "Weekly plan", answerLength: null, answerSha256: null, fullAnswer: null, ...over });
 const item = (over: Partial<AssistantItemView> = {}, watcher: Partial<WatcherAnswerView> = {}): AssistantItemView => ({
   itemId: "item-w",
+  rev: 1,
   kind: "watcher_answer",
   assistantId: "watcher",
   assistantName: "Campaign assistant",
@@ -40,6 +41,8 @@ const item = (over: Partial<AssistantItemView> = {}, watcher: Partial<WatcherAns
   sessionTaskId: "task-7",
   messageText: null,
   messageToName: null,
+  decidedBy: null,
+  consentText: null,
   watcher: w(watcher),
   ...over,
 });

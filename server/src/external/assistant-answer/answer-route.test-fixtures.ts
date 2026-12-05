@@ -15,6 +15,7 @@ import type { LeadwrightStateResult } from "../../core/leadwright-state-reader.j
 import type { LeadwrightWatch } from "../../core/leadwright-state-watched-by.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import { fileAnswerAudit, type AnswerAudit } from "./answer-audit.js";
+import { fileAnswerItems, type AnswerItemStore } from "./answer-items.js";
 import { registerAnswerRoutes } from "./answer-route.js";
 
 export const TASK_ID = "5b1d7c2e-1111-4222-8333-944455556666";
@@ -58,14 +59,15 @@ export interface HarnessOptions {
   /** Runs while the route awaits the transcript lookup (between its first checks and its last ones). */
   duringLookup?: (h: { setLastInput(ms: number): void; appendTranscript(e: unknown): void; setScreen(s: string): void; setState(s: LeadwrightStateResult): void }) => void;
   audit?: AnswerAudit;
+  items?: AnswerItemStore;
   /** Called on every landed poll; return entries to append to the transcript then. */
   onLandPoll?: () => unknown[];
 }
 
-export function stateWith(over: { stage?: string; status?: string; watcher?: string | null; watchedByInvalid?: string } = {}): LeadwrightStateResult {
+export function stateWith(over: { stage?: string; status?: string; watcher?: string | null; watchedByInvalid?: string; items?: Record<string, unknown>; itemsInvalid?: string } = {}): LeadwrightStateResult {
   const assistants = { [WATCHER]: { name: "Weekly watcher", status: over.status ?? "active", stage: over.stage ?? "acts" } as never };
   const watchedBy: Record<string, LeadwrightWatch> = over.watcher === null ? {} : { [TASK_ID]: { assistant: over.watcher ?? WATCHER, setBy: "operator" as const, at: "2026-12-02T09:00:00Z" } };
-  return { ok: true, state: { schemaVersion: 1, assistants, watchedBy, ...(over.watchedByInvalid ? { watchedByInvalid: over.watchedByInvalid } : {}) } };
+  return { ok: true, state: { schemaVersion: 1, assistants, watchedBy, ...(over.watchedByInvalid ? { watchedByInvalid: over.watchedByInvalid } : {}), ...(over.items ? { items: over.items as never } : {}), ...(over.itemsInvalid ? { itemsInvalid: over.itemsInvalid } : {}) } };
 }
 
 export function answerHarness(o: HarnessOptions = {}) {
@@ -92,6 +94,7 @@ export function answerHarness(o: HarnessOptions = {}) {
   };
   const row = { taskId: TASK_ID, sessionUuid: SESSION_UUID, title: "Weekly plan", state: "awaiting_external_start", claimedBy: WATCHER, ...o.task } as ExternalTask;
   const audit = o.audit ?? fileAnswerAudit(dir);
+  const items = o.items ?? fileAnswerItems(dir);
   const verifyToken = vi.fn((p: string): DaemonTokenCheck => (p === TOKEN ? { ok: true } : { ok: false, reason: "token_mismatch", message: "no" }));
   const app = new Hono();
   registerAnswerRoutes(app, {
@@ -105,6 +108,7 @@ export function answerHarness(o: HarnessOptions = {}) {
       return lines === null ? null : transcriptFile;
     },
     audit,
+    items,
     now: () => nowMs,
     sleep: async (ms) => {
       for (const e of o.onLandPoll?.() ?? []) appendTranscript(e);
@@ -121,6 +125,8 @@ export function answerHarness(o: HarnessOptions = {}) {
     writes,
     ptyManager,
     audit,
+    items,
+    dir,
     verifyToken,
     transcriptFile,
     appendTranscript,

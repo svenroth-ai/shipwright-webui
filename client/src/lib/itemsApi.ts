@@ -18,8 +18,10 @@ import { ORG_API } from "./orgApi";
 /** One open item of Leadwright's state file that waits for the operator (never `learning_fold`: the Inbox's fold reminder shows those). */
 export interface AssistantItemView {
   itemId: string;
-  /** Leadwright's item kind: output_approval, assistant_approval, watcher_answer, message, brake, interrupted, card_proposal. */
+  /** Leadwright's item kind: output_approval, assistant_approval, watcher_answer, message, brake, interrupted, card_proposal, task_proposal. */
   kind: string;
+  /** The item's revision as read: the Inbox sends it back as `--if-match` with Approve and Decline (WU 5), so a stale view is a conflict and nothing runs. */
+  rev: number;
   assistantId: string;
   /** The assistant's name; its id when the record is gone. */
   assistantName: string;
@@ -43,6 +45,10 @@ export interface AssistantItemView {
   messageToName: string | null;
   /** Only for kind watcher_answer (WU 12): what the row says about the watcher's answer and its question; null for every other kind. */
   watcher: WatcherAnswerView | null;
+  /** Set on an item the operator already decided in the session (`operator-turn:<turn>`, WU 5) that still waits for its execution; null on an open item. */
+  decidedBy: string | null;
+  /** The operator's consent turn text of an item decided in the session (up to 2000 characters); null otherwise. */
+  consentText: string | null;
 }
 
 /** What a watcher_answer item says beyond the common fields (WU 12, AS-6). Read from the item's reason and the watched session. */
@@ -61,6 +67,12 @@ export interface WatcherAnswerView {
   questionText: string | null;
   /** The watched session's title; null when the session is gone. */
   sessionTitle: string | null;
+  /** The full answer's length in UTF-16 code units (Leadwright 3B); null from an older Leadwright. */
+  answerLength: number | null;
+  /** The sha256 (hex) of the full answer's UTF-8 bytes (Leadwright 3B); null from an older Leadwright. */
+  answerSha256: string | null;
+  /** The full answer, read from Leadwright's kept copy and only when its sha256 and length match the item's; null when it could not be verified (Approve is then held when the preview is cut). */
+  fullAnswer: string | null;
 }
 
 export interface AssistantItemsView {
@@ -136,16 +148,19 @@ export async function fetchAssistantMessages(assistantId: string): Promise<Assis
   return (await r.json()) as AssistantMessagesView;
 }
 
-/** `POST /api/org/items/:id/approve` — `leadwright item approve`, the operator's Approve (operator secret on the server). */
-export async function approveItem(itemId: string): Promise<ItemDecisionView> {
-  const r = await fetch(`${ORG_API}/items/${encodeURIComponent(itemId)}/approve`, { ...JSON_POST, body: "{}" });
+/**
+ * `POST /api/org/items/:id/approve` — `leadwright item approve <id> --if-match <rev>`, the operator's Approve (operator
+ * secret on the server). `rev` is the item's revision as the list showed it: a stale one is a `conflict` and nothing runs.
+ */
+export async function approveItem(itemId: string, rev: number): Promise<ItemDecisionView> {
+  const r = await fetch(`${ORG_API}/items/${encodeURIComponent(itemId)}/approve`, { ...JSON_POST, body: JSON.stringify({ rev }) });
   if (!r.ok) throw await decodeApiError(r);
   return (await r.json()) as ItemDecisionView;
 }
 
-/** `POST /api/org/items/:id/decline` — `leadwright item decline --reason`; a reason is required. */
-export async function declineItem(itemId: string, reason: string): Promise<ItemDecisionView> {
-  const r = await fetch(`${ORG_API}/items/${encodeURIComponent(itemId)}/decline`, { ...JSON_POST, body: JSON.stringify({ reason }) });
+/** `POST /api/org/items/:id/decline` — `leadwright item decline --reason --if-match <rev>`; a reason is required. */
+export async function declineItem(itemId: string, rev: number, reason: string): Promise<ItemDecisionView> {
+  const r = await fetch(`${ORG_API}/items/${encodeURIComponent(itemId)}/decline`, { ...JSON_POST, body: JSON.stringify({ rev, reason }) });
   if (!r.ok) throw await decodeApiError(r);
   return (await r.json()) as ItemDecisionView;
 }

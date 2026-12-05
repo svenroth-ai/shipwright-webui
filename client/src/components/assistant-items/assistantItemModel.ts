@@ -25,12 +25,21 @@ import { ApiError } from "../../lib/externalApi";
 import { cliErrorText } from "../../lib/assistantApi";
 import type { AssistantItemView } from "../../lib/itemsApi";
 
-const APPROVE_KINDS = new Set(["output_approval", "assistant_approval", "message", "card_proposal", "watcher_answer"]);
-const DECLINE_KINDS = new Set(["output_approval", "assistant_approval", "card_proposal", "watcher_answer"]);
+const APPROVE_KINDS = new Set(["output_approval", "assistant_approval", "message", "card_proposal", "watcher_answer", "task_proposal"]);
+const DECLINE_KINDS = new Set(["output_approval", "assistant_approval", "card_proposal", "watcher_answer", "task_proposal"]);
 
 /** A held message is approved only when its text was read: fail closed on anything that is not a non-empty string (a missing field under a client/server version mismatch must not give a blind Approve). */
 export const messageUnreadable = (item: AssistantItemView): boolean => item.kind === "message" && (typeof item.messageText !== "string" || item.messageText === "");
-export const canApprove = (item: AssistantItemView): boolean => APPROVE_KINDS.has(item.kind) && !messageUnreadable(item);
+/**
+ * A watcher answer whose full text the server could not verify against Leadwright's recorded sha256 (WU 5): Approve is
+ * held rather than sending a text the operator never saw in full. An older Leadwright (no recorded length) is not held:
+ * it only gets the "start of the answer" note.
+ */
+export const answerUnverified = (item: AssistantItemView): boolean => {
+  const w = item.watcher;
+  return item.kind === "watcher_answer" && w != null && w.form === "answer" && (w.answerLength != null || w.answerSha256 != null) && w.fullAnswer == null;
+};
+export const canApprove = (item: AssistantItemView): boolean => APPROVE_KINDS.has(item.kind) && !messageUnreadable(item) && !answerUnverified(item);
 export const canDecline = (item: AssistantItemView): boolean => DECLINE_KINDS.has(item.kind);
 export const canDiscuss = (item: AssistantItemView): boolean => item.sessionTaskId !== null;
 
@@ -50,16 +59,40 @@ export function watcherSituation(item: AssistantItemView): WatcherSituation | nu
   if (item.kind !== "watcher_answer" || w === null || w === undefined) return null;
   if (w.question === "gone") return "gone";
   if (w.form === "notice") return "notice";
-  return w.stage === "acts" ? "sends" : "stuck";
+  return w.stage === "acts" || w.stage === "proposes" ? "sends" : "stuck";
 }
 /** The buttons of an item whose question is gone are not shown at all (AC 2). */
-export const hasActions = (item: AssistantItemView): boolean => watcherSituation(item) !== "gone";
+export const hasActions = (item: AssistantItemView): boolean => watcherSituation(item) !== "gone" && !decidedInSession(item);
+
+/** The operator already said Go in the session: the item waits for its execution and only shows what he said (WU 5). */
+export const decidedInSession = (item: AssistantItemView): boolean => typeof item.decidedBy === "string" && item.decidedBy.startsWith("operator-turn:");
+
+/**
+ * What Approve executes, as the button reads (WU 5): the Inbox says it, so the operator never approves blind.
+ * "Approve" stays for a kind with no named effect (a loop brake, a notice that only closes).
+ */
+export function approveLabel(item: AssistantItemView): string {
+  switch (item.kind) {
+    case "task_proposal":
+      return "Create task";
+    case "message":
+      return "Deliver message";
+    case "output_approval":
+    case "assistant_approval":
+      return "Approve output";
+    case "watcher_answer":
+      return watcherSituation(item) === "sends" ? "Send answer" : "Approve";
+    default:
+      return "Approve";
+  }
+}
 
 /** Why a verb is off for this item, in one sentence; null when every verb is on. */
 export function unavailableNote(item: AssistantItemView): string | null {
   const parts: string[] = [];
   const watcher = watcherNote(item);
   if (watcher !== null) parts.push(watcher);
+  if (answerUnverified(item)) parts.push("the full text of this answer could not be checked against the hash Leadwright recorded, so Approve is held rather than sending an answer you have not seen in full; it is read again on the next refresh");
   if (messageUnreadable(item)) parts.push("the message text could not be read, so Approve is held rather than approving it blind; it is read again on the next refresh; when several assistants wait, decide the older items first");
   if (!APPROVE_KINDS.has(item.kind)) parts.push("Leadwright takes no Approve or Decline for this kind of item yet");
   else if (!canDecline(item)) parts.push("a held message cannot be declined: it waits until you approve it");
@@ -73,7 +106,7 @@ export function unavailableNote(item: AssistantItemView): string | null {
 export function watcherNote(item: AssistantItemView): string | null {
   switch (watcherSituation(item)) {
     case "stuck":
-      return `approving sends this answer only if this assistant is the session's current watcher, active and in stage Acts, when it next runs${item.watcher?.stage ? ` (it is in ${item.watcher.stage} now)` : " (it is not that watcher now)"}; otherwise a notice follows. Answer in the terminal (Discuss opens the session), or Decline to close this entry without sending`;
+      return `approving sends this answer only if this assistant is the session's current watcher, active and in stage Proposes or Acts, when it next runs${item.watcher?.stage ? ` (it is in ${item.watcher.stage} now)` : " (it is not that watcher now)"}; otherwise a notice follows. Answer in the terminal (Discuss opens the session), or Decline to close this entry without sending`;
     case "notice":
       return "this is a notice, not an answer waiting to be sent: Approve only closes it. Answer in the terminal (Discuss opens the session)";
     default:
@@ -83,6 +116,7 @@ export function watcherNote(item: AssistantItemView): string | null {
 
 /** The pill on the row and in the sheet (the purple "an assistant produced this" pill). */
 export function itemChip(item: AssistantItemView): string {
+  if (decidedInSession(item)) return "approved in the session";
   switch (watcherSituation(item)) {
     case "gone":
       return "already answered";
@@ -99,6 +133,8 @@ export function itemChip(item: AssistantItemView): string {
       return "assistant approved";
     case "message":
       return "assistant message";
+    case "task_proposal":
+      return "assistant proposes a task";
     case "brake":
       return "assistant stopped";
     case "interrupted":
@@ -130,6 +166,8 @@ export function itemTitle(item: AssistantItemView): string {
       return "A message to another assistant";
     case "card_proposal":
       return "A new task card";
+    case "task_proposal":
+      return "A new task";
     case "watcher_answer":
       return "An answer to a session it watches";
     case "brake":
@@ -147,6 +185,7 @@ export function itemTitle(item: AssistantItemView): string {
  */
 export function itemSentence(item: AssistantItemView, { above = false }: { above?: boolean } = {}): string {
   const what = item.outputName ?? "an output";
+  if (decidedInSession(item)) return "had a proposal you approved in the session; it is being carried out.";
   switch (watcherSituation(item)) {
     case "gone":
       return "proposed an answer to a session it watches; the question has been answered since, so nothing was sent.";
@@ -176,6 +215,8 @@ export function itemSentence(item: AssistantItemView, { above = false }: { above
       return "had a task interrupted and waits for you to start it again.";
     case "card_proposal":
       return "proposes a task card and waits for your OK.";
+    case "task_proposal":
+      return "proposes a task and waits for your OK. Create task makes it; nothing is created before.";
     default:
       return "waits for you.";
   }
@@ -207,7 +248,7 @@ export function decisionErrorText(err: unknown): string {
     const said = typeof err.payload.message === "string" && err.payload.message !== "" ? err.payload.message : null;
     switch (err.code) {
       case "conflict":
-        return "The item changed since you saw it. The list was read again.";
+        return "The item changed since you saw it, so nothing was executed. The list was read again and shows its current state; read it before you decide.";
       case "decision_in_progress":
         return "Another decision for this item is still running (another tab or device). Wait a moment: the list is read again, and an item that is still here can be decided then.";
       case "not_found":

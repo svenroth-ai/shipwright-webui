@@ -54,7 +54,7 @@ describe("answer route: who may call", () => {
 
   // @covers FR-01.10
   it("only an active assistant in stage acts answers", async () => {
-    make({ state: stateWith({ stage: "proposes" }) });
+    make({ state: stateWith({ stage: "watches" }) });
     await refusedWith(await h.post(TEXT), "assistant_not_acting");
     h.cleanup();
     make({ state: stateWith({ status: "inactive" }) });
@@ -102,7 +102,7 @@ describe("answer route: free text", () => {
     expect(data.endsWith("\r")).toBe(true);
     expect(data.slice(6, -7)).not.toMatch(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/);
     const body = await res.json();
-    expect(body).toEqual({ sent: true, taskId: TASK_ID, assistant: WATCHER, turnRef: "a-1", kind: "text", option: null, writtenHash: sha(payload), landed: null, at: new Date(T0).toISOString() });
+    expect(body).toEqual({ sent: true, result: "sent", taskId: TASK_ID, assistant: WATCHER, turnRef: "a-1", kind: "text", option: null, writtenHash: sha(payload), landed: null, at: new Date(T0).toISOString() });
   });
 
   // @covers FR-01.10

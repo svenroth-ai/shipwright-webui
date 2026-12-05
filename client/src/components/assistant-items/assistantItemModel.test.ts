@@ -10,6 +10,7 @@ import { canApprove, canDecline, hasActions, itemChip, itemSentence, itemTitle, 
 
 const base: AssistantItemView = {
   itemId: "i",
+  rev: 1,
   kind: "watcher_answer",
   assistantId: "w",
   assistantName: "Watcher",
@@ -19,9 +20,11 @@ const base: AssistantItemView = {
   sessionTaskId: "t",
   messageText: null,
   messageToName: null,
+  decidedBy: null,
+  consentText: null,
   watcher: null,
 };
-const w = (over: Partial<WatcherAnswerView> = {}): WatcherAnswerView => ({ stage: "acts", form: "answer", proposedAnswer: "Yes", why: null, question: "open", questionText: null, sessionTitle: null, ...over });
+const w = (over: Partial<WatcherAnswerView> = {}): WatcherAnswerView => ({ stage: "acts", form: "answer", proposedAnswer: "Yes", why: null, question: "open", questionText: null, sessionTitle: null, answerLength: null, answerSha256: null, fullAnswer: null, ...over });
 const item = (over: Partial<WatcherAnswerView> | null, extra: Partial<AssistantItemView> = {}): AssistantItemView => ({ ...base, watcher: over === null ? null : w(over), ...extra });
 
 describe("watcher items", () => {
@@ -35,7 +38,7 @@ describe("watcher items", () => {
   it("are told apart by what Approve does: gone, notice, stuck (not acting or no record), sends", () => {
     expect(watcherSituation(item({ question: "gone" }))).toBe("gone");
     expect(watcherSituation(item({ form: "notice", proposedAnswer: null }))).toBe("notice");
-    expect(watcherSituation(item({ stage: "proposes" }))).toBe("stuck");
+    expect(watcherSituation(item({ stage: "proposes" }))).toBe("sends"); // WU 5: a proposing watcher sends once Approve is given
     expect(watcherSituation(item({ stage: "watches" }))).toBe("stuck");
     expect(watcherSituation(item({ stage: null }))).toBe("stuck");
     expect(watcherSituation(item({ stage: "acts" }))).toBe("sends");
@@ -53,8 +56,8 @@ describe("watcher items", () => {
 
   // @covers FR-01.71
   it("say up front that Approve sends only if the watcher then acts, name its stage, and point at Decline", () => {
-    const note = unavailableNote(item({ stage: "proposes" }));
-    expect(note).toMatch(/^Approving sends this answer only if this assistant is the session.s current watcher, active and in stage Acts, when it next runs \(it is in proposes now\); otherwise a notice follows\./);
+    const note = unavailableNote(item({ stage: "watches" }));
+    expect(note).toMatch(/^Approving sends this answer only if this assistant is the session.s current watcher, active and in stage Proposes or Acts, when it next runs \(it is in watches now\); otherwise a notice follows\./);
     expect(note).toContain("Answer in the terminal (Discuss opens the session), or Decline to close this entry without sending");
     expect(note).not.toContain("does not send");
     expect(unavailableNote(item({ stage: null }))).not.toContain("is in null");

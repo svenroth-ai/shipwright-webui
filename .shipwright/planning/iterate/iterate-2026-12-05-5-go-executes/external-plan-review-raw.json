@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "**Findings**\n\n1. **security \u2014 medium \u2014 Answer-route authentication not restated.** Step 5 tightens auth only for creates with an idempotency key; nothing says the `assistant-answer` post requires the daemon token/secret. If that route was previously callable by an unauthenticated watcher, adding the once-only store makes it a typing primitive gated only by item state. Confirm (and pin with a test) that the answer route requires Leadwright's secret like wake-create.\n\n2. **edge-case \u2014 medium \u2014 `already_sent` replay \"before any gate\".** Answering 200 with the stored result before *any* check means a replay with the wrong task, turn, or assistant id still gets the original result. At minimum match on item id *and* task/turn/assistant before returning the cached result; otherwise a buggy daemon gets a misleading success for a cross-task post.\n\n3. **edge-case \u2014 medium \u2014 `writing` rows are permanent indeterminate.** If the server dies between the `writing` line and the terminal write, every future replay answers 409 `send_indeterminate` forever with no reconciliation path named. AC accepts the indeterminate reply, but the plan should state whether the row stays indeterminate indefinitely or an operator/timeout path clears it \u2014 otherwise operators hit a permanent hold on that item.\n\n4. **edge-case \u2014 low \u2014 JSONL append atomicity.** If the WebUI runs multiple worker processes, concurrent appends to one `.jsonl` need single-writer discipline (or a lock). Also say whether lines are fsynced \u2014 a `writing` line lost in an OS crash is exactly the AC's indeterminate case, so durability here is the spec, not an optimization.\n\n5. **approach \u2014 low \u2014 `released` semantics.** \"A menu answer appends `landed`; `released` when the audit line failed\" \u2014 if the audit line failed, appending `released` may also fail. Clarify the fallback ordering or treat audit failure as terminal `written` without audit, so the once-only guarantee never depends on the audit write succeeding.\n\n6. **dependency \u2014 low \u2014 `executing` schema gap is acknowledged but reachable.** Since `answer-item-check` accepts `executing` while the vendored schema calls such an item invalid, the route will 503 `items_invalid` the moment Leadwright 5 emits one. The plan records the gap; also add a visible reminder to re-vendor, and make sure 503 `items_invalid` is a distinct named reason the daemon can distinguish from a genuine refusal.\n\n7. **edge-case \u2014 low \u2014 hold cap vs. running child.** Confirm the cap releases the key even if the child is still alive (AC: \"freed after the hold cap at the latest\"), and that the release-after-cap path is covered by the new timeout-path test, not just the child-closed path.\n\n**Overall assessment:** The approach is sound and matches the AC items closely, with sensible rejected alternatives. The main gaps are operational details of the once-only store (auth on the post route, replay scoping, crash-recovery of `writing` rows) that should be nailed down before this lands.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Dependency \u00b7 High**\n   - **Finding:** The vendored schema rejects `executing`, even though the answer check accepts it. If Leadwright posts the answer after moving the item to `executing`, an approved send fails with `503 items_invalid`.\n   - **Suggestion:** Ship the updated schema and compatible Leadwright caller together. Add a contract test that reads an actual `executing` item through the production state reader and sends its answer with `itemId`.\n\n2. **Security \u00b7 High**\n   - **Finding:** A completed replay returns the stored result before checking the request against the original send. A request that reuses a valid item ID with another task, turn, or answer can receive `already_sent` despite the required mismatch refusal.\n   - **Suggestion:** Authenticate the daemon first, then match the replay against the assistant, task, turn, and answer hash recorded with the durable claim. Use that record to handle retries even if the original item has since left live state.\n\n3. **Risk \u00b7 High**\n   - **Finding:** The two-minute cap can reopen the double-execution gap if it drops the in-flight key while the timed-out child can still execute. The proposed timeout test does not establish what happens at the cap.\n   - **Suggestion:** Define how the cap terminates the child and confirm exit before releasing the key. If exit cannot be confirmed by the cap, resolve that conflict in the acceptance criteria before shipping. Test a child that stays alive through the cap.\n\n4. **Edge-case \u00b7 Medium**\n   - **Finding:** The plan names `--if-match` for Approve and Decline, but leaves Discuss unspecified. If Discuss changes item state or starts work, it can act on an item that changed after the operator opened it.\n   - **Suggestion:** Trace Discuss through its server handler and require the displayed revision for any decision it commits. Test that a stale revision returns a conflict before any side effect.\n\n5. **Approach \u00b7 Medium**\n   - **Finding:** The plan describes withholding Approve in the Inbox when the full answer cannot be verified. A direct approval request, or a kept file that changes after the Inbox loads, can still record approval without a verified answer at decision time.\n   - **Suggestion:** Reuse the kept-file hash and length check in the server approval path for long answers, and send the revision of the item whose verified text was displayed.\n\nThe durable send receipt and revision checks fit the change. Before shipping, close the schema compatibility gap, bind replays to the original request, and make the timeout cap safe for a child that is still running.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-05-5-go-executes",
+    "at": "2026-12-05T14:28:11.798631+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

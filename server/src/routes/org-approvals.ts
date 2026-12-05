@@ -10,9 +10,11 @@
  *     `leadwright_absent` without the state file (the presence signal); a
  *     damaged state file or items subtree is an error, never "nothing waits".
  *     Registered by `routes/org.ts` (host allowlist + orgWriteGuard first).
- *   POST /api/org/items/:itemId/approve   body { reason? }
- *   POST /api/org/items/:itemId/decline   body { reason }   (a reason is required)
- *     `leadwright item approve|decline <id> [--reason=<text>]`, operator only.
+ *   POST /api/org/items/:itemId/approve   body { rev, reason? }
+ *   POST /api/org/items/:itemId/decline   body { rev, reason }   (a reason is required)
+ *     `leadwright item approve|decline <id> [--reason=<text>] --if-match <rev>`, operator only. `rev` is the item's
+ *     revision the operator saw (WU 5, FR-01.79); without it 400 `rev_required`; a stale one comes back as
+ *     412 `conflict` from Leadwright 3B and nothing is executed.
  *   POST /api/org/outputs/:outputId/confirm   body { reason? }
  *     `leadwright output confirm <id> [--reason=<text>]`: the operator's confirm of an
  *     assistant's approval (`assistant_approval`).
@@ -62,7 +64,7 @@ import {
 } from "../core/leadwright-cli-client.js";
 import { readLeadwrightState, type LeadwrightStateReadDeps } from "../core/leadwright-state-reader.js";
 import { hostAllowlist, LEAD_ID_RE } from "../external/org/_helpers.js";
-import { readBody, readReason } from "./org-approval-input.js";
+import { readBody, readReason, readRev } from "./org-approval-input.js";
 import { stateFailureResponse } from "../external/org/assistants-view.js";
 import type { AssistantItemView, AssistantItemsView, ItemDecisionView, OutputConfirmView, TrustView } from "../types/org-items.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
@@ -181,9 +183,12 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
       if (!body.ok) return body.response;
       const reason = readReason(c, body.value, verb === "decline");
       if (!reason.ok) return reason.response;
+      const rev = readRev(c, body.value);
+      if (!rev.ok) return rev.response;
       const absent = requireLeadwright(c, deps);
       if (absent !== null) return absent;
-      const args = ["item", verb, id, ...(reason.value === undefined ? [] : [`--reason=${reason.value}`])];
+      // `--if-match <rev>` (wake-session WU 5): Leadwright 3B answers a stale revision with `conflict` and changes nothing.
+      const args = ["item", verb, id, ...(reason.value === undefined ? [] : [`--reason=${reason.value}`]), "--if-match", String(rev.value)];
       return exclusive(c, `item:${id}`, (life) => operatorCall(c, deps, args, pickDecision(id, verb), life));
     });
   decide("approve");

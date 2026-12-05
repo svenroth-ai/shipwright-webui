@@ -47,12 +47,16 @@ import type { PtyManager } from "../../terminal/pty-manager.js";
 import { isClaudeProgram } from "../../terminal/shell-kind.js";
 import type { ReadStateFn } from "../assistant-start/assistant-task.js";
 import { ASSISTANT_ID_RE } from "../assistant-start/launch-spec-check.js";
+import { itemRefusal, sha256Hex } from "./answer-item-check.js";
+import type { AnswerItemStore, StoredResult } from "./answer-items.js";
 import { PREVIEW_CHARS, answerLinesFor, brakeHit, type AnswerAudit, type SentRecord } from "./answer-audit.js";
 import { focusOnOption, optionOnScreen, readScreen } from "./answer-screen.js";
 import { REFUSAL_MESSAGES as MESSAGES, type AnswerRefusal } from "./answer-reasons.js";
 import { MAX_ANSWER_CHARS, PASTE_END, quoteOriginLines, menuAnswerBytes, sanitiseAnswer, textAnswerBytes, type AnswerBytes } from "./answer-text.js";
 import { questionAnswered, readTurn, turnKeys, turnMatches, type TranscriptFs } from "./transcript-turn.js";
 
+/** The version of contracts/answer.contract.json; 2 since wake-session WU 5 (itemId, `result`, the item refusals, send_indeterminate). */
+export const ANSWER_CONTRACT_VERSION = 2;
 export const ANSWER_ROUTE = "/api/external/tasks/:id/answer";
 export const ANSWER_LINES_ROUTE = "/api/external/tasks/:id/answers";
 /** "The operator is typing": input into the terminal within this window. */
@@ -63,6 +67,9 @@ const LAND_POLL_MS = 500;
 export const WRITE_DONE_MAX_MS = 30_000;
 const MAX_BODY_CHARS = 64 * 1024;
 const TURN_REF_RE = /^[A-Za-z0-9_-]{1,128}$/;
+/** Leadwright's record key pattern (an item id). */
+const ITEM_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const INDETERMINATE_MESSAGE = "an earlier send of this item was started and never finished; it may or may not have reached the terminal, and nothing is written again";
 
 export { ANSWER_REFUSAL_REASONS } from "./answer-reasons.js";
 
@@ -75,6 +82,8 @@ export interface AnswerRouteDeps {
   /** The transcript file of a session, or null when there is none. */
   transcriptPath: (sessionUuid: string) => Promise<string | null>;
   audit: AnswerAudit;
+  /** The used approved items (answer-items.ts): written BEFORE a terminal write, so an item is sent at most once. */
+  items: AnswerItemStore;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   landTimeoutMs?: number;
@@ -85,6 +94,8 @@ interface AnswerRequest {
   assistant: string;
   turnRef: string;
   answer: string;
+  /** The approved `watcher_answer` item this answer is for; required for a watcher in stage proposes. */
+  itemId?: string;
 }
 
 function parseRequest(raw: string): AnswerRequest | string {
@@ -100,7 +111,8 @@ function parseRequest(raw: string): AnswerRequest | string {
   if (typeof b.assistant !== "string" || !ASSISTANT_ID_RE.test(b.assistant)) return "assistant";
   if (typeof b.turnRef !== "string" || !TURN_REF_RE.test(b.turnRef)) return "turnRef";
   if (typeof b.answer !== "string") return "answer";
-  return { assistant: b.assistant, turnRef: b.turnRef, answer: b.answer };
+  if (b.itemId !== undefined && (typeof b.itemId !== "string" || !ITEM_ID_RE.test(b.itemId))) return "itemId";
+  return { assistant: b.assistant, turnRef: b.turnRef, answer: b.answer, ...(b.itemId === undefined ? {} : { itemId: b.itemId }) };
 }
 
 type Decision = { ok: true; bytes: AnswerBytes; record: SentRecord; menuToolUseId: string | null; written: Promise<Error | undefined>; abort: { on: boolean } } | { ok: false; reason: AnswerRefusal } | { ok: false; audit: true } | { ok: false; writeFailed: true } | { ok: false; gateFail: { body: Record<string, string>; status: 404 | 503 } };
@@ -111,6 +123,8 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => void setTimeout(r, ms).unref?.())); // unref: a lost race's timer never holds the process open
   const landTimeoutMs = deps.landTimeoutMs ?? LAND_TIMEOUT_MS;
   const inFlight = new Set<string>();
+  /** Approved items this server is writing right now (a `writing` mark with no entry here is a crash's leftover). */
+  const activeItems = new Set<string>();
   const typing = (taskId: string): boolean => {
     const at = deps.ptyManager.lastInputAt(taskId);
     return at !== null && now() - at < TYPING_WINDOW_MS;
@@ -125,8 +139,17 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
     if (watch === undefined || watch.assistant !== req.assistant) return { ok: false, reason: "not_watched" };
     const record = state.state.assistants && Object.hasOwn(state.state.assistants, req.assistant) ? state.state.assistants[req.assistant] : undefined;
     if (record === undefined || record.status !== "active") return { ok: false, reason: "assistant_not_active" };
-    if (record.stage !== "acts") return { ok: false, reason: "assistant_not_acting" };
+    // A proposing watcher sends only what the operator approved (WU 5): its request names the item. Any request that
+    // names one is checked against it, in stage acts too.
+    if (record.stage === "proposes" && req.itemId === undefined) return { ok: false, reason: "item_required" };
+    if (record.stage !== "acts" && record.stage !== "proposes") return { ok: false, reason: "assistant_not_acting" };
     if (task.state === "done") return { ok: false, reason: "task_done" };
+    if (req.itemId !== undefined) {
+      if (state.state.itemsInvalid !== undefined) return { ok: false, body: { error: "leadwright_state_unusable", reason: "items_invalid" }, status: 503 };
+      const item = state.state.items && Object.hasOwn(state.state.items, req.itemId) ? state.state.items[req.itemId] : undefined;
+      const refusal = itemRefusal(item, { assistant: req.assistant, taskId: task.taskId, turnRef: req.turnRef, answer: req.answer });
+      if (refusal !== null) return { ok: false, reason: refusal };
+    }
     return { ok: true, name: typeof record.name === "string" && record.name.trim() !== "" ? record.name : req.assistant };
   }
 
@@ -185,10 +208,24 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
     const brake = brakeHit(records, taskId, keys, now());
     if (brake !== null) return { ok: false, reason: brake };
     const full: SentRecord = { ...record, writtenHash: bytes.writtenHash };
+    // The approved item is spent BEFORE anything is written (`writing`): a crash from here on is `send_indeterminate`, never a second write.
+    if (req.itemId !== undefined) {
+      try {
+        deps.items.markWriting(req.itemId, { taskId, assistant: req.assistant, turnRef: req.turnRef, answerSha256: sha256Hex(req.answer) }, at);
+      } catch (err) {
+        console.warn(`[assistant-answer] item not marked, nothing sent: ${(err as NodeJS.ErrnoException).code ?? "error"}`);
+        return { ok: false, audit: true };
+      }
+    }
     try {
       deps.audit.append(full);
     } catch (err) {
       console.warn(`[assistant-answer] audit not written, nothing sent: ${(err as NodeJS.ErrnoException).code ?? "error"}`);
+      if (req.itemId !== undefined) {
+        try {
+          deps.items.release(req.itemId, at); // nothing was written: the item is unused again (when this fails too it stays `writing`: fail-safe)
+        } catch {}
+      }
       return { ok: false, audit: true };
     }
     // Over one chunk the write runs over several ticks and its failures arrive in the callback, not as a throw (WU 12).
@@ -238,11 +275,31 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
 
     const task = deps.store.get(taskId);
     if (task === undefined) return c.json({ error: "task_not_found" }, 404);
+    // An item id that was used before is answered from the store, before any other check: a replay is not a new send (WU 5).
+    if (req.itemId !== undefined) {
+      let used: ReturnType<AnswerItemStore["get"]>;
+      try {
+        used = deps.items.get(req.itemId);
+      } catch (err) {
+        console.warn(`[assistant-answer] item store unreadable: ${(err as NodeJS.ErrnoException).code ?? "error"}`);
+        return c.json({ error: "answer_audit_unavailable" }, 503);
+      }
+      if (used !== null) {
+        if (used.taskId !== taskId || used.assistant !== req.assistant || used.turnRef !== req.turnRef) return refuse("item_mismatch", req.assistant);
+        // A replay must be the same send: another text under a used id is refused, not answered with the first result.
+        if (used.answerSha256 !== undefined && used.answerSha256 !== sha256Hex(req.answer)) return refuse("item_text_mismatch", req.assistant);
+        if (activeItems.has(req.itemId)) return refuse("answer_in_progress", req.assistant); // being written right now by this server (also while a menu answer is still landing)
+        if (used.state === "written") return c.json({ sent: true, result: "already_sent", ...used.result });
+        console.warn(`[assistant-answer] task ${taskId}: item ${req.itemId} was marked writing and never finished: send_indeterminate`);
+        return c.json({ error: "send_indeterminate", itemId: req.itemId, message: INDETERMINATE_MESSAGE }, 409);
+      }
+    }
     const who = gate(task, req);
     if (!who.ok) return "reason" in who ? refuse(who.reason, req.assistant) : c.json(who.body, who.status);
 
     if (inFlight.has(taskId)) return refuse("answer_in_progress", req.assistant);
     inFlight.add(taskId);
+    if (req.itemId !== undefined) activeItems.add(req.itemId);
     try {
       const pty = deps.ptyManager.get(taskId);
       if (pty === undefined || !isClaudeProgram(pty.shell)) return refuse("no_session", req.assistant);
@@ -268,9 +325,22 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
         } catch {} // the sent line alone still spends the slot
         return c.json({ error: "answer_write_failed" }, 503);
       }
+      const { record: sent } = decision;
+      const stored: StoredResult = { taskId, assistant: req.assistant, turnRef: req.turnRef, kind: sent.kind, option: sent.option ?? null, writtenHash: sent.writtenHash, landed: null, at: sent.at };
+      // The write is done: `written`. When this line cannot be stored the item stays `writing`, and a replay says send_indeterminate (safe).
+      const markWritten = (result: StoredResult): void => {
+        if (req.itemId === undefined) return;
+        try {
+          deps.items.markWritten(req.itemId, result);
+        } catch (err) {
+          console.warn(`[assistant-answer] task ${taskId}: item not marked written: ${(err as NodeJS.ErrnoException).code ?? "error"}`);
+        }
+      };
+      markWritten(stored);
       let landed: boolean | null = null;
       if (decision.menuToolUseId !== null) {
         landed = await waitLanded(transcript, decision.menuToolUseId);
+        markWritten({ ...stored, landed });
         try {
           deps.audit.append({ v: 1, event: "landed", at: new Date(now()).toISOString(), taskId, turnRef: req.turnRef, landed });
         } catch (err) {
@@ -278,11 +348,11 @@ export function registerAnswerRoutes(app: Hono, deps: AnswerRouteDeps): void {
         }
         if (!landed) console.warn(`[assistant-answer] task ${taskId}: menu answer not seen in the transcript within ${landTimeoutMs} ms; not retried`);
       }
-      const { record: sent } = decision;
       console.info(`[assistant-answer] task ${taskId}: ${sent.kind} answer sent by ${req.assistant}`);
-      return c.json({ sent: true, taskId, assistant: req.assistant, turnRef: req.turnRef, kind: sent.kind, option: sent.option ?? null, writtenHash: sent.writtenHash, landed, at: sent.at });
+      return c.json({ sent: true, result: "sent", taskId, assistant: req.assistant, turnRef: req.turnRef, kind: sent.kind, option: sent.option ?? null, writtenHash: sent.writtenHash, landed, at: sent.at });
     } finally {
       inFlight.delete(taskId);
+      if (req.itemId !== undefined) activeItems.delete(req.itemId);
     }
   });
 

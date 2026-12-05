@@ -66,7 +66,10 @@
         "answersPerTurnRef": {},
         "answersPerSession": {},
         "wakeTasks": {},
+        "wakeSlots": {},
+        "wakeBackoffs": {},
         "skillCheckTasks": {},
+        "requests": {},
         "roundsPerPairTopic": {}
       }
     }
@@ -973,7 +976,8 @@
                 "brake",
                 "interrupted",
                 "learning_fold",
-                "card_proposal"
+                "card_proposal",
+                "task_proposal"
               ]
             },
             "assistant": {
@@ -999,6 +1003,17 @@
               "minLength": 1,
               "maxLength": 2000,
               "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$"
+            },
+            "answerLength": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "answerSha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "notice": {
+              "type": "boolean"
             },
             "state": {
               "type": "string",
@@ -1035,7 +1050,8 @@
                 "brake",
                 "interrupted",
                 "learning_fold",
-                "card_proposal"
+                "card_proposal",
+                "task_proposal"
               ]
             },
             "assistant": {
@@ -1062,6 +1078,17 @@
               "maxLength": 2000,
               "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$"
             },
+            "answerLength": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "answerSha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "notice": {
+              "type": "boolean"
+            },
             "state": {
               "type": "string",
               "enum": [
@@ -1072,13 +1099,25 @@
             "decidedBy": {
               "oneOf": [
                 {
-                  "const": "you"
+                  "oneOf": [
+                    {
+                      "const": "you"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                    }
+                  ]
                 },
                 {
                   "type": "string",
-                  "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                  "pattern": "^operator-turn:[A-Za-z0-9._:-]{1,120}$"
                 }
               ]
+            },
+            "consentText": {
+              "type": "string",
+              "maxLength": 2000
             }
           },
           "required": [
@@ -1223,6 +1262,86 @@
           "default": {},
           "description": "the wake tasks the daemon made (brief 7), by task id: the assistant each was made for and when. task-launch-spec starts a task of kind 'wake' only for an id recorded here whose claimer is that assistant"
         },
+        "wakeSlots": {
+          "type": "object",
+          "patternProperties": {
+            "^(?!you$)[a-z0-9][a-z0-9-]*$": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "wake",
+                    "task"
+                  ]
+                },
+                "wakeId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+                },
+                "at": {
+                  "type": "string",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "ISO-8601 timestamp with an offset"
+                },
+                "taskId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+                  "description": "the task of the session, recorded before it is claimed"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 10000
+                },
+                "started": {
+                  "type": "boolean",
+                  "description": "the start was acknowledged (or is unconfirmed and left to the liveness sweep)"
+                }
+              },
+              "required": [
+                "kind",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "default": {},
+          "description": "the one live-session slot of an assistant (brief 7), by assistant id: reserved under the lock when a wake or backlog start begins, with the wake id BEFORE the create call, held until the session's task is done, closed or found interrupted"
+        },
+        "wakeBackoffs": {
+          "type": "object",
+          "patternProperties": {
+            "^(?!you$)[a-z0-9][a-z0-9-]*$": {
+              "type": "object",
+              "properties": {
+                "until": {
+                  "type": "string",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "ISO-8601 timestamp with an offset"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                }
+              },
+              "required": [
+                "until",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "default": {},
+          "description": "when an assistant's wake start may be tried again after a refused start (the `did_not_start` backoff); a refused or backed-off start never counts toward the daily brake"
+        },
         "skillCheckTasks": {
           "type": "object",
           "patternProperties": {
@@ -1249,6 +1368,114 @@
           "additionalProperties": false,
           "default": {},
           "description": "the skill-check tasks 'skill check-task create' made, by task id: the assistant each was made for and when. task-launch-spec starts a task of kind 'skill-check' only for an id recorded here whose claimer is that assistant"
+        },
+        "requests": {
+          "type": "object",
+          "patternProperties": {
+            "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "task_create",
+                    "session_answer"
+                  ]
+                },
+                "assistant": {
+                  "type": "string",
+                  "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                },
+                "sessionTaskId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "at": {
+                  "type": "string",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "ISO-8601 timestamp with an offset"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "executing",
+                    "done",
+                    "failed",
+                    "converted",
+                    "refused",
+                    "proposed"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$"
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16000,
+                  "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$"
+                },
+                "taskId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "turnRef": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                },
+                "attempt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "the token of the execution that marked the request executing"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000,
+                  "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$"
+                },
+                "item": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                },
+                "resultTaskId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "attempts": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "how many times the daemon claimed the request for execution"
+                },
+                "cwd": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "a task create's working folder, frozen at the first claim so every retry sends the same body"
+                },
+                "actionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "a task create's action, frozen at the first claim"
+                }
+              },
+              "required": [
+                "kind",
+                "assistant",
+                "sessionTaskId",
+                "at",
+                "state",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "default": {},
+          "description": "the requests a session stored for the daemon to execute (wake-session 3A), by request id; the id is the idempotency key's last part ('request:<assistant>:<id>')"
         },
         "roundsPerPairTopic": {
           "type": "object",
