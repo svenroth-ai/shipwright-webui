@@ -40,7 +40,10 @@ interface Contract {
 }
 
 const contract = JSON.parse(readFileSync(path.join(import.meta.dirname, "answer.contract.json"), "utf8")) as Contract;
-const ROUTE_SRC = readFileSync(path.join(import.meta.dirname, "..", "external", "assistant-answer", "answer-route.ts"), "utf8");
+const ANSWER_DIR = path.join(import.meta.dirname, "..", "external", "assistant-answer");
+const ROUTE_SRC = readFileSync(path.join(ANSWER_DIR, "answer-route.ts"), "utf8");
+// The gate moved to its own file (a size split); its codes are the route's codes.
+const GATE_SRC = readFileSync(path.join(ANSWER_DIR, "answer-gate.ts"), "utf8");
 
 function problemsOf(body: Record<string, unknown>, fields: Record<string, FieldSpec>): string[] {
   const problems: string[] = [];
@@ -136,7 +139,7 @@ describe("answer contract: error codes in the source", () => {
   // @covers FR-01.10
   it("every error the route writes is listed with its status, and every listed one is written", () => {
     // The POST handler's errors, its gate included (the Mission activity GET is WebUI-internal; its codes are a subset).
-    const post = ROUTE_SRC.slice(ROUTE_SRC.indexOf("function gate("), ROUTE_SRC.indexOf("app.get(ANSWER_LINES_ROUTE"));
+    const post = GATE_SRC + ROUTE_SRC.slice(ROUTE_SRC.indexOf("export function registerAnswerRoutes"), ROUTE_SRC.indexOf("app.get(ANSWER_LINES_ROUTE"));
     const written = new Map<string, Set<number>>();
     for (const m of post.matchAll(/error: "([a-z_]+)"(?:[^)]*?\}, (\d{3})\)|[^}]*\}, status: (\d{3}) \})/g)) {
       const set = written.get(m[1]) ?? new Set<number>();

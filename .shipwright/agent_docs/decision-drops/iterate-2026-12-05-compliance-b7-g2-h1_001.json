@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-05-compliance-b7-g2-h1",
+  "date": "2026-12-05",
+  "section": "Iterate - change: reconcile compliance B7, G2, H1",
+  "title": "Reconcile B7, G2 and H1 audit findings",
+  "context": "The detective audit reported one commit with no event, ten unlisted commit scopes and 18 files over the 300 line limit.",
+  "decision": "Backfill the missing event, list the scopes in g2_stoplist, and split the 18 files by pure moves (tests into parts plus a fixtures module, four sources into focused modules).",
+  "consequences": "Audit groups B, G and H report no failures. No runtime behavior changed; the answer route keeps its checks, audit append and pty write in one synchronous block.",
+  "rationale": "Follows the earlier reconcile runs: extract rather than raise baselines, backfill rather than exclude.",
+  "rejected": "Adding 18 grandfathered baseline entries; excluding the commit from B7.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ""
+}

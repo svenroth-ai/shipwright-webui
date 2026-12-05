@@ -1,0 +1,99 @@
+{
+  "last_updated": "2026-12-05",
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-05-compliance-b7-g2-h1",
+    "date": "2026-12-05",
+    "unit": {
+      "status": "passed",
+      "passed": 11952,
+      "skipped": 41,
+      "total": 11993
+    },
+    "integration": {
+      "status": "skipped",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "skipped",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 5,
+      "skipped": 0,
+      "total": 5
+    },
+    "design_fidelity": {
+      "status": "skipped",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "skipped"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "every moved test still runs: per-file it()/@covers counts equal before and after for 14 split test files",
+          "disposition": "tested",
+          "evidence": "scripted count check OK for 14 files; F0 full suite server 6388 + client 5564 passed"
+        },
+        {
+          "behavior": "answer route behaves unchanged after splitting gate and send path (checks, audit append and pty write in one synchronous block, same order)",
+          "disposition": "tested",
+          "evidence": "src/external/assistant-answer/* and contracts/answer.contract.test.ts PASSED; spec and code review PASS"
+        },
+        {
+          "behavior": "the contract error-code scan still sees the gate's codes after the move",
+          "disposition": "tested",
+          "evidence": "answer.contract.test.ts 'every error the route writes is listed' PASSED"
+        },
+        {
+          "behavior": "Inbox page empty state renders from InboxEmptyState",
+          "disposition": "tested",
+          "evidence": "e2e 02-inbox + inbox-reminders (5 passed, chromium) and InboxPage* vitest PASSED"
+        },
+        {
+          "behavior": "H1 clears: no oversize file outside the baseline",
+          "disposition": "tested",
+          "evidence": "run_audit.py --only B,G,H: H1 pass"
+        },
+        {
+          "behavior": "G2 clears: ten new scopes listed",
+          "disposition": "tested",
+          "evidence": "run_audit.py --only B,G,H: G2 pass"
+        },
+        {
+          "behavior": "B7 clears: backfill event for f624926e",
+          "disposition": "tested",
+          "evidence": "run_audit.py --only B,G,H: B7 pass"
+        }
+      ],
+      "counts": {
+        "testable": 7,
+        "tested": 7,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 7,
+        "covered_acs": 7
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e -- e2e/flows/02-inbox.spec.ts e2e/flows/inbox-reminders.spec.ts",
+      "exit_code": 0,
+      "tests_run": 5,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\compliance-b7-g2-h1\\.shipwright\\runs\\iterate-2026-12-05-compliance-b7-g2-h1\\surface_verification.log",
+      "timestamp": "2026-12-05T21:06:07.905Z",
+      "attempts": 1
+    }
+  }
+}

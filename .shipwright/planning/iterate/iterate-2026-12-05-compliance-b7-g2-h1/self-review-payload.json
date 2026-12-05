@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "name": "Spec Compliance",
+   "verdict": "pass",
+   "note": "B7, G2 and H1 clear in run_audit.py --only B,G,H; nothing else changed in behavior."
+  },
+  {
+   "name": "Error Handling",
+   "verdict": "pass",
+   "note": "Moved code is byte-for-byte; no handler gained or lost a branch."
+  },
+  {
+   "name": "Security Basics",
+   "verdict": "pass",
+   "note": "No input path touched; the answer route's gate, brakes and write order are unchanged (same synchronous block)."
+  },
+  {
+   "name": "Test Quality",
+   "verdict": "pass",
+   "note": "Every it() and @covers count per file is equal before and after (14 files checked); suites run green."
+  },
+  {
+   "name": "Performance Basics",
+   "verdict": "pass",
+   "note": "n/a - pure moves."
+  },
+  {
+   "name": "Naming & Structure",
+   "verdict": "pass",
+   "note": "All 18 oversize files now under 300 lines; fixtures named <base>.fixtures, parts <base>.<part>.test."
+  },
+  {
+   "name": "Affected Boundaries",
+   "verdict": "pass",
+   "note": "answer.contract.test reads the moved gate source: updated to read answer-gate.ts too."
+  },
+  {
+   "name": "Docs/derived",
+   "verdict": "n/a",
+   "note": "component_inventory / doc-sync checked at F0."
+  }
+ ]
+}
