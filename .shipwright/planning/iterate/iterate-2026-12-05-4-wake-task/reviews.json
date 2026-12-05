@@ -105,15 +105,91 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/start-route.wake.live.test.ts",
+          "line": 161,
+          "finding": "Live test answer time fired on the prompt echo.",
+          "suggestion": "FIXED: the fixture skill answers a word that appears nowhere else (pelican) and the test matches it.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/contracts/start-in-terminal.contract.json",
+          "line": 94,
+          "finding": "The wakeTasks contract section names a contract test that did not exist.",
+          "suggestion": "FIXED: wake-task.contract.test.ts compares the create and close refusal codes both ways and the real close answer fields; task_list_locked added to the contract.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/external/tasks/lifecycle.ts",
+          "line": 51,
+          "finding": "No route-level test that /close ends a wake terminal and leaves an ordinary task alone.",
+          "suggestion": "FIXED: wake-create.test.ts closes both kinds through the router with fake timers.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/start-auth.ts",
+          "line": 40,
+          "finding": "No direct test of the verified caller and caller_unverified.",
+          "suggestion": "FIXED: start-caller.test.ts (daemon, operator, refused guard leaves it unset, a router without the auth answers 401).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/launch-spec-check.ts",
+          "line": 173,
+          "finding": "writeRoots are compared only in plain form, not realpath.",
+          "suggestion": "Not changed: fails closed; write roots must be canonical in leadwright.json (recorded in the ADR).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/external/tasks/list-get.ts",
+          "line": 52,
+          "finding": "kind=wake list walks transcripts for done rows.",
+          "suggestion": "FIXED: ?kind=wake answers open rows only.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/hooks/useExternalTasks.ts",
+          "line": 39,
+          "finding": "Client select repeats the server rule.",
+          "suggestion": "Kept as deliberate defence in depth.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/lib/wakeTasks.ts",
+          "line": 1,
+          "finding": "Stale header name, weak liveness assertion, sort tie-break.",
+          "suggestion": "FIXED: name, toBe done, tie-break by task id.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-05T11:23:17.966781+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "code-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "2771c6d2f00272e4a1245883ad8b4d6119cf3039"
     },
     "doubt": {
       "review_type": "doubt",

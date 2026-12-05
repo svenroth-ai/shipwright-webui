@@ -1,0 +1,14 @@
+{
+ "section": "4-wake-task",
+ "verdict": "pass",
+ "review": [
+  {"finding": "Live test answer time fired on the prompt echo.", "severity": "medium", "category": "correctness", "file": "server/src/external/assistant-start/start-route.wake.live.test.ts", "line": 161, "suggestion": "FIXED: the fixture skill answers a word that appears nowhere else (pelican) and the test matches it."},
+  {"finding": "The wakeTasks contract section names a contract test that did not exist.", "severity": "medium", "category": "correctness", "file": "server/src/contracts/start-in-terminal.contract.json", "line": 94, "suggestion": "FIXED: wake-task.contract.test.ts compares the create and close refusal codes both ways and the real close answer fields; task_list_locked added to the contract."},
+  {"finding": "No route-level test that /close ends a wake terminal and leaves an ordinary task alone.", "severity": "medium", "category": "correctness", "file": "server/src/external/tasks/lifecycle.ts", "line": 51, "suggestion": "FIXED: wake-create.test.ts closes both kinds through the router with fake timers."},
+  {"finding": "No direct test of the verified caller and caller_unverified.", "severity": "medium", "category": "correctness", "file": "server/src/external/assistant-start/start-auth.ts", "line": 40, "suggestion": "FIXED: start-caller.test.ts (daemon, operator, refused guard leaves it unset, a router without the auth answers 401)."},
+  {"finding": "writeRoots are compared only in plain form, not realpath.", "severity": "low", "category": "correctness", "file": "server/src/external/assistant-start/launch-spec-check.ts", "line": 173, "suggestion": "Not changed: fails closed; write roots must be canonical in leadwright.json (recorded in the ADR)."},
+  {"finding": "kind=wake list walks transcripts for done rows.", "severity": "low", "category": "performance", "file": "server/src/external/tasks/list-get.ts", "line": 52, "suggestion": "FIXED: ?kind=wake answers open rows only."},
+  {"finding": "Client select repeats the server rule.", "severity": "low", "category": "architecture", "file": "client/src/hooks/useExternalTasks.ts", "line": 39, "suggestion": "Kept as deliberate defence in depth."},
+  {"finding": "Stale header name, weak liveness assertion, sort tie-break.", "severity": "low", "category": "readability", "file": "client/src/lib/wakeTasks.ts", "line": 1, "suggestion": "FIXED: name, toBe done, tie-break by task id."}
+ ]
+}

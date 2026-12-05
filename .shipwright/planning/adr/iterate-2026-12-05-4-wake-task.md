@@ -57,6 +57,19 @@ Campaign wake-session, unit 4. Producer contract consumed: Leadwright `origin/ma
 | `Number.isFinite` guard in lastActivityMs (GLM, low) | accepted: noted, pty timestamps are Date.now values |
 | Prune save failure swallowed (GLM, low) | accepted: best effort by design, warned |
 
+## Stage-2 and Stage-3 Review Findings
+Code review (opus): wake-contract test missing, no route test for /close ending a wake terminal, no direct test of the verified caller, live answer matched the prompt echo, open-only wake list, small readability items - all accepted-and-fixed; writeRoots plain-form compare and the client-side duplicate hide rule kept (fails closed / defence in depth). Leadwright's `lib/webui-start-client.ts:70` sends the daemon token on both start and liveness (confirmed by the spec reviewer's note).
+
+Doubt review (opus):
+| Finding | Disposition |
+|---|---|
+| wake-close undo after a failed save can overwrite a claim that landed meanwhile (medium) | accepted-and-fixed: the undo runs for any save failure and only while the row still reads done |
+| Idempotency keys of other kinds need no token, so a local process could claim a key first (medium) | rejected-with-reason for this unit, flagged for unit 5 and the operator: the create route is local-only and unauthenticated by existing design; requiring a token for every keyed create would break creators that do not send it today |
+| Create undo only on ELOCKED (low) | accepted: rare; the next save makes the row durable |
+| A concurrent save can write the new row before ELOCKED, so a retry duplicates it (low) | accepted: low-probability edge, recorded |
+| Contract v2 bump affects every Leadwright-backed route (low) | accepted: Leadwright first (release order recorded) |
+| A wake whose start is refused for good stays open and polled (low) | accepted: closing it is the daemon's orphan sweep, bounded by the open-only list |
+
 ## Self-Review
 1. Spec compliance: pass; every AC has a test (create gate, idempotency, start grammar, close, liveness, hiding, stuck, pruning, vendor).
 2. Error handling: pass; locked list answers 409 retryable, a failed pty kill never throws.

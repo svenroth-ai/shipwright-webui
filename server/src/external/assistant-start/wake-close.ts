@@ -92,7 +92,9 @@ export function createWakeCloseRouter(deps: WakeCloseRouteDeps): Hono {
       try {
         await deps.store.persist();
       } catch (err) {
-        deps.store.patch(taskId, before); // not saved: a retry must close it again, not find it "done" in memory only
+        // Not saved (any failure): a retry must close it again, not find it "done" in memory only. Undo only while the
+        // row still holds what this close wrote; a start's claim that landed meanwhile is not overwritten.
+        if (deps.store.get(taskId)?.state === "done") deps.store.patch(taskId, before);
         if ((err as NodeJS.ErrnoException)?.code === "ELOCKED") return c.json({ error: "task_list_locked", message: "the task list is locked, retry" }, 409);
         throw err;
       }
