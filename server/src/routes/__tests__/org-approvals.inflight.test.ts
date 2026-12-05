@@ -38,7 +38,7 @@ afterEach(() => {
 
 const approved = (id: string): LeadwrightCliOutcome => ({
   kind: "ok",
-  reply: { contractVersion: 1, ok: true, command: "item approve", id, kind: "output_approval", item: { state: "approved" }, output: { status: "approved" }, result: "approved", event: null } as LeadwrightCliReply,
+  reply: { contractVersion: 2, ok: true, command: "item approve", id, kind: "output_approval", item: { state: "approved" }, output: { status: "approved" }, result: "approved", event: null } as LeadwrightCliReply,
 });
 
 /** A CLI whose calls finish only when the test says so. */

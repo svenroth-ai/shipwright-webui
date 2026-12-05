@@ -47,7 +47,7 @@ function heldCli() {
         resolve({
           kind: "ok",
           reply: {
-            contractVersion: 1, ok: true, command, id,
+            contractVersion: 2, ok: true, command, id,
             skill: id, text: "# skill", underControl: true, changedSinceControl: false,
             status: "archived", stage: "acts", statusAfterRestore: "inactive", subscribers: [],
           },

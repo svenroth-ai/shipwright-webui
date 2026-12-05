@@ -71,7 +71,7 @@ const BROWSER = { "content-type": "application/json", "sec-fetch-site": "same-or
 const post = (hono: Hono, route: string, body: unknown = {}) => hono.request(route, { method: "POST", headers: BROWSER, body: typeof body === "string" ? body : JSON.stringify(body) });
 
 const decided = (command: "item approve" | "item decline", state: string) => ({
-  contractVersion: 1,
+  contractVersion: 2,
   ok: true,
   command,
   id: "item-1",
@@ -83,7 +83,7 @@ const decided = (command: "item approve" | "item decline", state: string) => ({
 });
 
 const trustReply = (command: "state trust set" | "state trust clear", trusted: boolean) => ({
-  contractVersion: 1,
+  contractVersion: 2,
   ok: true,
   command,
   id: "writer",

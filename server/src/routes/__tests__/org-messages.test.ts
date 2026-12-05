@@ -26,7 +26,7 @@ const ASSISTANTS = {
 };
 const AT = "2026-12-02T10:00:00Z";
 const message = (over: Record<string, unknown> = {}) => ({ rev: 1, from: "planner", to: "writer", text: "Can we publish like this?", at: AT, round: 1, state: "sent", ...over });
-const listReply = (messages: Record<string, unknown>): LeadwrightCliReply => ({ contractVersion: 1, ok: true, command: "message list", messages });
+const listReply = (messages: Record<string, unknown>): LeadwrightCliReply => ({ contractVersion: 2, ok: true, command: "message list", messages });
 const ok = (reply: LeadwrightCliReply): LeadwrightCliOutcome => ({ kind: "ok", reply });
 
 let leadsRoot: string;
@@ -105,7 +105,7 @@ describe("GET /api/org/leads/:leadId/messages — `leadwright message list --ass
   // @covers FR-01.71
   it("a reply without a messages object is 502 leadwright_reply_invalid; an unset checkout and a refusal are the CLI client's answers", async () => {
     write();
-    const bad = await get(messagesApp((async () => ok({ contractVersion: 1, ok: true, command: "message list" })) as never), "/api/org/leads/planner/messages");
+    const bad = await get(messagesApp((async () => ok({ contractVersion: 2, ok: true, command: "message list" })) as never), "/api/org/leads/planner/messages");
     expect(bad.status).toBe(502);
     expect(await bad.json()).toEqual({ error: "leadwright_reply_invalid" });
     const unset = await get(messagesApp((async () => ({ kind: "not_configured" })) as never, undefined), "/api/org/leads/planner/messages");
@@ -128,7 +128,7 @@ describe("GET /api/org/leads/:leadId/messages — `leadwright message list --ass
 
   // @covers FR-01.71
   it("pickMessages: only an object of messages is believed", () => {
-    expect(pickMessages({ contractVersion: 1, ok: true, command: "message list" })).toBeNull();
+    expect(pickMessages({ contractVersion: 2, ok: true, command: "message list" })).toBeNull();
     expect(pickMessages(listReply([] as never))).toBeNull();
     expect([...pickMessages(listReply({ a: message({ state: "weird" }), b: message({ about: "o1" }) }))!.keys()]).toEqual(["b"]);
   });

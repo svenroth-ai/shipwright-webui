@@ -35,7 +35,7 @@ const line = (n: number, folded: boolean) => ({ line: n, text: `- 2026-11-0${n}:
 function listReply(command: "learning list" | "learning fold", folded: boolean, count = 5) {
   const lines = Array.from({ length: count }, (_, i) => line(i + 1, folded));
   return {
-    contractVersion: 1,
+    contractVersion: 2,
     ok: true,
     command,
     id: "planner",

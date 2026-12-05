@@ -19,7 +19,7 @@ const PRESENT: LeadwrightStateResult = { ok: true, state: { schemaVersion: 1, as
 const ABSENT: LeadwrightStateResult = { ok: false, reason: "absent" };
 const BROKEN: LeadwrightStateResult = { ok: false, reason: "invalid", detail: "/assistants/x: is required" };
 
-const ok = (reply: Record<string, unknown>): LeadwrightCliOutcome => ({ kind: "ok", reply: { contractVersion: 1, ok: true, command: null, ...reply } as LeadwrightCliReply });
+const ok = (reply: Record<string, unknown>): LeadwrightCliOutcome => ({ kind: "ok", reply: { contractVersion: 2, ok: true, command: null, ...reply } as LeadwrightCliReply });
 
 const INTENT = {
   purpose: "Plans our content every week from the topics we already have.",
@@ -310,7 +310,7 @@ describe("POST /api/org/assistants — Finish = `state create <id> --stdin` with
   it("a validation refusal says which field (422 + message); other refusals answer only the code", async () => {
     const { app, runOperatorCli } = setup();
     const refused = (exit: string, code: string, message: string): LeadwrightCliOutcome =>
-      ({ kind: "refused", exit, reply: { contractVersion: 1, ok: false, command: "state create", error: { code, message, reason: "skill-not-found" } } }) as never;
+      ({ kind: "refused", exit, reply: { contractVersion: 2, ok: false, command: "state create", error: { code, message, reason: "skill-not-found" } } }) as never;
     runOperatorCli.mockResolvedValueOnce(refused("validation", "validation", "approver must be you or reports_to"));
     const v = await app.request("/api/org/assistants", post({ id: "publisher", record: RECORD }));
     expect(v.status).toBe(422);
@@ -447,13 +447,13 @@ describe("code-review hardening — client header, refused writes keep their out
   // @covers FR-01.73
   it("a create Leadwright refused with exit failed and no `applied` says the outcome is unknown, never its message", async () => {
     const { app, runOperatorCli } = setup();
-    runOperatorCli.mockResolvedValueOnce({ kind: "refused", exit: "failed", reply: { contractVersion: 1, ok: false, command: "state create", error: { code: "failed", message: "C:\\x broke" } } } as never);
+    runOperatorCli.mockResolvedValueOnce({ kind: "refused", exit: "failed", reply: { contractVersion: 2, ok: false, command: "state create", error: { code: "failed", message: "C:\\x broke" } } } as never);
     const res = await app.request("/api/org/assistants", post({ id: "publisher", record: { name: "P" } }));
     expect(res.status).toBe(502);
     const body = await res.json();
     expect(body).toMatchObject({ error: "leadwright_failed", applied: null, outcomeUnknown: true });
     expect(body).not.toHaveProperty("message");
-    runOperatorCli.mockResolvedValueOnce({ kind: "refused", exit: "busy", reply: { contractVersion: 1, ok: false, command: "state create", error: { code: "busy", message: "locked" } } } as never);
+    runOperatorCli.mockResolvedValueOnce({ kind: "refused", exit: "busy", reply: { contractVersion: 2, ok: false, command: "state create", error: { code: "busy", message: "locked" } } } as never);
     expect(await (await app.request("/api/org/assistants", post({ id: "publisher", record: { name: "P" } }))).json()).toEqual({ error: "busy", retryable: true });
   });
 });

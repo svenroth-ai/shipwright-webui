@@ -59,9 +59,9 @@ const PAGE = { "Sec-Fetch-Site": "same-origin", Origin: "http://localhost:5173",
 const restoreBody = (rev: unknown) => ({ method: "POST", headers: PAGE, body: JSON.stringify({ rev }) });
 
 const previewReply = (subscribers: string[], stage = "acts") => ({
-  contractVersion: 1, ok: true, command: "state restore --preview", id: "planner", status: "archived", stage, statusAfterRestore: "inactive", subscribers,
+  contractVersion: 2, ok: true, command: "state restore --preview", id: "planner", status: "archived", stage, statusAfterRestore: "inactive", subscribers,
 });
-const restoredReply = { contractVersion: 1, ok: true, command: "state restore", id: "planner", changed: true, assistant: { ...ASSISTANTS.planner, rev: 8, status: "inactive" } };
+const restoredReply = { contractVersion: 2, ok: true, command: "state restore", id: "planner", changed: true, assistant: { ...ASSISTANTS.planner, rev: 8, status: "inactive" } };
 
 describe("GET /api/org/archived — the archived assistants", () => {
   // @covers FR-01.71

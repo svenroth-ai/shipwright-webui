@@ -162,9 +162,9 @@ describe("GET /api/org/leads/:leadId/page — the page view", () => {
   });
 });
 
-const skillReply = { contractVersion: 1, ok: true, command: "skill show", id: "planner", skill: "planner", skillMdPath: "C:/skills/planner/SKILL.md", text: "# Planner\n\nPlans content." };
+const skillReply = { contractVersion: 2, ok: true, command: "skill show", id: "planner", skill: "planner", skillMdPath: "C:/skills/planner/SKILL.md", text: "# Planner\n\nPlans content." };
 const controlReply = (underControl: boolean, changedSinceControl = false) => ({
-  contractVersion: 1, ok: true, command: "skill control-status", id: "planner", skill: "planner", skillDir: "C:/skills/planner",
+  contractVersion: 2, ok: true, command: "skill control-status", id: "planner", skill: "planner", skillDir: "C:/skills/planner",
   underControl, changedSinceControl, lines: underControl ? ["holds"] : ["not under control"], durationMs: 40,
 });
 
