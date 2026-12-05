@@ -4,7 +4,7 @@
  * A wake task is an internal task Leadwright's daemon makes when an assistant
  * wakes (`leadTaskKind: "wake"`). It is never a card on the board or a row in a
  * backlog: `hideWakeTasks` drops it from every task list the hooks serve. The
- * only place it shows is the assistant page's "Doing now" (`WakeTaskNow`): a
+ * only place it shows is the assistant page's "Doing now" (`AssistantWakeNow`): a
  * running one with a link to its terminal, a stuck one as stuck.
  *
  * Stuck rule: a wake task that is not done and has no live terminal in the
@@ -63,6 +63,6 @@ export function wakeStatus(task: WakeTaskLike, now: number): WakeTaskStatus {
 export function openWakeTasksOf<T extends WakeTaskLike>(tasks: T[], assistant: string, now: number): Array<{ task: T; status: WakeTaskStatus }> {
   return tasks
     .filter((t) => isWakeTask(t) && wakeAssistant(t) === assistant && t.state !== "done")
-    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.taskId.localeCompare(a.taskId))
     .map((task) => ({ task, status: wakeStatus(task, now) }));
 }

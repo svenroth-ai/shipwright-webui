@@ -158,7 +158,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: a real wake task started through t
     while (answerMs < 0 && Date.now() < t0 + 90_000) {
       const text = ptyManager.peekTerminalText(taskId) ?? "";
       if (firstOutputMs < 0 && text.trim() !== "") firstOutputMs = Date.now() - t0;
-      if (/hello/i.test(text.replace(/Say hello in one word/gi, ""))) answerMs = Date.now() - t0;
+      if (/pelican/i.test(text)) answerMs = Date.now() - t0; // the one word the fixture skill asks for appears nowhere else on screen
       await new Promise((r) => setTimeout(r, POLL_MS));
     }
     console.info(`WAKE-LIVE-MEASURE aliveMs=${aliveMs} firstOutputMs=${firstOutputMs} answerMs=${answerMs} (answerMs -1: the one-word answer was not seen, e.g. a folder-trust dialog)`);
@@ -180,6 +180,6 @@ describe.skipIf(!liveTestsRequested())("LIVE: a real wake task started through t
     expect(store.get(taskId)?.state).toBe("done");
     expect(ptyManager.get(taskId)).toBeUndefined();
     const live = (await (await fetch(url(), { headers })).json()) as { liveness: string };
-    expect(live.liveness).not.toBe("interrupted"); // closed first, so the exit is not recorded as an interruption
+    expect(live.liveness).toBe("done"); // closed first, so the exit is not recorded as an interruption
   }, 60_000);
 });

@@ -95,6 +95,6 @@ export function writeHelloSkill(fx: LeadsFixture): string {
   mkdirSync(path.join(fx.pluginDir, ".claude-plugin"), { recursive: true });
   mkdirSync(path.join(fx.pluginDir, "skills", "hello"), { recursive: true });
   writeFileSync(path.join(fx.pluginDir, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "content", version: "0.0.1", description: "live test plugin" }));
-  writeFileSync(path.join(fx.pluginDir, "skills", "hello", "SKILL.md"), "---\nname: hello\ndescription: Answer with one word\n---\nAnswer with the single word hello and nothing else. Do not use any tool.\n");
+  writeFileSync(path.join(fx.pluginDir, "skills", "hello", "SKILL.md"), "---\nname: hello\ndescription: Answer with one word\n---\nAnswer with the single word pelican and nothing else. Do not use any tool.\n");
   return "/content:hello";
 }

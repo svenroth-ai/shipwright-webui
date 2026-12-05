@@ -178,6 +178,29 @@ describe("no task list shows a wake task unless asked (FR-01.78)", () => {
   });
 });
 
+describe("the session's own task done (FR-01.78)", () => {
+  // @covers FR-01.78
+  it("/close ends a wake task's terminal after the grace, and leaves an ordinary task's terminal alone", async () => {
+    vi.useFakeTimers();
+    try {
+      const kill = vi.fn(async () => {});
+      const a = new Hono();
+      a.route("/", createTasksRouter({ store, watcher: new SessionWatcher({ projectsDir: "/fake/projects" }), ptyManager: { get: () => ({}), kill } as never, leadsRoot: LEADS_ROOT, verifyToken }));
+      const wake = ((await (await create(WAKE, DAEMON, a)).json()) as Reply).task!;
+      const plain = ((await (await create({ title: "t", cwd: "/tmp" }, {}, a)).json()) as Reply).task!;
+      expect((await a.request(`/api/external/tasks/${plain.taskId}/close`, { method: "POST" })).status).toBe(200);
+      expect((await a.request(`/api/external/tasks/${wake.taskId}/close`, { method: "POST" })).status).toBe(200);
+      expect(kill).not.toHaveBeenCalled(); // answered first
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(kill).toHaveBeenCalledTimes(1);
+      expect(kill).toHaveBeenCalledWith(wake.taskId);
+      expect(store.get(wake.taskId)?.state).toBe("done");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("a create that cannot be saved (FR-01.78)", () => {
   // @covers FR-01.78
   it("a locked task list answers 409 and leaves no row behind, so a retry with the same key makes the task", async () => {

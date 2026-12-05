@@ -91,7 +91,7 @@
     "waiting_for_you is never reported as running; did_not_start means no transcript FILE within 120 seconds of a fresh start (the current rule is file existence; whether the CLI writes the file before the first turn is a pending live proof)"
   ],
   "wakeTasks": {
-    "about": "The wake task (leadTaskKind 'wake', wake-session WU 4, FR-01.78): an internal task Leadwright's daemon creates when an assistant wakes, claims with its compare-and-swap claim and starts through the start route above. It needs no project: its project stays unassigned and its cwd defaults to the leads folder. It is hidden from the board and every task list; the assistant page shows a running one under Doing now and a stuck one (not done, not live) as stuck. The wake-task part of this contract is checked by wake-task.contract.test.ts.",
+    "about": "The wake task (leadTaskKind 'wake', wake-session WU 4, FR-01.78): an internal task Leadwright's daemon creates when an assistant wakes, claims with its compare-and-swap claim and starts through the start route above. It needs no project: its project stays unassigned and its cwd defaults to the leads folder. It is hidden from the board and every task list; the assistant page shows a running one under Doing now and a stuck one (not done, not live) as stuck. The wake-task part of this contract is checked by server/src/contracts/wake-task.contract.test.ts.",
     "create": {
       "path": "/api/external/tasks",
       "method": "POST",
@@ -105,7 +105,8 @@
         { "error": "invalid_idempotency_key", "status": 400 },
         { "error": "idempotency_key_kind_mismatch", "status": 400 },
         { "error": "idempotency_key_required", "status": 400 },
-        { "error": "idempotency_conflict", "status": 409 }
+        { "error": "idempotency_conflict", "status": 409 },
+        { "error": "task_list_locked", "status": 409, "retryable": true }
       ],
       "retention": "Done wake tasks are hidden at once. When a wake task of an assistant is created and the assistant has more than 60 done wake tasks, the oldest done ones are removed from the task list (the row only, never a transcript)."
     },
