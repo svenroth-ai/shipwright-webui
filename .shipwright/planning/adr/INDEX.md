@@ -87,3 +87,4 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [Assistant settings edited per Leadwright group, with If-Match and a check-first skill change](iterate-2026-12-02-9b-edit-dialogs-assistant-edit-dialogs.md)
 - [Iterate ADR: A watcher's proposed answer in the Inbox and the Watched by control (WU 12, AS-6, AS-19)](iterate-2026-12-03-12-watcher-items.md)
 - [A watcher's proposed answer under the Inbox session row it answers](iterate-2026-12-03-watcher-under-session.md)
+- [iterate-2026-12-05-4-wake-task: wake tasks (FR-01.78)](iterate-2026-12-05-4-wake-task.md)

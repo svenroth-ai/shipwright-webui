@@ -25,6 +25,10 @@ shipwright_events.jsonl merge=union
 # with "bad interpreter: /usr/bin/env bash^M", so pin the line endings.
 *.sh text eol=lf
 
+# The bloat gate hooks run in place through core.hooksPath; a CRLF checkout breaks bash.
+scripts/hooks/pre-commit text eol=lf
+scripts/hooks/*.py text eol=lf
+
 # Same rule, same reason, for the ONE shebang file this repo publishes as an
 # executable: the npm `bin` entry of @svenroth-ai/shipwright. `npx` runs it
 # through its shebang, so a CRLF checkout packs `/usr/bin/env node^M` and the

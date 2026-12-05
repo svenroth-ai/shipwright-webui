@@ -1,0 +1,1 @@
+Goal: The bloat check stops instead of judging against an empty or shadowed baseline: workflow guards, anti_ratchet_check and pre-commit fail closed | Reason: Triage card trg-ca9e1404, open half: port of the fail-closed gate merged in leadwright | Reference: iterate-2026-12-05-webui-bloat-gate-failclosed
