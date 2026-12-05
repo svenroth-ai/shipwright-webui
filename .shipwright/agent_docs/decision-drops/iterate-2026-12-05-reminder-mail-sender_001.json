@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-05-reminder-mail-sender",
+  "date": "2026-12-05",
+  "section": "Iterate - change: reminder mail sender address",
+  "title": "Reminder mail: a Sender address setting for the From header",
+  "context": "The From address was the SMTP user name when it looked like an address, else the recipient. With SMTP2GO the user name is an account name, so the From became the recipient's own domain and the provider refused the mail (From header sender domain not verified).",
+  "decision": "Added an optional sender setting: validated like the recipient (exactly one address, max 255), used first for the From header; empty keeps the old fallback. A changed sender lets the mail try again but does not demand the password again, because it does not change where the password goes.",
+  "consequences": "The operator can send from any address on a domain verified at the provider, for example noreply@svenroth.ai. Settings files without the key behave as before.",
+  "rationale": "The provider checks the domain of the From header, so the From must be settable independently of the recipient and the account name.",
+  "rejected": "Reusing the user name field for the address (it is an account name at SMTP2GO); a hard-coded noreply address (not every provider or domain works).",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ""
+}

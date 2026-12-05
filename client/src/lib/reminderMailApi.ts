@@ -23,6 +23,7 @@ export interface ReminderMailSettings {
   smtpHost: string;
   smtpPort: number;
   smtpUser: string;
+  sender: string;
   checkInterval: CheckInterval;
 }
 

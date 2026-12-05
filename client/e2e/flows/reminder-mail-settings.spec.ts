@@ -131,7 +131,7 @@ test.describe("Settings - reminder mail", () => {
       smtp.close();
       // leave the stack as found: mail off, no saved password
       await page.request.put("/api/reminder-mail", {
-        data: { enabled: false, recipient: "", format: "both", summaryTime: "08:00", summaryWhenEmpty: false, webuiAddress: "", smtpHost: "", smtpPort: 587, smtpUser: "", checkInterval: "1h", clearPassword: true },
+        data: { enabled: false, recipient: "", format: "both", summaryTime: "08:00", summaryWhenEmpty: false, webuiAddress: "", smtpHost: "", smtpPort: 587, smtpUser: "", sender: "", checkInterval: "1h", clearPassword: true },
       });
     }
   });
@@ -141,7 +141,7 @@ test.describe("Settings - reminder mail", () => {
       if (route.request().method() !== "GET") return route.continue();
       return route.fulfill({
         json: {
-          settings: { enabled: true, recipient: "operator@example.org", format: "both", summaryTime: "08:00", summaryWhenEmpty: false, webuiAddress: "http://localhost:3847", smtpHost: "smtp.example.org", smtpPort: 587, smtpUser: "", checkInterval: "1h" },
+          settings: { enabled: true, recipient: "operator@example.org", format: "both", summaryTime: "08:00", summaryWhenEmpty: false, webuiAddress: "http://localhost:3847", smtpHost: "smtp.example.org", smtpPort: 587, smtpUser: "", sender: "", checkInterval: "1h" },
           passwordSet: false,
           status: { lastCheckAt: new Date().toISOString(), lastSent: 0, notes: [], error: { at: new Date().toISOString(), message: "connection refused by smtp.example.org:587", recipient: "operator@example.org" } },
         },

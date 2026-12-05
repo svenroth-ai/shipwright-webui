@@ -1,0 +1,6 @@
+{
+ "stage": "spec-compliance",
+ "verdict": "PASS",
+ "spec_citations": [],
+ "summary": "PASS. All four spec items present: server setting (type, default, tolerant read-side normalizer, strict PUT parse rejecting anything but one address, max 255, message names Sender); from() uses sender first, then user name if an address, then recipient; client type and Sender address field with help text, sent with the save; tests for each. No out-of-scope change. The 255-limit note was addressed with a test."
+}

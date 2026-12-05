@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ReminderMailService } from "../core/reminder-mail/service.js";
 import type { MailMessage } from "../core/reminder-mail/transport.js";
@@ -61,6 +61,22 @@ describe("reminder-mail routes", () => {
     await put(a, settings({ password: PW }));
     expect((await (await put(a, settings({ recipient: "x@example.org" }))).json()).passwordSet).toBe(true);
     expect((await (await put(a, settings({ clearPassword: true }))).json()).passwordSet).toBe(false);
+  });
+
+  it("a changed sender is saved without asking for the password again, and lets the mail try again", async () => {
+    const retry = vi.spyOn(ReminderMailService.prototype, "retryNow");
+    const a = app();
+    await put(a, settings({ password: PW }));
+    retry.mockClear();
+    const res = await put(a, settings({ sender: "noreply@svenroth.ai" }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).settings.sender).toBe("noreply@svenroth.ai");
+    expect((await (await a.request("/api/reminder-mail")).json()).settings.sender).toBe("noreply@svenroth.ai");
+    expect(retry).toHaveBeenCalledTimes(1);
+    const bad = await put(a, settings({ sender: "not an address" }));
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).message).toContain("Sender");
+    retry.mockRestore();
   });
 
   it("a changed SMTP server needs the password typed again (it never follows to a new host)", async () => {

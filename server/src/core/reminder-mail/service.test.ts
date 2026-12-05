@@ -256,6 +256,22 @@ describe("reminder mail service", () => {
     for (let i = 0; i < 35; i++) expect(texts).toContain(`Park ${i} `);
   });
 
+  it("the sender field is the From address; empty falls back to the user name, then to the recipient", async () => {
+    await enable({ sender: "noreply@svenroth.ai" });
+    await make().runCheck();
+    expect(sent[0].from).toBe("Shipwright Command Center <noreply@svenroth.ai>");
+    sent.length = 0;
+    await enable({ sender: "", smtpUser: "shipwright" });
+    clock = new Date(2026, 10, 23, 9, 0, 0);
+    await make().runCheck();
+    expect(sent[0].from).toBe("Shipwright Command Center <me@example.org>");
+    sent.length = 0;
+    await enable({ sender: "", smtpUser: "user@other.org" });
+    clock = new Date(2026, 10, 24, 9, 0, 0);
+    await make().runCheck();
+    expect(sent[0].from).toBe("Shipwright Command Center <user@other.org>");
+  });
+
   it("the mail carries the sender name and the inline logo from the page 05 template", async () => {
     await enable();
     await make().runCheck();

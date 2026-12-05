@@ -44,6 +44,9 @@ describe("settings", () => {
     [{ summaryTime: "25:00" }, "Summary time"],
     [{ format: "all" }, "format"],
     [{ smtpHost: "smtp host" }, "SMTP server"],
+    [{ sender: "a@b.co, c@d.co" }, "Sender"],
+    [{ sender: "a@b.co\r\nBcc: x@y.z" }, "Sender"],
+    [{ sender: "just text" }, "Sender"],
   ])("rejects bad input %j", (o, word) => {
     const r = parseSettingsBody(body(o));
     expect(r.ok).toBe(false);
@@ -71,6 +74,18 @@ describe("hand-edited settings file", () => {
     expect(s.smtpHost).toBe("");
     expect(s.smtpUser).toBe("");
     expect(missingForSending(s)).toEqual(expect.arrayContaining(["recipient", "SMTP server"]));
+  });
+
+  it("a hand-edited sender that is not one address reads as not set", () => {
+    expect(normalizeSettings({ sender: "a@b.co\nBcc: x@y.zz" }).sender).toBe("");
+    expect(normalizeSettings({ sender: "no-at-sign" }).sender).toBe("");
+    expect(normalizeSettings({ sender: " noreply@svenroth.ai " }).sender).toBe("noreply@svenroth.ai");
+  });
+
+  it("a sender longer than 255 characters is refused on save and reads as not set from a file", () => {
+    const long = "a".repeat(256) + "@b.co";
+    expect(parseSettingsBody(body({ sender: long }))).toMatchObject({ ok: false, error: expect.stringContaining("Sender") });
+    expect(normalizeSettings({ sender: long }).sender).toBe("");
   });
 
   it("a valid hand-edited value is kept", () => {

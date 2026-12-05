@@ -1,0 +1,54 @@
+{
+ "section": "iterate-2026-12-05-reminder-mail-sender",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "server/src/core/reminder-mail",
+   "line": 1,
+   "finding": "Saving a changed sender did not reset the tries/error, so a corrected sender waited until the next day.",
+   "suggestion": "FIXED: fromChanged triggers retryNow without asking for the password again; route test added."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/core/reminder-mail",
+   "line": 1,
+   "finding": "validSender checked the untrimmed length.",
+   "suggestion": "FIXED: trims first, like the PUT rule."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/core/reminder-mail",
+   "line": 1,
+   "finding": "e2e fixtures had no sender key (uncontrolled input warning).",
+   "suggestion": "FIXED: sender added to both fixtures."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/core/reminder-mail",
+   "line": 1,
+   "finding": "No route-level test for the new field.",
+   "suggestion": "FIXED: save, read back, bad value 400, no password re-entry, retry called once."
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "server/src/core/reminder-mail",
+   "line": 1,
+   "finding": "Service test title promised the user-name step but did not run it.",
+   "suggestion": "FIXED: user-name step added."
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "server/src/core/reminder-mail",
+   "line": 1,
+   "finding": "Help text not tied to the input with aria-describedby (shared gap of all fields).",
+   "suggestion": "NOT CHANGED: pre-existing pattern of every field in this card; out of scope for this change."
+  }
+ ],
+ "notes": "All findings addressed except the shared accessibility gap, which is pre-existing."
+}
