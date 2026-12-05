@@ -183,7 +183,8 @@ describe("triage routes — Python CLI writer", () => {
       stderr: error.stderr ?? "",
     }));
     const [uiResponse, producerCode] = await Promise.all([ui, producer]);
-    expect([uiResponse.status, producerCode.code].sort()).toEqual([0, 409]);
+    // Exactly one writer wins: UI 409 + CLI 0, or UI 200 + CLI 3 (the branches below pin which).
+    expect([[409, 0], [200, 3]]).toContainEqual([uiResponse.status, producerCode.code]);
     if (uiResponse.status === 409) {
       expect((await uiResponse.json()).error).toBe("triage_item_not_in_triage_state");
       expect(producerCode.code).toBe(0);

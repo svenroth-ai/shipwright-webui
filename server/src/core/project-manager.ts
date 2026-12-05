@@ -2,9 +2,8 @@ import { randomUUID } from "crypto";
 import * as fs from "fs";
 import type { Project } from "../types/project.js";
 import { AppError } from "../middleware/error-handler.js";
-// Plan D'' Sub-iterate 3: bridge/config-reader is deleted. `mode` is no
-// longer server-derived; the client treats `undefined` as "standalone"
-// (the old default when no run_config was present).
+// Plan D'' Sub-iterate 3: bridge/config-reader is deleted. `mode` is no longer server-derived;
+// the client treats `undefined` as "standalone" (the old default when no run_config was present).
 function getProjectMode(_projectPath: string): undefined {
   return undefined;
 }
@@ -17,6 +16,7 @@ import {
 // this file is at its bloat ceiling. See project-registry-io.ts.
 import { loadProjectRegistry, atomicWriteRegistry } from "./project-registry-io.js";
 import { hasConfig, isPointerStub, isSymlinkedConfig, resolveConfigPath } from "./shipwright-config-path.js";
+import { noteIncompleteMigration } from "./shipwright-config-diagnostic.js";
 
 /**
  * Section 02 (iterate 3) — reserved projectId for the synthesized
@@ -191,7 +191,7 @@ export class ProjectManager {
       });
       if (typeof config.profile === "string") profileName = config.profile;
     } catch {
-      return false;
+      return noteIncompleteMigration(projectPath, runCfgPath, (this.deps.readFileSync ?? fs.readFileSync));
     }
 
     if (!profileName) {

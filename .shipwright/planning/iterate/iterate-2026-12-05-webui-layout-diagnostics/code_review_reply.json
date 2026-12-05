@@ -1,0 +1,54 @@
+{
+ "section": "iterate-2026-12-05-webui-layout-diagnostics",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "architecture",
+   "file": "server/src/core",
+   "line": 1,
+   "finding": "Two near-identically named layout test files (project-manager-layout vs project-manager.layout).",
+   "suggestion": "FIXED: merged into the existing file, duplicate deleted."
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "server/src/core",
+   "line": 1,
+   "finding": "No test that a malformed (non-stub) config stays silent.",
+   "suggestion": "FIXED: broken-root case added."
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "server/src/core",
+   "line": 1,
+   "finding": "`as never` cast turns off type checking; helper re-reads the file.",
+   "suggestion": "FIXED (cast removed); re-read kept: failure path only, once per project, file at its line ceiling."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/core",
+   "line": 1,
+   "finding": "Module-level Set never cleared.",
+   "suggestion": "FIXED: doc comment states once per project per server process."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/core",
+   "line": 1,
+   "finding": "once-per-project checked for one project only.",
+   "suggestion": "FIXED: second stub-only project must warn on its own."
+  },
+  {
+   "severity": "low",
+   "category": "architecture",
+   "file": "server/src/core",
+   "line": 1,
+   "finding": "New tests lack @covers FR-01.03 tags.",
+   "suggestion": "FIXED: tags added."
+  }
+ ],
+ "notes": "All findings addressed; no blocker."
+}

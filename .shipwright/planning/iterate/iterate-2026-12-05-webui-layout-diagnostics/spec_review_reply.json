@@ -1,0 +1,6 @@
+{
+ "stage": "spec-compliance",
+ "verdict": "PASS",
+ "spec_citations": [],
+ "summary": "PASS. (1) project-manager-layout.test.ts builds real temp dirs for a root-layout project and a migrated project (stub at root + config under .shipwright/config); both give true and print nothing. (2) shipwright-config-diagnostic.ts warns once per project when the resolved file is the pointer stub, naming the missing file and the fix; wired into the catch path of hasPreviewCapability. (3) project-manager.ts stays at 420 lines (comment merged to pay for the import). No scope creep. Code-reviewer may proceed."
+}

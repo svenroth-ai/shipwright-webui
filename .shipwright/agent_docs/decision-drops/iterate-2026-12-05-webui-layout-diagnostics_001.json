@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-05-webui-layout-diagnostics",
+  "date": "2026-12-05",
+  "section": "Iterate - change: root-files follow-ups (webui)",
+  "title": "Webui: layout test for the preview check and a warning for an incomplete migration",
+  "context": "The root-files campaign left two webui follow-ups: no test ran the preview check on a real moved project, and a project whose root file is a pointer stub but whose moved copy is missing silently showed no preview.",
+  "decision": "Added tests on real temp directories for the root layout, the migrated layout and the broken states, plus a small module that logs one warning per project when only the pointer stub is found; wired with zero net lines into project-manager.ts (bloat ceiling). The triage race test now accepts both valid outcomes.",
+  "consequences": "An interrupted or half-copied migration is named in the server log instead of showing an unexplained missing preview. The preview behaviour itself is unchanged.",
+  "rationale": "A diagnostic at the one place that already catches the parse failure costs no extra read on the normal path.",
+  "rejected": "Throwing an error for the incomplete state: the project list must keep rendering for every other project.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ""
+}
