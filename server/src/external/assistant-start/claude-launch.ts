@@ -12,7 +12,8 @@
  *
  * argv order follows the command the spike ran successfully: the template's
  * `--session-id <uuid> --name <title> <prompt>`, then the perimeter flags
- * (`--settings`, `--permission-mode default`, `--tools`, `--allowedTools`,
+ * (`--settings`, `--permission-mode default|dontAsk` as the launch spec pins it,
+ * `--tools`, `--allowedTools` with one argument per permission rule,
  * `--strict-mcp-config --setting-sources user`, `--plugin-dir` per plugin).
  * The prompt precedes the variadic flags so none of them swallows it.
  *
@@ -99,12 +100,15 @@ export function claudeArgv(plan: LaunchPlan, sessionUuid: string, title: string,
     ...opening,
     "--settings",
     plan.settingsPath,
+    // Leadwright pins the mode per launch ('dontAsk' where the CLI honours it, else 'default'); the operator's own user mode never applies.
     "--permission-mode",
-    "default",
+    plan.permissionMode,
     "--tools",
     plan.tools.join(","),
+    // One argument per rule (contract version 2): a rule such as `Bash(lwcli *)` holds a space and a folder may hold a comma.
+    // The variadic option ends at the next flag, and the first prompt (a positional) comes before all of these.
     "--allowedTools",
-    plan.allowedTools.join(","),
+    ...plan.allowedTools,
     ...plan.extraArgs,
     ...plan.pluginDirs.flatMap((dir) => ["--plugin-dir", dir]),
   ];

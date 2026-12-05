@@ -32,7 +32,6 @@ import { isClaudeProgram } from "../../terminal/shell-kind.js";
 import type { AggregatedEntry } from "../inbox/_types.js";
 import type { ReadStateFn } from "./assistant-task.js";
 import { STARTS_IN_FLIGHT, assessLiveness, recordInterrupted, sessionAssistant, type LivenessReport, type RunStore } from "./session-run.js";
-import { DAEMON_TOKEN_HEADER } from "../../core/leadwright-daemon-token.js";
 import { startCallerOf } from "./start-auth.js";
 import { START_ROUTE } from "./start-route.js";
 
@@ -42,7 +41,19 @@ export interface LivenessStore extends RunStore {
   refreshRowFromDisk(taskId: string): Promise<ExternalTask | undefined>;
 }
 
-export type LivenessPty = Pick<PtyManager, "get" | "peekTerminalText" | "idleHint">;
+export type LivenessPty = Pick<PtyManager, "get" | "peekTerminalText" | "idleHint"> & Partial<Pick<PtyManager, "getLastDataAt" | "lastInputAt">>;
+
+/**
+ * The last terminal input or output of the task's live terminal (ms), or null when there is none
+ * (wake-session WU 4: Leadwright's idle close reads it). Output is `lastDataAt` (set at spawn, so a
+ * terminal that never spoke reads as silent since its start); input is the operator's last keystroke.
+ * An answer the WebUI itself types is not counted as input, but the output it causes is.
+ */
+export function lastActivityMs(pty: Pick<LivenessPty, "get" | "getLastDataAt" | "lastInputAt">, taskId: string): number | null {
+  if (pty.get(taskId) === undefined) return null;
+  const at = Math.max(pty.getLastDataAt?.(taskId) ?? 0, pty.lastInputAt?.(taskId) ?? 0);
+  return at > 0 ? at : null;
+}
 
 export interface LivenessDeps {
   store: LivenessStore;
@@ -91,6 +102,8 @@ function isAssistantTask(task: ExternalTask, assistants: Record<string, unknown>
 export function createLivenessRouter(deps: LivenessDeps & { auth: MiddlewareHandler }): Hono {
   const app = new Hono();
   app.get(START_ROUTE, deps.auth, async (c) => {
+    const caller = startCallerOf(c);
+    if (caller === null) return c.json({ error: "caller_unverified" }, 401); // mounted without start-auth: never guess from a header
     const taskId = c.req.param("id");
     if (deps.store.get(taskId) === undefined) return c.json({ error: "task_not_found" }, 404);
     const state = deps.readState(deps.leadsRoot);
@@ -103,9 +116,10 @@ export function createLivenessRouter(deps: LivenessDeps & { auth: MiddlewareHand
     if (!isAssistantTask(task, state.state.assistants ?? {})) return c.json({ error: "not_an_assistant_task" }, 409);
     // Only the daemon (verified token) may make this GET write `interruptedAt`: a browser GET, which a design page can
     // fire without a preflight, reports and records nothing (WU 7, from the 14D review).
-    const report = await livenessOf(deps, task, false, startCallerOf(c.req.header(DAEMON_TOKEN_HEADER)) === "daemon");
+    const report = await livenessOf(deps, task, false, caller === "daemon");
     const record = deps.store.get(taskId)?.assistantSession ?? task.assistantSession;
     const idleUntil = deps.ptyManager.idleHint(taskId);
+    const activity = lastActivityMs(deps.ptyManager, taskId);
     return c.json({
       taskId,
       ...report,
@@ -113,6 +127,8 @@ export function createLivenessRouter(deps: LivenessDeps & { auth: MiddlewareHand
       mode: record?.mode ?? null,
       interruptedAt: record?.interruptedAt ?? null,
       idleCloseAt: idleUntil === null ? null : new Date(idleUntil).toISOString(),
+      // Wake-session WU 4: the last terminal input or output of the session running here (null: no terminal here).
+      lastActivityAt: activity === null ? null : new Date(activity).toISOString(),
     });
   });
   return app;

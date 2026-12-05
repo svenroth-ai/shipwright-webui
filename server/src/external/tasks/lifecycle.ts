@@ -22,6 +22,7 @@ import {
 } from "../../core/sdk-sessions-store.js";
 import { withLiveSession } from "../_shared/helpers.js";
 import { isBoardColumn, type BoardColumn } from "../../core/board-column.js";
+import { endTerminalSoon } from "../assistant-start/wake-close.js";
 
 export function registerTasksLifecycle(
   app: Hono,
@@ -46,6 +47,8 @@ export function registerTasksLifecycle(
     // strand the closed card outside Done (AC-6).
     const updated = store.patch(task.taskId, { state: "done", boardColumn: "done" });
     await store.persist();
+    // Wake-session WU 4: a wake session's own `task done` (it lands here) ends its terminal, after the answer.
+    if (task.leadTaskKind === "wake") endTerminalSoon(ptyManager, task.taskId);
     return c.json({ task: withLiveSession(updated, ptyManager) });
   });
 

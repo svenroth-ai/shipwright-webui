@@ -76,6 +76,27 @@
           "minLength": 1,
           "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/org-chart.ts) via superRefine/refine are NOT enforced by this generated mirror."
         },
+        "approvedHooks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "plugin": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{64}$"
+              }
+            },
+            "required": [
+              "plugin",
+              "sha256"
+            ],
+            "additionalProperties": false
+          }
+        },
         "readableProjects": {
           "type": "array",
           "items": {

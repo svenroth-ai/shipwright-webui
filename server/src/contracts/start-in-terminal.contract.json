@@ -1,6 +1,10 @@
 {
   "contract": "shipwright-webui/start-in-terminal",
-  "contractVersion": 1,
+  "contractVersion": 2,
+  "versionHistory": [
+    "1: assistant-sessions WU 4A3 (start route and liveness read).",
+    "2: wake-session WU 4 (FR-01.78): kind 'wake' in the start answer; lastActivityAt in the liveness answer; caller_unverified; the wakeTasks section (create with the daemon token and an idempotency key, daemon-only close). Consuming it needs Leadwright CLI contract version 2 (4a927cc) in the start route's own launch-spec check."
+  ],
   "about": "The WebUI route that starts an assistant's claimed task as an interactive Claude Code session in the task's server-side terminal, and the liveness read of that session. Leadwright (LW 4B) vendors this file and generates its client stub from it. The WebUI's contract test (server/src/contracts/start-in-terminal.contract.test.ts) fails when the route's real request, response or refusals drift from this file: change both in one commit and bump contractVersion for a change a consumer must react to.",
   "route": {
     "path": "/api/external/tasks/:id/start-in-terminal",
@@ -35,7 +39,7 @@
           "started": { "type": "boolean", "const": true },
           "taskId": { "type": "string" },
           "assistant": { "type": "string" },
-          "kind": { "type": "string", "enum": ["task", "skill-check"] },
+          "kind": { "type": "string", "enum": ["task", "skill-check", "wake"] },
           "caller": { "type": "string", "enum": ["daemon", "operator"] },
           "mode": { "type": "string", "enum": ["start", "resume"] },
           "stateSaved": { "type": "boolean", "const": true }
@@ -55,7 +59,8 @@
           "startedAt": { "type": "string|null" },
           "mode": { "type": "string|null", "enum": ["start", "resume"] },
           "interruptedAt": { "type": "string|null" },
-          "idleCloseAt": { "type": "string|null" }
+          "idleCloseAt": { "type": "string|null" },
+          "lastActivityAt": { "type": "string|null", "note": "ISO time of the last terminal input or output of the session running in THIS server (output counts from the spawn; the operator's keystrokes count; an answer the WebUI itself types does not, but the output it causes does); null when no terminal runs here. Leadwright's idle close reads it and frees the wake slot only after liveness confirms the task is done and not live." }
         }
       }
     }
@@ -85,7 +90,43 @@
     "session_already_exists: a transcript exists for a session this WebUI never started; the owner is unknown",
     "waiting_for_you is never reported as running; did_not_start means no transcript FILE within 120 seconds of a fresh start (the current rule is file existence; whether the CLI writes the file before the first turn is a pending live proof)"
   ],
+  "wakeTasks": {
+    "about": "The wake task (leadTaskKind 'wake', wake-session WU 4, FR-01.78): an internal task Leadwright's daemon creates when an assistant wakes, claims with its compare-and-swap claim and starts through the start route above. It needs no project: its project stays unassigned and its cwd defaults to the leads folder. It is hidden from the board and every task list; the assistant page shows a running one under Doing now and a stuck one (not done, not live) as stuck. The wake-task part of this contract is checked by wake-task.contract.test.ts.",
+    "create": {
+      "path": "/api/external/tasks",
+      "method": "POST",
+      "auth": "the daemon token header (as above) is REQUIRED for leadTaskKind 'wake': no token, a wrong token or a browser is refused 403 and nothing is stored; other kinds are unchanged (their leadTaskKind field is dropped)",
+      "body": { "leadTaskKind": "wake", "title": "string", "description": "string, optional", "idempotencyKey": "wake:<assistant>:<wakeId>, REQUIRED for a wake task" },
+      "idempotency": "Any create (any kind) may carry idempotencyKey '<kind>:<assistant>:<id>' ([a-z][a-z0-9-]*, [a-z0-9-]+, [A-Za-z0-9._-]+). The key and a SHA-256 of the request body (without the key, object keys sorted) are stored on the task row in sdk-sessions.json, so they survive a WebUI restart. Same key and same body: 200 with the existing task and reused: true. Same key and another body: 409 idempotency_conflict, nothing stored. A key of kind 'wake' belongs only to a wake task and the reverse (400 idempotency_key_kind_mismatch).",
+      "success": { "status": 200, "fields": { "task": "the task row (taskId, sessionUuid, state 'draft', leadTaskKind, idempotencyKey, ...)", "reused": "true only when the key already existed" } },
+      "errors": [
+        { "error": "wake_requires_daemon_token", "status": 403 },
+        { "error": "daemon_token_refused", "status": 403 },
+        { "error": "invalid_idempotency_key", "status": 400 },
+        { "error": "idempotency_key_kind_mismatch", "status": 400 },
+        { "error": "idempotency_key_required", "status": 400 },
+        { "error": "idempotency_conflict", "status": 409 }
+      ],
+      "retention": "Done wake tasks are hidden at once. When a wake task of an assistant is created and the assistant has more than 60 done wake tasks, the oldest done ones are removed from the task list (the row only, never a transcript)."
+    },
+    "close": {
+      "path": "/api/external/tasks/:id/wake-close",
+      "method": "POST",
+      "auth": "ONLY the daemon token header; no token 403 daemon_token_required, a wrong token 403 daemon_token_refused; the browser is never served by this route",
+      "effect": "marks the wake task done (state done, board column done) and ends its terminal process; idempotent (a done task still has a lingering terminal ended). The task is saved done BEFORE the process is ended, so no interrupted session is recorded.",
+      "success": { "status": 200, "fields": { "closed": "true", "taskId": "string", "wasDone": "boolean", "terminalEnded": "boolean" } },
+      "errors": [
+        { "error": "daemon_token_required", "status": 403 },
+        { "error": "daemon_token_refused", "status": 403 },
+        { "error": "task_not_found", "status": 404 },
+        { "error": "not_a_wake_task", "status": 409 },
+        { "error": "task_list_locked", "status": 409, "retryable": true }
+      ],
+      "sessionClose": "A wake session's own `task done` calls POST /api/external/tasks/:id/close (no token: a session has none). For a wake task that close now also ends the terminal, 1.5 seconds after the answer."
+    }
+  },
   "errors": [
+    { "error": "caller_unverified", "status": 401, "on": ["POST", "GET"], "source": "start-route", "note": "the route was reached without the start auth middleware (it sets the verified caller in the request context); never guessed from a header" },
     { "error": "task_not_found", "status": 404, "on": ["POST", "GET"], "source": "start-route" },
     { "error": "leadwright_not_set_up", "status": 404, "on": ["POST", "GET"], "source": "start-route", "note": "no leadwright.json: Leadwright features are absent" },
     { "error": "leadwright_state_unusable", "status": 503, "on": ["POST", "GET"], "source": "start-route", "note": "leadwright.json is present but broken; body carries reason" },

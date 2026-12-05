@@ -50,7 +50,7 @@ export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; 
   const cfg = path.join(fx.leadsRoot, "daemon-config.json");
   const configDeps = { existsSync: (p: string) => path.resolve(p) === path.resolve(cfg), readFileSync: () => JSON.stringify({ leadsRoot: fx.leadsRoot, sdkSessionsPath: fx.sdkSessionsPath }) };
   const runCli = vi.fn(async () => over.reply ?? ({ kind: "ok", reply: specReply(fx) } as LeadwrightCliOutcome));
-  const checkContract = vi.fn(async () => ({ kind: "ok", reply: { contractVersion: 1, ok: true } }) as LeadwrightCliOutcome);
+  const checkContract = vi.fn(async () => ({ kind: "ok", reply: { contractVersion: 2, ok: true } }) as LeadwrightCliOutcome);
   const verifyToken = vi.fn((presented: string): DaemonTokenCheck => (presented === TOKEN ? { ok: true } : { ok: false, reason: "token_mismatch", message: "no" }));
   const policy = resolveTrustedOrigins(over.policyEnv ?? {}, vi.fn(() => "100.64.0.1\n"), { viteDev: over.viteDev === true });
   const auth = createStartAuth({ verifyToken, browserGuards: [orgWriteGuard, createOperatorRouteGuard({ policy, audit: () => {} })] });

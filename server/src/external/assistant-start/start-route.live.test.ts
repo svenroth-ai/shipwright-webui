@@ -116,7 +116,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: a real assistant task started thro
       jsonlExistsOnDisk,
       cliOptions: { configDeps },
       runCli: (async () => ({ kind: "ok", reply }) as LeadwrightCliOutcome) as never,
-      checkContract: (async () => ({ kind: "ok", reply: { contractVersion: 1, ok: true } }) as LeadwrightCliOutcome) as never,
+      checkContract: (async () => ({ kind: "ok", reply: { contractVersion: 2, ok: true } }) as LeadwrightCliOutcome) as never,
       folderTrust: () => ({ trusted: true, by: "live test (the real ~/.claude.json is not read)" }),
     });
     const liveness = createLivenessRouter({ store, ptyManager, auth, leadsRoot: fx.leadsRoot, readState: () => state, jsonlExistsOnDisk });

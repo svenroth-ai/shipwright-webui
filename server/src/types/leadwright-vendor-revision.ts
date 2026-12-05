@@ -1,0 +1,38 @@
+/*
+ * leadwright-vendor-revision.ts — which Leadwright the vendored copies in
+ * server/src/vendor/leadwright/ were taken from, and the oldest Leadwright
+ * this WebUI works with (wake-session WU 4, FR-01.78; carry-over from the
+ * brief: "record the minimum compatible vendored Leadwright revision with a
+ * compatibility check").
+ *
+ * Why a minimum exists: Leadwright 4a927cc (wake-session unit 2B, PR 184)
+ * changed the `allowedTools` grammar of `task-launch-spec` from tool names to
+ * permission rules and moved the CLI contract to version 2. The start route
+ * (assistant-start/launch-spec-check.ts) refuses a launch spec of the old
+ * grammar, and `runLeadwrightCli` refuses every reply of another contract
+ * version, so an older Leadwright cannot start a task at all: that refusal
+ * IS the runtime compatibility check. This module only names the revision, so
+ * a person (and the test next to it) can say which Leadwright to update to.
+ * Revisions are Leadwright commits on its main branch.
+ */
+
+/** The Leadwright commit the vendored schemas and contract were copied from. */
+export const VENDORED_LEADWRIGHT_REVISION = "4a927cc";
+
+/** The oldest Leadwright commit whose CLI this WebUI can start a task with (the first of CLI contract version 2). */
+export const MIN_COMPATIBLE_LEADWRIGHT_REVISION = "4a927cc";
+
+/** The CLI contract version of that Leadwright; a CLI of any other version is refused (leadwright-cli-client.ts). */
+export const MIN_COMPATIBLE_LEADWRIGHT_CONTRACT_VERSION = 2;
+
+export type LeadwrightCompatibility = { compatible: true } | { compatible: false; reason: string };
+
+/** Whether a Leadwright CLI that reports `contractVersion` can be used, with the sentence to show when it cannot. */
+export function leadwrightCompatibility(contractVersion: unknown): LeadwrightCompatibility {
+  if (contractVersion === MIN_COMPATIBLE_LEADWRIGHT_CONTRACT_VERSION) return { compatible: true };
+  const found = typeof contractVersion === "number" ? `version ${contractVersion}` : "no contract version";
+  return {
+    compatible: false,
+    reason: `This Command Center works with Leadwright command contract version ${MIN_COMPATIBLE_LEADWRIGHT_CONTRACT_VERSION} (Leadwright ${MIN_COMPATIBLE_LEADWRIGHT_REVISION} or newer); the installed Leadwright reports ${found}.`,
+  };
+}

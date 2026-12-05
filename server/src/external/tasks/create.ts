@@ -12,6 +12,8 @@ import { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
 import { loadActionsForProjectRecord } from "../../core/project-actions-loader.js";
 import { normalizeFsPath } from "../../core/normalize-fs-path.js";
 import { readFixNowTriageId } from "../../core/task-triage-link.js";
+import { DAEMON_TOKEN_HEADER, verifyDaemonToken, type DaemonTokenCheck } from "../../core/leadwright-daemon-token.js";
+import { doneWakeTasksToPrune, wakeAssistantOf } from "../../core/wake-task-retention.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import {
   normalizeDescription,
@@ -21,6 +23,7 @@ import {
   withLiveSession,
 } from "../_shared/helpers.js";
 import { resolvePhaseTaskCreateFields } from "./_phase-helpers.js";
+import { gateCreate } from "./wake-create.js";
 
 export function registerTasksCreate(
   app: Hono,
@@ -29,12 +32,22 @@ export function registerTasksCreate(
     ptyManager: { get(taskId: string): unknown };
     getKnownProjectIds?: () => Set<string>;
     getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
+    /** Wake-session WU 4: Leadwright's leads folder, the cwd of a wake task that names none. */
+    leadsRoot?: string;
+    /** Test seam: the daemon-token check (default: the real one, reading `daemon.token`). */
+    verifyToken?: (presented: string) => DaemonTokenCheck;
   },
 ): void {
   const { store, ptyManager, getKnownProjectIds, getProjectById } = deps;
+  const verifyToken = deps.verifyToken ?? ((presented: string) => verifyDaemonToken(presented));
 
   app.post("/api/external/tasks", async (c) => {
     const body = await c.req.json().catch(() => ({}));
+    // Wake-session WU 4 (FR-01.78): a wake task only with the daemon token; the idempotency key of any kind.
+    // Synchronous from here to `store.create`: two equal creates cannot both pass the key lookup.
+    const gate = gateCreate(c.req.header(DAEMON_TOKEN_HEADER), body, { tasks: () => store.list(), verifyToken });
+    if (gate.kind === "refuse") return c.json(gate.body, gate.status);
+    if (gate.kind === "existing") return c.json({ task: withLiveSession(gate.task, ptyManager), reused: true });
     // D22/F27 — a PROVIDED (non-blank) title is validated with the same rule
     // PATCH applies (shared normalizeTitle: reject embedded newlines /
     // over-length) so an automated writer can't persist a title that later
@@ -145,7 +158,8 @@ export function registerTasksCreate(
     const projectPath = projectId
       ? normalizeFsPath(getProjectById?.(projectId)?.path ?? "")
       : "";
-    const cwd = rawCwd || projectPath;
+    // A wake task needs no project (WU 4's first question): its cwd defaults to the leads folder.
+    const cwd = rawCwd || projectPath || (gate.wake ? (deps.leadsRoot ?? "") : "");
     if (!cwd) {
       return c.json(
         {
@@ -204,7 +218,10 @@ export function registerTasksCreate(
       runtime,
       ...leadFields,
     });
-    Object.assign(task, readFixNowTriageId(body));
+    Object.assign(task, readFixNowTriageId(body), gate.fields);
+    // Retention of finished wake tasks (core/wake-task-retention.ts): the oldest beyond the kept number go with this write.
+    const assistant = gate.wake ? wakeAssistantOf(task) : null;
+    if (assistant !== null) for (const old of doneWakeTasksToPrune(store.list(), assistant)) store.delete(old.taskId);
     await store.persist();
     return c.json({ task: withLiveSession(task, ptyManager) });
   });

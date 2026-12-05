@@ -70,10 +70,14 @@ const flagValue = (argv: string[], flag: string) => argv[argv.indexOf(flag) + 1]
 
 describe("claudeArgv", () => {
   // @covers FR-01.10
-  it("carries the tool list, the allow list, default mode, strict tool servers and the settings file, never --restricted", () => {
+  it("carries the tool list, the allow rules one per argument, the pinned mode, strict tool servers and the settings file, never --restricted", () => {
     const argv = claudeArgv(plan, SESSION_UUID, "Weekly plan");
     expect(flagValue(argv, "--tools")).toBe(plan.tools.join(","));
-    expect(flagValue(argv, "--allowedTools")).toBe(plan.allowedTools.join(","));
+    // Contract version 2: a rule holds a space (`Bash(lwcli *)`) and a folder may hold a comma, so no comma-joined list.
+    const at = argv.indexOf("--allowedTools");
+    expect(argv.slice(at + 1, at + 1 + plan.allowedTools.length)).toEqual(plan.allowedTools);
+    expect(argv[at + 1 + plan.allowedTools.length]).toBe("--strict-mcp-config");
+    expect(argv).toContain("Bash(lwcli *)");
     expect(flagValue(argv, "--permission-mode")).toBe("default");
     expect(flagValue(argv, "--settings")).toBe(plan.settingsPath);
     expect(flagValue(argv, "--session-id")).toBe(SESSION_UUID);
@@ -84,6 +88,16 @@ describe("claudeArgv", () => {
     expect(argv).not.toContain("dontAsk");
     // The prompt comes before every variadic option, as in the command the spike ran.
     expect(argv.indexOf(plan.firstPromptLine)).toBeLessThan(argv.indexOf("--tools"));
+  });
+
+  // @covers FR-01.78
+  it("passes on the permission mode Leadwright pinned for the launch, and a rule with a space or a comma survives a Windows command line", () => {
+    const rule = "Write(C:/Users/some one/a,b/**)";
+    const argv = claudeArgv({ ...plan, permissionMode: "dontAsk", allowedTools: ["Bash(lwcli *)", rule] }, SESSION_UUID, "Weekly plan");
+    expect(flagValue(argv, "--permission-mode")).toBe("dontAsk");
+    const roundTrip = parseWindowsCommandLine(argsToCommandLine("claude.exe", argv)).slice(1);
+    expect(roundTrip).toEqual(argv);
+    expect(roundTrip).toContain(rule);
   });
 
   // @covers FR-01.10

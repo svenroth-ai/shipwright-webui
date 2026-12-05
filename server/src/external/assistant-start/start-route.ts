@@ -45,7 +45,6 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { checkLeadwrightCliContract, leadwrightCliEntry, runLeadwrightCli, type RunLeadwrightCliOptions } from "../../core/leadwright-cli-client.js";
 import { checkLeadwrightConfigAgreement, configMismatchLog, leadwrightChildEnv } from "../../core/leadwright-cli-env.js";
 import { leadwrightCliHttp } from "../../core/leadwright-cli-http.js";
-import { DAEMON_TOKEN_HEADER } from "../../core/leadwright-daemon-token.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import { PtySpawnFailedError, type PtyManager } from "../../terminal/pty-manager.js";
 import { isClaudeProgram } from "../../terminal/shell-kind.js";
@@ -118,7 +117,8 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
 
   app.post(START_ROUTE, deps.auth, async (c) => {
     const taskId = c.req.param("id");
-    const caller = startCallerOf(c.req.header(DAEMON_TOKEN_HEADER));
+    const caller = startCallerOf(c);
+    if (caller === null) return c.json({ error: "caller_unverified" }, 401); // mounted without start-auth: never guess from a header
     if (deps.store.get(taskId) === undefined) return c.json({ error: "task_not_found" }, 404);
 
     const state = deps.readState(deps.leadsRoot);
@@ -197,7 +197,18 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         console.warn(`[assistant-start] ${configMismatchLog(agreement.code)}`);
         return c.json({ error: "leadwright_config_mismatch" }, 409);
       }
-      const expectation = { taskId, claimedBy, leadsRoot: deps.leadsRoot, leadwrightCli: leadwrightCliEntry(deps.leadwrightCheckoutRoot), configPath: agreement.configPath };
+      // The perimeter the reply may grant is bounded by what the WebUI itself knows: the row's kind (a wake task is launched only as a
+      // wake) and the assistant's own writeRoots in leadwright.json (a Write/Edit rule on any other folder is refused).
+      const writeRoots = ((state.state.assistants ?? {})[claimedBy] as { writeRoots?: unknown } | undefined)?.writeRoots;
+      const expectation = {
+        taskId,
+        claimedBy,
+        leadsRoot: deps.leadsRoot,
+        leadwrightCli: leadwrightCliEntry(deps.leadwrightCheckoutRoot),
+        configPath: agreement.configPath,
+        kind: task.leadTaskKind ?? "task",
+        writeRoots: Array.isArray(writeRoots) ? writeRoots.filter((r): r is string => typeof r === "string") : [],
+      };
       const checked = await checkLaunchSpec(outcome.reply, expectation, deps.specFs);
       if (!checked.ok) {
         // The problem names local paths: server log only.

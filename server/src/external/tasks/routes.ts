@@ -17,6 +17,7 @@
 
 import { Hono } from "hono";
 
+import type { DaemonTokenCheck } from "../../core/leadwright-daemon-token.js";
 import { SessionWatcher } from "../../core/session-watcher.js";
 import { SdkSessionsStore, type ExternalTask } from "../../core/sdk-sessions-store.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
@@ -44,6 +45,10 @@ export interface TasksRouterDeps {
   getCodextenderPort?: () => Promise<number | undefined>;
   /** WU 4A2 — the same refusal as the ordinary launch: no fork of an assistant's task. */
   launchRefusal?: (task: ExternalTask) => string | null;
+  /** Wake-session WU 4: Leadwright's leads folder (a wake task's default cwd). */
+  leadsRoot?: string;
+  /** Test seam: the daemon-token check for the create of a wake task. */
+  verifyToken?: (presented: string) => DaemonTokenCheck;
 }
 
 export function createTasksRouter(deps: TasksRouterDeps): Hono {
@@ -53,6 +58,8 @@ export function createTasksRouter(deps: TasksRouterDeps): Hono {
     ptyManager: deps.ptyManager,
     getKnownProjectIds: deps.getKnownProjectIds,
     getProjectById: deps.getProjectById,
+    leadsRoot: deps.leadsRoot,
+    verifyToken: deps.verifyToken,
   });
   registerTasksListGet(app, {
     store: deps.store,

@@ -1,7 +1,8 @@
 /*
  * assistant-start.test-fixtures.ts — a throwaway leads folder in the OS temp
  * folder (never the real ~/.claude/leads) and a `task-launch-spec` reply as
- * Leadwright origin/main 1eb60d0 (LW 4C) prints it for that folder.
+ * Leadwright origin/main 4a927cc (unit 2B, CLI contract version 2) prints it
+ * for that folder: permission rules in `allowedTools`, a `shimPath`.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +18,8 @@ export interface LeadsFixture {
   workDir: string;
   settingsDir: string;
   settingsPath: string;
+  /** The launch's `lwcli` shim (a regular `.lwcli` file inside the settings folder). */
+  shimPath: string;
   pluginDir: string;
   /** Absolute on every platform (a bare `C:/...` is relative on POSIX). */
   lwRoot: string;
@@ -37,17 +40,25 @@ export function makeLeadsFixture(): LeadsFixture {
   mkdirSync(pluginDir, { recursive: true });
   const settingsPath = path.join(settingsDir, "task-abc123.settings.json");
   writeFileSync(settingsPath, JSON.stringify({ disableAllHooks: false, hooks: {} }));
+  const shimPath = path.join(settingsDir, "task-abc123.lwcli");
+  writeFileSync(shimPath, "#!/bin/sh\n");
   const lwRoot = path.join(root, "lw");
   const webuiRoot = path.join(root, "webui");
   const sdkSessionsPath = path.join(root, "data", "sdk-sessions.json");
   const claudeExe = path.join(root, "bin", "claude.exe");
-  return { root, leadsRoot, workDir, settingsDir, settingsPath, pluginDir, lwRoot, webuiRoot, sdkSessionsPath, claudeExe, cleanup: () => rmSync(root, { recursive: true, force: true }) };
+  return { root, leadsRoot, workDir, settingsDir, settingsPath, shimPath, pluginDir, lwRoot, webuiRoot, sdkSessionsPath, claudeExe, cleanup: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+/** The Write and Edit rules of a folder as Leadwright prints them: forward slashes, a trailing `/**`. */
+export function writeRules(folder: string): string[] {
+  const base = `${folder.replace(/\\/g, "/").replace(/\/+$/, "")}/**`;
+  return [`Write(${base})`, `Edit(${base})`];
 }
 
 /** A success reply of `leadwright task-launch-spec <TASK_ID>` for the fixture. */
 export function specReply(fx: LeadsFixture, overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    contractVersion: 1,
+    contractVersion: 2,
     ok: true,
     command: "task-launch-spec",
     taskId: TASK_ID,
@@ -58,8 +69,9 @@ export function specReply(fx: LeadsFixture, overrides: Record<string, unknown> =
     settingsPath: fx.settingsPath,
     settingsDir: fx.settingsDir,
     tools: ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "AskUserQuestion", "Skill", "Task", "WebFetch", "WebSearch"],
-    allowedTools: ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "Skill", "Task", "Agent", "WebFetch", "WebSearch"],
+    allowedTools: ["Bash(lwcli *)", "Read", "Glob", "Grep", "Skill", "Task", "Agent", "WebFetch", "WebSearch", ...writeRules(fx.workDir)],
     permissionMode: "default",
+    shimPath: fx.shimPath,
     extraArgs: ["--strict-mcp-config", "--setting-sources", "user"],
     pluginDirs: [fx.pluginDir],
     env: {

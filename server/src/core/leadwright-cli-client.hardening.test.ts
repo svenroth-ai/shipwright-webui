@@ -36,7 +36,7 @@ describe("error.code agrees with the exit code", () => {
 
   // @covers FR-01.70
   it("an error given as text (the secrets commands' shape) keeps its message", async () => {
-    const reply = { contractVersion: 1, ok: false, command: "secrets init", error: "already initialised" };
+    const reply = { contractVersion: 2, ok: false, command: "secrets init", error: "already initialised" };
     const { spawn } = scriptedSpawn([{ stdout: reply, code: 7 }]);
     const outcome = await runLeadwrightCli(CHECKOUT, ["secrets", "init"], { spawn: spawn as never });
     expect(leadwrightCliHttp(outcome)).toEqual({ status: 409, body: { error: "invalid_state", message: "already initialised" } });
@@ -47,7 +47,7 @@ describe("error.code agrees with the exit code", () => {
     ["an error without a code", { message: "stale" }],
     ["an error given as text", "stale"],
   ])("outside the secrets commands, %s is failed with an unknown outcome, never what the exit alone says", async (_n, error) => {
-    const reply = { contractVersion: 1, ok: false, command: "state update", error };
+    const reply = { contractVersion: 2, ok: false, command: "state update", error };
     const { spawn } = scriptedSpawn([{ stdout: reply, code: 4 }]);
     const outcome = await runLeadwrightCli(CHECKOUT, ["state", "update", "p"], { spawn: spawn as never });
     expect(outcome).toMatchObject({ kind: "refused", exit: "failed" });
@@ -70,7 +70,7 @@ describe("the child's environment", () => {
     vi.stubEnv("LEADWRIGHT_ASSISTANT", "planner");
     vi.stubEnv("LEADWRIGHT_CONFIG", "/x/daemon-config.json");
     try {
-      const { spawn, calls } = scriptedSpawn([contractReply(), { stdout: { contractVersion: 1, ok: true, command: "state set-status" }, code: 0 }]);
+      const { spawn, calls } = scriptedSpawn([contractReply(), { stdout: { contractVersion: 2, ok: true, command: "state set-status" }, code: 0 }]);
       await runLeadwrightOperatorCli(CHECKOUT, ["state", "set-status", "planner", "inactive"], {
         spawn: spawn as never,
         secretDeps,
@@ -93,7 +93,7 @@ describe("operator call checks and scrubbing", () => {
   it("refuses a CLI whose secrets contract is not version 2, before reading the secret", async () => {
     const readFileSync = vi.fn(() => SECRET);
     const { spawn, calls } = scriptedSpawn([
-      { stdout: { contractVersion: 1, ok: true, command: "contract", secretsContractVersion: 3 }, code: 0 },
+      { stdout: { contractVersion: 2, ok: true, command: "contract", secretsContractVersion: 3 }, code: 0 },
     ]);
     const outcome = await runLeadwrightOperatorCli(CHECKOUT, ["state", "set-status", "p", "inactive"], {
       spawn: spawn as never,

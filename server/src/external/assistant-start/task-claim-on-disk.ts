@@ -60,7 +60,7 @@ export function createTaskClaimOnDisk(file: string, read: ReadTaskFile = readTas
         const r = row as Record<string, unknown>;
         const fields: TaskClaimFields = {};
         if (typeof r.claimedBy === "string") fields.claimedBy = r.claimedBy;
-        if (r.leadTaskKind === "task" || r.leadTaskKind === "skill-check") fields.leadTaskKind = r.leadTaskKind;
+        if (r.leadTaskKind === "task" || r.leadTaskKind === "skill-check" || r.leadTaskKind === "wake") fields.leadTaskKind = r.leadTaskKind;
         Object.assign(fields, readTaskAssistantSession(r)); // WU 4A2: a row with a session record stays the assistant's
         next.set(id, fields);
       }

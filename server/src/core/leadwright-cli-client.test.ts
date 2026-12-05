@@ -18,7 +18,7 @@ import { CHECKOUT, SECRET, contractReply, refusal, scriptedSpawn, secretDeps } f
 describe("runLeadwrightCli — invocation", () => {
   // @covers FR-01.71
   it("runs `node <checkout>/bin/leadwright.mjs <command>` with windowsHide and no shell, stdin closed without --stdin", async () => {
-    const { spawn, calls } = scriptedSpawn([{ stdout: { contractVersion: 1, ok: true, command: "state list", assistants: {} }, code: 0 }]);
+    const { spawn, calls } = scriptedSpawn([{ stdout: { contractVersion: 2, ok: true, command: "state list", assistants: {} }, code: 0 }]);
     const outcome = await runLeadwrightCli(CHECKOUT, ["state", "list"], { spawn: spawn as never, nodePath: "node.exe" });
     expect(outcome.kind).toBe("ok");
     expect(calls[0].command).toBe("node.exe");
@@ -38,7 +38,7 @@ describe("runLeadwrightCli — invocation", () => {
 
   // @covers FR-01.70
   it("sends an input object as ONE JSON object on stdin, with --stdin appended", async () => {
-    const { spawn, calls } = scriptedSpawn([{ stdout: { contractVersion: 1, ok: true, command: "state update" }, code: 0 }]);
+    const { spawn, calls } = scriptedSpawn([{ stdout: { contractVersion: 2, ok: true, command: "state update" }, code: 0 }]);
     await runLeadwrightCli(CHECKOUT, ["state", "update", "planner", "--if-match", "3"], {
       spawn: spawn as never,
       input: { change: { name: "Planner" } },
@@ -86,7 +86,7 @@ describe("runLeadwrightCli — exit codes are respected and mapped to HTTP", () 
 
   // @covers FR-01.71
   it("a reply that disagrees with its exit code is not believed (ok:true under exit 4, ok:false under exit 0)", async () => {
-    const okUnderConflict = await outcomeFor(4, { contractVersion: 1, ok: true, command: "state update" });
+    const okUnderConflict = await outcomeFor(4, { contractVersion: 2, ok: true, command: "state update" });
     expect(okUnderConflict.kind).toBe("transport_failed");
     const refusalUnderZero = await outcomeFor(0, refusal("conflict"));
     expect(refusalUnderZero.kind).toBe("transport_failed");
@@ -102,8 +102,8 @@ describe("runLeadwrightCli — exit codes are respected and mapped to HTTP", () 
 
   // @covers FR-01.71
   it("a reply of another contract version is refused as a contract mismatch, whatever its exit code", async () => {
-    const outcome = await outcomeFor(0, { contractVersion: 2, ok: true, command: "state list" });
-    expect(outcome).toEqual({ kind: "contract_mismatch", expected: 1, actual: 2 });
+    const outcome = await outcomeFor(0, { contractVersion: 1, ok: true, command: "state list" });
+    expect(outcome).toEqual({ kind: "contract_mismatch", expected: 2, actual: 1 });
     expect(leadwrightCliHttp(outcome).status).toBe(502);
   });
 });
@@ -111,7 +111,7 @@ describe("runLeadwrightCli — exit codes are respected and mapped to HTTP", () 
 describe("runLeadwrightOperatorCli — the operator secret", () => {
   // @covers FR-01.71
   it("checks the contract first, then passes the secret on stdin only: never in argv, never in the child's environment", async () => {
-    const { spawn, calls } = scriptedSpawn([contractReply(), { stdout: { contractVersion: 1, ok: true, command: "state set-status" }, code: 0 }]);
+    const { spawn, calls } = scriptedSpawn([contractReply(), { stdout: { contractVersion: 2, ok: true, command: "state set-status" }, code: 0 }]);
     const outcome = await runLeadwrightOperatorCli(CHECKOUT, ["state", "set-status", "planner", "inactive"], {
       spawn: spawn as never,
       secretDeps,
@@ -129,7 +129,7 @@ describe("runLeadwrightOperatorCli — the operator secret", () => {
 
   // @covers FR-01.70
   it("merges the command's own input with the secret into the one stdin object", async () => {
-    const { spawn, calls } = scriptedSpawn([contractReply(), { stdout: { contractVersion: 1, ok: true, command: "state create" }, code: 0 }]);
+    const { spawn, calls } = scriptedSpawn([contractReply(), { stdout: { contractVersion: 2, ok: true, command: "state create" }, code: 0 }]);
     await runLeadwrightOperatorCli(CHECKOUT, ["state", "create", "planner"], {
       spawn: spawn as never,
       secretDeps,
@@ -140,12 +140,12 @@ describe("runLeadwrightOperatorCli — the operator secret", () => {
 
   // @covers FR-01.71
   it("a CLI of another contract version is refused before the operator command runs", async () => {
-    const { spawn, calls } = scriptedSpawn([contractReply(2)]);
+    const { spawn, calls } = scriptedSpawn([contractReply(1)]);
     const outcome = await runLeadwrightOperatorCli(CHECKOUT, ["state", "set-status", "planner", "active"], {
       spawn: spawn as never,
       secretDeps,
     });
-    expect(outcome).toEqual({ kind: "contract_mismatch", expected: 1, actual: 2 });
+    expect(outcome).toEqual({ kind: "contract_mismatch", expected: 2, actual: 1 });
     expect(calls).toHaveLength(1);
   });
 

@@ -102,7 +102,7 @@ describe("start route: refusals before anything starts", () => {
 
   // @covers FR-01.10
   it("Leadwright's refusal is passed on and nothing starts", async () => {
-    const h = harness({ reply: { kind: "refused", exit: "invalidState", reply: { contractVersion: 1, ok: false, error: { message: "inside a session" } } } as LeadwrightCliOutcome });
+    const h = harness({ reply: { kind: "refused", exit: "invalidState", reply: { contractVersion: 2, ok: false, error: { message: "inside a session" } } } as LeadwrightCliOutcome });
     const res = await h.post(daemon);
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe("invalid_state");
