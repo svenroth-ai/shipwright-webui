@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-05-webui-bloat-gate-failclosed",
+  "date": "2026-12-05",
+  "section": "Iterate - change: bloat gate fails closed",
+  "title": "The bloat check stops instead of judging against an empty or shadowed baseline",
+  "context": "The webui bloat-check workflow fell back to an empty baseline when the base commit had none in either place, and the hooks accepted a baseline at both places, a link or a non-file; the gate could then pass without enforcing anything. Leadwright merged the fix (#185); this repo kept the open half of the root-files campaign.",
+  "decision": "The workflow capture and diff steps, anti_ratchet_check.default_baseline and the pre-commit hook stop on a link, a baseline that is not a file, a baseline at both places, an invalid base baseline and a head that would enforce nothing; an unreadable baseline fails closed and answers JSON in --json mode. Reading the new place first and the root second stays.",
+  "consequences": "A shadowed or missing baseline can no longer let the gate pass; the guards exist in three places (workflow, hook, Python) for parity with leadwright; removing the root fallback is the later R4 cleanup.",
+  "rationale": "A gate that can pass by not looking is worse than no gate, because it reads as a green check.",
+  "rejected": "Delegating the shell guards to the Python script: kept for parity with the merged leadwright version; and removing the dual-read now: that is the R4 cleanup, which waits for the unsupported-version rule.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ""
+}

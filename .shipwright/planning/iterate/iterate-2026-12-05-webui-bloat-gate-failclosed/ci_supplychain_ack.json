@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-05-webui-bloat-gate-failclosed",
+  "ci_supplychain_ack": {
+    "run_id": "iterate-2026-12-05-webui-bloat-gate-failclosed",
+    "paths_fingerprint": "1fda87629edd64b758de77db7658c9c0c51f3633e3ce4c6202a54aedd062c099",
+    "consistent_with": "iterate-2026-12-04-webui-config-new-place",
+    "statement": "This change only tightens the bloat-check workflow's own guards (stop on a link, a baseline that is not a file, a baseline at both places, an invalid or empty base baseline). It adds no action, changes no action version or pin, adds no permission and no secret; GitHub-owned actions stay on their mutable tags and third-party actions are untouched. It follows the dual-read decision of the config move and the fail-closed gate merged in leadwright (#185).",
+    "ci_paths": [
+      ".github/workflows/bloat-check.yml"
+    ],
+    "provenance": "commit",
+    "provenance_ref": "5ce8c151fed5099892fe589917ab00a4c7cb03d8"
+  }
+}

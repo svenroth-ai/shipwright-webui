@@ -16,6 +16,9 @@ Vendored from the canonical shipwright implementation at
 # local adaptation (iterate-2026-12-04-webui-config-new-place): the baseline is
 # read from .shipwright/config/ first, then the repo root (release 0.38.0 layout);
 # canonical asks its shared path module, which this repo does not have.
+# local adaptation (iterate-2026-12-05-webui-bloat-gate-failclosed): default_baseline also
+# fails closed on a baseline at both places, one that is not a file or a link at the root,
+# and an unreadable baseline no longer reads as "fail-open" (same change as leadwright #185).
 
 Block rule (state-agnostic): for every entry in
 ``shipwright_bloat_baseline.json``, if measured-LOC > entry.current
@@ -39,11 +42,21 @@ BASELINE_FILENAME = "shipwright_bloat_baseline.json"
 
 
 def default_baseline(project_root: Path) -> Path:
-    """The baseline at its new place when it is there, else at the repo root; a symlink on the way is refused."""
+    """The baseline at its new place when it is there, else at the repo root.
+
+    Fail closed on anything that could let a different file than the reviewed one decide: a link on the
+    way, a baseline that is not a file, or a baseline at both places."""
     moved = project_root / ".shipwright" / "config" / BASELINE_FILENAME
-    if any(p.is_symlink() for p in (moved, moved.parent, moved.parent.parent)):
+    root = project_root / BASELINE_FILENAME
+    if any(p.is_symlink() for p in (moved, moved.parent, moved.parent.parent, root)):
         raise ValueError("refusing a symlinked .shipwright, config folder or baseline")
-    return moved if moved.is_file() else project_root / BASELINE_FILENAME
+    if moved.exists() and not moved.is_file():
+        raise ValueError("the baseline at the new place is not a file")
+    if root.exists() and not root.is_file():
+        raise ValueError("the baseline at the project root is not a file")
+    if moved.is_file() and root.exists():
+        raise ValueError("a baseline exists at both the new place and the project root (remove the root copy)")
+    return moved if moved.is_file() else root
 
 
 def _normalize(p: str) -> str:
@@ -97,9 +110,9 @@ def _load_baseline(target: Path) -> dict | None:
         return None
     try:
         doc = json.loads(target.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:  # ValueError: invalid JSON and invalid UTF-8 alike
         print(
-            f"anti_ratchet: baseline unreadable ({exc!r}) — fail-open",
+            f"anti_ratchet: baseline unreadable ({exc!r})",
             file=sys.stderr,
         )
         return None
@@ -202,8 +215,12 @@ def main(argv: list[str] | None = None) -> int:
     project_root = Path(args.project_root).resolve()
     try:
         baseline_path = Path(args.baseline) if args.baseline else default_baseline(project_root)
+        if args.baseline and baseline_path.is_symlink():
+            raise ValueError("refusing a symlinked baseline")
     except ValueError as exc:  # a link could shadow the reviewed baseline: never a silent skip
         print(f"anti_ratchet_check: {exc} - failing closed", file=sys.stderr)
+        if args.json:
+            print(json.dumps({"status": "error", "reason": "refused-baseline", "ratchets": []}))
         return 1
     doc = _load_baseline(baseline_path)
     if doc is None:

@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-05-webui-bloat-gate-failclosed",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T14:37:04.752071+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T14:37:03.780939+00:00",
+      "disposition": "small change (port of an already reviewed and merged gate); plan, architecture and external code review run at medium and above",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": ".gitattributes",
+          "line": 30,
+          "finding": "The new rule `scripts/hooks/*.py text eol=lf` (and line 29 for pre-commit) only takes effect when git checks a file out again. In this worktree all three hook files still have CRLF line endings on disk (my search found a CRLF at the end of every line: anti_ratchet_check.py 278, build_bloat_diff.py 155, pre-commit 69). In existing clones, pre-commit and anti_ratchet_check.py get rewritten when this PR is pulled because they change. build_bloat_diff.py does not change, so it stays CRLF until a fresh checkout. That one is harmless because it runs as `python <path>`. With read-only tools I could not check what is stored in the index. If the index holds CRLF, git would report the files as modified under the new rule and the commit would need a renormalize.",
+          "suggestion": "Run `git ls-files --eol scripts/hooks/`. Expect `i/lf ... attr/text eol=lf` for all three files. If any shows `i/crlf`, run `git add --renormalize scripts/hooks` in this commit. After that, `git checkout -- scripts/hooks` refreshes the local files.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "scripts/ci/tests/test_bloat_gate_fail_closed.py",
+          "line": 163,
+          "finding": "The shell link guards in the 'Build allowlist diff' step (bloat-check.yml:82) and in pre-commit:17 are tested only with a link at the root baseline. Nothing in shell tests a link at .shipwright, at .shipwright/config or at the new baseline. test_config_new_place.py covers those three cases for the Python guard only. The capture step does have all four link cases now (lines 103-121).",
+          "suggestion": "Optional: add `.shipwright` and `.shipwright/config` link cases to TestBuildAllowlistDiff and TestPreCommitHook, reusing the `links=` parameter of `_repo`.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "scripts/hooks/build_bloat_diff.py",
+          "line": 76,
+          "finding": "This existed before the PR and the new path does not reach it today. `_render` treats any status other than block or skipped as 'no anti-ratchet violation', which includes the 'error' status that refused-baseline and malformed-baseline emit. For refused-baseline the Build step guards stop the job before rendering, so the PR gets no false comment. A malformed head baseline still gets a green comment while the job fails.",
+          "suggestion": "Out of scope here. If anything, add a triage card: render status 'error' as a failing status.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-05T14:37:03.374505+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "NEW HIGH/MEDIUM: none. Conclusion: none of the three findings blocks the merge. Do the `git ls-files --eol` check from the first finding before merging. External LLM review not run (read-only tools only)."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T14:37:03.575055+00:00",
+      "disposition": "CI gate hardening ported from a merged change; no migration, async design, cross-plugin import or irreversible operation",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T14:37:04.468290+00:00",
+      "disposition": "small change (port of an already reviewed and merged gate); plan, architecture and external code review run at medium and above",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T14:37:03.219475+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T14:37:03.979165+00:00",
+      "disposition": "small change (port of an already reviewed and merged gate); plan, architecture and external code review run at medium and above",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T14:37:04.184014+00:00",
+      "disposition": "small change (port of an already reviewed and merged gate); plan, architecture and external code review run at medium and above",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

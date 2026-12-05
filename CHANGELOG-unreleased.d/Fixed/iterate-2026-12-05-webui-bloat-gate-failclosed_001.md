@@ -1,0 +1,1 @@
+the bloat check no longer passes when its baseline is missing, shadowed by a link, a directory or present at both places: the workflow, the pre-commit hook and the anti-ratchet script stop with a clear message
