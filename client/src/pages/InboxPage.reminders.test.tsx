@@ -44,6 +44,7 @@ vi.mock("../components/external/NewIssueModal", () => ({
     ) : null,
 }));
 
+// @covers FR-01.76
 describe("InboxPage - reminders", () => {
   beforeEach(() => {
     window.localStorage.clear();
