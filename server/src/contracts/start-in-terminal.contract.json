@@ -127,6 +127,7 @@
   },
   "errors": [
     { "error": "caller_unverified", "status": 401, "on": ["POST", "GET"], "source": "start-route", "note": "the route was reached without the start auth middleware (it sets the verified caller in the request context); never guessed from a header" },
+    { "error": "wake_start_daemon_only", "status": 409, "on": ["POST"], "source": "start-route", "note": "a wake task is started only by the daemon (it owns the daily brake); the operator's page cannot start or restart one" },
     { "error": "task_not_found", "status": 404, "on": ["POST", "GET"], "source": "start-route" },
     { "error": "leadwright_not_set_up", "status": 404, "on": ["POST", "GET"], "source": "start-route", "note": "no leadwright.json: Leadwright features are absent" },
     { "error": "leadwright_state_unusable", "status": 503, "on": ["POST", "GET"], "source": "start-route", "note": "leadwright.json is present but broken; body carries reason" },

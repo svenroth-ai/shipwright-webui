@@ -155,7 +155,8 @@ export function assistantSessionNotices(store: Pick<LivenessStore, "list">, ptyM
   const out: AggregatedEntry[] = [];
   for (const task of store.list()) {
     const record = task.assistantSession;
-    if (record === undefined || task.state === "done") continue;
+    // A wake task is the daemon's own: no "start it again" from the inbox (the daemon owns the daily brake and the close).
+    if (record === undefined || task.state === "done" || task.leadTaskKind === "wake") continue;
     const starter = sessionAssistant(record);
     const known = starter !== null;
     const base = { kind: "assistant_session" as const, taskId: task.taskId, sessionUuid: task.sessionUuid, taskTitle: task.title, assistant: starter };

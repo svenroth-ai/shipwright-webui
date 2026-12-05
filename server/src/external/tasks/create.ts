@@ -219,10 +219,24 @@ export function registerTasksCreate(
       ...leadFields,
     });
     Object.assign(task, readFixNowTriageId(body), gate.fields);
-    // Retention of finished wake tasks (core/wake-task-retention.ts): the oldest beyond the kept number go with this write.
+    try {
+      await store.persist();
+    } catch (err) {
+      // Not saved: take the new row back out, so a retry with the same key is not answered "reused" for a row that never reached the disk.
+      if ((err as NodeJS.ErrnoException)?.code === "ELOCKED") {
+        store.delete(task.taskId);
+        return c.json({ error: "task_list_locked", message: "the task list is locked, retry" }, 409);
+      }
+      throw err;
+    }
+    // Retention of finished wake tasks (core/wake-task-retention.ts), after the new row is safe: the oldest beyond the kept number go.
+    // A row whose terminal still runs is never removed (its process would be left without a row).
     const assistant = gate.wake ? wakeAssistantOf(task) : null;
-    if (assistant !== null) for (const old of doneWakeTasksToPrune(store.list(), assistant)) store.delete(old.taskId);
-    await store.persist();
+    if (assistant !== null) {
+      const stale = doneWakeTasksToPrune(store.list(), assistant).filter((old) => ptyManager.get(old.taskId) === undefined);
+      for (const old of stale) store.delete(old.taskId);
+      if (stale.length > 0) await store.persist().catch((err) => console.warn(`[wake-retention] prune not saved: ${(err as Error).message}`));
+    }
     return c.json({ task: withLiveSession(task, ptyManager) });
   });
 }

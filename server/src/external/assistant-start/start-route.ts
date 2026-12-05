@@ -132,6 +132,8 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       const task = (await deps.store.refreshRowFromDisk(taskId)) ?? deps.store.get(taskId);
       if (task === undefined) return c.json({ error: "task_not_found" }, 404);
       if (task.state === "done") return c.json({ error: "launch_invalid_state", state: task.state }, 409);
+      // A wake is started only by the daemon, which owns the daily brake; the operator joins a running wake in its terminal.
+      if (caller === "operator" && task.leadTaskKind === "wake") return c.json({ error: "wake_start_daemon_only" }, 409);
       const claimedBy = task.claimedBy;
       if (claimedBy === undefined) return c.json({ error: "task_not_claimed" }, 409);
       if (!ASSISTANT_ID_RE.test(claimedBy) || !Object.hasOwn(state.state.assistants ?? {}, claimedBy)) {

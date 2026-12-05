@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DaemonTokenCheck } from "../../core/leadwright-daemon-token.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
-import { lastActivityMs } from "./liveness-route.js";
+import { assistantSessionNotices, lastActivityMs } from "./liveness-route.js";
 import { SESSION_CLOSE_GRACE_MS, createWakeCloseRouter, endTerminal, endTerminalSoon } from "./wake-close.js";
 
 const TOKEN = "W".repeat(43);
@@ -122,6 +122,16 @@ describe("ending the terminal", () => {
     endTerminalSoon(none.pty, "t-1");
     await vi.advanceTimersByTimeAsync(SESSION_CLOSE_GRACE_MS * 2);
     expect(none.kill).not.toHaveBeenCalled();
+  });
+});
+
+describe("the inbox notices", () => {
+  // @covers FR-01.78
+  it("an interrupted or idle wake is never offered for a restart from the inbox", () => {
+    const record = { runId: "r", assistant: "planner", mode: "start", startedAt: "2026-12-01T10:00:00Z", interruptedAt: "2026-12-01T10:05:00Z", owner: { pid: 1, instance: "x" } };
+    const row = (kind?: string) => ({ taskId: kind ?? "plain", sessionUuid: "u", title: "t", state: "awaiting_external_start", claimedBy: "planner", leadTaskKind: kind, assistantSession: record }) as never;
+    const notices = assistantSessionNotices({ list: () => [row("wake"), row()] }, { idleHint: () => null });
+    expect(notices.map((n) => n.taskId)).toEqual(["plain"]);
   });
 });
 

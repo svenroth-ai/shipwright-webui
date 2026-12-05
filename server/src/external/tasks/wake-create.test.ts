@@ -178,6 +178,38 @@ describe("no task list shows a wake task unless asked (FR-01.78)", () => {
   });
 });
 
+describe("a create that cannot be saved (FR-01.78)", () => {
+  // @covers FR-01.78
+  it("a locked task list answers 409 and leaves no row behind, so a retry with the same key makes the task", async () => {
+    const locked = Object.assign(new Error("locked"), { code: "ELOCKED" });
+    const persist = vi.spyOn(store, "persist").mockRejectedValueOnce(locked);
+    const res = await create(WAKE, DAEMON);
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as Reply).error).toBe("task_list_locked");
+    expect(store.list()).toHaveLength(0);
+    persist.mockRestore();
+    const retry = (await (await create(WAKE, DAEMON)).json()) as Reply;
+    expect(retry.reused).toBeUndefined();
+    expect(store.list()).toHaveLength(1);
+  });
+
+  // @covers FR-01.78
+  it("pruning never removes a done wake task whose terminal still runs", async () => {
+    const make = (n: number) => {
+      const t = store.create({ title: `w${n}`, cwd: LEADS_ROOT });
+      store.patch(t.taskId, { leadTaskKind: "wake", idempotencyKey: `wake:planner:${n}`, idempotencyBodyHash: "0".repeat(64), state: "done", createdAt: new Date(Date.UTC(2026, 11, 1, 0, 0, n)).toISOString() });
+      return t.taskId;
+    };
+    const ids = Array.from({ length: WAKE_DONE_KEEP + 2 }, (_, i) => make(i));
+    const a = new Hono();
+    a.route("/", createTasksRouter({ store, watcher: new SessionWatcher({ projectsDir: "/fake/projects" }), ptyManager: { get: (id: string) => (id === ids[0] ? {} : undefined) }, leadsRoot: LEADS_ROOT, verifyToken }));
+    expect((await create({ ...WAKE, idempotencyKey: "wake:planner:new" }, DAEMON, a)).status).toBe(200);
+    const left = new Set(store.list().map((t) => t.taskId));
+    expect(left.has(ids[0]), "a live terminal keeps its row").toBe(true);
+    expect(left.has(ids[1]), "the next oldest is pruned").toBe(false);
+  });
+});
+
 describe("finished wake tasks are pruned, oldest first (FR-01.78)", () => {
   // @covers FR-01.78
   it("keeps the newest WAKE_DONE_KEEP done wake tasks of the assistant, and leaves other assistants and other tasks alone", async () => {
