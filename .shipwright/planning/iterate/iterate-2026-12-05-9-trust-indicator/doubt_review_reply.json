@@ -1,0 +1,11 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "cross-repo contract re-vendor (Leadwright schema + CLI contract) plus new read path over leadwright.json items",
+  "doubts": [
+    {"severity": "medium", "lens": "boundary & contract", "claim_under_doubt": "the two re-vendored files are byte copies of Leadwright 4e1c4b3", "what_would_resolve_it": "Record evidence that both files equal the commit; the drift test must run against a checkout at 4e1c4b3."},
+    {"severity": "medium", "lens": "hidden coupling & blast radius", "claim_under_doubt": "re-vendoring does not change behaviour for the answer route and the Inbox", "what_would_resolve_it": "Add done and failed rows to the answer-route refusal table and one Inbox test that a finished in-session item is not listed; update the answer-item-check.ts contract line to 4e1c4b3."},
+    {"severity": "low", "lens": "boundary & contract", "claim_under_doubt": "every item counted as approved was an approval the operator saw succeed", "what_would_resolve_it": "A one-line rebuttal that the indicator measures the decision, not the outcome."}
+  ],
+  "summary": "0 high, 2 medium, 1 low. Count correct and read only holds; no breakage of other consumers found; byte equality not proven by the reviewer (no shell)."
+}

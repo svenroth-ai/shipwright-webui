@@ -22,6 +22,7 @@ import { useNavigate } from "react-router-dom";
 import type { AssistantPageView, AssistantWakeView } from "../../../lib/assistantApi";
 import { editErrorText, isConflict } from "../../../lib/assistantEditApi";
 import { EditButton, Sheet } from "./assistantBits";
+import { AssistantApprovedRun } from "./AssistantApprovedRun";
 import { AssistantTrust } from "./AssistantTrust";
 import { SettingsEditDialog, useSaveSettings, type SettingsGroup } from "./AssistantEditDialog";
 
@@ -201,7 +202,15 @@ export function AssistantSettings({ view }: { view: AssistantPageView }) {
         edit="approved by"
         onEdit={open("approver")}
       />
-      <Row label="Stage" value={<StageSwitch view={view} />} />
+      <Row
+        label="Stage"
+        value={
+          <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+            <StageSwitch view={view} />
+            <AssistantApprovedRun view={view} />
+          </span>
+        }
+      />
       <Row label="Reads" value={rootsText(view.readRoots, "Only its own folder")} edit="reads" onEdit={open("roots")} />
       <Row label="Writes" value={rootsText(view.writeRoots, "Only its own folder")} edit="writes" onEdit={open("roots")} />
       <Row label="Budget" value={view.budgetUsd === null ? "No limit set" : `$${view.budgetUsd} per 7 days`} edit="budget" onEdit={open("budget")} />

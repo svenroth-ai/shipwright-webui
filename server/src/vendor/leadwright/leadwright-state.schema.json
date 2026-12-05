@@ -1015,6 +1015,18 @@
             "notice": {
               "type": "boolean"
             },
+            "attempt": {
+              "type": "string",
+              "minLength": 1
+            },
+            "attempts": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "resultTaskId": {
+              "type": "string",
+              "minLength": 1
+            },
             "state": {
               "type": "string",
               "enum": [
@@ -1089,11 +1101,26 @@
             "notice": {
               "type": "boolean"
             },
+            "attempt": {
+              "type": "string",
+              "minLength": 1
+            },
+            "attempts": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "resultTaskId": {
+              "type": "string",
+              "minLength": 1
+            },
             "state": {
               "type": "string",
               "enum": [
                 "approved",
-                "declined"
+                "declined",
+                "executing",
+                "done",
+                "failed"
               ]
             },
             "decidedBy": {

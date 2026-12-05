@@ -104,6 +104,9 @@ describe("itemRefusal", () => {
     expect(itemRefusal(item({ decidedBy: "writer" }), t)).toBe("item_not_approved");
     expect(itemRefusal(item({ decidedBy: undefined }), t)).toBe("item_not_approved");
     expect(itemRefusal(item({ state: "open" }), t)).toBe("item_not_approved");
+    // Leadwright 4e1c4b3 ends an item in done or failed; the daemon never posts a finished item again (WU 9 re-vendor).
+    expect(itemRefusal(item({ state: "done" }), t)).toBe("item_not_approved");
+    expect(itemRefusal(item({ state: "failed" }), t)).toBe("item_not_approved");
     expect(itemRefusal(item({ notice: true }), t)).toBe("item_not_approved");
     expect(itemRefusal(item({ sessionTaskId: "t2" }), t)).toBe("item_mismatch");
     expect(itemRefusal(item({ ref: "a-2" }), t)).toBe("item_mismatch");

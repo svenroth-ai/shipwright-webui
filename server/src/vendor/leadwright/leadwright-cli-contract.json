@@ -50,8 +50,8 @@
     "output approve <id> [--reason <text>]": "the operator (operator secret) or the assistant named as approver of the output's creator, from its own task; never the creator itself (denied and audited). The operator's approve sets approved; an assistant's approve opens one assistant_approval item for the operator and the output stays proposed (result awaiting-operator), unless the operator trusts that approver for that assistant and the approver is in stage acts (then approved; below acts a trusted approval still waits for the confirm). A fourth approve or reject of one pair without an approval in between opens a brake item instead (result braked). Approved appends an output_approved event to the daemon config's eventJournalPath (event; eventSkipped when there is none, audited as output_approved_event_skipped on the creator's log), from which every assistant waking on that output is woken once; a missing event (a failed append, no journal at the time, a process killed after the state write) is appended by the daemon's next tick",
     "output reject <id> --reason <text>": "the operator, or the creator's approver from its own task; sets rejected with the reason and closes the output's open items; counts a round like approve",
     "output confirm <id> [--reason <text>]": "operator only; confirms the open assistant_approval item of that output: the output becomes approved (approvedBy the approving assistant) and the output_approved event is appended",
-    "item approve <item id> [--reason <text>] [--if-match <rev>]": "operator only; --if-match <rev>: the item's revision as read (inbox list, proposal show); a stale one is a conflict and nothing changes; a missing one still approves with an audited deprecation warning (reply warning), and will be refused once the Inbox sends it (wake-session 3B/5); a watcher_answer item carries answerLength (UTF-16 code units of the full answer) and answerSha256 (sha256 hex of its UTF-8 bytes) and notice (true: it only tells the operator something, approving it sends nothing); a decided item may carry decidedBy operator-turn:<turn> and consentText; output_approval: approves the output; assistant_approval: confirms it; message: the held message is delivered and its recipient woken (it counts one round; past the round brake its pair and topic start again at one; a reply marks the message it answers answered); card_proposal: creates the card a proposes beat asked for, under the acts rules (at most 5 per beat, budget gate, the assistant's action and working folder); other kinds are refused (validation)",
-    "item decline <item id> --reason <text> [--if-match <rev>]": "operator only; --if-match as for item approve; output_approval: rejects the output; assistant_approval: declines the item, the output stays proposed; message: refused (it counts no round); card_proposal: closed, no card",
+    "item approve <item id> --if-match <rev> [--reason <text>]": "operator only; --if-match <rev>: the item's revision as read (inbox list, proposal show); a stale one is a conflict and nothing changes; a missing one is a usage error (wake-session 5: the Inbox sends it); a watcher_answer item carries answerLength (UTF-16 code units of the full answer) and answerSha256 (sha256 hex of its UTF-8 bytes) and notice (true: it only tells the operator something, approving it sends nothing); a decided item may carry decidedBy operator-turn:<turn> and consentText; output_approval: approves the output; assistant_approval: confirms it; message: the held message is delivered and its recipient woken (it counts one round; past the round brake its pair and topic start again at one; a reply marks the message it answers answered); card_proposal: creates the card a proposes beat asked for, under the acts rules (at most 5 per beat, budget gate, the assistant's action and working folder); task_proposal and watcher_answer (not a notice): approved, and the daemon executes it on its next tick, once, outside the lock (state executing, then done or failed with the reason; the item id is the idempotency key, a task proposal creates its task, a proposes watcher's answer goes through the answer route); other kinds are refused (validation)",
+    "item decline <item id> --reason <text> --if-match <rev>": "operator only; --if-match as for item approve (required); output_approval: rejects the output; assistant_approval: declines the item, the output stays proposed; message: refused (it counts no round); card_proposal: closed, no card; task_proposal: declined, no task",
     "state trust set <id> --approver <approver>": "operator only; the operator trusts that approver's approvals of this assistant's outputs (they no longer wait for a confirm); the approver must be the assistant's approver; succeeds with a warning when fewer than 10 of its approvals were confirmed unchanged",
     "state trust clear <id> --approver <approver>": "operator only; switches the trust off again",
     "task-launch-spec <taskId> --webui-checkout <folder>": "the launcher only (denied inside an assistant session); for a task claimed by an active assistant: writes the task's guard settings into <leadsRoot>/.task-settings/ (a task, skill-check or wake task: the stage perimeter, i.e. the shell gate, tool fence and file guard of unit 2A, with no bare Bash, Write or Edit in allowedTools, and shimPath; a wake task only when runtime.wakeTasks, and a skill-check task only when runtime.skillCheckTasks, records its id for its claimer; the launch is refused while an enabled plugin carries a PreToolUse hook not listed in the daemon config approvedHooks, and while dist/ is missing or built from other source) and returns the launch (kind task, skill-check or wake; cwd, settingsPath, tools, allowedTools, permissionMode default, extraArgs, pluginDirs, env, claudeOnlyEnv, firstPromptLine; for an acts assistant's task also controlHint: the stored answer of control.py check with its freshness; the launch never runs or waits for the check, a missing or stale answer starts one background refresh per assistant, and the hint never refuses the launch); an unclaimed task, a claimedBy that is not an active assistant, or a skill that does not resolve under skillRoots is refused and no guard file is written",
@@ -60,6 +60,7 @@
     "learning observations": "an assistant's own command from its session, any stage; read; the excerpts the assistant's own extractor wrote (pointer session:time:number, time, text cut at 600 characters; at most the newest 20), never another assistant's; this is how a session reads them, since the folder is closed to its file tools",
     "learning propose (--text <text> | --text-file <file>) (--evidence-turn <turn> | --evidence-quote <quote> --source <ref>)": "an assistant's own session, any stage; opens one learning decision (a learning.* key) in decisions-proposed.md that the operator countersigns; the skill and the learnings file are never written. --evidence-turn must be a turn of the session's own transcript that task turns marks usable; --evidence-quote needs --source (an excerpt pointer session:time:number, checked against the assistant's own observations); no evidence, an unusable turn or a quote without its source is refused and nothing is stored; the same text again is a duplicate (refused)",
     "proposal show <item id>": "an assistant's own session; read; the caller's own OPEN item exactly: id, kind, rev, a one-line summary, and the full text (a task proposal's text, a watcher_answer item's kept answer, a message's text), for task_proposal, watcher_answer and message items only (the kinds whose full text it can reproduce; a watcher_answer whose kept answer is missing or does not match answerSha256 fails instead of showing the preview); a missing item and another assistant's item answer the same (not-found); for a watcher_answer item answerLength (UTF-16 code units of the full answer) and answerSha256 and the notice flag. A later proposal go (unit 5) finds this reply in the session's transcript",
+    "proposal go <item id> --if-match <rev> --consent-turn <turn>": "an assistant's own session (acts or proposes; the shell gate refuses it to a watches assistant and the CLI's stage check too); the session-side DECISION of its own open item: the operator typed their yes in the terminal after lwcli proposal show printed the item, and the assistant passes that turn. The CLI never reads the words (no keyword detection); it checks facts, and any failure decides nothing: the item is this session's own, open, a task_proposal, a watcher_answer (not a notice) or a message, and at --if-match <rev> (stale or already decided: conflict); the session's own transcript holds the tool result of lwcli proposal show <id> at that rev from a foreground Bash call in the main thread (matched by tool_use_id, exact command, never assistant-printed text, a Read or a subagent), <turn> is the first operator turn after it and was typed later, no other proposal show lies between; the turn is a human turn typed in the terminal, not the first prompt and not an answer sent through the answer route, and has not consented to another item. Then the item is approved as the Inbox's Approve would (decidedBy operator-turn:<turn>, the turn text stored as consentText) and the DAEMON executes it on its next tick, once, whichever path decided first (the other gets conflict). Residual risk: a misread affirmative executes the one item just shown",
     "task create --title <title> (--text <text> | --text-file <file>)": "an assistant's own session only (denied to the operator, an anonymous caller and a watches assistant; the stage is read from leadwright.json); never creates a task itself: an acts assistant stores a request (request) the daemon executes on its next tick, outside any lock, through the WebUI task create with the idempotency key request:<assistant>:<request id> (a retried execution creates no second task); a proposes assistant opens a task_proposal item (title, text and the session task are kept; nothing is created); at most 5 tasks per session: the sixth opens a brake item and stores no request (braked); the same title and text again returns the request it made (repeated). --text-file: see session answer",
     "session answer <watched task id> --turn-ref <ref> (--text <text> | --text-file <file>)": "an assistant's own session only, and only the assistant watchedBy names for that task (anyone else, and an answer aimed at the caller's own task, is denied); never sends: an acts watcher stores a request the daemon's watcher sender sends on its next tick within the existing brakes (one answer per turn, three per session per hour), a proposes watcher opens a watcher_answer item and nothing is sent, a watches assistant is denied; the answer is at most 4000 characters. --text-file <file> (also on message send and message reply): the text is read from a plain file (one hard link, at most 64000 bytes) whose real path lies inside the caller's own <leadsRoot>/<id>/work/; a path outside it (.., an absolute path, a link or junction on the way) or an oversized file is denied and stores nothing; give exactly one of --text, --text-file or --stdin",
     "secrets <init|rotate [operator|daemon]|status>": "the credentials of schemas/secrets-contract.json; its reply also carries secretsContractVersion"
@@ -2341,9 +2342,6 @@
           },
           "eventSkipped": {
             "type": "string"
-          },
-          "warning": {
-            "type": "string"
           }
         },
         "required": [
@@ -2414,9 +2412,6 @@
             ]
           },
           "eventSkipped": {
-            "type": "string"
-          },
-          "warning": {
             "type": "string"
           }
         },
@@ -2916,6 +2911,62 @@
           "assistant",
           "taskId",
           "closed"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "proposal go"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "state": {
+            "type": "string"
+          },
+          "decidedBy": {
+            "type": "string"
+          },
+          "consentTurn": {
+            "type": "string"
+          },
+          "consentText": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "kind",
+          "rev",
+          "state",
+          "decidedBy",
+          "consentTurn",
+          "consentText"
         ],
         "additionalProperties": {}
       },

@@ -46,6 +46,7 @@ function view(over: Partial<AssistantPageView> = {}): AssistantPageView {
     output: "content plan",
     approver: null,
     trustsApprover: false,
+    approvedInARow: null,
     readRoots: [],
     writeRoots: ["C:/content/drafts"],
     budgetUsd: 20,

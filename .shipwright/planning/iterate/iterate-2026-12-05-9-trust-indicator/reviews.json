@@ -1,0 +1,351 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-05-9-trust-indicator",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T17:30:13.831564+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 13,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "approvedInARow` filters by `assistantId`, but the spec's kinds have different ownership semantics: `message` counts only when this assistant is the proposes sender, `output_approval` only for its own outputs, while `task_proposal`/`watcher_answer` belong to it directly. The plan names the kind filter but not the per-kind ownership predicate; a naive `assistantId` match could miscount (e.g., another assistant's message routed to this assistant's stream, or this assistant's `watcher_answer` on someone else's task — is that a \"proposal in a row\" by this assistant?). The spec's `watcher_answer` (not a notice) and `output_approval` of its outputs wording suggests the brief has specific per-kind rules.",
+          "suggestion": "Before coding, write down the exact per-kind ownership predicate (which field on each item kind identifies the proposing assistant: sender, owner, task owner, etc.) and encode it in the plan and tests. Verify against actual items in the Leadwright schema at 4e1c4b3, not the brief.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The plan says \"the items slice\" the page already reads. If the server view truncates items (pagination, most-recent-N, or per-page slice), the streak count is silently capped or wrong — e.g., 12 approvals in a row with a 10-item slice shows \"10\", which is fine as a hint, but an older declined item falling outside the slice would inflate the count with no bound.",
+          "suggestion": "Confirm whether the reader sees the full decided history. If truncated, either compute from the full state file server-side (read-only, cheap) or cap the display (\"10+\") and document the truncation. Since it's read-only and derived, reading the full file for this computation is the safer call.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "Counting `failed` as approved. The decision was an approval, so per the letter of the spec it belongs in the run — but an operator reading \"5 in a row approved\" where one of the five failed is mildly misleading as a trust signal. Defensible either way; the plan's choice matches \"approved decision\" semantics.",
+          "suggestion": "Keep, but add a test with a `failed` item in the streak to lock the semantics; if the brief's examples show otherwise, follow the brief.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Re-vendoring both files as byte copies of 4e1c4b3 is a wide blast radius for a display-only hint: widening `LeadwrightItemState` and re-vendoring the schema changes validation behavior for all consumers of the vendored schema in this repo, not just this feature. If any existing code branches on \"itemsInvalid\" or the narrower state union, state files from the new revision that were previously rejected will now validate and flow into existing paths.",
+          "suggestion": "Check every reader of the vendored schema for behavior tied to the old state set. Grep for `approved|declined` consumers beyond this unit and confirm they handle `executing`/`done`/`failed` sensibly (or at least don't crash). One or two regression tests on an existing consumer would cover this.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Ordering by `at` ties broken by item id — acknowledged in Risks, and acceptable for a hint. But note `at` is opening time; a declined old item opened long ago but decided just now sorts behind newer-opened approved items, so the streak can overcount exactly when the operator's freshest signal was a decline. That's the one case where the hint lies in the wrong direction.",
+          "suggestion": "If the schema carries any decision-adjacent field (turn id in `operator-turn:<turn>` could be a proxy for decision order), consider sorting by turn where available; otherwise accept and note it in the UI copy or plan.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "Cross-repo gate is correctly stated (LW 5 merged on origin/main before claiming), and the plan reads the schema from the merged revision rather than the brief — good. No missing prerequisites beyond the re-vendor step already in the plan.",
+          "suggestion": "Pin the fetched revision hash in the vendor-record and assert it in a test so the vendored files can't silently drift from the recorded revision.  No security concerns: this is read-only derived display data with no new commands, no auth surface, and no operator-visible actuation. The \"no stage changes, no new action\" acceptance criterion is respected by design (display-only component, no control).  Overall assessment: Sound, appropriately minimal approach that correctly treats the count as derived state rather than stored. The two medium findings — per-kind ownership predicate and item-slice truncation — need explicit resolution before implementation, since both can silently produce wrong counts; everything else is refinement.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "approvedInARow(items, assistantId)` does not say which field ties each kind to the assistant. The spec defines this differently per kind: - `message` is scoped by sender (\"from a proposes sender\"). - `output_approval` is scoped by output owner (\"of its outputs\"). - `task_proposal` and `watcher_answer` presumably use a proposer or watcher id.  If one generic field is used, items can be silently miscounted. For example, a message to the assistant could be counted, or an output approval for another assistant's output.",
+          "suggestion": "In step 2, name the exact schema field per kind, read from 4e1c4b3. Add one test per kind with a foreign-assistant item placed between matching ones; it must be skipped and must not stop the run.  ### 2. `failed` counted as approved needs verification against the dispatch code",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Treating `executing`, `done` and `failed` as approved assumes each of them is only reachable after an approve decision. If `lib/item-dispatch.ts` can move an item to `failed` before or without a decision (for example a dispatch or validation failure, or an expiry), it would wrongly extend the run.",
+          "suggestion": "Confirm in `item-dispatch.ts` that every path into `failed` passes through `approved` with `decidedBy` set. As a guard, count `failed` only when `decidedBy` is present. Cite the path:line in the iterate spec.  ### 3. Widening `LeadwrightItemState` may break existing exhaustive handling",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Adding `executing`, `done` and `failed` to the union affects every existing consumer: Inbox rendering, status badges, filters for \"open\" items, and any `switch` with a `never` default. Those consumers may fail to compile or quietly treat the new states as unknown or open. Re-vendoring `leadwright-cli-contract.json` also pulls in the 3A–4C changes for commands this repo already calls.",
+          "suggestion": "Grep every use of `LeadwrightItemState` and of item `state` comparisons, and handle the new states explicitly. This is very likely an existing bug fix, since post-LW5 state files currently read as `itemsInvalid`; note it as such. - Diff the CLI contract between e5ea56f and 4e1c4b3, and run the contract and consumer tests before building on it.  ### 4. The acceptance test must cover both operator forms together",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The acceptance criterion requires approvals from both the Inbox and in-session. The plan reasons through the operator forms correctly but does not commit to a mixed test.",
+          "suggestion": "Write the AC test with five approved items that mix `\"you\"` and `operator-turn:<n>`, then a declined sixth, plus an assistant-approver decline in between that is skipped. Record the brief's wrong value (`operator`) as a gap in the iterate spec, as the plan intends. Do not accept the literal `operator` as a value.  ### 5. Ordering by `at` diverges from the \"most recent decided\" in the spec",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The plan already notes this risk. Concretely, an item opened earlier but declined most recently will not break a run of later-opened approvals. The schema has no decision time, so this is the best available order.",
+          "suggestion": "Accept it, but state the divergence in the iterate spec as a documented gap against the AC wording, not only in the plan. Make sure the tie-break on id is deterministic: use plain string comparison, not a locale compare.  ### 6. Singular wording at N=1",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "At a count of 1 the line reads \"1 proposals in a row approved\".",
+          "suggestion": "Pluralize, for example \"1 proposal approved\" / \"N proposals in a row approved\".  ### 7. Proportionality",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The scope is right-sized: a pure function, one view field mirrored on the client, and one small component. There is no new command and no stored state. A separate `AssistantApprovedRun.tsx` for a single line is fine if the Stage row component is already large; otherwise inline it.",
+          "suggestion": "None required.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-05T17:29:17.708159+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Review Findings\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** `approvedInARow` filters by `assistantId`, but the spec's kinds have different ownership semantics: `message` counts only when *this assistant* is the proposes sender, `output_approval` only for *its own* outputs, while `task_proposal`/`watcher_answer` belong to it directly. The plan names the kind filter but not the per-kind ownership predicate; a naive `assistantId` match could miscount (e.g., another assistant's message routed to this assistant's stream, or this assistant's `watcher_answer` on someone else's task — is that a \"proposal in a row\" by this assistant?). The spec's `watcher_answer` (not a notice) and `output_approval` of *its outputs* wording suggests the brief has specific per-kind rules.\n  **Suggestion:** Before coding, write down the exact per-kind ownership predicate (which field on each item kind identifies the proposing assistant: sender, owner, task owner, etc.) and encode it in the plan and tests. Verify against actual items in the Leadwright schema at 4e1c4b3, not the brief.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** The plan says \"the items slice\" the page already reads. If the server view truncates items (pagination, most-recent-N, or per-page slice), the streak count is silently capped or wrong — e.g., 12 approvals in a row with a 10-item slice shows \"10\", which is fine as a hint, but an *older declined item falling outside the slice* would inflate the count with no bound.\n  **Suggestion:** Confirm whether the reader sees the full decided history. If truncated, either compute from the full state file server-side (read-only, cheap) or cap the display (\"10+\") and document the truncation. Since it's read-only and derived, reading the full file for this computation is the safer call.\n\n- **Category: approach — Severity: low**\n  **Finding:** Counting `failed` as approved. The decision was an approval, so per the letter of the spec it bel […truncated]\n\n[opus] # Review: Trust indicator (FR-01.80)\n\n### 1. Attribution of items to the assistant is not specified per kind\n- **Category:** approach\n- **Severity:** medium\n- **Finding:** `approvedInARow(items, assistantId)` does not say which field ties each kind to the assistant. The spec defines this differently per kind:\n  - `message` is scoped by sender (\"from a proposes sender\").\n  - `output_approval` is scoped by output owner (\"of its outputs\").\n  - `task_proposal` and `watcher_answer` presumably use a proposer or watcher id.\n\n  If one generic field is used, items can be silently miscounted. For example, a message *to* the assistant could be counted, or an output approval for another assistant's output.\n- **Suggestion:** In step 2, name the exact schema field per kind, read from 4e1c4b3. Add one test per kind with a foreign-assistant item placed between matching ones; it must be skipped and must not stop the run.\n\n### 2. `failed` counted as approved needs verification against the dispatch code\n- **Category:** edge-case\n- **Severity:** medium\n- **Finding:** Treating `executing`, `done` and `failed` as approved assumes each of them is only reachable after an approve decision. If `lib/item-dispatch.ts` can move an item to `failed` before or without a decision (for example a dispatch or validation failure, or an expiry), it would wrongly extend the run.\n- **Suggestion:** Confirm in `item-dispatch.ts` that every path into `failed` passes through `approved` with `decidedBy` set. As a guard, count `failed` only when `decidedBy` is present. Cite the path:line in the iterate spec.\n\n### 3. Widening `LeadwrightItemState` may break existing exhaustive handling\n- **Category:** risk\n- **Severity:** medium\n- **Finding:** Adding `executing`, `done` and `failed` to the union affects every existing consumer: Inbox rendering, status badges, filters for \"open\" items, and any `switch` with a `never` default. Those consumers may fail to compile or quietly treat the new states as unkn […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "opus": "approve"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/org/trust-run.ts",
+          "line": 44,
+          "finding": "The sort comparator packs NaN guarding, a descending time order and a descending id tie-break into one expression; the NaN branch cannot run on the page path; the header does not say the tie-break is descending.",
+          "suggestion": "Parse at once, drop the NaN guard from the comparator, say 'ties by item id, descending' in the header.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-05T17:32:24.671939+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "884a83532100dc01291588bd64ee7c7d3274021e",
+      "reviewer_notes": "AC1 and AC2 are covered by the route test and the component test. Contract facts checked against the re-vendored schema. Widening LeadwrightItemState: existing state checks are positive checks, so done/failed items are ignored there. Judgement call for the PO: the schema has a card_proposal kind that PROPOSAL_KINDS leaves out, as the spec's four-kind list does."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": null,
+          "line": null,
+          "finding": "the two re-vendored files are byte copies of Leadwright 4e1c4b3",
+          "suggestion": "Record evidence that both files equal the commit; the drift test must run against a checkout at 4e1c4b3.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius",
+          "file": null,
+          "line": null,
+          "finding": "re-vendoring does not change behaviour for the answer route and the Inbox",
+          "suggestion": "Add done and failed rows to the answer-route refusal table and one Inbox test that a finished in-session item is not listed; update the answer-item-check.ts contract line to 4e1c4b3.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": null,
+          "line": null,
+          "finding": "every item counted as approved was an approval the operator saw succeed",
+          "suggestion": "A one-line rebuttal that the indicator measures the decision, not the outcome.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-05T17:36:03.959780+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "5785c8445be500842cf5aac3b78f86c40b1b5377"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/external/org/trust-run.ts (sort comparator)",
+          "line": null,
+          "finding": "Number.isNaN(y.t) ? 0 : y.t` maps an unparseable `at` to 0, so an item with a malformed timestamp is silently treated as the oldest rather than skipped; combined with the documented \"no decision time\" gap, a declined item with a bad `at` never stops the count. The code documents the decision-time gap honestly, so this is a refinement, not a blocker.",
+          "suggestion": "either skip items whose `at` fails to parse, or leave as documented known gap.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/external/org/trust-run.ts (decidedByOperator)",
+          "line": null,
+          "finding": "The spec names `operator` and `operator-turn:<turn>` as the approved forms, but the implementation counts `you` and `operator-turn:` and explicitly skips a literal `decidedBy: \"operator\"`. The hard rules say \"if the code disagrees with the brief, the code wins and the iterate spec records the gap,\" and the comment records exactly this with the Leadwright contract citation (`OPERATOR_APPROVER === \"you\"`). Correct behavior, but confirm this gap is recorded in the iterate spec as required.",
+          "suggestion": "Ensure the sub-iterate spec notes the `operator` → `you` discrepancy; no code change needed.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/core/leadwright-state-items.ts (comment only) — the diff updates `LeadwrightItemState` and `VENDORED_LEADWRIGHT_REVISION` to 4e1c4b3 but shows no diff to the vendored `leadwright-state.schema.json` itself.",
+          "line": null,
+          "finding": "If the schema file was not actually re-vendored in this unit (the comment claims it was), real state files containing `done`/`failed` would still read as `itemsInvalid`, silently making `approvedInARow` null everywhere. The route test only passes if the schema accepts `failed`, which suggests it was updated — but the schema change isn't visible here, so verify it landed in the same commit.",
+          "suggestion": "Confirm the vendored schema file with `done`/`failed` is part of this change set; if not, add it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/src/components/org/assistant/AssistantApprovedRun.test.tsx (second and third tests)",
+          "line": null,
+          "finding": "The tests are behavioral, not vacuous: they assert exact text, absence of the indicator for non-proposes stages/null/zero, unchanged radio triple, no links/buttons, and no enclosing button. `approvedRunText` is also unit-tested for singular/plural. The server tests cover Inbox and in-session decisions, all five approved states, declined-stops-count, damaged-items null, and non-proposes null. One small gap: no client test for a count of exactly 1 rendered in the Stage row (only via the pure function), and no server test where the newest proposal is declined by an assistant approver while an older one is operator-approved (covered in trust-run.test.ts at the unit level, which is acceptable).",
+          "suggestion": "None required; coverage is adequate.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/src/components/org/assistant/AssistantSettings.tsx (Stage row change)",
+          "line": null,
+          "finding": "Wrapping the Stage row's value in a span is a layout change; the test asserts the three radio segments and `data-setting`/testids survive. Existing AssistantPage tests were updated with the new required `approvedInARow` field, so fixture drift is handled. No regression found.  Both acceptance criteria are implemented and tested: 5-in-a-row after a decline, and read-only with no stage change or new action (verified by explicit no-link/no-button assertions). No security issues: read-only, state file remains the trust boundary, no new inputs reach sensitive sinks.  Overall: sound implementation with honest, documented gaps; ship after confirming the vendored schema file is actually part of the change.  SHIPWRIGHT_VERDICT: approve",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "server/src/core/leadwright-state-items.ts",
+          "line": 32,
+          "finding": "Two new states, `done` and `failed`, now reach every consumer of item state. Before this change, a state file holding them read as `itemsInvalid` and these items never surfaced. Code outside the diff that branches on `state` could now mis-handle them: - the Inbox/answer view - `answer-item-check.ts` - any `state === \"approved\" || \"executing\"` checks  Two likely failures are showing a `done` item as undecided and allowing an answer to it. A non-exhaustive `switch` or `if`-chain compiles without warning, so `tsc` will not catch this.",
+          "suggestion": "Grep for every read of `item.state` and `LeadwrightItemState`. Confirm that `done` and `failed` are treated as terminal and decided, especially in the answer route's \"already decided\" guard. Add one test there for a `done` item.  2. Spec: the re-vendored schema file is not in the diff",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "server/src/types/leadwright-vendor-revision.ts",
+          "line": 20,
+          "finding": "VENDORED_LEADWRIGHT_REVISION` moves to `4e1c4b3`, and the comment in `leadwright-state-items.ts` says the schema was re-vendored. However, `leadwright-state.schema.json` does not appear in the diff. If the schema still rejects `executing`, `done` or `failed`, a real state file holding them makes the whole items subtree `itemsInvalid`. The indicator would then be null, and so would anything else that reads items. - The integration test at `org-assistant.test.ts:+138` writes `done`, `failed` and `executing` items and expects 5. - So if that test passes, the schema was updated and the diff is simply incomplete as shown.",
+          "suggestion": "Confirm the schema file change is part of this commit. If it was missed, include it.  3. Edge case: a declined item with an unparseable `at` never stops the count",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/external/org/trust-run.ts",
+          "line": 44,
+          "finding": "An unparseable `at` gives a `NaN` timestamp, which the sort maps to 0 (the oldest position). A declined item with a malformed `at` therefore sorts last and cannot stop the run, so the hint over-states trust. This only matters if the schema does not enforce `date-time` format on `at`.",
+          "suggestion": "Choose one of these: - Skip items whose `at` is not parseable. - Treat a `NaN` timestamp as newest, so a doubtful decline stops the count.  Add a test for whichever you pick.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-05T17:32:07.153096+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Findings:\n\n- Category: edge-case\n  Severity: low\n  File: server/src/external/org/trust-run.ts (sort comparator)\n  Finding: `Number.isNaN(y.t) ? 0 : y.t` maps an unparseable `at` to 0, so an item with a malformed timestamp is silently treated as the oldest rather than skipped; combined with the documented \"no decision time\" gap, a declined item with a bad `at` never stops the count. The code documents the decision-time gap honestly, so this is a refinement, not a blocker.\n  Suggestion: either skip items whose `at` fails to parse, or leave as documented known gap.\n\n- Category: edge-case\n  Severity: low\n  File: server/src/external/org/trust-run.ts (decidedByOperator)\n  Finding: The spec names `operator` and `operator-turn:<turn>` as the approved forms, but the implementation counts `you` and `operator-turn:*` and explicitly skips a literal `decidedBy: \"operator\"`. The hard rules say \"if the code disagrees with the brief, the code wins and the iterate spec records the gap,\" and the comment records exactly this with the Leadwright contract citation (`OPERATOR_APPROVER === \"you\"`). Correct behavior, but confirm this gap is recorded in the iterate spec as required.\n  Suggestion: Ensure the sub-iterate spec notes the `operator` → `you` discrepancy; no code change needed.\n\n- Category: test\n  Severity: low\n  File: server/src/core/leadwright-state-items.ts (comment only) — the diff updates `LeadwrightItemState` and `VENDORED_LEADWRIGHT_REVISION` to 4e1c4b3 but shows no diff to the vendored `leadwright-state.schema.json` itself.\n  Finding: If the schema file was not actually re-vendored in this unit (the comment claims it was), real state files containing `done`/`failed` would still read as `itemsInvalid`, silently making `approvedInARow` null everywhere. The route test only passes if the schema accepts `failed`, which suggests it was updated — but the schema change isn't visible here, so verify it landed in the same commit.\n  Suggestion: Confirm the vendored schem […truncated]\n\n[opus] # Review: Trust indicator (WU 9, FR-01.80)\n\n## Findings\n\n**1. Regression: widening `LeadwrightItemState` may affect existing consumers outside the diff**\n- Category: regression\n- Severity: medium\n- File:line: `server/src/core/leadwright-state-items.ts:32`\n- Finding: Two new states, `done` and `failed`, now reach every consumer of item state. Before this change, a state file holding them read as `itemsInvalid` and these items never surfaced. Code outside the diff that branches on `state` could now mis-handle them:\n  - the Inbox/answer view\n  - `answer-item-check.ts`\n  - any `state === \"approved\" || \"executing\"` checks\n\n  Two likely failures are showing a `done` item as undecided and allowing an answer to it. A non-exhaustive `switch` or `if`-chain compiles without warning, so `tsc` will not catch this.\n- Suggestion: Grep for every read of `item.state` and `LeadwrightItemState`. Confirm that `done` and `failed` are treated as terminal and decided, especially in the answer route's \"already decided\" guard. Add one test there for a `done` item.\n\n**2. Spec: the re-vendored schema file is not in the diff**\n- Category: spec\n- Severity: low\n- File:line: `server/src/types/leadwright-vendor-revision.ts:20`\n- Finding: `VENDORED_LEADWRIGHT_REVISION` moves to `4e1c4b3`, and the comment in `leadwright-state-items.ts` says the schema was re-vendored. However, `leadwright-state.schema.json` does not appear in the diff. If the schema still rejects `executing`, `done` or `failed`, a real state file holding them makes the whole items subtree `itemsInvalid`. The indicator would then be null, and so would anything else that reads items.\n  - The integration test at `org-assistant.test.ts:+138` writes `done`, `failed` and `executing` items and expects 5.\n  - So if that test passes, the schema was updated and the diff is simply incomplete as shown.\n- Suggestion: Confirm the schema file change is part of this commit. If it was missed, include it.\n\n**3. Edge case: a declined item […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "opus": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T17:31:14.375715+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "884a83532100dc01291588bd64ee7c7d3274021e"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T17:29:47.744527+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T17:29:17.832426+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

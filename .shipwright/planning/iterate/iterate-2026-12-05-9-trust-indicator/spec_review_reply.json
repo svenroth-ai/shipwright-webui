@@ -1,0 +1,6 @@
+{
+  "stage": "spec-compliance",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "Both acceptance criteria are met and the diff stays inside the unit's scope. AC1: trust-run.ts approvedInARow sorts the assistant's operator-decided proposal items newest first and stops at the first decline; both decidedBy forms (you, operator-turn:) count; the page view sets the field only for proposes; the route test builds the AC fixture (five approved, sixth declined) and expects 5. AC2: AssistantApprovedRun is a plain status span with no handler; the Stage row test asserts the same three radio segments, the stage unchanged and no button or link. Nothing writes, no new Leadwright command. Recorded deviations accepted: decidedBy is 'you' not 'operator'; 'most recent' is by opened time (Leadwright records no decision time, known gap); a count of 0 shows nothing. Re-vendoring the schema and widening LeadwrightItemState is the minimal shared touch needed for AC1. Not checked by the reviewer: that the vendored JSON files are byte copies of Leadwright 4e1c4b3 (outside the supplied diff)."
+}

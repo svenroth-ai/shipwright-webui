@@ -25,11 +25,11 @@ export type LeadwrightItemKind =
   | "task_proposal";
 
 /**
- * `executing`: Leadwright 5 marks an approved item `executing` before it posts (brief 6). The vendored schema
- * (e5ea56f) does not list that state yet, so a state file holding one reads as `itemsInvalid` until Leadwright 5
- * ships the schema change and this repo re-vendors it; the answer route accepts it already (answer-item-check.ts).
+ * `executing`, `done`, `failed`: Leadwright 5 (4e1c4b3) marks an approved item `executing` before the daemon carries it
+ * out, then `done` or `failed` (brief 6). The schema vendored from 4e1c4b3 lists them (wake-session WU 9 re-vendored
+ * it; before that, a state file holding one read as `itemsInvalid`).
  */
-export type LeadwrightItemState = "open" | "gone" | "approved" | "executing" | "declined";
+export type LeadwrightItemState = "open" | "gone" | "approved" | "executing" | "done" | "failed" | "declined";
 
 /** One item record — the fields this repo reads (Leadwright's `Item`). */
 export interface LeadwrightItem {
