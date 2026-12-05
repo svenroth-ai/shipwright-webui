@@ -46,7 +46,11 @@ export function registerTasksListGet(
     // Applied BEFORE findManyByUuid so the per-session filesystem walk sees
     // only the matched tasks.
     const tagFilter = c.req.query("tag");
-    const all = store.list();
+    // wake-session WU 4 (FR-01.78): wake tasks are internal. No list shows them unless the caller asks for them by
+    // `?kind=wake` (the assistant page's Doing now); one rule here, so no future list consumer has to repeat it.
+    const wakeOnly = c.req.query("kind") === "wake";
+    // `?kind=wake` answers the open ones only (a done wake is never shown, and each row costs a transcript lookup below).
+    const all = store.list().filter((t) => (t.leadTaskKind === "wake") === wakeOnly && !(wakeOnly && t.state === "done"));
     let filtered = filter ? all.filter((t) => t.projectId === filter) : all;
     if (tagFilter) filtered = filtered.filter((t) => t.tags?.includes(tagFilter));
     const locs = await watcher.findManyByUuid(

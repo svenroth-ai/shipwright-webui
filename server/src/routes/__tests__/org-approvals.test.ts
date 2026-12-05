@@ -67,7 +67,7 @@ const post = (hono: Hono, route: string, body: unknown = {}, headers: Record<str
   hono.request(route, { method: "POST", headers, body: JSON.stringify(body) });
 
 const itemReply = (command: "item approve" | "item decline", over: Record<string, unknown> = {}) => ({
-  contractVersion: 1,
+  contractVersion: 2,
   ok: true,
   command,
   id: "item-1",
@@ -80,7 +80,7 @@ const itemReply = (command: "item approve" | "item decline", over: Record<string
 });
 
 const trustReply = (command: "state trust set" | "state trust clear", over: Record<string, unknown> = {}) => ({
-  contractVersion: 1,
+  contractVersion: 2,
   ok: true,
   command,
   id: "writer",
@@ -226,7 +226,7 @@ describe("POST /api/org/outputs/:outputId/confirm — `leadwright output confirm
   // @covers FR-01.71
   it("confirms an assistant's approval: `output confirm <id>` with the secret on stdin; the output reads approved", async () => {
     write();
-    const reply = { contractVersion: 1, ok: true, command: "output confirm", id: "out-1", output: { status: "approved", path: "C:/x" }, result: "approved", item: null, event: "ev-2" };
+    const reply = { contractVersion: 2, ok: true, command: "output confirm", id: "out-1", output: { status: "approved", path: "C:/x" }, result: "approved", item: null, event: "ev-2" };
     const { runOperatorCli, calls } = scripted([contractReply(), { stdout: reply, code: 0 }]);
     const res = await post(app(runOperatorCli).hono, "/api/org/outputs/out-1/confirm", { reason: "Reads fine" });
     expect(res.status).toBe(200);

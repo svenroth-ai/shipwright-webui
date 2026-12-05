@@ -65,6 +65,8 @@
         "consumedEvents": {},
         "answersPerTurnRef": {},
         "answersPerSession": {},
+        "wakeTasks": {},
+        "skillCheckTasks": {},
         "roundsPerPairTopic": {}
       }
     }
@@ -226,6 +228,35 @@
                 "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
               },
               "default": []
+            },
+            "writeRootExceptions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "minLength": 1,
+                    "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror.",
+                    "description": "one of this assistant's writeRoots"
+                  },
+                  "extensions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^\\.[a-z0-9]{1,10}$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 20
+                  }
+                },
+                "required": [
+                  "root",
+                  "extensions"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 20
             },
             "budget": {
               "type": "object",
@@ -507,6 +538,35 @@
                 "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
               },
               "default": []
+            },
+            "writeRootExceptions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "minLength": 1,
+                    "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror.",
+                    "description": "one of this assistant's writeRoots"
+                  },
+                  "extensions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^\\.[a-z0-9]{1,10}$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 20
+                  }
+                },
+                "required": [
+                  "root",
+                  "extensions"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 20
             },
             "budget": {
               "type": "object",
@@ -1135,6 +1195,60 @@
             }
           },
           "default": {}
+        },
+        "wakeTasks": {
+          "type": "object",
+          "patternProperties": {
+            "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$": {
+              "type": "object",
+              "properties": {
+                "assistant": {
+                  "type": "string",
+                  "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                },
+                "at": {
+                  "type": "string",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "ISO-8601 timestamp with an offset"
+                }
+              },
+              "required": [
+                "assistant",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "default": {},
+          "description": "the wake tasks the daemon made (brief 7), by task id: the assistant each was made for and when. task-launch-spec starts a task of kind 'wake' only for an id recorded here whose claimer is that assistant"
+        },
+        "skillCheckTasks": {
+          "type": "object",
+          "patternProperties": {
+            "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$": {
+              "type": "object",
+              "properties": {
+                "assistant": {
+                  "type": "string",
+                  "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                },
+                "at": {
+                  "type": "string",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "ISO-8601 timestamp with an offset"
+                }
+              },
+              "required": [
+                "assistant",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "default": {},
+          "description": "the skill-check tasks 'skill check-task create' made, by task id: the assistant each was made for and when. task-launch-spec starts a task of kind 'skill-check' only for an id recorded here whose claimer is that assistant"
         },
         "roundsPerPairTopic": {
           "type": "object",

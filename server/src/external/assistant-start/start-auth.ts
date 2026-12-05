@@ -33,8 +33,19 @@ import { DAEMON_TOKEN_HEADER, type DaemonTokenCheck } from "../../core/leadwrigh
 
 export type StartCaller = "daemon" | "operator";
 
-/** Which caller passed `createStartAuth` (only meaningful after it). */
-export const startCallerOf = (header: string | undefined): StartCaller => (header !== undefined ? "daemon" : "operator");
+declare module "hono" {
+  interface ContextVariableMap {
+    /** Set by `createStartAuth` once the caller has PASSED its checks (wake-session WU 4); absent otherwise. */
+    startCaller?: StartCaller;
+  }
+}
+
+/**
+ * The caller `createStartAuth` verified for this request, or null when the route
+ * was reached without it (a route mounted without the middleware): never a guess
+ * from the presence of a header, so a handler can refuse instead of trusting one.
+ */
+export const startCallerOf = (c: { get(key: "startCaller"): StartCaller | undefined }): StartCaller | null => c.get("startCaller") ?? null;
 
 export interface StartAuthDeps {
   verifyToken: (presented: string) => DaemonTokenCheck;
@@ -42,7 +53,11 @@ export interface StartAuthDeps {
   browserGuards: MiddlewareHandler[];
 }
 
-/** The caller is the daemon when the token header is present and verified, else the operator's browser. */
+/**
+ * The caller is the daemon when the token header is present and VERIFIED, else the
+ * operator's browser once both guards passed; the verified caller is set in the
+ * request context (`startCallerOf`). Nothing is set on a refusal.
+ */
 export function createStartAuth(deps: StartAuthDeps): MiddlewareHandler {
   return async (c, next) => {
     const presented = c.req.header(DAEMON_TOKEN_HEADER);
@@ -53,8 +68,12 @@ export function createStartAuth(deps: StartAuthDeps): MiddlewareHandler {
         console.warn(`[assistant-start] daemon token refused (${check.reason}): ${check.message}`);
         return c.json({ error: "daemon_token_refused", reason: check.reason }, 403);
       }
+      c.set("startCaller", "daemon");
       return next();
     }
-    return every(...deps.browserGuards)(c, next);
+    return every(...deps.browserGuards)(c, async () => {
+      c.set("startCaller", "operator");
+      await next();
+    });
   };
 }

@@ -3,12 +3,12 @@
  * perimeter before anything starts (assistant-sessions WU 4A1). Runs on a
  * throwaway leads folder in the OS temp folder.
  */
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ASSISTANT, TASK_ID, makeLeadsFixture, specReply, type LeadsFixture } from "./assistant-start.test-fixtures.js";
+import { ASSISTANT, TASK_ID, makeLeadsFixture, specReply, writeRules, type LeadsFixture } from "./assistant-start.test-fixtures.js";
 import { checkLaunchSpec } from "./launch-spec-check.js";
 
 let fx: LeadsFixture;
@@ -72,8 +72,19 @@ describe("checkLaunchSpec", () => {
     ["a working folder other than the assistant's own", { cwd: "OTHER" }, /working folder/],
     ["an environment variable outside the Leadwright session set", { env: { NODE_OPTIONS: "--require x" } }, /not a Leadwright session variable/],
     ["an extra command option", { extraArgs: ["--strict-mcp-config", "--setting-sources", "user", "--dangerously-skip-permissions"] }, /extraArgs/],
-    ["the dontAsk permission mode", { permissionMode: "dontAsk" }, /permissionMode/],
+    ["a permission mode that skips every prompt", { permissionMode: "bypassPermissions" }, /permissionMode/],
     ["a tool name that is an option", { tools: ["Bash", "--restricted"] }, /not a tool name/],
+    ["the PowerShell tool", { tools: ["Bash", "PowerShell"] }, /not a tool name a session may have/],
+    ["a bare Bash rule", { allowedTools: ["Bash", "Read"] }, /bare 'Bash'/],
+    ["a bare Write rule", { allowedTools: ["Bash(lwcli *)", "Write"] }, /bare 'Write'/],
+    ["another shell rule", { allowedTools: ["Bash(git *)", "Read"] }, /the one shell rule is/],
+    ["a rule for a tool contract version 2 does not use", { allowedTools: ["Bash(lwcli *)", "WebFetch(domain:example.org)"] }, /does not use/],
+    ["a Write rule that is not on one folder", { allowedTools: ["Bash(lwcli *)", "Write(C:/x/*.md)"] }, /not a rule on one folder/],
+    ["a Write rule with a wildcard in the folder", { allowedTools: ["Bash(lwcli *)", "Write(/tmp/*/**)"] }, /plain forward-slash path/],
+    ["a Write rule that climbs out", { allowedTools: ["Bash(lwcli *)", "Write(/tmp/x/../etc/**)"] }, /not absolute or climbs/],
+    ["a Write rule on another folder", { allowedTools: ["Bash(lwcli *)", "Write(/somewhere/else/**)"] }, /neither the assistant's working folder/],
+    ["the shell rule without a shim", { shimPath: undefined }, /names no shimPath/],
+    ["a shim outside the settings folder", { shimPath: "OUTSIDE" }, /\.lwcli file inside/],
     ["a first line that is not a skill call", { firstPromptLine: "please do X" }, /skill call/],
     ["a first line with a line break", { firstPromptLine: "/content:plan a\rb" }, /one line/],
     ["the assistant name in the shell-only env", { claudeOnlyEnv: { LEADWRIGHT_ASSISTANT: ASSISTANT, PATH: "x" } }, /claudeOnlyEnv/],
@@ -94,9 +105,42 @@ describe("checkLaunchSpec", () => {
       return;
     }
     if (patch.env !== undefined) patch.env = { ...(specReply(fx).env as Record<string, string>), ...(patch.env as Record<string, string>) };
+    if (patch.shimPath === "OUTSIDE") {
+      patch.shimPath = path.join(fx.root, "elsewhere.lwcli");
+      writeFileSync(patch.shimPath as string, "#!/bin/sh\n");
+    }
     const res = await checkLaunchSpec(specReply(fx, patch), expectation());
     expect(res).toMatchObject({ ok: false });
     if (!res.ok) expect(res.problem).toMatch(problem);
+  });
+
+  // @covers FR-01.78
+  it("accepts a wake launch with the version 2 perimeter: rules, a shim, and the pinned dontAsk mode", async () => {
+    const res = await checkLaunchSpec(specReply(fx, { kind: "wake", permissionMode: "dontAsk" }), { ...expectation(), kind: "wake" });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.plan.kind).toBe("wake");
+    expect(res.plan.permissionMode).toBe("dontAsk");
+    expect(res.plan.allowedTools).toContain("Bash(lwcli *)");
+    expect(res.plan.shimPath).toBe(realpathSync(fx.shimPath));
+  });
+
+  // @covers FR-01.78
+  it("admits a Write rule on one of the assistant's writeRoots, and no other folder", async () => {
+    const root = path.join(fx.root, "docs-repo");
+    mkdirSync(root);
+    const rules = { allowedTools: ["Bash(lwcli *)", "Read", ...writeRules(fx.workDir), ...writeRules(root)] };
+    expect(await checkLaunchSpec(specReply(fx, rules), expectation())).toMatchObject({ ok: false });
+    expect(await checkLaunchSpec(specReply(fx, rules), { ...expectation(), writeRoots: [root] })).toMatchObject({ ok: true });
+  });
+
+  // @covers FR-01.78
+  it("launches a task only as the kind its row has: a wake row never gets another kind's perimeter, and the reverse", async () => {
+    const asTask = await checkLaunchSpec(specReply(fx, { kind: "task" }), { ...expectation(), kind: "wake" });
+    expect(asTask).toMatchObject({ ok: false });
+    if (!asTask.ok) expect(asTask.problem).toMatch(/is of kind 'wake'/);
+    expect(await checkLaunchSpec(specReply(fx, { kind: "wake" }), { ...expectation(), kind: "task" })).toMatchObject({ ok: false });
+    expect(await checkLaunchSpec(specReply(fx, { kind: "wake" }), expectation())).toMatchObject({ ok: true });
   });
 
   // @covers FR-01.10

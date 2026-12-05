@@ -23,6 +23,7 @@ export const LIVE_GATE_ENV = "SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS";
 export const LIVE_TEST_FILES = [
   "server/src/external/assistant-start/start-route.live.test.ts",
   "server/src/external/assistant-answer/answer-route.live.test.ts",
+  "server/src/external/assistant-start/start-route.wake.live.test.ts",
 ] as const;
 
 export interface LiveProof {
@@ -63,5 +64,10 @@ export const LIVE_PROOFS: readonly LiveProof[] = [
     requirement: "assistant-sessions AS-6 (a watcher answers an open AskUserQuestion menu with one raw digit through the answer route)",
     files: ["server/src/external/assistant-answer/answer-route.live.test.ts"],
     note: "A real claude in a real pty (production size 120 x 30, CLI default model) opens a single-question menu; the test checks the picker on the headless mirror and the pending AskUserQuestion in the real transcript, sends the answer through the route and waits for the tool_result and the reply. Unit tests prove every refusal and the exact bytes with a recording pty; only a real CLI shows whether the question is journaled before the answer (the contract's knownGap) and that one digit selects and submits.",
+  },
+  {
+    requirement: "wake-session FR-01.78 (a real wake task starts through the start route with Leadwright's version 2 launch grammar, answers a first turn, and the daemon-only close route ends it)",
+    files: ["server/src/external/assistant-start/start-route.wake.live.test.ts"],
+    note: "Same server as AS-1 plus the wake-close route, on temp folders: a wake row with a wake launch spec (permission rules, a shim, the dontAsk mode) starts a real claude in a real pty; the test records the start time (alive, first output, first answer) in one WAKE-LIVE-MEASURE line, reads lastActivityAt from the liveness answer, and closes the task with the daemon token: done, terminal gone, no interruption recorded. Unit tests prove every refusal and the argv with a recording pty; only a real CLI shows it accepts the version 2 rule grammar and the dontAsk mode. First-turn token cost is not read by the test (it is in Claude Code's own transcript).",
   },
 ];

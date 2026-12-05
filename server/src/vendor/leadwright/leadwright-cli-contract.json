@@ -1,10 +1,10 @@
 {
   "$id": "https://github.com/svenroth-ai/leadwright/schemas/leadwright-cli-contract.json",
   "title": "LeadwrightCliContract",
-  "contractVersion": 1,
+  "contractVersion": 2,
   "description": "The Leadwright CLI, the only writer of <leadsRoot>/leadwright.json. GENERATED from lib/leadwright-cli-contract.ts by scripts/generate-leadwright-cli-contract.ts; do not hand-edit.",
   "invocation": [
-    "node <checkout>/bin/leadwright.mjs <command> ... (no shell; on Windows spawn with windowsHide). Inside an assistant's session the same command line is in the LEADWRIGHT_CLI environment variable.",
+    "node <checkout>/bin/leadwright.mjs <command> ... (no shell; on Windows spawn with windowsHide). Inside an assistant's task or wake session the command is lwcli, a shim the launch binds to this CLI and its daemon config (the shell gate admits only that form).",
     "Global options: --config <daemon-config.json> (else LEADWRIGHT_DAEMON_CONFIG, else, for state/watch/skill inside a session (LEADWRIGHT_TASK_ID or LEADWRIGHT_ASSISTANT set), LEADWRIGHT_CONFIG, else <leadsRoot>/daemon-config.json, else no config; secrets never read LEADWRIGHT_CONFIG and follow schemas/secrets-contract.json's discovery order); --stdin (read ONE JSON object from stdin, UTF-8, ended by end of stdin; without --stdin the CLI never reads stdin).",
     "The WebUI sends --if-match <rev> on every write it makes from a record it showed; set-status and restore without it apply to the current revision. --preview is accepted on state restore only.",
     "An archived assistant is read-only: state update refuses it (validation) until state restore. secrets init|rotate append one cli_write line to <leadsRoot>/leadwright-audit.jsonl, done or refused; with no daemon config and no leads folder there is nowhere to audit, nothing is created and the reply carries audit: 'skipped: ...'; their reply keeps the secrets contract shape (error as text).",
@@ -16,7 +16,7 @@
     "state list": "every assistant; read",
     "state get <id>": "one assistant with the ones reporting to it (manages) and the ones waking on its output (subscribers); read",
     "state create <id> --stdin": "operator only; stdin.record is the assistant without rev; one call stores it and prepares its working folder <leadsRoot>/<id>/work (workDir), a folder that is a link or lies outside the leads root refuses the create",
-    "state update <id> --group <skill|approver|wake-output|stage|roots|budget|status> --if-match <rev> --stdin": "operator only; one edit dialog: stdin.change may name only that group's fields (skill; approver; wake and output; stage; readRoots and writeRoots; budget; status), anything else is validation; status follows set-status's rules; a stale revision is a conflict carrying the record as it is now",
+    "state update <id> --group <skill|approver|wake-output|stage|roots|budget|status> --if-match <rev> --stdin": "operator only; one edit dialog: stdin.change may name only that group's fields (skill; approver; wake and output; stage; readRoots, writeRoots and writeRootExceptions; budget; status), anything else is validation; status follows set-status's rules; a stale revision is a conflict carrying the record as it is now",
     "wake options <id>": "read; the wake picker: one output_approved event per other assistant that is not archived (label 'output approved - assistant', its status) and the fixed events; never the assistant's own output",
     "wake options --new": "read; the same picker for an assistant not created yet: every non-archived assistant's output and the fixed events",
     "skill check-task create <assistant|skill> [--control on]": "operator only; writes a draft board task of kind skill-check (leadTaskKind, skillCheckSkill, domain = the assistant) into the task list for the skill check's model step; a skill name stands for the one non-archived assistant with that skill; refused when another assistant's skill lies inside the skill's folder, is the same folder under another name, or cannot be resolved (error.reason skill-nested; task-launch-spec checks it again at the start), for a user skill, or for an archived assistant; --control on asks the session to put the skill under control at the end; audited",
@@ -54,12 +54,14 @@
     "item decline <item id> --reason <text>": "operator only; output_approval: rejects the output; assistant_approval: declines the item, the output stays proposed; message: refused (it counts no round); card_proposal: closed, no card",
     "state trust set <id> --approver <approver>": "operator only; the operator trusts that approver's approvals of this assistant's outputs (they no longer wait for a confirm); the approver must be the assistant's approver; succeeds with a warning when fewer than 10 of its approvals were confirmed unchanged",
     "state trust clear <id> --approver <approver>": "operator only; switches the trust off again",
-    "task-launch-spec <taskId> --webui-checkout <folder>": "the launcher only (denied inside an assistant session); for a task claimed by an active assistant: writes the task's guard settings into <leadsRoot>/.task-settings/ and returns the launch (cwd, settingsPath, tools, allowedTools, permissionMode default, extraArgs, pluginDirs, env, claudeOnlyEnv, firstPromptLine; for an acts assistant's task also controlHint: the stored answer of control.py check with its freshness; the launch never runs or waits for the check, a missing or stale answer starts one background refresh per assistant, and the hint never refuses the launch); an unclaimed task, a claimedBy that is not an active assistant, or a skill that does not resolve under skillRoots is refused and no guard file is written",
+    "task-launch-spec <taskId> --webui-checkout <folder>": "the launcher only (denied inside an assistant session); for a task claimed by an active assistant: writes the task's guard settings into <leadsRoot>/.task-settings/ (a task, skill-check or wake task: the stage perimeter, i.e. the shell gate, tool fence and file guard of unit 2A, with no bare Bash, Write or Edit in allowedTools, and shimPath; a wake task only when runtime.wakeTasks, and a skill-check task only when runtime.skillCheckTasks, records its id for its claimer; the launch is refused while an enabled plugin carries a PreToolUse hook not listed in the daemon config approvedHooks, and while dist/ is missing or built from other source) and returns the launch (kind task, skill-check or wake; cwd, settingsPath, tools, allowedTools, permissionMode default, extraArgs, pluginDirs, env, claudeOnlyEnv, firstPromptLine; for an acts assistant's task also controlHint: the stored answer of control.py check with its freshness; the launch never runs or waits for the check, a missing or stale answer starts one background refresh per assistant, and the hint never refuses the launch); an unclaimed task, a claimedBy that is not an active assistant, or a skill that does not resolve under skillRoots is refused and no guard file is written",
+    "task turns": "an assistant's own task only (the task is always the session's, no argument names another); read; the operator's turns in the session's transcript, each with turn (the id a record.json learning cites), at, text (cut to 400 characters) and usable, or reason when the closing step would refuse a learning citing it (a turn sent through the WebUI's answer route)",
+    "task done": "an assistant's own task only; asks the WebUI to close the session's task (POST <webuiBaseUrl>/api/external/tasks/<taskId>/close), so the daemon's next sweep sees it done and reads ./<taskId>/record.json; one task_done_requested entry in the assistant's audit.jsonl, sent or refused",
     "secrets <init|rotate [operator|daemon]|status>": "the credentials of schemas/secrets-contract.json; its reply also carries secretsContractVersion"
   },
   "evolution": [
     "A reader ignores reply and error fields it does not know, and treats an error code it does not know as failed (exit code 1 semantics). The schema under 'reply' is loose to match: every object takes extra fields and error.code takes any string; only the secrets reply's own fields follow schemas/secrets-contract.json.",
-    "contractVersion is bumped when a field is removed or renamed, a field's meaning or type changes, an exit code changes, or the stdin framing changes. Adding a command, a reply field or an error code does not bump it.",
+    "contractVersion is bumped when a field is removed or renamed, a field's meaning or type changes, an exit code changes, or the stdin framing changes. Adding a command, a reply field or an error code does not bump it, and neither does a new value of an enumerated reply field that only appears for input that did not exist under the earlier version (task-launch-spec kind 'wake', permissionMode 'dontAsk' under version 1): a reader treats a value it does not know as unknown and refuses that one reply, never the contract. Version 2 (unit 2B of campaign wake-session): the task-launch-spec allowedTools entries for a task or wake session are permission rules (Bash(lwcli *), Write(<dir>/**)) and no longer plain tool names, which is a change of meaning; the reply also gains shimPath, kind 'wake' and permissionMode. Decided by the operator on 2026-12-04: merge LW 2B first and WU 4 after it; until WU 4 accepts the new grammar the WebUI start route refuses every task start (fails closed, accepted).",
     "Check before the first write: run 'leadwright contract' (it reads no file) and refuse to write when contractVersion is not the one you were built for.",
     "busy (exit 8) means another writer held the state file's lock past the retry schedule and nothing was written: retry. failed (exit 1) is not known to be safe to retry blindly; re-read first."
   ],
@@ -67,6 +69,7 @@
     "Inside an assistant's session (LEADWRIGHT_TASK_ID or LEADWRIGHT_ASSISTANT set) the caller is the assistant that claimed LEADWRIGHT_TASK_ID in sdk-sessions.json; LEADWRIGHT_ASSISTANT naming another assistant, or set alone, refuses the caller; an operator secret counts for nothing there.",
     "Outside a session, a matching operator secret makes the caller the operator; a wrong one is refused (error.credential mismatch), and so is a stored secret that cannot be read or lies in a folder that breaks the secrets-dir location rule (error.credential unavailable); none leaves the caller anonymous. Every operator-only command denies anyone but the operator. secrets init and rotate refuse inside a session.",
     "output propose and message send|reply are an assistant's own actions: only an assistant caller (from its own task) passes; the operator, an anonymous and a refused caller are denied. The assistant they act for is always the caller.",
+    "task turns and task done act on the caller's own task session only (an assistant that claimed LEADWRIGHT_TASK_ID); everyone else, a beat included, is denied.",
     "Defence in depth, not a boundary: a same-user process can unset the session variables or name its own config. The audit of an operator write records the config and secrets folder the secret was checked in."
   ],
   "audit": "Every write command whose target is a valid id appends one audit entry (kind cli_write, data.outcome, data.caller), applied or refused: to <leadsRoot>/<assistant>/audit.jsonl when the assistant exists and the caller was not refused before the write, else to <leadsRoot>/leadwright-audit.jsonl (a caller the command's gate denies, anonymous, assistant or refused, always lands there, never in the file a beat reads; an assistant's own write that passed the gate and was then refused, such as an output name it does not declare, lands in its own file). An applied write of an output or a message names the records it made in data.records (ids only, never a message text). An applied write's entry is appended under the state file's lock, right after the write, and records the state that write produced. One gap remains: a process killed between the write and the append leaves the write without its entry. An applied learning edit, remove or fold also records data.detail: the line before and after an edit, the removed line, or the hashes a fold folded (a line counts as folded from these entries). Reads and the contract command are not audited.",
@@ -95,7 +98,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -131,7 +134,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -168,7 +171,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -217,7 +220,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -260,7 +263,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -332,7 +335,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -383,7 +386,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -505,7 +508,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -544,7 +547,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -583,7 +586,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -622,7 +625,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -669,7 +672,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -708,7 +711,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -743,7 +746,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -782,7 +785,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -915,7 +918,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -974,7 +977,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -1047,7 +1050,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -1115,7 +1118,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -1178,7 +1181,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -1260,7 +1263,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -1319,7 +1322,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -1380,7 +1383,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -1472,7 +1475,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -1570,7 +1573,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -1668,7 +1671,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -1797,7 +1800,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -1839,7 +1842,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -1874,7 +1877,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -1911,7 +1914,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -1961,7 +1964,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -2018,7 +2021,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -2060,7 +2063,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -2094,7 +2097,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -2156,7 +2159,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -2218,7 +2221,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -2280,7 +2283,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -2351,7 +2354,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -2422,7 +2425,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -2478,7 +2481,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -2534,7 +2537,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",
@@ -2551,7 +2554,8 @@
             "type": "string",
             "enum": [
               "task",
-              "skill-check"
+              "skill-check",
+              "wake"
             ]
           },
           "assistant": {
@@ -2583,7 +2587,13 @@
           },
           "permissionMode": {
             "type": "string",
-            "const": "default"
+            "enum": [
+              "default",
+              "dontAsk"
+            ]
+          },
+          "shimPath": {
+            "type": "string"
           },
           "extraArgs": {
             "type": "array",
@@ -2799,7 +2809,111 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "task turns"
+          },
+          "assistant": {
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "turns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "turn": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "usable": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "turn",
+                "at",
+                "text",
+                "usable"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "assistant",
+          "taskId",
+          "turns"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "task done"
+          },
+          "assistant": {
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "closed": {
+            "type": "boolean",
+            "const": true
+          },
+          "auditError": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "assistant",
+          "taskId",
+          "closed"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
           },
           "secretsContractVersion": {
             "type": "integer",
@@ -2826,7 +2940,7 @@
         "properties": {
           "contractVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "ok": {
             "type": "boolean",

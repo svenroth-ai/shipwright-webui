@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/svenroth-ai/leadwright/schemas/beat-output.schema.json",
   "title": "BeatOutput",
-  "description": "A beat's output.json: one effect, or an envelope of effects applied in order: the first 20 are taken, the rest dropped and audited by count (at most 5 cards created; per kind at most 5 decision, 3 propose_output, 10 approve_output, 5 send_message, 10 reply_message). GENERATED from lib/beat-output-envelope.ts by scripts/generate-beat-step-schema.ts — do not hand-edit.",
+  "description": "A beat's output.json: one effect, or an envelope of effects applied in order: the first 20 are taken, the rest dropped and audited by count (at most 5 cards created; per kind at most 5 decision, 3 propose_output, 10 approve_output, 5 send_message, 10 reply_message, 3 answer_session). GENERATED from lib/beat-output-envelope.ts by scripts/generate-beat-step-schema.ts — do not hand-edit.",
   "oneOf": [
     {
       "oneOf": [
@@ -138,6 +138,38 @@
             "kind",
             "replyTo",
             "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "answer_session"
+            },
+            "taskId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "the watched task (the session_waiting event's payload.taskId)"
+            },
+            "turnRef": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "description": "where the conversation stood (the event's payload.turnRef)"
+            },
+            "answer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$",
+              "description": "free text, or for an open menu exactly one of its option labels"
+            }
+          },
+          "required": [
+            "kind",
+            "taskId",
+            "turnRef",
+            "answer"
           ],
           "additionalProperties": false
         }
@@ -287,6 +319,38 @@
                   "kind",
                   "replyTo",
                   "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "answer_session"
+                  },
+                  "taskId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "the watched task (the session_waiting event's payload.taskId)"
+                  },
+                  "turnRef": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,128}$",
+                    "description": "where the conversation stood (the event's payload.turnRef)"
+                  },
+                  "answer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000,
+                    "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$",
+                    "description": "free text, or for an open menu exactly one of its option labels"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "taskId",
+                  "turnRef",
+                  "answer"
                 ],
                 "additionalProperties": false
               }

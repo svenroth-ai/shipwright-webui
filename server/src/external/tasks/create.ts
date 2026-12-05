@@ -6,12 +6,14 @@
  * — see inline comments for the contract for each optional field.
  */
 
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 
 import { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
 import { loadActionsForProjectRecord } from "../../core/project-actions-loader.js";
 import { normalizeFsPath } from "../../core/normalize-fs-path.js";
 import { readFixNowTriageId } from "../../core/task-triage-link.js";
+import { DAEMON_TOKEN_HEADER, verifyDaemonToken, type DaemonTokenCheck } from "../../core/leadwright-daemon-token.js";
+import { doneWakeTasksToPrune, wakeAssistantOf } from "../../core/wake-task-retention.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import {
   normalizeDescription,
@@ -21,6 +23,7 @@ import {
   withLiveSession,
 } from "../_shared/helpers.js";
 import { resolvePhaseTaskCreateFields } from "./_phase-helpers.js";
+import { gateCreate } from "./wake-create.js";
 
 export function registerTasksCreate(
   app: Hono,
@@ -29,12 +32,33 @@ export function registerTasksCreate(
     ptyManager: { get(taskId: string): unknown };
     getKnownProjectIds?: () => Set<string>;
     getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
+    /** Wake-session WU 4: Leadwright's leads folder, the cwd of a wake task that names none. */
+    leadsRoot?: string;
+    /** Test seam: the daemon-token check (default: the real one, reading `daemon.token`). */
+    verifyToken?: (presented: string) => DaemonTokenCheck;
   },
 ): void {
   const { store, ptyManager, getKnownProjectIds, getProjectById } = deps;
+  const verifyToken = deps.verifyToken ?? ((presented: string) => verifyDaemonToken(presented));
 
+  // A create with an idempotency key waits for the one before it: a retry must see the first create's saved row, or its
+  // failure, never a row that is still being written (and then taken back out).
+  let keyedCreates: Promise<unknown> = Promise.resolve();
   app.post("/api/external/tasks", async (c) => {
+    const peek = await c.req.json().catch(() => ({}));
+    if (typeof peek?.idempotencyKey !== "string") return createTask(c);
+    const run = keyedCreates.then(() => createTask(c));
+    keyedCreates = run.catch(() => undefined);
+    return run;
+  });
+
+  const createTask = async (c: Context) => {
     const body = await c.req.json().catch(() => ({}));
+    // Wake-session WU 4 (FR-01.78): a wake task only with the daemon token; the idempotency key of any kind.
+    // Synchronous from here to `store.create`: two equal creates cannot both pass the key lookup.
+    const gate = gateCreate(c.req.header(DAEMON_TOKEN_HEADER), body, { tasks: () => store.list(), verifyToken });
+    if (gate.kind === "refuse") return c.json(gate.body, gate.status);
+    if (gate.kind === "existing") return c.json({ task: withLiveSession(gate.task, ptyManager), reused: true });
     // D22/F27 — a PROVIDED (non-blank) title is validated with the same rule
     // PATCH applies (shared normalizeTitle: reject embedded newlines /
     // over-length) so an automated writer can't persist a title that later
@@ -145,7 +169,8 @@ export function registerTasksCreate(
     const projectPath = projectId
       ? normalizeFsPath(getProjectById?.(projectId)?.path ?? "")
       : "";
-    const cwd = rawCwd || projectPath;
+    // A wake task needs no project (WU 4's first question): its cwd defaults to the leads folder.
+    const cwd = rawCwd || projectPath || (gate.wake ? (deps.leadsRoot ?? "") : "");
     if (!cwd) {
       return c.json(
         {
@@ -204,8 +229,25 @@ export function registerTasksCreate(
       runtime,
       ...leadFields,
     });
-    Object.assign(task, readFixNowTriageId(body));
-    await store.persist();
+    Object.assign(task, readFixNowTriageId(body), gate.fields);
+    try {
+      await store.persist();
+    } catch (err) {
+      // Not saved: take the new row back out, so a retry with the same key is not answered "reused" for a row that never reached the disk.
+      if ((err as NodeJS.ErrnoException)?.code === "ELOCKED") {
+        store.delete(task.taskId);
+        return c.json({ error: "task_list_locked", message: "the task list is locked, retry" }, 409);
+      }
+      throw err;
+    }
+    // Retention of finished wake tasks (core/wake-task-retention.ts), after the new row is safe: the oldest beyond the kept number go.
+    // A row whose terminal still runs is never removed (its process would be left without a row).
+    const assistant = gate.wake ? wakeAssistantOf(task) : null;
+    if (assistant !== null) {
+      const stale = doneWakeTasksToPrune(store.list(), assistant).filter((old) => ptyManager.get(old.taskId) === undefined);
+      for (const old of stale) store.delete(old.taskId);
+      if (stale.length > 0) await store.persist().catch((err) => console.warn(`[wake-retention] prune not saved: ${(err as Error).message}`));
+    }
     return c.json({ task: withLiveSession(task, ptyManager) });
-  });
+  };
 }

@@ -128,7 +128,7 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
       getProjectById,
       scrollbackClearBestEffort,
       snapshotClearBestEffort,
-      getCodextenderPort, launchRefusal: args.assistantStart?.launchRefusal, // WU 4A2: no fork of an assistant's task
+      getCodextenderPort, launchRefusal: args.assistantStart?.launchRefusal, leadsRoot, // WU 4A2: no fork of an assistant's task; WU 4 (wake): leadsRoot is a wake task's default cwd
     }),
   );
   // CLAUDE.md rule 13 — phaseTaskRef re-reads run-config server-side +

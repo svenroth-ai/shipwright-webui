@@ -15,9 +15,15 @@
  */
 
 import type { TaskAssistantSessionFields } from "./task-assistant-session.js";
+import { readTaskIdempotency, type TaskIdempotencyFields } from "./task-idempotency.js";
 import type { TaskTriageLink } from "./task-triage-link.js";
 
-export type LeadTaskKind = "task" | "skill-check";
+/**
+ * `wake` (wake-session WU 4, FR-01.78): the internal task Leadwright's daemon
+ * creates when an assistant wakes. Accepted on create only with the daemon
+ * token (external/tasks/wake-create.ts); hidden from the board and backlog.
+ */
+export type LeadTaskKind = "task" | "skill-check" | "wake";
 
 export interface TaskLeadKindFields {
   leadTaskKind?: LeadTaskKind;
@@ -25,14 +31,14 @@ export interface TaskLeadKindFields {
   skillCheckControl?: boolean;
 }
 
-/** Read the fields from a persisted record; malformed values are absent. */
-export function readTaskLeadKindFields(src: Record<string, unknown>): TaskLeadKindFields {
-  const out: TaskLeadKindFields = {};
-  if (src.leadTaskKind === "task" || src.leadTaskKind === "skill-check") out.leadTaskKind = src.leadTaskKind;
+/** Read the fields (and the create idempotency pair, task-idempotency.ts) from a persisted record; malformed values are absent. */
+export function readTaskLeadKindFields(src: Record<string, unknown>): TaskLeadKindFields & TaskIdempotencyFields {
+  const out: TaskLeadKindFields & TaskIdempotencyFields = { ...readTaskIdempotency(src) };
+  if (src.leadTaskKind === "task" || src.leadTaskKind === "skill-check" || src.leadTaskKind === "wake") out.leadTaskKind = src.leadTaskKind;
   if (typeof src.skillCheckSkill === "string" && src.skillCheckSkill !== "") out.skillCheckSkill = src.skillCheckSkill;
   if (typeof src.skillCheckControl === "boolean") out.skillCheckControl = src.skillCheckControl;
   return out;
 }
 
 /** The ExternalTask fields that live outside the grandfathered store module. */
-export interface ExternalTaskSideFields extends TaskTriageLink, TaskLeadKindFields, TaskAssistantSessionFields {}
+export interface ExternalTaskSideFields extends TaskTriageLink, TaskLeadKindFields, TaskAssistantSessionFields, TaskIdempotencyFields {}

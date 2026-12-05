@@ -86,14 +86,14 @@ describe("runLeadwrightCli with the WebUI's leads folder", () => {
 
   // @covers FR-01.71
   it("a success reply for another command is an unknown outcome, never success", async () => {
-    const { spawn } = scriptedSpawn([{ stdout: { contractVersion: 1, ok: true, command: "state get" }, code: 0 }]);
+    const { spawn } = scriptedSpawn([{ stdout: { contractVersion: 2, ok: true, command: "state get" }, code: 0 }]);
     const outcome = await runLeadwrightCli(CHECKOUT, ["task-launch-spec", "t1", "--webui-checkout", "C:/w"], { spawn: spawn as never });
     expect(outcome).toMatchObject({ kind: "transport_failed", outcomeUnknown: true });
   });
 
   // @covers FR-01.71
   it("a success reply for the command asked passes", async () => {
-    const { spawn } = scriptedSpawn([{ stdout: { contractVersion: 1, ok: true, command: "task-launch-spec" }, code: 0 }]);
+    const { spawn } = scriptedSpawn([{ stdout: { contractVersion: 2, ok: true, command: "task-launch-spec" }, code: 0 }]);
     const outcome = await runLeadwrightCli(CHECKOUT, ["task-launch-spec", "t1", "--webui-checkout", "C:/w"], { spawn: spawn as never });
     expect(outcome.kind).toBe("ok");
   });

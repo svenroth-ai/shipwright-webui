@@ -66,7 +66,7 @@ function app(extra: Partial<AssistantEditRouteDeps> = {}) {
 const PAGE = { "Sec-Fetch-Site": "same-origin", Origin: "http://localhost:5173", "Content-Type": "application/json" };
 const post = (body: unknown, headers: Record<string, string> = PAGE) => ({ method: "POST", headers, body: JSON.stringify(body) });
 const saved = (id: string, rev: number, changed = true) => ({
-  stdout: { contractVersion: 1, ok: true, command: "state update", id, changed, assistant: { ...ASSISTANTS.planner, rev } },
+  stdout: { contractVersion: 2, ok: true, command: "state update", id, changed, assistant: { ...ASSISTANTS.planner, rev } },
   code: 0,
 });
 
@@ -226,7 +226,7 @@ describe("POST /api/org/leads/:id/settings/:group — `leadwright state update -
   // @covers FR-01.71
   it("an exit-0 reply it cannot read, or a failure Leadwright says was applied, is an unknown outcome (the page re-reads)", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const odd = scripted([contractReply(), { stdout: { contractVersion: 1, ok: true, command: "state update", id: "writer", changed: true, assistant: {} }, code: 0 }]);
+    const odd = scripted([contractReply(), { stdout: { contractVersion: 2, ok: true, command: "state update", id: "writer", changed: true, assistant: {} }, code: 0 }]);
     const res = await app({ runOperatorCli: odd.runOperatorCli }).request("/api/org/leads/planner/settings/stage", post({ rev: 3, change: { stage: "acts" } }));
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: "leadwright_reply_invalid", outcomeUnknown: true });

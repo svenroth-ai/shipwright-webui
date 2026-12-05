@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-05-4-wake-task",
+  "date": "2026-12-05",
+  "section": "Iterate - feature: wake tasks",
+  "title": "Wake tasks: daemon-gated create, start with the contract v2 grammar, daemon-only close, hidden from lists",
+  "context": "Leadwright's daemon makes an internal wake task when an assistant wakes and starts it as an interactive session. The create route had no credential, the start route refused Leadwright 4a927cc's new allowedTools grammar, and nothing hid internal tasks from the board.",
+  "decision": "A wake create needs the daemon token and an idempotency key (key + body hash on the row, 409 on another body); the launch-spec check accepts CLI contract v2 rules; start-auth records the verified caller; liveness adds lastActivityAt; POST /tasks/:id/wake-close is daemon-only and /close also ends a wake terminal; the server list hides wake rows unless ?kind=wake; done wake rows beyond 60 per assistant are pruned on the next wake create; vendor re-synced to LW 4a927cc with a recorded minimum.",
+  "consequences": "The token-less /close can end a wake terminal (accepted: it already marks any task done and lwcli task done has no token). A pruned row frees its idempotency key. First-turn cost of a real wake is not measured here (gated live test not run by the runner).",
+  "rationale": "The task list file is read directly by Leadwright, so a wake is an ordinary row; one server-side filter keeps the rule in one place; a separate close route keeps the board's token-less close unchanged.",
+  "rejected": "A separate wake store (Leadwright reads the task file); client-only hiding (every list would repeat it; reviewers asked for the server rule); idempotency for wake only (spec says any kind); widening /close with a token (the in-session task done has none).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-05-4-wake-task.md"
+}

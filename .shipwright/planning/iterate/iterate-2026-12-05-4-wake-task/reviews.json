@@ -1,0 +1,500 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-05-4-wake-task",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T11:10:37.472426+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The pruning limit deviates from the brief. The spec says \"up to 20 per assistant per day\" and requires \"decide pruning and record it\"; the plan keeps 60 newest done wake tasks per assistant and prunes on next create. The acceptance criterion (\"Given more than the recorded pruning limit… oldest are pruned as recorded\") is satisfiable either way, but a 20/day rate × retention window isn't equivalent to a 60-row cap — 60 rows can be consumed in three busy days, and an idle month-old done wake task never gets pruned because pruning only runs on create. A task created once, done, then never another wake create means it lingers forever.",
+          "suggestion": "Either also prune on some periodic/read path (e.g., at liveness poll time or at server start), or record explicitly in the iterate record why create-time-only pruning of the newest 60 is the decision — and note the deviation from the brief's 20/day framing so it's deliberate, not drift.  2. Category: risk | Severity: medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The token-less `/close` route gains \"ends the terminal of a wake task 1.5 s after answering.\" The spec requires that close of a wake task's terminal \"only the daemon token may call.\" Even though wake tasks are hidden from the board, the browser (same-origin, loopback external API) can still hit `/close` on any task id and now kill a wake session's terminal. This widens the blast radius of an unauthenticated route for exactly the task kind the spec says should be daemon-gated. Also the 1.5 s delay is unexplained and racy: if the pty exits and a new one... or if the server restarts in that window, the kill never happens.",
+          "suggestion": "Have the token-less `/close` delegate to the same daemon-gated terminal-termination path but only end the terminal because `lwcli task done` inside the session legitimately triggers it — consider having `task done` instead call a session-side mechanism (or verify the request actually originates from the terminal shim). At minimum, make the delayed kill a tracked timer (survives via a startup sweep of \"done but terminal alive\" rows) and record why 1.5 s.  3. Category: edge-case | Severity: medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Stuck classification adds a 10-minute age threshold not in the spec (\"a stuck one (not done, not live)\"). A wake task created 5 minutes ago that failed to start its terminal (e.g., `claude` missing, start route errored after claim) shows as neither running nor stuck on the assistant page — invisible for 10 minutes, which defeats the point of surfacing stuck tasks to the operator.",
+          "suggestion": "Distinguish states explicitly: claimed-but-no-terminal within a short grace window = \"starting\"; claimed, no terminal, past grace = \"stuck\"; also handle the case where the start route itself failed (task claimed but never live) — the acceptance criterion \"not done and not live → stuck\" is arguably stricter than 10 minutes; either shrink the grace or record the deviation.  4. Category: approach | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Idempotency concurrency: \"two equal concurrent creates make one task\" is handled in-process, but the same-key-different-body 409 relies on the same single-process path. Fine for a loopback single-instance WebUI, but the claim \"kept across a WebUI restart\" plus in-process serialization means a crash between insert and persist could lose the idempotency row. Acceptable for this app; just make sure the idempotency row is written in the same atomic save as the task row (plan says \"stored on the task row in sdk-sessions.json\" — good; confirm the create path writes both in one save call, not two).",
+          "suggestion": "One atomic store write per create; add a test for restart-mid-sequence if the store has such a test pattern already.  5. Category: security | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Response-code inconsistency: wake create refusal is 403, start/liveness caller failure is 401 `caller_unverified`. Both acceptable per HTTP semantics (403 for valid-identity-wrong-permission, 401 for unverified caller), but the contract file should pin which is which per route so clients and the drift test agree. Also confirm the daemon token constant-time check is reused, not reimplemented in `wake-create.ts`.",
+          "suggestion": "Reuse the existing token-verification module in the create gate; pin status codes in the contract JSON.  6. Category: dependency | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Vendored revision `4a927cc` is named, but the spec's cross-repo gate requires LW unit 2B on origin/main. The plan must verify (not assume) that `4a927cc` is on origin/main and includes 2B, and that `task-launch-spec` for kind `wake` actually exists at that revision — the launch-spec rewrite (step 3) hard-codes rules (`Bash(lwcli )`, `.lwcli` shim in task-settings) that must be read from the merged contract, not from this plan text.",
+          "suggestion": "Before claim, run the fetch/verify step and record the observed wake spec fields in the iterate record; the drift test then guards against later drift.  7. Category: edge-case | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "claudeArgv` passes each permission rule as its own argument — good — but \"a folder may hold a comma\" needs an explicit test, since the natural failure is a naive join that splits on commas. Also `Write/Edit(<folder>/)` restricted to cwd or `writeRoots`: verify the wake spec's `writeRoots` is populated for wake tasks (a wake task with cwd = leads folder and empty writeRoots may make the shim path or `Bash(lwcli )` rules fail validation).",
+          "suggestion": "Unit tests for comma-containing paths and for a wake-spec-shaped launch-spec with empty writeRoots.  8. Category: risk | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Step 6 close ordering (\"task saved done first, then the pty is ended, so no interruption is recorded\") — confirm the terminal's exit doesn't overwrite the done state via the existing pty-exit handler (many such handlers mark sessions \"interrupted\"/\"failed\" on non-zero exit). If the pty exit handler races the done-write, the task could flip back.",
+          "suggestion": "Guard the pty-exit path for wake tasks: a deliberate close shouldn't record interruption; add a test.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-05T11:08:54.644075+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n**1. Category: edge-case | Severity: medium**\n**Finding:** The pruning limit deviates from the brief. The spec says \"up to 20 per assistant per day\" and requires \"decide pruning and record it\"; the plan keeps 60 newest done wake tasks per assistant and prunes on next create. The acceptance criterion (\"Given more than the recorded pruning limit… oldest are pruned as recorded\") is satisfiable either way, but a 20/day rate × retention window isn't equivalent to a 60-row cap — 60 rows can be consumed in three busy days, and an idle month-old done wake task never gets pruned because pruning only runs on create. A task created once, done, then never another wake create means it lingers forever.\n**Suggestion:** Either also prune on some periodic/read path (e.g., at liveness poll time or at server start), or record explicitly in the iterate record why create-time-only pruning of the newest 60 is the decision — and note the deviation from the brief's 20/day framing so it's deliberate, not drift.\n\n**2. Category: risk | Severity: medium**\n**Finding:** The token-less `/close` route gains \"ends the terminal of a wake task 1.5 s after answering.\" The spec requires that close of a wake task's terminal \"only the daemon token may call.\" Even though wake tasks are hidden from the board, the browser (same-origin, loopback external API) can still hit `/close` on any task id and now kill a wake session's terminal. This widens the blast radius of an unauthenticated route for exactly the task kind the spec says should be daemon-gated. Also the 1.5 s delay is unexplained and racy: if the pty exits and a new one... or if the server restarts in that window, the kill never happens.\n**Suggestion:** Have the token-less `/close` delegate to the same daemon-gated terminal-termination path but only end the terminal because `lwcli task done` inside the session legitimately triggers it — consider having `task done` instead call a session-side mechanism (or verify the reques […truncated]\n\n[openai] 1. **Risk · High**  \n   **Finding** — Pruning a completed wake row also deletes its idempotency key and request hash. A delayed retry can then create a second wake task, and a changed-body retry can bypass the required 409. The plan also leaves the response unspecified if the first create commits and its response is lost.  \n   **Suggestion** — Keep the key, hash, and replay result available independently of task-list pruning. Persist the task and replay data together before returning success, and test a lost-response retry after restart and after pruning.\n\n2. **Security · High**  \n   **Finding** — The existing token-less `/close` gains the ability to terminate a wake terminal by task ID. The daemon check on `/wake-close` does not protect that second path, and the plan does not establish how the server distinguishes `lwcli task done` for that session from an unrelated caller.  \n   **Suggestion** — Require authenticated, task-bound completion for wake tasks on `/close`, using the existing session mechanism if it provides that binding. Keep ordinary card closure working and test that a caller without wake-task authority cannot mark the task done or stop its terminal.\n\n3. **Risk · High**  \n   **Finding** — The close sequence can leave a live terminal attached to a done task if termination fails. The delayed `/close` handler also leaves a window in which a concurrent start can race with shutdown.  \n   **Suggestion** — Coordinate start and close using the task’s existing lifecycle state, target the specific terminal instance, and make repeated close calls finish pending cleanup. Test close during startup and retry after a failed termination.\n\n4. **Dependency · Medium**  \n   **Finding** — Recording `4a927cc` and testing the vendored files establishes a baseline, but the plan does not confirm that the revision contains merged LW 2B, that the daemon’s liveness poll sends the verified token, or that incompatible deployments are detected. Rewriting the shared vali […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/start-route.wake.live.test.ts",
+          "line": 161,
+          "finding": "Live test answer time fired on the prompt echo.",
+          "suggestion": "FIXED: the fixture skill answers a word that appears nowhere else (pelican) and the test matches it.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/contracts/start-in-terminal.contract.json",
+          "line": 94,
+          "finding": "The wakeTasks contract section names a contract test that did not exist.",
+          "suggestion": "FIXED: wake-task.contract.test.ts compares the create and close refusal codes both ways and the real close answer fields; task_list_locked added to the contract.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/external/tasks/lifecycle.ts",
+          "line": 51,
+          "finding": "No route-level test that /close ends a wake terminal and leaves an ordinary task alone.",
+          "suggestion": "FIXED: wake-create.test.ts closes both kinds through the router with fake timers.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/start-auth.ts",
+          "line": 40,
+          "finding": "No direct test of the verified caller and caller_unverified.",
+          "suggestion": "FIXED: start-caller.test.ts (daemon, operator, refused guard leaves it unset, a router without the auth answers 401).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/launch-spec-check.ts",
+          "line": 173,
+          "finding": "writeRoots are compared only in plain form, not realpath.",
+          "suggestion": "Not changed: fails closed; write roots must be canonical in leadwright.json (recorded in the ADR).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/external/tasks/list-get.ts",
+          "line": 52,
+          "finding": "kind=wake list walks transcripts for done rows.",
+          "suggestion": "FIXED: ?kind=wake answers open rows only.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/hooks/useExternalTasks.ts",
+          "line": 39,
+          "finding": "Client select repeats the server rule.",
+          "suggestion": "Kept as deliberate defence in depth.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/lib/wakeTasks.ts",
+          "line": 1,
+          "finding": "Stale header name, weak liveness assertion, sort tie-break.",
+          "suggestion": "FIXED: name, toBe done, tie-break by task id.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-05T11:23:17.966781+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "2771c6d2f00272e4a1245883ad8b4d6119cf3039"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency",
+          "file": "server/src/external/assistant-start/wake-close.ts",
+          "line": 90,
+          "finding": "Claim under doubt: wake-close undo restores the row as it was — a claim landing between read and a failed save is overwritten by the undo",
+          "suggestion": "FIXED: undo only while the row still reads done, for any save failure",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary",
+          "file": "server/src/external/tasks/wake-create.ts",
+          "line": 53,
+          "finding": "Claim under doubt: only the daemon makes idempotency keys matter — keys of other kinds need no token",
+          "suggestion": "Recorded in the ADR as an operator decision before unit 5 relies on it",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "reversibility",
+          "file": "server/src/external/tasks/create.ts",
+          "line": 237,
+          "finding": "Claim under doubt: create undo covers all save failures — only ELOCKED",
+          "suggestion": "Accepted, recorded",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "server/src/external/tasks/create.ts",
+          "line": 238,
+          "finding": "Claim under doubt: ELOCKED means nothing reached disk — a concurrent save may write the row first",
+          "suggestion": "Accepted, recorded",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "server/src/core/leadwright-cli-client.ts",
+          "line": 42,
+          "finding": "Claim under doubt: contract bump only affects wake — every Leadwright CLI route",
+          "suggestion": "Accepted, release order recorded",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "server/src/core/wake-task-retention.ts",
+          "line": 41,
+          "finding": "Claim under doubt: retention keeps the list small — a refused wake stays open",
+          "suggestion": "Accepted, daemon orphan sweep",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-05T11:28:53.271682+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "11bf77b78c5a0118f653b5f7450f2f2d8a8d1116"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 14,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "spec |",
+          "file": "(`server/src/external/assistant-start/assistant-task.ts`, absent from the diff)",
+          "line": null,
+          "finding": "The spec explicitly names three files to extend — `task-lead-kind.ts`, `task-claim-on-disk.ts`, and `assistant-task.ts` (\"classifies assistant tasks\"). The diff extends the first two but contains no change to `assistant-task.ts`. Liveness's `isAssistantTask(task, assistants)` is the gate that decides whether a task is reported at all; if it classifies by `assistantSession`/kind and was not extended to accept `leadTaskKind: \"wake\"`, a freshly created wake task (no session record yet, which is exactly the state the daemon's liveness poll will hit) would be refused `not_an_assistant_task` — breaking the AC \"Liveness reports a wake task as for a card task\" and the Leadwright idle-close flow.",
+          "suggestion": "If the extension was made, include it in this diff; if not, add the wake classification to `assistant-task.ts` and a unit test that a wake row without a session record passes `isAssistantTask`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug / spec |",
+          "file": "server/src/external/assistant-start/liveness-route.ts:46-52` (`lastActivityMs`) — depends on `PtyManager.getLastDataAt` / `lastInputAt",
+          "line": null,
+          "finding": "The diff introduces no change to `terminal/pty-manager.ts`. `LivenessPty` is typed with `Partial<...>` so the code compiles even when the manager has neither method, and `lastActivityMs` then always returns `null` — the AC \"reports `lastActivityAt` t\" would silently fail in production while every unit test (which injects its own pty stub) still passes. Only the live test would catch it, and it is gated off.",
+          "suggestion": "Confirm/commit the `PtyManager` timestamp tracking in this diff, or at minimum change the type to require both methods (drop `Partial`) so a missing implementation is a compile error.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test |",
+          "file": "server/src/external/assistant-start/start-route.wake.live.test.ts:157` and `scripts/live-test-manifest.ts",
+          "line": 72,
+          "finding": "The AC requires \"the start time and first-turn cost are recorded\" in the iterate record. The live test records only timings and explicitly states the token cost is not read. The spec (WU brief section 4) says the orchestrator reports them, so this may be split scope — but nothing in the diff records the cost, and the manifest note frames the omission as permanent for the test. Flag so the iterate record captures it, or record the cost from the transcript the session writes.",
+          "suggestion": "Either parse `/cost`/transcript in the live test, or record in the iterate record that cost reporting is the orchestrator's responsibility with the exact source.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": "server/src/external/tasks/wake-create.ts:36-38` / `create.ts:36-38` (gate lookup)",
+          "line": null,
+          "finding": "The idempotency lookup reads the in-memory `store.list()`. The codebase is multi-instance (proper-lockfile on `sdk-sessions.json`, `refreshRowFromDisk` exists precisely because another process writes the file). A create with the same idempotency key handled by a different WebUI instance/process will not find the other instance's row and will store a duplicate — \"same key, same body returns the existing task, also after a WebUI restart\" is only guaranteed for the same process. The comment \"Synchronous from here to store.create\" defends against intra-process races only.",
+          "suggestion": "Before the key lookup, attempt a `refreshRowFromDisk`-style reload (or at least document that multi-instance idempotency is best-effort and the daemon talks to one instance).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "server/src/external/tasks/create.ts` (pruning block, ~line 230)",
+          "line": null,
+          "finding": "On prune, `store.delete(old.taskId)` loops over multiple rows, then one `persist().catch(...)` swallows any save failure with only a console warn — the caller still gets 200 for the create (correct), but the prunes are silently lost, and the deletion already happened in memory while a concurrent lock error could leave memory and disk diverging until the next load. Acceptable as best-effort, but worth a note; also `store.delete` is not shown in the diff — confirm it exists and doesn't throw for unknown ids.",
+          "suggestion": "Wrap the delete loop + persist in a try/catch that reloads the list on failure, or record the divergence in the store's error path.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug |",
+          "file": "server/src/external/assistant-start/liveness-route.ts:105-106",
+          "line": null,
+          "finding": "lastActivityMs` uses `Math.max(lastDataAt ?? 0, lastInputAt ?? 0)` and treats `0` as \"no activity\". If the pty legitimately records epoch-adjacent timestamps or a manager seeds `lastInputAt` at spawn with the spawn time (the comment says output counts from spawn), any input recorded before the first output would be masked by the output timestamp — that is the intended \"later of\" semantics, so this is fine — but if a manager returns `NaN` or a future clock-skewed value it propagates unchecked into `new Date(activity).toISOString()`, which would throw and 500 the liveness route. Low likelihood; a `Number.isFinite` guard would be cheap.",
+          "suggestion": "Guard non-finite values in `lastActivityMs`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "server/src/external/tasks/wake-create.test.ts:200-215` (concurrent-create test)",
+          "line": null,
+          "finding": "Promise.all([create(...), create(...)])` only exercises intra-process interleaving at the single `await store.persist()` point; it would pass even if the gate→create section had a stray `await` inserted before the lookup in some code path the test doesn't hit, as long as the sync fast path holds for this specific handler shape. This is acceptable, but the test name (\"two equal creates at once make one task\") oversells what it proves given the multi-process caveat above.",
+          "suggestion": "None required beyond the multi-instance note above.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec |",
+          "file": "line — `server/src/external/assistant-start/start-route.wake.live.test.ts",
+          "line": 104,
+          "finding": "The live fixture supplies a plain-English `firstPromptLine`. The launch-spec validator requires a skill call, and the rejection test explicitly uses a plain-English prompt. With the live gate enabled, the start request fails before Claude starts. The fixture also seeds the store directly, bypassing the create endpoint, and the test can pass with `answerMs=-1` once the prompt is fixed. The diff contains no iterate record with measured start time and first-turn cost.",
+          "suggestion": "Create the task through the HTTP endpoint and use a valid fixture skill call. Require a first-turn response and confirmed liveness, then record the measured startup time and first-turn cost from the gated run.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug |",
+          "file": "line — `server/src/external/tasks/create.ts",
+          "line": 50,
+          "finding": "An equal concurrent retry can return `200 reused: true` while the first request is still persisting the row. If that save fails with `ELOCKED`, the first request deletes the row after the retry has already received its ID. Other save failures leave the unsaved row in memory, so later retries can also receive a false success.",
+          "suggestion": "Make retries wait for the original save to finish and expose a task as reusable only after persistence succeeds. Add a test that holds the original save pending, submits a retry, then fails the save.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "security |",
+          "file": "line — `server/src/external/tasks/lifecycle.ts",
+          "line": 51,
+          "finding": "The existing tokenless `/close` path now marks wake tasks done and schedules their terminals for termination. A browser or local caller can use that path to produce the same effect as the daemon-only `/wake-close` route. The close tests exercise only the new route’s authorization.",
+          "suggestion": "Require a task-scoped session credential for wake `task done`, and reject browser or unauthenticated wake closes on `/close` before changing state. Test both close paths through the mounted router.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug |",
+          "file": "line — `server/src/external/assistant-start/start-route.ts:134` and `server/src/external/assistant-start/wake-close.ts",
+          "line": 101,
+          "finding": "Start checks the task state before awaiting the launch-spec work. A concurrent close can persist `done`, find no PTY, and return success while start is still waiting. Start can then continue with its earlier task snapshot and spawn a terminal for the closed task.",
+          "suggestion": "Serialize start and close per task through spawn and termination. Add a test that pauses start during launch-spec resolution and issues a close before releasing it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec |",
+          "file": "line — `server/src/core/leadwright-cli-client.ts:42` and `server/src/types/leadwright-vendor-revision.test.ts",
+          "line": 26,
+          "finding": "The diff requires CLI contract v2 and asserts that the vendored JSON reports v2, but it contains no update under `server/src/vendor/leadwright/`. The new revision test also never compares the vendored contents with the upstream file at the recorded commit.",
+          "suggestion": "Include the vendored files from the recorded Leadwright revision and make the drift test compare their contents against that commit. Record confirmation that the daemon’s liveness poll sends the token.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec |",
+          "file": "line — `server/src/external/tasks/list-get.ts:52` and `server/src/external/tasks/create.ts",
+          "line": 236,
+          "finding": "The explicit wake list returns done tasks because it filters only by kind. Retention also deletes the only stored idempotency record, so retrying a pruned wake key can create a second task, and a changed body can avoid the required 409.",
+          "suggestion": "Exclude done tasks from the wake list. Preserve each pruned key, body hash, and enough of the original result to replay it in a durable record outside the task lists.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec |",
+          "file": "line — `client/src/lib/wakeTasks.ts",
+          "line": 58,
+          "finding": "A wake with no live terminal is labeled `starting` for three minutes after creation. A newly created wake whose start already failed therefore appears to be waking up, contrary to the acceptance criterion for an unfinished, non-live wake.",
+          "suggestion": "Use a server-reported start-in-progress state to show `starting`; otherwise show unfinished, non-live wakes as stuck.  Overall assessment: Ship-with-fixes. The wake lifecycle needs fixes to authorization, concurrency, and durable retries, and the gated live proof cannot pass with the supplied launch fixture. This review is based on the supplied diff because local command execution was blocked.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-05T11:15:37.412784+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: spec | Severity: high**\n  File: — (`server/src/external/assistant-start/assistant-task.ts`, absent from the diff)\n  Finding: The spec explicitly names three files to extend — `task-lead-kind.ts`, `task-claim-on-disk.ts`, **and** `assistant-task.ts` (\"classifies assistant tasks\"). The diff extends the first two but contains no change to `assistant-task.ts`. Liveness's `isAssistantTask(task, assistants)` is the gate that decides whether a task is reported at all; if it classifies by `assistantSession`/kind and was not extended to accept `leadTaskKind: \"wake\"`, a freshly created wake task (no session record yet, which is exactly the state the daemon's liveness poll will hit) would be refused `not_an_assistant_task` — breaking the AC \"Liveness reports a wake task as for a card task\" and the Leadwright idle-close flow.\n  Suggestion: If the extension was made, include it in this diff; if not, add the wake classification to `assistant-task.ts` and a unit test that a wake row without a session record passes `isAssistantTask`.\n\n- **Category: bug / spec | Severity: medium**\n  File: `server/src/external/assistant-start/liveness-route.ts:46-52` (`lastActivityMs`) — depends on `PtyManager.getLastDataAt` / `lastInputAt`\n  Finding: The diff introduces no change to `terminal/pty-manager.ts`. `LivenessPty` is typed with `Partial<...>` so the code compiles even when the manager has neither method, and `lastActivityMs` then always returns `null` — the AC \"reports `lastActivityAt` t\" would silently fail in production while every unit test (which injects its own pty stub) still passes. Only the live test would catch it, and it is gated off.\n  Suggestion: Confirm/commit the `PtyManager` timestamp tracking in this diff, or at minimum change the type to require both methods (drop `Partial`) so a missing implementation is a compile error.\n\n- **Category: test | Severity: medium**\n  File: `server/src/external/assistant-start/start-route.wake.live.test.t […truncated]\n\n[openai] - **Category:** spec | **Severity:** high  \n  **File:line** — `server/src/external/assistant-start/start-route.wake.live.test.ts:104`  \n  **Finding:** The live fixture supplies a plain-English `firstPromptLine`. The launch-spec validator requires a skill call, and the rejection test explicitly uses a plain-English prompt. With the live gate enabled, the start request fails before Claude starts. The fixture also seeds the store directly, bypassing the create endpoint, and the test can pass with `answerMs=-1` once the prompt is fixed. The diff contains no iterate record with measured start time and first-turn cost.  \n  **Suggestion:** Create the task through the HTTP endpoint and use a valid fixture skill call. Require a first-turn response and confirmed liveness, then record the measured startup time and first-turn cost from the gated run.\n\n- **Category:** bug | **Severity:** high  \n  **File:line** — `server/src/external/tasks/create.ts:50`  \n  **Finding:** An equal concurrent retry can return `200 reused: true` while the first request is still persisting the row. If that save fails with `ELOCKED`, the first request deletes the row after the retry has already received its ID. Other save failures leave the unsaved row in memory, so later retries can also receive a false success.  \n  **Suggestion:** Make retries wait for the original save to finish and expose a task as reusable only after persistence succeeds. Add a test that holds the original save pending, submits a retry, then fails the save.\n\n- **Category:** security | **Severity:** high  \n  **File:line** — `server/src/external/tasks/lifecycle.ts:51`  \n  **Finding:** The existing tokenless `/close` path now marks wake tasks done and schedules their terminals for termination. A browser or local caller can use that path to produce the same effect as the daemon-only `/wake-close` route. The close tests exercise only the new route’s authorization.  \n  **Suggestion:** Require a task-scoped session credentia […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T11:15:18.700503+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "8fb4f007d87069b19bef28f80c19913218d78a3e",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/external/tasks/wake-create.ts",
+          "reason": "A wake create without the verified daemon token is refused 403 before anything is stored; project unassigned, cwd defaults to the leads folder, list hides wake rows.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/core/task-idempotency.ts",
+          "reason": "Key and body hash stored on the row; repeat returns the task, different body 409.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-start/launch-spec-check.ts",
+          "reason": "A claimed wake row starts only with a wake launch spec of the version 2 grammar.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-start/wake-close.ts",
+          "reason": "Daemon-only close saves done before ending the terminal; the in-session close ends it after a grace.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-start/liveness-route.ts",
+          "reason": "lastActivityAt is the later of output and operator input; start and liveness refuse an unverified caller.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "client/src/lib/wakeTasks.ts",
+          "reason": "Stuck, hiding and pruning as specified.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/types/leadwright-vendor-revision.ts",
+          "reason": "Vendored contract version 2 at 4a927cc with a recorded minimum.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T11:12:06.571947+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T11:08:54.806645+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

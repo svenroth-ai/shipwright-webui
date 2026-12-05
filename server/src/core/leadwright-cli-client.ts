@@ -6,8 +6,11 @@
  * `runLeadwrightOperatorCli` behind the operator-route guard
  * (`lib/operator-route-guard.ts`).
  *
- * Contract: Leadwright `schemas/leadwright-cli-contract.json` v1 (vendored,
- * drift-checked, pinned by `leadwright-cli-client.contract.test.ts`):
+ * Contract: Leadwright `schemas/leadwright-cli-contract.json` v2 (vendored,
+ * drift-checked, pinned by `leadwright-cli-client.contract.test.ts`; version 2
+ * is Leadwright 4a927cc, wake-session unit 2B: `task-launch-spec`'s
+ * `allowedTools` became permission rules, see assistant-start/launch-spec-rules.ts;
+ * the revision this copy was taken from is in types/leadwright-vendor-revision.ts):
  * `node <checkout>/bin/leadwright.mjs <command>`, no shell, windowsHide;
  * `--stdin` = ONE JSON object (the operator secret is its `operatorSecret`
  * field, never argv or env); JSON replies; exit codes ok 0 .. busy 8.
@@ -36,7 +39,7 @@ import { checkLeadwrightConfigAgreement, leadwrightChildEnv, type ConfigAgreemen
 import { runLeadwrightProcess, type LeadwrightProcessOptions } from "./leadwright-process.js";
 import { readOperatorSecret, type OperatorSecretDeps } from "./leadwright-operator-secret.js";
 
-export const LEADWRIGHT_CLI_CONTRACT_VERSION = 1;
+export const LEADWRIGHT_CLI_CONTRACT_VERSION = 2;
 
 export const LEADWRIGHT_CLI_EXIT_CODES = {
   ok: 0,

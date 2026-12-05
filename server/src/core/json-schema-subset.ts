@@ -45,10 +45,11 @@ const ASSERTION_KEYWORDS = new Set([
   "maximum",
   "exclusiveMinimum",
   "maxItems",
+  "minItems",
 ]);
 
 /** Keywords the validator applies only when their value is a number. */
-const NUMERIC_KEYWORDS = new Set(["minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum", "maxItems"]);
+const NUMERIC_KEYWORDS = new Set(["minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum", "maxItems", "minItems"]);
 
 /** Keys whose VALUE is a map of name -> subschema (the names are data, not keywords). */
 const SCHEMA_MAP_KEYWORDS = new Set(["$defs", "properties", "patternProperties"]);
@@ -200,6 +201,9 @@ export class SchemaValidator {
     }
     if (Array.isArray(value) && typeof schema.maxItems === "number" && value.length > schema.maxItems) {
       return fail(`more than ${schema.maxItems} items`);
+    }
+    if (Array.isArray(value) && typeof schema.minItems === "number" && value.length < schema.minItems) {
+      return fail(`fewer than ${schema.minItems} items`);
     }
     if (Array.isArray(value) && typeof schema.items === "object" && schema.items !== null) {
       for (let i = 0; i < value.length; i++) {

@@ -45,7 +45,7 @@ import { resolveTrustedOrigins } from "../../lib/resolveTrustedOrigins.js";
 import { orgWriteGuard } from "../../routes/org-write-guard.js";
 import { PtyManager } from "../../terminal/pty-manager.js";
 import { createNodePtySpawnFn } from "../../terminal/routes.js";
-import { ASSISTANT, makeLeadsFixture, specReply, type LeadsFixture } from "./assistant-start.test-fixtures.js";
+import { ASSISTANT, makeLeadsFixture, specReply, writeHelloSkill, type LeadsFixture } from "./assistant-start.test-fixtures.js";
 import { resolveClaudeExecutable } from "./claude-launch.js";
 import { createLivenessRouter } from "./liveness-route.js";
 import { createStartAuth } from "./start-auth.js";
@@ -101,7 +101,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: a real assistant task started thro
     const state = { ok: true as const, state: { schemaVersion: 1, assistants: { [ASSISTANT]: {} as never } } };
     const cfg = path.join(fx.leadsRoot, "daemon-config.json");
     const configDeps = { existsSync: (p: string) => path.resolve(p) === path.resolve(cfg), readFileSync: () => JSON.stringify({ leadsRoot: fx.leadsRoot, sdkSessionsPath: fx.sdkSessionsPath }) };
-    const reply = specReply(fx, { taskId, firstPromptLine: "Say hello in one word. Do not use any tool.", allowedTools: ["Read"], env: { ...(specReply(fx).env as Record<string, string>), LEADWRIGHT_TASK_ID: taskId } });
+    const reply = specReply(fx, { taskId, firstPromptLine: writeHelloSkill(fx),allowedTools: ["Read"], env: { ...(specReply(fx).env as Record<string, string>), LEADWRIGHT_TASK_ID: taskId } });
     const jsonlExistsOnDisk = async () => false;
     const router = createStartRouter({
       store,
@@ -116,7 +116,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: a real assistant task started thro
       jsonlExistsOnDisk,
       cliOptions: { configDeps },
       runCli: (async () => ({ kind: "ok", reply }) as LeadwrightCliOutcome) as never,
-      checkContract: (async () => ({ kind: "ok", reply: { contractVersion: 1, ok: true } }) as LeadwrightCliOutcome) as never,
+      checkContract: (async () => ({ kind: "ok", reply: { contractVersion: 2, ok: true } }) as LeadwrightCliOutcome) as never,
       folderTrust: () => ({ trusted: true, by: "live test (the real ~/.claude.json is not read)" }),
     });
     const liveness = createLivenessRouter({ store, ptyManager, auth, leadsRoot: fx.leadsRoot, readState: () => state, jsonlExistsOnDisk });

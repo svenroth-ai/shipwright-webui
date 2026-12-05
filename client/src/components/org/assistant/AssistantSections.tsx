@@ -26,6 +26,7 @@ import { useAssistantItems } from "../../assistant-items/useAssistantItems";
 import { NowLine } from "../leadNowDisplay";
 import { Sheet, SheetNote } from "./assistantBits";
 import { AssistantMessages } from "./AssistantMessages";
+import { AssistantWakeNow } from "./AssistantWakeNow";
 
 export function AssistantDoingNow({ id }: { id: string }) {
   const roster = useOrgRoster();
@@ -47,6 +48,7 @@ export function AssistantDoingNow({ id }: { id: string }) {
           </span>
         )}
       </div>
+      <AssistantWakeNow id={id} />
       {/* The messages between assistants (WU 7, AS-17): read only, nothing shows while there are none. */}
       <AssistantMessages id={id} />
     </Sheet>

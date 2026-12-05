@@ -1,0 +1,1 @@
+The start route now consumes Leadwright command contract version 2 (permission rules in allowedTools, a shim, the dontAsk mode) and refuses the older grammar; the vendored Leadwright schemas are taken from Leadwright 4a927cc, which is also the oldest Leadwright this Command Center works with.

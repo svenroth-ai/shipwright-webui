@@ -88,11 +88,22 @@ describe("maxItems (assistant-sessions WU 9A: watchedProjects caps at 20)", () =
   });
 });
 
+describe("minItems (wake-session WU 4: Leadwright 4a927cc's writeRootExceptions extensions need at least one)", () => {
+  // @covers FR-01.78
+  it("refuses an array one item short, naming the path, and a non-number minItems is unsupported", () => {
+    const schema = { type: "object", properties: { list: { type: "array", items: { type: "string" }, minItems: 1 } } };
+    expect(v(schema, { list: ["a"] }).ok).toBe(true);
+    expect(v(schema, { list: [] })).toEqual({ ok: false, path: "/list", message: "fewer than 1 items" });
+    expect(findUnsupportedKeywords(schema)).toEqual([]);
+    expect(findUnsupportedKeywords({ minItems: "1" })).toEqual(["minItems(form)"]);
+  });
+});
+
 describe("findUnsupportedKeywords", () => {
   // @covers FR-01.71
   it("lists an assertion keyword the validator would otherwise silently ignore", () => {
-    expect(findUnsupportedKeywords({ type: "array", minItems: 1, properties: { minItems: { type: "string" } } })).toEqual([
-      "minItems",
+    expect(findUnsupportedKeywords({ type: "array", uniqueItems: 1, properties: { uniqueItems: { type: "string" } } })).toEqual([
+      "uniqueItems",
     ]);
   });
 

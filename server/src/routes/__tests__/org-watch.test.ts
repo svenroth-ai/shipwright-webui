@@ -107,8 +107,8 @@ describe("GET /api/org/tasks/:taskId/watch", () => {
 });
 
 describe("POST /api/org/tasks/:taskId/watch - `leadwright watch set|clear`", () => {
-  const setReply = (over: Record<string, unknown> = {}) => ({ contractVersion: 1, ok: true, command: "watch set", taskId: "task-1", watch: { assistant: "writer", setBy: "operator", at: AT }, changed: true, ...over });
-  const clearReply = (over: Record<string, unknown> = {}) => ({ contractVersion: 1, ok: true, command: "watch clear", taskId: "task-1", cleared: { assistant: "writer", setBy: "operator", at: AT }, ...over });
+  const setReply = (over: Record<string, unknown> = {}) => ({ contractVersion: 2, ok: true, command: "watch set", taskId: "task-1", watch: { assistant: "writer", setBy: "operator", at: AT }, changed: true, ...over });
+  const clearReply = (over: Record<string, unknown> = {}) => ({ contractVersion: 2, ok: true, command: "watch clear", taskId: "task-1", cleared: { assistant: "writer", setBy: "operator", at: AT }, ...over });
 
   // @covers FR-01.71
   it("set calls the CLI once with the secret on stdin only", async () => {

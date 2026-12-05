@@ -2,14 +2,21 @@
  * launch-spec-check.ts — checks Leadwright's `task-launch-spec` reply before
  * anything is started (assistant-sessions WU 4A1, brief 3b; spike WU S).
  *
- * Contract consumed (Leadwright origin/main 1eb60d0, LW 4C, read-only):
+ * Contract consumed: Leadwright origin/main 4a927cc (wake-session unit 2B,
+ * PR #184, CLI contract version 2; read-only, see types/leadwright-vendor-
+ * revision.ts for the recorded revision and the minimum compatible one):
  * command `node <checkout>/bin/leadwright.mjs task-launch-spec <taskId>
  * --webui-checkout <folder>`, reply schema entry `task-launch-spec` of
- * `schemas/leadwright-cli-contract.json` (vendored): `{contractVersion: 1, ok:
- * true, command: "task-launch-spec", taskId, kind: "task"|"skill-check",
+ * `schemas/leadwright-cli-contract.json` (vendored): `{contractVersion: 2, ok:
+ * true, command: "task-launch-spec", taskId, kind: "task"|"skill-check"|"wake",
  * assistant, skill, cwd, settingsPath, settingsDir, tools[], allowedTools[],
- * permissionMode: "default", extraArgs[], pluginDirs[], env{}, claudeOnlyEnv{},
- * firstPromptLine, controlHint?}` (the brief listed neither `taskId`,
+ * permissionMode: "default"|"dontAsk", shimPath, extraArgs[], pluginDirs[],
+ * env{}, claudeOnlyEnv{}, firstPromptLine, controlHint?}`. Version 2 changed
+ * the meaning of `allowedTools`: its entries are PERMISSION RULES, not plain
+ * tool names: `Bash(lwcli *)` and `Write(<folder>/**)` / `Edit(<folder>/**)`
+ * (no bare Bash, Write or Edit), and `shimPath` is the one program a session's
+ * shell command may run (Leadwright's gate rewrites `lwcli` to it; no PATH
+ * entry is needed or set). Origin of the earlier contract (1eb60d0, LW 4C): (the brief listed neither `taskId`,
  * `skill` nor `cwd`; the code has them). Leadwright `daemon/leadwright-cli-
  * task-launch.ts` builds it; `lib/task-launch-spec.ts` holds the perimeter.
  *
@@ -21,11 +28,19 @@
  *   - `cwd` is `<leadsRoot>/<assistant>/work` and `settingsDir` is
  *     `<leadsRoot>/.task-settings` (real paths, not links), and the
  *     `--settings` file is a regular file directly inside that folder;
- *   - tools and allow rules are plain tool names (never an option);
- *     `permissionMode` is `default` (never dontAsk, spike 2b); `extraArgs`
+ *   - tools are plain tool names (never an option, never PowerShell or
+ *     NotebookEdit); allow rules are the version 2 grammar of
+ *     launch-spec-rules.ts (no bare Bash, Write or Edit; Write/Edit only on the
+ *     assistant's working folder or one of its writeRoots); `permissionMode`
+ *     is `default` or `dontAsk` (Leadwright pins it per launch, brief 4.1 rev 3;
+ *     any other value is refused) and is passed on to the CLI; `shimPath` is a
+ *     regular `.lwcli` file directly inside the task settings folder and is
+ *     required with the Bash rule; `extraArgs`
  *     is exactly `--strict-mcp-config --setting-sources user` (pinned: a
  *     Leadwright that widens the perimeter needs a WebUI change first);
  *     every plugin folder is an existing absolute folder;
+ *   - `kind` is the task's own kind (a task of the row's kind `wake` is
+ *     launched only as `wake`, never as another kind's perimeter);
  *   - `env` holds only the five Leadwright session variables of brief 3b,
  *     for this task and this leads folder; `claudeOnlyEnv` holds exactly
  *     LEADWRIGHT_ASSISTANT for this assistant;
@@ -36,6 +51,7 @@ import { lstat as realLstat, realpath as realRealpath, stat as realStat } from "
 import path from "node:path";
 
 import { samePlace } from "../../core/leadwright-cli-env.js";
+import { BASH_RULE, checkAllowedRules } from "./launch-spec-rules.js";
 
 export const ASSISTANT_ID_RE = /^[a-z0-9-]+$/;
 export const PINNED_EXTRA_ARGS = ["--strict-mcp-config", "--setting-sources", "user"] as const;
@@ -48,14 +64,20 @@ const MAX_PROMPT_CHARS = 16_000;
 const ENV_ALLOWED = new Set(["LEADWRIGHT_CLI", "LEADWRIGHT_LEADS_ROOT", "LEADWRIGHT_CONFIG", "LEADWRIGHT_TASK_ID", "LEADWRIGHT_NO_SESSION_HOOK"]);
 const ENV_REQUIRED = ["LEADWRIGHT_CLI", "LEADWRIGHT_LEADS_ROOT", "LEADWRIGHT_TASK_ID"] as const;
 
+export type LaunchKind = "task" | "skill-check" | "wake";
+
 export interface LaunchPlan {
   taskId: string;
-  kind: "task" | "skill-check";
+  kind: LaunchKind;
   assistant: string;
   cwd: string;
   settingsPath: string;
   tools: string[];
+  /** Permission rules (contract version 2), not plain tool names. */
   allowedTools: string[];
+  permissionMode: "default" | "dontAsk";
+  /** The launch's `lwcli` shim; the session's shell gate rewrites to it, so no PATH entry is set. */
+  shimPath?: string;
   extraArgs: string[];
   pluginDirs: string[];
   env: Record<string, string>;
@@ -77,9 +99,12 @@ const refuse = (problem: string): never => {
   throw new Refused(problem);
 };
 
+/** The tools a session never gets (brief 4.1: no PowerShell tool, no NotebookEdit). */
+const FORBIDDEN_TOOLS = new Set(["PowerShell", "NotebookEdit"]);
+
 function stringList(value: unknown, what: string): string[] {
   if (!Array.isArray(value) || value.length === 0) return refuse(`${what} is not a non-empty list`);
-  for (const v of value) if (typeof v !== "string" || !TOOL_NAME_RE.test(v)) refuse(`${what} holds '${String(v)}', which is not a tool name`);
+  for (const v of value) if (typeof v !== "string" || !TOOL_NAME_RE.test(v) || FORBIDDEN_TOOLS.has(v)) refuse(`${what} holds '${String(v)}', which is not a tool name a session may have`);
   return value as string[];
 }
 
@@ -96,6 +121,13 @@ export interface LaunchSpecExpectation {
   leadwrightCli?: string;
   /** When set, the daemon config the WebUI's own CLI call loaded (null: none); env LEADWRIGHT_CONFIG must be absent or name it. */
   configPath?: string | null;
+  /** The task row's own kind (`leadTaskKind`, absent = `task`): the reply's kind must equal it. When unset, any known kind passes. */
+  kind?: LaunchKind;
+  /**
+   * The assistant's `writeRoots` from leadwright.json. A Write/Edit rule may name only the working folder or one of
+   * these; unset (a caller that has no record) leaves no root, so only the working folder is admitted.
+   */
+  writeRoots?: readonly string[];
 }
 
 /** Checks a `task-launch-spec` success reply against the task and the WebUI's leads folder. */
@@ -117,10 +149,12 @@ export async function checkLaunchSpec(reply: Record<string, unknown>, expect: La
     const assistant = plainString(reply.assistant, "assistant");
     if (!ASSISTANT_ID_RE.test(assistant)) refuse(`assistant '${assistant}' is not an id of [a-z0-9-]`);
     if (assistant !== expect.claimedBy) refuse(`Leadwright launches for '${assistant}', but the task is claimed by '${expect.claimedBy}'`);
-    if (reply.kind !== "task" && reply.kind !== "skill-check") refuse(`kind '${String(reply.kind)}' is unknown`);
+    if (reply.kind !== "task" && reply.kind !== "skill-check" && reply.kind !== "wake") refuse(`kind '${String(reply.kind)}' is unknown`);
+    if (expect.kind !== undefined && reply.kind !== expect.kind) refuse(`the reply is for a '${String(reply.kind)}' launch, but the task is of kind '${expect.kind}'`);
 
     const cwd = await real(plainString(reply.cwd, "cwd"), "cwd");
-    if (!same(cwd, await real(path.join(expect.leadsRoot, assistant, "work"), "the assistant's working folder"))) {
+    const ownWork = await real(path.join(expect.leadsRoot, assistant, "work"), "the assistant's working folder");
+    if (!same(cwd, ownWork)) {
       refuse(`cwd '${cwd}' is not the assistant's own working folder`);
     }
     const settingsDirGiven = plainString(reply.settingsDir, "settingsDir");
@@ -136,8 +170,20 @@ export async function checkLaunchSpec(reply: Record<string, unknown>, expect: La
     if (!same(path.dirname(settingsPath), settingsDir)) refuse(`settingsPath '${settingsPath}' is outside Leadwright's task settings folder`);
 
     const tools = stringList(reply.tools, "tools");
-    const allowedTools = stringList(reply.allowedTools, "allowedTools");
-    if (reply.permissionMode !== "default") refuse(`permissionMode '${String(reply.permissionMode)}' is not 'default'`);
+    const rules = checkAllowedRules(reply.allowedTools, { allowed: [path.join(expect.leadsRoot, assistant, "work"), ownWork, ...(expect.writeRoots ?? [])], same });
+    if (!rules.ok) return refuse(rules.problem);
+    const allowedTools = rules.rules;
+    if (reply.permissionMode !== "default" && reply.permissionMode !== "dontAsk") refuse(`permissionMode '${String(reply.permissionMode)}' is neither 'default' nor 'dontAsk'`);
+    // The shell gate rewrites `lwcli` to this file: a Bash rule without it would let the session run a bare `lwcli` off the PATH.
+    let shimPath: string | undefined;
+    if (reply.shimPath !== undefined) {
+      const given = plainString(reply.shimPath, "shimPath");
+      const shimStat = await lstat(given).catch(() => refuse(`shimPath '${given}' does not exist`));
+      if (shimStat.isSymbolicLink() || !shimStat.isFile()) refuse(`shimPath '${given}' is not a regular file`);
+      shimPath = await real(given, "shimPath");
+      if (!same(path.dirname(shimPath), settingsDir) || !shimPath.endsWith(".lwcli")) refuse(`shimPath '${shimPath}' is not an .lwcli file inside Leadwright's task settings folder`);
+    }
+    if (allowedTools.includes(BASH_RULE) && shimPath === undefined) refuse("allowedTools has the shell rule, but the reply names no shimPath");
     const extra = reply.extraArgs;
     if (!Array.isArray(extra) || extra.length !== PINNED_EXTRA_ARGS.length || extra.some((v, i) => v !== PINNED_EXTRA_ARGS[i])) {
       refuse(`extraArgs ${JSON.stringify(extra)} are not exactly ${PINNED_EXTRA_ARGS.join(" ")}`);
@@ -189,6 +235,8 @@ export async function checkLaunchSpec(reply: Record<string, unknown>, expect: La
         settingsPath,
         tools,
         allowedTools,
+        permissionMode: reply.permissionMode as LaunchPlan["permissionMode"],
+        ...(shimPath === undefined ? {} : { shimPath }),
         extraArgs: [...PINNED_EXTRA_ARGS],
         pluginDirs,
         env,

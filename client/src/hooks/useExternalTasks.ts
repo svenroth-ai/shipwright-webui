@@ -17,6 +17,7 @@ import {
   type TaskUpdatePatch,
 } from "../lib/externalApi";
 import { reopenTask } from "../lib/taskReopenApi";
+import { hideWakeTasks } from "../lib/wakeTasks";
 import { setBoardColumn, type BoardColumn } from "../lib/boardColumnApi";
 
 const LIST_KEY = ["external-tasks"] as const;
@@ -35,6 +36,7 @@ export function useExternalTasks(args: { projectId?: string | null } = {}) {
   return useQuery<ExternalTask[]>({
     queryKey: [...LIST_KEY, projectId] as const,
     queryFn: () => listTasks({ projectId }),
+    select: hideWakeTasks, // wake tasks are internal: never a card on the board or a row in a list (FR-01.78)
     refetchInterval: 2_000,
     refetchIntervalInBackground: false,
   });

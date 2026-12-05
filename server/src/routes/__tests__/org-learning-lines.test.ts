@@ -28,7 +28,7 @@ const hashOf = (n: number) => `${n}`.repeat(16).slice(0, 16);
 const lineOf = (n: number, text = `thing ${n}`) => ({ line: n, text: `- 2026-11-0${n}: ${text} → task-${n}`, hash: hashOf(n), valid: true, folded: false });
 
 function listReply(command: "learning edit" | "learning remove", lines: ReturnType<typeof lineOf>[], extra: Record<string, unknown> = {}) {
-  return { contractVersion: 1, ok: true, command, id: "planner", lines, unfolded: lines.length, listHash: LIST_HASH, remind: false, item: null, line: 2, changed: true, ...extra };
+  return { contractVersion: 2, ok: true, command, id: "planner", lines, unfolded: lines.length, listHash: LIST_HASH, remind: false, item: null, line: 2, changed: true, ...extra };
 }
 
 let leadsRoot: string;

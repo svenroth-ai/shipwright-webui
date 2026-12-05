@@ -51,6 +51,7 @@ import { createStartAuth } from "./start-auth.js";
 import { assistantSessionNotices, createLivenessRouter, sweepInterrupted, type LivenessStore } from "./liveness-route.js";
 import { SPAWNED_RUNS, STARTS_IN_FLIGHT, recordInterrupted } from "./session-run.js";
 import { createStartRouter } from "./start-route.js";
+import { createWakeCloseRouter, type WakeCloseStore } from "./wake-close.js";
 import { createTaskClaimOnDisk, type TaskClaimFields } from "./task-claim-on-disk.js";
 
 /** How long the exit listener waits before its one retry of an unrecorded interruption. */
@@ -60,7 +61,7 @@ const EXIT_RETRY_MS = 2_000;
 export const WEBUI_CHECKOUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 
 export interface AssistantStartWiringDeps {
-  store: LivenessStore;
+  store: LivenessStore & Pick<WakeCloseStore, "patch">;
   ptyManager: PtyManager;
   policy: TrustedOriginPolicy;
   /** The WebUI's data folder (`config.registryDir`): audit file, task list. */
@@ -139,6 +140,8 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
     transcriptPath: deps.transcriptPath ?? (async () => null),
     audit: fileAnswerAudit(deps.dataDir),
   });
+  // Wake-session WU 4: the daemon-token-only close of a wake task (ends its terminal); the in-session `task done` uses /close.
+  router.route("/", createWakeCloseRouter({ store: deps.store, ptyManager: deps.ptyManager, verifyToken: (presented) => verifyDaemonToken(presented) }));
   const launchRefusal = (task: ExternalTask): string | null => {
     const kind = verdictOf(task).kind;
     return kind === "assistant" ? "assistant_task_uses_start_route" : kind === "unknown" ? "leadwright_state_unusable" : null;
