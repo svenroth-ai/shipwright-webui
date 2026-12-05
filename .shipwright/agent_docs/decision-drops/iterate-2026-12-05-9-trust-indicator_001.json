@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-05-9-trust-indicator",
+  "date": "2026-12-05",
+  "section": "Iterate - Feature: trust indicator on the assistant page",
+  "title": "Trust indicator: N proposals in a row approved",
+  "context": "Optional unit 9 of wake-session: Leadwright 5 records who decided an item and its executing, done and failed states, so the page can hint at the operator's own switch to acts.",
+  "decision": "The page view carries approvedInARow for a proposes assistant (newest operator-decided proposal items by opened time, first decline stops); shown read only next to the stage; both vendored Leadwright files re-taken from 4e1c4b3.",
+  "consequences": "Old schema rejected done and failed items; now read. Ordering by opened time can overstate trust after a late decline until Leadwright records a decision time.",
+  "rationale": "Derived from the items the page already reads: no new command, no stored counter, no stage change. decidedBy is you, not operator as the brief says.",
+  "rejected": "A Leadwright-side counter (new write surface), a client-side count from the Inbox list (incomplete history), doing nothing.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-05-9-trust-indicator.md"
+}

@@ -150,39 +150,161 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/org/trust-run.ts",
+          "line": 44,
+          "finding": "The sort comparator packs NaN guarding, a descending time order and a descending id tie-break into one expression; the NaN branch cannot run on the page path; the header does not say the tie-break is descending.",
+          "suggestion": "Parse at once, drop the NaN guard from the comparator, say 'ties by item id, descending' in the header.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-05T17:32:24.671939+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "code-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "884a83532100dc01291588bd64ee7c7d3274021e",
+      "reviewer_notes": "AC1 and AC2 are covered by the route test and the component test. Contract facts checked against the re-vendored schema. Widening LeadwrightItemState: existing state checks are positive checks, so done/failed items are ignored there. Judgement call for the PO: the schema has a card_proposal kind that PROPOSAL_KINDS leaves out, as the spec's four-kind list does."
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": null,
+          "line": null,
+          "finding": "the two re-vendored files are byte copies of Leadwright 4e1c4b3",
+          "suggestion": "Record evidence that both files equal the commit; the drift test must run against a checkout at 4e1c4b3.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius",
+          "file": null,
+          "line": null,
+          "finding": "re-vendoring does not change behaviour for the answer route and the Inbox",
+          "suggestion": "Add done and failed rows to the answer-route refusal table and one Inbox test that a finished in-session item is not listed; update the answer-item-check.ts contract line to 4e1c4b3.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": null,
+          "line": null,
+          "finding": "every item counted as approved was an approval the operator saw succeed",
+          "suggestion": "A one-line rebuttal that the indicator measures the decision, not the outcome.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-05T17:36:03.959780+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "doubt-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "5785c8445be500842cf5aac3b78f86c40b1b5377"
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/external/org/trust-run.ts (sort comparator)",
+          "line": null,
+          "finding": "Number.isNaN(y.t) ? 0 : y.t` maps an unparseable `at` to 0, so an item with a malformed timestamp is silently treated as the oldest rather than skipped; combined with the documented \"no decision time\" gap, a declined item with a bad `at` never stops the count. The code documents the decision-time gap honestly, so this is a refinement, not a blocker.",
+          "suggestion": "either skip items whose `at` fails to parse, or leave as documented known gap.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/external/org/trust-run.ts (decidedByOperator)",
+          "line": null,
+          "finding": "The spec names `operator` and `operator-turn:<turn>` as the approved forms, but the implementation counts `you` and `operator-turn:` and explicitly skips a literal `decidedBy: \"operator\"`. The hard rules say \"if the code disagrees with the brief, the code wins and the iterate spec records the gap,\" and the comment records exactly this with the Leadwright contract citation (`OPERATOR_APPROVER === \"you\"`). Correct behavior, but confirm this gap is recorded in the iterate spec as required.",
+          "suggestion": "Ensure the sub-iterate spec notes the `operator` → `you` discrepancy; no code change needed.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/core/leadwright-state-items.ts (comment only) — the diff updates `LeadwrightItemState` and `VENDORED_LEADWRIGHT_REVISION` to 4e1c4b3 but shows no diff to the vendored `leadwright-state.schema.json` itself.",
+          "line": null,
+          "finding": "If the schema file was not actually re-vendored in this unit (the comment claims it was), real state files containing `done`/`failed` would still read as `itemsInvalid`, silently making `approvedInARow` null everywhere. The route test only passes if the schema accepts `failed`, which suggests it was updated — but the schema change isn't visible here, so verify it landed in the same commit.",
+          "suggestion": "Confirm the vendored schema file with `done`/`failed` is part of this change set; if not, add it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/src/components/org/assistant/AssistantApprovedRun.test.tsx (second and third tests)",
+          "line": null,
+          "finding": "The tests are behavioral, not vacuous: they assert exact text, absence of the indicator for non-proposes stages/null/zero, unchanged radio triple, no links/buttons, and no enclosing button. `approvedRunText` is also unit-tested for singular/plural. The server tests cover Inbox and in-session decisions, all five approved states, declined-stops-count, damaged-items null, and non-proposes null. One small gap: no client test for a count of exactly 1 rendered in the Stage row (only via the pure function), and no server test where the newest proposal is declined by an assistant approver while an older one is operator-approved (covered in trust-run.test.ts at the unit level, which is acceptable).",
+          "suggestion": "None required; coverage is adequate.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/src/components/org/assistant/AssistantSettings.tsx (Stage row change)",
+          "line": null,
+          "finding": "Wrapping the Stage row's value in a span is a layout change; the test asserts the three radio segments and `data-setting`/testids survive. Existing AssistantPage tests were updated with the new required `approvedInARow` field, so fixture drift is handled. No regression found.  Both acceptance criteria are implemented and tested: 5-in-a-row after a decline, and read-only with no stage change or new action (verified by explicit no-link/no-button assertions). No security issues: read-only, state file remains the trust boundary, no new inputs reach sensitive sinks.  Overall: sound implementation with honest, documented gaps; ship after confirming the vendored schema file is actually part of the change.  SHIPWRIGHT_VERDICT: approve",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "server/src/core/leadwright-state-items.ts",
+          "line": 32,
+          "finding": "Two new states, `done` and `failed`, now reach every consumer of item state. Before this change, a state file holding them read as `itemsInvalid` and these items never surfaced. Code outside the diff that branches on `state` could now mis-handle them: - the Inbox/answer view - `answer-item-check.ts` - any `state === \"approved\" || \"executing\"` checks  Two likely failures are showing a `done` item as undecided and allowing an answer to it. A non-exhaustive `switch` or `if`-chain compiles without warning, so `tsc` will not catch this.",
+          "suggestion": "Grep for every read of `item.state` and `LeadwrightItemState`. Confirm that `done` and `failed` are treated as terminal and decided, especially in the answer route's \"already decided\" guard. Add one test there for a `done` item.  2. Spec: the re-vendored schema file is not in the diff",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "server/src/types/leadwright-vendor-revision.ts",
+          "line": 20,
+          "finding": "VENDORED_LEADWRIGHT_REVISION` moves to `4e1c4b3`, and the comment in `leadwright-state-items.ts` says the schema was re-vendored. However, `leadwright-state.schema.json` does not appear in the diff. If the schema still rejects `executing`, `done` or `failed`, a real state file holding them makes the whole items subtree `itemsInvalid`. The indicator would then be null, and so would anything else that reads items. - The integration test at `org-assistant.test.ts:+138` writes `done`, `failed` and `executing` items and expects 5. - So if that test passes, the schema was updated and the diff is simply incomplete as shown.",
+          "suggestion": "Confirm the schema file change is part of this commit. If it was missed, include it.  3. Edge case: a declined item with an unparseable `at` never stops the count",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/external/org/trust-run.ts",
+          "line": 44,
+          "finding": "An unparseable `at` gives a `NaN` timestamp, which the sort maps to 0 (the oldest position). A declined item with a malformed `at` therefore sorts last and cannot stop the run, so the hint over-states trust. This only matters if the schema does not enforce `date-time` format on `at`.",
+          "suggestion": "Choose one of these: - Skip items whose `at` is not parseable. - Treat a `NaN` timestamp as newest, so a doubtful decline stops the count.  Add a test for whichever you pick.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-05T17:32:07.153096+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Findings:\n\n- Category: edge-case\n  Severity: low\n  File: server/src/external/org/trust-run.ts (sort comparator)\n  Finding: `Number.isNaN(y.t) ? 0 : y.t` maps an unparseable `at` to 0, so an item with a malformed timestamp is silently treated as the oldest rather than skipped; combined with the documented \"no decision time\" gap, a declined item with a bad `at` never stops the count. The code documents the decision-time gap honestly, so this is a refinement, not a blocker.\n  Suggestion: either skip items whose `at` fails to parse, or leave as documented known gap.\n\n- Category: edge-case\n  Severity: low\n  File: server/src/external/org/trust-run.ts (decidedByOperator)\n  Finding: The spec names `operator` and `operator-turn:<turn>` as the approved forms, but the implementation counts `you` and `operator-turn:*` and explicitly skips a literal `decidedBy: \"operator\"`. The hard rules say \"if the code disagrees with the brief, the code wins and the iterate spec records the gap,\" and the comment records exactly this with the Leadwright contract citation (`OPERATOR_APPROVER === \"you\"`). Correct behavior, but confirm this gap is recorded in the iterate spec as required.\n  Suggestion: Ensure the sub-iterate spec notes the `operator` → `you` discrepancy; no code change needed.\n\n- Category: test\n  Severity: low\n  File: server/src/core/leadwright-state-items.ts (comment only) — the diff updates `LeadwrightItemState` and `VENDORED_LEADWRIGHT_REVISION` to 4e1c4b3 but shows no diff to the vendored `leadwright-state.schema.json` itself.\n  Finding: If the schema file was not actually re-vendored in this unit (the comment claims it was), real state files containing `done`/`failed` would still read as `itemsInvalid`, silently making `approvedInARow` null everywhere. The route test only passes if the schema accepts `failed`, which suggests it was updated — but the schema change isn't visible here, so verify it landed in the same commit.\n  Suggestion: Confirm the vendored schem […truncated]\n\n[opus] # Review: Trust indicator (WU 9, FR-01.80)\n\n## Findings\n\n**1. Regression: widening `LeadwrightItemState` may affect existing consumers outside the diff**\n- Category: regression\n- Severity: medium\n- File:line: `server/src/core/leadwright-state-items.ts:32`\n- Finding: Two new states, `done` and `failed`, now reach every consumer of item state. Before this change, a state file holding them read as `itemsInvalid` and these items never surfaced. Code outside the diff that branches on `state` could now mis-handle them:\n  - the Inbox/answer view\n  - `answer-item-check.ts`\n  - any `state === \"approved\" || \"executing\"` checks\n\n  Two likely failures are showing a `done` item as undecided and allowing an answer to it. A non-exhaustive `switch` or `if`-chain compiles without warning, so `tsc` will not catch this.\n- Suggestion: Grep for every read of `item.state` and `LeadwrightItemState`. Confirm that `done` and `failed` are treated as terminal and decided, especially in the answer route's \"already decided\" guard. Add one test there for a `done` item.\n\n**2. Spec: the re-vendored schema file is not in the diff**\n- Category: spec\n- Severity: low\n- File:line: `server/src/types/leadwright-vendor-revision.ts:20`\n- Finding: `VENDORED_LEADWRIGHT_REVISION` moves to `4e1c4b3`, and the comment in `leadwright-state-items.ts` says the schema was re-vendored. However, `leadwright-state.schema.json` does not appear in the diff. If the schema still rejects `executing`, `done` or `failed`, a real state file holding them makes the whole items subtree `itemsInvalid`. The indicator would then be null, and so would anything else that reads items.\n  - The integration test at `org-assistant.test.ts:+138` writes `done`, `failed` and `executing` items and expects 5.\n  - So if that test passes, the schema was updated and the diff is simply incomplete as shown.\n- Suggestion: Confirm the schema file change is part of this commit. If it was missed, include it.\n\n**3. Edge case: a declined item […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "opus": "approve"
+      }
     },
     "spec": {
       "review_type": "spec",

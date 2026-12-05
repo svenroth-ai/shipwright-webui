@@ -2,13 +2,14 @@
  * answer-item-check.ts — does an `itemId` of the answer request name an answer the OPERATOR approved for exactly this
  * task, turn and text? (wake-session WU 5, FR-01.79; brief 6.) Pure: it reads one item of leadwright.json, nothing else.
  *
- * Contract consumed: Leadwright origin/main e5ea56f (wake-session 3B, vendored in server/src/vendor/leadwright/):
+ * Contract consumed: Leadwright origin/main 4e1c4b3 (wake-session 5; first taken at e5ea56f, 3B; vendored in server/src/vendor/leadwright/):
  *   - a `watcher_answer` item `{ assistant, ref: <turnRef>, sessionTaskId: <watched task>, state, decidedBy,
  *     answerLength, answerSha256, notice }`; `answerSha256` is the sha256 (hex) of the UTF-8 bytes of the full answer,
  *     `notice: true` marks an item that only tells the operator something;
  *   - `decidedBy` is `you` for the operator's Approve in the Inbox and `operator-turn:<turn>` for the operator's Go in
  *     the session; any other value is an assistant id: an assistant's own approval never sends an answer;
- *   - Leadwright 5 marks an approved item `executing` before it posts, so both `approved` and `executing` pass.
+ *   - Leadwright 5 marks an approved item `executing` before it posts, so both `approved` and `executing` pass; an item
+ *     it has finished (`done`, `failed`) is refused.
  * Every check below fails closed: a missing field is a refusal.
  */
 import { createHash } from "node:crypto";

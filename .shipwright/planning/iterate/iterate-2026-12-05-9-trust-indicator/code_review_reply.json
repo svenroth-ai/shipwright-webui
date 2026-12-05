@@ -1,0 +1,15 @@
+{
+  "section": "9-trust-indicator (iterate-2026-12-05-9-trust-indicator, FR-01.80)",
+  "verdict": "PASS (no blocking findings; one low readability item)",
+  "review": [
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "server/src/external/org/trust-run.ts",
+      "line": 44,
+      "finding": "The sort comparator packs NaN guarding, a descending time order and a descending id tie-break into one expression; the NaN branch cannot run on the page path; the header does not say the tie-break is descending.",
+      "suggestion": "Parse at once, drop the NaN guard from the comparator, say 'ties by item id, descending' in the header."
+    }
+  ],
+  "notes": "AC1 and AC2 are covered by the route test and the component test. Contract facts checked against the re-vendored schema. Widening LeadwrightItemState: existing state checks are positive checks, so done/failed items are ignored there. Judgement call for the PO: the schema has a card_proposal kind that PROPOSAL_KINDS leaves out, as the spec's four-kind list does."
+}

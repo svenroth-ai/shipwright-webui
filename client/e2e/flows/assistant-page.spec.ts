@@ -34,6 +34,19 @@ function writeState() {
         : { rev: 1, assistant: "planner", name: "content plan", ref: `plan-${i}.md`, at: `2026-11-${day}T08:00:00Z`, status: "approved", approvedBy: "you" };
   }
   doc.outputs = outputs;
+  // FR-01.80: the planner's newest five proposals were approved (Inbox and session), the sixth newest was declined.
+  const items: Record<string, unknown> = {};
+  for (let i = 1; i <= 7; i++) {
+    items[`i${i}`] = {
+      rev: 2,
+      kind: "task_proposal",
+      assistant: "planner",
+      at: `2026-11-${String(i).padStart(2, "0")}T09:00:00Z`,
+      state: i === 2 ? "declined" : "done",
+      decidedBy: i % 2 === 0 ? "you" : "operator-turn:t-" + i,
+    };
+  }
+  doc.items = items;
   mkdirSync(LEADS_ROOT, { recursive: true });
   writeFileSync(path.join(LEADS_ROOT, LEADWRIGHT_STATE_FILE), JSON.stringify(doc, null, 2), "utf8");
 }
@@ -51,6 +64,9 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     await page.locator('[data-testid="lead-card"][data-lead-id="planner"]').getByTestId("lead-page-link").click();
     await expect(page).toHaveURL(/\/org\/assistants\/planner$/);
     await expect(page.getByTestId("assistant-title")).toHaveText("Content planner");
+    // @covers FR-01.80 - items 3..7 approved, item 2 declined: 5 in a row, read only (the stage stays proposes).
+    await expect(page.getByTestId("assistant-approved-run")).toHaveText("5 proposals in a row approved");
+    await expect(page.getByTestId("assistant-stage-proposes")).toHaveAttribute("aria-checked", "true");
     await expect(page.getByText("Reports to you · steers Content writer")).toBeVisible();
 
     const finished = page.getByTestId("assistant-finished");

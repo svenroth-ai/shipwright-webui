@@ -47,6 +47,7 @@ describe("approvedInARow", () => {
       // The brief's word `operator` is not what Leadwright writes (`you`); an unknown form never counts or stops.
       unknownForm: item(11, { decidedBy: "operator", state: "declined" }),
       lookalike: item(12, { decidedBy: "operator-turnip:t-1", state: "declined" }),
+      noTime: item(13, { at: "not a time", state: "declined" }),
     };
     expect(approvedInARow(items, "a")).toBe(1);
   });

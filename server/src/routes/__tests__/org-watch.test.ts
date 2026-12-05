@@ -286,6 +286,20 @@ describe("a watcher_answer item in the assistant list", () => {
     expect(rows.map((r) => r.itemId)).toEqual(["item-s"]);
     expect(rows[0]).toMatchObject({ rev: 5, decidedBy: "operator-turn:t-4", consentText: "yes, send it" });
   });
+
+  // @covers FR-01.79
+  it("an item decided in the session that Leadwright has finished (done or failed) leaves the list, and the list still loads", async () => {
+    const file = transcript([assistantText(TURN)]);
+    const rows = await list(
+      {
+        "item-x": watcherItem({ state: "executing", decidedBy: "operator-turn:t-4", consentText: "yes" }),
+        "item-done": watcherItem({ state: "done", decidedBy: "operator-turn:t-5", consentText: "yes" }),
+        "item-failed": watcherItem({ state: "failed", decidedBy: "operator-turn:t-6", consentText: "yes" }),
+      },
+      sessions(file),
+    );
+    expect(rows.map((r) => r.itemId)).toEqual(["item-x"]);
+  });
   // @covers FR-01.71
   it("a question answered in the terminal (the transcript moved on) reads as gone, and so does a finished session; a task the store does not know stays unknown", async () => {
     const moved = transcript([assistantText(TURN), userEntry("u2", "answered in the terminal"), assistantText("turn-10", "Next")]);

@@ -11,9 +11,11 @@
  *     "the operator approved": a failed execution is not a decline.
  *   - an item has `at` (when it was opened) and no decision time, so "most recent" is by `at`, newest first. Known gap:
  *     an old item declined late sorts behind newer-opened approvals and does not stop the count until Leadwright
- *     records a decision time; equal `at` values are ordered by item id, which is not chronological.
+ *     records a decision time; equal `at` values are ordered by item id, descending, which is not chronological.
  *
  * `decidedBy` is trusted as Leadwright wrote it: the state file is the trust boundary (as in the answer route, unit 5).
+ * The count measures the operator's decisions, not their outcome: an approved item that Leadwright later marked `failed`
+ * (for example "not executed: the assistant left proposes") still counts as approved.
  * A round-brake `message` item (an approval of the conversation going on) is not told apart from a proposal: known gap.
  */
 
@@ -38,10 +40,12 @@ export function approvedInARow(items: Record<string, LeadwrightItem>, assistantI
   const decided: Array<{ id: string; t: number; approved: boolean }> = [];
   for (const [id, item] of Object.entries(items)) {
     if (item.assistant !== assistantId || !PROPOSAL_KINDS.has(item.kind) || item.notice === true || !decidedByOperator(item)) continue;
-    if (item.state === "declined") decided.push({ id, t: Date.parse(item.at), approved: false });
-    else if (APPROVED_STATES.has(item.state)) decided.push({ id, t: Date.parse(item.at), approved: true });
+    const t = Date.parse(item.at);
+    if (Number.isNaN(t)) continue; // the schema makes this unreachable; an item without a usable time has no place in the order
+    if (item.state === "declined") decided.push({ id, t, approved: false });
+    else if (APPROVED_STATES.has(item.state)) decided.push({ id, t, approved: true });
   }
-  decided.sort((x, y) => (Number.isNaN(y.t) ? 0 : y.t) - (Number.isNaN(x.t) ? 0 : x.t) || (x.id < y.id ? 1 : x.id > y.id ? -1 : 0));
+  decided.sort((x, y) => y.t - x.t || (x.id < y.id ? 1 : x.id > y.id ? -1 : 0));
   let count = 0;
   for (const d of decided) {
     if (!d.approved) break;
