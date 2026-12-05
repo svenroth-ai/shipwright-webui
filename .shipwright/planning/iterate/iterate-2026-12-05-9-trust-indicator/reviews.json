@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-05-9-trust-indicator",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T17:30:13.831564+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 13,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "approvedInARow` filters by `assistantId`, but the spec's kinds have different ownership semantics: `message` counts only when this assistant is the proposes sender, `output_approval` only for its own outputs, while `task_proposal`/`watcher_answer` belong to it directly. The plan names the kind filter but not the per-kind ownership predicate; a naive `assistantId` match could miscount (e.g., another assistant's message routed to this assistant's stream, or this assistant's `watcher_answer` on someone else's task — is that a \"proposal in a row\" by this assistant?). The spec's `watcher_answer` (not a notice) and `output_approval` of its outputs wording suggests the brief has specific per-kind rules.",
+          "suggestion": "Before coding, write down the exact per-kind ownership predicate (which field on each item kind identifies the proposing assistant: sender, owner, task owner, etc.) and encode it in the plan and tests. Verify against actual items in the Leadwright schema at 4e1c4b3, not the brief.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The plan says \"the items slice\" the page already reads. If the server view truncates items (pagination, most-recent-N, or per-page slice), the streak count is silently capped or wrong — e.g., 12 approvals in a row with a 10-item slice shows \"10\", which is fine as a hint, but an older declined item falling outside the slice would inflate the count with no bound.",
+          "suggestion": "Confirm whether the reader sees the full decided history. If truncated, either compute from the full state file server-side (read-only, cheap) or cap the display (\"10+\") and document the truncation. Since it's read-only and derived, reading the full file for this computation is the safer call.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "Counting `failed` as approved. The decision was an approval, so per the letter of the spec it belongs in the run — but an operator reading \"5 in a row approved\" where one of the five failed is mildly misleading as a trust signal. Defensible either way; the plan's choice matches \"approved decision\" semantics.",
+          "suggestion": "Keep, but add a test with a `failed` item in the streak to lock the semantics; if the brief's examples show otherwise, follow the brief.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Re-vendoring both files as byte copies of 4e1c4b3 is a wide blast radius for a display-only hint: widening `LeadwrightItemState` and re-vendoring the schema changes validation behavior for all consumers of the vendored schema in this repo, not just this feature. If any existing code branches on \"itemsInvalid\" or the narrower state union, state files from the new revision that were previously rejected will now validate and flow into existing paths.",
+          "suggestion": "Check every reader of the vendored schema for behavior tied to the old state set. Grep for `approved|declined` consumers beyond this unit and confirm they handle `executing`/`done`/`failed` sensibly (or at least don't crash). One or two regression tests on an existing consumer would cover this.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Ordering by `at` ties broken by item id — acknowledged in Risks, and acceptable for a hint. But note `at` is opening time; a declined old item opened long ago but decided just now sorts behind newer-opened approved items, so the streak can overcount exactly when the operator's freshest signal was a decline. That's the one case where the hint lies in the wrong direction.",
+          "suggestion": "If the schema carries any decision-adjacent field (turn id in `operator-turn:<turn>` could be a proxy for decision order), consider sorting by turn where available; otherwise accept and note it in the UI copy or plan.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "Cross-repo gate is correctly stated (LW 5 merged on origin/main before claiming), and the plan reads the schema from the merged revision rather than the brief — good. No missing prerequisites beyond the re-vendor step already in the plan.",
+          "suggestion": "Pin the fetched revision hash in the vendor-record and assert it in a test so the vendored files can't silently drift from the recorded revision.  No security concerns: this is read-only derived display data with no new commands, no auth surface, and no operator-visible actuation. The \"no stage changes, no new action\" acceptance criterion is respected by design (display-only component, no control).  Overall assessment: Sound, appropriately minimal approach that correctly treats the count as derived state rather than stored. The two medium findings — per-kind ownership predicate and item-slice truncation — need explicit resolution before implementation, since both can silently produce wrong counts; everything else is refinement.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "approvedInARow(items, assistantId)` does not say which field ties each kind to the assistant. The spec defines this differently per kind: - `message` is scoped by sender (\"from a proposes sender\"). - `output_approval` is scoped by output owner (\"of its outputs\"). - `task_proposal` and `watcher_answer` presumably use a proposer or watcher id.  If one generic field is used, items can be silently miscounted. For example, a message to the assistant could be counted, or an output approval for another assistant's output.",
+          "suggestion": "In step 2, name the exact schema field per kind, read from 4e1c4b3. Add one test per kind with a foreign-assistant item placed between matching ones; it must be skipped and must not stop the run.  ### 2. `failed` counted as approved needs verification against the dispatch code",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Treating `executing`, `done` and `failed` as approved assumes each of them is only reachable after an approve decision. If `lib/item-dispatch.ts` can move an item to `failed` before or without a decision (for example a dispatch or validation failure, or an expiry), it would wrongly extend the run.",
+          "suggestion": "Confirm in `item-dispatch.ts` that every path into `failed` passes through `approved` with `decidedBy` set. As a guard, count `failed` only when `decidedBy` is present. Cite the path:line in the iterate spec.  ### 3. Widening `LeadwrightItemState` may break existing exhaustive handling",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Adding `executing`, `done` and `failed` to the union affects every existing consumer: Inbox rendering, status badges, filters for \"open\" items, and any `switch` with a `never` default. Those consumers may fail to compile or quietly treat the new states as unknown or open. Re-vendoring `leadwright-cli-contract.json` also pulls in the 3A–4C changes for commands this repo already calls.",
+          "suggestion": "Grep every use of `LeadwrightItemState` and of item `state` comparisons, and handle the new states explicitly. This is very likely an existing bug fix, since post-LW5 state files currently read as `itemsInvalid`; note it as such. - Diff the CLI contract between e5ea56f and 4e1c4b3, and run the contract and consumer tests before building on it.  ### 4. The acceptance test must cover both operator forms together",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The acceptance criterion requires approvals from both the Inbox and in-session. The plan reasons through the operator forms correctly but does not commit to a mixed test.",
+          "suggestion": "Write the AC test with five approved items that mix `\"you\"` and `operator-turn:<n>`, then a declined sixth, plus an assistant-approver decline in between that is skipped. Record the brief's wrong value (`operator`) as a gap in the iterate spec, as the plan intends. Do not accept the literal `operator` as a value.  ### 5. Ordering by `at` diverges from the \"most recent decided\" in the spec",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The plan already notes this risk. Concretely, an item opened earlier but declined most recently will not break a run of later-opened approvals. The schema has no decision time, so this is the best available order.",
+          "suggestion": "Accept it, but state the divergence in the iterate spec as a documented gap against the AC wording, not only in the plan. Make sure the tie-break on id is deterministic: use plain string comparison, not a locale compare.  ### 6. Singular wording at N=1",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "At a count of 1 the line reads \"1 proposals in a row approved\".",
+          "suggestion": "Pluralize, for example \"1 proposal approved\" / \"N proposals in a row approved\".  ### 7. Proportionality",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The scope is right-sized: a pure function, one view field mirrored on the client, and one small component. There is no new command and no stored state. A separate `AssistantApprovedRun.tsx` for a single line is fine if the Stage row component is already large; otherwise inline it.",
+          "suggestion": "None required.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-05T17:29:17.708159+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Review Findings\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** `approvedInARow` filters by `assistantId`, but the spec's kinds have different ownership semantics: `message` counts only when *this assistant* is the proposes sender, `output_approval` only for *its own* outputs, while `task_proposal`/`watcher_answer` belong to it directly. The plan names the kind filter but not the per-kind ownership predicate; a naive `assistantId` match could miscount (e.g., another assistant's message routed to this assistant's stream, or this assistant's `watcher_answer` on someone else's task — is that a \"proposal in a row\" by this assistant?). The spec's `watcher_answer` (not a notice) and `output_approval` of *its outputs* wording suggests the brief has specific per-kind rules.\n  **Suggestion:** Before coding, write down the exact per-kind ownership predicate (which field on each item kind identifies the proposing assistant: sender, owner, task owner, etc.) and encode it in the plan and tests. Verify against actual items in the Leadwright schema at 4e1c4b3, not the brief.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** The plan says \"the items slice\" the page already reads. If the server view truncates items (pagination, most-recent-N, or per-page slice), the streak count is silently capped or wrong — e.g., 12 approvals in a row with a 10-item slice shows \"10\", which is fine as a hint, but an *older declined item falling outside the slice* would inflate the count with no bound.\n  **Suggestion:** Confirm whether the reader sees the full decided history. If truncated, either compute from the full state file server-side (read-only, cheap) or cap the display (\"10+\") and document the truncation. Since it's read-only and derived, reading the full file for this computation is the safer call.\n\n- **Category: approach — Severity: low**\n  **Finding:** Counting `failed` as approved. The decision was an approval, so per the letter of the spec it bel […truncated]\n\n[opus] # Review: Trust indicator (FR-01.80)\n\n### 1. Attribution of items to the assistant is not specified per kind\n- **Category:** approach\n- **Severity:** medium\n- **Finding:** `approvedInARow(items, assistantId)` does not say which field ties each kind to the assistant. The spec defines this differently per kind:\n  - `message` is scoped by sender (\"from a proposes sender\").\n  - `output_approval` is scoped by output owner (\"of its outputs\").\n  - `task_proposal` and `watcher_answer` presumably use a proposer or watcher id.\n\n  If one generic field is used, items can be silently miscounted. For example, a message *to* the assistant could be counted, or an output approval for another assistant's output.\n- **Suggestion:** In step 2, name the exact schema field per kind, read from 4e1c4b3. Add one test per kind with a foreign-assistant item placed between matching ones; it must be skipped and must not stop the run.\n\n### 2. `failed` counted as approved needs verification against the dispatch code\n- **Category:** edge-case\n- **Severity:** medium\n- **Finding:** Treating `executing`, `done` and `failed` as approved assumes each of them is only reachable after an approve decision. If `lib/item-dispatch.ts` can move an item to `failed` before or without a decision (for example a dispatch or validation failure, or an expiry), it would wrongly extend the run.\n- **Suggestion:** Confirm in `item-dispatch.ts` that every path into `failed` passes through `approved` with `decidedBy` set. As a guard, count `failed` only when `decidedBy` is present. Cite the path:line in the iterate spec.\n\n### 3. Widening `LeadwrightItemState` may break existing exhaustive handling\n- **Category:** risk\n- **Severity:** medium\n- **Finding:** Adding `executing`, `done` and `failed` to the union affects every existing consumer: Inbox rendering, status badges, filters for \"open\" items, and any `switch` with a `never` default. Those consumers may fail to compile or quietly treat the new states as unkn […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "opus": "approve"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T17:29:47.744527+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-05T17:29:17.832426+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "claude_cli",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** Yes \u2014 this is a read-only display computed from data the server already reads; Option A adds essentially no standing mechanism beyond one pure function and one view field.\n\n2. **The smallest thing that would do.** Option A: count consecutive approvals in the existing page-view projection from items already read, render one line next to the stage. No new state, no Leadwright involvement. (Options B and D fail on opposite grounds: B makes Leadwright keep a counter alive for a hint; D solves nothing since the hint is the point of the unit and costs nothing to add.)\n\n3. **What it costs to keep.** A pure counting function plus a display field that must stay consistent with Leadwright's item schema; plus the schema-copy refresh (done as \"newer states accepted\", not by forking validation logic).\n\n4. **What it forecloses.** None identified \u2014 nothing is written, no new contract created.\n\n5. **Findings**\n\n- Category: proportionality\n- Severity: low\n- Finding: The bundled schema-copy refresh (accepting `done` and `failed` states) is not strictly part of this hint, and doing it here makes the trust line depend on a schema change.\n- Suggestion: Ship the counting line from the existing projection first; refresh the schema copy only if the counting path actually encounters the new states, or as a separate one-line change.\n\nNo other findings. The mechanism is a projection over already-read data \u2014 the right shape.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "opus": {
+      "feedback": "1. **Should it exist?** Yes, as Option A: it is a derived read with no new state, writer, job or gate, so there is almost nothing to keep alive.\n\n2. **The smallest thing that would do.** Option A as proposed. One pure function counts the most recent decided proposal items from the items the page already reads, and the page view carries the result as one more field next to the stage.\n   - B adds a second source of truth inside Leadwright that has to stay consistent with the item history. It also breaks the read-only constraint.\n   - C duplicates the counting rules on the client and ties them to the Inbox list's shape and pagination.\n   - D costs nothing, but A is cheap enough that the operator's convenience justifies it.\n\n3. **What it costs to keep.**\n   - The counting function must follow Leadwright's proposal kinds and `decidedBy` forms as they evolve.\n   - The vendored copy of Leadwright's state schema must be refreshed whenever Leadwright adds item states. Nothing notices drift until a page read fails. This existing obligation is not new, and this change pays it down rather than creating it.\n\n4. **What it forecloses.** None identified. Because the count is derived, it can be dropped, redefined or later turned into a policy input without migrating any data.\n\n5. **Findings**\n\n- Category: ownership\n- Severity: low\n- Finding: The refreshed schema copy fixes today's drift (`done` and `failed`), but the copy still breaks the whole assistant page the next time Leadwright adds an item state, and no one is positioned to notice before an operator does.\n- Suggestion: Have the counter, and ideally the page read, treat unknown item states as \"not a decided proposal\" rather than a validation failure. This keeps the schema copy from becoming a hard coupling that must be re-synced on every Leadwright change.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "claude_cli",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "codex",
+  "driver_requested": "codex",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-05-9-trust-indicator",
+    "at": "2026-12-05T17:28:17.974084+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "opus": "approve"
+  },
+  "statuses": {
+    "glm": "success",
+    "opus": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, opus=approve"
+  }
+}
