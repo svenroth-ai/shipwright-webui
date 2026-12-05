@@ -20,7 +20,7 @@ afterEach(() => cleanup());
 const TYPED = `pw-${crypto.randomUUID()}`;
 const SETTINGS = {
   enabled: false, recipient: "", format: "both", summaryTime: "08:00", summaryWhenEmpty: false,
-  webuiAddress: "", smtpHost: "", smtpPort: 587, smtpUser: "", checkInterval: "1h",
+  webuiAddress: "", smtpHost: "", smtpPort: 587, smtpUser: "", sender: "", checkInterval: "1h",
 };
 const STATUS = { lastCheckAt: null, lastSent: 0, error: null as null | { at: string; message: string; recipient: string }, notes: [] };
 const view = (over: Record<string, unknown> = {}) => ({ settings: SETTINGS, passwordSet: false, status: STATUS, ...over });
@@ -43,6 +43,28 @@ describe("ReminderMailCard", () => {
     expect(box).not.toBeChecked();
     expect(screen.getByLabelText(/WebUI address/)).toHaveValue(window.location.origin);
     expect(screen.getByTestId("reminder-mail-password-state")).toHaveTextContent("not set");
+  });
+
+  it("shows the saved sender address and sends a changed one with the save", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    server.use(
+      http.get("/api/reminder-mail", () => HttpResponse.json(view({ settings: { ...SETTINGS, sender: "noreply@svenroth.ai" } }))),
+      http.put("/api/reminder-mail", async ({ request }) => {
+        const b = (await request.json()) as Record<string, unknown>;
+        bodies.push(b);
+        const { password: _p, clearPassword: _c, ...settings } = b;
+        return HttpResponse.json(view({ settings }));
+      }),
+    );
+    const user = userEvent.setup();
+    wrap(<ReminderMailCard />);
+    const sender = await screen.findByLabelText(/Sender address/);
+    expect(sender).toHaveValue("noreply@svenroth.ai");
+    await user.clear(sender);
+    await user.type(sender, "noreply@dinovo.ch");
+    await user.click(screen.getByRole("button", { name: /^save/i }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ sender: "noreply@dinovo.ch" });
   });
 
   it("saves the settings and sends a typed password only when there is one; never shows it back", async () => {

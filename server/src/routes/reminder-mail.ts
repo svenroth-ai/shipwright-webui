@@ -54,6 +54,7 @@ export function createReminderMailRoutes(deps: { dir: string; service: ReminderM
     // The saved password must never follow a changed server to a new host: type it again.
     const before = loadSettings(deps.dir);
     const s = parsed.settings;
+    const fromChanged = before.sender !== s.sender; // not a reason to ask for the password again, but a reason to try again
     const serverChanged = before.smtpHost !== s.smtpHost || before.smtpPort !== s.smtpPort || before.smtpUser !== s.smtpUser;
     if (serverChanged && parsed.password.kind === "keep" && hasSmtpPassword(deps.dir)) {
       return c.json({ error: "invalid_body", message: "You changed the SMTP server or user name. Enter the password again for the new server (or remove the saved one)." }, 400);
@@ -68,7 +69,7 @@ export function createReminderMailRoutes(deps: { dir: string; service: ReminderM
       await saveSettings(deps.dir, parsed.settings);
       // A stale failure must not outlive "mail off" or a changed server / password: the next check says the truth again.
       if (!parsed.settings.enabled) await deps.service.clearError();
-      else if (serverChanged || parsed.password.kind !== "keep") await deps.service.retryNow();
+      else if (serverChanged || fromChanged || parsed.password.kind !== "keep") await deps.service.retryNow();
     } catch (err) {
       // Settings failed after the password was written: put the old password back so old and new never mix.
       if (passwordChanged) await writeSmtpPassword(deps.dir, previousPassword).catch(() => undefined);

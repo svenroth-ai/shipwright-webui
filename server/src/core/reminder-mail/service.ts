@@ -103,9 +103,9 @@ export class ReminderMailService {
     return { host: s.smtpHost, port: s.smtpPort, user: s.smtpUser, pass: readSmtpPassword(this.deps.dir) };
   }
 
-  /** `Shipwright Command Center <address>` (mockup page 05); the address is the user name when it is one, else the recipient. */
+  /** `Shipwright Command Center <address>` (mockup page 05); the address is the sender field, else the user name when it is one, else the recipient. */
   private from(s: ReminderMailSettings): string {
-    const addr = EMAIL.test(s.smtpUser) ? s.smtpUser : s.recipient;
+    const addr = s.sender || (EMAIL.test(s.smtpUser) ? s.smtpUser : s.recipient);
     return `Shipwright Command Center <${addr}>`;
   }
 

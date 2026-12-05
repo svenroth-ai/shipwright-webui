@@ -1,0 +1,1 @@
+Goal: Reminder mail: a Sender address setting so the From address can be a verified domain (SMTP2GO rejected the recipient's own domain) | Reason: Operator request 2026-12-05 after the test mail failed with 'From header sender domain not verified' | Reference: iterate-2026-12-05-reminder-mail-sender

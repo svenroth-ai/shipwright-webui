@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Optional sender setting end to end: server settings and parse, From address in the service, client field, tests."},
+{"name":"Error Handling","verdict":"pass","note":"A bad sender is refused with a plain message naming it; a bad hand-edited value reads as not set."},
+{"name":"Security Basics","verdict":"pass","note":"The sender must be exactly one address (no whitespace, angle brackets, commas), so it cannot inject headers or change the display name."},
+{"name":"Test Quality","verdict":"pass","note":"Review round added route test, user-name fallback step, 255-limit test and fixed e2e fixtures."},
+{"name":"Performance Basics","verdict":"n/a","note":"One extra string field."},
+{"name":"Naming & Structure","verdict":"pass","note":"No new files; service.ts stays under 300 lines."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Settings file gains an optional key; files without it read as empty (old behaviour)."},
+{"name":"Verification","verdict":"pass","note":"server 105 tests, client card 9, tsc and oxlint clean; full F0 on the final tree pending."}]}

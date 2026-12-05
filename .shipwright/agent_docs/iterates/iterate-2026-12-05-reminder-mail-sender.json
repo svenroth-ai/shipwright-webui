@@ -1,0 +1,67 @@
+{
+  "run_id": "iterate-2026-12-05-reminder-mail-sender",
+  "date": "2026-12-05T11:59:52.245384Z",
+  "event_at": "2026-12-05T11:32:16.925784+00:00",
+  "type": "change",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/reminder-mail-sender",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-05-reminder-mail-sender",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "the From address is the sender setting; empty falls back to the user name when it is an address, then to the recipient",
+        "disposition": "tested",
+        "evidence": "server/src/core/reminder-mail/service.test.ts the sender field is the From address PASSED"
+      },
+      {
+        "behavior": "a bad sender (list, header injection, text, over 255 characters) is refused on save with a message naming Sender",
+        "disposition": "tested",
+        "evidence": "server/src/core/reminder-mail/settings-timer.test.ts rejects bad input PASSED"
+      },
+      {
+        "behavior": "a hand-edited bad sender reads as not set, a good one is trimmed and kept",
+        "disposition": "tested",
+        "evidence": "server/src/core/reminder-mail/settings-timer.test.ts hand-edited settings file PASSED"
+      },
+      {
+        "behavior": "a changed sender is saved without asking for the password again and lets the mail try again",
+        "disposition": "tested",
+        "evidence": "server/src/routes/reminder-mail.test.ts a changed sender PASSED"
+      },
+      {
+        "behavior": "the card shows the saved sender and sends a changed one with the save",
+        "disposition": "tested",
+        "evidence": "client/src/components/settings/ReminderMailCard.test.tsx shows the saved sender PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 5,
+      "tested": 5,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 0,
+      "covered_acs": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "cli",
+    "runner": "node server/node_modules/vitest/vitest.mjs run --root server src/routes/reminder-mail.test.ts",
+    "exit_code": 0,
+    "tests_run": 12,
+    "evidence_path": ".shipwright/runs/iterate-2026-12-05-reminder-mail-sender/surface_verification.log",
+    "timestamp": "2026-12-05T11:59:50.568Z",
+    "attempts": 1
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": []
+}

@@ -68,6 +68,13 @@ export function ReminderMailFields({
       <Field label="Recipient" htmlFor="reminder-mail-recipient">
         <input id="reminder-mail-recipient" type="email" autoComplete="off" value={form.recipient} onChange={(e) => set("recipient", e.target.value)} style={control} />
       </Field>
+      <Field
+        label="Sender address"
+        htmlFor="reminder-mail-sender"
+        helpText="The From address of the mail, for example noreply@your-domain. The domain must be verified at your mail provider (SMTP2GO: Sending, Verified Senders); the mailbox itself does not have to exist. Empty: the user name if it is an address, otherwise the recipient."
+      >
+        <input id="reminder-mail-sender" type="email" autoComplete="off" value={form.sender} onChange={(e) => set("sender", e.target.value)} style={control} />
+      </Field>
       <Field label="What to send" htmlFor="reminder-mail-format">
         <select id="reminder-mail-format" value={form.format} onChange={(e) => set("format", e.target.value as MailFormat)} style={control}>
           <option value="item">One mail per due item</option>

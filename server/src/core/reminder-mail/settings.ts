@@ -28,6 +28,8 @@ export interface ReminderMailSettings {
   smtpHost: string;
   smtpPort: number;
   smtpUser: string;
+  /** The From address. Empty = the user name when it is an address, else the recipient. */
+  sender: string;
   checkInterval: CheckInterval;
 }
 
@@ -41,6 +43,7 @@ export const DEFAULT_SETTINGS: ReminderMailSettings = {
   smtpHost: "",
   smtpPort: 587,
   smtpUser: "",
+  sender: "",
   checkInterval: "1h",
 };
 
@@ -66,6 +69,10 @@ export function normalizeAddress(v: string): string | null {
 // A hand-edited file is not trusted: an invalid recipient / host / user reads as "not set" (mail then stays off).
 const validRecipient = (v: string): string => (EMAIL.test(v.trim()) ? v.trim() : "");
 const validHost = (v: string): string => (HOST.test(v.trim()) && v.trim().length <= 255 ? v.trim() : "");
+const validSender = (v: string): string => {
+  const t = v.trim();
+  return t.length <= 255 && EMAIL.test(t) ? t : "";
+};
 const validUser = (v: string): string => (/[\r\n]/.test(v) || v.trim().length > 255 ? "" : v.trim());
 
 export function normalizeSettings(raw: unknown): ReminderMailSettings {
@@ -83,6 +90,7 @@ export function normalizeSettings(raw: unknown): ReminderMailSettings {
     smtpHost: validHost(str(r.smtpHost, d.smtpHost)),
     smtpPort: port,
     smtpUser: validUser(str(r.smtpUser, d.smtpUser)),
+    sender: validSender(str(r.sender, d.sender)),
     checkInterval: (INTERVALS as readonly unknown[]).includes(r.checkInterval) ? (r.checkInterval as CheckInterval) : d.checkInterval,
   };
 }
@@ -116,6 +124,8 @@ export function parseSettingsBody(raw: unknown): SettingsParse {
   if (host && (!HOST.test(host) || host.length > 255)) return { ok: false, error: "SMTP server must be a plain host name; put the port in the Port field." };
   const user = rawStr("smtpUser").trim();
   if (/[\r\n]/.test(user) || user.length > 255) return { ok: false, error: "User name is not valid." };
+  const sender = rawStr("sender").trim();
+  if (sender && (!EMAIL.test(sender) || sender.length > 255)) return { ok: false, error: "Sender must be one e-mail address." };
   let address = "";
   const rawAddress = typeof raw.webuiAddress === "string" ? raw.webuiAddress : "";
   if (rawAddress.trim()) {
@@ -123,7 +133,7 @@ export function parseSettingsBody(raw: unknown): SettingsParse {
     if (!a) return { ok: false, error: "WebUI address must be only an address like http://localhost:3847 (no path)." };
     address = a;
   }
-  const settings = { ...s, recipient, smtpHost: host, smtpUser: user, webuiAddress: address };
+  const settings = { ...s, recipient, smtpHost: host, smtpUser: user, sender, webuiAddress: address };
   const missing = missingForSending(settings);
   if (settings.enabled && missing.length > 0) return { ok: false, error: `To turn mail on, fill in: ${missing.join(", ")}.` };
   let password: PasswordUpdate = { kind: "keep" };
