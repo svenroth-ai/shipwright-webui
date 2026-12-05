@@ -35,6 +35,7 @@ function view(over: Partial<AssistantPageView> = {}): AssistantPageView {
     output: "article",
     approver: { id: "planner", name: "Content planner" },
     trustsApprover: false,
+    approvedInARow: null,
     readRoots: [],
     writeRoots: [],
     budgetUsd: null,

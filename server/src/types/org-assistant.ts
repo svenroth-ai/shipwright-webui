@@ -50,6 +50,11 @@ export interface AssistantPageView {
   approver: AssistantRefView | null;
   /** The operator switched on "Trust its approvals" for this approver (WU 6); false when the operator approves. */
   trustsApprover: boolean;
+  /**
+   * `proposes` only (WU 9, FR-01.80): how many of its most recent proposal items the operator approved in a row (the
+   * first declined one stops the count). null: another stage, or the items could not be read. A hint, never a switch.
+   */
+  approvedInARow: number | null;
   readRoots: string[];
   writeRoots: string[];
   /** USD per rolling 7 days; null: no limit set. */

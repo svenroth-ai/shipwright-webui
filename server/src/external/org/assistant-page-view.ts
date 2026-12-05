@@ -16,6 +16,7 @@
 import type { LeadwrightAssistant, LeadwrightState } from "../../core/leadwright-state-reader.js";
 import type { AssistantOutputView, AssistantPageView, AssistantRefView, AssistantWakeView } from "../../types/org-assistant.js";
 import { allAssistants, chartAssistants, chartParent, ORG_ROOT } from "./assistants-view.js";
+import { approvedInARow } from "./trust-run.js";
 
 function ref(state: LeadwrightState, id: string): AssistantRefView {
   const assistants = allAssistants(state);
@@ -71,6 +72,7 @@ export function toAssistantPageView(state: LeadwrightState, id: string): Assista
     .map(([otherId, other]) => ({ id: otherId, name: other.name }))
     .sort((x, y) => (x.id < y.id ? -1 : 1));
   const approver = a.approver === undefined || a.approver === ORG_ROOT ? null : ref(state, a.approver);
+  const stage = a.stage ?? "watches";
   const finished = state.outputsInvalid === undefined ? finishedOutputs(state, id) : [];
   return {
     id,
@@ -79,12 +81,13 @@ export function toAssistantPageView(state: LeadwrightState, id: string): Assista
     skill: a.skill,
     reportsTo: parent === null ? null : ref(state, parent),
     manages,
-    stage: a.stage ?? "watches",
+    stage,
     status: a.status === "inactive" ? "inactive" : "active",
     wake: wakeView(state, a),
     output: a.output.name,
     approver,
     trustsApprover: approver !== null && trustFlag(a, approver.id),
+    approvedInARow: stage === "proposes" && state.itemsInvalid === undefined ? approvedInARow(state.items ?? {}, id) : null,
     readRoots: stringList(a.readRoots),
     writeRoots: stringList(a.writeRoots),
     budgetUsd: budgetUsd(a),

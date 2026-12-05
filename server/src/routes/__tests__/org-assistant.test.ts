@@ -104,6 +104,7 @@ describe("GET /api/org/leads/:leadId/page — the page view", () => {
       output: "planner output",
       approver: null,
       trustsApprover: false,
+      approvedInARow: 0,
       readRoots: ["C:/content"],
       writeRoots: [],
       budgetUsd: 20,
@@ -114,6 +115,7 @@ describe("GET /api/org/leads/:leadId/page — the page view", () => {
       reportsTo: { id: "planner", name: "Content planner" },
       approver: { id: "planner", name: "Content planner" },
       trustsApprover: false,
+      approvedInARow: null,
       wake: { schedule: null, event: "output_approved", from: { id: "planner", name: "Content planner" } },
       budgetUsd: null,
     });
@@ -130,6 +132,33 @@ describe("GET /api/org/leads/:leadId/page — the page view", () => {
     writeLeadwrightState(leadsRoot, leadwrightStateDoc(other));
     expect((await (await app().request("/api/org/leads/writer/page")).json()).trustsApprover).toBe(false);
     expect((await (await app().request("/api/org/leads/planner/page")).json()).trustsApprover).toBe(false);
+  });
+
+  // @covers FR-01.80
+  it("approvedInARow: five approved (Inbox, in-session, executing, done, failed) then a declined one reads 5 on a proposes assistant, null on acts", async () => {
+    const decided = (day: number, kind: string, state: string, decidedBy: string, extra: Record<string, unknown> = {}) => ({
+      rev: 2, kind, assistant: "planner", at: `2026-11-${String(day).padStart(2, "0")}T08:00:00Z`, state, decidedBy, ...extra,
+    });
+    const items = {
+      i1: decided(1, "task_proposal", "declined", "you"),
+      i2: decided(2, "task_proposal", "done", "you", { resultTaskId: "t-1" }),
+      i3: decided(3, "watcher_answer", "failed", "operator-turn:t-9", { consentText: "yes" }),
+      i4: decided(4, "message", "approved", "you"),
+      i5: decided(5, "output_approval", "executing", "you"),
+      i6: decided(6, "task_proposal", "approved", "operator-turn:t-12"),
+    };
+    writeLeadwrightState(leadsRoot, { ...leadwrightStateDoc(ASSISTANTS), items });
+    const planner = await (await app().request("/api/org/leads/planner/page")).json();
+    expect(planner.approvedInARow).toBe(5);
+    expect((await (await app().request("/api/org/leads/writer/page")).json()).approvedInARow).toBeNull();
+  });
+
+  // @covers FR-01.80
+  it("approvedInARow is null when the items subtree is damaged, and the page still loads", async () => {
+    writeLeadwrightState(leadsRoot, { ...leadwrightStateDoc(ASSISTANTS), items: { bad: { rev: 1, kind: "nonsense" } } });
+    const res = await app().request("/api/org/leads/planner/page");
+    expect(res.status).toBe(200);
+    expect((await res.json()).approvedInARow).toBeNull();
   });
 
   // @covers FR-01.71
