@@ -193,15 +193,73 @@
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency",
+          "file": "server/src/external/assistant-start/wake-close.ts",
+          "line": 90,
+          "finding": "Claim under doubt: wake-close undo restores the row as it was — a claim landing between read and a failed save is overwritten by the undo",
+          "suggestion": "FIXED: undo only while the row still reads done, for any save failure",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary",
+          "file": "server/src/external/tasks/wake-create.ts",
+          "line": 53,
+          "finding": "Claim under doubt: only the daemon makes idempotency keys matter — keys of other kinds need no token",
+          "suggestion": "Recorded in the ADR as an operator decision before unit 5 relies on it",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "reversibility",
+          "file": "server/src/external/tasks/create.ts",
+          "line": 237,
+          "finding": "Claim under doubt: create undo covers all save failures — only ELOCKED",
+          "suggestion": "Accepted, recorded",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "server/src/external/tasks/create.ts",
+          "line": 238,
+          "finding": "Claim under doubt: ELOCKED means nothing reached disk — a concurrent save may write the row first",
+          "suggestion": "Accepted, recorded",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "server/src/core/leadwright-cli-client.ts",
+          "line": 42,
+          "finding": "Claim under doubt: contract bump only affects wake — every Leadwright CLI route",
+          "suggestion": "Accepted, release order recorded",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "server/src/core/wake-task-retention.ts",
+          "line": 41,
+          "finding": "Claim under doubt: retention keeps the list small — a refused wake stays open",
+          "suggestion": "Accepted, daemon orphan sweep",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-05T11:28:53.271682+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "doubt-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "11bf77b78c5a0118f653b5f7450f2f2d8a8d1116"
     },
     "external_code": {
       "review_type": "external_code",
