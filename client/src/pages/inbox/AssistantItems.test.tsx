@@ -38,6 +38,7 @@ const folds = vi.mocked(fetchFoldReminders);
 
 const item = (over: Partial<AssistantItemView> = {}): AssistantItemView => ({
   itemId: "item-1",
+  rev: 1,
   kind: "output_approval",
   assistantId: "planner",
   assistantName: "Content planner",
@@ -47,6 +48,8 @@ const item = (over: Partial<AssistantItemView> = {}): AssistantItemView => ({
   sessionTaskId: null,
   messageText: null,
   messageToName: null,
+  decidedBy: null,
+  consentText: null,
   watcher: null,
   ...over,
 });
@@ -115,9 +118,9 @@ describe("Inbox assistant items (WU 6)", () => {
     renderInbox();
     const row = await screen.findByTestId("inbox-assistant-item-item-1");
     const names = within(row).getAllByRole("button").map((b) => b.textContent?.trim());
-    expect(names).toEqual(expect.arrayContaining(["Approve", "Decline…", "Discuss"]));
+    expect(names).toEqual(expect.arrayContaining(["Approve output", "Decline…", "Discuss"]));
     fireEvent.click(within(row).getByTestId("inbox-assistant-item-actions-item-1-approve"));
-    await waitFor(() => expect(approve).toHaveBeenCalledWith("item-1"));
+    await waitFor(() => expect(approve).toHaveBeenCalledWith("item-1", 1));
     // Approving does not open the detail sheet, and the item leaves once Leadwright says it is decided.
     expect(screen.queryByTestId("inbox-assistant-item-detail-item-1")).toBeNull();
     await waitFor(() => expect(screen.queryByTestId("inbox-assistant-item-item-1")).toBeNull());
@@ -156,9 +159,9 @@ describe("Inbox message items (WU 7, AS-17)", () => {
     expect(row.textContent).toContain("wants to send a message to Content writer and waits for your OK.");
     expect(within(row).getByTestId("inbox-assistant-item-message-item-m").textContent).toBe("Can we publish like this?");
     const names = within(row).getAllByRole("button").map((b) => b.textContent?.trim());
-    expect(names).toEqual(expect.arrayContaining(["Approve", "Decline…", "Discuss"]));
+    expect(names).toEqual(expect.arrayContaining(["Deliver message", "Decline…", "Discuss"]));
     fireEvent.click(within(row).getByTestId("inbox-assistant-item-actions-item-m-approve"));
-    await waitFor(() => expect(approve).toHaveBeenCalledWith("item-m"));
+    await waitFor(() => expect(approve).toHaveBeenCalledWith("item-m", 1));
   });
 
   // @covers FR-01.71

@@ -35,6 +35,7 @@ import { fileURLToPath } from "node:url";
 
 import { verifyDaemonToken } from "../../core/leadwright-daemon-token.js";
 import { fileAnswerAudit } from "../assistant-answer/answer-audit.js";
+import { fileAnswerItems } from "../assistant-answer/answer-items.js";
 import { registerAnswerRoutes } from "../assistant-answer/answer-route.js";
 import { readLeadwrightState } from "../../core/leadwright-state-reader.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
@@ -139,6 +140,7 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
     verifyToken: (presented) => verifyDaemonToken(presented),
     transcriptPath: deps.transcriptPath ?? (async () => null),
     audit: fileAnswerAudit(deps.dataDir),
+    items: fileAnswerItems(deps.dataDir),
   });
   // Wake-session WU 4: the daemon-token-only close of a wake task (ends its terminal); the in-session `task done` uses /close.
   router.route("/", createWakeCloseRouter({ store: deps.store, ptyManager: deps.ptyManager, verifyToken: (presented) => verifyDaemonToken(presented) }));

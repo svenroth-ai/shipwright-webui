@@ -39,6 +39,7 @@ import { createNodePtySpawnFn } from "../../terminal/routes.js";
 import { SnapshotStore } from "../../terminal/snapshot-store.js";
 import { resolveClaudeExecutable } from "../assistant-start/claude-launch.js";
 import { fileAnswerAudit } from "./answer-audit.js";
+import { fileAnswerItems } from "./answer-items.js";
 import { registerAnswerRoutes } from "./answer-route.js";
 import { readScreen } from "./answer-screen.js";
 import { readTurn } from "./transcript-turn.js";
@@ -125,6 +126,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: the answer route answers a real As
       verifyToken: (p) => (p === TOKEN ? { ok: true } : { ok: false, reason: "token_mismatch", message: "no" }),
       transcriptPath: async () => transcript,
       audit: fileAnswerAudit(dir),
+      items: fileAnswerItems(dir),
       landTimeoutMs: 30_000,
     });
     const res = await app.request(`/api/external/tasks/${TASK}/answer`, {

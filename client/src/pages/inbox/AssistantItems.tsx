@@ -32,6 +32,7 @@ import { AlertTriangle, CornerDownRight } from "lucide-react";
 
 import { AssistantItemActions } from "../../components/assistant-items/AssistantItemActions";
 import { itemChip, itemSentence, itemTitle } from "../../components/assistant-items/assistantItemModel";
+import { ConsentLine } from "../../components/assistant-items/ConsentLine";
 import { WatcherItemLines, watcherQuestionId } from "../../components/assistant-items/WatcherItemLines";
 import { ApiError } from "../../lib/externalApi";
 import { formatRelativeTime } from "../../lib/formatTime";
@@ -89,6 +90,7 @@ export function AssistantItemRow({ item, onOpen, placement = { kind: "group" } }
             {item.reason !== null && item.watcher == null && <span> {item.reason.slice(0, 300)}</span>}
           </p>
           <WatcherItemLines item={item} tone="dark" testIdBase={`inbox-assistant-item-${key}`} question={!pair} />
+          <ConsentLine item={item} tone="dark" testIdBase={`inbox-assistant-item-${key}`} />
           {item.messageText !== null && (
             <p className="m-0 basis-full whitespace-pre-wrap border-l-2 border-white/25 pl-2 text-[13px] text-white/90 [overflow-wrap:anywhere]" data-testid={`inbox-assistant-item-message-${key}`}>
               {item.messageText}

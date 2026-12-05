@@ -27,6 +27,7 @@ const decline = vi.mocked(declineItem);
 
 const item = (over: Partial<AssistantItemView> = {}): AssistantItemView => ({
   itemId: "item-1",
+  rev: 1,
   kind: "output_approval",
   assistantId: "planner",
   assistantName: "Content planner",
@@ -36,6 +37,8 @@ const item = (over: Partial<AssistantItemView> = {}): AssistantItemView => ({
   sessionTaskId: "task-7",
   messageText: null,
   messageToName: null,
+  decidedBy: null,
+  consentText: null,
   watcher: null,
   ...over,
 });
@@ -98,7 +101,7 @@ describe("AssistantItemActions (WU 14D, AS-19)", () => {
     for (const id of ["acts-approve", "acts-decline", "acts-discuss"]) expect((screen.getByTestId(id) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => resolve(decided("approved")));
     expect(approve).toHaveBeenCalledTimes(1);
-    expect(approve).toHaveBeenCalledWith("item-1");
+    expect(approve).toHaveBeenCalledWith("item-1", 1);
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: itemKeys.list }));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: assistantKeys.page("planner") });
     expect(decline).not.toHaveBeenCalled();
@@ -115,7 +118,7 @@ describe("AssistantItemActions (WU 14D, AS-19)", () => {
     expect(submit.disabled).toBe(true);
     fireEvent.change(screen.getByTestId("acts-decline-reason"), { target: { value: "  Not this week  " } });
     fireEvent.click(submit);
-    await waitFor(() => expect(decline).toHaveBeenCalledWith("item-1", "Not this week"));
+    await waitFor(() => expect(decline).toHaveBeenCalledWith("item-1", 1, "Not this week"));
     await waitFor(() => expect(screen.queryByTestId("acts-decline-panel")).toBeNull());
     expect(approve).not.toHaveBeenCalled();
   });

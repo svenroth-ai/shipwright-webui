@@ -83,7 +83,7 @@ describe("answer route guards", () => {
     make({ duringLookup: (x) => x.setState(stateWith({ watcher: null })) });
     await refusedWith(await h.post(TEXT), "not_watched");
     h.cleanup();
-    make({ duringLookup: (x) => x.setState(stateWith({ stage: "proposes" })) });
+    make({ duringLookup: (x) => x.setState(stateWith({ stage: "watches" })) });
     await refusedWith(await h.post(TEXT), "assistant_not_acting");
     expect(h.writes).toEqual([]);
   });

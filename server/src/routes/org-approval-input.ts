@@ -45,6 +45,17 @@ export async function readBody(c: Context): Promise<Picked<Record<string, unknow
   return { ok: false, response: c.json({ error: "invalid_body" }, 400) };
 }
 
+/**
+ * The item revision the operator saw (`rev` of the item in the list), sent on as `--if-match <rev>` (wake-session WU 5,
+ * FR-01.79): a stale one is a `conflict` and nothing changes. A decision without it is 400 `rev_required`, so the Inbox can
+ * never decide blind; Leadwright 5 makes the flag mandatory on its side once this is out.
+ */
+export function readRev(c: Context, body: Record<string, unknown>): Picked<number> {
+  const raw = body.rev;
+  if (typeof raw !== "number" || !Number.isSafeInteger(raw) || raw < 1) return { ok: false, response: c.json({ error: "rev_required" }, 400) };
+  return { ok: true, value: raw };
+}
+
 /** The optional reason of a body: absent/blank is `undefined`; a bad one is 400 `invalid_reason`. */
 export function readReason(c: Context, body: Record<string, unknown>, required: boolean): Picked<string | undefined> {
   const raw = body.reason;

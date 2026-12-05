@@ -24,8 +24,12 @@
 
 import { createHash } from "node:crypto";
 
-/** `<kind>:<assistant>:<id>`: a kind word, an assistant id of [a-z0-9-], an id of plain characters. */
-export const IDEMPOTENCY_KEY_RE = /^[a-z][a-z0-9-]{0,31}:[a-z0-9][a-z0-9-]{0,63}:[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+/**
+ * `<kind>:<assistant>:<id>`: a kind word, an assistant id of [a-z0-9-], an id of plain characters. The kind may hold an
+ * underscore since wake-session WU 5: Leadwright's kinds are `wake`, `request` and `task_proposal` (brief 6), and a
+ * `task_proposal:<assistant>:<item>` key was refused 400 before.
+ */
+export const IDEMPOTENCY_KEY_RE = /^[a-z][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9-]{0,63}:[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
 const HASH_RE = /^[0-9a-f]{64}$/;
 

@@ -11,6 +11,7 @@ export const ANSWER_REFUSAL_REASONS = [
   "no_transcript", "transcript_unreadable", "turn_moved", "tool_pending", "typing", "pty_busy", "session_busy", "screen_unavailable", "trust_dialog",
   "permission_prompt", "multi_question", "multi_select", "not_an_option", "menu_not_on_screen", "menu_input_active", "menu_open",
   "not_waiting", "input_not_empty", "empty_answer", "too_long", "already_answered", "session_hourly_limit",
+  "item_required", "item_not_approved", "item_mismatch", "item_text_mismatch",
 ] as const;
 export type AnswerRefusal = (typeof ANSWER_REFUSAL_REASONS)[number];
 
@@ -43,4 +44,8 @@ export const REFUSAL_MESSAGES: Record<AnswerRefusal, string> = {
   too_long: `the answer is longer than ${MAX_ANSWER_CHARS} characters`,
   already_answered: "this turn was already answered",
   session_hourly_limit: "three answers were sent to this session within the last hour",
+  item_required: "an assistant in stage proposes sends only an answer the operator approved: the request carries no itemId",
+  item_not_approved: "the item is not an answer of this assistant that the operator approved (unknown, another kind, a notice, not yet decided, declined, or decided by an assistant)",
+  item_mismatch: "the approved item is for another task or another turn than this request, or its id was used for another one",
+  item_text_mismatch: "the answer text is not the text the operator approved (its sha256 differs from the item's)",
 };

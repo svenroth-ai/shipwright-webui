@@ -63,8 +63,10 @@ function app(runOperatorCli?: typeof runLeadwrightOperatorCli, policy: TrustedOr
   return { hono, audit };
 }
 
+/** The item revision the Inbox sends with a decision (WU 5): added to every item approve/decline body unless a test sets its own. */
+const withRev = (route: string, body: unknown): unknown => (/\/items\/[^/]+\/(approve|decline)$/.test(route) && typeof body === "object" && body !== null && !("rev" in body) ? { rev: 1, ...(body as object) } : body);
 const post = (hono: Hono, route: string, body: unknown = {}, headers: Record<string, string> = BROWSER) =>
-  hono.request(route, { method: "POST", headers, body: JSON.stringify(body) });
+  hono.request(route, { method: "POST", headers, body: JSON.stringify(withRev(route, body)) });
 
 const itemReply = (command: "item approve" | "item decline", over: Record<string, unknown> = {}) => ({
   contractVersion: 2,
@@ -103,7 +105,7 @@ describe("POST /api/org/items/:itemId/approve|decline — `leadwright item appro
     const text = await res.text();
     expect(JSON.parse(text)).toEqual({ id: "item-1", kind: "output_approval", state: "approved", result: "approved", outputStatus: "approved" });
     // The write is ONE call (the other is the read-only contract check); the secret is on stdin only.
-    expect(calls.map((c) => c.args.slice(1))).toEqual([["contract"], ["item", "approve", "item-1", "--stdin"]]);
+    expect(calls.map((c) => c.args.slice(1))).toEqual([["contract"], ["item", "approve", "item-1", "--if-match", "1", "--stdin"]]);
     expect(JSON.parse(calls[1].stdin)).toEqual({ operatorSecret: SECRET });
     expect(calls[1].args.join(" ")).not.toContain(SECRET);
     expect(JSON.stringify(calls[1].options.env)).not.toContain(SECRET);
@@ -120,7 +122,7 @@ describe("POST /api/org/items/:itemId/approve|decline — `leadwright item appro
     const { runOperatorCli, calls } = scripted([contractReply(), { stdout: itemReply("item approve"), code: 0 }]);
     const res = await post(app(runOperatorCli).hono, "/api/org/items/item-1/approve", { reason: "--looks good\nship it" });
     expect(res.status).toBe(200);
-    expect(calls[1].args.slice(1)).toEqual(["item", "approve", "item-1", "--reason=--looks good\nship it", "--stdin"]);
+    expect(calls[1].args.slice(1)).toEqual(["item", "approve", "item-1", "--reason=--looks good\nship it", "--if-match", "1", "--stdin"]);
   });
 
   // @covers FR-01.71
@@ -137,7 +139,7 @@ describe("POST /api/org/items/:itemId/approve|decline — `leadwright item appro
     const ok = await post(hono, "/api/org/items/item-1/decline", { reason: "Too long for the channel" });
     expect(ok.status).toBe(200);
     expect(await ok.json()).toEqual({ id: "item-1", kind: "output_approval", state: "declined", result: "rejected", outputStatus: "rejected" });
-    expect(calls[1].args.slice(1)).toEqual(["item", "decline", "item-1", "--reason=Too long for the channel", "--stdin"]);
+    expect(calls[1].args.slice(1)).toEqual(["item", "decline", "item-1", "--reason=Too long for the channel", "--if-match", "1", "--stdin"]);
   });
 
   // @covers FR-01.71
@@ -473,6 +475,9 @@ describe("GET /api/org/assistant-items — what waits for the operator", () => {
       messageText: null,
       messageToName: null,
       watcher: null,
+      rev: 1,
+      decidedBy: null,
+      consentText: null,
     });
     expect(JSON.stringify(body)).not.toContain("plans/week-49.md"); // WU 14D: the output's ref (maybe a host path) stays on the server
     expect(body.items[0]).toMatchObject({ assistantId: "writer", sessionTaskId: "task-9", kind: "assistant_approval" });

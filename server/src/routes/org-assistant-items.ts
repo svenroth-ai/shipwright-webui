@@ -14,7 +14,10 @@
  *
  * An open `watcher_answer` item (WU 12) gets its `watcher` view (`org-watcher-items.ts`): the watcher's stage, the
  * proposed answer, and whether the question it answers is still the session's last turn (the watched session's
- * transcript tail, at most `WATCHED_SESSIONS_MAX` per request).
+ * transcript tail, at most `WATCHED_SESSIONS_MAX` per request). Wake-session WU 5 (FR-01.79): the item's revision (`rev`, sent
+ * back as `--if-match`), a watcher answer's length, sha256 and full text (Leadwright's kept copy, only when its hash
+ * matches), Leadwright's structured `notice` flag, and, as read-only rows, the items the operator already decided in the
+ * session (`decidedBy: operator-turn:<turn>`, state approved or executing) with the turn text he said Go in.
  */
 
 import type { Context, Hono } from "hono";
@@ -26,6 +29,7 @@ import { stateFailureResponse } from "../external/org/assistants-view.js";
 import type { AssistantItemView, AssistantItemsView } from "../types/org-items.js";
 import { cliReadSiteGuard, createCliReadLimiter, type CliReadLimiter } from "./org-cli-read-gate.js";
 import { readMessagesOf, type ReadMessage } from "./org-messages.js";
+import { readKeptAnswer } from "./org-watcher-answer-file.js";
 import { WATCHED_SESSIONS_MAX, checkQuestion, watcherAnswerView, type QuestionCheck, type WatchedSessions } from "./org-watcher-items.js";
 
 /** At most this many senders' messages are read per request: past it the rest show no text (Approve stays held). */
@@ -46,7 +50,22 @@ export interface AssistantItemsDeps {
   watchedSessions?: WatchedSessions;
 }
 
-/** The open items of a state file that wait for the operator, oldest first. */
+/** What the watcher view needs of a `watcher_answer` item beyond its row. */
+interface WatcherItem {
+  turnRef: string | null;
+  reason: string | undefined;
+  notice: boolean | undefined;
+  answerLength: number | undefined;
+  answerSha256: string | undefined;
+  fullAnswer: string | null;
+}
+
+/** An item the operator said Go to in the session: decided (`operator-turn:<turn>`) but not executed yet (state approved or executing). */
+function isDecidedInSession(item: { state: string; decidedBy?: string }): boolean {
+  return (item.state === "approved" || item.state === "executing") && typeof item.decidedBy === "string" && item.decidedBy.startsWith("operator-turn:");
+}
+
+/** The items of a state file that wait for the operator (and those he decided in the session that are not executed yet), oldest first. */
 export async function assistantItems(c: Context, deps: AssistantItemsDeps): Promise<Response> {
   const read = readLeadwrightState(deps.leadsRoot, { openSync: deps.openSync });
   if (!read.ok) {
@@ -58,15 +77,21 @@ export async function assistantItems(c: Context, deps: AssistantItemsDeps): Prom
   const outputs = read.state.outputsInvalid === undefined ? (read.state.outputs ?? {}) : {};
   const items: AssistantItemView[] = [];
   const messageRefs = new Map<string, string>(); // item id -> message key
-  const watcherItems = new Map<string, { turnRef: string | null; reason: string | undefined }>(); // WU 12
+  const watcherItems = new Map<string, WatcherItem>(); // WU 12
   for (const [itemId, item] of Object.entries(read.state.items ?? {})) {
-    if (item.state !== "open" || item.kind === "learning_fold") continue;
+    if (item.kind === "learning_fold") continue;
+    const inSession = isDecidedInSession(item);
+    if (item.state !== "open" && !inSession) continue;
     const output = (item.kind === "output_approval" || item.kind === "assistant_approval") && item.ref !== undefined && Object.hasOwn(outputs, item.ref) ? outputs[item.ref] : undefined;
     if (item.kind === "message" && item.ref !== undefined) messageRefs.set(itemId, item.ref);
-    if (item.kind === "watcher_answer") watcherItems.set(itemId, { turnRef: item.ref ?? null, reason: item.reason });
+    if (item.kind === "watcher_answer") {
+      const kept = item.notice === true ? null : readKeptAnswer(deps.leadsRoot, item.assistant, itemId, { answerLength: item.answerLength, answerSha256: item.answerSha256 });
+      watcherItems.set(itemId, { turnRef: item.ref ?? null, reason: item.reason, notice: item.notice, answerLength: item.answerLength, answerSha256: item.answerSha256, fullAnswer: kept });
+    }
     items.push({
       itemId,
       kind: item.kind,
+      rev: item.rev,
       assistantId: item.assistant,
       assistantName: Object.hasOwn(assistants, item.assistant) ? assistants[item.assistant].name : item.assistant,
       at: item.at,
@@ -76,6 +101,8 @@ export async function assistantItems(c: Context, deps: AssistantItemsDeps): Prom
       messageText: null,
       messageToName: null,
       watcher: null,
+      decidedBy: inSession ? (item.decidedBy ?? null) : null,
+      consentText: inSession ? (item.consentText ?? null) : null,
     });
   }
   items.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.itemId.localeCompare(b.itemId));
@@ -89,7 +116,7 @@ export async function assistantItems(c: Context, deps: AssistantItemsDeps): Prom
 async function attachWatchers(
   sessions: WatchedSessions | undefined,
   items: AssistantItemView[],
-  watchers: Map<string, { turnRef: string | null; reason: string | undefined }>,
+  watchers: Map<string, WatcherItem>,
   assistants: Record<string, { stage?: string; status?: string }>,
   watchedBy: Record<string, { assistant: string }>,
 ): Promise<void> {
@@ -107,7 +134,7 @@ async function attachWatchers(
     // Reads are one after another and bounded; past the cap a session reads as unknown, which keeps its buttons.
     const check = read < WATCHED_SESSIONS_MAX ? await checkQuestion(sessions, item.sessionTaskId, w.turnRef) : unread;
     read += 1;
-    item.watcher = watcherAnswerView({ reason: w.reason }, stage, check);
+    item.watcher = watcherAnswerView({ reason: w.reason, notice: w.notice, answerLength: w.answerLength, answerSha256: w.answerSha256 }, stage, check, w.fullAnswer);
   }
 }
 

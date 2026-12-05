@@ -64,7 +64,9 @@ function app(run: typeof runLeadwrightOperatorCli) {
   });
   return hono;
 }
-const post = (hono: Hono, route: string, body: unknown = {}) => hono.request(route, { method: "POST", headers: BROWSER, body: JSON.stringify(body) });
+/** The item revision the Inbox sends with a decision (WU 5): added to every item approve/decline body unless a test sets its own. */
+const withRev = (route: string, body: unknown): unknown => (/\/items\/[^/]+\/(approve|decline)$/.test(route) && typeof body === "object" && body !== null && !("rev" in body) ? { rev: 1, ...(body as object) } : body);
+const post = (hono: Hono, route: string, body: unknown = {}) => hono.request(route, { method: "POST", headers: BROWSER, body: JSON.stringify(withRev(route, body)) });
 const tick = () => new Promise((r) => setTimeout(r, 60));
 
 describe("one decision per item at a time", () => {
@@ -123,7 +125,7 @@ describe("one decision per item at a time", () => {
     const cli = handDriven();
     const hono = app(cli.run);
     const controller = new AbortController();
-    const first = hono.request("/api/org/items/item-1/approve", { method: "POST", headers: BROWSER, body: "{}", signal: controller.signal }).catch(() => null);
+    const first = hono.request("/api/org/items/item-1/approve", { method: "POST", headers: BROWSER, body: JSON.stringify({ rev: 1 }), signal: controller.signal }).catch(() => null);
     await tick();
     controller.abort();
     await tick();

@@ -5,7 +5,8 @@
  * org-watcher-items.ts (origin/main d97a9577).
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { Hono } from "hono";
@@ -243,9 +244,48 @@ describe("a watcher_answer item in the assistant list", () => {
   it("an open question gives the proposal, the question text, the session title and the watcher's stage", async () => {
     const file = transcript([userEntry("u1"), askEntry(TURN, "tool-1", [{ question: "Keep the flag?", header: "Flag", multiSelect: false, options: [{ label: "Yes" }, { label: "No" }] }])]);
     const [row] = await list({ "item-w": watcherItem({ ref: "tool-1" }) }, sessions(file));
-    expect(row.watcher).toEqual({ stage: "acts", form: "answer", proposedAnswer: "Keep it.", why: "a watcher in stage proposes asks to answer the watched session", question: "open", questionText: "Keep the flag?", sessionTitle: "Weekly plan" });
+    expect(row.watcher).toEqual({ stage: "acts", form: "answer", proposedAnswer: "Keep it.", why: "a watcher in stage proposes asks to answer the watched session", question: "open", questionText: "Keep the flag?", sessionTitle: "Weekly plan", answerLength: null, answerSha256: null, fullAnswer: null });
   });
 
+  // @covers FR-01.79
+  it("a long answer shows its full kept text with length and hash, but only when the kept copy matches the recorded hash", async () => {
+    const full = "A long proposed answer. ".repeat(40);
+    const sha = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
+    const file = transcript([userEntry("u1"), askEntry(TURN, "tool-1", [{ question: "Keep?", header: "K", multiSelect: false, options: [{ label: "Yes" }, { label: "No" }] }])]);
+    const kept = (answer: string) => {
+      mkdirSync(path.join(root, "writer", "watcher-answers"), { recursive: true });
+      writeFileSync(path.join(root, "writer", "watcher-answers", "item-w.json"), JSON.stringify({ taskId: "task-1", turnRef: "tool-1", answer }));
+    };
+    const item = watcherItem({ ref: "tool-1", answerLength: full.length, answerSha256: sha(full) });
+    kept(full);
+    let [row] = await list({ "item-w": item }, sessions(file));
+    expect(row).toMatchObject({ rev: 1, decidedBy: null, consentText: null, watcher: { answerLength: full.length, answerSha256: sha(full), fullAnswer: full } });
+    kept(full + "tampered");
+    [row] = await list({ "item-w": item }, sessions(file));
+    expect(row.watcher).toMatchObject({ answerLength: full.length, answerSha256: sha(full), fullAnswer: null });
+  });
+
+  // @covers FR-01.79
+  it("the structured notice flag marks a notice even when the wording does not; a notice carries no kept text", async () => {
+    const file = transcript([assistantText(TURN)]);
+    const [row] = await list({ "item-w": watcherItem({ notice: true, reason: "something the wording check does not know" }) }, sessions(file));
+    expect(row.watcher).toMatchObject({ form: "notice", fullAnswer: null });
+  });
+
+  // @covers FR-01.79
+  it("an item the operator approved in the session stays in the list with his consent text; one decided in the Inbox leaves it", async () => {
+    const file = transcript([assistantText(TURN)]);
+    const rows = await list(
+      {
+        "item-s": watcherItem({ state: "approved", decidedBy: "operator-turn:t-4", consentText: "yes, send it", rev: 5 }),
+        "item-i": watcherItem({ state: "approved", decidedBy: "you" }),
+        "item-d": watcherItem({ state: "declined", decidedBy: "you" }),
+      },
+      sessions(file),
+    );
+    expect(rows.map((r) => r.itemId)).toEqual(["item-s"]);
+    expect(rows[0]).toMatchObject({ rev: 5, decidedBy: "operator-turn:t-4", consentText: "yes, send it" });
+  });
   // @covers FR-01.71
   it("a question answered in the terminal (the transcript moved on) reads as gone, and so does a finished session; a task the store does not know stays unknown", async () => {
     const moved = transcript([assistantText(TURN), userEntry("u2", "answered in the terminal"), assistantText("turn-10", "Next")]);

@@ -33,11 +33,22 @@ export function WatcherItemLines({ item, tone, testIdBase, place = "row", questi
         </p>
       )}
       {/* Leadwright cuts the preview in its reason at 600 characters (daemon/watcher-send.ts answerPreview); near that length the answer may be longer. */}
-      {w.proposedAnswer !== null && w.proposedAnswer.length >= 590 && (
+      {w.proposedAnswer !== null && w.proposedAnswer.length >= 590 && w.fullAnswer === null && (
         <p className={`m-0 basis-full text-[12px] ${TONE[tone]}`} data-testid={`${testIdBase}-cut`}>
           {watcherSituation(item) === "sends"
             ? "Only the start of the answer is shown; approving sends the full answer, which is not shown here."
             : "Only the start of the answer is shown; the full answer is not shown here."}
+        </p>
+      )}
+      {/* WU 5: the full text, its length and its hash, before Approve (the preview above is cut at 600 characters). */}
+      {w.fullAnswer != null && (w.fullAnswer.length >= 590 || w.fullAnswer !== w.proposedAnswer) && (
+        <pre className={`m-0 max-h-48 basis-full overflow-auto whitespace-pre-wrap rounded border border-white/15 p-2 font-sans text-[12px] ${TONE[tone]} [overflow-wrap:anywhere]`} data-testid={`${testIdBase}-full`} tabIndex={0}>
+          {w.fullAnswer}
+        </pre>
+      )}
+      {w.answerSha256 != null && (
+        <p className={`m-0 basis-full text-[12px] ${TONE[tone]} [overflow-wrap:anywhere]`} data-testid={`${testIdBase}-hash`}>
+          Answer length {w.answerLength ?? "unknown"} characters, sha256 <code>{w.answerSha256}</code>
         </p>
       )}
       {w.why !== null && (

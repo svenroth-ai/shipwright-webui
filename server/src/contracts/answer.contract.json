@@ -1,7 +1,10 @@
 {
   "contract": "shipwright-webui/answer",
-  "contractVersion": 1,
-  "about": "The WebUI route through which Leadwright's daemon, for an assistant in stage acts that the operator put on a task as its watcher, writes ONE answer into that task's running Claude Code session. Leadwright (LW 12) vendors this file. The WebUI's contract test (server/src/contracts/answer.contract.test.ts) fails when the route's real request, response or refusals drift from this file: change both in one commit and bump contractVersion for a change a consumer must react to.",
+  "contractVersion": 2,
+  "versionNotes": [
+    "2: wake-session WU 5 (FR-01.79): the request may carry itemId (required for a watcher in stage proposes); success carries `result` (sent or already_sent); new refusal reasons item_required, item_not_approved, item_mismatch, item_text_mismatch; the new error send_indeterminate; a watcher in stage proposes is accepted with an operator-approved item."
+  ],
+  "about": "The WebUI route through which Leadwright's daemon, for an assistant in stage acts (or in stage proposes, with an item the operator approved) that the operator put on a task as its watcher, writes ONE answer into that task's running Claude Code session. Leadwright (LW 12) vendors this file. The WebUI's contract test (server/src/contracts/answer.contract.test.ts) fails when the route's real request, response or refusals drift from this file: change both in one commit and bump contractVersion for a change a consumer must react to.",
   "route": {
     "path": "/api/external/tasks/:id/answer",
     "pathParams": {
@@ -25,7 +28,7 @@
       "assistant": {
         "type": "string",
         "pattern": "^[a-z0-9-]+$",
-        "note": "the watcher: must equal leadwright.json watchedBy[<task id>].assistant, be active and in stage acts"
+        "note": "the watcher: must equal leadwright.json watchedBy[<task id>].assistant, be active and in stage acts, or in stage proposes with an approved itemId"
       },
       "turnRef": {
         "type": "string",
@@ -34,9 +37,21 @@
       },
       "answer": {
         "type": "string",
-        "note": "free text, or for an open question exactly one of its option labels"
+        "note": "free text, or for an open question exactly one of its option labels. With itemId its sha256 (hex, over the UTF-8 bytes of the answer exactly as sent) must equal the item's answerSha256, and its length in UTF-16 code units the item's answerLength"
+      },
+      "itemId": {
+        "type": "string",
+        "optional": true,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+        "note": "the watcher_answer item of leadwright.json the operator approved. Required in stage proposes (item_required), checked whenever present: kind watcher_answer, not a notice, of this assistant, state approved or executing (Leadwright marks it executing before it posts), decidedBy 'you' (the Inbox) or operator-turn:<turn> (the session), sessionTaskId equal to the task, ref equal to turnRef (item_mismatch) and answerSha256 equal to the sha256 of answer (item_text_mismatch); anything else is item_not_approved"
       }
     }
+  },
+  "item": {
+    "used": "the WebUI stores the used item id durably in <WebUI data folder>/assistant-answer-items.jsonl, as `writing` BEFORE it writes into the terminal and as `written` after: an item is written at most once, also across a WebUI restart",
+    "replayWritten": "a request with an item id already written answers 200 with result already_sent and the original result fields, and writes nothing (Leadwright treats it as done); a different task, assistant or turnRef for a used id is item_mismatch",
+    "replayWriting": "a request with an item id still marked writing (the server stopped between the mark and the end of the write, or the write failed) answers 409 send_indeterminate and writes nothing: nobody can tell whether the text reached the terminal",
+    "pruning": "the ids of items Leadwright has marked done may be dropped; the route never needs them again"
   },
   "turnRef": {
     "transcript": "the session's Claude Code transcript, ~/.claude/projects/<encoded cwd>/<sessionUuid>.jsonl",
@@ -62,6 +77,14 @@
       "sent": {
         "type": "boolean",
         "const": true
+      },
+      "result": {
+        "type": "string",
+        "enum": [
+          "sent",
+          "already_sent"
+        ],
+        "note": "already_sent: the item was written before; the other fields are the original result, nothing was written now"
       },
       "taskId": {
         "type": "string"
@@ -108,7 +131,7 @@
   "refusalReasons": {
     "not_watched": "watchedBy has no entry for the task, or it names another assistant",
     "assistant_not_active": "the assistant is missing or its status is not active",
-    "assistant_not_acting": "the assistant's stage is not acts (missing counts as watches)",
+    "assistant_not_acting": "the assistant's stage is neither acts nor proposes (missing counts as watches)",
     "task_done": "the task is done",
     "answer_in_progress": "another answer to the same task is being written right now; retry later",
     "no_session": "no Claude Code terminal of the task runs in this WebUI server",
@@ -133,14 +156,19 @@
     "empty_answer": "the answer is empty after sanitising",
     "too_long": "the answer is longer than 4000 characters after sanitising",
     "already_answered": "this turnRef was answered before",
-    "session_hourly_limit": "3 answers were sent to this session within the last hour"
+    "session_hourly_limit": "3 answers were sent to this session within the last hour",
+    "item_required": "the assistant is in stage proposes and the request carries no itemId",
+    "item_not_approved": "the item is unknown, not a watcher_answer, a notice, of another assistant, not in state approved or executing, or not decided by the operator (decidedBy you or operator-turn:<turn>)",
+    "item_mismatch": "the item is for another task or another turn than the request, or its id was used before for another one",
+    "item_text_mismatch": "the sha256 (or the length) of the answer differs from the item's answerSha256 (answerLength), or the item has none"
   },
   "consumerRules": [
     "Every refusal is final for that turnRef except answer_in_progress, typing, pty_busy, session_busy, tool_pending, not_waiting, input_not_empty, screen_unavailable and transcript_unreadable, which may clear on their own; read the transcript again before a new request.",
     "On already_answered or session_hourly_limit the watcher falls back to propose for that session (brief 4a) and audits loop_brake_hit on its side.",
     "Store writtenHash with the turnRef. For a TEXT answer, an evidence turn whose text hashes to it was injected by a watcher, not written by the operator (whether Claude Code journals the pasted text byte-identical is not yet proven live). A MENU answer is identified by its turnRef (the tool_use id) and the tool_result that follows, never by writtenHash: the transcript records the chosen label, not the digit.",
     "A menu answer with landed false was written once and is not retried by the WebUI; do not send it again for the same turn (already_answered under either of its names).",
-    "answer_write_failed: the audit line was written but the pty write threw; treat the turn as spent and do not send again."
+    "answer_write_failed: the audit line was written but the pty write threw; treat the turn as spent and do not send again.",
+    "already_sent (200, result already_sent): the item was written before; treat it as done. send_indeterminate (409): the item was marked writing and never finished; mark it failed with an audit line and tell the operator the answer may not have been written. Never send an item again after either, and never mark an item failed on a lost reply: retry it with the same itemId."
   ],
   "knownGap": [
     "Claude Code may journal an AskUserQuestion tool_use only together with its tool_result, after the answer (server/src/core/terminal-prompt-detect.ts, May 2026). If that holds on the CLI in use, no question is ever pending in the transcript and every menu answer is refused menu_open. The gated live test server/src/external/assistant-answer/answer-route.live.test.ts is the proof.",
@@ -201,6 +229,12 @@
       "status": 503,
       "source": "answer-route",
       "note": "the audit line was written (the brakes count it) but the pty write threw: nothing may be assumed sent"
+    },
+    {
+      "error": "send_indeterminate",
+      "status": 409,
+      "source": "answer-route",
+      "note": "the item id was marked writing and never finished; nothing is written, body carries itemId and message"
     }
   ],
   "missionActivity": {
