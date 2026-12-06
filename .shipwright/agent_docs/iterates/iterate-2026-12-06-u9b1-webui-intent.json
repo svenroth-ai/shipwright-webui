@@ -1,0 +1,36 @@
+{
+  "run_id": "iterate-2026-12-06-u9b1-webui-intent",
+  "date": "2026-12-06T21:39:12.987120Z",
+  "event_at": "2026-12-06T21:39:10.767932+00:00",
+  "type": "change",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/campaign-intent-pyramid-webui--U9b1",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-06-u9b1-webui-intent",
+  "test_completeness": {
+    "status": "n/a",
+    "justification": "One hand-owned Markdown document and records; no code path changed. Parser, schema, text identity and audit group P were run on the file; the full web UI suite stayed green."
+  },
+  "surface_verification": {
+    "surface": "none",
+    "runner": "",
+    "exit_code": 0,
+    "tests_run": 0,
+    "evidence_path": "",
+    "timestamp": "2026-12-06T21:38:47.197Z",
+    "attempts": 0,
+    "justification": "Only one hand-owned Markdown document changed; nothing to start or call.",
+    "reason_code": "docs-only-surface"
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_auth",
+    "touches_migrations"
+  ]
+}

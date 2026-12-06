@@ -1,0 +1,61 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-06-u9b1-webui-intent",
+    "date": "2026-12-06",
+    "unit": {
+      "status": "passed",
+      "passed": 12001,
+      "skipped": 41,
+      "total": 12042
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "design_fidelity": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "n/a",
+      "justification": "One hand-owned Markdown document and records; no code path changed. Parser, schema, text identity and audit group P were run on the file; the full web UI suite stayed green."
+    },
+    "surface_verification": {
+      "surface": "none",
+      "runner": "",
+      "exit_code": 0,
+      "tests_run": 0,
+      "evidence_path": "",
+      "timestamp": "2026-12-06T21:38:47.197Z",
+      "attempts": 0,
+      "justification": "Only one hand-owned Markdown document changed; nothing to start or call.",
+      "reason_code": "docs-only-surface"
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-06-u9b1-webui-intent",
+    "commit": "d590aafd72579439479c4ccff49ef2ef7d77f4ab",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

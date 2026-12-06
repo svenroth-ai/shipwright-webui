@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-06-u9b1-webui-intent",
+  "date": "2026-12-06",
+  "section": "Iterate - change: Command Center intent file",
+  "title": "The Command Center intent file starts as assumptions",
+  "context": "The Command Center had no human-owned statement of purpose, non-goals, capabilities and key scenarios to check changes against.",
+  "decision": "Add .shipwright/planning/intent.md from the operator-accepted text, every element tagged assumption; confirmation follows through the recorded dialog.",
+  "consequences": "Audit group P now applies and reports 40 FRs without a capability until U9b2 adds the column and scenario paths to spec.md.",
+  "rationale": "An agent never sets confirmed; scenario paths live in spec.md because the intent parser rejects other sections.",
+  "rejected": "Confirming by agent; keeping the placeholder section in intent.md (does not parse); editing spec.md while the wake-session campaign uses it.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-06-u9b1-webui-intent-intent-file.md"
+}
