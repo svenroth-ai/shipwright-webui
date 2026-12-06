@@ -21,8 +21,8 @@ product: Shipwright Command Center
 ## Capabilities
 
 - CAP-01 Organise work: See every task of every project on one board, start, resume and relaunch sessions, and follow live what a session is doing. [assumption]
-- CAP-02 Decide: Answer agent questions, reminders and triage findings in one inbox, promote findings to work, approve what an assistant proposes. [assumption]
-- CAP-03 Work with files: Open, read and edit a project's documents, specs and evidence next to the session. [assumption]
+- CAP-02 Decide: See agent questions and reminders in one inbox and triage findings in one list, jump to where you answer them, promote findings to work, approve what an assistant proposes. [assumption]
+- CAP-03 Work with files: Open and read a project's documents, specs and evidence next to the session, and edit Markdown files. [assumption]
 - CAP-04 Oversee: See how each project stands: grade, intent and proof, campaigns, per-run numbers and a preview of the running app. [assumption]
 - CAP-05 Start and adopt: Begin a new project, bring an existing one under Shipwright, or grade one. [assumption]
 - CAP-06 Adapt: Add your own actions and stack profiles without changing the app. [assumption]
@@ -32,7 +32,7 @@ product: Shipwright Command Center
 ## Key scenarios
 
 - SCN-01: You open the board, launch a task, and the session runs in the embedded terminal with its state visible on the card. [assumption]
-- SCN-02: An agent asks a question in a session; it shows in the inbox with its project, you answer it, and the session continues. [assumption]
+- SCN-02: An agent asks a question in a session; it shows in the inbox with its project, you jump to the task, answer in its terminal, and the session continues. [assumption]
 - SCN-03: You promote a triage finding to a task and launch it. [assumption]
 - SCN-04: You start a new project through the intent wizard and see its plan. [assumption]
 - SCN-05: A reminder falls due; it shows in the inbox and, if enabled, arrives by mail. [assumption]
@@ -41,10 +41,10 @@ product: Shipwright Command Center
 - SCN-08: You see the running campaigns of a project and launch the next step from the lane. [assumption]
 - SCN-09: A run reaches the design gate, shows mockups, and you decide in the app whether it goes on. [assumption]
 - SCN-10: You create a new assistant with the wizard: what it should do, which skill it uses, a check of that skill, when it wakes. [assumption]
-- SCN-11: You see your assistants in the organization overview and improve one: its conventions and charter. [assumption]
+- SCN-11: You see your assistants in the organization overview and improve one: you edit its skill, change its settings, edit what it learned and fold that into the skill. [assumption]
 - SCN-12: An assistant wakes, Leadwright's service starts a session, and you join it. [assumption]
 - SCN-13: A proposing assistant waits for your approval; you approve once and what it executes is shown beforehand. [assumption]
 - SCN-14: You add your own action with a slash command, or pick a stack profile for a project. [assumption]
 - SCN-15: You install or update with one command, the diagnostics page says the setup is ready, and you open it from a tablet through the network access profile. [assumption]
-- SCN-16: You bring an existing project under Shipwright through the adopt door and see what was assumed. [assumption]
+- SCN-16: You bring an existing project under Shipwright through the adopt door and see exactly what onboarding would write. [assumption]
 - SCN-17: You grade a project you do not own and read the result without anything being written into it. [assumption]
