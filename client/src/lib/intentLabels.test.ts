@@ -8,7 +8,7 @@ import { describe, it, expect } from "vitest";
 import { intentLabelsForRun, NO_INTENT_LABELS } from "./intentLabels";
 import { intentReportFixture } from "../components/shipslog/intentReportFixture";
 
-// @covers FR-01.43
+// @covers FR-01.59
 describe("intentLabelsForRun", () => {
   const report = intentReportFixture();
 

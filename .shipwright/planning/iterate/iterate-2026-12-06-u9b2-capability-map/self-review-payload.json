@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Column on all 40 rows, 17 scenario paths, U9a criteria folded; intent.md and product code untouched."},
+{"name":"Error Handling","verdict":"pass","note":"No code paths changed."},
+{"name":"Security Basics","verdict":"pass","note":"Spec tables and test comment tags only; no secrets or input handling."},
+{"name":"Test Quality","verdict":"pass","note":"Existing U9a tests retagged only; readers probed base against head."},
+{"name":"Performance Basics","verdict":"pass","note":"No runtime change."},
+{"name":"Naming & Structure","verdict":"pass","note":"Column and section names are the ones the framework parsers read."},
+{"name":"Affected Boundaries","verdict":"pass","note":"FR table and scenario table round-tripped through reader, fold-map parser, Layers writer and intent audit."},
+{"name":"Docs Updated","verdict":"pass","note":"The spec's how-to-read section explains the new column and table."}
+]}
