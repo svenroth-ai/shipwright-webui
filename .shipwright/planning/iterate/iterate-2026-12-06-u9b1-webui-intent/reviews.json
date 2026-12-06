@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-06-u9b1-webui-intent",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-06T21:34:58.632510+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-12-06T21:34:58.760562+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] **Findings**\n\n- Category: risk — Severity: medium — The change runs concurrently with the `wake-session` campaign, which edits `01-adopted/spec.md`. Although this unit avoids editing that file, both campaigns write records and the shared `.shipwright/` state (iterate record, confirmation records). If `wake-session` also runs an intent/confirmation flow, records could interleave or the Gate P audit could pick up mixed state. Suggestion: verify no shared record namespace conflicts and confirm sequencing rules with the parallel campaign before writing.\n\n- Category: edge-case — Severity: medium — Element counts (5 intents, 4 non-goals, 8 capabilities, 17 scenarios) are asserted from \"the content the operator accepted,\" but the source of truth is `intent-draft.md` where \"every element is an assumption.\" If the operator edited or trimmed the draft during acceptance, hard-coded counts will silently diverge. Suggestion: derive counts from the accepted artifact, not from the plan text; verify by element-by-element identity (which is in the plan) rather than by count.\n\n- Category: edge-case — Severity: low — The operator confirms \"after the branch is pushed,\" meaning Gate P and schema validation run against an unconfirmed file for some window. If validation is strict about confirmation state (per the schema or gate), this could produce spurious failures or block the campaign. Suggestion: confirm Gate P treats `assumption`-only elements as valid pending state, and note explicitly that \"every element has a confirmation record\" is satisfied only after the dialog completes.\n\n- Category: approach — Severity: low — \"No scenario-path table, no FR links\" is correct per the sequencing constraint, but Gate P is expected to \"name FRs without a CAP as advisory information.\" Ensure the audit knows this is expected pre-U9b2 so those advisories don't get treated as blocking findings or re-raised as failures in the iterate record.\n\n- Category: dependency — Severity: low — The pl […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding** The plan calls for operator confirmation after the branch is pushed, but it leaves the hook’s output outside the verification sequence. A skipped dialog or a hook write failure could leave the branch with only the draft.  \n   **Suggestion** After the two-dialog flow, reconcile the hook-written records against all 34 elements in the final file. Treat missing or stale records as incomplete, and verify that the reviewed branch contains both the intent file and its records.\n\n2. **Category** dependency · **Severity** medium  \n   **Finding** The verification step names an advisory coherence audit without explicitly running Gate P. A passing parser and schema check would leave the Gate P acceptance criterion unverified.  \n   **Suggestion** Run Gate P against the final branch state. Verify that it reports on the new file and that any FRs without a CAP appear as advisory findings while U9b2 is pending.\n\n3. **Category** risk · **Severity** medium  \n   **Finding** The plan excludes edits to the shared spec but does not check the final change set after the writer and hook run. Staging from a worktree shared with `wake-session` could pull in unrelated changes.  \n   **Suggestion** Stage the authorized paths explicitly and verify the final branch diff contains only `intent.md`, its confirmation records, and the iterate record.\n\nThe canonical writer and operator-owned confirmation flow are appropriate for this small change. The review is based on the supplied plan because workspace access was blocked, so the final branch checks are needed to establish that the acceptance criteria hold.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": ".shipwright/planning/intent.md",
+          "line": 45,
+          "finding": "SCN-11 (improve an assistant: its conventions and charter) contradicts FR-01.71, which says the lead card no longer offers a charter edit.",
+          "suggestion": "Operator decides at the confirmation dialog.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": ".shipwright/planning/intent.md",
+          "line": 30,
+          "finding": "CAP-02, INT-02 and SCN-02 say agent questions and findings are answered in the inbox; the spec says agent questions are answered in the task's terminal and parked triage rows only open Triage.",
+          "suggestion": "Operator decides at the confirmation dialog.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": ".shipwright/planning/intent.md",
+          "line": 31,
+          "finding": "CAP-03 says documents, specs and evidence are editable; INT-03 and FR-01.35 limit editing to Markdown.",
+          "suggestion": "Operator decides at the confirmation dialog.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": ".shipwright/planning/intent.md",
+          "line": 55,
+          "finding": "SCN-16 (see what was assumed) differs from FR-01.51, where the Adopt door shows what onboarding would write.",
+          "suggestion": "Judgement call for the operator.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-06T21:38:18.448080+00:00",
+      "disposition": "no code defect; 4 content findings on operator-accepted wording left for the confirmation dialog, text unchanged",
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "d590aafd72579439479c4ccff49ef2ef7d77f4ab",
+      "reviewer_notes": "No format or consumer defect, no disclosure issue."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-06T21:38:18.576250+00:00",
+      "disposition": "one new document file; Stage 3 applies to migrations, concurrency, cross-plugin imports and irreversible operations, none present",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "diff-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": ".gitignore:127 (`/.shipwright/compliance/sbom.cdx.json`)",
+          "line": null,
+          "finding": "The acceptance criteria state \"No other file changes besides the intent file, its records and the iterate record.\" The `.gitignore` change (adding `sbom.cdx.json` to the managed Shipwright ignore block) is an unrelated change with nothing to do with the intent campaign, and it edits the managed `.shipwright` block that other tooling may own/rewrite.",
+          "suggestion": "Revert the `.gitignore` hunk; if SBOM ignoring is genuinely needed, it belongs in a separate, separately-justified change.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": ".shipwright/planning/intent.md:1-4",
+          "line": null,
+          "finding": "The AC requires the file to validate against `shared/schemas/intent.schema.json`; that schema is not in the diff, so I can only note that the frontmatter carries `intent_version` and `product` — if the schema requires additional frontmatter fields (e.g., campaign/iterate linkage), the diff has no evidence of that validation having run. Gate P's report on the file is also not present in the diff, so AC \"Gate P reports on the file\" has no visible artifact.",
+          "suggestion": "Include (or confirm the existence of) the Gate P report / iterate record alongside the intent file, or note explicitly where they are generated, so the AC is verifiable from the change.  Everything else is consistent with the constraint that no element is `confirmed` by an agent — all elements are marked `[assumption]`, which is correct and leaves confirmation to the operator dialog. Content-wise the intent covers the 40 FR titles distilled into INTs/CAPs/SCNs, and no out-of-scope edits to `01-adopted/spec.md` were made.  Overall assessment: ship-with-fixes — the intent file itself looks right, but the stray `.gitignore` edit violates the \"no other file changes\" acceptance criterion and should be removed before merge.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-06T21:35:38.167878+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] Findings:\n\n- Category: spec\n  Severity: medium\n  File: .gitignore:127 (`/.shipwright/compliance/sbom.cdx.json`)\n  Finding: The acceptance criteria state \"No other file changes besides the intent file, its records and the iterate record.\" The `.gitignore` change (adding `sbom.cdx.json` to the managed Shipwright ignore block) is an unrelated change with nothing to do with the intent campaign, and it edits the managed `.shipwright` block that other tooling may own/rewrite.\n  Suggestion: Revert the `.gitignore` hunk; if SBOM ignoring is genuinely needed, it belongs in a separate, separately-justified change.\n\n- Category: spec\n  Severity: low\n  File: .shipwright/planning/intent.md:1-4\n  Finding: The AC requires the file to validate against `shared/schemas/intent.schema.json`; that schema is not in the diff, so I can only note that the frontmatter carries `intent_version` and `product` — if the schema requires additional frontmatter fields (e.g., campaign/iterate linkage), the diff has no evidence of that validation having run. Gate P's report on the file is also not present in the diff, so AC \"Gate P reports on the file\" has no visible artifact.\n  Suggestion: Include (or confirm the existence of) the Gate P report / iterate record alongside the intent file, or note explicitly where they are generated, so the AC is verifiable from the change.\n\nEverything else is consistent with the constraint that no element is `confirmed` by an agent — all elements are marked `[assumption]`, which is correct and leaves confirmation to the operator dialog. Content-wise the intent covers the 40 FR titles distilled into INTs/CAPs/SCNs, and no out-of-scope edits to `01-adopted/spec.md` were made.\n\nOverall assessment: ship-with-fixes — the intent file itself looks right, but the stray `.gitignore` edit violates the \"no other file changes\" acceptance criterion and should be removed before merge.\n\nSHIPWRIGHT_VERDICT: revise\n\n[openai] - **Category** spec · **Severity** high · **File** `.shipwright/planning/intent.md:8`  \n  **Finding** All 34 elements remain marked `[assumption]`, and the diff includes no hook-written confirmation records. The acceptance criterion requires an operator confirmation record for every element.  \n  **Suggestion** Run the two-dialog confirmation flow for the open elements and include the records written by the hook after the operator responds.\n\n- **Category** spec · **Severity** medium · **File** `.gitignore:127`  \n  **Finding** The new SBOM ignore rule changes a file outside the acceptance criterion’s allowed set.  \n  **Suggestion** Remove the rule from this iterate and submit it separately if needed.\n\n**Overall assessment** Ship-with-fixes. Complete operator confirmation, verify schema validation and Gate P reporting, and remove the unrelated ignore rule before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-06T21:36:28.854040+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "d590aafd72579439479c4ccff49ef2ef7d77f4ab"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-06T21:34:58.886387+00:00",
+      "disposition": "effective complexity small; internal arms run at medium+ only",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-06T21:34:59.011571+00:00",
+      "disposition": "effective complexity small; internal arms run at medium+ only",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

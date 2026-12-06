@@ -1,0 +1,6 @@
+{"section":"U9b1-webui-intent-md","review":[
+{"severity":"medium","category":"correctness","file":".shipwright/planning/intent.md","line":45,"finding":"SCN-11 (improve an assistant: its conventions and charter) contradicts FR-01.71, which says the lead card no longer offers a charter edit.","suggestion":"Operator decides at the confirmation dialog."},
+{"severity":"medium","category":"correctness","file":".shipwright/planning/intent.md","line":30,"finding":"CAP-02, INT-02 and SCN-02 say agent questions and findings are answered in the inbox; the spec says agent questions are answered in the task's terminal and parked triage rows only open Triage.","suggestion":"Operator decides at the confirmation dialog."},
+{"severity":"low","category":"correctness","file":".shipwright/planning/intent.md","line":31,"finding":"CAP-03 says documents, specs and evidence are editable; INT-03 and FR-01.35 limit editing to Markdown.","suggestion":"Operator decides at the confirmation dialog."},
+{"severity":"low","category":"correctness","file":".shipwright/planning/intent.md","line":55,"finding":"SCN-16 (see what was assumed) differs from FR-01.51, where the Adopt door shows what onboarding would write.","suggestion":"Judgement call for the operator."}
+],"notes":"No format or consumer defect, no disclosure issue."}
