@@ -34,7 +34,7 @@ beforeEach(() => {
   docsMock.mockReturnValue({ data: OK, isLoading: false, isError: false });
 });
 
-// @covers FR-01.43
+// @covers FR-01.59
 describe("ShipsLogDocumentsPanel - Intent entry", () => {
   it("shows the Intent entry for a valid report and opens the intent view on click", () => {
     intentMock.mockReturnValue({ data: { status: "ok", report: intentReportFixture() } });

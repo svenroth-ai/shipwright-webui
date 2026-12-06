@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **Answer:** Yes \u2014 and it's barely a mechanism: it's one column and one table in an existing, already-parsed document, audited by machinery that already exists. Option A.\n2. **Smallest thing:** Add the `Capability` column and `## Scenario paths` table to `spec.md` exactly as proposed. No new file, no new tooling \u2014 the framework already parses both.\n3. **Cost to keep:** Whoever adds a FR must fill one cell; whoever adds a scenario must state its path. The existing advisory audit reports lapses, so the obligation is mechanical, not a human remembering to check.\n4. **Forecloses:** none identified. Option B (separate file) would be strictly worse \u2014 same obligation plus a second place data lives and a sync problem between it and `spec.md`.\n\n**Findings**\n\n- Category: proportionality\n- Severity: low\n- Finding: Option B (separate mapping file) doubles the standing surface for zero benefit, since the framework already reads the in-table column.\n- Suggestion: Reject B; keep the mapping in `spec.md` (option A).\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "Choose A: keep the mapping in `spec.md` and use Shipwright\u2019s existing advisory audit, since the traceability gap needs no new standing mechanism. The smallest change is one owning capability per FR and one scenario-path table that records supported paths and flags gaps. Requirement authors maintain the mapping as requirements and scenario coverage change.\n\n**What it forecloses** \u2014 none identified.\n\n**Findings**\n\nNo findings.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-06-u9b2-capability-map",
+    "at": "2026-12-06T22:56:22.202607+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "approve"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=approve"
+  }
+}

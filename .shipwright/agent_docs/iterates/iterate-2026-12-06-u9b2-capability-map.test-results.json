@@ -1,0 +1,81 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-06-u9b2-capability-map",
+    "date": "2026-12-07",
+    "unit": {
+      "status": "passed",
+      "passed": 12001,
+      "skipped": 41,
+      "total": 12042
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "not_run"
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "surface_verification": {
+      "surface": "none",
+      "runner": "",
+      "exit_code": 0,
+      "tests_run": 0,
+      "evidence_path": "",
+      "timestamp": "2026-12-06T23:05:03.512Z",
+      "attempts": 0,
+      "justification": "Spec tables and test comment tags only; no product source changed, nothing startable behaves differently.",
+      "reason_code": "no-behavior-change"
+    },
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "every live FR row names exactly one capability of intent.md",
+          "disposition": "tested",
+          "evidence": "intent audit group P on the worktree: P1 and P2 clean PASSED"
+        },
+        {
+          "behavior": "every key scenario has a path of live FRs and every capability is reached",
+          "disposition": "tested",
+          "evidence": "intent audit group P: P3, P4, P5 clean; P6 0 scenarios without a path PASSED"
+        },
+        {
+          "behavior": "existing readers and the Layers writer still read and rewrite the FR table",
+          "disposition": "tested",
+          "evidence": "base-against-head probes (shipwright reader, webui parseFoldMap, rewrite_spec_row on 40 rows) PASSED; server and client vitest via f0 PASSED"
+        },
+        {
+          "behavior": "the three Intent-view criteria describe shipped behaviour covered by tests",
+          "disposition": "tested",
+          "evidence": "intent-report-reader, ShipsLogDocumentsPanel.intent, IntentReportDialog, LogEntryList.intent, intentLabels tests PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 4,
+        "tested": 4,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 4,
+        "covered_acs": 4
+      }
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-06-u9b2-capability-map",
+    "commit": "7a8df0091d6882419855a60bf88b5c3be405bf01",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

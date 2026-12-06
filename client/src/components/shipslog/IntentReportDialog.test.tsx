@@ -18,7 +18,7 @@ beforeEach(() => intentMock.mockReset());
 
 const renderDialog = () => render(<IntentReportDialog projectId="p1" open onOpenChange={() => {}} />);
 
-// @covers FR-01.43
+// @covers FR-01.59
 describe("IntentReportDialog", () => {
   it("shows the grade line with its own contradiction text, unchanged", () => {
     intentMock.mockReturnValue({ data: { status: "ok", report: intentReportFixture() }, isLoading: false, isError: false });

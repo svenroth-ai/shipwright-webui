@@ -42,7 +42,7 @@ const REPORT = {
   page_one: { max_lines: 60, lines: 40 },
 };
 
-// @covers FR-01.43
+// @covers FR-01.59
 test.describe("A16c - Ship's-Log Intent view", () => {
   let withReport: SeededProject;
   let withoutReport: SeededProject;

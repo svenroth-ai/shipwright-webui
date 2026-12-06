@@ -40,7 +40,7 @@ beforeEach(() => {
   });
 });
 
-// @covers FR-01.43
+// @covers FR-01.59
 describe("LogEntryList - intent labels", () => {
   it("labels an entry with the CAPs and SCNs it touched and links the intent view", async () => {
     const onOpenIntent = vi.fn();

@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-06-u9b2-capability-map",
+  "date": "2026-12-07",
+  "section": "Iterate — change: capability map",
+  "title": "Intent-view criteria belong to the Ship's Log requirement; capabilities live in the FR table",
+  "context": "The confirmed intent.md was not connected to the requirement catalog, and U9a's three Intent-view criteria could not be written into the spec (frozen record proposed FR-01.43, FR-01.66 and a new FR-01.81, all unconfirmed).",
+  "decision": "Capability column after Area on all 40 FR rows, a Scenario paths table for all 17 scenarios, and the three criteria under FR-01.59, the live owner of the folded FR-01.60. No FR-01.81.",
+  "consequences": "A new FR row needs a Capability. SCN-11 keeps a stated gap (editing a skill is not built). U9a's tests now cover FR-01.59. The advisory intent audit is clean.",
+  "rationale": "FR-01.43 is the grade badge and FR-01.66 the Mission tab; neither is the Ship's Log. Handling a bad report is a property of the same view, not a new function. Internal and external plan and architecture reviews did not reject.",
+  "rejected": "Mint FR-01.81 for the Intent view; keep U9a's proposed owners; a separate mapping file.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ""
+}
