@@ -1,0 +1,14 @@
+{
+  "section": "U9b2-capability-map",
+  "review": [
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": ".shipwright/planning/01-adopted/spec.md",
+      "line": 990,
+      "finding": "The second FR-01.59 criterion says an entry gets no label when the report does not know its run. The intent report knows no runs: an entry is labelled when the run's requirements share one with a scenario path, and a capability only for a single, declared capability of an assigned requirement. The negative case names a condition the code never evaluates.",
+      "suggestion": "Say: an entry whose run touched no requirement on any scenario path, or a project without a readable report, shows nothing extra; add that the touched requirement needs a capability."
+    }
+  ],
+  "notes": "No architecture-rules block declared. Criteria 1 and 3 match the code; all 40 capability ids exist; all 17 paths name live FRs; fold-map parser skips the new table; @covers move limited to the U9a intent tests."
+}

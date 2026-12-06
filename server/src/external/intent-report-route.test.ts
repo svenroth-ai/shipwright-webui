@@ -27,7 +27,7 @@ function makeApp(
   return app;
 }
 
-// @covers FR-01.43
+// @covers FR-01.59
 describe("compliance router - GET /api/external/projects/:projectId/intent-report", () => {
   it("404 project_not_found", async () => {
     const res = await makeApp(null).request("/api/external/projects/p-test/intent-report");

@@ -70,7 +70,7 @@ function reportDoc(overrides: Record<string, unknown> = {}): Record<string, unkn
 
 const json = (o: Record<string, unknown>) => JSON.stringify(o);
 
-// @covers FR-01.43
+// @covers FR-01.59
 describe("parseIntentReport", () => {
   it("returns the parsed report for a valid file, with the report's own numbers", () => {
     const r = parseIntentReport(json(reportDoc()));
@@ -137,7 +137,7 @@ describe("parseIntentReport", () => {
   });
 });
 
-// @covers FR-01.43
+// @covers FR-01.59
 describe("readIntentReport", () => {
   const enoent = Object.assign(new Error("nope"), { code: "ENOENT" });
 

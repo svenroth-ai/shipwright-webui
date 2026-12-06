@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-06-u9b2-capability-map",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-06T22:58:04.599187+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "codex",
+      "completed_at": "2026-12-06T22:58:04.455614+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] Findings:\n\n- **Category: risk / Severity: medium** — Adding a column mid-table (after `Area`) is the single biggest break vector here. The mini-plan says base-against-head probes cover it, but the probe must run against *every* consumer of the FR table, not just \"webui and shipwright side\" if those two have distinct parsers (positional vs header-based). Confirm whether any reader is positional by index rather than header name; if so, consider appending the `Capability` column at the end of each table instead — semantically identical, far safer.\n- **Category: approach / Severity: medium** — The spec's item 3 lists FR-01.43, FR-01.66, new FR-01.81, and FR-01.60 as candidates and says \"read U9a's record and decide; say which.\" The mini-plan pre-decides FR-01.59 and never confirms this against the actual U9a record. If the U9a criteria describe behavior that doesn't match FR-01.59's text, folding them there breaks acceptance criterion 4 (\"no FR text changes meaning\" — except item 3, which only covers the *fold*, not silently rehoming criteria into an FR that doesn't own them). The plan must explicitly show the FR-01.59-owns-this evidence from the U9a record, and note FR-01.60 vs FR-01.59 lineage (mini-plan calls 01.59 the \"live owner of folded FR-01.60\" — verify that fold actually happened in the repo, don't assume).\n- **Category: dependency / Severity: low** — `## Scenario paths` must match \"the format the shipwright parser reads\" per shipwright's own spec and intent audit group P. The plan references the format but doesn't pin it. Make step 2 include extracting the exact expected format (header, path syntax, FR id style) before writing 17 scenarios, so a format mismatch isn't discovered only at the group-P audit.\n- **Category: edge-case / Severity: low** — Constraint says list judgement calls in `result.json`, but there's no defined threshold for what counts as a judgement call, and 100+ FR rows across fourteen tables will produce many. Decide and state a […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** medium  \n   **Finding** The plan covers SCN-11’s known gap but leaves the handling of other unmapped scenarios implicit. SCN-11 also needs a clear distinction between the workflow its mapped FRs support and the skill-editing step that remains unbuilt.  \n   **Suggestion** Account for all 17 scenario IDs in verification. Record an honest FR path where one exists and an explicit reason wherever a path is absent. For SCN-11, document which part the mapped FRs cover and identify skill editing as the remaining gap.\n\n2. **Category** approach · **Severity** medium  \n   **Finding** Folding all three U9a criteria into FR-01.59 depends on that FR owning the behavior in each criterion. The rule about new views explains why a separate FR-01.81 may be unnecessary, but the plan gives no criterion-level rationale for bypassing FR-01.43 and FR-01.66. Repository access was blocked during this review, so I could not verify the U9a record or the ownership chain.  \n   **Suggestion** Confirm FR-01.60’s fold into FR-01.59 against the U9a record. Check each criterion against the live FRs, record its owner and rationale, and retag each affected `@covers` annotation accordingly.\n\n3. **Category** risk · **Severity** low  \n   **Finding** Both readers can accept the revised tables while returning shifted field values or silently dropping rows. A successful parse alone would miss that regression.  \n   **Suggestion** Make the base-to-head probes compare FR IDs, counts, and existing parsed fields for both readers. Allow only the approved U9a differences and assert that the Capability field is read correctly wherever supported.\n\nThe documentation-first approach is proportionate, and the proposed checks target the main compatibility risk. Resolve the U9a ownership and scenario-accounting gaps before proceeding. No change-specific security issue is apparent from the plan.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": ".shipwright/planning/01-adopted/spec.md",
+          "line": 990,
+          "finding": "The second FR-01.59 criterion says an entry gets no label when the report does not know its run. The intent report knows no runs: an entry is labelled when the run's requirements share one with a scenario path, and a capability only for a single, declared capability of an assigned requirement. The negative case names a condition the code never evaluates.",
+          "suggestion": "Say: an entry whose run touched no requirement on any scenario path, or a project without a readable report, shows nothing extra; add that the touched requirement needs a capability.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-06T23:01:55.161990+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "5a2232bfd7d576f8cd0ba9f88aae8bdfce6c5081",
+      "reviewer_notes": "No architecture-rules block declared. Criteria 1 and 3 match the code; all 40 capability ids exist; all 17 paths name live FRs; fold-map parser skips the new table; @covers move limited to the U9a intent tests."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-06T23:01:55.300879+00:00",
+      "disposition": "spec tables and test comment tags only; no migration, concurrency, cross-plugin import or irreversible step",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "diff-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": ".shipwright/planning/01-adopted/spec.md (whole diff)",
+          "line": null,
+          "finding": "The constraint \"Assignments that were a judgement call are listed in result.json (FR, chosen CAP, alternative)\" is not satisfied — no result.json appears in the diff, and several assignments are clearly judgement calls: FR-01.45 (design-gate review → CAP-02 rather than a run/campaign capability), FR-01.79 (watcher answer send → CAP-02 rather than CAP-07), FR-01.74 (Codex runtime → CAP-01), FR-01.75 (custom stack profiles → CAP-06 rather than CAP-08/PLT). Likewise the U9a owner decision (FR-01.43 vs FR-01.60 vs the new FR-01.59/FR-01.81 fold) is made — the record lands under FR-01.59 — but the spec explicitly says \"Read U9a's iterate record... decide; say which,\" and the reasoning/decision is stated nowhere in the diff.",
+          "suggestion": "Add the result.json (or the operator-facing record the shipwright flow expects) listing each judgement call with the chosen CAP and the alternative, including the FR-01.59-as-owner decision for the U9a record and why FR-01.43 and FR-01.60 were rejected.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": ".shipwright/planning/01-adopted/spec.md — \"## Scenario paths\" table",
+          "line": null,
+          "finding": "SCN-04, SCN-16 and SCN-17 all map to exactly the same single FR (FR-01.51). Three distinct key scenarios in intent.md passing through only the intent wizard, with no launch/boarding/board FRs, looks like padding rather than an honest path; at minimum it is a judgement call that the constraint requires to be reported. There is also no visible confirmation that SCN-01..17 ids and counts match intent.md (SCN-11 is handled, good).",
+          "suggestion": "Verify each of SCN-04/16/17 against its intent.md text; if they genuinely diverge after the wizard (e.g. adopt flow touching FR-01.03, grade flow touching FR-01.43), extend the paths; otherwise record the truncation and its reason in result.json.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "all test files (@covers retag FR-01.43 → FR-01.59)",
+          "line": null,
+          "finding": "The retagging assumes FR-01.59 is the sole owner of the Ship's-Log intent view, but FR-01.59's Capability column is CAP-04 while the tests were previously covered by FR-01.43. If the shipwright audit group P counts coverage by Capability, the intent-report surface moves from FR-01.43's capability to FR-01.59's (both CAP-04, so likely fine) — but any external tooling or docs still referencing FR-01.43 for the intent view is not updated, and the diff contains no check that the coverage retag keeps audit group P green (AC: \"tests green\" is asserted but no test run/parser-compat test is shown for the new `Capability` column or the `## Scenario paths` section).",
+          "suggestion": "Add or run an audit-group-P parse test over the modified spec.md (new column, new section) to prove the webui and shipwright parsers still read the table; that AC is currently unverified by anything in the diff.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": ".gitignore line 128 (+ /.shipwright/compliance/sbom.cdx.json)",
+          "line": null,
+          "finding": "Unrelated to this sub-iterate's scope; no other change in the diff produces or references sbom.cdx.json. It is harmless but unexplained scope creep.",
+          "suggestion": "Either drop it from this change or note why it belongs here.  The core work — the Capability column on every visible FR row, the Scenario paths section with the SCN-11 gap honestly marked, and the U9a acceptance criteria folded in under a named FR — is done and coherent; what is missing is the reporting trail the spec explicitly demands (result.json judgement calls, the stated owner decision) and parser-compat verification.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "line — `.shipwright/planning/01-adopted/spec.md",
+          "line": 992,
+          "finding": "The U9a criteria added under FR-01.59 cover the Ship’s Log Intent view and run labels. The diff records no disposition for U9a’s FR-01.66 criteria. It also leaves the operator to infer why FR-01.59 was chosen over FR-01.43, FR-01.60, and the proposed FR-01.81.",
+          "suggestion": "Reconcile each U9a criterion with its owning FR, carry forward any Mission criteria that still apply, and explicitly record the decision on FR-01.60 and FR-01.81.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "line — `.shipwright/planning/01-adopted/spec.md",
+          "line": 31,
+          "finding": "The submitted diff does not include the required `result.json` record for judgment-call assignments. For example, it assigns the three-pane task viewer to CAP-03 and the live Mission view to CAP-01, even though both describe transcript and artifact viewing.",
+          "suggestion": "Include the operator-facing `result.json` with the FR ID, chosen capability, and alternative for each judgment call.  Overall assessment: ship-with-fixes. Complete the U9a reconciliation and include the mapping decision record. Workspace access was blocked, so I could not independently verify the U9a source record, group P, or reader compatibility.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-06T23:00:36.547435+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] - Category: spec\n  - Severity: medium\n  - File: .shipwright/planning/01-adopted/spec.md (whole diff)\n  - Finding: The constraint \"Assignments that were a judgement call are listed in result.json (FR, chosen CAP, alternative)\" is not satisfied — no result.json appears in the diff, and several assignments are clearly judgement calls: FR-01.45 (design-gate review → CAP-02 rather than a run/campaign capability), FR-01.79 (watcher answer send → CAP-02 rather than CAP-07), FR-01.74 (Codex runtime → CAP-01), FR-01.75 (custom stack profiles → CAP-06 rather than CAP-08/PLT). Likewise the U9a owner decision (FR-01.43 vs FR-01.60 vs the new FR-01.59/FR-01.81 fold) is made — the record lands under FR-01.59 — but the spec explicitly says \"Read U9a's iterate record... decide; say which,\" and the reasoning/decision is stated nowhere in the diff.\n  - Suggestion: Add the result.json (or the operator-facing record the shipwright flow expects) listing each judgement call with the chosen CAP and the alternative, including the FR-01.59-as-owner decision for the U9a record and why FR-01.43 and FR-01.60 were rejected.\n\n- Category: spec\n  - Severity: medium\n  - File: .shipwright/planning/01-adopted/spec.md — \"## Scenario paths\" table\n  - Finding: SCN-04, SCN-16 and SCN-17 all map to exactly the same single FR (FR-01.51). Three distinct key scenarios in intent.md passing through only the intent wizard, with no launch/boarding/board FRs, looks like padding rather than an honest path; at minimum it is a judgement call that the constraint requires to be reported. There is also no visible confirmation that SCN-01..17 ids and counts match intent.md (SCN-11 is handled, good).\n  - Suggestion: Verify each of SCN-04/16/17 against its intent.md text; if they genuinely diverge after the wizard (e.g. adopt flow touching FR-01.03, grade flow touching FR-01.43), extend the paths; otherwise record the truncation and its reason in result.json.\n\n- Category: regression\n  - Severity: low\n  - File […truncated]\n\n[openai] - Category: spec\n- Severity: high\n- File:line — `.shipwright/planning/01-adopted/spec.md:992`\n- Finding: The U9a criteria added under FR-01.59 cover the Ship’s Log Intent view and run labels. The diff records no disposition for U9a’s FR-01.66 criteria. It also leaves the operator to infer why FR-01.59 was chosen over FR-01.43, FR-01.60, and the proposed FR-01.81.\n- Suggestion: Reconcile each U9a criterion with its owning FR, carry forward any Mission criteria that still apply, and explicitly record the decision on FR-01.60 and FR-01.81.\n\n- Category: spec\n- Severity: medium\n- File:line — `.shipwright/planning/01-adopted/spec.md:31`\n- Finding: The submitted diff does not include the required `result.json` record for judgment-call assignments. For example, it assigns the three-pane task viewer to CAP-03 and the live Mission view to CAP-01, even though both describe transcript and artifact viewing.\n- Suggestion: Include the operator-facing `result.json` with the FR ID, chosen capability, and alternative for each judgment call.\n\nOverall assessment: **ship-with-fixes**. Complete the U9a reconciliation and include the mapping decision record. Workspace access was blocked, so I could not independently verify the U9a source record, group P, or reader compatibility.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-06T22:59:58.916142+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "5a2232bfd7d576f8cd0ba9f88aae8bdfce6c5081",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": ".shipwright/planning/01-adopted/spec.md:989",
+          "reason": "The criterion is recorded word for word under FR-01.59 and the shipped documents panel shows the entry only for ok and newer reports.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": ".shipwright/planning/01-adopted/spec.md:990",
+          "reason": "Recorded word for word; the label code adds a capability only for a single-capability scenario.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": ".shipwright/planning/01-adopted/spec.md:991",
+          "reason": "Recorded word for word; a newer report is named and an invalid or missing one shows no entry.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-06T22:57:56.744055+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-06T22:56:42.579599+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

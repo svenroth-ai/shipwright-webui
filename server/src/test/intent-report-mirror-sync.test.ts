@@ -29,7 +29,7 @@ function readAll(rel: string[]): string {
 
 const SHARED_INTERFACES = ["IntentGrade", "IntentCapability", "IntentScenario", "IntentUnassigned", "IntentSummary", "IntentReport"];
 
-// @covers FR-01.43
+// @covers FR-01.59
 describe("intent-report wire types — server SoT vs client verbatim mirror", () => {
   const server = stripComments(readAll(SERVER_FILES));
   const client = stripComments(readAll(CLIENT_FILES));
