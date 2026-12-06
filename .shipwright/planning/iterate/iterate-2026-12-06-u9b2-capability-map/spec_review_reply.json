@@ -1,0 +1,11 @@
+{
+  "stage": "spec-compliance",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "All four brief criteria and both constraints are met. All 40 FR rows carry exactly one CAP-01..08 id that exists in intent.md; all 17 scenarios map to live FRs and together reach all eight capabilities; SCN-11's unbuilt part is written under the table; the three U9a criteria stand under FR-01.59 and no FR-01.81 was added; the U9a tests now cover FR-01.59. Not verified by the reviewer (no git access): that intent.md is byte-unchanged and that the test edits are comment-only.",
+  "ac_verdicts": [
+    {"ac": "item-1", "verdict": "matches", "diff_location": ".shipwright/planning/01-adopted/spec.md:989", "reason": "The criterion is recorded word for word under FR-01.59 and the shipped documents panel shows the entry only for ok and newer reports.", "weakens": false},
+    {"ac": "item-2", "verdict": "matches", "diff_location": ".shipwright/planning/01-adopted/spec.md:990", "reason": "Recorded word for word; the label code adds a capability only for a single-capability scenario.", "weakens": false},
+    {"ac": "item-3", "verdict": "matches", "diff_location": ".shipwright/planning/01-adopted/spec.md:991", "reason": "Recorded word for word; a newer report is named and an invalid or missing one shows no entry.", "weakens": false}
+  ]
+}

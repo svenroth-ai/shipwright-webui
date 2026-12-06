@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "- Category: spec\n  - Severity: medium\n  - File: .shipwright/planning/01-adopted/spec.md (whole diff)\n  - Finding: The constraint \"Assignments that were a judgement call are listed in result.json (FR, chosen CAP, alternative)\" is not satisfied \u2014 no result.json appears in the diff, and several assignments are clearly judgement calls: FR-01.45 (design-gate review \u2192 CAP-02 rather than a run/campaign capability), FR-01.79 (watcher answer send \u2192 CAP-02 rather than CAP-07), FR-01.74 (Codex runtime \u2192 CAP-01), FR-01.75 (custom stack profiles \u2192 CAP-06 rather than CAP-08/PLT). Likewise the U9a owner decision (FR-01.43 vs FR-01.60 vs the new FR-01.59/FR-01.81 fold) is made \u2014 the record lands under FR-01.59 \u2014 but the spec explicitly says \"Read U9a's iterate record... decide; say which,\" and the reasoning/decision is stated nowhere in the diff.\n  - Suggestion: Add the result.json (or the operator-facing record the shipwright flow expects) listing each judgement call with the chosen CAP and the alternative, including the FR-01.59-as-owner decision for the U9a record and why FR-01.43 and FR-01.60 were rejected.\n\n- Category: spec\n  - Severity: medium\n  - File: .shipwright/planning/01-adopted/spec.md \u2014 \"## Scenario paths\" table\n  - Finding: SCN-04, SCN-16 and SCN-17 all map to exactly the same single FR (FR-01.51). Three distinct key scenarios in intent.md passing through only the intent wizard, with no launch/boarding/board FRs, looks like padding rather than an honest path; at minimum it is a judgement call that the constraint requires to be reported. There is also no visible confirmation that SCN-01..17 ids and counts match intent.md (SCN-11 is handled, good).\n  - Suggestion: Verify each of SCN-04/16/17 against its intent.md text; if they genuinely diverge after the wizard (e.g. adopt flow touching FR-01.03, grade flow touching FR-01.43), extend the paths; otherwise record the truncation and its reason in result.json.\n\n- Category: regression\n  - Severity: low\n  - File: all test files (@covers retag FR-01.43 \u2192 FR-01.59)\n  - Finding: The retagging assumes FR-01.59 is the sole owner of the Ship's-Log intent view, but FR-01.59's Capability column is CAP-04 while the tests were previously covered by FR-01.43. If the shipwright audit group P counts coverage by Capability, the intent-report surface moves from FR-01.43's capability to FR-01.59's (both CAP-04, so likely fine) \u2014 but any external tooling or docs still referencing FR-01.43 for the intent view is not updated, and the diff contains no check that the coverage retag keeps audit group P green (AC: \"tests green\" is asserted but no test run/parser-compat test is shown for the new `Capability` column or the `## Scenario paths` section).\n  - Suggestion: Add or run an audit-group-P parse test over the modified spec.md (new column, new section) to prove the webui and shipwright parsers still read the table; that AC is currently unverified by anything in the diff.\n\n- Category: spec\n  - Severity: low\n  - File: .gitignore line 128 (+ /.shipwright/compliance/sbom.cdx.json)\n  - Finding: Unrelated to this sub-iterate's scope; no other change in the diff produces or references sbom.cdx.json. It is harmless but unexplained scope creep.\n  - Suggestion: Either drop it from this change or note why it belongs here.\n\nThe core work \u2014 the Capability column on every visible FR row, the Scenario paths section with the SCN-11 gap honestly marked, and the U9a acceptance criteria folded in under a named FR \u2014 is done and coherent; what is missing is the reporting trail the spec explicitly demands (result.json judgement calls, the stated owner decision) and parser-compat verification.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "- Category: spec\n- Severity: high\n- File:line \u2014 `.shipwright/planning/01-adopted/spec.md:992`\n- Finding: The U9a criteria added under FR-01.59 cover the Ship\u2019s Log Intent view and run labels. The diff records no disposition for U9a\u2019s FR-01.66 criteria. It also leaves the operator to infer why FR-01.59 was chosen over FR-01.43, FR-01.60, and the proposed FR-01.81.\n- Suggestion: Reconcile each U9a criterion with its owning FR, carry forward any Mission criteria that still apply, and explicitly record the decision on FR-01.60 and FR-01.81.\n\n- Category: spec\n- Severity: medium\n- File:line \u2014 `.shipwright/planning/01-adopted/spec.md:31`\n- Finding: The submitted diff does not include the required `result.json` record for judgment-call assignments. For example, it assigns the three-pane task viewer to CAP-03 and the live Mission view to CAP-01, even though both describe transcript and artifact viewing.\n- Suggestion: Include the operator-facing `result.json` with the FR ID, chosen capability, and alternative for each judgment call.\n\nOverall assessment: **ship-with-fixes**. Complete the U9a reconciliation and include the mapping decision record. Workspace access was blocked, so I could not independently verify the U9a source record, group P, or reader compatibility.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-06-u9b2-capability-map",
+    "at": "2026-12-06T23:00:11.850988+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

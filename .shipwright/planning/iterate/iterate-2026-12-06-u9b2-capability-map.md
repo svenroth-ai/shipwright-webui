@@ -58,6 +58,20 @@ Listed when a second capability was plausibly defensible.
 
 Both ran (opus), no reject. Applied: SCN-02 also passes FR-01.02, SCN-12 FR-01.10, SCN-13 FR-01.71; the Layers writer was dry-run against the new column order. Recorded: U9a's frozen record named FR-01.43, FR-01.66 and a new FR-01.81 (all unconfirmed); this run puts all three under FR-01.59 and leaves that record as history. Declined: setting FR-01.59 Layers to a bare `unit` (it would turn an advisory binding into a hard gate); rewording a code comment in `fold-map.ts` (no product code in this unit).
 
+## Code review (cascade)
+
+Spec review passed. Code review: one low finding, fixed: the second FR-01.59 criterion named a condition the code never evaluates ("the report does not know the run"); it now says "touched no requirement on any key scenario". The AC record was re-frozen with the corrected text (one superseded line). Doubt review not applicable.
+
+## External-Code-Review-Findings
+
+| Finding | Disposition |
+|---|---|
+| Judgement calls and the U9a owner decision are not in the reviewed diff | rejected: both are in this spec (excluded from the review payload) and in `result.json` |
+| No disposition for U9a's FR-01.66 criterion (high) | rejected: that criterion is the log-label one, now the second line under FR-01.59; U9a had no Mission-view criterion |
+| SCN-04, SCN-16 and SCN-17 share one requirement | rejected: they are the New, Adopt and Grade doors of FR-01.51 |
+| No parser-compatibility proof in the diff | rejected: probes and intent audit ran (Confidence Calibration) |
+| `.gitignore` line is out of scope | rejected: written by the worktree setup, see Design Notes |
+
 ## Out of Scope
 
 - Any change to `intent.md`.
