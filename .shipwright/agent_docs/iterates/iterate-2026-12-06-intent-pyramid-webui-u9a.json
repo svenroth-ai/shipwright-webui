@@ -1,0 +1,88 @@
+{
+  "run_id": "iterate-2026-12-06-intent-pyramid-webui-u9a",
+  "date": "2026-12-06T09:15:45.058452Z",
+  "event_at": "2026-12-05T21:06:28.102796+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "prior_source": "default",
+  "branch": "iterate/campaign-intent-pyramid-webui--U9a-a1",
+  "spec": ".shipwright/planning/iterate/iterate-2026-12-06-intent-pyramid-webui-u9a.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-06-intent-pyramid-webui-u9a",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "evidence": "server/src/core/intent-report-reader.test.ts returns the parsed report PASSED",
+        "disposition": "tested",
+        "behavior": "a valid intent report is read and trimmed to the fields the view uses, unknown keys ignored"
+      },
+      {
+        "evidence": "intent-report-reader.test.ts not_applicable cases PASSED",
+        "disposition": "tested",
+        "behavior": "a missing file or applicable:false (also with a newer version) is not_applicable"
+      },
+      {
+        "evidence": "intent-report-reader.test.ts newer and invalid cases PASSED",
+        "disposition": "tested",
+        "behavior": "a newer report_version is the named newer state; fractional or malformed is invalid, never a throw"
+      },
+      {
+        "evidence": "server/src/external/intent-report-route.test.ts PASSED",
+        "disposition": "tested",
+        "behavior": "the route passes every reader state through and keeps 404 and 400 for unknown or path-less projects"
+      },
+      {
+        "evidence": "server/src/test/intent-report-mirror-sync.test.ts PASSED",
+        "disposition": "tested",
+        "behavior": "client wire types mirror the server types"
+      },
+      {
+        "evidence": "ShipsLogDocumentsPanel.intent.test.tsx PASSED; A16c e2e PASSED",
+        "category": "integration",
+        "disposition": "tested",
+        "behavior": "Intent entry appears only for a valid or newer report"
+      },
+      {
+        "evidence": "IntentReportDialog.test.tsx and A16c e2e PASSED",
+        "disposition": "tested",
+        "behavior": "the view shows the grade line unchanged, one row per capability with the report's numbers, scenarios, unassigned, summary, and a plain state for newer or invalid"
+      },
+      {
+        "evidence": "intentLabels.test.ts and LogEntryList.intent.test.tsx PASSED",
+        "disposition": "tested",
+        "behavior": "log entries are labelled with scenarios and unambiguous capabilities, nothing when the report does not know the run"
+      },
+      {
+        "evidence": "A16 and A16b e2e and existing component tests PASSED",
+        "disposition": "tested",
+        "behavior": "existing Ship's Log home and Documents panel keep their behaviour"
+      }
+    ],
+    "counts": {
+      "untestable": 0,
+      "testable": 9,
+      "untested_testable": 0,
+      "tested": 9
+    },
+    "enumeration_basis": {
+      "acs": 5,
+      "covered_acs": 5
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "cmd /c npm --prefix client run test:e2e:chromium -- e2e/flows/A16-ships-log.spec.ts e2e/flows/A16b-shipslog-documents-panel.spec.ts e2e/flows/A16c-shipslog-intent-view.spec.ts",
+    "exit_code": 0,
+    "tests_run": 7,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-intent-pyramid-webui--U9a-a1\\.shipwright\\runs\\iterate-2026-12-06-intent-pyramid-webui-u9a\\surface_verification.log",
+    "timestamp": "2026-12-06T09:14:27.089Z",
+    "attempts": 2
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "items": [],
+    "count": 0
+  },
+  "risk_flags": []
+}

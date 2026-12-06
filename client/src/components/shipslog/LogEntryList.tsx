@@ -20,7 +20,7 @@
  * project's tasks (real observer data), never fabricated.
  */
 
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 
@@ -28,6 +28,8 @@ import { useProjectRuns } from "../../hooks/useRunData";
 import { useExternalTasks } from "../../hooks/useExternalTasks";
 import { staggerStyle } from "../../lib/motion";
 import type { RunDataJoin, RunGates } from "../../lib/runDataApi";
+import type { IntentReport } from "../../lib/intentReportApi";
+import { intentLabelsForRun } from "../../lib/intentLabels";
 import type { ExternalTask } from "../../lib/externalApi";
 
 const GATE_ORDER: Array<keyof Pick<RunGates, "review" | "test" | "security">> = [
@@ -53,7 +55,17 @@ function sessionTs(t: ExternalTask): string | null {
   return t.launchedAt ?? t.firstJsonlObservedAt ?? t.createdAt ?? null;
 }
 
-export function LogEntryList({ projectId }: { projectId: string }) {
+export function LogEntryList({
+  projectId,
+  intentReport,
+  onOpenIntent,
+}: {
+  projectId: string;
+  /** The project's intent report, when it has one (intent pyramid U9a): entries then show the CAPs and SCNs they touched. */
+  intentReport?: IntentReport | null;
+  /** Opens the intent view; the labels link to it. */
+  onOpenIntent?: () => void;
+}) {
   const navigate = useNavigate();
   const { data: runsData } = useProjectRuns(projectId);
   const { data: tasks = [] } = useExternalTasks({ projectId });
@@ -114,13 +126,27 @@ export function LogEntryList({ projectId }: { projectId: string }) {
         ) : (
           runs.map((run, i) => {
             const taskId = taskByRunId.get(run.runId);
+            const labels = intentLabelsForRun(intentReport, run.affectedFrs ?? []);
             return (
-              <LogEntry
-                key={run.runId}
-                index={i}
-                run={run}
-                onOpen={taskId ? () => navigate(`/tasks/${taskId}`) : undefined}
-              />
+              <Fragment key={run.runId}>
+                <LogEntry
+                  index={i}
+                  run={run}
+                  onOpen={taskId ? () => navigate(`/tasks/${taskId}`) : undefined}
+                />
+                {(labels.caps.length > 0 || labels.scns.length > 0) && onOpenIntent ? (
+                  <button
+                    type="button"
+                    className="le-intent"
+                    data-testid={`shipslog-intent-labels-${run.runId}`}
+                    title="Open the intent view (labels follow the current intent report)"
+                    aria-label={`Touches ${[...labels.caps, ...labels.scns].join(", ")}: open the intent view`}
+                    onClick={onOpenIntent}
+                  >
+                    {[...labels.caps, ...labels.scns].join(" · ")}
+                  </button>
+                ) : null}
+              </Fragment>
             );
           })
         )}

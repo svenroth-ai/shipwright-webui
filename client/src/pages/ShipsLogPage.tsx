@@ -12,7 +12,7 @@
  * Claude's JSONL (DO-NOT #1). Everything here reads.
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ChevronDown, LayoutGrid, Plus } from "lucide-react";
@@ -21,6 +21,7 @@ import { PageHead } from "../components/common/PageHead";
 import { useProjects } from "../hooks/useProjects";
 import { useProjectFilter } from "../hooks/useProjectFilter";
 import { useProjectRuns } from "../hooks/useRunData";
+import { useIntentReport } from "../hooks/useIntentReport";
 import { getProjectColor } from "../lib/projectColor";
 import { CaptainsDrawer } from "../components/shipslog/CaptainsDrawer";
 import { ScopedIteratePromptbox } from "../components/shipslog/ScopedIteratePromptbox";
@@ -32,6 +33,7 @@ import { SURFACE_CLS } from "../components/external/ProjectCreateCascade";
 import { GraduationCard } from "../components/shipslog/GraduationCard";
 import { LogEntryList } from "../components/shipslog/LogEntryList";
 import { ShipsLogDocumentsPanel } from "../components/shipslog/ShipsLogDocumentsPanel";
+import { IntentReportDialog } from "../components/shipslog/IntentReportDialog";
 import { ListLoadErrorState } from "../components/common/ListLoadErrorState";
 import "../styles/ships-log.css";
 import "../styles/ships-log-docs.css";
@@ -42,6 +44,13 @@ export default function ShipsLogPage() {
   const { setActiveProjectId } = useProjectFilter();
   const { data: projects = [], isLoading, isError: projectsError, refetch: refetchProjects } = useProjects();
   const { data: runsData } = useProjectRuns(projectId);
+  // Intent pyramid U9a: the intent view opens from the Documents panel and from the log entries' labels.
+  const { data: intentData } = useIntentReport(projectId);
+  // Keyed by project: switching project while the view is open never shows the other project's report.
+  const [intentOpenFor, setIntentOpenFor] = useState<string | null>(null);
+  const intentOpen = intentOpenFor === projectId;
+  const setIntentOpen = (open: boolean) => setIntentOpenFor(open ? projectId : null);
+  const intentReport = intentData?.status === "ok" ? intentData.report : null;
 
   const project = projects.find((p) => p.id === projectId);
 
@@ -191,9 +200,10 @@ export default function ShipsLogPage() {
                 <div className="sl-lead">Start the next change — a new iterate on this project</div>
                 <ScopedIteratePromptbox project={project} />
                 <GraduationCard projectId={project.id} date={baselineDate} />
-                <LogEntryList projectId={project.id} />
+                <LogEntryList projectId={project.id} intentReport={intentReport} onOpenIntent={() => setIntentOpen(true)} />
               </div>
-              <ShipsLogDocumentsPanel projectId={project.id} />
+              <ShipsLogDocumentsPanel projectId={project.id} onOpenIntent={() => setIntentOpen(true)} />
+              {intentOpen ? <IntentReportDialog projectId={project.id} open onOpenChange={setIntentOpen} /> : null}
             </div>
           )}
         </div>
