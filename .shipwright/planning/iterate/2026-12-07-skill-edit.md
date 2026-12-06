@@ -3,24 +3,24 @@
 - **Run ID:** iterate-2026-12-07-skill-edit
 - **Type:** feature
 - **Complexity:** medium
-- **Status:** built
+- **Status:** implemented
 
 ## Goal
 The operator edits the SKILL.md of an assistant's skill from the assistant page, in the existing markdown editor dialog,
 and saves it through Leadwright's `skill write`. The file's bytes survive unless the operator changed them.
 
 ## Acceptance Criteria
-- [ ] AC1 Opening the editor on the assistant page shows the whole SKILL.md as plain text (header included); saving
+- [x] AC1 Opening the editor on the assistant page shows the whole SKILL.md as plain text (header included); saving
       without a change is not possible, and sending back the loaded text changes no byte.
-- [ ] AC2 A save writes through Leadwright with the operator secret, only after the operator reviewed the diff; the
+- [x] AC2 A save writes through Leadwright with the operator secret, only after the operator reviewed the diff; the
       Command Center writes no skill file itself.
-- [ ] AC3 After a save the page shows Leadwright's warnings (permission keys changed, skill shared), the skill-check
+- [x] AC3 After a save the page shows Leadwright's warnings (permission keys changed, skill shared), the skill-check
       result or why it did not run, and that nothing was committed.
-- [ ] AC4 A file that changed since it was opened is not overwritten; the operator can load the current text and still
+- [x] AC4 A file that changed since it was opened is not overwritten; the operator can load the current text and still
       copy or restore their draft.
-- [ ] AC5 Leadwright's refusals read as plain sentences, including an invalid header (with the line) and a write that
+- [x] AC5 Leadwright's refusals read as plain sentences, including an invalid header (with the line) and a write that
       landed although its audit entry failed.
-- [ ] AC6 Next to the editor the assistant's not-yet-folded learning lines are listed read-only with Copy.
+- [x] AC6 Next to the editor the assistant's not-yet-folded learning lines are listed read-only with Copy.
 
 **Pre-build AC record (Step 2a):** frozen in `ac-record.jsonl`.
 
