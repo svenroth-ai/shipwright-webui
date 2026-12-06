@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-07-skill-edit",
+  "date": "2026-12-07",
+  "section": "Iterate - feature: edit an assistant's SKILL.md",
+  "title": "Skill files are edited as plain text through Leadwright",
+  "context": "The operator wants to edit an assistant's SKILL.md in the Command Center; the rich-text round trip alters real skill files.",
+  "decision": "Reuse the markdown editor dialog through a source adapter with a plain-text surface; one operator route proxies leadwright skill write.",
+  "consequences": "FR-01.81; minimum Leadwright revision f67d6d6; no previous copy and no commit of a saved skill file.",
+  "rationale": "",
+  "rejected": "",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ""
+}

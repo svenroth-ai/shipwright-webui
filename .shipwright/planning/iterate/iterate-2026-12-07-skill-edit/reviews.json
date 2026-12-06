@@ -1,0 +1,404 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-07-skill-edit",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-06T23:30:11.872340+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 13,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "\"Copy my draft / Put my draft back\" is only described for the 412 conflict path, and only via the clipboard for Copy. If the operator loads the current text (destroying their draft in the textarea) and then loses clipboard access (or uses keyboard-only Copy), the draft is gone. The spec (AC4) promises the operator \"can still copy or restore their draft\" — the plan implies an in-dialog restore but doesn't state that the draft is kept in React state independent of the textarea value.",
+          "suggestion": "Make explicit that the draft lives in a separate ref/state variable that survives \"load current\"; \"Put my draft back\" restores from that state, not from the clipboard.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "hash: null` for an older Leadwright is handled on the read side but the write path is unspecified. If the client has no hash, `--if-match` can't be used — does the route reject the write, or write unconditionally? Unconditional write silently defeats AC4 (conflict protection) for any org still on the older vendored revision.",
+          "suggestion": "Define the behavior: either refuse the write with a clear sentence (\"upgrade Leadwright to edit skill files\") or make the minimum vendored revision a hard gate so null-hash can't occur. Given the plan already pins minimum revision f67d6d6, state that hash-null → write refused, and test it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "No handling stated for a skill whose SKILL.md doesn't exist yet (does `skill show` return text: null / an error?), or an assistant with no skill assigned. The \"Edit SKILL.md\" action placement in the job card needs a defined hidden/disabled state for these.",
+          "suggestion": "Add one sentence + one test: action hidden (or disabled with a reason) when there's no skill or no SKILL.md; editor opens with empty text and hash for the not-yet-existing file if Leadwright supports that, otherwise the action is disabled.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "Refactoring `MarkdownEditorModal.tsx` into the new `MarkdownEditorDialog` + project-file source is the main regression surface for the untouched project-file editor. The plan asserts \"existing tests unchanged,\" which is good, but there's no mention of the raw vs rich surface switch, Escape/outside-click handling change (\"With unsaved changes, Escape and a click outside do not close the dialog\") — is that new behavior shared with the project-file editor, changing its out-of-scope behavior, or raw-only?",
+          "suggestion": "State explicitly that the close-guard is raw-surface-only (or a deliberate shared improvement); otherwise this is a silent MODIFY to the project-file editor that the spec declares out of scope.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security |",
+          "file": null,
+          "line": null,
+          "finding": "The route plan stacks the right guards (host allowlist, operator guard, org write guard, body cap, chart-lead gate) and never forwards `skillMdPath` — good. One gap: the 180 s CLI deadline means a slow `skill write` can time out client-side while the write actually applies (the \"audit failed but applied\" case covers audit failure, not transport timeout). The operator could retry and get a confusing hash conflict.",
+          "suggestion": "On timeout, surface a plain sentence telling the operator to reload the file before retrying rather than implying failure.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach |",
+          "file": null,
+          "line": null,
+          "finding": "EditorSource` with `describeError` and `note` is borderline extra abstraction, but with two concrete sources (project-file, skill) it earns its keep. The `rawTextFidelity.ts` module is the right call and the rich-text rejection rationale (identical on load ≠ identical after typing) is sound and well-argued. No over-production concerns.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency |",
+          "file": null,
+          "line": null,
+          "finding": "The plan correctly updates the vendored contract and minimum revision, but the Playwright spec \"plus a real-CLI case when a Leadwright checkout is configured\" means CI coverage depends on environment; the mocked-API spec must cover 412, warnings, check-failed, applied-but-audit-failed, and refusal sentences explicitly.",
+          "suggestion": "Enumerate the mocked scenarios in the spec so the refusal/error sentences (AC5) aren't only tested behind an optional checkout.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "security ·",
+          "file": null,
+          "line": null,
+          "finding": "The write request carries a hash but not the identity of the skill the operator reviewed. If someone reassigns the assistant’s skill while the dialog is open, the route could resolve the new skill and write to it. The hash check would not catch this if both files had identical contents.",
+          "suggestion": "Return the skill ID on load and include it in the save request. At save time, verify that it is still the assistant’s assigned skill, then pass that validated ID and the loaded hash to Leadwright. Require a fresh load and diff review after reassignment.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "approach ·",
+          "file": null,
+          "line": null,
+          "finding": "A textarea normalizes line endings, and preserving each unchanged line’s original ending is ambiguous when identical lines with different endings are inserted or deleted. A real-CLI test that sends back the loaded text can pass without exercising either edited-text reconstruction or Leadwright’s handling of mixed endings.",
+          "suggestion": "Define a deterministic rule for retaining existing endings and assigning endings to new lines. Add real-CLI tests that make a small edit and compare the resulting file bytes for BOM, CRLF, mixed endings, repeated lines, and trailing newlines. Also verify that editing and then reverting disables Save. If Leadwright normalizes bytes the client preserved, resolve that at the CLI boundary before shipping.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "A 180-second timeout or lost response does not establish whether the write landed. The plan recognizes `applied: true`, but does not say what the operator sees when the outcome is unknown or how the editor gets a trustworthy baseline afterward.",
+          "suggestion": "Treat `applied: true` as a landed write with an audit warning, not as a retryable failure. For an unknown outcome, explicitly say the write may have landed, retain the draft, and reload the authoritative text and hash before allowing another save. Use the returned or reloaded state as the new baseline after a known write.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk ·",
+          "file": null,
+          "line": null,
+          "finding": "The plan does not bind confirmation to the exact draft and baseline shown in the diff. A draft change, conflict reload, or restore action could otherwise leave an earlier confirmation valid for a different write. The shared dialog also risks carrying skill-specific dismissal behavior into the project-file editor.",
+          "suggestion": "Confirm an immutable snapshot of the skill ID, baseline hash, and serialized draft; invalidate confirmation when any changes, and prevent duplicate submissions while saving. Keep the new dismissal rules skill-specific, and add a focused project-editor regression test for diff, save, and dismissal behavior if the existing tests do not cover those paths.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency ·",
+          "file": null,
+          "line": null,
+          "finding": "Raising the minimum Leadwright revision while still returning `hash: null` leaves the rollout behavior unclear. The read-only viewer may still work on an older daemon, but safe editing cannot.",
+          "suggestion": "Verify Leadwright is upgraded before enabling the action, or gate the action on a supported write contract and a non-null hash. Preserve the read-only viewer and show an upgrade explanation rather than letting the operator draft an edit that cannot be saved.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency ·",
+          "file": null,
+          "line": null,
+          "finding": "The learning-lines panel is listed as client work, but the plan does not identify the existing source that supplies the assistant’s not-yet-folded lines or how failures are isolated from editing.",
+          "suggestion": "Name the existing assistant-scoped read endpoint and where the unfolded filter is applied. Cover empty and unavailable states, keep the editor usable if the learning read fails, and test that Copy returns the displayed line verbatim.  Reusing the dialog with a plain-text surface and keeping Leadwright as the only writer is sound. Before shipping, bind saves to the reviewed skill and draft, prove byte preservation on actual edits, and make recovery explicit when a write may already have landed.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-06T23:28:44.237847+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Review Findings\n\n- **Category:** edge-case | **Severity:** medium\n  **Finding:** \"Copy my draft / Put my draft back\" is only described for the 412 conflict path, and only via the clipboard for Copy. If the operator loads the current text (destroying their draft in the textarea) and then loses clipboard access (or uses keyboard-only Copy), the draft is gone. The spec (AC4) promises the operator \"can still copy *or restore* their draft\" — the plan implies an in-dialog restore but doesn't state that the draft is kept in React state independent of the textarea value.\n  **Suggestion:** Make explicit that the draft lives in a separate ref/state variable that survives \"load current\"; \"Put my draft back\" restores from that state, not from the clipboard.\n\n- **Category:** edge-case | **Severity:** medium\n  **Finding:** `hash: null` for an older Leadwright is handled on the read side but the write path is unspecified. If the client has no hash, `--if-match` can't be used — does the route reject the write, or write unconditionally? Unconditional write silently defeats AC4 (conflict protection) for any org still on the older vendored revision.\n  **Suggestion:** Define the behavior: either refuse the write with a clear sentence (\"upgrade Leadwright to edit skill files\") or make the minimum vendored revision a hard gate so null-hash can't occur. Given the plan already pins minimum revision f67d6d6, state that hash-null → write refused, and test it.\n\n- **Category:** edge-case | **Severity:** low\n  **Finding:** No handling stated for a skill whose SKILL.md doesn't exist yet (does `skill show` return text: null / an error?), or an assistant with no skill assigned. The \"Edit SKILL.md\" action placement in the job card needs a defined hidden/disabled state for these.\n  **Suggestion:** Add one sentence + one test: action hidden (or disabled with a reason) when there's no skill or no SKILL.md; editor opens with empty text and hash for the not-yet-existing file if Leadwrigh […truncated]\n\n[openai] 1. **Category: security · Severity: high**  \n   **Finding:** The write request carries a hash but not the identity of the skill the operator reviewed. If someone reassigns the assistant’s skill while the dialog is open, the route could resolve the new skill and write to it. The hash check would not catch this if both files had identical contents.  \n   **Suggestion:** Return the skill ID on load and include it in the save request. At save time, verify that it is still the assistant’s assigned skill, then pass that validated ID and the loaded hash to Leadwright. Require a fresh load and diff review after reassignment.\n\n2. **Category: approach · Severity: high**  \n   **Finding:** A textarea normalizes line endings, and preserving each unchanged line’s original ending is ambiguous when identical lines with different endings are inserted or deleted. A real-CLI test that sends back the loaded text can pass without exercising either edited-text reconstruction or Leadwright’s handling of mixed endings.  \n   **Suggestion:** Define a deterministic rule for retaining existing endings and assigning endings to new lines. Add real-CLI tests that make a small edit and compare the resulting file bytes for BOM, CRLF, mixed endings, repeated lines, and trailing newlines. Also verify that editing and then reverting disables Save. If Leadwright normalizes bytes the client preserved, resolve that at the CLI boundary before shipping.\n\n3. **Category: edge-case · Severity: high**  \n   **Finding:** A 180-second timeout or lost response does not establish whether the write landed. The plan recognizes `applied: true`, but does not say what the operator sees when the outcome is unknown or how the editor gets a trustworthy baseline afterward.  \n   **Suggestion:** Treat `applied: true` as a landed write with an audit warning, not as a retryable failure. For an unknown outcome, explicitly say the write may have landed, retain the draft, and reload the authoritative text and hash befo […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/lib/skillMdApi.ts",
+          "line": 1858,
+          "finding": "A 412 whose `current.text` equals the sent text returns `{ kind: \"unconfirmed\" }`. AssistantSkillSaved.headline() then shows \"Leadwright's answer did not arrive, so there are no warnings or check result to show\". In this path the answer did arrive: it was a conflict, and the file already held the operator's text, for example from a repeated save or another writer. The sentence is wrong for this path.",
+          "suggestion": "Add a separate kind (e.g. `already-held`) with its own headline (\"The file already held your text; nothing was written now\"). Or reword the `unconfirmed` headline so it fits both the transport-loss path and the 412-equal path.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx",
+          "line": 564,
+          "finding": "The two draft bars copy different forms of the same draft. In the conflict phase, Copy gives `fromSurfaceText(original.current, surface)`, which is in the file's style (BOM, CRLF). After 'Load the current file', it copies `stash`, which is the raw textarea form (LF, no BOM). The test at AssistantSkillMd.test.tsx:1156 pins only the first form. This is harmless for pasting back into the textarea, but the same button gives different bytes depending on the phase.",
+          "suggestion": "Store the stash in one form, or copy `fromSurfaceText(original.current, stash)` in both places, so 'Copy my draft' always gives the same text.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx",
+          "line": 400,
+          "finding": "`useEditor` builds a full TipTap instance with all extensions, including the Mermaid node view, even when `source.mode === \"raw\"`. The load effect (line 461) also waits for `editor` to exist, so the plain-text SKILL.md editor depends on a rich-text editor it never uses. It works today only because `immediatelyRender: true`.",
+          "suggestion": "Accept this as known cost for the shared dialog, and add a one-line comment that raw mode deliberately keeps the TipTap instance. Or gate the load on `raw || editor`, so the raw path does not depend on TipTap being ready.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/routes/__tests__/org-skill-write.test.ts",
+          "line": 2411,
+          "finding": "The test 'lets the largest SKILL.md Leadwright accepts through the body cap' uses `'\"\\\\\\n'`. Each of those characters JSON-escapes to only 2 bytes, so the body is about 256 KiB. The cap's own comment (org-skill-write.ts:2529) sizes 800 KiB for the worst case of 6 bytes per character: control characters, `\\u00XX`, about 768 KiB plus envelope. That worst case is not exercised, so a later cap reduction to e.g. 400 KiB would still pass this test while refusing valid files.",
+          "suggestion": "Build the text from a control character that escapes to `\\u00XX`, e.g. `\"\\u0001\".repeat(128 * 1024)`, so the test proves the 6x bound the constant is derived from.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "client/e2e/flows/assistant-skill-md.spec.ts",
+          "line": 177,
+          "finding": "The real-Leadwright e2e case creates `mkdtempSync(path.join(tmpdir(), \"sw-e2e-skill-\"))` and runs `secrets init` into `<base>/secrets`, but never removes `base`. The afterEach removes only LEADS_ROOT. Each run leaves a skill folder and an initialised operator-secrets folder in the OS temp dir. The server-side twin (org-skill-write.leadwright.test.ts) does clean up its `base`.",
+          "suggestion": "Track `base` and remove it in a `finally` or afterEach with `rmSync(base, { recursive: true, force: true, maxRetries: 10 })`. It is an mkdtemp path, so the delete is confined to a temp copy.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-06T23:34:27.880670+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewer_notes": "Architecture rules check: C:\\01_Development\\shipwright-webui\\.worktrees\\skill-edit\\.shipwright\\agent_docs\\conventions.md has no shipwright:architecture-rules block, so no rules were declared and none were checked. External LLM review was not run from this agent (Claude-only review). Checked against the producer: Leadwright's header-refusal messages (lib/skill-md-write.ts:66,92,102) carry only the YAML error code and line, never content or paths, so forwarding them is safe. Warning messages (daemon/leadwright-cli-skill-write.ts:162-163) name only keys and assistant ids. Leadwright's inStyleOf normalises uniform-ending files itself, and the WebUI's per-line ending logic matters only for mixed files; the two layers agree. rawTextFidelity's diff-based ending mapping, the guard chain (host allowlist, operator guard, orgWriteGuard, body cap, chart-lead, skill binding 409) and the host-path stripping in skill-write-view.ts look correct. MarkdownEditorDialog is at 298 lines, under […truncated]"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering (unknown outcome)",
+          "file": "client/src/lib/skillMdApi.ts (saveSkillMd, final `throw new Error(skillSaveErrorText(err))`)",
+          "line": null,
+          "finding": "Claim under doubt: a save whose outcome is unknown is never reported as a definite 'Not saved' — saveSkillMd only treats a write as maybe-landed when the error body is JSON with `outcomeUnknown: true` or `applied: true`, or when fetch throws. Any other non-2xx goes to `throw new Error(skillSaveErrorText(err))` and shows as 'Not saved: ...'. decodeApiError turns a body that is not JSON into `{ error: 'HTTP <status>' }`, so a 502/504 from a proxy in the path (`tailscale serve` terminating TLS, or the Vite dev proxy while the server restarts) reads as a refusal. Nothing produces this answer until the Hono route returns, and the route waits for the whole CLI call including the skill check (up to SKILL_WRITE_TIMEOUT_MS = 180 s). Leadwright renames the file under the lock BEFORE the check runs (daemon/leadwright-cli-skill-write.ts:199 vs :259). So the most likely cut-off point is after the file was written. The operator reads 'Not saved', but the file holds the draft. Retrying self-heals (the 412 carries current == sent and becomes 'unconfirmed'). An operator who believes the message and closes the dialog, or edits elsewhere, ends up with a wrong picture of what is on disk.",
+          "suggestion": "on a write, treat any status/body the route never emits (body not JSON, or status in 500-504/524 without a known `error` code) as outcome unknown and go through afterUnknownOutcome. Or rebut: show that no proxy or gateway can stand between browser and route in any supported profile (loopback, tailscale serve, Vite dev).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius (draft preservation)",
+          "file": "client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx; client/src/pages/AssistantPage.tsx:80; client/src/components/org/assistant/AssistantSkillMd.tsx",
+          "line": null,
+          "finding": "Claim under doubt: the operator's unsaved draft is never lost silently — The draft lives only in MarkdownEditorDialog state, which is mounted under AssistantContent -> AssistantBody -> AssistantJob. Three paths unmount it without any prompt. (1) Browser back / the phone back gesture: popstate makes react-router navigate inside the single-page app. beforeunload does not fire, and there is no useBlocker anywhere in client/src (grep: none). (2) The page query refetches and errors: AssistantPage.tsx:80 renders the error note whenever `page.isError`, even when data exists, which unmounts the job card and the dialog. TanStack's refetchOnReconnect defaults to true (main.tsx disables only focus), so a phone's network flap refetches the stale page and org-chart queries. If that refetch fails, the content is replaced. (3) The same reconnect refetch returns a changed `view.skill`: `source` is re-memoised, `load` changes identity, and the open effect calls load() -> show() -> setSurface(new file). That overwrites the draft with no stash. The ADR records 'draft kept in state' as accepted, but state is exactly what unmounting discards. The header comment in MarkdownEditorDialog.tsx says the draft 'survives ... a reload'. In fact it is only a beforeunload prompt.",
+          "suggestion": "the cheapest fix is a sessionStorage copy of the dirty raw draft, keyed by assistant, skill and loaded hash, offered back on the next open. Or a react-router blocker while dirty, and keep AssistantBody mounted when `page.isError && page.data`. Also correct the 'survives a reload' comment. Or rebut by narrowing the AC4/FR wording to 'within the open dialog'.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "client/src/lib/skillMdApi.ts (REASON_TEXT['skill-md-not-utf8'])",
+          "line": null,
+          "finding": "Claim under doubt: every refusal reads as a correct plain sentence — `skill show` decodes with `bytes.toString('utf8')`, which is lossy: invalid bytes become U+FFFD (leadwright daemon/leadwright-cli-commands.ts:139). `skill write` refuses a current file that is not valid UTF-8, with reason `skill-md-not-utf8` (skill-write.ts:144). The same refusal is also returned in place of a 412 when a concurrent writer left bytes that are not UTF-8 (conflictOf, :104). The WebUI maps that reason to 'the text contains characters that cannot be written as UTF-8'. That blames the operator's text, while the real cause is the file on disk (or a concurrent change to it). The operator can edit forever and never get past it. Nothing is corrupted: the refusal is safe, only the sentence is wrong.",
+          "suggestion": "rephrase to cover both cases ('the SKILL.md on disk, or the new text, is not valid UTF-8; save the file as UTF-8 in another editor first'). Or rebut as out of scope.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/routes/org-skill-write.ts",
+          "line": null,
+          "finding": "Claim under doubt: the save lands on the skill the operator loaded — The `skill_changed` check in org-skill-write.ts compares the state file BEFORE the CLI runs. The CLI re-reads state and resolves the assistant's skill at that moment (writableAssistant) without receiving the expected skill name. The If-Match is a content hash. So if the assistant is re-pointed in the gap to another skill whose SKILL.md has identical bytes, the write goes to the other folder. The window is narrow and needs byte-identical files. The route comment already discloses it.",
+          "suggestion": "accept with a written rebuttal (window plus identical-bytes precondition), or have Leadwright take an expected-skill argument later.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-06T23:39:27.966609+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "keep `MIN_COMPATIBLE_LEADWRIGHT_REVISION` at `e5ea56f` and rely on the `hash: null` / `usage` paths to degrade only the skill editor, or make the revision gate command-aware.  2. Category: bug — Severity: low `server/src/routes/org-skill-write.ts:80-82` — when `readLeadwrightState` fails (`state.ok === false`), `current` is `undefined` and the route answers 409 `skill_changed` (\"the assistant has another skill by now\"). A transient state-file read error is reported as a skill mismatch, which the client renders as \"close the editor and open it again\" — misleading and sends the operator on a wrong recovery path.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "when `!state.ok`, return a 503-style error; only compare when the read succeeded.  3. Category: edge-case — Severity: low `client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx` — `reload` prefers `conflict.current` over a fresh `load()` whenever it is non-null, and `conflict.current` is never cleared after being consumed. Within a single dialog session a second conflict overwrites it, but if a first conflict is resolved via `show(current.text, …)` and the operator later reaches a state where `reload` runs without a new `doSave` (e.g. a load-error/reload path in the same mount), the stale conflict text is shown instead of the file. Suggestion: clear `conflict.current = null` in `show()`.  4. Category: test — Severity: low `client/e2e/flows/assistant-skill-md.spec.ts:141` — the phone-layout assertion `learnings.y >= editor.y + editor.height - 1` accepts the learnings overlapping the editor by up to 1px, but more importantly it only checks the top edge; an implementation that stacks learnings over the textarea (absolute positioning) would still pass. Minor, but a `y`-ordering plus non-overlap check (`learnings.y >= editor.y + editor.height`) would be strictly stronger.  Otherwise the change is unusually well-tested: byte fidelity is proven against the real CLI (CRLF, BOM, mixed endings, no-trailing-newline), the conflict/unknown-outcome/audit-failed paths all have dedicated tests, the operator guard, secret-on-stdin, path redaction, and body cap are asserted, and the schema-sync test guards the client/server type mirror. AC1–AC6 are each covered by tests that would fail on a wrong implementation.  Overall: ship-with-fixes — the revision-floor bump (finding 1) is the one item that can break existing deployments beyond the feature's scope and should be resolved before merge.  SHIPWRIGHT_VERDICT: revise",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec |",
+          "file": "server/src/routes/org-skill-write.ts",
+          "line": 92,
+          "finding": "The save is not reliably bound to the skill the operator reviewed. The route checks the assistant’s assignment, then passes only the assistant ID and content hash to Leadwright. If the assignment changes before Leadwright resolves the ID, and both skills started with identical bytes, the hash still matches and the edit can land in the wrong skill.",
+          "suggestion": "Have Leadwright accept the expected skill name and check it when resolving the write target. Add a regression test that reassigns the assistant between the route check and CLI resolution, using two skills with the same starting hash.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec |",
+          "file": "client/src/lib/rawTextFidelity.ts",
+          "line": 71,
+          "finding": "Editing a line in a mixed-ending file can change its untouched line ending. For example, changing only `a` to `A` in `a\\r\\nb\\nc\\n` produces `A\\nb\\nc\\n`: the diff treats the edited line as new and assigns it the majority ending. The review diff normalizes line endings, so the operator does not see the extra byte change.",
+          "suggestion": "Preserve the original terminator for an edited existing line and use the default only for newly inserted line breaks. Add a byte-level test that edits a line with the minority terminator.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug |",
+          "file": "client/src/lib/skillMdApi.ts",
+          "line": 106,
+          "finding": "Unknown-outcome recovery can report success after reading a different skill. It checks only normalized text, so if the assistant was reassigned while the save was in flight and the new skill happens to contain that text, the dialog closes even though the reviewed skill’s write was never confirmed. Normalization also lets different BOM or line-ending bytes count as a match, including in the `412` branch at line 135.",
+          "suggestion": "Compare the reread skill name and exact bytes with the submitted change. Keep a `412` as a conflict unless its payload establishes that the same target already holds those bytes.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec |",
+          "file": "client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx",
+          "line": 237,
+          "finding": "When a `412` has no usable current snapshot, “Load the current file” stashes the draft and makes a fresh read. If that read fails, `load_error` hides the stash controls, leaving the operator unable to copy or restore the draft. The conflict tests always supply a usable snapshot, so they miss this recovery path.",
+          "suggestion": "Keep the draft copy control and a retry action available after a failed conflict reload. Test a snapshot-less `412` followed by a failed read.  Overall assessment: ship-with-fixes. The shared-dialog approach fits the spec, but the write must be bound to the reviewed skill, and byte fidelity and draft recovery need fixes before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-06T23:31:52.523562+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n**1. Category: regression — Severity: medium**\n`server/src/types/leadwright-vendor-revision.ts` — `MIN_COMPATIBLE_LEADWRIGHT_REVISION` is bumped from `e5ea56f` to `f67d6d6`. The stated intent (comment, spec, plan review item 10, and `skillMdApi.ts`'s `NEEDS_UPDATE` path) is that an older Leadwright merely disables the skill editor with a sentence on open. But the min-revision gate in `leadwright-cli-client.ts` (outside the diff) refuses the CLI entirely, so every existing deployment running e5ea56f–f67d6d5 loses *all* operator routes (start, fold, approvals, wizard), not just SKILL.md editing. The client `hash: null` handling in `org-assistant.ts` — explicitly built for \"an older Leadwright names no hash\" — becomes dead code, contradicting its own comment.\nSuggestion: keep `MIN_COMPATIBLE_LEADWRIGHT_REVISION` at `e5ea56f` and rely on the `hash: null` / `usage` paths to degrade only the skill editor, or make the revision gate command-aware.\n\n**2. Category: bug — Severity: low**\n`server/src/routes/org-skill-write.ts:80-82` — when `readLeadwrightState` fails (`state.ok === false`), `current` is `undefined` and the route answers 409 `skill_changed` (\"the assistant has another skill by now\"). A transient state-file read error is reported as a skill mismatch, which the client renders as \"close the editor and open it again\" — misleading and sends the operator on a wrong recovery path.\nSuggestion: when `!state.ok`, return a 503-style error; only compare when the read succeeded.\n\n**3. Category: edge-case — Severity: low**\n`client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx` — `reload` prefers `conflict.current` over a fresh `load()` whenever it is non-null, and `conflict.current` is never cleared after being consumed. Within a single dialog session a second conflict overwrites it, but if a first conflict is resolved via `show(current.text, …)` and the operator later reaches a state where `reload` runs without a new `doSave` (e.g. a  […truncated]\n\n[openai] - **Category:** spec | **Severity:** high  \n  **File:line:** `server/src/routes/org-skill-write.ts:92`  \n  **Finding:** The save is not reliably bound to the skill the operator reviewed. The route checks the assistant’s assignment, then passes only the assistant ID and content hash to Leadwright. If the assignment changes before Leadwright resolves the ID, and both skills started with identical bytes, the hash still matches and the edit can land in the wrong skill.  \n  **Suggestion:** Have Leadwright accept the expected skill name and check it when resolving the write target. Add a regression test that reassigns the assistant between the route check and CLI resolution, using two skills with the same starting hash.\n\n- **Category:** spec | **Severity:** medium  \n  **File:line:** `client/src/lib/rawTextFidelity.ts:71`  \n  **Finding:** Editing a line in a mixed-ending file can change its untouched line ending. For example, changing only `a` to `A` in `a\\r\\nb\\nc\\n` produces `A\\nb\\nc\\n`: the diff treats the edited line as new and assigns it the majority ending. The review diff normalizes line endings, so the operator does not see the extra byte change.  \n  **Suggestion:** Preserve the original terminator for an edited existing line and use the default only for newly inserted line breaks. Add a byte-level test that edits a line with the minority terminator.\n\n- **Category:** bug | **Severity:** medium  \n  **File:line:** `client/src/lib/skillMdApi.ts:106`  \n  **Finding:** Unknown-outcome recovery can report success after reading a different skill. It checks only normalized text, so if the assistant was reassigned while the save was in flight and the new skill happens to contain that text, the dialog closes even though the reviewed skill’s write was never confirmed. Normalization also lets different BOM or line-ending bytes count as a match, including in the `412` branch at line 135.  \n  **Suggestion:** Compare the reread skill name and exact bytes with the submi […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-06T23:31:52.339317+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantSkillMd.tsx:21",
+          "reason": "Raw-mode source loads the whole file through skill show; Save exists only on the diff view and is disabled when fromSurfaceText yields the original; rawTextFidelity keeps untouched lines' bytes, endings and BOM; the write goes only through Leadwright's skill write.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantSkillSaved.tsx:64",
+          "reason": "Shows Leadwright's warnings, the check result or why it did not run, and 'Nothing was committed'; refusals become plain sentences via skillSaveErrorText, and the dialog stays on the diff with the draft intact.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx:534",
+          "reason": "A 412 sets the conflict phase without writing; 'Load the current file' shows current.text and stashes the draft, and DraftStashBar offers Copy and Put back.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/SkillLearningsAside.tsx:29",
+          "reason": "The aside beside the editor lists only lines with folded === false, as text with a Copy button and no input fields.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-06T23:28:43.729094+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-06T23:28:43.939577+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "irreversible-operations (SKILL.md overwritten through Leadwright `skill write`, no previous copy kept) + cross-repo contract (Leadwright CLI v2, f67d6d6)",
+  "doubts": [
+    {
+      "severity": "medium",
+      "lens": "concurrency & ordering (unknown outcome)",
+      "claim_under_doubt": "a save whose outcome is unknown is never reported as a definite 'Not saved'",
+      "disproof_attempt": "saveSkillMd only treats a write as maybe-landed when the error body is JSON with `outcomeUnknown: true` or `applied: true`, or when fetch throws. Any other non-2xx goes to `throw new Error(skillSaveErrorText(err))` and shows as 'Not saved: ...'. decodeApiError turns a body that is not JSON into `{ error: 'HTTP <status>' }`, so a 502/504 from a proxy in the path (`tailscale serve` terminating TLS, or the Vite dev proxy while the server restarts) reads as a refusal. Nothing produces this answer until the Hono route returns, and the route waits for the whole CLI call including the skill check (up to SKILL_WRITE_TIMEOUT_MS = 180 s). Leadwright renames the file under the lock BEFORE the check runs (daemon/leadwright-cli-skill-write.ts:199 vs :259). So the most likely cut-off point is after the file was written. The operator reads 'Not saved', but the file holds the draft. Retrying self-heals (the 412 carries current == sent and becomes 'unconfirmed'). An operator who believes the message and closes the dialog, or edits elsewhere, ends up with a wrong picture of what is on disk.",
+      "file": "client/src/lib/skillMdApi.ts (saveSkillMd, final `throw new Error(skillSaveErrorText(err))`)",
+      "what_would_resolve_it": "on a write, treat any status/body the route never emits (body not JSON, or status in 500-504/524 without a known `error` code) as outcome unknown and go through afterUnknownOutcome. Or rebut: show that no proxy or gateway can stand between browser and route in any supported profile (loopback, tailscale serve, Vite dev)."
+    },
+    {
+      "severity": "medium",
+      "lens": "hidden coupling & blast radius (draft preservation)",
+      "claim_under_doubt": "the operator's unsaved draft is never lost silently",
+      "disproof_attempt": "The draft lives only in MarkdownEditorDialog state, which is mounted under AssistantContent -> AssistantBody -> AssistantJob. Three paths unmount it without any prompt. (1) Browser back / the phone back gesture: popstate makes react-router navigate inside the single-page app. beforeunload does not fire, and there is no useBlocker anywhere in client/src (grep: none). (2) The page query refetches and errors: AssistantPage.tsx:80 renders the error note whenever `page.isError`, even when data exists, which unmounts the job card and the dialog. TanStack's refetchOnReconnect defaults to true (main.tsx disables only focus), so a phone's network flap refetches the stale page and org-chart queries. If that refetch fails, the content is replaced. (3) The same reconnect refetch returns a changed `view.skill`: `source` is re-memoised, `load` changes identity, and the open effect calls load() -> show() -> setSurface(new file). That overwrites the draft with no stash. The ADR records 'draft kept in state' as accepted, but state is exactly what unmounting discards. The header comment in MarkdownEditorDialog.tsx says the draft 'survives ... a reload'. In fact it is only a beforeunload prompt.",
+      "file": "client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx; client/src/pages/AssistantPage.tsx:80; client/src/components/org/assistant/AssistantSkillMd.tsx",
+      "what_would_resolve_it": "the cheapest fix is a sessionStorage copy of the dirty raw draft, keyed by assistant, skill and loaded hash, offered back on the next open. Or a react-router blocker while dirty, and keep AssistantBody mounted when `page.isError && page.data`. Also correct the 'survives a reload' comment. Or rebut by narrowing the AC4/FR wording to 'within the open dialog'."
+    },
+    {
+      "severity": "low",
+      "lens": "boundary & contract",
+      "claim_under_doubt": "every refusal reads as a correct plain sentence",
+      "disproof_attempt": "`skill show` decodes with `bytes.toString('utf8')`, which is lossy: invalid bytes become U+FFFD (leadwright daemon/leadwright-cli-commands.ts:139). `skill write` refuses a current file that is not valid UTF-8, with reason `skill-md-not-utf8` (skill-write.ts:144). The same refusal is also returned in place of a 412 when a concurrent writer left bytes that are not UTF-8 (conflictOf, :104). The WebUI maps that reason to 'the text contains characters that cannot be written as UTF-8'. That blames the operator's text, while the real cause is the file on disk (or a concurrent change to it). The operator can edit forever and never get past it. Nothing is corrupted: the refusal is safe, only the sentence is wrong.",
+      "file": "client/src/lib/skillMdApi.ts (REASON_TEXT['skill-md-not-utf8'])",
+      "what_would_resolve_it": "rephrase to cover both cases ('the SKILL.md on disk, or the new text, is not valid UTF-8; save the file as UTF-8 in another editor first'). Or rebut as out of scope."
+    },
+    {
+      "severity": "low",
+      "lens": "concurrency & ordering",
+      "claim_under_doubt": "the save lands on the skill the operator loaded",
+      "disproof_attempt": "The `skill_changed` check in org-skill-write.ts compares the state file BEFORE the CLI runs. The CLI re-reads state and resolves the assistant's skill at that moment (writableAssistant) without receiving the expected skill name. The If-Match is a content hash. So if the assistant is re-pointed in the gap to another skill whose SKILL.md has identical bytes, the write goes to the other folder. The window is narrow and needs byte-identical files. The route comment already discloses it.",
+      "file": "server/src/routes/org-skill-write.ts",
+      "what_would_resolve_it": "accept with a written rebuttal (window plus identical-bytes precondition), or have Leadwright take an expected-skill argument later."
+    }
+  ],
+  "summary": "4 doubts: 2 medium, 2 low; none high. Attacked along: reversibility (the write is irreversible by design and disclosed in the dialog's note), concurrency/ordering (If-Match, rename-time recheck under Leadwright's lock, retry after an unknown outcome, 412 with current == sent), boundary/contract (BOM and EOL handling on both sides: client fromSurfaceText vs Leadwright inStyleOf, lossy skill show vs strict write, proxy and non-JSON error shapes), hidden coupling (page and org-chart query lifecycles, source memo identity, MIN_COMPATIBLE bump, project-file editor refactor). Could NOT disprove: byte fidelity. Checked: toSurfaceText/fromSurfaceText for unchanged text, CRLF, BOM, lone CR, no or two trailing newlines, added and removed lines, a changed line in a mixed-ending file; the installed jsdiff 5.2.2 emits removals before additions, which the `replaced` mapping relies on; Leadwright's inStyleOf is the identity on what the client sends, so the unknown-outcome text comparison is sound. Could NOT disprove: conflict protection (hash passed through unchanged, Leadwright rechecks the bytes before rename) or the project-file editor being unchanged (rich path: same load/save/conflict/reload logic, same default banner and footer texts, the close guard and beforeunload apply to raw mode only; the only difference is an extra flex wrapper with no visible effect). The two medium doubts are about the unknown outcome being shown as 'Not saved' behind a proxy, and the draft being lost on in-app navigation, unmount or a source change. The implementer must fix or rebut each before commit."
+}

@@ -91,3 +91,4 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [iterate-2026-12-05-5-go-executes: a proposing watcher's approved answer is sent once; Approve executes (FR-01.79)](iterate-2026-12-05-5-go-executes.md)
 - [Trust indicator: N proposals in a row approved (FR-01.80)](iterate-2026-12-05-9-trust-indicator.md)
 - [The Command Center intent file starts as assumptions](iterate-2026-12-06-u9b1-webui-intent-intent-file.md)
+- [The operator edits an assistant's SKILL.md (FR-01.81)](iterate-2026-12-07-skill-edit.md)

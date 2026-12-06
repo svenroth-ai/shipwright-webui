@@ -72,6 +72,8 @@ export interface AssistantPageView {
 export interface AssistantSkillView {
   skill: string;
   text: string;
+  /** The If-Match of a save (FR-01.81); null from a Leadwright without `skill write`. */
+  hash: string | null;
 }
 
 /** `control.py check` through the Leadwright CLI (decision 7: a hint, never a block). */

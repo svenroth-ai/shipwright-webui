@@ -17,16 +17,17 @@
  */
 
 /** The Leadwright commit the vendored schemas and contract were copied from. */
-export const VENDORED_LEADWRIGHT_REVISION = "4e1c4b3";
+export const VENDORED_LEADWRIGHT_REVISION = "f67d6d6";
 
 /**
  * The oldest Leadwright commit this WebUI works with. 4a927cc is the first of CLI contract version 2 (it can start
  * a task); e5ea56f (wake-session 3B) is the first that accepts `item approve --if-match <rev>` and writes the item
  * fields `answerLength`, `answerSha256`, `notice`, `decidedBy: operator-turn:*`, `consentText` that the Inbox and the
  * answer route (WU 5, FR-01.79) read. The contract version stays 2, so the runtime check cannot tell the two apart;
- * the operator updates Leadwright to this revision or newer.
+ * the operator updates Leadwright to this revision or newer. f67d6d6 (PR 199) is the first with `skill write` and a hash
+ * in `skill show`, which saving a SKILL.md needs (FR-01.81); with an older one the editor says so on open.
  */
-export const MIN_COMPATIBLE_LEADWRIGHT_REVISION = "e5ea56f";
+export const MIN_COMPATIBLE_LEADWRIGHT_REVISION = "f67d6d6";
 
 /** The CLI contract version of that Leadwright; a CLI of any other version is refused (leadwright-cli-client.ts). */
 export const MIN_COMPATIBLE_LEADWRIGHT_CONTRACT_VERSION = 2;
