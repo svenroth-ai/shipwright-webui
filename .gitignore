@@ -124,7 +124,6 @@ client/e2e/.poc-screenshots/
 /.shipwright/config/*.tmp
 !/.shipwright/intent-confirmations.d/
 /.shipwright/compliance/intent-report.json
-/.shipwright/compliance/sbom.cdx.json
 # === END Shipwright canonical .shipwright artifact-ignore (managed) ===
 
 # Triage Inbox (shipwright)
