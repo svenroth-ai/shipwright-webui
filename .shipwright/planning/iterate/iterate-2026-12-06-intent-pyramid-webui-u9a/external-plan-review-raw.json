@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n**Category: edge-case | Severity: medium**\nThe route is scoped per project (`GET /api/external/projects/:projectId/intent-report`) but the design notes only mention one report path (`.shipwright/compliance/intent-report.json`). If reports are per-project, the path construction from `projectId` needs explicit validation/allowlisting; if it's a single shared file, every project will show the same Intent entry and labels even for projects it doesn't describe \u2014 AC4's \"nothing when the report does not know the run\" is only guaranteed if the report's project identity matches the requested one. Clarify the project\u2194report relationship and add a test for the mismatch case.\n\n**Category: edge-case | Severity: low**\n`newer` handling: AC1 covers an unknown *larger* `report_version`, but not an unknown *smaller or equal-but-different* version, and not a `report_version` that's a non-integer. Make sure the reader's comparison is total (e.g., any unrecognized version yields `newer` or `invalid`, never `ok` on a type-coerced match).\n\n**Category: risk | Severity: low**\nThe reader's \"one retry on EBUSY/EPERM/EACCES\" \u2014 confirm a retry on EACCES/EPERM can't loop or mask a permission misconfiguration as `invalid` with a confusing reason. Distinguish transient from persistent failures in the returned reason so ops can tell \"file being written\" from \"file unreadable\".\n\n**Category: dependency | Severity: medium**\nThe wire contract is validated against the *schema's required-key list*, not against output from the real producer (acknowledged in calibration). Since the producer is in a sibling repo and contract is additive, one cheap mitigation: have the mirror-sync test also freeze a snapshot of the expected shape in a shared fixture, and add a note/TODO to run the reader against a real writer output in U9b when the migration lands. Otherwise an additive-but-renamed field on the producer side silently degrades to `invalid` in production.\n\n**Category: risk | Severity: low**\nCross-entry-label performance: AC4 matches scenarios to runs by shared requirement paths. If a report has many scenarios and the log has many entries, do the join with a requirement\u2192scenarios index built once per report rather than a scan per entry. Not a blocker at expected sizes, but it's the kind of thing that degrades quietly.\n\n**Category: approach | Severity: low**\nLabel-as-sibling-button opening the page-owned dialog is sound for a11y (no nested buttons). Just confirm keyboard focus handling: when the dialog closes, focus should return to the invoking label vs. the Documents entry \u2014 pick one and test it, or screen-reader users get dropped at page top when opening from a mid-list label.\n\n## Overall assessment\n\nThe approach is sound and appropriately scoped: reader states, drift guard, and the deliberate spec deviation are all well-reasoned, and the per-project/report identity question is the only gap worth closing before this is fully safe.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Dependency \u00b7 Medium**\n   - **Finding.** The producer-to-reader contract is unverified. The schema-derived fixture checks the consumer\u2019s interpretation, and the mirror test checks agreement between the server and client. A mismatch with the writer\u2019s actual output could silently hide the Intent entry because an `invalid` report is omitted from the Documents panel.\n   - **Suggestion.** Add one fixture emitted by the Shipwright writer at a known revision. Run it through the reader and verify that a known run receives its expected capability and scenario labels. A checked-in fixture keeps the sibling repository out of the test runtime.\n\n2. **Risk \u00b7 Medium**\n   - **Finding.** AC5 is marked complete, but the verification lists targeted Vitest tests and a seeded headless render. That evidence leaves the existing A16 and A16b flows unverified after the changes to the Documents panel and log entry interactions.\n   - **Suggestion.** Run A16 and A16b against the integrated application and record the results. In the seeded render, exercise both Intent buttons and confirm that each opens the report while the original log entry button still performs its existing action.\n\n3. **Security \u00b7 Medium**\n   - **Finding.** The route contract summary covers report states but leaves project access and file resolution unspecified. The endpoint serves a report that can expose internal requirements and scenarios and takes a project ID from the request.\n   - **Suggestion.** Use the compliance routes\u2019 existing project access and resolution path, then read the fixed report path under the resolved project root. Add a route test confirming that a project outside the caller\u2019s permitted scope cannot return report content.\n\nThe existing compliance router, focused structural validation, and shared dialog are proportionate to this change. Before merging, verify the producer contract, run the existing end-to-end flows, and confirm the new endpoint enforces the project boundary.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-06-intent-pyramid-webui-u9a",
+    "at": "2026-12-06T08:59:01.676817+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

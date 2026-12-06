@@ -1,0 +1,7 @@
+{"section":"iterate-2026-12-06-intent-pyramid-webui-u9a","review":[
+{"severity":"low","category":"architecture","file":"client/src/lib/intentReportApi.ts","line":1,"finding":"Response union not covered by the drift guard.","suggestion":"Deferred: low, noted as follow-up."},
+{"severity":"low","category":"correctness","file":".gitignore","line":1,"finding":"sbom.cdx.json ignore line comes from the branch base commit, not this unit.","suggestion":"Not mine; left."},
+{"severity":"low","category":"readability","file":"server/src/core/intent-report-reader.test.ts","line":1,"finding":"Needless export.","suggestion":"Fixed."},
+{"severity":"low","category":"readability","file":"client/src/components/shipslog/LogEntryList.intent.test.tsx","line":1,"finding":"Two mounted trees.","suggestion":"Fixed."},
+{"severity":"low","category":"readability","file":"client/src/styles/ships-log.css","line":1,"finding":"Label button width, padding and focus style.","suggestion":"Fixed."},
+{"severity":"low","category":"readability","file":"server/src/external/compliance/routes.ts","line":1,"finding":"Extra blank line.","suggestion":"Fixed."}],"notes":"No high or medium findings."}

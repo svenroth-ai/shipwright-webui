@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-06-intent-pyramid-webui-u9a",
+  "date": "2026-12-06",
+  "section": "Iterate - feature: intent view in the Ship's Log (U9a)",
+  "title": "Read the intent report in a dedicated reader and show it as one view",
+  "context": "Shipwright publishes the dashboard's page one as intent-report.json; the Command Center showed none of it.",
+  "decision": "A read-only reader with four states (ok, not_applicable, newer, invalid) on the compliance router, a mirrored wire type, one dialog opened from the Documents panel and from per-entry labels; capability labels only from single-capability scenarios.",
+  "consequences": "Reader must follow report_version; applicable:false is treated as version-stable on purpose; labels follow the current report; an invalid report shows no entry.",
+  "rationale": "Option A is the smallest that gives both the page-one view and the per-entry labels; both internal and external architecture reviews approved.",
+  "rejected": "Showing the JSON as a plain document row (no view, no labels); doing nothing.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ""
+}

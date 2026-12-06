@@ -1,0 +1,8 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"AC1-AC5 each have a test; spec reviewer PASS."},
+{"name":"Error Handling","verdict":"pass","note":"Reader never throws: four states, ENOENT = not_applicable, one retry on transient codes, error code only in reasons."},
+{"name":"Security Basics","verdict":"pass","note":"Fixed relative path under the registered project root, JSON parsed in try, fields type-checked, text rendered by React only."},
+{"name":"Test Quality","verdict":"pass","note":"Each state and label rule has a test; mirror drift guard; A16/A16b/A16c e2e 7 passed."},
+{"name":"Performance Basics","verdict":"pass","note":"One shared query per 2 minutes; label join is runs x scenarios, negligible."},
+{"name":"Naming & Structure","verdict":"pass","note":"Files under 300 lines; route lives in the compliance router because the main router is at its bloat cap."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Producer report probed with the producer's own validator (no problems) and the reader's tests; server-client mirror guarded."}]}

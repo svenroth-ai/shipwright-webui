@@ -30,6 +30,7 @@ const setActiveProjectId = vi.fn();
 
 vi.mock("../hooks/useProjects", () => ({ useProjects: () => projectsMock() }));
 vi.mock("../hooks/useRunData", () => ({ useProjectRuns: () => runsMock() }));
+vi.mock("../hooks/useIntentReport", () => ({ useIntentReport: () => ({ data: undefined }) }));
 vi.mock("../hooks/useProjectFilter", () => ({
   useProjectFilter: () => ({ activeProjectId: null, setActiveProjectId }),
 }));

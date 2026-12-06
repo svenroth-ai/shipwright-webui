@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "**Findings**\n\n- Category: bug \u2014 Severity: high\n  File: `server/src/external/compliance/routes.ts` (new route, `app.get(\"/api/external/projects/:projectId/intent-report\"\", ...)`)\n  Finding: The route path string has a stray extra quote \u2014 `\"...intent-report\"\"` \u2014 which is a syntax error; the server will not compile and every route test (`intent-report-route.test.ts`) fails to even load. This also strongly suggests the claimed verification run did not happen against this exact code.\n  Suggestion: Remove the duplicate quote; re-run the server test suite (the route contract test would catch this immediately).\n\n- Category: bug \u2014 Severity: medium\n  File: `client/src/components/shipslog/IntentReportDialog.tsx` (`IntentState`)\n  Finding: `if (isError || !data)` collapses \"query hasn't resolved yet / no data\" into the error sentence \"Could not load the intent report.\" On first mount with `isLoading` false but data still undefined (e.g. disabled query or stale cache miss), the user sees a false error. Also there is no `not_applicable` case text distinct from the default; it falls to \"This project declares no intent\" only via the `default` branch \u2014 acceptable, but the `!data`-as-error path is a real misrender.\n  Suggestion: Treat `!data && !isError && !isLoading` as its own neutral state (or reuse the loading text), and only show the error sentence when `isError` is true.\n\n- Category: test \u2014 Severity: medium\n  File: `server/src/test/intent-report-mirror-sync.test.ts`\n  Finding: The drift guard checks only the six data interfaces (`IntentGrade` \u2026 `IntentReport`) but not the `IntentReportResponse` discriminated union, which is the actual wire envelope (`{ status: \"ok\", report } | \"not_applicable\" | \"newer\" | \"invalid\"`). A client that drops the `newer`/`invalid` variants or renames `reportVersion` passes the guard while the dialog's switch silently breaks.\n  Suggestion: Add a check that the client's `IntentReportResponse` union members match the server's `IntentReportReadResult` statuses (at minimum compare the set of status literals and the `reportVersion` field name).\n\n- Category: edge-case \u2014 Severity: low\n  File: `server/src/core/intent-report-reader.ts` (`parseIntentReport`)\n  Finding: A non-integer or fractional `report_version` (e.g. `1.5`) hits `version > INTENT_REPORT_VERSION`? No \u2014 `1.5 > 1` is true, so it is reported as `newer` with `reportVersion: 1.5`, an impossible producer version. Harmless-ish but the client would print \"version 1.5\". Also `report_version: -1` is `invalid` (good), `1.0` is accepted (fine).\n  Suggestion: Require `Number.isInteger(version)` before the newer check, else `invalid`.\n\n- Category: edge-case \u2014 Severity: low\n  File: `client/e2e/flows/A16c-shipslog-intent-view.spec.ts` (REPORT fixture)\n  Finding: The e2e fixture's summary omits `scenarios_without_path` (fine, reader nulls it) but the dialog then omits the \"scenarios have no path yet\" clause \u2014 the test doesn't assert that branch at all, and no unit test covers `scenariosWithoutPath > 0` rendering. Low risk, but the summary clause is untested behavior.\n  Suggestion: Add one dialog test with `scenariosWithoutPath: 2` asserting the extra sentence renders.\n\n**Overall:** The core logic (reader validation, label attribution, single-capability rule) is sound and well-tested, but the stray quote in `routes.ts` is a compile-blocking defect that must be fixed before this can ship.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "- **Category** bug \u00b7 **Severity** high \u00b7 `server/src/external/compliance/routes.ts:74`  \n  **Finding** An extra double quote after `/intent-report` makes the compliance router a TypeScript syntax error. The new endpoint and the existing compliance endpoint both depend on this module, so the change also blocks AC5.  \n  **Suggestion** Remove the extra quote and run the server build and both route test suites.\n\n- **Category** spec \u00b7 **Severity** medium \u00b7 `server/src/core/intent-report-reader.ts:174`  \n  **Finding** The reader checks for a newer version before honoring `applicable: false`. A report with `report_version: 2` and `applicable: false` returns `newer`, so the Documents panel shows an Intent entry for a project that declares no intent. AC1 requires `not_applicable` when the flag is false.  \n  **Suggestion** Check `applicable === false` immediately after confirming the JSON root is an object, and add a test for a newer non-applicable report.\n\n- **Category** test \u00b7 **Severity** low \u00b7 `server/src/external/intent-report-route.test.ts:42`  \n  **Finding** The route contract tests cover `newer` and `not_applicable` responses but omit `ok` and `invalid`. The suite could pass if the route dropped the valid report payload or the invalid reason.  \n  **Suggestion** Parameterize the pass-through test over all four reader states and assert the complete response body and HTTP status for each.\n\n**Overall assessment \u2014 block.** The syntax error prevents the shared router from loading. The implementation approach is sound, with targeted fixes needed for state handling and route coverage.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-06-intent-pyramid-webui-u9a",
+    "at": "2026-12-06T09:07:51.478270+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

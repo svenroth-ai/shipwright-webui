@@ -17,9 +17,11 @@
 import { useState } from "react";
 
 import { useShipsLogDocs } from "../../hooks/useShipsLogDocs";
+import { useIntentReport } from "../../hooks/useIntentReport";
 import type { ShipsLogDocRow } from "../../lib/shipsLogDocsApi";
 import { ShipsLogSpecsTabs } from "./ShipsLogSpecsTabs";
 import { ShipsLogDocList } from "./ShipsLogDocList";
+import { ChevronRight } from "lucide-react";
 import { SmartViewerModal } from "../external/SmartViewer/SmartViewerModal";
 
 interface GroupProps {
@@ -82,7 +84,33 @@ function PendingDocUpdates({ rows, skipped, unreadable, onOpen }: {
   );
 }
 
-export function ShipsLogDocumentsPanel({ projectId }: { projectId: string }) {
+/**
+ * The "Intent" entry (intent pyramid U9a): one row that opens the intent view.
+ * Shown only when the project has an intent report to read (a valid one, or one
+ * from a newer Shipwright that the view explains); a project without intent.md
+ * looks exactly as before.
+ */
+function IntentEntry({ projectId, onOpen }: { projectId: string; onOpen: () => void }) {
+  const { data } = useIntentReport(projectId);
+  if (data?.status !== "ok" && data?.status !== "newer") return null;
+  return (
+    <DocGroup title="Intent" loading={false} loadError={false}>
+      <button type="button" className="logentry" data-testid="shipslog-intent-entry" onClick={onOpen}>
+        <span className="le-title">Intent</span>
+        <ChevronRight className="le-chev" size={15} />
+      </button>
+    </DocGroup>
+  );
+}
+
+export function ShipsLogDocumentsPanel({
+  projectId,
+  onOpenIntent,
+}: {
+  projectId: string;
+  /** Opens the intent view (owned by the page, shared with the log entries). */
+  onOpenIntent?: () => void;
+}) {
   const { data, isLoading, isError } = useShipsLogDocs(projectId);
   const [openPath, setOpenPath] = useState<string | null>(null);
 
@@ -126,6 +154,8 @@ export function ShipsLogDocumentsPanel({ projectId }: { projectId: string }) {
           />
         </div>
       </DocGroup>
+
+      {onOpenIntent ? <IntentEntry projectId={projectId} onOpen={onOpenIntent} /> : null}
 
       <PendingDocUpdates
         rows={bundle?.pendingDocUpdates ?? []}

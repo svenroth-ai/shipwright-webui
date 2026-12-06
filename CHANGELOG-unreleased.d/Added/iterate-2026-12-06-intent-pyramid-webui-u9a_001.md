@@ -1,0 +1,1 @@
+Ship's Log: an Intent entry in the Documents panel opens the project's intent report (grade line, capabilities, key scenarios), and logbook entries show the scenarios and capabilities their run touched.
