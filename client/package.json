@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "check:bundle": "node build/bundle-budget.mjs --json",
     "test": "vitest",
     "test:ui": "vitest --ui",
     "lint": "oxlint .",

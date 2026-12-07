@@ -1,0 +1,40 @@
+{
+  "items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.38",
+      "new_text": "Given the installed Command Center, when a browser that accepts compressed content requests one of the app's script or style files, then the file arrives compressed and unpacks to exactly the content of the uncompressed file; a browser that accepts no compression still gets the plain file.",
+      "files": ["server/src/core/static-delivery.ts", "client/build/precompress.mjs"]
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.38",
+      "new_text": "Given the installed Command Center, when a browser requests one of the app's versioned script or style files, then the answer tells the browser to keep the file for a year without asking again, while the start page and every screen address are checked with the server on each visit.",
+      "files": ["server/src/core/static-delivery.ts", "server/src/index.ts"]
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.38",
+      "new_text": "Given the installed Command Center, when a browser asks for an app file that does not exist, then the answer is not found and never the start page.",
+      "files": ["server/src/core/static-delivery.ts", "server/src/index.ts"]
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.38",
+      "new_text": "Given a finished build of the Command Center, when its size is checked, then the script the start page loads first is smaller than 400,000 bytes compressed, and the check fails and names the measured size when it is larger.",
+      "files": ["client/build/bundle-budget.mjs", "client/build/deliveryPlugin.mjs", "client/src/router.tsx"]
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.38",
+      "new_text": "Given the Command Center is open, when a screen is opened by its address or reloaded, then that screen shows its own heading with the navigation visible, and while the screen is still loading the content area shows a still placeholder without animation.",
+      "files": ["client/src/router.tsx", "client/src/components/common/RouteFallback.tsx"]
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.38",
+      "new_text": "Given a browser tab that was opened before the Command Center was updated, when the operator opens a screen whose files the server no longer has, then the tab reloads itself once and shows the screen, and a second failure shows the error screen with a reload button instead of reloading again.",
+      "files": ["client/src/lib/lazyPage.ts", "client/src/router.tsx"]
+    }
+  ]
+}

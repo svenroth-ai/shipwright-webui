@@ -42,6 +42,41 @@ function ensureBuilt(workspace, distRel) {
   }
 }
 
+/**
+ * Refuse a client build that did not go through the delivery step (iterate-
+ * 2026-12-07-frontend-delivery-performance, AC10): `client/dist/.delivery.json`
+ * (written by client/build/deliveryPlugin.mjs only on success) must exist and
+ * every sibling it lists must be on disk. An assertion only - never a second
+ * compression path. Pure over `distDir` so it is unit-testable.
+ * @param {string} distDir
+ */
+export function assertClientDelivery(distDir) {
+  const markerPath = path.join(distDir, ".delivery.json");
+  if (!existsSync(markerPath)) {
+    throw new Error(
+      `${distDir} has no .delivery.json marker - it was not built by the current client build (rebuild: cd client && npm run build)`,
+    );
+  }
+  let marker;
+  try {
+    marker = JSON.parse(readFileSync(markerPath, "utf-8"));
+  } catch {
+    throw new Error(`${markerPath} is not valid JSON - rebuild the client`);
+  }
+  if (!marker || !Array.isArray(marker.files)) {
+    throw new Error(`${markerPath} lists no files - rebuild the client`);
+  }
+  const missing = [];
+  for (const f of marker.files) {
+    for (const [flag, ext] of [["br", ".br"], ["gz", ".gz"]]) {
+      if (f[flag] && !existsSync(path.join(distDir, f.file + ext))) missing.push(f.file + ext);
+    }
+  }
+  if (missing.length > 0) {
+    throw new Error(`compressed file(s) listed in .delivery.json are missing from ${distDir}: ${missing.slice(0, 5).join(", ")}`);
+  }
+}
+
 /** Fresh copy src → dst (dst wiped first so a stale build never lingers). */
 function stageDir(srcAbs, dstRel) {
   const dst = path.join(PKG, dstRel);
@@ -101,6 +136,7 @@ function readPublishedVersion() {
 function main() {
   ensureBuilt("server", "dist");
   ensureBuilt("client", "dist");
+  assertClientDelivery(path.join(REPO, "client", "dist"));
 
   stageDir(path.join(REPO, "server", "dist"), "server/dist");
   stageDir(path.join(REPO, "client", "dist"), "client/dist");

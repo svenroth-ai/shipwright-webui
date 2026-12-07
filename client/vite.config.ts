@@ -5,6 +5,8 @@ import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { resolveViteHost } from './src/lib/resolveViteHost';
 import { resolveProxyTarget } from './src/lib/resolveProxyTarget';
+// @ts-expect-error plain .mjs build helper without type declarations
+import { deliveryPlugin } from './build/deliveryPlugin.mjs';
 import type { TailscaleIpExec } from './src/lib/resolveTailscaleIp';
 
 // Dev-server bind + /api proxy target both follow:
@@ -72,7 +74,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), deliveryPlugin()],
     envDir: repoRoot,
     resolve: {
       alias: {
