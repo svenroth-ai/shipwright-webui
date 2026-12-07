@@ -1,7 +1,7 @@
 # Campaign units: mobile-app
 
 Repo: shipwright-webui. Campaign `mobile-app`. Brief:
-`.shipwright/planning/campaigns/2026-12-07-mobile-app-BRIEF.md` (rev 2). The
+`.shipwright/planning/campaigns/2026-12-07-mobile-app-BRIEF.md` (rev 3). The
 live unit specs under `.shipwright/planning/iterate/campaigns/mobile-app/`
 are generated from the sections below; every unit also carries the "Common"
 block. Complexity floor for every unit: medium (forces the plan and code
@@ -30,8 +30,10 @@ Launch / Resume (32 px visual, 44 px hit area), filters in a sheet, the card
 menu as an action sheet, move with undo toast. Tablet: flatter cards. Undo is
 offered only for a pure column move (`/column`), only after the move
 succeeded, and applies only while the card is still in the column that move
-produced. A move that takes a card out of Done goes through `/reopen`
-(CLAUDE.md DO-NOT #23): show a toast without Undo and record the deviation.
+produced. Show no undo toast for a move that goes through `/reopen` (out of
+Done, CLAUDE.md DO-NOT #23) or through `/close` (a move to Done that ends a
+running session, added by the separate assistant-work UI iterate; keep its
+confirmation), and record the deviation.
 New Task, Edit task and Continue pipeline open as a full-height sheet on the
 phone with every field kept (including Runtime and model overrides). Plain
 Claude start stays reachable. Baselines: board.png, board-launch-failed.png.

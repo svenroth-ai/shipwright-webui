@@ -1,7 +1,7 @@
 # Campaign brief: the Command Center as an app on phone and tablet (`mobile-app`)
 
-Date: 2026-12-07. Status: rev 2 (after the plan review), campaign definition
-only, nothing built. Branch strategy: `serial`. Unit details:
+Date: 2026-12-07. Status: rev 3 (plan review, then the merged shell), campaign
+definition only, nothing built. Branch strategy: `serial`. Unit details:
 `2026-12-07-mobile-app-UNITS.md` next to this file.
 
 Start (only after section 2 holds):
@@ -24,13 +24,9 @@ merged mobile shell.
   the 400,000-byte first-load budget inside `vite build`).
 - `touch-foundations` is merged (PR #690: 16 px inputs on touch, 12 px minimum
   text, safe areas, translucent scrollbars, 44 px targets).
-- `mobile-shell` is merged (width classes, tab bar, icon rail, sheet
-  component, shared segmented control, header search API, undo toast).
-- This brief carries section 8 "Shell API" on `origin/main`: the supervising
-  session adds it after the shell merged, with the exact file paths and exports
-  of the width-class hook, sheet, segmented control, header-search
-  registration, undo toast and the tab-bar height token, and any Playwright
-  project the shell added.
+- `mobile-shell` is merged (PR #693: width classes, tab bar, icon rail, sheet
+  component, shared segmented control, header search API, undo toast; see
+  section 8).
 
 If one is missing, stop and report; do not rebuild it inside a unit.
 
@@ -90,12 +86,11 @@ the absolute path `C:\01_Development\shipwright-webui\Spec\prototype-app\`
   overflow; no clipped tab or chip label; on touch no target below 44 x 44 px,
   no text below 12 px, no input below 16 px; the last element of each scroller
   is above the tab bar.
-- Playwright set-up (`client/playwright.config.ts`): a new touch spec is added
-  to the `mobile-chromium` testMatch and to the `chromium` testIgnore list.
-  820 x 1180 touch runs in a `tablet-touch` project (chromium, hasTouch,
-  isMobile); the first unit that finds none adds it. An existing phone spec
-  that tests a layout the unit replaces is updated in that unit with the reason
-  in the unit result, never deleted silently.
+- Playwright set-up: follow `client/e2e/flows/113-mobile-shell.spec.ts`, which
+  runs in the `chromium` project and sets width and touch per block with
+  `test.use({ hasTouch, isMobile, viewport })`. No new Playwright project. An
+  existing phone spec that tests a layout the unit replaces is updated in that
+  unit with the reason in the unit result, never deleted silently.
 - Visual baselines exist for desktop only (1280 x 800). They are regenerated
   only through `.github/workflows/visual-baselines.yml`
   (`gh workflow run visual-baselines.yml --ref <branch> -f ref=<branch>`);
@@ -130,3 +125,30 @@ app); findings become follow-up iterates.
   and 11), header search (units 2, 6 and 8), the `triage-row` styles (units 5
   and 6). A unit that touches one re-runs the other unit's E2E spec.
 - A failed precondition or an unexpected changed baseline: stop and report.
+
+## 8. Shell API (as merged with PR #693; paths under `client/src/`)
+
+- **Width and input:** `hooks/useWidthClass.ts` exports `useWidthClass()`
+  (`compact` under 600 px, `medium` 600 to 1199, `expanded` from 1200) and
+  `useInputMode()` (`touch` / `mouse`). Constants in `lib/widthClass.ts`; CSS
+  keys on `html[data-width]` and `html[data-input]` (`styles/shell.css`).
+- **Sheet:** `components/common/Sheet.tsx`, `<Sheet open onOpenChange title
+  initialDetent="half"|"full" anchorRef? hideTitle?>`. Bottom sheet when
+  compact, otherwise right-hand panel or anchored popover.
+- **Segmented control:** `components/common/SegmentedControl.tsx`,
+  `<SegmentedControl options value onChange label>`. No consumer yet.
+- **Header search:** pass `search` (`HeaderSearchApi` from
+  `components/shell/HeaderSearch.tsx`) to `components/common/PageHead.tsx`.
+  Task Board and Triage already have it; units 2 and 6 keep it, unit 8 adds it.
+- **Undo toast:** `showUndoToast({ message, onUndo })` from `lib/undoToast.ts`;
+  `<ToastRegion/>` is mounted by the shell. Every toast has an Undo button. No
+  consumer yet.
+- **Tab bar:** `components/shell/TabBar.tsx`. There is no height token: the bar
+  is a sibling below the page area in `layouts/MainLayout.tsx`, so screens add
+  no bottom padding for it.
+- **Already there, reuse:** the task card menu is an action sheet on the phone
+  (`components/external/TaskCardActionSheet.tsx`); the More page is
+  `pages/MorePage.tsx`; unit tests set a width with `test/viewport.ts`.
+- **Still on the old 768 / 1024 breakpoints:** Task Detail, Mission and the
+  wizard (`hooks/useIsCompactViewport.ts`). The unit that restyles one moves it
+  to the width classes. A phone in landscape (844 px) counts as `medium`.
