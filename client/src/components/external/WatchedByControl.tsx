@@ -3,6 +3,10 @@
  * Leadwright assistant on a session (`leadwright watch set`) or takes it off (`watch clear`); the assistant then
  * answers that session's questions: itself when it is in stage Acts, as a proposal in the Inbox when it is in Proposes.
  *
+ * A chip ("Watched by nobody" / "Watched by <name>") that opens the choices. It sits in the Mission tab row, on a
+ * phone in the Info view (`placement`). The change's state lives in the shared mutation cache, so a running change
+ * or its error survives the move between those two places.
+ *
  * Presence gating (WU B1): no leadwright.json (404 `leadwright_absent`), a host outside the allowlist, a request that
  * never reached the server, and a Leadwright without any assistant show NOTHING, so a user without Leadwright sees
  * nothing new. A server refusal of any other kind is said in one line (broken is not absent).
@@ -10,14 +14,15 @@
  * Both calls go through the server, which passes the operator secret to the CLI on stdin; the secret never reaches
  * this page. Nothing here writes into the session: the control only records who watches it.
  */
-import { useId, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useId, useRef, useState } from "react";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, ChevronDown, Eye, X } from "lucide-react";
 
 import { decisionErrorText, outcomeUnknown } from "../assistant-items/assistantItemModel";
 import { ApiError } from "../../lib/externalApi";
 import { itemKeys } from "../../lib/itemsApi";
 import { changeTaskWatch, fetchTaskWatch, watchKeys, type WatchCandidateView } from "../../lib/watchApi";
-import { AssistantPill } from "./TaskCardAssistantPill";
+import { Sheet } from "../common/Sheet";
 
 const QUIET = new Set(["leadwright_absent", "host_not_allowed"]);
 
@@ -59,26 +64,62 @@ export function watchErrorText(err: unknown): string {
 
 const optionText = (c: WatchCandidateView): string => `${c.name} (${c.stage}${c.status === "inactive" ? ", inactive" : ""})`;
 
-export function WatchedByControl({ taskId }: { taskId: string }) {
+type Stage = WatchCandidateView["stage"];
+const STAGES: { stage: Stage; label: string }[] = [
+  { stage: "watches", label: "Watches" },
+  { stage: "proposes", label: "Proposes" },
+  { stage: "acts", label: "Acts" },
+];
+
+/** The light surface the Shiplog link next to it uses; `compact-tab-surface` keeps dark text on the photo. */
+const SURFACE = "compact-tab-surface rounded-lg border border-[var(--line)] bg-white shadow-sm";
+
+interface Option {
+  id: string | null;
+  label: string;
+  stage: Stage | null;
+}
+
+export function WatchedByControl({ taskId, placement }: { taskId: string; placement: "row" | "panel" }) {
   const qc = useQueryClient();
-  const labelId = useId();
-  const [choice, setChoice] = useState("");
+  const hintId = useId();
+  const [open, setOpen] = useState(false);
+  const chipRef = useRef<HTMLButtonElement>(null);
+  const currentRef = useRef<HTMLButtonElement>(null);
+  const mutationKey = ["org", "task-watch-change", taskId];
   const query = useQuery({ queryKey: watchKeys.task(taskId), queryFn: () => fetchTaskWatch(taskId), retry: false, refetchOnWindowFocus: false, staleTime: 30_000 });
   const change = useMutation({
+    mutationKey,
+    // Long enough to survive a move between tab row and Info view, short enough not to greet a later visit.
+    // Accepted: an error of a moved (or nowhere mounted) control expires after this time.
+    gcTime: 30_000,
     mutationFn: (assistant: string | null) => changeTaskWatch(taskId, assistant),
-    onSuccess: () => setChoice(""),
-    // Also after a failure: a lost reply may have changed it anyway.
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: watchKeys.task(taskId) });
-      void qc.invalidateQueries({ queryKey: itemKeys.list }); // an open item's wording depends on who watches
-    },
+    // Also after a failure: a lost reply may have changed it anyway. Returned, so "pending" lasts until re-read.
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: watchKeys.task(taskId) }),
+        qc.invalidateQueries({ queryKey: itemKeys.list }), // an open item's wording depends on who watches
+      ]),
   });
+  const runs = useMutationState({ filters: { mutationKey }, select: (m) => m.state });
+  const last = runs[runs.length - 1];
+  const pending = last?.status === "pending";
+  const clearRuns = () => {
+    const cache = qc.getMutationCache();
+    for (const m of cache.findAll({ mutationKey })) cache.remove(m);
+    change.reset();
+  };
+  const dismiss = () => {
+    clearRuns();
+    chipRef.current?.focus();
+  };
 
   if (query.isPending) return null;
-  if (query.isError) {
+  // Only a failed FIRST read replaces the control: a failed re-read must not hide the error of a change.
+  if (query.isError && !query.data) {
     if (!(query.error instanceof ApiError) || QUIET.has(query.error.code)) return null;
     return (
-      <p className="m-0 px-3 pb-2 text-[12px] text-[var(--muted)] md:px-[22px]" data-testid="task-watch-error">
+      <p className={`${SURFACE} m-0 min-w-0 max-w-[260px] px-2.5 py-1 text-[12px] leading-tight text-[var(--body)]`} data-testid="task-watch-error">
         Who watches this session could not be read.
       </p>
     );
@@ -86,55 +127,107 @@ export function WatchedByControl({ taskId }: { taskId: string }) {
   const view = query.data;
   if (!Array.isArray(view.candidates)) return null; // not a watch view (an older server): show nothing
   if (view.assistantId === null && view.candidates.length === 0) return null; // nothing to choose from
-  const chosen = view.candidates.find((c) => c.id === choice) ?? null;
-  const hint = stageHint(view.assistantId === null ? (chosen?.stage ?? null) : view.stage);
+
+  const watcher = view.assistantId === null ? null : (view.assistantName ?? view.assistantId);
+  const options: Option[] = [
+    { id: null, label: "Nobody", stage: null },
+    ...view.candidates.map((c) => ({ id: c.id, label: optionText(c), stage: c.stage })),
+  ];
+  // A watcher that is no longer offered (archived) is still the current choice.
+  if (view.assistantId !== null && !view.candidates.some((c) => c.id === view.assistantId)) {
+    options.push({ id: view.assistantId, label: view.stage ? `${watcher} (${view.stage})` : String(watcher), stage: view.stage });
+  }
+  const shownStages = STAGES.filter((s) => options.some((o) => o.stage === s.stage));
+  const busy = last?.variables === null ? "Stopping…" : "Setting…";
+  const text = pending ? busy : `Watched by ${watcher ?? "nobody"}`;
+
+  const choose = (id: string | null) => {
+    setOpen(false);
+    if (id === view.assistantId || pending) return;
+    clearRuns();
+    change.mutate(id);
+  };
 
   return (
-    <div className="w-full px-3 pb-2 md:px-[22px]" data-testid="task-watch">
-      <div className="flex flex-wrap items-center gap-2 text-[12px]">
-        <span id={labelId} className="font-semibold">
-          Watched by
-        </span>
-        {view.assistantId !== null ? (
-          <>
-            <AssistantPill name={view.assistantName ?? view.assistantId} label={`Watched by assistant ${view.assistantName ?? view.assistantId}`} testId="task-watch-assistant" suffix={view.stage} />
-            <button type="button" className="ax-btn2" disabled={change.isPending} onClick={() => change.mutate(null)} data-testid="task-watch-clear">
-              {change.isPending ? "Stopping…" : "Stop watching"}
-            </button>
-          </>
-        ) : (
-          <>
-            <select
-              aria-labelledby={labelId}
-              value={choice}
-              onChange={(e) => setChoice(e.target.value)}
-              disabled={change.isPending}
-              className="h-8 max-w-full rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-[12px] pointer-coarse:min-h-[44px]"
-              data-testid="task-watch-select"
-            >
-              <option value="">No one</option>
-              {view.candidates.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {optionText(c)}
-                </option>
-              ))}
-            </select>
-            <button type="button" className="ax-btn2" disabled={change.isPending || choice === ""} onClick={() => change.mutate(choice)} data-testid="task-watch-set">
-              {change.isPending ? "Setting…" : "Watch this session"}
-            </button>
-          </>
+    <div className={`relative flex min-w-0 ${placement === "panel" ? "flex-col items-start gap-1.5" : "items-center"}`} data-testid="task-watch">
+      <button
+        ref={chipRef}
+        type="button"
+        className={`${SURFACE} inline-flex min-h-11 min-w-0 max-w-full items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold text-[var(--body)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent,#0E7A6B)] md:text-[13px] lg:min-h-9 pointer-coarse:min-h-11`}
+        // aria-disabled, not disabled: focus returns here when the menu closes and must not be lost.
+        aria-disabled={pending || undefined}
+        aria-busy={pending || undefined}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={pending ? busy : `Watched by: ${watcher ?? "nobody"}`}
+        title={text}
+        data-testid="task-watch-chip"
+        onClick={() => {
+          if (!pending) setOpen(true);
+        }}
+      >
+        <Eye size={14} aria-hidden="true" className="shrink-0" />
+        <span className="truncate">{text}</span>
+        <ChevronDown size={13} aria-hidden="true" className="shrink-0" />
+      </button>
+
+      {last?.status === "error" && (
+        <div
+          role="alert"
+          className={`${SURFACE} flex items-start gap-1 py-1 pl-2.5 pr-1 text-[12px] ${placement === "row" ? "absolute right-0 top-full z-40 mt-1 w-[min(300px,80vw)]" : "w-full"}`}
+          data-testid="task-watch-change-error"
+        >
+          <span className="min-w-0 flex-1 py-1.5 text-[var(--color-error,#B91C1C)]">{watchErrorText(last.error)}</span>
+          <button type="button" aria-label="Dismiss" onClick={dismiss} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--body)] pointer-coarse:h-11 pointer-coarse:w-11">
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      <Sheet
+        open={open}
+        onOpenChange={setOpen}
+        title="Watched by"
+        anchorRef={chipRef}
+        testId="task-watch-sheet"
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          currentRef.current?.focus();
+        }}
+      >
+        <div className="sw-actions" data-testid="task-watch-menu">
+          {options.map((o) => {
+            const current = o.id === view.assistantId;
+            return (
+              <button
+                key={o.id ?? ""}
+                ref={current ? currentRef : undefined}
+                type="button"
+                className="sw-action"
+                aria-current={current ? "true" : undefined}
+                aria-describedby={o.stage ? `${hintId}-${o.stage}` : undefined}
+                data-testid={o.id === null ? "task-watch-none" : `task-watch-option-${o.id}`}
+                onClick={() => choose(o.id)}
+              >
+                <Check size={16} aria-hidden="true" className={current ? "shrink-0" : "invisible shrink-0"} />
+                <span className="min-w-0 break-words">{o.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {shownStages.length > 0 && (
+          <dl className="m-0 border-t border-[var(--color-border)] px-5 pb-4 pt-3 text-[12px] leading-snug text-[var(--body,#44403C)]">
+            {shownStages.map((s) => (
+              <div key={s.stage} className="mb-2 last:mb-0">
+                <dt className="font-semibold text-[var(--color-text)]">{s.label}</dt>
+                <dd className="m-0" id={`${hintId}-${s.stage}`} data-testid={`task-watch-hint-${s.stage}`}>
+                  {stageHint(s.stage)}
+                </dd>
+              </div>
+            ))}
+          </dl>
         )}
-      </div>
-      {hint !== "" && (
-        <p className="m-0 mt-1 text-[12px] text-[var(--muted)]" data-testid="task-watch-hint">
-          {hint}
-        </p>
-      )}
-      {change.isError && (
-        <p role="alert" className="m-0 mt-1 text-[12px] text-[var(--err)]" data-testid="task-watch-change-error">
-          {watchErrorText(change.error)}
-        </p>
-      )}
+      </Sheet>
     </div>
   );
 }

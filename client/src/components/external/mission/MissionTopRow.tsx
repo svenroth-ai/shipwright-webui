@@ -34,7 +34,6 @@ import { ResumeCTA } from "../TaskDetailHeader/ResumeCTA";
 import { LaunchFailureRecovery } from "../TaskDetailHeader/LaunchFailureRecovery";
 import { TitleEdit } from "../TaskDetailHeader/TitleEdit";
 import { HeaderMenu } from "../TaskDetailHeader/HeaderMenu";
-import { WatchedByControl } from "../WatchedByControl";
 import { useTerminalExpanded } from "../../../hooks/useTerminalExpanded";
 import { Instruments } from "./Instruments";
 import { MissionMetaLine } from "./MissionMetaLine";
@@ -288,8 +287,6 @@ export function MissionTopRow({ task, modelName }: Props) {
         <LaunchFailureRecovery task={task} onError={setCtaError} />
       </div>
     )}
-    {/* WU 12: "Watched by" (operator only); renders nothing without Leadwright. */}
-    <WatchedByControl taskId={task.taskId} />
     </>
   );
 }

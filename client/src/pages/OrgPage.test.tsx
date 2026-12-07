@@ -185,6 +185,9 @@ describe("OrgPage — presence-state branches", () => {
     // eslint-disable-next-line no-bitwise
     expect(sharedDocs.compareDocumentPosition(leadList) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByTestId("lead-card")).toHaveLength(1);
+    // The buttons sit on the dark title bar: their cluster flips the colour aliases to light values.
+    expect(screen.getByTestId("org-inventory-link").closest(".chrome-dark-controls")).not.toBeNull();
+    expect(screen.getByTestId("org-new-lead-button").closest(".chrome-dark-controls")).not.toBeNull();
     expect(screen.getByTestId("org-inventory-link")).toHaveAttribute("href", "/org/inventory");
     // WU 14B: the lead card's name opens that assistant's own page.
     expect(screen.getByTestId("lead-page-link")).toHaveAttribute("href", "/org/assistants/acme-lead");

@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n- **Category: approach** \u2014 **Severity: medium** \u2014 The guard test is the riskiest piece of the plan. It builds a static import-graph walker plus CSS selector parsing (\"anchor classes\") in one shot. Anchor-class extraction from raw CSS is fragile: compound selectors, pseudo-classes, `:global`, CSS modules/scoping, and classes that exist in both a route-scoped and global stylesheet (you handle the latter, but \"also defines\" needs exact-match semantics, not substring) all produce false positives/negatives. A false positive blocks unrelated future work; a false negative silently defeats the test's purpose.\n  **Suggestion:** Keep the guard, but scope it to the known failure mode: for each lazy route, assert that every stylesheet defining classes used by that route's components is reachable from the route's static imports. Validate the walker against the known red case (AssistantPage) and one known-green case before trusting it. Also confirm the build tool makes the static import graph statically analyzable \u2014 dynamic `import()` with computed paths would break the walker.\n\n- **Category: risk** \u2014 **Severity: medium** \u2014 Step 1 says AssistantPage sub-components get edited \"whatever the guard test reports.\" That's an open-ended scope driven by a brand-new, unproven heuristic. If the guard over-reports, the fix sprays `ships-log.css` imports (or worse, stylesheet reordering) across many files, which can change cascade order and break currently-styled routes.\n  **Suggestion:** Cap the fix to the minimum set that turns the AssistantPage case green, and verify no cascade-order regressions on the Ship's Log route in the E2E (you already plan screenshots there \u2014 make the \"same computed padding\" assertion explicit for both load paths).\n\n- **Category: edge-case** \u2014 **Severity: medium** \u2014 Contrast \u2265 4.5:1 is measured \"against what is behind them,\" and the header sits over a photo. Photo content varies; a passing seed screenshot can mask a real-world failure. Also the criterion covers three specific labels but the chip-on-photo treatment for \"Watched by\" (light surface borrowed from Shiplog link) is not covered by any contrast criterion.\n  **Suggestion:** Add the \"Watched by\" chip text to the contrast measurement set, and either test against a deliberately low-contrast photo or assert the chip's own solid background color rather than the photo pixels.\n\n- **Category: dependency** \u2014 **Severity: low** \u2014 The plan mounts the chip on a \"width class\" (compact / not compact) but never states where that width class comes from. If no existing breakpoint mechanism exists, this is a hidden new dependency (matchMedia listener, SSR hydration, resize handling) that affects `MissionTabRow` and `MissionInfoPanel` independently \u2014 the chip could mount in both or neither during a resize.\n  **Suggestion:** Name the source of truth for the breakpoint and ensure exactly-one-mount is tested across the 600px boundary (resize test), not just at 390 and 1440.\n\n- **Category: edge-case** \u2014 **Severity: low** \u2014 The Sheet-as-menu on desktop is described as \"anchored popover wider.\" Keyboard support criteria apply; the plan lists `aria-haspopup=\"dialog\"` but doesn't cover focus management for the shared Sheet (focus trap, return focus to chip on dismiss). If the shared Sheet already handles this, fine \u2014 but confirm, since the acceptance criterion requires keyboard operation.\n  **Suggestion:** Verify/reuse the Sheet's existing focus behavior; add a keyboard-path E2E assertion (Tab to chip, Enter opens, arrow/Tab selects, Escape closes, focus returns).\n\n- **Category: edge-case** \u2014 **Severity: low** \u2014 \"A current watcher missing from the candidates is listed too\" \u2014 good catch in the plan, but the interaction is underspecified: what does the change-error flow do if the watcher API returns success but the candidate list refresh fails? The `role=\"alert\"` box is specified for change errors only.\n  **Suggestion:** Minor \u2014 just specify that a failed candidates refresh reuses the same alert surface so two error styles don't diverge.\n\n- **Category: approach** \u2014 **Severity: low** \u2014 Spec says \"Stage hints \u2026 are unchanged\" while the Design Notes say hints move into the menu. These read as in tension; a reviewer/sign-off could interpret \"unchanged\" as \"same location.\" Since the design note gives a rationale (readable before a choice), proceed, but flag the interpretation explicitly in the run record so acceptance isn't contested later.\n\n## Overall Assessment\n\nThe plan is well-scoped and the rejected alternative (moving styles into `index.css`) is correctly rejected. The main risk is the guard test: it's the right idea but its heuristic needs validation against known cases before it drives open-ended edits, and the contrast/breakpoint mechanics need their sources of truth named.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** approach \u00b7 **Severity** medium  \n   **Finding.** The guard\u2019s class-level exemption can miss the defect it is meant to catch. If global CSS defines `.ships-log` and a route stylesheet defines `.ships-log .sheet-h`, exempting the shared `.ships-log` anchor can let missing padding pass the guard.  \n   **Suggestion.** Keep the check focused on route-owned selectors and account for the selector that carries the scoped rule when an anchor is shared. Add a guard fixture for that overlap and verify that the test fails before the assistant imports are added.\n\n2. **Category** dependency \u00b7 **Severity** medium  \n   **Finding.** The guard depends on resolving the same imports as the app. The plan leaves alias imports, barrel re-exports, CSS `@import`, and the application\u2019s eager stylesheet imports unspecified. It also needs to preserve the direction of lazy dependencies so a route cannot take credit for CSS loaded only after a child opens.  \n   **Suggestion.** Check which of these patterns the repo actually uses and reuse its existing resolver or parser where available. Verify the route-to-child boundary with a small fixture and make unresolved local imports fail with a useful diagnostic.\n\n3. **Category** risk \u00b7 **Severity** high  \n   **Finding.** Mounting separate watcher controls in the tab row and Info panel can discard pending state or feedback when the viewport crosses 600px or the user leaves Info during a request. If the replacement control reads before the write settles, it can show a stale watcher or permit a second change.  \n   **Suggestion.** Keep watcher data, mutation state, and feedback in the existing shared mission owner if one exists, or in the nearest parent that survives both placements. Test a delayed write across a layout or Info-view transition and verify the settled label and error behavior.\n\n4. **Category** edge-case \u00b7 **Severity** medium  \n   **Finding.** Keyboard selection alone does not verify focus recovery. The one-tap flow can close the Sheet while its trigger is disabled for a pending write or removed by a layout change. The 390px and 1440px checks also leave the exact placement boundary untested.  \n   **Suggestion.** Verify focus on open, Escape dismissal, and focus return after selection. Use a visible fallback when the trigger disappears. Check that exactly one chip renders at 599px and 600px when Info is active.\n\nThe route-local imports and reuse of the existing header and Sheet treatments fit the scope. Tighten the guard\u2019s ownership check and define watcher state and focus behavior across placement changes before implementation.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-07-org-ui-fixes",
+    "at": "2026-12-07T22:15:33.164919+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}
