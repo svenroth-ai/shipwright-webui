@@ -23,7 +23,7 @@ function publish(next: readonly UndoToast[]): void {
 
 export function showUndoToast(options: { message: string; onUndo: () => void; duration?: number }): number {
   const id = nextId++;
-  publish([...toasts, { id, duration: UNDO_TOAST_MS, ...options }].slice(-MAX_TOASTS));
+  publish([...toasts, { ...options, id, duration: options.duration ?? UNDO_TOAST_MS }].slice(-MAX_TOASTS));
   return id;
 }
 
