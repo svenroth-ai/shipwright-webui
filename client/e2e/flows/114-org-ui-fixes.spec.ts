@@ -235,6 +235,7 @@ test.describe("Watched by on the task page", () => {
     await expect(page.getByTestId("task-watch-error")).toHaveCount(0);
   });
 
+  // @covers FR-01.71
   test("review screenshots @review-shots", async ({ browser }) => {
     test.skip(!SHOTS, "SW_SHOT_DIR not set");
     for (const [size, options] of [["390", PHONE], ["1440", DESKTOP]] as const) await capture(browser, options, size, taskId);
