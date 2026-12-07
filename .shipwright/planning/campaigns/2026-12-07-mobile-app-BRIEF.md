@@ -63,6 +63,11 @@ If one is missing, stop and report; do not rebuild it inside a unit.
    its lazy chunk.
 9. **A swipe never runs an action on release.** It only reveals buttons or
    changes the visible column.
+10. **Same element, same UI.** A button, panel, card, row, chip, tab or
+    segmented control, dialog or sheet, title bar or form field that exists
+    elsewhere in the app is used as it is (the shared component or class).
+    No page gets its own variant. This also builds the pages the prototype
+    does not show.
 
 ## 4. Reference
 
@@ -173,8 +178,8 @@ app); findings become follow-up iterates.
    screenshots, the references, the unit spec and section 3. It judges: matches
    the reference (a difference is fine only if section 3 or the unit text
    explains it); nothing broken (missing padding, clipped or overlapping
-   elements, unreadable text or buttons, wrong placement); desktop unchanged
-   where required. It writes `visual-review.md` into the folder with PASS or
+   elements, unreadable text or buttons, wrong placement); the same element
+   looks the same as elsewhere (decision 10); desktop unchanged where required. It writes `visual-review.md` into the folder with PASS or
    FAIL and its findings.
 5. **FAIL**: fix, take new screenshots, review again, at most three rounds; then
    stop and report.
