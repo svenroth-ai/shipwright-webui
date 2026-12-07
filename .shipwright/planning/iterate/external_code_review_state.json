@@ -1,21 +1,21 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-07T10:18:11.292603+00:00",
+  "timestamp": "2026-12-06T23:00:36.551437+00:00",
   "provider": "codex",
-  "findings_count": 5,
+  "findings_count": 6,
   "self_review_fallback_ran": false,
-  "reason": "openai revise / glm approve. Fixed: import-like strings can no longer fail the budget scan; E2E reads dist lazily and skips without a build; index.html always compressed; Vary set before the body; never-settling reload promise now rejects after 10 s. Rejected: navigation for /preview (standalone pop-out by design, listed under known limitations); visible placeholder (deliberately empty static block, skeletons are planned separately); cachePolicyFor case sensitivity (fails toward no-cache). \u2014 only some provider legs could be itemized \u2014 the count (5) may understate what was found",
+  "reason": null,
   "review_mode": "code",
   "marker_schema": 4,
   "verdicts": {
-    "openai": "revise",
-    "glm": "approve"
+    "glm": "revise",
+    "openai": "revise"
   },
   "contradiction": {
     "detected": false,
     "comparable": true,
     "requires_resolution": false,
-    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
   },
   "contradiction_resolution": null
 }

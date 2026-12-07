@@ -1,0 +1,1 @@
+The Command Center opens faster on a phone or tablet: the app is delivered compressed, versioned files are cached for a year, and each screen loads its own code on demand (first-load scripts 843,442 to 229,802 bytes compressed).

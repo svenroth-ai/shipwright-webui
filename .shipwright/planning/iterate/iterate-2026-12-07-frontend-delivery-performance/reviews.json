@@ -1,0 +1,467 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-07-frontend-delivery-performance",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T09:53:59.930107+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "Make the packaging check mirror AC5 exactly: only require a sibling for `.js` files >= 1024 bytes, and only when a sibling exists that it isn't smaller (simplest: reuse the precompress module's predicate, or store a manifest of skipped files at build time).",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "In the `vite:preloadError` handler, distinguish by payload (`event.payload` carries the failing import list): if the failing path corresponds to a registered lazy route's chunk set, route it through the same guarded-reload logic; otherwise log-only as planned. At minimum, add an E2E/unit case for a failing entry dependency after the reload.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "Either scope the guard per failed URL (each screen gets one reload attempt per 30 s) and update AC9 wording, or document the global-window behaviour explicitly in the spec. The per-URL version is a two-line change and matches user expectation better.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "Assert on the comma-joined header value, not header presence.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "Add a simple concurrency limit; keep quality 11 only for `.js`/`.css`, consider quality 9+larger window for `.svg`/`.json` if build time hurts.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "Cheap belt-and-suspenders: since precompression/budget run in `closeBundle`, also write a small result marker (e.g., `.dist-budget.json`) and have `build-package.mjs` (already edited) refuse when it's absent or stale. Reuses the AC10 hook; ~5 lines.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency |",
+          "file": null,
+          "line": null,
+          "finding": "The planned `app.request` tests against a fixture directory already cover this — just make sure they run against the installed version in CI (they will), and note the version in the code comment.  Overall assessment: This is a well-iterated, sound plan — build-time precompression over runtime compression is the right call, and the lazy-route/suspense design matches AC8 correctly. The one real defect is the packaging check contradicting AC5's skip rules, which will refuse valid builds; fix that and tighten the preloadError routing, and this ships.  SHIPWRIGHT_VERDICT: revise",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-07T09:14:41.065697+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] **Findings**\n\n- **Category: edge-case | Severity: high | Finding:** The packaging check in `bootstrapper/scripts/build-package.mjs` (\"fail if a `.js` under `client/dist/assets` has no `.br` sibling\") contradicts AC5's own rules. Precompression legitimately skips files under 1024 bytes and any file whose sibling wouldn't be smaller — Vite routinely emits tiny async chunks well under 1 KB, and those will have no `.br` sibling by design. A correct, freshly built dist would be refused by the packager.\n  **Suggestion:** Make the packaging check mirror AC5 exactly: only require a sibling for `.js` files >= 1024 bytes, and only when a sibling exists that it isn't smaller (simplest: reuse the precompress module's predicate, or store a manifest of skipped files at build time).\n\n- **Category: risk | Severity: medium | Finding:** `vite:preloadError` handler that only `preventDefault()`s and logs interacts with the lazy-route recovery path. If a `modulepreload` of an entry dependency fails (e.g., the reloaded tab's HTML references a stale dependency chunk), the browser event fires for a *route-adjacent* file, but recovery depends on `lazyPage`'s import rejection. If the failing preload is for an entry-level dependency rather than the page chunk itself, neither the reload nor the error screen triggers, potentially leaving a permanently suspended `RouteFallback`.\n  **Suggestion:** In the `vite:preloadError` handler, distinguish by payload (`event.payload` carries the failing import list): if the failing path corresponds to a registered lazy route's chunk set, route it through the same guarded-reload logic; otherwise log-only as planned. At minimum, add an E2E/unit case for a failing entry dependency after the reload.\n\n- **Category: edge-case | Severity: medium | Finding:** AC9's persistent-404 test and the one-shot test share a 30-second `sessionStorage` guard, but the guard stores timestamp + URL while the check appears to be global (\"no reload happened in the last  […truncated]\n\n[openai] 1. **Risk · High**\n   - **Finding** — The global `vite:preloadError` listener calls `preventDefault()`, which suppresses the error that `lazyPage()` and component error boundaries need. A missing route chunk can bypass the reload handler, and a missing editor or terminal chunk can bypass its intended error handling. [Vite production build documentation](https://vite.dev/guide/build.html#load-error-handling)\n   - **Suggestion** — Remove `preventDefault()` and keep logging only if needed. Handle recovery in the route import wrapper, and verify with a production build that a failed nested import reaches its component boundary without reloading.\n\n2. **Approach · High**\n   - **Finding** — The plan assigns `Cache-Control: no-cache` to SPA fallback responses but leaves serving the shell’s compressed variants unspecified. A fallback that reads `index.html` directly would still send identity on deep links, and the proposed header assertions could pass without catching it.\n   - **Suggestion** — Reuse one precompressed `index.html` handler for `/`, `/index.html`, and SPA fallback routes after the asset 404 guard. Assert the encoding, decoded bytes, and cache policy on all three paths.\n\n3. **Risk · Medium**\n   - **Finding** — `Suspense` alone does not guarantee that the outgoing screen stays visible. That depends on how the installed router schedules navigation updates and whether the boundary stays mounted. The proposed hard-reload tests only cover the initial placeholder. [React Suspense documentation](https://react.dev/reference/react/Suspense#preventing-already-revealed-content-from-hiding)\n   - **Suggestion** — Verify transition behavior with the installed router and add a browser test that delays an uncached destination chunk during in-app navigation. Assert that the old heading stays visible until the new heading appears. Clarify separately whether standalone `/preview` is expected to show navigation during loading and on error, since its boundary sits outsi […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 16,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/compliance/ComplianceGradeBadge.test.tsx",
+          "line": 83,
+          "finding": "The 15 s findByRole timeout has no effect: Vitest's default 5 s test timeout kills the test first; the cold import of the modal can exceed it under load.",
+          "suggestion": "Pre-warm the module in beforeAll or give the test its own timeout.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/common/LazyPart.tsx",
+          "line": 15,
+          "finding": "lazyNamed casts to ComponentType<any>, so the lazy component's props are no longer type-checked.",
+          "suggestion": "Keep the export's own type via generics (LazyExoticComponent<M[K]>).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/lib/lazyPage.ts",
+          "line": 50,
+          "finding": "After reloadOnce() the import promise never settles. If the reload is cancelled (a beforeunload prompt from SmartViewer/keptDraft.ts, operator picks Stay) the route hangs for good with no error screen.",
+          "suggestion": "Reject after 10 s so the errorElement shows; unit test with fake timers.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/e2e/flows/delivery-performance.spec.ts",
+          "line": 197,
+          "finding": "The second-failure test passes even if Diagnostics was never tried; route-error is already visible from the Settings failure.",
+          "suggestion": "Count hits on the Diagnostics chunk and assert the URL.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/e2e/flows/delivery-performance.spec.ts",
+          "line": 174,
+          "finding": "loads.count() is asserted synchronously and can race the second load event.",
+          "suggestion": "Use expect.poll.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/e2e/flows/delivery-performance.spec.ts",
+          "line": 15,
+          "finding": "dist/index.html is read at module load relative to cwd; a missing dist or another cwd breaks collection of the whole run.",
+          "suggestion": "Resolve from the spec file, read lazily, skip with a message when missing.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/e2e/flows/delivery-performance.spec.ts",
+          "line": 114,
+          "finding": "The console-error filter drops any error mentioning 'terminal', weakening AC7.",
+          "suggestion": "Narrow to the WebSocket connection noise.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/core/static-delivery.ts",
+          "line": 90,
+          "finding": "onFound runs after the Response is built; Cache-Control only reaches the client through a side effect of reading c.res.",
+          "suggestion": "Set the headers on the Response inner() returns.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/core/static-delivery.ts",
+          "line": 96,
+          "finding": "Dotfiles and raw siblings are fetchable (/.delivery.json, /index.html.br). No real exposure, but served surface without purpose.",
+          "suggestion": "404 any path segment starting with a dot; fallback must not return the shell for it.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/build/precompress.mjs",
+          "line": 70,
+          "finding": "Stale siblings can survive when a file shrinks below the floor on a dist that was not emptied.",
+          "suggestion": "Remove siblings of non-candidates; test.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/common/LazyPart.tsx",
+          "line": 34,
+          "finding": "A failed modal chunk leaves a permanent inline alert in the row; no feedback while loading.",
+          "suggestion": "Acceptable for this wave.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/common/RouteError.tsx",
+          "line": 6,
+          "finding": "A render bug in a screen now shows 'could not be loaded' without details.",
+          "suggestion": "Read useRouteError(), show the message in a collapsed details element, different sentence for non-load errors.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/common/LazyPart.test.tsx",
+          "line": 35,
+          "finding": "Mocks restored in the test body, not in afterEach.",
+          "suggestion": "Move to afterEach.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/build/bundle-budget.mjs",
+          "line": 20,
+          "finding": "HASHED also accepts unhashed names whose last segment is 8 word characters; static-import regexes can over-count on string literals.",
+          "suggestion": "Optional: compare with the build manifest.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/build/deliveryPlugin.mjs",
+          "line": 49,
+          "finding": "Emitted names captured in generateBundle miss files Vite's own later plugins add (e.g. with cssCodeSplit false).",
+          "suggestion": "Capture in writeBundle.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/e2e/flows/delivery-performance.spec.ts",
+          "line": 95,
+          "finding": "The missing-dist skip sits in beforeEach, after beforeAll, so a run without a build reports a hook error instead of a skip.",
+          "suggestion": "Skip at describe level.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-07T10:17:43.132185+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reviewer_notes": "CLAUDE.md checked by hand: no cross-package imports, DO-NOT #24/#26/#27 respected, no motion in the placeholder, all new files under 300 lines."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "concurrency & ordering",
+          "file": "client/src/lib/lazyPage.ts",
+          "line": null,
+          "finding": "Claim under doubt: a stale tab recovers by reloading once — Confirmed from code: isChunkLoadError cannot tell 'chunk gone' from 'server unreachable or shell missing'. During an in-place production deploy an old tab that opens a screen reloads itself into a JSON 404 or a connection error page; in the iOS home-screen app that is a dead page. Before this change the tab kept working.",
+          "suggestion": "Probe the shell before reloading; reload only when it answers ok, otherwise show the error element.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "high",
+          "category": "reversibility",
+          "file": "client/build/deliveryPlugin.mjs",
+          "line": null,
+          "finding": "Claim under doubt: a failed build leaves the running server untouched — Confirmed from code: the budget and hash gates run in closeBundle, after Vite rewrote client/dist; the deploy script then says the server was not touched while the old server serves the new client.",
+          "suggestion": "Build into a staging directory and swap after the gates pass.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "client/build/precompress.mjs",
+          "line": null,
+          "finding": "Claim under doubt: immutable is safe because every /assets file is final — Mechanism confirmed: siblings are written with a plain writeFile, a request during the write can get a truncated body with a one-year immutable header, which a shared cache could keep.",
+          "suggestion": "Write to a dot-prefixed temp name and rename.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius",
+          "file": "server/src/core/static-delivery.ts",
+          "line": null,
+          "finding": "Claim under doubt: non-asset files are fine with no-cache — Confirmed: backdrops, icons and fonts outside /assets are now downloaded in full on every open because the handler answers no conditional request.",
+          "suggestion": "A bounded lifetime for other public files.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/core/static-delivery.ts",
+          "line": null,
+          "finding": "Claim under doubt: a 404 for an asset can never stick — Partly confirmed: the 404 answers carry no Cache-Control, some proxies cache such answers for minutes.",
+          "suggestion": "no-store on both 404 answers.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "client/e2e/flows/delivery-performance.spec.ts",
+          "line": null,
+          "finding": "Claim under doubt: the tests prove recovery from an update — Confirmed: the E2E fakes the missing chunk while shell and server stay healthy.",
+          "suggestion": "Shell-unreachable case; rename test for precompress.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-07T10:34:41.717592+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "server/src/core/static-delivery.ts` (sendShell, `ensureVaryAcceptEncoding(c)` called after `c.body(...)`)",
+          "line": null,
+          "finding": "In `sendShell`, headers (Content-Type, Cache-Control, Content-Encoding, Content-Length) are set before `c.body()`, but `ensureVaryAcceptEncoding(c)` runs after the Response has been constructed. Whether that mutation reaches the wire depends on Hono's internal header-caching behaviour in `Context`; the current unit tests assert Vary on the shell and reportedly pass, but this ordering is fragile across Hono versions.",
+          "suggestion": "Call `ensureVaryAcceptEncoding(c)` before `c.body(...)`, like the other headers.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/build/precompress.mjs` (`MIN_BYTES = 1024`) vs AC3",
+          "line": null,
+          "finding": "The shell (`index.html`) is around 1 KB. If it ever drops below 1024 bytes, no `.br`/`.gz` sibling is written and AC3's \"the shell in the requested encoding\" silently degrades to identity-only — the E2E shell-encoding assertions would then fail at an arbitrary size threshold.",
+          "suggestion": "Always compress `index.html` regardless of `MIN_BYTES` (or lower the floor for it), since the shell's compressed variants are required behaviour, not an optimisation.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/lib/lazyPage.ts` (never-resolving promise on reload)",
+          "line": null,
+          "finding": "When `reloadOnce()` succeeds, the lazy component stays suspended forever. If the reload is subsequently suppressed (e.g. a `beforeunload` handler, embedded webview, or the browser refusing a reload during unload), the content area shows the placeholder permanently with no error and no recovery.",
+          "suggestion": "Acceptable as-is given the spec's intent, but a timeout that rethrows into `RouteError` would bound the stuck state.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "server/src/index.ts:930-941` (removed SPA fallback)",
+          "line": null,
+          "finding": "The removed fallback was the visible user of `readFile` from `fs/promises` in this hunk. If nothing else in `index.ts` uses it, `tsc` with `noUnusedLocals` will now fail the server build; this can't be confirmed from the diff alone.",
+          "suggestion": "Verify `readFile` is still referenced (or drop the import) before merging.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/static-delivery.ts` (`cachePolicyFor` vs `isAssetPath` case handling)",
+          "line": null,
+          "finding": "isAssetPath` is case-insensitive but `cachePolicyFor` is case-sensitive, so on a case-insensitive filesystem (Windows) a request like `/Assets/<hashed>.js` serves the real file with `no-cache` instead of `immutable`. The failure direction is safe (under-caching, not over-caching), so this is consistency only.",
+          "suggestion": "Make both use the same case-insensitive predicate.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-07T10:18:11.286051+00:00",
+      "disposition": "openai revise / glm approve. Fixed: import-like strings can no longer fail the budget scan; E2E reads dist lazily and skips without a build; index.html always compressed; Vary set before the body; never-settling reload promise now rejects after 10 s. Rejected: navigation for /preview (standalone pop-out by design, listed under known limitations); visible placeholder (deliberately empty static block, skeletons are planned separately); cachePolicyFor case sensitivity (fails toward no-cache).",
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: bug — Severity: low\n  File: `server/src/core/static-delivery.ts` (sendShell, `ensureVaryAcceptEncoding(c)` called *after* `c.body(...)`)\n  Finding: In `sendShell`, headers (Content-Type, Cache-Control, Content-Encoding, Content-Length) are set before `c.body()`, but `ensureVaryAcceptEncoding(c)` runs after the Response has been constructed. Whether that mutation reaches the wire depends on Hono's internal header-caching behaviour in `Context`; the current unit tests assert Vary on the shell and reportedly pass, but this ordering is fragile across Hono versions.\n  Suggestion: Call `ensureVaryAcceptEncoding(c)` before `c.body(...)`, like the other headers.\n\n- Category: edge-case — Severity: low\n  File: `client/build/precompress.mjs` (`MIN_BYTES = 1024`) vs AC3\n  Finding: The shell (`index.html`) is around 1 KB. If it ever drops below 1024 bytes, no `.br`/`.gz` sibling is written and AC3's \"the shell in the requested encoding\" silently degrades to identity-only — the E2E shell-encoding assertions would then fail at an arbitrary size threshold.\n  Suggestion: Always compress `index.html` regardless of `MIN_BYTES` (or lower the floor for it), since the shell's compressed variants are required behaviour, not an optimisation.\n\n- Category: edge-case — Severity: low\n  File: `client/src/lib/lazyPage.ts` (never-resolving promise on reload)\n  Finding: When `reloadOnce()` succeeds, the lazy component stays suspended forever. If the reload is subsequently suppressed (e.g. a `beforeunload` handler, embedded webview, or the browser refusing a reload during unload), the content area shows the placeholder permanently with no error and no recovery.\n  Suggestion: Acceptable as-is given the spec's intent, but a timeout that rethrows into `RouteError` would bound the stuck state.\n\n- Category: regression — Severity: low\n  File: `server/src/index.ts:930-941` (removed SPA fallback)\n  Finding: The removed fallback was the visible user of `readFile` from ` […truncated]\n\n[openai] - **Category** spec · **Severity** medium · `client/src/router.tsx:86`  \n  **Finding** `/preview` sits outside `MainLayout`, so its loading fallback and error screen provide no navigation. AC8 requires navigation during a deep-link load, and AC9 requires it after a second missing-chunk failure. The preview test only checks that the successful screen opens.  \n  **Suggestion** Give `/preview` a layout that exposes navigation during loading and error states while preserving the full-screen viewer after it loads. Cover both states with an intercepted preview chunk.\n\n- **Category** spec · **Severity** medium · `client/src/components/common/RouteFallback.tsx:8`  \n  **Finding** The fallback reserves space but paints nothing. On a slow hard reload the content area remains visually blank, so AC8’s static placeholder is missing. The E2E visibility assertion passes because the empty element has a bounding box.  \n  **Suggestion** Render a visible, non-animated placeholder using an existing surface token, and verify that it is perceptible while the chunk is delayed.\n\n- **Category** regression · **Severity** medium · `client/e2e/flows/delivery-performance.spec.ts:17`  \n  **Finding** The test reads `dist/index.html` during module discovery. A Playwright run that discovers this spec from a clean checkout without a production build fails during collection, before any tests execute.  \n  **Suggestion** Move build artifact reads into the production tests or their setup, and select the suite through the production-stack configuration.\n\n- **Category** bug · **Severity** medium · `client/build/bundle-budget.mjs:50`  \n  **Finding** The dependency scan matches import-like text inside JavaScript strings. For example, a bundled help string containing `import \"./example.js\"` makes the build try to measure a nonexistent chunk and fail.  \n  **Suggestion** Use Vite’s emitted chunk metadata for static dependencies, or parse the emitted JavaScript with a module lexer. Add a fixture con […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T09:56:51.448612+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/core/static-delivery.ts:95-102",
+          "reason": "serveStatic with precompressed serves the .br and .gz siblings the build writes, identity gets the plain file; unit tests and the E2E check the decoded body is byte-equal for br, gzip and identity.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/core/static-delivery.ts:30-32",
+          "reason": "cachePolicyFor sets the year-long immutable policy on /assets/ only, deciding on the URL path; the shell is no-cache on /, /index.html and every client route in every encoding.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/core/static-delivery.ts:113-120",
+          "reason": "A missing /assets file (case-insensitive) gets a JSON 404 and the fallback skips asset paths, so the shell is never served for it.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/build/bundle-budget.mjs:142-151",
+          "reason": "checkBudget requires the gzip-served first-load total to be strictly under 400,000 and throws naming the measured size; the plugin's closeBundle throw fails vite build; the real build measures 229,485 bytes.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/layouts/MainLayout.tsx:141-143",
+          "reason": "Lazy screens render under a Suspense with the static RouteFallback inside the shell, so the navigation stays visible; the E2E checks each screen's heading on hard reload.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "client/src/lib/lazyPage.ts",
+          "reason": "A chunk-load failure reloads the tab once, guarded by a 30-second tab-wide cooldown; a second failure reaches RouteError with a Reload button inside the shell; unit tests plus two E2E tests that count page loads cover it.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T09:12:22.218081+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T09:09:26.888672+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-07-frontend-delivery-performance",
+  "date": "2026-12-07",
+  "section": "Iterate — change: frontend delivery performance",
+  "title": "Deliver the built client compressed, cached and split per screen",
+  "context": "The app shipped a 2.1 MB entry script (616 KB gzip) uncompressed and without cache headers, which is slow on a phone or tablet over HTTPS.",
+  "decision": "The Vite build writes br/gzip siblings, a first-load budget check (under 400,000 bytes gzip) and a delivery marker; core/static-delivery.ts serves them with a URL-based cache policy; every screen loads through lazyPage, with one self-reload per 30 s on a missing chunk.",
+  "consequences": "First-load scripts fell from 843,442 to 229,802 bytes gzip. Packaging refuses a client build without the marker or a listed sibling. The shell always revalidates (a full 200 of about 1 KB, never a 304).",
+  "rationale": "Compressing at build time costs no CPU per request and the installed static handler already serves siblings; per-screen lazy pages cut the first load without changing any screen's final state.",
+  "rejected": "Request-time compression (no Brotli in Hono middleware, CPU per request); a service worker or PWA cache (out of scope, later wave); an npm-script step (bypassed by the isolated E2E stack, so a Vite plugin instead).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ""
+}

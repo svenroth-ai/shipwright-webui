@@ -1,0 +1,138 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-07-frontend-delivery-performance",
+    "date": "2026-12-07",
+    "unit": {
+      "status": "passed",
+      "passed": 12425,
+      "skipped": 55,
+      "total": 12480
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 47,
+      "skipped": 0,
+      "total": 47
+    },
+    "design_fidelity": {
+      "status": "skipped",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "skipped"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "br / gzip / identity delivery, body byte-identical to the file on disk, Vary once (AC1)",
+          "disposition": "tested",
+          "evidence": "server/src/test/static-delivery.test.ts + client/e2e/flows/delivery-performance.spec.ts PASSED"
+        },
+        {
+          "behavior": "immutable one-year cache under /assets/, decided on the URL not the file path (AC2)",
+          "disposition": "tested",
+          "evidence": "static-delivery.test.ts + spa-fallback.test.ts + delivery-performance.spec.ts PASSED"
+        },
+        {
+          "behavior": "shell no-cache in every encoding on /, /index.html and client routes; images 1 day; nothing outside /assets/ immutable (AC3)",
+          "disposition": "tested",
+          "evidence": "static-delivery.test.ts + delivery-performance.spec.ts PASSED"
+        },
+        {
+          "behavior": "a missing asset is 404 in any case and when percent-encoded, never the shell (AC4)",
+          "disposition": "tested",
+          "evidence": "static-delivery.test.ts + spa-fallback.test.ts + delivery-performance.spec.ts PASSED"
+        },
+        {
+          "behavior": "build writes br/gz siblings, skips small and non-smaller files, every asset is hashed (AC5)",
+          "disposition": "tested",
+          "evidence": "client/build/delivery.test.ts PASSED"
+        },
+        {
+          "behavior": "first-load budget over entry plus static import graph, strict, fails closed without an entry (AC6)",
+          "disposition": "tested",
+          "evidence": "client/build/delivery.test.ts PASSED"
+        },
+        {
+          "behavior": "every screen opens on a hard reload from its lazy chunk, no error screen (AC7)",
+          "disposition": "tested",
+          "evidence": "delivery-performance.spec.ts PASSED"
+        },
+        {
+          "behavior": "navigation stays and a static placeholder shows while a screen loads; the previous screen stays on navigation (AC8)",
+          "disposition": "tested",
+          "evidence": "delivery-performance.spec.ts + client/src/components/common/RouteFallback.test.tsx PASSED"
+        },
+        {
+          "behavior": "a missing screen chunk reloads the tab once, a second failure within 30 s shows the error screen; parts never reload (AC9)",
+          "disposition": "tested",
+          "evidence": "client/src/lib/lazyPage.test.tsx + LazyPart.test.tsx + RouteError.test.tsx + delivery-performance.spec.ts PASSED"
+        },
+        {
+          "behavior": "packaging refuses a client build without the delivery marker or with a listed sibling missing (AC10)",
+          "disposition": "tested",
+          "evidence": "bootstrapper/test/packaging.test.mjs PASSED (native run)"
+        },
+        {
+          "behavior": "the compliance detail modal loads on first click",
+          "disposition": "tested",
+          "evidence": "ComplianceGradeBadge.test.tsx + client/e2e/flows/95-compliance-grade.spec.ts PASSED"
+        },
+        {
+          "behavior": "recovery of a tab opened before a real second deployment",
+          "disposition": "untestable",
+          "reason_code": "covered-by-existing-test",
+          "reason": "the isolated stack serves one build; the one-shot 404 E2E plus no-cache on the shell covers the mechanism"
+        },
+        {
+          "behavior": "speed on a real phone over mobile data",
+          "disposition": "untestable",
+          "reason_code": "requires-physical-device",
+          "reason": "owner test after deploy"
+        }
+      ],
+      "counts": {
+        "testable": 11,
+        "tested": 11,
+        "untestable": 2,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 10,
+        "covered_acs": 10
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "cmd /c npm --prefix client run test:e2e:chromium -- e2e/flows/delivery-performance.spec.ts e2e/flows/95-compliance-grade.spec.ts",
+      "exit_code": 0,
+      "tests_run": 47,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\frontend-delivery-performance\\.shipwright\\runs\\iterate-2026-12-07-frontend-delivery-performance\\surface_verification.log",
+      "timestamp": "2026-12-07T10:46:45.988Z",
+      "attempts": 1
+    },
+    "declared_removals": []
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-07-frontend-delivery-performance",
+    "commit": "ad48226163cec2770bf31387817b3f3beb0c343f",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

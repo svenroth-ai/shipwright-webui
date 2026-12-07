@@ -1,0 +1,152 @@
+{
+ "section": "iterate-2026-12-07-frontend-delivery-performance",
+ "verdict": "approve",
+ "summary": "Round 1 revise (3 medium, 11 low; no high). Round 2 approve: all three medium findings fixed and verified at the source, the listed low ones fixed, nothing broken by the fix round. Two low findings were open after round 2 and are fixed: emitted names captured in writeBundle instead of generateBundle; the E2E missing-dist skip moved to describe level.",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "client/src/components/compliance/ComplianceGradeBadge.test.tsx",
+   "line": 83,
+   "finding": "The 15 s findByRole timeout has no effect: Vitest's default 5 s test timeout kills the test first; the cold import of the modal can exceed it under load.",
+   "suggestion": "Pre-warm the module in beforeAll or give the test its own timeout.",
+   "disposition": "accepted-and-fixed"
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "client/src/components/common/LazyPart.tsx",
+   "line": 15,
+   "finding": "lazyNamed casts to ComponentType<any>, so the lazy component's props are no longer type-checked.",
+   "suggestion": "Keep the export's own type via generics (LazyExoticComponent<M[K]>).",
+   "disposition": "accepted-and-fixed"
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "client/src/lib/lazyPage.ts",
+   "line": 50,
+   "finding": "After reloadOnce() the import promise never settles. If the reload is cancelled (a beforeunload prompt from SmartViewer/keptDraft.ts, operator picks Stay) the route hangs for good with no error screen.",
+   "suggestion": "Reject after 10 s so the errorElement shows; unit test with fake timers.",
+   "disposition": "accepted-and-fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/e2e/flows/delivery-performance.spec.ts",
+   "line": 197,
+   "finding": "The second-failure test passes even if Diagnostics was never tried; route-error is already visible from the Settings failure.",
+   "suggestion": "Count hits on the Diagnostics chunk and assert the URL.",
+   "disposition": "accepted-and-fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/e2e/flows/delivery-performance.spec.ts",
+   "line": 174,
+   "finding": "loads.count() is asserted synchronously and can race the second load event.",
+   "suggestion": "Use expect.poll.",
+   "disposition": "accepted-and-fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/e2e/flows/delivery-performance.spec.ts",
+   "line": 15,
+   "finding": "dist/index.html is read at module load relative to cwd; a missing dist or another cwd breaks collection of the whole run.",
+   "suggestion": "Resolve from the spec file, read lazily, skip with a message when missing.",
+   "disposition": "accepted-and-fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/e2e/flows/delivery-performance.spec.ts",
+   "line": 114,
+   "finding": "The console-error filter drops any error mentioning 'terminal', weakening AC7.",
+   "suggestion": "Narrow to the WebSocket connection noise.",
+   "disposition": "accepted-and-fixed"
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "server/src/core/static-delivery.ts",
+   "line": 90,
+   "finding": "onFound runs after the Response is built; Cache-Control only reaches the client through a side effect of reading c.res.",
+   "suggestion": "Set the headers on the Response inner() returns.",
+   "disposition": "accepted-and-fixed"
+  },
+  {
+   "severity": "low",
+   "category": "security",
+   "file": "server/src/core/static-delivery.ts",
+   "line": 96,
+   "finding": "Dotfiles and raw siblings are fetchable (/.delivery.json, /index.html.br). No real exposure, but served surface without purpose.",
+   "suggestion": "404 any path segment starting with a dot; fallback must not return the shell for it.",
+   "disposition": "accepted-and-fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/build/precompress.mjs",
+   "line": 70,
+   "finding": "Stale siblings can survive when a file shrinks below the floor on a dist that was not emptied.",
+   "suggestion": "Remove siblings of non-candidates; test.",
+   "disposition": "accepted-and-fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/common/LazyPart.tsx",
+   "line": 34,
+   "finding": "A failed modal chunk leaves a permanent inline alert in the row; no feedback while loading.",
+   "suggestion": "Acceptable for this wave.",
+   "disposition": "accepted as is for this wave (reviewer: acceptable)"
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/components/common/RouteError.tsx",
+   "line": 6,
+   "finding": "A render bug in a screen now shows 'could not be loaded' without details.",
+   "suggestion": "Read useRouteError(), show the message in a collapsed details element, different sentence for non-load errors.",
+   "disposition": "accepted-and-fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/common/LazyPart.test.tsx",
+   "line": 35,
+   "finding": "Mocks restored in the test body, not in afterEach.",
+   "suggestion": "Move to afterEach.",
+   "disposition": "accepted-and-fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/build/bundle-budget.mjs",
+   "line": 20,
+   "finding": "HASHED also accepts unhashed names whose last segment is 8 word characters; static-import regexes can over-count on string literals.",
+   "suggestion": "Optional: compare with the build manifest.",
+   "disposition": "accepted-and-fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/build/deliveryPlugin.mjs",
+   "line": 49,
+   "finding": "Emitted names captured in generateBundle miss files Vite's own later plugins add (e.g. with cssCodeSplit false).",
+   "suggestion": "Capture in writeBundle.",
+   "disposition": "accepted-and-fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/e2e/flows/delivery-performance.spec.ts",
+   "line": 95,
+   "finding": "The missing-dist skip sits in beforeEach, after beforeAll, so a run without a build reports a hook error instead of a skip.",
+   "suggestion": "Skip at describe level.",
+   "disposition": "accepted-and-fixed"
+  }
+ ],
+ "notes": "CLAUDE.md checked by hand: no cross-package imports, DO-NOT #24/#26/#27 respected, no motion in the placeholder, all new files under 300 lines."
+}

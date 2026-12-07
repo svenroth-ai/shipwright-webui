@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category** spec \u00b7 **Severity** medium \u00b7 `client/src/router.tsx:86`  \n  **Finding** `/preview` sits outside `MainLayout`, so its loading fallback and error screen provide no navigation. AC8 requires navigation during a deep-link load, and AC9 requires it after a second missing-chunk failure. The preview test only checks that the successful screen opens.  \n  **Suggestion** Give `/preview` a layout that exposes navigation during loading and error states while preserving the full-screen viewer after it loads. Cover both states with an intercepted preview chunk.\n\n- **Category** spec \u00b7 **Severity** medium \u00b7 `client/src/components/common/RouteFallback.tsx:8`  \n  **Finding** The fallback reserves space but paints nothing. On a slow hard reload the content area remains visually blank, so AC8\u2019s static placeholder is missing. The E2E visibility assertion passes because the empty element has a bounding box.  \n  **Suggestion** Render a visible, non-animated placeholder using an existing surface token, and verify that it is perceptible while the chunk is delayed.\n\n- **Category** regression \u00b7 **Severity** medium \u00b7 `client/e2e/flows/delivery-performance.spec.ts:17`  \n  **Finding** The test reads `dist/index.html` during module discovery. A Playwright run that discovers this spec from a clean checkout without a production build fails during collection, before any tests execute.  \n  **Suggestion** Move build artifact reads into the production tests or their setup, and select the suite through the production-stack configuration.\n\n- **Category** bug \u00b7 **Severity** medium \u00b7 `client/build/bundle-budget.mjs:50`  \n  **Finding** The dependency scan matches import-like text inside JavaScript strings. For example, a bundled help string containing `import \"./example.js\"` makes the build try to measure a nonexistent chunk and fail.  \n  **Suggestion** Use Vite\u2019s emitted chunk metadata for static dependencies, or parse the emitted JavaScript with a module lexer. Add a fixture containing import-like text inside a string.\n\nShip-with-fixes. The delivery approach is sound, but the loading states miss explicit requirements and the build and test paths have avoidable failure modes.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Findings\n\n- Category: bug \u2014 Severity: low\n  File: `server/src/core/static-delivery.ts` (sendShell, `ensureVaryAcceptEncoding(c)` called *after* `c.body(...)`)\n  Finding: In `sendShell`, headers (Content-Type, Cache-Control, Content-Encoding, Content-Length) are set before `c.body()`, but `ensureVaryAcceptEncoding(c)` runs after the Response has been constructed. Whether that mutation reaches the wire depends on Hono's internal header-caching behaviour in `Context`; the current unit tests assert Vary on the shell and reportedly pass, but this ordering is fragile across Hono versions.\n  Suggestion: Call `ensureVaryAcceptEncoding(c)` before `c.body(...)`, like the other headers.\n\n- Category: edge-case \u2014 Severity: low\n  File: `client/build/precompress.mjs` (`MIN_BYTES = 1024`) vs AC3\n  Finding: The shell (`index.html`) is around 1 KB. If it ever drops below 1024 bytes, no `.br`/`.gz` sibling is written and AC3's \"the shell in the requested encoding\" silently degrades to identity-only \u2014 the E2E shell-encoding assertions would then fail at an arbitrary size threshold.\n  Suggestion: Always compress `index.html` regardless of `MIN_BYTES` (or lower the floor for it), since the shell's compressed variants are required behaviour, not an optimisation.\n\n- Category: edge-case \u2014 Severity: low\n  File: `client/src/lib/lazyPage.ts` (never-resolving promise on reload)\n  Finding: When `reloadOnce()` succeeds, the lazy component stays suspended forever. If the reload is subsequently suppressed (e.g. a `beforeunload` handler, embedded webview, or the browser refusing a reload during unload), the content area shows the placeholder permanently with no error and no recovery.\n  Suggestion: Acceptable as-is given the spec's intent, but a timeout that rethrows into `RouteError` would bound the stuck state.\n\n- Category: regression \u2014 Severity: low\n  File: `server/src/index.ts:930-941` (removed SPA fallback)\n  Finding: The removed fallback was the visible user of `readFile` from `fs/promises` in this hunk. If nothing else in `index.ts` uses it, `tsc` with `noUnusedLocals` will now fail the server build; this can't be confirmed from the diff alone.\n  Suggestion: Verify `readFile` is still referenced (or drop the import) before merging.\n\n- Category: edge-case \u2014 Severity: low\n  File: `server/src/core/static-delivery.ts` (`cachePolicyFor` vs `isAssetPath` case handling)\n  Finding: `isAssetPath` is case-insensitive but `cachePolicyFor` is case-sensitive, so on a case-insensitive filesystem (Windows) a request like `/Assets/<hashed>.js` serves the real file with `no-cache` instead of `immutable`. The failure direction is safe (under-caching, not over-caching), so this is consistency only.\n  Suggestion: Make both use the same case-insensitive predicate.\n\n## Assessment\n\nThe implementation is faithful to the spec: all ten ACs are covered with real behavioural tests (byte-identical decode, exact `Vary`-once assertions, strict `<` budget, hash enforcement, packaging refusal, and both AC9 reload scenarios). The remaining findings are hardening/consistency items, none of which block. Ship-as-is with the header-ordering tweak recommended.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-07-frontend-delivery-performance",
+    "at": "2026-12-07T09:57:26.618430+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}
