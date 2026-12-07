@@ -1,7 +1,7 @@
 # Campaign units: mobile-app
 
 Repo: shipwright-webui. Campaign `mobile-app`. Brief:
-`.shipwright/planning/campaigns/2026-12-07-mobile-app-BRIEF.md` (rev 5). The
+`.shipwright/planning/campaigns/2026-12-07-mobile-app-BRIEF.md` (rev 6). The
 live unit specs under `.shipwright/planning/iterate/campaigns/mobile-app/`
 are generated from the sections below; every unit also carries the "Common"
 block. Complexity floor for every unit: medium (forces the plan and code
@@ -10,11 +10,12 @@ reviews). Units run serially from fresh `origin/main`.
 ## Common
 
 The brief is the real spec: `.shipwright/planning/campaigns/2026-12-07-mobile-app-BRIEF.md`.
-Read sections 2 to 5, 7 and 8 before you start; the hard rules of section 7
+Read sections 2 to 5 and 7 to 9 before you start; the hard rules of section 7
 bind this unit. Prototype paths are relative to
 `C:\01_Development\shipwright-webui\Spec\prototype-app\` (not in git, read
 only). Read `IMPLEMENTATION-NOTES.md` there first. Re-read every cited path
-before relying on it. English only.
+before relying on it. English only. A unit that changes the UI passes the
+visual review of brief section 9 before its pull request is merged.
 
 ## Unit 0: No white line at the top of the installed app
 
@@ -37,6 +38,7 @@ Baselines: none.
 - [ ] The page declares the status-bar style the research chose, and with an emulated top safe area the header's own colour reaches the top edge at 390, 820 and 1180 touch.
 - [ ] The desktop layout is unchanged.
 - [ ] User check on a real iPhone and iPad, installed app: no white line at the top (recorded as a user AC).
+- [ ] The visual review of brief section 9 returned PASS and its report is in the unit's screenshot folder.
 
 ## Unit 1: Board on phone and tablet
 
@@ -85,6 +87,7 @@ Baselines: board.png, board-launch-failed.png.
 - [ ] At 390 and 820 touch a collapsed lane takes one line and stays collapsed after a reload (Campaigns and Pipelines).
 - [ ] With "hide campaigns" or "hide pipelines" set, that lane is not shown, the filter shows that something is hidden, and the choice survives a reload.
 - [ ] At 390 and 820 touch the space between the board columns and the tab bar (or the bottom edge) is at most 12 px plus the device safe area, counted once; the desktop spacing is unchanged.
+- [ ] The visual review of brief section 9 returned PASS and its report is in the unit's screenshot folder.
 
 ## Unit 2: Board on the desktop
 
@@ -109,6 +112,7 @@ Baselines: board.png, board-launch-failed.png, palette-open.png.
 - [ ] A pipeline or campaign strip is one line until expanded.
 - [ ] At 1440 each lane can be collapsed to one line and hidden through the board filter; the filter shows that something is hidden and the choice survives a reload.
 - [ ] New Task and Plain Claude open at 390, 820 and 1440 without any picker opening by itself.
+- [ ] The visual review of brief section 9 returned PASS and its report is in the unit's screenshot folder.
 
 ## Unit 3: Task detail
 
@@ -130,7 +134,10 @@ minimum text and translucent scrollbar only). The terminal is never torn down
 by a tab switch (existing guard holds). Ship's Log: add a Mission deep link
 (a parameter in `client/src/lib/taskDeepLink.ts`, next to `pane=terminal`) and
 use it in `client/src/components/shipslog/LogEntryList.tsx`; every other entry
-point keeps its default. Baselines: task-detail-*.png, design-gate.png.
+point keeps its default. "Watched by" is a chip with a menu, in the tab row
+next to Shiplog and on the phone in Info (prototype `js/screens/task-menu.js`;
+a separate fix iterate may already have done this - keep it).
+Baselines: task-detail-*.png, design-gate.png.
 
 ### Acceptance criteria
 
@@ -138,6 +145,7 @@ point keeps its default. Baselines: task-detail-*.png, design-gate.png.
 - [ ] No tab label is clipped between 600 and 1440 px (checked in 100 px steps, no horizontal overflow).
 - [ ] At 820x1180 and 1180x820 touch the terminal is at least 480 px wide.
 - [ ] A Ship's Log entry opens the task on the Mission tab.
+- [ ] The visual review of brief section 9 returned PASS and its report is in the unit's screenshot folder.
 
 ## Unit 4: Markdown editor on the phone
 
@@ -155,6 +163,7 @@ full-screen sheet with the toolbar above the keyboard. Baselines: none.
 - [ ] At 390x844 touch the editor is full screen and every toolbar function of the desktop editor is reachable.
 - [ ] At 390x500 touch (standing in for the open soft keyboard) toolbar and Save are inside the visible viewport.
 - [ ] User check on a real iPhone: toolbar and Save stay reachable with the keyboard open (recorded as a user AC).
+- [ ] The visual review of brief section 9 returned PASS and its report is in the unit's screenshot folder.
 
 ## Unit 5: Inbox
 
@@ -179,6 +188,7 @@ reminder uses the shell sheet on touch. Baselines: inbox*.png.
 - [ ] On touch the `...` button and the swipe expose the same actions; a full swipe released without a tap sends no request.
 - [ ] The detail panel's top equals the list's top within 1 px at 1180 and 1440; Escape closes it and focus returns to the row it came from.
 - [ ] Row title contrast on the dark panels is at least 4.5 to 1.
+- [ ] The visual review of brief section 9 returned PASS and its report is in the unit's screenshot folder.
 
 ## Unit 6: Triage
 
@@ -199,6 +209,7 @@ their dialogs and popovers use the shell sheet on touch. Baselines: triage.png.
 - [ ] Row actions behave as in the Inbox (hover and focus with a mouse; `...` and swipe on touch; no request from a swipe alone).
 - [ ] The detail panel's top equals the list's top within 1 px at 1180 and 1440; Escape closes it and focus returns to the row.
 - [ ] Fix now opens the New Task dialog prefilled and never a terminal.
+- [ ] The visual review of brief section 9 returned PASS and its report is in the unit's screenshot folder.
 
 ## Unit 7: Org, assistant page, Last night, new-assistant wizard
 
@@ -214,14 +225,18 @@ in one panel with equal-height cards, "Last night" with a hint. Assistant page
 new-assistant wizard are not redesigned but use the same elements at every
 width: the Org panel look, the shared segmented control for watches / proposes
 / acts, the shared button sizes, hairline rows, and a single column with
-actions in a sheet on the phone. Baselines: none.
+actions in a sheet on the phone. The "Organization documents" box has the
+same width and corners as the other panels. The assistant page keeps its
+styles on a direct load of its URL. Layout reference where the prototype has
+none: `.shipwright/planning/campaigns/lead-sessions-mockups/`. Baselines: none.
 
 ### Acceptance criteria
 
-- [ ] No Org panel has a coloured top border.
+- [ ] No Org panel has a coloured top border and all panels share one width at 1440.
 - [ ] The assistant page at 1440 has no white card whose parent is the photo background.
 - [ ] At 390 every settings row of the assistant page is one column and each Edit is a 44 px target.
 - [ ] The stage control is the shared segmented control at all three widths.
+- [ ] The visual review of brief section 9 returned PASS and its report is in the unit's screenshot folder.
 
 ## Unit 8: Ship's Log and Projects
 
@@ -242,6 +257,7 @@ navigation (unit 3 owns it). Baselines: ships-log.png, projects.png.
 - [ ] Logbook cells of every row share the same left edge per column at 1440, 820 and 390.
 - [ ] The grade details are hidden until "Why an A?" is used.
 - [ ] Every project action of the desktop page is reachable at 390 touch.
+- [ ] The visual review of brief section 9 returned PASS and its report is in the unit's screenshot folder.
 
 ## Unit 9: Settings, Diagnostics, More
 
@@ -261,6 +277,7 @@ improvements and the phone layout. Baselines: settings.png, diagnostics.png.
 - [ ] At 390 in Settings every control's top is below its help text's bottom.
 - [ ] No Settings input is below 16 px on touch.
 - [ ] Every Settings card of the desktop page can be opened at 390 and left again with Back.
+- [ ] The visual review of brief section 9 returned PASS and its report is in the unit's screenshot folder.
 
 ## Unit 10: A failed build gate leaves the served client untouched
 
@@ -310,6 +327,7 @@ settings.png.
 - [ ] Given a tab open across a new build, When it opens a screen it had not loaded, Then it reaches the new version and not an old cached start page.
 - [ ] Given the kill switch is served, Then the next visit unregisters the worker and clears its caches.
 - [ ] The worker script and manifest are served with `no-cache`; the first-load budget still passes.
+- [ ] The visual review of brief section 9 returned PASS and its report is in the unit's screenshot folder.
 
 ## Unit 12: Motion and loading placeholders
 
@@ -328,6 +346,7 @@ state; none expected.
 
 - [ ] Under `prefers-reduced-motion: reduce`, after a navigation no element is mid-transition (opacity or transform) and each screen shows its loading, ready or error state in full.
 - [ ] Cumulative layout shift stays under 0.1 on board, inbox and triage when the data arrives.
+- [ ] The visual review of brief section 9 returned PASS and its report is in the unit's screenshot folder.
 
 ## Unit 13: Accessibility audit
 
@@ -350,3 +369,4 @@ named in the unit result.
 
 - [ ] axe reports no serious or critical violation on the listed screens at 390, 820 and 1440, apart from the recorded xterm exclusions.
 - [ ] Every action on those screens is reachable by keyboard with a visible focus.
+- [ ] The visual review of brief section 9 returned PASS and its report is in the unit's screenshot folder.
