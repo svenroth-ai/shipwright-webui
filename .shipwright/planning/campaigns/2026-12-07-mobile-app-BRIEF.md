@@ -163,11 +163,10 @@ app); findings become follow-up iterates.
    data, at 390 x 844 touch, 820 x 1180 touch and 1440 x 900 mouse. Each shot
    comes from a fresh load of the screen's URL, not from navigating there.
 2. **References**: the same screens of the signed-off prototype (section 4,
-   screenshot `app.html` at the same widths). Where the prototype has no such
-   screen (assistant page, new assistant, Org sub-pages), use
-   `.shipwright/planning/campaigns/lead-sessions-mockups/` (`frames/*.desktop.html`
-   and `*.phone.html`); for reminders `reminders-webui-mockups/`. The prototype
-   wins where they differ.
+   screenshot `app.html` at the same widths). It is the only mockup; use no
+   other. Where it has no such screen (assistant page, new assistant, Org
+   sub-pages, Markdown editor), the reference is the unit text plus the look of
+   the closest prototype screen (`#/org` for the Org pages).
 3. **Folder** (not in git, never attached to a PR):
    `C:\01_Development\shipwright-webui\.shipwright\planning\iterate\campaigns\mobile-app\screenshots\<unit-slug>\`.
 4. **Reviewer**: a fresh review subagent (review model tier) that gets only the

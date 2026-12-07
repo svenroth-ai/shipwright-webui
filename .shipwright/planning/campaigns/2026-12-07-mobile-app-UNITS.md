@@ -230,8 +230,9 @@ width: the Org panel look, the shared segmented control for watches / proposes
 / acts, the shared button sizes, hairline rows, and a single column with
 actions in a sheet on the phone. The "Organization documents" box has the
 same width and corners as the other panels. The assistant page keeps its
-styles on a direct load of its URL. Layout reference where the prototype has
-none: `.shipwright/planning/campaigns/lead-sessions-mockups/`. Baselines: none.
+styles on a direct load of its URL. The only mockup is the prototype; for pages
+it does not show, this text and the look of its `#/org` screen apply.
+Baselines: none.
 
 ### Acceptance criteria
 
