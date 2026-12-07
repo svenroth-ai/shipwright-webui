@@ -6,12 +6,15 @@
  * dialog. Self-contained (own hooks) and passed into <TaskCardMenu> as a node,
  * so the menu itself — and its provider-less unit tests — stay hook-free.
  * Never frozen: PATCH accepts it on a started task too.
+ * On a phone it is a plain group inside the card's action sheet.
  */
+import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronRight } from "lucide-react";
 
 import { useUpdateTask } from "../../hooks/useExternalTasks";
 import { useTaskStates } from "../../hooks/useTaskStates";
+import { useWidthClass } from "../../hooks/useWidthClass";
 import type { ExternalTask } from "../../lib/externalApi";
 import { selectableTaskStates, taskStateHex } from "../../lib/taskStates";
 
@@ -23,6 +26,30 @@ export function TaskCardStateSubmenu({ task }: { task: Pick<ExternalTask, "taskI
   const update = useUpdateTask();
   const options = selectableTaskStates(states);
   const set = (id: string) => update.mutate({ taskId: task.taskId, patch: { taskStateId: id } });
+  const compact = useWidthClass() === "compact";
+
+  if (compact) {
+    return (
+      <div role="group" aria-label="Task state">
+        <div className="sw-action-heading">Task state</div>
+        {[{ id: "", label: "— none —", color: undefined }, ...options].map((s) => (
+          <Dialog.Close asChild key={s.id || "none"}>
+            <button
+              type="button"
+              className="sw-action"
+              aria-pressed={(task.taskStateId ?? "") === s.id}
+              onClick={() => set(s.id)}
+              data-testid={`task-card-taskstate-${s.id || "none"}-${task.taskId}`}
+            >
+              <span className="flex h-3 w-3 items-center">{(task.taskStateId ?? "") === s.id && <Check size={14} />}</span>
+              {s.color && <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: taskStateHex(s.color) }} aria-hidden />}
+              <span>{s.label}</span>
+            </button>
+          </Dialog.Close>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <DropdownMenu.Sub>

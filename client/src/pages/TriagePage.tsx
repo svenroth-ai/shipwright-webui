@@ -24,19 +24,15 @@ import { useTriageSelection } from "../hooks/useTriageDeepLink";
 import { useTriageTaskLinks } from "../hooks/useTriageTaskLinks";
 import { useTriageViewState } from "../hooks/useTriageViewState";
 import { NewIssueModal } from "../components/external/NewIssueModal";
-import { ProjectFilterDropdown } from "../components/external/ProjectFilterDropdown";
 import { PageHead } from "../components/common/PageHead";
-import { DensityToggle } from "../components/command/DensityToggle";
 import { TriageActiveFilters } from "../components/triage/TriageActiveFilters";
 import { TriageDetailModal } from "../components/triage/TriageDetailModal";
-import { TriageFilterMenu } from "../components/triage/TriageFilterMenu";
 import { TriageGroupList } from "../components/triage/TriageGroupList";
+import { TriageHeaderTools, triageSearch } from "../components/triage/TriageHeaderTools";
 import { TriageLane } from "../components/triage/TriageLane";
 import { TriageListStates } from "../components/triage/TriageListStates";
 import { TriageProjectStatus } from "../components/triage/TriageProjectStatus";
-import { SEARCH_MIN_ITEMS, TriageSearch } from "../components/triage/TriageSearch";
 import { TriageTiles, type TriageTile } from "../components/triage/TriageTiles";
-import { TriageGroupMenu, TriageSortMenu } from "../components/triage/TriageViewMenus";
 import type { FixNowIntent } from "../components/triage/fixNowIntent";
 import { applyProjectOrder, moveProject } from "../lib/triageProjectOrder";
 import { buildBoardModel, type TriageTileFilter } from "../lib/triageBoardModel";
@@ -103,7 +99,6 @@ export default function TriagePage() {
     return (id: string) => m.get(id) ?? id;
   }, [realProjects]);
 
-  const searchVisible = scoped.filter((e) => e.item.status === "triage").length > SEARCH_MIN_ITEMS;
   const model = useMemo(
     () =>
       buildBoardModel({
@@ -111,12 +106,12 @@ export default function TriagePage() {
         filters: view.filters,
         sort: view.sort,
         groupBy: view.groupBy,
-        search: searchVisible ? search : "",
+        search,
         tile,
         linked,
         projects: groupProjects,
       }),
-    [scoped, view.filters, view.sort, view.groupBy, search, searchVisible, tile, linked, groupProjects],
+    [scoped, view.filters, view.sort, view.groupBy, search, tile, linked, groupProjects],
   );
 
   const onNavigateToBoard = (projectId: string): void => {
@@ -140,15 +135,17 @@ export default function TriagePage() {
         title="Triage"
         small={<span data-testid="triage-header-count">({model.openAll.length})</span>}
         testId="triage-header"
-        actionsClassName="chrome-dark-controls"
-        actions={
-          <>
-            <ProjectFilterDropdown showCounts={false} value={scopeId} onChange={setScopeProjectId} />
-            <TriageFilterMenu view={view} facets={model.facets} parkedCount={model.parkedAll.length} />
-            <TriageGroupMenu groupBy={view.groupBy} onChange={view.setGroupBy} />
-            <TriageSortMenu view={view} />
-            <DensityToggle />
-          </>
+        toolsAlign="end"
+        toolsClassName="chrome-dark-controls"
+        search={triageSearch(search, setSearch)}
+        tools={
+          <TriageHeaderTools
+            view={view}
+            facets={model.facets}
+            parkedCount={model.parkedAll.length}
+            scopeId={scopeId}
+            onScopeChange={setScopeProjectId}
+          />
         }
       />
 
@@ -171,7 +168,6 @@ export default function TriagePage() {
               >
                 <TriageProjectStatus statuses={scopedStatuses} nameOf={nameOf} named={several} />
               </TriageTiles>
-              {searchVisible && <TriageSearch value={search} onChange={setSearch} />}
               <TriageActiveFilters
                 view={view}
                 shown={model.visibleOpen.length}

@@ -13,7 +13,7 @@
  * (sidebar nav, header create, density toggle, the maximize button) — AC7.
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useKeyboardMap } from "../../hooks/useKeyboardMap";
@@ -28,6 +28,7 @@ import { STANDALONE_HIDDEN_DESTINATION_IDS, useStandaloneView } from "../../lib/
 import { useOrgChartPresence } from "../../hooks/useOrgChartPresence";
 import { buildCommands, type Command } from "../../lib/commandRegistry";
 import { UNASSIGNED_PROJECT_ID } from "../../lib/projectIds";
+import { OPEN_PALETTE_EVENT } from "../../lib/paletteBus";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutsSheet } from "./ShortcutsSheet";
 
@@ -51,6 +52,11 @@ export function CommandCenter() {
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   const openShortcuts = useCallback(() => setSheetOpen(true), []);
   useKeyboardMap({ onOpenPalette: openPalette, onOpenShortcuts: openShortcuts });
+  // Clickable openers (the phone's More page) reach the palette through the bus.
+  useEffect(() => {
+    window.addEventListener(OPEN_PALETTE_EVENT, openPalette);
+    return () => window.removeEventListener(OPEN_PALETTE_EVENT, openPalette);
+  }, [openPalette]);
 
   const realProjects = useMemo(
     () =>

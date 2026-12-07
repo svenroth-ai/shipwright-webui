@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SidebarNav, SIDEBAR_COLLAPSED_STORAGE_KEY } from './SidebarNav';
+import { RAIL_EXPANDED_SESSION_KEY } from './useRailState';
+import { installViewport } from '../../test/viewport';
 
 // FR-01.71 Org-presence coverage lives in SidebarNav.org-presence.test.tsx
 // (split out to stay under the 300-line file-size convention).
@@ -31,6 +33,7 @@ function renderWithRouter(initialEntries = ['/']) {
   );
 }
 
+// @covers FR-01.38
 describe('SidebarNav', () => {
   beforeEach(() => {
     // Default: wide viewport
@@ -46,6 +49,7 @@ describe('SidebarNav', () => {
       dispatchEvent: vi.fn(),
     }));
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   it('renders all 4 nav items', () => {
@@ -73,21 +77,6 @@ describe('SidebarNav', () => {
     expect(container.textContent).not.toMatch(/COMMAND/);
   });
 
-  it('the drawer follows the same anthracite tokens as the rail (AC2 phone)', () => {
-    const Wrapper = makeWrapper();
-    render(
-      <Wrapper>
-        <MemoryRouter>
-          <SidebarNav inboxCount={0} triageCount={0} drawer />
-        </MemoryRouter>
-      </Wrapper>,
-    );
-    const drawer = screen.getByTestId('sidebar-drawer-body');
-    expect(drawer.className).toContain('bg-[var(--color-sidebar-bg)]');
-    // The real logo rides the drawer too — not a warm-beige fallback.
-    expect(screen.getByAltText('Shipwright')).toBeInTheDocument();
-  });
-
   it('highlights active item for root route with the teal-tint ground + rail (A05)', () => {
     renderWithRouter(['/']);
     const taskBoardLink = screen.getByText('Task Board').closest('a');
@@ -113,100 +102,6 @@ describe('SidebarNav', () => {
       </Wrapper>,
     );
     expect(screen.getByText('3')).toBeInTheDocument();
-  });
-
-  it('collapses labels on narrow viewport', () => {
-    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-      matches: query.includes('max-width'),
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    }));
-    Object.defineProperty(window, 'innerWidth', { value: 600, writable: true });
-
-    renderWithRouter();
-    // Labels should be hidden (sr-only)
-    const taskBoardLabel = screen.getByText('Task Board');
-    expect(taskBoardLabel.className).toMatch(/sr-only/);
-  });
-
-  it('drawer mode shows FULL labels even on a compact viewport (plan-review H2)', () => {
-    // The ≤1023 rail (sr-only labels via useMediaCollapse) must NOT leak into
-    // the ≤767 phone drawer — the drawer always shows full text labels.
-    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-      matches: query.includes('max-width'), // compact = true
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    }));
-    const Wrapper = makeWrapper();
-    render(
-      <Wrapper>
-        <MemoryRouter>
-          <SidebarNav inboxCount={0} triageCount={0} drawer />
-        </MemoryRouter>
-      </Wrapper>,
-    );
-    expect(screen.getByTestId('sidebar-drawer-body')).toBeInTheDocument();
-    expect(screen.queryByTestId('sidebar-inline')).toBeNull();
-    // Label is full text, NOT sr-only.
-    expect(screen.getByText('Task Board').className).not.toMatch(/sr-only/);
-  });
-
-  it('drawer nav-item tap fires onNavigate (closes the drawer)', () => {
-    const onNavigate = vi.fn();
-    const Wrapper = makeWrapper();
-    render(
-      <Wrapper>
-        <MemoryRouter>
-          <SidebarNav inboxCount={0} triageCount={0} drawer onNavigate={onNavigate} />
-        </MemoryRouter>
-      </Wrapper>,
-    );
-    screen.getByText('Projects').closest('a')!.click();
-    expect(onNavigate).toHaveBeenCalledTimes(1);
-  });
-
-  it('renders the inline aside (not the drawer body) in default mode', () => {
-    renderWithRouter();
-    expect(screen.getByTestId('sidebar-inline')).toBeInTheDocument();
-    expect(screen.queryByTestId('sidebar-drawer-body')).toBeNull();
-  });
-
-  it('compact band: expand then collapse back to the rail (bidirectional toggle) — AC-1', () => {
-    // iterate-2026-06-14-tablet-view-polish AC-1: once expanded, the user MUST
-    // be able to collapse back to the rail without crossing the viewport
-    // boundary (the reported "Menu kann man nicht collapsen" bug).
-    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-      matches: query.includes('max-width'), // compact band
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    }));
-    renderWithRouter();
-
-    // Starts railed → expand affordance present, brand label hidden.
-    fireEvent.click(screen.getByRole('button', { name: /expand sidebar/i }));
-    // Now expanded → brand visible AND a collapse affordance is present.
-    // A05: the brand is the real logo <img alt="Shipwright">, not a text node.
-    expect(screen.getByAltText('Shipwright')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /collapse sidebar/i }));
-    // Back to the rail → expand affordance is shown again.
-    expect(
-      screen.getByRole('button', { name: /expand sidebar/i }),
-    ).toBeInTheDocument();
   });
 
   it('desktop: defaults to expanded, with a collapse control available', () => {
@@ -250,25 +145,34 @@ describe('SidebarNav', () => {
     expect(JSON.parse(localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY)!)).toBe(false);
   });
 
-  it('rails across the whole compact band — queries the 1023px (lg) threshold, not 768px', () => {
-    // iterate-2026-06-14-tablet-responsive-view AC-2: tablets (768–1023px) must
-    // get the icon rail so the board/3-pane get full content width.
-    const seen: string[] = [];
-    window.matchMedia = vi.fn().mockImplementation((query: string) => {
-      seen.push(query);
-      return {
-        matches: false,
-        media: query,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        onchange: null,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      };
-    });
+  it.each([
+    ['tablet width, mouse', { width: 820 }],
+    ['tablet width, touch', { width: 820, touch: true }],
+    ['wide touch device', { width: 1440, touch: true }],
+  ])('%s: icon rail by default; the choice is kept for the session, not on disk', (_name, viewport) => {
+    const restore = installViewport(viewport);
+    try {
+      const first = renderWithRouter();
+      expect(screen.getByText('Task Board').className).toMatch(/sr-only/);
+      fireEvent.click(screen.getByRole('button', { name: /expand sidebar/i }));
+      expect(screen.getByText('Task Board').className).not.toMatch(/sr-only/);
+      expect(sessionStorage.getItem(RAIL_EXPANDED_SESSION_KEY)).toBe('true');
+      expect(localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY)).toBeNull();
+      first.unmount();
+      renderWithRouter();
+      expect(screen.getByText('Task Board').className).not.toMatch(/sr-only/);
+      // An expanded rail can always be collapsed again.
+      fireEvent.click(screen.getByRole('button', { name: /collapse sidebar/i }));
+      expect(screen.getByText('Task Board').className).toMatch(/sr-only/);
+    } finally {
+      restore();
+    }
+  });
+
+  it('lists Org directly after Projects', () => {
     renderWithRouter();
-    expect(seen).toContain('(max-width: 1023px)');
-    expect(seen).not.toContain('(max-width: 768px)');
+    const links = screen.getByRole('navigation', { name: 'Primary' }).querySelectorAll('a');
+    const hrefs = Array.from(links, (a) => a.getAttribute('href'));
+    expect(hrefs.indexOf('/org')).toBe(hrefs.indexOf('/projects') + 1);
   });
 });

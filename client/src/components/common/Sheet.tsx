@@ -1,0 +1,148 @@
+/*
+ * Sheet — the shell's overlay surface (FR-01.38), built on Radix Dialog so focus
+ * trap, Escape, scroll lock, inert background and aria wiring stay Radix's.
+ *
+ * Compact width: a bottom sheet with two detents (half / full). Dragging the
+ * grab handle or title down closes it (full steps to half first), up expands it.
+ * The body scrolls on its own and never starts a drag.
+ * Wider: a right-hand panel, or a popover anchored to `anchorRef`.
+ */
+import * as Dialog from "@radix-ui/react-dialog";
+import { X } from "lucide-react";
+import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
+
+import { useWidthClass } from "../../hooks/useWidthClass";
+
+export type Detent = "half" | "full";
+
+export const DRAG_CLOSE_PX = 80;
+export const DRAG_EXPAND_PX = 60;
+/** A long swipe closes straight from full height. */
+export const DRAG_DISMISS_PX = 220;
+
+/** What a vertical drag of `dy` pixels (down = positive) does to a sheet. */
+export function dragOutcome(dy: number, detent: Detent, opened: Detent = "half"): Detent | "close" {
+  if (dy > DRAG_DISMISS_PX) return "close";
+  // Step back to half only if the sheet started there; one swipe closes one that opened full.
+  if (dy > DRAG_CLOSE_PX) return detent === "full" && opened === "half" ? "half" : "close";
+  if (dy < -DRAG_EXPAND_PX) return "full";
+  return detent;
+}
+
+interface Props {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  children: ReactNode;
+  /** Keep the title for screen readers only. */
+  hideTitle?: boolean;
+  initialDetent?: Detent;
+  /** Wider screens: anchor a popover here instead of the right-hand panel. */
+  anchorRef?: RefObject<HTMLElement | null>;
+  testId?: string;
+  onOpenAutoFocus?: (e: Event) => void;
+}
+
+function popoverStyle(anchor: HTMLElement): CSSProperties {
+  const r = anchor.getBoundingClientRect();
+  return { top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) };
+}
+
+export function Sheet({
+  open,
+  onOpenChange,
+  title,
+  children,
+  hideTitle = false,
+  initialDetent = "half",
+  anchorRef,
+  testId,
+  onOpenAutoFocus,
+}: Props) {
+  const compact = useWidthClass() === "compact";
+  const [detent, setDetent] = useState<Detent>(initialDetent);
+  const [drag, setDrag] = useState<{ from: number; dy: number } | null>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+
+  // Reset during render, so a reopened sheet never paints its previous height.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setDetent(initialDetent);
+      setDrag(null);
+    }
+  }
+
+  const variant = compact ? "bottom" : anchorRef ? "popover" : "panel";
+
+  const dragHandlers = compact
+    ? {
+        onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
+          if ((e.target as HTMLElement).closest("button")) return;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          setDrag({ from: e.clientY, dy: 0 });
+        },
+        onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
+          const y = e.clientY;
+          setDrag((d) => (d ? { from: d.from, dy: y - d.from } : d));
+        },
+        onPointerUp: (e: PointerEvent<HTMLDivElement>) => {
+          if (!drag) return;
+          const next = dragOutcome(e.clientY - drag.from, detent, initialDetent);
+          setDrag(null);
+          if (next === "close") onOpenChange(false);
+          else setDetent(next);
+        },
+        onPointerCancel: () => setDrag(null),
+      }
+    : {};
+
+  const style: CSSProperties | undefined =
+    variant === "popover" && anchorRef?.current
+      ? popoverStyle(anchorRef.current)
+      : drag && variant === "bottom"
+        ? { transform: `translateY(${Math.max(drag.dy, -24)}px)` }
+        : undefined;
+
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className={`sw-sheet-scrim${variant === "popover" ? " sw-sheet-scrim--clear" : ""}`} />
+        <Dialog.Content
+          className={`sw-sheet sw-sheet--${variant}`}
+          data-detent={compact ? detent : undefined}
+          data-testid={testId}
+          aria-describedby={undefined}
+          style={style}
+          onOpenAutoFocus={(e) => {
+            returnFocus.current = document.activeElement as HTMLElement | null;
+            onOpenAutoFocus?.(e);
+          }}
+          onCloseAutoFocus={(e) => {
+            if (!returnFocus.current?.isConnected) return;
+            e.preventDefault();
+            returnFocus.current.focus();
+          }}
+          // A detent change follows a typed field: give it the full height.
+          onFocus={(e) => {
+            if (compact && /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName)) setDetent("full");
+          }}
+        >
+          <div className="sw-sheet-head" data-testid="sheet-drag-handle" {...dragHandlers}>
+            {compact && <div className="sw-sheet-grab" aria-hidden="true" />}
+            <div className={hideTitle ? "sr-only" : "sw-sheet-bar"}>
+              <Dialog.Title className="sw-sheet-title">{title}</Dialog.Title>
+              {!hideTitle && (
+                <Dialog.Close className="sw-sheet-close" aria-label="Close">
+                  <X size={18} aria-hidden="true" />
+                </Dialog.Close>
+              )}
+            </div>
+          </div>
+          <div className="sw-sheet-body">{children}</div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

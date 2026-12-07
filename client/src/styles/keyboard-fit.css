@@ -22,7 +22,7 @@ html[data-kbd-pan] .app-shell {
    terminal gets every remaining pixel (Sven: "damit man möglichst viel Terminal
    sieht und auch was man schreibt"). Chrome returns the moment focus leaves. */
 @media (max-width: 1023px) {
-  html[data-kbd-terminal] [data-testid="mobile-topbar"],
+  html[data-kbd-terminal] .shell-safe-top,
   html[data-kbd-terminal] .mc-top,
   html[data-kbd-terminal] .mc-tabrow {
     display: none;

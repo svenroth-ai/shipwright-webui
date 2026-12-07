@@ -69,6 +69,12 @@ Pages live one level up at `client/src/pages/` (8 page modules; `InboxPage` was 
 
 ## Components by area
 
+> **Mobile shell (iterate-2026-12-07-mobile-shell, FR-01.38; supersedes the phone drawer / `MobileTopBarSlot` notes above).**
+> `lib/widthClass.ts` + `hooks/useWidthClass.ts` (compact / medium / expanded, touch / mouse); `shell/TabBar.tsx`,
+> `shell/HeaderSearch.tsx` (`PageHead search=`), `shell/useHeaderFit.ts`, `shell/useNavEligibility.ts`,
+> `sidebar/useRailState.ts`; `triage/TriageHeaderTools.tsx`, `external/TaskCardActionSheet.tsx`, `common/Sheet.tsx`, `common/SegmentedControl.tsx`, `common/ToastRegion.tsx`
+> (+ `lib/undoToast.ts`); `pages/MorePage.tsx`.
+
 Usage column = number of `.ts*` files under `client/src/` that mention the component's identifier (grep `\b<name>\b`). Counts include the component's own file + its `.test.tsx`, so the floor is 2 for any tested component. LOC = file line count (project guideline is ≤ 300; documented over-limit files are listed in `shipwright_bloat_baseline.json`).
 
 ### `common/`
@@ -259,7 +265,6 @@ Dialog) that nests the existing `external/SmartViewer` inside
 | `TriageGroupList` | `triage/TriageGroupList.tsx` | 90 | 1 |
 | `TriageListStates` | `triage/TriageListStates.tsx` | 62 | 1 |
 | `TriageProjectStatus` | `triage/TriageProjectStatus.tsx` | 65 | 1 |
-| `TriageSearch` | `triage/TriageSearch.tsx` | 30 | 1 |
 | `TriageCardActions` | `triage/TriageCardActions.tsx` | 129 | 1 |
 | `TriageDismissPopover` | `triage/TriageDismissPopover.tsx` | 96 | 1 |
 | `TriageTaskBox` | `triage/TriageTaskBox.tsx` | 39 | 1 |

@@ -9,12 +9,15 @@
  * typed query) move the selection; Enter runs; Esc closes (Radix). Every entry
  * is also clickable (AC7). Commands come from the registry (one source); Launch
  * entries are the project's REAL /actions (AC9). Recent commands float first.
+ * On a phone the same content opens as a bottom sheet (FR-01.38).
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Search } from "lucide-react";
 
+import { useWidthClass } from "../../hooks/useWidthClass";
+import { Sheet } from "../common/Sheet";
 import {
   GROUP_LABELS,
   filterCommands,
@@ -77,6 +80,7 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const compact = useWidthClass() === "compact";
 
   const sections = useMemo(
     () => buildSections(commands, query, recentIds),
@@ -131,6 +135,95 @@ export function CommandPalette({
 
   let flatIndex = -1;
 
+  // Focus our search input, not the first item.
+  const focusSearch = (e: Event) => {
+    e.preventDefault();
+    listRef.current?.parentElement?.querySelector("input")?.focus();
+  };
+
+  const content = (
+    <>
+      <div className="cmd-search">
+        <Search size={16} aria-hidden="true" className="text-[var(--muted)]" />
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onInputKeyDown}
+          placeholder="Type a command or search…"
+          aria-label="Search commands"
+          aria-controls="cmd-listbox"
+          role="combobox"
+          aria-expanded
+          autoComplete="off"
+          spellCheck={false}
+          data-testid="command-palette-input"
+        />
+      </div>
+
+      <div
+        className="cmd-list"
+        id="cmd-listbox"
+        role="listbox"
+        aria-label="Commands"
+        ref={listRef}
+      >
+        {flat.length === 0 ? (
+          <div className="cmd-empty" data-testid="command-palette-empty">
+            No matching commands.
+          </div>
+        ) : (
+          sections.map((section, si) => (
+            <div key={section.label ?? `results-${si}`}>
+              {section.label ? (
+                <div className="cmd-group-label">{section.label}</div>
+              ) : null}
+              {section.items.map((cmd) => {
+                flatIndex += 1;
+                const idx = flatIndex;
+                const isSel = idx === selected;
+                return (
+                  <button
+                    type="button"
+                    key={cmd.id}
+                    role="option"
+                    aria-selected={isSel}
+                    data-cmd-index={idx}
+                    data-testid={`command-item-${cmd.id}`}
+                    className="cmd-item"
+                    onMouseEnter={() => setSelected(idx)}
+                    onClick={() => run(cmd)}
+                  >
+                    <span className="truncate">{cmd.label}</span>
+                    {cmd.hint ? (
+                      <span className="cmd-item-hint">{cmd.hint}</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          ))
+        )}
+      </div>
+    </>
+  );
+
+  if (compact) {
+    return (
+      <Sheet
+        open={open}
+        onOpenChange={onOpenChange}
+        title="Command palette"
+        hideTitle
+        initialDetent="full"
+        testId="command-palette"
+        onOpenAutoFocus={focusSearch}
+      >
+        {content}
+      </Sheet>
+    );
+  }
+
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -139,84 +232,14 @@ export function CommandPalette({
           className="cmd-palette"
           data-testid="command-palette"
           aria-label="Command palette"
-          onOpenAutoFocus={(e) => {
-            // Focus our search input, not the first item.
-            e.preventDefault();
-            (
-              listRef.current?.parentElement?.querySelector(
-                "input",
-              ) as HTMLInputElement | null
-            )?.focus();
-          }}
+          onOpenAutoFocus={focusSearch}
         >
           <Dialog.Title className="sr-only">Command palette</Dialog.Title>
           <Dialog.Description className="sr-only">
             Search for a command, then press Enter to run it. Arrow keys move the
             selection; Escape closes.
           </Dialog.Description>
-
-          <div className="cmd-search">
-            <Search size={16} aria-hidden="true" className="text-[var(--muted)]" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={onInputKeyDown}
-              placeholder="Type a command or search…"
-              aria-label="Search commands"
-              aria-controls="cmd-listbox"
-              role="combobox"
-              aria-expanded
-              autoComplete="off"
-              spellCheck={false}
-              data-testid="command-palette-input"
-            />
-          </div>
-
-          <div
-            className="cmd-list"
-            id="cmd-listbox"
-            role="listbox"
-            aria-label="Commands"
-            ref={listRef}
-          >
-            {flat.length === 0 ? (
-              <div className="cmd-empty" data-testid="command-palette-empty">
-                No matching commands.
-              </div>
-            ) : (
-              sections.map((section, si) => (
-                <div key={section.label ?? `results-${si}`}>
-                  {section.label ? (
-                    <div className="cmd-group-label">{section.label}</div>
-                  ) : null}
-                  {section.items.map((cmd) => {
-                    flatIndex += 1;
-                    const idx = flatIndex;
-                    const isSel = idx === selected;
-                    return (
-                      <button
-                        type="button"
-                        key={cmd.id}
-                        role="option"
-                        aria-selected={isSel}
-                        data-cmd-index={idx}
-                        data-testid={`command-item-${cmd.id}`}
-                        className="cmd-item"
-                        onMouseEnter={() => setSelected(idx)}
-                        onClick={() => run(cmd)}
-                      >
-                        <span className="truncate">{cmd.label}</span>
-                        {cmd.hint ? (
-                          <span className="cmd-item-hint">{cmd.hint}</span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))
-            )}
-          </div>
+          {content}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

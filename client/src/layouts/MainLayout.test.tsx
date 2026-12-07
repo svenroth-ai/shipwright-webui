@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -53,6 +53,7 @@ beforeEach(() => {
   }));
 });
 
+// @covers FR-01.38
 describe('MainLayout', () => {
   it('renders sidebar and outlet content', () => {
     const queryClient = new QueryClient({
@@ -135,7 +136,7 @@ describe('MainLayout', () => {
     expect(screen.getByText('2')).toBeInTheDocument();
   });
 
-  it('phone: shows the top-bar hamburger and opens the overlay drawer (AC-2)', () => {
+  it('phone: the bottom tab bar replaces the sidebar, with aria-current on the active tab', () => {
     mockViewport({ phone: true });
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -156,18 +157,33 @@ describe('MainLayout', () => {
       </QueryClientProvider>,
     );
 
-    // Phone top bar + hamburger present; inline sidebar is NOT in the flex flow.
-    expect(screen.getByTestId('mobile-topbar')).toBeInTheDocument();
     expect(screen.queryByTestId('sidebar-inline')).toBeNull();
-    // Drawer starts closed.
-    expect(screen.queryByTestId('mobile-nav-drawer')).toBeNull();
-    // Tapping the hamburger opens the drawer.
-    fireEvent.click(screen.getByTestId('mobile-nav-trigger'));
-    expect(screen.getByTestId('mobile-nav-drawer')).toBeInTheDocument();
-    expect(screen.getByTestId('sidebar-drawer-body')).toBeInTheDocument();
+    const bar = screen.getByRole('navigation', { name: 'Primary' });
+    expect(bar).toBe(screen.getByTestId('tab-bar'));
+    expect(Array.from(bar.querySelectorAll('a'), (a) => a.getAttribute('href'))).toEqual([
+      '/', '/inbox', '/triage', '/projects', '/more',
+    ]);
+    expect(bar.querySelector('[aria-current="page"]')?.getAttribute('href')).toBe('/');
+    expect(document.documentElement.dataset.width).toBe('compact');
+    // The bar is a row below the scroller, so the scroller needs no inset of its own.
+    expect(screen.getByTestId('main-scroll-container').className).not.toContain('env(safe-area-inset-bottom)');
   });
 
-  it('desktop/tablet: renders the inline sidebar, no phone top bar (up-band guard)', () => {
+  it('phone: a task is a pushed screen without the tab bar', () => {
+    mockViewport({ phone: true });
+    const router = createMemoryRouter(
+      [{ path: '/', element: <MainLayout />, children: [{ path: 'tasks/:id', element: <div>Task</div> }] }],
+      { initialEntries: ['/tasks/abc'] },
+    );
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByTestId('tab-bar')).toBeNull();
+  });
+
+  it('desktop/tablet: renders the inline sidebar, no tab bar (up-band guard)', () => {
     mockViewport({ phone: false });
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -188,7 +204,7 @@ describe('MainLayout', () => {
       </QueryClientProvider>,
     );
     expect(screen.getByTestId('sidebar-inline')).toBeInTheDocument();
-    expect(screen.queryByTestId('mobile-topbar')).toBeNull();
+    expect(screen.queryByTestId('tab-bar')).toBeNull();
   });
 
   it('content scroll container reserves the bottom safe-area inset (tablet bottom cut-off — AC-3)', () => {

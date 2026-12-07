@@ -40,7 +40,7 @@
  */
 import { LayoutGrid, List } from "lucide-react";
 
-import { useIsPhoneViewport } from "../../hooks/useIsCompactViewport";
+import { useWidthClass } from "../../hooks/useWidthClass";
 
 export type TaskBoardView = "board" | "list";
 
@@ -50,7 +50,7 @@ interface Props {
 }
 
 export function ViewToggle({ value, onChange }: Props) {
-  const iconOnly = useIsPhoneViewport();
+  const iconOnly = useWidthClass() === "compact";
   return (
     <div
       className={
@@ -102,20 +102,20 @@ function ToggleButton({ active, onClick, testId, icon, label, iconOnly }: Toggle
       type="button"
       role="tab"
       aria-selected={active}
-      aria-label={iconOnly ? label : undefined}
+      aria-label={label}
       title={iconOnly ? label : undefined}
       onClick={onClick}
       data-testid={testId}
       className={
         "pointer-coarse:min-w-[44px] inline-flex h-full items-center justify-center gap-1.5 text-[12px] font-medium transition-colors " +
-        (iconOnly ? "w-8" : "px-3") + " " +
+        (iconOnly ? "w-8" : "min-w-8 px-3") + " " +
         (active
           ? "bg-[var(--color-muted-bg)] text-[var(--color-primary)]"
           : "bg-transparent text-[var(--color-muted)] hover:bg-[var(--color-muted-bg)] hover:text-[var(--color-text)]")
       }
     >
       {icon}
-      {!iconOnly && label}
+      {!iconOnly && <span className="view-toggle-label">{label}</span>}
     </button>
   );
 }

@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- Category: spec\n- Severity: medium\n- File: `client/src/components/common/Sheet.tsx:26`\n- Finding: The command palette opens at the full detent. A 100 px downward swipe moves it to the half detent and leaves the modal open. The same swipe closes the task action sheet. AC8 requires swipe-down dismissal for both, and the palette\u2019s unit test covers only Escape.\n- Suggestion: Configure the command palette to dismiss on a downward swipe that crosses the normal close threshold. Add a touch-browser test that opens the palette from More, swipes once, and verifies that More is interactive again.\n\n- Category: test\n- Severity: medium\n- File: `client/e2e/flows/113-mobile-shell.spec.ts:73`\n- Finding: The AC3 test searches only descendants of `main-scroll-container`, so it omits the shell scroller itself. It also measures scroller bounds without measuring the final element, and a route with zero matching descendants passes. A clipped final item can therefore pass this test.\n- Suggestion: Identify the actual scroll container and final content item on each tab route, seed enough content to exercise scrolling, and assert that the item is fully visible above the tab bar after scrolling to the end.\n\n- Category: test\n- Severity: low\n- File: `client/e2e/flows/113-mobile-shell.spec.ts:235`\n- Finding: The AC10 test reduces width and height to `< 44` booleans. A helper textarea that changes from 0\u00d70 to 30\u00d730 under touch still passes if its computed minimum dimensions stay the same.\n- Suggestion: Compare the measured bounding-box width and height directly across the mouse and touch contexts.\n\n**Overall assessment: ship-with-fixes.** Fix the command palette\u2019s swipe dismissal and strengthen the browser assertions for the scroll boundary and xterm geometry before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "Findings:\n\n- Category: bug\n  Severity: low\n  File: client/src/components/common/Sheet.tsx (popoverStyle / style computation)\n  Finding: In the popover variant, `style` is `undefined` whenever `anchorRef?.current` is null (anchor unmounted on first render, or ref passed but not yet attached). `.sw-sheet--popover` has no default top/right/left/bottom in sheet.css, so the fixed-position dialog renders at its static-flow coordinates \u2014 a visible flash and a real wrong position if the anchor never materializes (e.g. trigger unmounts while the sheet is open).\n  Suggestion: Give `.sw-sheet--popover` a safe default (e.g. `top: 8px; right: 8px`) or render the popover only once `anchorRef.current` exists, re-rendering when the ref populates.\n\n- Category: bug\n  Severity: low\n  File: client/src/components/common/Sheet.tsx \u2014 popoverStyle\n  Finding: The popover position is computed once per render from `anchor.getBoundingClientRect()`; it never updates on scroll or resize, so a popover anchored to a header control goes stale as soon as the page scrolls or the window resizes. The existing status-filter/menu consumers on desktop were Radix popovers that repositioned; this replacement does not.\n  Suggestion: Recompute on scroll/resize (an effect + listener or a `ResizeObserver` on the anchor), or only use the popover path for controls that can't move (fixed header).\n\n- Category: edge-case\n  Severity: medium\n  File: client/src/components/common/PageHead.tsx (toggle onClick)\n  Finding: `searchOpen = userOpened || search.value !== ''`. If a consumer drives `search.value` from external state that is re-applied on every render (e.g. URL search params, a store that resets), the field opens without the user and the first toggle click calls `onChange('')` \u2014 which the consumer immediately re-applies \u2014 so the field can never be focused/closed via the magnifier; it also fights the `HeaderSearchField` mirror effect, potentially ping-ponging open/closed.\n  Suggestion: Make `userOpened` the sole open signal (external values only pre-fill when opened), or at least have the toggle open/focus the field when it's open-but-not-user-opened rather than clearing.\n\n- Category: regression\n  Severity: medium\n  File: client/src/components/external/MobileTopBarSlot.tsx (deleted) and client/src/layouts/MainLayout.tsx\n  Finding: `MobileTopBarSlotProvider/Target/useMobileTopBarSlot` were deleted outright. The diff removes both known consumers, but if any file outside the diff still imports them (Mission page, wizard, other portaling code), the build breaks. Same check applies to `SidebarNav`'s removed `drawer`/`onNavigate` props and `SidebarNavItem`'s removed `onSelect` \u2014 any remaining caller passing them will fail to compile (TS) or silently lose drawer-close behavior (JS).\n  Suggestion: Grep the repo for `MobileTopBarSlot`, `drawer` on `SidebarNav`, and `onSelect` on `SidebarNavItem` before merging; keep the props as no-op deprecations if any caller survives.\n\n- Category: test\n  Severity: low\n  File: client/e2e/flows/112-touch-foundations.spec.ts:90 (the added `waitForTimeout(400)`)\n  Finding: A fixed 400 ms sleep to \"let the sheet settle\" is flake-prone (slower CI machines, slower animations) and slows every run by 400 ms. It also doesn't actually prove settlement.\n  Suggestion: Wait for a deterministic signal instead (e.g. `expect(sheet).toHaveClass` plus a `toContainHTML`/animation-`data-*` settled state, or `expect(sheet).toBeVisible()` after Playwright's auto-retrying visibility on the first item).\n\n- Category: edge-case\n  Severity: low\n  File: client/src/components/common/SegmentedControl.tsx (onKeyDown)\n  Finding: With an empty `options` array, `findIndex` returns -1 and `options[next]` is `undefined` \u2192 crash on arrow key. Unlikely in practice but a trivially avoidable throw.\n  Suggestion: Guard `if (options.length === 0) return;` next to the `if (!step) return;`.\n\n- Category: test\n  Severity: low\n  File: client/e2e/flows/113-mobile-shell.spec.ts \u2014 \"the sidebar is open and Org, when shown, follows Projects\" (desktop block)\n  Finding: The Org assertion is conditional (`if (hrefs.includes(\"/org\"))`), so the test silently passes on a run where Org is genuinely missing \u2014 i.e. it can never fail for the wrong-reason case it exists to catch (Org rendered but in the wrong slot is still covered, but Org absent entirely passes vacuously). The vitest `SidebarNav.test` does assert the ordering unconditionally, which mitigates this.\n  Suggestion: Seed a lead so `/org` is guaranteed present in the e2e too, and assert the order unconditionally.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/styles/sheet.css \u2014 `html[data-width=\"compact\"]:not([data-kbd-open]) body:has(.tab-bar) .sw-toasts`\n  Finding: The toast lifts above the tab bar via `:has(.tab-bar)`, but the tab bar is also hidden on task-detail routes (`showTabBar` false) \u2014 there the toast correctly stays at +12px, good. However on routes where the bar exists but `data-kbd-open` flips while a sheet is open, the toast re-anchors mid-interaction; acceptable, just noting the interaction of three selectors is easy to regress.\n  Suggestion: No change required; consider a comment or a single CSS variable for \"bar height offset\" to keep the three states in sync.\n\nOverall: the diff is a faithful, well-tested implementation of the spec \u2014 breakpoints, rail session persistence, sheet detents, header fit and the xterm carve-out all match the acceptance criteria and the reconciled review notes. The findings above are refinements (stale popover positioning, the externally-driven-search edge, one fixed-sleep in an e2e) rather than blockers.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-07-mobile-shell",
+    "at": "2026-12-07T12:43:12.550311+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

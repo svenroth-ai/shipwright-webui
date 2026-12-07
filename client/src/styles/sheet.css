@@ -1,0 +1,115 @@
+/* ============================================================================
+   SHEET / SIDE PANEL / POPOVER, UNDO TOAST, SEGMENTED CONTROL (FR-01.38).
+   Names are prefixed sw- because `.sheet` is already a surface class.
+   Entrance animations start from a visible resting state; the global
+   reduced-motion floor (motion.css) removes them.
+   ============================================================================ */
+.sw-sheet-scrim { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .5); overscroll-behavior: contain; }
+.sw-sheet-scrim--clear { background: transparent; }
+
+.sw-sheet {
+  position: fixed;
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .32);
+  outline: none;
+  overflow: hidden;
+}
+.sw-sheet--bottom {
+  left: var(--safe-l);
+  right: var(--safe-r);
+  bottom: 0;
+  max-height: 60dvh;
+  padding-bottom: var(--safe-b);
+  border-radius: 16px 16px 0 0;
+  animation: sw-sheet-up .22s ease-out;
+}
+.sw-sheet--bottom[data-detent="full"] { height: calc(100dvh - var(--safe-t) - 24px); max-height: none; }
+html[data-kbd-open] .sw-sheet--bottom { bottom: var(--app-bottom, 0px); max-height: calc(var(--app-vh, 100dvh) - 24px); padding-bottom: 0; }
+html[data-kbd-open] .sw-sheet--bottom[data-detent="full"] { height: calc(var(--app-vh, 100dvh) - 24px); }
+@keyframes sw-sheet-up { from { transform: translateY(100%); } }
+
+.sw-sheet--panel {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: min(420px, 100vw);
+  padding: var(--safe-t) var(--safe-r) var(--safe-b) 0;
+}
+.sw-sheet--popover {
+  /* until the anchor is measured */
+  top: 8px;
+  right: 8px;
+  min-width: 220px;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: 70dvh;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.sw-sheet-head { flex-shrink: 0; }
+/* a thumb-sized drag area even when the title is hidden */
+.sw-sheet--bottom .sw-sheet-head { touch-action: none; min-height: 32px; }
+.sw-sheet-grab { width: 40px; height: 4px; margin: 8px auto 4px; border-radius: 999px; background: var(--color-border); }
+.sw-sheet-bar { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 8px 0 16px; }
+.sw-sheet-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
+.sw-sheet-close {
+  display: flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 8px; color: var(--color-muted);
+}
+.sw-sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+.sw-sheet-body > * { flex-shrink: 0; }
+
+/* action list inside a sheet */
+.sw-actions { display: flex; flex-direction: column; padding: 0 8px 8px; }
+.sw-action {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 12px;
+  border-radius: 8px; font-size: 15px; font-weight: 500; text-align: left;
+}
+.sw-action--danger { color: var(--err); }
+.sw-action:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+
+/* ── undo toast ──────────────────────────────────────────────────────────── */
+.sw-toasts {
+  position: fixed; z-index: 70; display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  left: calc(var(--safe-l) + 24px); bottom: calc(var(--safe-b) + 24px); max-width: min(420px, calc(100vw - 48px));
+}
+html[data-width="compact"] .sw-toasts {
+  left: calc(var(--safe-l) + 12px); right: calc(var(--safe-r) + 12px); max-width: none;
+  bottom: calc(var(--safe-b) + 12px);
+}
+/* clear of the tab bar (57px) only while it is on screen */
+html[data-width="compact"]:not([data-kbd-open]) body:has(.tab-bar) .sw-toasts { bottom: calc(var(--safe-b) + 68px); }
+html[data-width="compact"][data-kbd-open] .sw-toasts { bottom: calc(var(--app-bottom, 0px) + 12px); }
+.sw-toast {
+  pointer-events: auto; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 2px 4px 2px 16px;
+  border-radius: 10px; background: var(--color-sidebar-bg); color: #fff; font-size: 13px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+}
+.sw-toast-message { flex: 1; min-width: 0; }
+.sw-toast-undo { min-height: 44px; min-width: 44px; padding: 0 12px; font-weight: 600; text-decoration: underline; }
+.sw-toast-close { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: rgba(255, 255, 255, .72); }
+.sw-toast button:focus-visible { outline: 2px solid var(--nav-active-rail); outline-offset: -2px; }
+
+/* ── segmented control ───────────────────────────────────────────────────── */
+.sw-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--color-muted-bg); }
+.sw-seg-item {
+  display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 6px;
+  min-height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--color-muted);
+}
+.sw-seg-item[aria-checked="true"] { background: var(--color-surface); color: var(--color-text); box-shadow: 0 1px 3px rgba(0, 0, 0, .16); }
+.sw-seg-item:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+@media (pointer: coarse) {
+  .sw-seg-item { min-height: 44px; min-width: 44px; }
+}
+
+/* command search inside a sheet: the field stays put while the list scrolls */
+.sw-sheet-body > .cmd-search { position: sticky; top: 0; z-index: 1; background: var(--color-surface); border-bottom-color: var(--color-border); }
+.sw-sheet-body > .cmd-list { overflow: visible; }
+.sw-sheet-body .cmd-item { min-height: 44px; }
+
+.sw-action:disabled { opacity: .4; }
+.sw-action-heading { padding: 12px 12px 4px; font-size: 12px; font-weight: 600; color: var(--color-muted); }

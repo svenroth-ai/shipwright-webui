@@ -1,0 +1,1 @@
+Phone and tablet get an app-like shell: a bottom tab bar on phones, an icon rail on tablets, a search icon in the title bar of Task Board and Triage, and bottom sheets for the command search and task card menu.

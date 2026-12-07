@@ -112,8 +112,15 @@ const REQUIRED_TOKENS = [
   // iterate-2026-06-14-phone-responsive-view — phone (<768px) responsive layout (FR-01.39)
   'useIsPhoneViewport',
   'TerminalKeyBar',
+  // iterate-2026-12-07-mobile-shell — phone tab bar, header search, sheet (FR-01.38)
+  'TabBar',
+  'HeaderSearch',
+  'useHeaderFit',
+  'Sheet.tsx',
+  'SegmentedControl',
+  'ToastRegion',
+  'MorePage',
   // iterate-2026-06-15-mobile-tablet-layout-polish — header/list/projects/sidebar polish (FR-01.41)
-  'MobileTopBarSlot',
   'BoardStatusFilter',
   // iterate-2026-06-15-phone-header-polish — phone "+ New" flat drill-down (FR-01.41 follow-up)
   'ProjectCreatePhoneMenu',

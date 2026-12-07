@@ -28,7 +28,7 @@ import {
   TOOLBAR_ICON_BUTTON,
 } from "./triageMenuStyles";
 
-interface Props {
+export interface TriageFilterMenuProps {
   view: TriageViewState;
   facets: Facets;
   /** Parked items in scope (shown next to the "Show parked" switch). */
@@ -47,7 +47,7 @@ function cap(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export function TriageFilterMenu({ view, facets, parkedCount }: Props) {
+export function TriageFilterMenu({ view, facets, parkedCount }: TriageFilterMenuProps) {
   const f = view.filters;
   const active = activeFilterCount(f);
   const sections: Section[] = [

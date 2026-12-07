@@ -12,9 +12,18 @@
  * own warning (styles.css:123): making it flex breaks the inner's max-width +
  * margin:auto centring. The taupe ground + the .on-photo token flip render the
  * title/sub white-on-anthracite by construction.
+ *
+ * Mobile shell (FR-01.38): the row has three parts — lead (title), tools and the
+ * end cluster. `search` adds the header search (magnifier right-most); useHeaderFit
+ * keeps the controls from overlapping. On a phone the tools take a second row.
  */
 
-import type { ReactNode } from 'react';
+import { Search } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+
+import { useWidthClass } from '../../hooks/useWidthClass';
+import { HeaderSearchField, type HeaderSearchApi } from '../shell/HeaderSearch';
+import { useHeaderFit } from '../shell/useHeaderFit';
 
 interface PageHeadProps {
   /** The page title (rendered as `.page-title`, 20/28/600). Omit when `left` is used. */
@@ -37,6 +46,13 @@ interface PageHeadProps {
   actionsClassName?: string;
   /** Board: widen the inner box to 1600 to track `.board-container`. */
   wide?: boolean;
+  /** Controls between title and actions; on a narrow bar they take a second row. */
+  tools?: ReactNode;
+  toolsClassName?: string;
+  /** `end` keeps the tools right-aligned next to the actions. */
+  toolsAlign?: 'start' | 'end';
+  /** Opt into the header search. */
+  search?: HeaderSearchApi;
   /** testid on the `<header>` element. */
   testId?: string;
   /** testid on the title `<h1>`. */
@@ -54,16 +70,33 @@ export function PageHead({
   wide = false,
   testId,
   titleTestId,
+  tools,
+  toolsClassName,
+  toolsAlign = 'start',
+  search,
 }: PageHeadProps) {
+  const ref = useRef<HTMLElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const compact = useWidthClass() === 'compact';
+  const [userOpened, setUserOpened] = useState(false);
+  const searchOpen = !!search && (userOpened || search.value !== '');
+  useHeaderFit(ref, compact, searchOpen);
+
+  const closeSearch = () => {
+    setUserOpened(false);
+    toggleRef.current?.focus();
+  };
+  const hasActions = actions !== undefined && actions !== null;
+
   return (
-    <header className="page-head" data-testid={testId}>
+    <header ref={ref} className="page-head" data-testid={testId} data-search={searchOpen ? 'open' : undefined}>
       <div className={`inner${wide ? ' wide' : ''}`}>
         {left !== undefined ? (
-          <div className={`flex min-w-0 items-center gap-3${leftClassName ? ` ${leftClassName}` : ''}`}>
+          <div className={`page-head-lead flex min-w-0 items-center gap-3${leftClassName ? ` ${leftClassName}` : ''}`}>
             {left}
           </div>
         ) : (
-          <div className="min-w-0">
+          <div className="page-head-lead min-w-0">
             <h1 className="page-title" data-testid={titleTestId}>
               {title}
               {small !== undefined && small !== null && <small>{small}</small>}
@@ -71,9 +104,35 @@ export function PageHead({
             {sub !== undefined && sub !== null && <div className="page-sub">{sub}</div>}
           </div>
         )}
-        {actions !== undefined && actions !== null && (
-          <div className={`flex shrink-0 items-center gap-3${actionsClassName ? ` ${actionsClassName}` : ''}`}>
+        {search && searchOpen && <HeaderSearchField api={search} autoFocus={userOpened} onClose={closeSearch} />}
+        {tools ? (
+          <div className={`page-head-tools${toolsAlign === 'end' ? ' page-head-tools--end' : ''}${toolsClassName ? ` ${toolsClassName}` : ''}`}>
+            {tools}
+          </div>
+        ) : null}
+        {(hasActions || search) && (
+          <div className={`page-head-end flex shrink-0 items-center gap-3${actionsClassName ? ` ${actionsClassName}` : ''}`}>
             {actions}
+            {search && (
+              <button
+                ref={toggleRef}
+                type="button"
+                className="page-head-search-toggle chrome-dark-controls"
+                aria-label={search.label}
+                aria-pressed={searchOpen}
+                data-testid={`${search.testId}-toggle`}
+                onClick={() => {
+                  if (!searchOpen) {
+                    setUserOpened(true);
+                    return;
+                  }
+                  search.onChange('');
+                  setUserOpened(false);
+                }}
+              >
+                <Search size={16} aria-hidden="true" />
+              </button>
+            )}
           </div>
         )}
       </div>

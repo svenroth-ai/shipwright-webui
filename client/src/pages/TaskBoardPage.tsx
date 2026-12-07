@@ -53,7 +53,6 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -74,11 +73,10 @@ import { ComplianceGradeBadge } from "../components/compliance/ComplianceGradeBa
 import { BoardFilterToolbar } from "../components/external/BoardFilterToolbar";
 import { useBoardFilters } from "../hooks/useBoardFilters";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
-import { useMobileTopBarSlot } from "../components/external/MobileTopBarSlot";
 import { PageHead } from "../components/common/PageHead";
 import { DensityToggle } from "../components/command/DensityToggle";
 import { useCreateActionParam } from "../hooks/useCreateActionParam";
-import { useIsPhoneViewport } from "../hooks/useIsCompactViewport";
+import { useWidthClass } from "../hooks/useWidthClass";
 import { NewIssueModal } from "../components/external/NewIssueModal";
 import { PipelineLaneCard } from "../components/external/PipelineLaneCard";
 import { CampaignsLane } from "../components/external/CampaignsLane";
@@ -106,10 +104,9 @@ function readStoredView(): TaskBoardView {
 export default function TaskBoardPage() {
   const queryClient = useQueryClient();
   const { activeProjectId } = useProjectFilter();
-  // Phone (≤767px): the project dropdown moves up into the global top bar and
-  // the status filter collapses to an icon menu (iterate-2026-06-15 AC-1/AC-2).
-  const isPhone = useIsPhoneViewport();
-  const topBarSlot = useMobileTopBarSlot();
+  // Phone: the project picker is the app bar's title, everything else but the
+  // create button and the search moves to the bar's second row.
+  const isPhone = useWidthClass() === "compact";
   // iterate 3.7h (2026-04-22): use the GLOBAL (projectId-less) cache entry —
   // ProjectFilterDropdown also uses this so both consumers share it. Filter
   // happens client-side below via `projectFiltered`. The per-filter query-key
@@ -288,41 +285,37 @@ export default function TaskBoardPage() {
       className="flex h-full flex-col bg-[var(--color-bg)]"
       data-testid="task-board-page"
     >
-      {/* A05: shared <PageHead> — 92px anthracite toolbar, uniform with every
-          other page. The board's "title" is a project switcher + view toggle
-          rather than a text heading, so it rides PageHead's `left` slot. The
-          controls are styled for a WHITE bar via the legacy --color-* aliases;
-          `chrome-dark-controls` flips those to light glass so they read on taupe
-          (the surgical fix — one wrapper, not five component restyles). */}
+      {/* A05: shared <PageHead>. The board's "title" is the project switcher
+          (PageHead's `left` slot); `chrome-dark-controls` flips the --color-*
+          aliases so the controls read on taupe. The compliance pill (FR-01.43)
+          shows for one selected project only — a grade cannot be aggregated. */}
       <PageHead
         testId="task-board-header"
         leftClassName="chrome-dark-controls"
+        toolsClassName="chrome-dark-controls"
         actionsClassName="chrome-dark-controls"
+        search={{
+          value: filters.search,
+          onChange: filters.setSearch,
+          label: "Filter tasks by title or description",
+          placeholder: "Filter tasks…",
+          testId: "board-search-input",
+        }}
         left={
+          isPhone ? (
+            <ProjectFilterDropdown fluid />
+          ) : (
+            <>
+              <ProjectFilterDropdown />
+              {activeProjectId && <ComplianceGradeBadge projectId={activeProjectId} />}
+              <div className="h-6 w-px bg-[var(--color-border)]" aria-hidden="true" />
+            </>
+          )
+        }
+        tools={
           <>
-            {/* AC-1: on phones the project dropdown is portaled into the global
-                top bar (below), so the header keeps only the view toggle and
-                the AC-2 status-filter icon. */}
-            {!isPhone && (
-              <>
-                <ProjectFilterDropdown />
-                {/* Compliance Control-Grade pill for the single selected
-                    project (FR-01.43). Hidden when "All projects" is active
-                    (a grade is per-project, can't aggregate) or when the
-                    project has no dashboard. */}
-                {activeProjectId && (
-                  <ComplianceGradeBadge projectId={activeProjectId} />
-                )}
-                <div
-                  className="h-6 w-px bg-[var(--color-border)]"
-                  aria-hidden="true"
-                />
-              </>
-            )}
+            {isPhone && activeProjectId && <ComplianceGradeBadge projectId={activeProjectId} />}
             <ViewToggle value={view} onChange={setView} />
-            {/* All filter controls (search, session state, task state, tags,
-                lead tags, claim) ride the taupe PageHead, so
-                `.chrome-dark-controls` flips them light. */}
             <BoardFilterToolbar filters={filters} />
             <DensityToggle />
           </>
@@ -342,9 +335,6 @@ export default function TaskBoardPage() {
           />
         }
       />
-      {isPhone &&
-        topBarSlot?.slot &&
-        createPortal(<ProjectFilterDropdown fluid />, topBarSlot.slot)}
 
       {/* Body — board (kanban) or list; render-state chain lives in
           TaskBoardBody (extracted so this grandfathered, size-capped file

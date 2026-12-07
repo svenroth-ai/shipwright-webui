@@ -10,19 +10,18 @@
  * the 300-line bloat budget — see 90b-phone-new-task-touch-safety.spec.ts and
  * 90c-phone-up-band-guard.spec.ts headers for provenance). The first test
  * PROVES the harness really is a coarse-pointer phone (plan-review C1) so the
- * later key-bar / drawer assertions can't pass for the wrong reason.
+ * later key-bar / touch assertions can't pass for the wrong reason.
  *
  * Verifies in a real touch browser:
  *   - No horizontal PAGE overflow on the daily-driver routes at phone width.
- *   - The sidebar is an overlay drawer (hamburger opens; nav-tap + Escape
- *     close; full labels) — NOT the inline rail (AC-2).
+ *   - Navigation (bottom tab bar) is covered by 113-mobile-shell.spec.ts.
  *   - The embedded terminal shows the on-screen key bar on touch (AC-3).
  *   - List Phase column hidden + Projects table scrolls in-card (AC-5).
  *   - A modal fits the phone viewport (AC-4).
  *
- * The up-band guard (≥768px → inline sidebar, not the drawer, L3) lives in
+ * The up-band guard (≥768px → sidebar, not the tab bar, L3) lives in
  * 90c-phone-up-band-guard.spec.ts. Component-level coverage (hooks, key
- * mapping, drawer labels, role-gating) lives in the vitest specs; this proves
+ * mapping, tab bar, role-gating) lives in the vitest specs; this proves
  * the real CSS + router + breakpoints + touch media behave at an actual
  * phone viewport.
  */
@@ -60,46 +59,15 @@ test.describe("Phone responsive (<768px, touch)", () => {
   }
 
   // @covers FR-01.38
-  test("sidebar is an overlay drawer — hamburger opens; nav-tap + Escape close (AC-2)", async ({ page }) => {
-    await page.goto("/");
-    // Phone top bar + hamburger; the inline rail/expand sidebar is NOT in the flow.
-    await expect(page.getByTestId("mobile-topbar")).toBeVisible();
-    await expect(page.getByTestId("sidebar-inline")).toHaveCount(0);
-    await expect(page.getByTestId("mobile-nav-drawer")).toHaveCount(0);
-
-    // Open the drawer — full labels (not the sr-only icon rail).
-    await page.getByTestId("mobile-nav-trigger").click();
-    await expect(page.getByTestId("mobile-nav-drawer")).toBeVisible();
-    const drawer = page.getByTestId("sidebar-drawer-body");
-    const projectsLink = drawer.getByRole("link", { name: "Projects" });
-    await expect(projectsLink).toBeVisible();
-    // AC-6 — the `pointer-coarse:min-h-[44px]` touch target actually compiles
-    // and applies on a real touch device (mechanical proof, code-review INFO).
-    const minH = await projectsLink.evaluate((el) => parseFloat(getComputedStyle(el).minHeight));
-    expect(minH).toBeGreaterThanOrEqual(44);
-
-    // Escape closes (Radix Dialog built-in).
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("mobile-nav-drawer")).toHaveCount(0);
-
-    // Nav-tap navigates AND closes the drawer.
-    await page.getByTestId("mobile-nav-trigger").click();
-    await page.getByTestId("sidebar-drawer-body").getByRole("link", { name: "Projects" }).click();
-    await expect(page).toHaveURL(/\/projects$/);
-    await expect(page.getByTestId("mobile-nav-drawer")).toHaveCount(0);
-  });
-
-  // @covers FR-01.38
-  test("project dropdown moves into the top bar; status filter is an icon menu, no pills (AC-1/AC-2)", async ({ page, request }) => {
+  test("project dropdown is the app bar's lead; status filter is an icon menu, no pills (AC-1/AC-2)", async ({ page, request }) => {
     const project = await seedProject(request, { name: "phone-filter" });
     let task: SeededTask | undefined;
     try {
       task = await seedTask(request, { projectId: project.projectId, title: "phone-filter-task" });
       await page.goto("/");
-    // AC-1: the single project dropdown lives in the top bar, NOT the board header.
-    const topbar = page.getByTestId("mobile-topbar");
-    await expect(topbar.getByTestId("project-filter-dropdown")).toBeVisible();
-    await expect(page.getByTestId("task-board-header").getByTestId("project-filter-dropdown")).toHaveCount(0);
+    // AC-1: one project dropdown, in the title bar itself (no second bar above it).
+    await expect(page.getByTestId("task-board-header").getByTestId("project-filter-dropdown")).toBeVisible();
+    await expect(page.getByTestId("project-filter-dropdown")).toHaveCount(1);
     // AC-2: the pill row is gone; the filter is a funnel icon in the header.
     await expect(page.getByTestId("board-filter-status")).toHaveCount(0);
     const trigger = page.getByTestId("board-filter-menu-trigger");
@@ -118,16 +86,16 @@ test.describe("Phone responsive (<768px, touch)", () => {
   });
 
   // @covers FR-01.38
-  test("top-bar project dropdown is content-width, NOT the full bar (phone-header-polish #3)", async ({ page, request }) => {
+  test("app-bar project dropdown is content-width, NOT the full bar (phone-header-polish #3)", async ({ page, request }) => {
     const project = await seedProject(request, { name: "phone-dropdown" });
     try {
       await page.goto("/");
-    const topbar = page.getByTestId("mobile-topbar");
-    const dd = topbar.getByTestId("project-filter-dropdown");
+    const bar = page.getByTestId("task-board-header");
+    const dd = bar.getByTestId("project-filter-dropdown");
     await expect(dd).toBeVisible();
-    const barW = (await topbar.boundingBox())!.width;
+    const barW = (await bar.boundingBox())!.width;
     const ddW = (await dd.boundingBox())!.width;
-    // Narrower than the bar (leaves room for ☰ + brand) and within the 60vw cap.
+    // Narrower than the bar (leaves room for create + search) and within the 60vw cap.
     expect(ddW).toBeLessThan(barW * 0.72);
       expect(ddW).toBeLessThanOrEqual(page.viewportSize()!.width * 0.6 + 2);
     } finally {

@@ -12,43 +12,32 @@
  *   - "Close (mark done)"— always; disabled once already done.
  *   - "Delete"           — always (the card decides confirm-vs-immediate).
  *
+ * On a phone the same actions open as a bottom sheet (TaskCardActionSheet).
+ *
  * Every item stops click propagation so the card's navigate-to-detail
  * handler doesn't double-fire. Testids preserved verbatim from TaskCard.tsx
  * (task-card-menu/-edit/-backlog/-close/-delete) for existing specs.
  */
-import type { ReactNode } from "react";
+import { useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
 
-import type { BoardColumn } from "../../lib/boardColumnApi";
-
-interface TaskCardMenuProps {
-  taskId: string;
-  canMoveToBacklog: boolean;
-  isDone: boolean;
-  onEdit: () => void;
-  onBacklog: () => void;
-  onReopen: () => void;
-  onClose: () => void;
-  onDelete: () => void;
-  /** iterate-2026-06-17 — keyboard/touch/SR-accessible column move (the
-   *  non-drag a11y path for DnD). Omitted ⇒ the "Move to…" submenu is hidden. */
-  currentColumn?: BoardColumn;
-  onMoveColumn?: (column: BoardColumn) => void;
-  /** GitHub #660 — the "Task state…" submenu (own hooks, so this menu stays hook-free). */
-  stateSubmenu?: ReactNode;
-}
+import { useWidthClass } from "../../hooks/useWidthClass";
+import { TaskCardActionSheet } from "./TaskCardActionSheet";
+import { MOVE_COLUMNS, type TaskCardMenuProps } from "./taskCardMenuModel";
 
 const ITEM_CLASS =
   "cursor-pointer rounded px-2 py-1 text-[var(--color-text)] outline-none data-[highlighted]:bg-[var(--color-muted-bg)]";
 
-const MOVE_COLUMNS: readonly { col: BoardColumn; label: string }[] = [
-  { col: "backlog", label: "Backlog" },
-  { col: "in_progress", label: "In Progress" },
-  { col: "done", label: "Done" },
-];
+const TRIGGER_CLASS =
+  "rounded p-1 text-[var(--color-muted)] transition-colors hover:bg-[var(--color-muted-bg)] hover:text-[var(--color-text)]";
 
-export function TaskCardMenu({
+export function TaskCardMenu(props: TaskCardMenuProps) {
+  const compact = useWidthClass() === "compact";
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // Rotating away from the phone layout closes the sheet for good.
+  if (!compact && sheetOpen) setSheetOpen(false);
+  const {
   taskId,
   canMoveToBacklog,
   isDone,
@@ -60,14 +49,35 @@ export function TaskCardMenu({
   currentColumn,
   onMoveColumn,
   stateSubmenu,
-}: TaskCardMenuProps) {
+  } = props;
+
+  if (compact) {
+    return (
+      // React bubbles portal events to the card, which would open the task.
+      <span onClick={(ev) => ev.stopPropagation()} onPointerDown={(ev) => ev.stopPropagation()}>
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          className={TRIGGER_CLASS}
+          aria-label="Task actions"
+          aria-haspopup="dialog"
+          aria-expanded={sheetOpen}
+          data-testid={`task-card-menu-${taskId}`}
+        >
+          <MoreHorizontal size={14} />
+        </button>
+        <TaskCardActionSheet {...props} open={sheetOpen} onOpenChange={setSheetOpen} />
+      </span>
+    );
+  }
+
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
           onClick={(ev) => ev.stopPropagation()}
-          className="rounded p-1 text-[var(--color-muted)] transition-colors hover:bg-[var(--color-muted-bg)] hover:text-[var(--color-text)]"
+          className={TRIGGER_CLASS}
           aria-label="Task actions"
           data-testid={`task-card-menu-${taskId}`}
         >
