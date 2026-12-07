@@ -4,7 +4,7 @@
  * iOS / iPadOS paint the status bar of a home-screen web app in the page's own
  * colour; only a device shows that. What can be fenced here: the declarations
  * the system reads, and that every one of them names the title bar's colour.
- * Geometry (the strip above the title bar) is e2e/flows/114-top-bar.spec.ts.
+ * Geometry (the strip above the title bar) is e2e/flows/115-top-bar.spec.ts.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';

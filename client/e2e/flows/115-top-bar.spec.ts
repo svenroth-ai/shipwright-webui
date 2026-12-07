@@ -1,5 +1,5 @@
 /*
- * Spec 114 — nothing white above the app (FR-01.38, iterate-2026-12-07-0-top-bar).
+ * Spec 115 — nothing white above the app (FR-01.38, iterate-2026-12-07-0-top-bar).
  *
  * Chromium has no status bar, so the white line itself is only visible on a
  * device. Proven here: with a top safe area the title bar's colour fills it and
@@ -18,7 +18,7 @@ const PAGE_LIGHT = "rgb(250, 250, 249)";
 
 let board: BoardFixture | undefined;
 test.beforeEach(async ({ page, request }) => {
-  board = await seedBoard(page, request, "114-top-bar");
+  board = await seedBoard(page, request, "115-top-bar");
 });
 test.afterEach(async ({ request }) => {
   await cleanupBoard(request, board);
@@ -74,7 +74,7 @@ for (const viewport of [
   test.describe(`touch ${viewport.width}`, { tag: ["@FR-01.38"] }, () => {
     test.use({ hasTouch: true, isMobile: true, viewport });
 
-    test("the title bar's colour reaches the top edge and nothing sits above it", async ({ page }) => {
+    test(`${viewport.width}: the title bar's colour reaches the top edge and nothing sits above it`, async ({ page }) => {
       await emulateTopInset(page);
       for (const url of ["/", "/inbox", "/triage", "/projects", "/settings", `/tasks/${board!.task.taskId}`]) {
         await open(page, url);
@@ -92,7 +92,7 @@ for (const viewport of [
       }
     });
 
-    test("the page behind the app has the title bar's colour", async ({ page }) => {
+    test(`${viewport.width}: the page behind the app has the title bar's colour`, async ({ page }) => {
       await open(page, "/");
       expect(await rootColours(page)).toEqual([TITLE_BAR, TITLE_BAR]);
       await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveAttribute(
@@ -101,7 +101,7 @@ for (const viewport of [
       );
     });
 
-    test("typing in the terminal gives up the top inset on a phone only", async ({ page }) => {
+    test(`${viewport.width}: typing in the terminal gives up the top inset on a phone only`, async ({ page }) => {
       await emulateTopInset(page);
       await open(page, "/settings");
       await page.evaluate(() => document.documentElement.setAttribute("data-kbd-terminal", ""));
