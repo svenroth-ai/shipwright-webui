@@ -4,9 +4,9 @@
     "date": "2026-12-07",
     "unit": {
       "status": "passed",
-      "passed": 12262,
+      "passed": 12264,
       "skipped": 52,
-      "total": 12314
+      "total": 12316
     },
     "integration": {
       "status": "passed",
@@ -21,10 +21,10 @@
       "total": 0
     },
     "e2e": {
-      "status": "not_run",
-      "passed": 0,
+      "status": "passed",
+      "passed": 9,
       "skipped": 0,
-      "total": 0
+      "total": 9
     },
     "design_fidelity": {
       "status": "not_run",
@@ -119,20 +119,20 @@
       }
     },
     "surface_verification": {
-      "surface": "api",
-      "runner": "cmd /c server\\node_modules\\.bin\\vitest.cmd run --root server src/external/assistant-work src/routes/__tests__/org-work-proposal.test.ts",
+      "surface": "web",
+      "runner": "cmd /c npm --prefix client run test:e2e:chromium -- e2e/flows/assistant-item-actions.spec.ts e2e/flows/assistant-watcher-items.spec.ts e2e/flows/reopen-done-task.spec.ts",
       "exit_code": 0,
-      "tests_run": 125,
+      "tests_run": 9,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\assistant-work-start\\.shipwright\\runs\\iterate-2026-12-07-assistant-work-start\\surface_verification.log",
-      "timestamp": "2026-12-07T14:49:26.468Z",
+      "timestamp": "2026-12-07T15:00:29.994Z",
       "attempts": 1,
       "run_id": "iterate-2026-12-07-assistant-work-start"
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-07-assistant-work-start",
-    "commit": "4895f0dc42e51807a8bdbff2f44a465d099ac65e",
-    "dirty": false,
+    "commit": "1bdab682be508f863aef24967074be0026f17128",
+    "dirty": true,
     "base": null,
     "release": null
   }
