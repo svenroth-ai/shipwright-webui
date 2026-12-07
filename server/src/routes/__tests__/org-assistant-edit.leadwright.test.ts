@@ -130,14 +130,15 @@ describe.skipIf(!live)("assistant edit route against the real Leadwright CLI (se
   }, 180_000);
 
   // @covers FR-01.71
-  it("a checked skill name is stored by Leadwright as sent (it does not check the name itself)", async () => {
+  it("a checked skill name Leadwright cannot resolve (no skillRoots) is refused by Leadwright too and nothing changes", async () => {
     const ledger = createSkillCheckLedger();
     ledger.record("content-writer");
     const app = setUp(ledger);
     const res = await save(app, "planner", "skill", assistant("planner").rev, { skill: "content-writer" });
     const body = await res.json();
-    // Probe finding: Leadwright stores a skill name it does not know (no skillRoots here), so the WebUI ledger is the only check-first guard.
-    expect(res.status, JSON.stringify(body)).toBe(200);
-    expect(assistant("planner").skill).toBe("content-writer");
+    // Since Leadwright f67d6d6 (the declared minimum) the CLI resolves the name itself.
+    expect(res.status, JSON.stringify(body)).toBe(422);
+    expect(body).toMatchObject({ reason: "skill-roots-empty" });
+    expect(assistant("planner").skill).toBe("planner");
   }, 90_000);
 });

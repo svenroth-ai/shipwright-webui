@@ -1,0 +1,1 @@
+Edit SKILL.md on an assistant's page: the skill's instructions as plain text, saved through Leadwright after a review of the differences, with its warnings and skill check, and the not-yet-folded learnings beside the editor. Needs Leadwright f67d6d6 or newer.

@@ -1,0 +1,46 @@
+{
+  "section": "iterate-2026-12-07-skill-edit",
+  "review": [
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "client/src/lib/skillMdApi.ts",
+      "line": 1858,
+      "finding": "A 412 whose `current.text` equals the sent text returns `{ kind: \"unconfirmed\" }`. AssistantSkillSaved.headline() then shows \"Leadwright's answer did not arrive, so there are no warnings or check result to show\". In this path the answer did arrive: it was a conflict, and the file already held the operator's text, for example from a repeated save or another writer. The sentence is wrong for this path.",
+      "suggestion": "Add a separate kind (e.g. `already-held`) with its own headline (\"The file already held your text; nothing was written now\"). Or reword the `unconfirmed` headline so it fits both the transport-loss path and the 412-equal path."
+    },
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx",
+      "line": 564,
+      "finding": "The two draft bars copy different forms of the same draft. In the conflict phase, Copy gives `fromSurfaceText(original.current, surface)`, which is in the file's style (BOM, CRLF). After 'Load the current file', it copies `stash`, which is the raw textarea form (LF, no BOM). The test at AssistantSkillMd.test.tsx:1156 pins only the first form. This is harmless for pasting back into the textarea, but the same button gives different bytes depending on the phase.",
+      "suggestion": "Store the stash in one form, or copy `fromSurfaceText(original.current, stash)` in both places, so 'Copy my draft' always gives the same text."
+    },
+    {
+      "severity": "low",
+      "category": "performance",
+      "file": "client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx",
+      "line": 400,
+      "finding": "`useEditor` builds a full TipTap instance with all extensions, including the Mermaid node view, even when `source.mode === \"raw\"`. The load effect (line 461) also waits for `editor` to exist, so the plain-text SKILL.md editor depends on a rich-text editor it never uses. It works today only because `immediatelyRender: true`.",
+      "suggestion": "Accept this as known cost for the shared dialog, and add a one-line comment that raw mode deliberately keeps the TipTap instance. Or gate the load on `raw || editor`, so the raw path does not depend on TipTap being ready."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "server/src/routes/__tests__/org-skill-write.test.ts",
+      "line": 2411,
+      "finding": "The test 'lets the largest SKILL.md Leadwright accepts through the body cap' uses `'\"\\\\\\n'`. Each of those characters JSON-escapes to only 2 bytes, so the body is about 256 KiB. The cap's own comment (org-skill-write.ts:2529) sizes 800 KiB for the worst case of 6 bytes per character: control characters, `\\u00XX`, about 768 KiB plus envelope. That worst case is not exercised, so a later cap reduction to e.g. 400 KiB would still pass this test while refusing valid files.",
+      "suggestion": "Build the text from a control character that escapes to `\\u00XX`, e.g. `\"\\u0001\".repeat(128 * 1024)`, so the test proves the 6x bound the constant is derived from."
+    },
+    {
+      "severity": "low",
+      "category": "security",
+      "file": "client/e2e/flows/assistant-skill-md.spec.ts",
+      "line": 177,
+      "finding": "The real-Leadwright e2e case creates `mkdtempSync(path.join(tmpdir(), \"sw-e2e-skill-\"))` and runs `secrets init` into `<base>/secrets`, but never removes `base`. The afterEach removes only LEADS_ROOT. Each run leaves a skill folder and an initialised operator-secrets folder in the OS temp dir. The server-side twin (org-skill-write.leadwright.test.ts) does clean up its `base`.",
+      "suggestion": "Track `base` and remove it in a `finally` or afterEach with `rmSync(base, { recursive: true, force: true, maxRetries: 10 })`. It is an mkdtemp path, so the delete is confined to a temp copy."
+    }
+  ],
+  "notes": "Architecture rules check: C:\\01_Development\\shipwright-webui\\.worktrees\\skill-edit\\.shipwright\\agent_docs\\conventions.md has no shipwright:architecture-rules block, so no rules were declared and none were checked. External LLM review was not run from this agent (Claude-only review). Checked against the producer: Leadwright's header-refusal messages (lib/skill-md-write.ts:66,92,102) carry only the YAML error code and line, never content or paths, so forwarding them is safe. Warning messages (daemon/leadwright-cli-skill-write.ts:162-163) name only keys and assistant ids. Leadwright's inStyleOf normalises uniform-ending files itself, and the WebUI's per-line ending logic matters only for mixed files; the two layers agree. rawTextFidelity's diff-based ending mapping, the guard chain (host allowlist, operator guard, orgWriteGuard, body cap, chart-lead, skill binding 409) and the host-path stripping in skill-write-view.ts look correct. MarkdownEditorDialog is at 298 lines, under the 300-line ceiling. MarkdownEditorModal's rich-mode behaviour is unchanged apart from the layout wrapper."
+}

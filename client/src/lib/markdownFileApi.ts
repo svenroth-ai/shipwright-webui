@@ -23,8 +23,11 @@ export interface MarkdownFileLoad {
 /** Thrown by {@link saveMarkdown} on a 409 fingerprint mismatch. */
 export class MarkdownConflictError extends Error {
   readonly currentFingerprint: string | null;
-  constructor(currentFingerprint: string | null) {
+  /** The file's text as it is now, when the refusal carried it (a skill file does, FR-01.81). */
+  readonly currentText: string | null;
+  constructor(currentFingerprint: string | null, currentText: string | null = null) {
     super("fingerprint_mismatch");
+    this.currentText = currentText;
     this.name = "MarkdownConflictError";
     this.currentFingerprint = currentFingerprint;
   }

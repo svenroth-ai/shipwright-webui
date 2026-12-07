@@ -16,6 +16,8 @@ interface Props {
   onBackToEditor: () => void;
   onReview: () => void;
   onSave: () => void;
+  reloadLabel?: string;
+  savingLabel?: string;
 }
 
 const btnBase =
@@ -31,6 +33,8 @@ export function MarkdownEditorFooter({
   onBackToEditor,
   onReview,
   onSave,
+  reloadLabel = "Reload & discard my changes",
+  savingLabel = "Saving…",
 }: Props) {
   if (phase === "load_error") {
     return (
@@ -46,7 +50,7 @@ export function MarkdownEditorFooter({
           Cancel
         </button>
         <button type="button" className={`${btnBase} bg-[var(--color-error,#DC2626)] text-white`} onClick={onReload} data-testid="md-editor-reload">
-          Reload &amp; discard my changes
+          {reloadLabel}
         </button>
       </>
     );
@@ -58,7 +62,7 @@ export function MarkdownEditorFooter({
           ← Back to editor
         </button>
         <button type="button" disabled={busy || edited === original} className={`${btnBase} bg-[var(--color-primary,#6b5e56)] text-white`} onClick={onSave} data-testid="md-editor-save">
-          {busy ? "Saving…" : "Save"}
+          {busy ? savingLabel : "Save"}
         </button>
       </>
     );

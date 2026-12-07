@@ -7,7 +7,7 @@
  *     The page view from Leadwright's state file through WU B1's reader
  *     (`toAssistantPageView`). No CLI call.
  *   GET /api/org/leads/:leadId/skill
- *     `leadwright skill show <id>` -> `{ skill, text }` (the SKILL.md text,
+ *     `leadwright skill show <id>` -> `{ skill, text, hash }` (the SKILL.md text,
  *     resolved by Leadwright inside its skillRoots, capped at 128 KiB). The
  *     absolute `skillMdPath` of the reply is never passed to the browser.
  *   GET /api/org/leads/:leadId/control-status
@@ -84,7 +84,12 @@ export async function cliRead<T>(
 
 /** The reply must be for the skill the state file names for this assistant (WU 9B, from the 14B review). */
 function pickSkill(expected: string | undefined): (reply: LeadwrightCliReply) => AssistantSkillView | null {
-  return (reply) => (typeof reply.skill === "string" && reply.skill === expected && typeof reply.text === "string" ? { skill: reply.skill, text: reply.text } : null);
+  return (reply) => {
+    if (typeof reply.skill !== "string" || reply.skill !== expected || typeof reply.text !== "string") return null;
+    // An older Leadwright names no hash: the file can still be read, only not saved (FR-01.81).
+    const hash = typeof reply.hash === "string" && /^[0-9a-f]{64}$/.test(reply.hash) ? reply.hash : null;
+    return { skill: reply.skill, text: reply.text, hash };
+  };
 }
 
 function pickControl(reply: LeadwrightCliReply): AssistantControlView | null {

@@ -97,6 +97,16 @@
             "additionalProperties": false
           }
         },
+        "wakeSessionMaxMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "default": 14400000
+        },
+        "wakeSessionIdleMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "default": 1800000
+        },
         "readableProjects": {
           "type": "array",
           "items": {

@@ -1,0 +1,110 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-07-skill-edit",
+    "date": "2026-12-07",
+    "unit": {
+      "passed": 12059,
+      "status": "passed",
+      "skipped": 52,
+      "total": 12111
+    },
+    "integration": {
+      "passed": 0,
+      "status": "not_run",
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "passed": 0,
+      "status": "not_run",
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "passed": 7,
+      "status": "passed",
+      "skipped": 1,
+      "total": 8
+    },
+    "design_fidelity": {
+      "passed": 0,
+      "status": "skipped",
+      "total": 0
+    },
+    "smoke": {
+      "status": "skipped"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "The editor shows the whole file as plain text and cannot save it unchanged",
+          "disposition": "tested",
+          "evidence": "AssistantSkillMd.test.tsx + assistant-skill-md.spec.ts PASSED"
+        },
+        {
+          "behavior": "Lines the operator did not change keep their bytes (CRLF, byte order mark, mixed, trailing newlines)",
+          "disposition": "tested",
+          "evidence": "rawTextFidelity.test.ts PASSED in F0; org-skill-write.leadwright.test.ts PASSED locally against Leadwright f67d6d6"
+        },
+        {
+          "behavior": "A save goes through leadwright skill write with the loaded hash, the secret on stdin, behind the operator guard, with no host path in the answer",
+          "disposition": "tested",
+          "evidence": "org-skill-write.test.ts PASSED"
+        },
+        {
+          "behavior": "Warnings, the skill check result or why it did not run, and the not-committed note are shown",
+          "disposition": "tested",
+          "evidence": "AssistantSkillMd.test.tsx + assistant-skill-md.spec.ts PASSED"
+        },
+        {
+          "behavior": "Refusals read as sentences; an unknown outcome is checked against the file",
+          "disposition": "tested",
+          "evidence": "AssistantSkillMd.test.tsx + org-skill-write.test.ts PASSED"
+        },
+        {
+          "behavior": "A changed file is not overwritten; the draft can be copied or put back and survives the page going away",
+          "disposition": "tested",
+          "evidence": "AssistantSkillMd.test.tsx + assistant-skill-md.spec.ts PASSED"
+        },
+        {
+          "behavior": "Not-yet-folded learnings are listed beside the editor, read-only with Copy",
+          "disposition": "tested",
+          "evidence": "AssistantSkillMd.test.tsx + assistant-skill-md.spec.ts PASSED"
+        },
+        {
+          "behavior": "Client and server view types agree",
+          "disposition": "tested",
+          "evidence": "org-skill-write-schema-sync.test.ts PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 8,
+        "tested": 8,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 4,
+        "covered_acs": 4
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "cmd /c npm --prefix client run test:e2e:chromium -- e2e/flows/assistant-skill-md.spec.ts e2e/flows/assistant-page.spec.ts",
+      "exit_code": 0,
+      "tests_run": 7,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\skill-edit\\.shipwright\\runs\\iterate-2026-12-07-skill-edit\\surface_verification.log",
+      "timestamp": "2026-12-06T23:52:38.678Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-07-skill-edit",
+    "commit": "0e635ff429ac0cb9f533f1810ec58049b20a3ed6",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

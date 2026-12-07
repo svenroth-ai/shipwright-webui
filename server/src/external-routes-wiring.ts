@@ -27,6 +27,7 @@ import { registerApprovalRoutes } from "./routes/org-approvals.js";
 import { registerWatchWriteRoute } from "./routes/org-watch.js";
 import { createAssistantWizardRouter } from "./routes/org-assistant-wizard.js";
 import { registerAssistantEditRoutes } from "./routes/org-assistant-edit.js";
+import { registerSkillWriteRoute } from "./routes/org-skill-write.js";
 import { createSkillCheckLedger, type SkillCheckLedger } from "./core/skill-check-ledger.js";
 
 export interface ExternalRoutesWiringDeps {
@@ -48,7 +49,7 @@ export interface ExternalRoutesWiringDeps {
    *  one operator-route guard is built on it and fronts every operator route:
    *  the assistant start route (and its liveness GET), fold, approvals (item
    *  approve/decline, output confirm, trust), the new-assistant wizard, the
-   *  assistant page's Edit dialogs (WU 9B) and the archived restore. Without it none of them is mounted. */
+   *  assistant page's Edit dialogs (WU 9B), the SKILL.md save (FR-01.81) and the archived restore. Without it none of them is mounted. */
   trustedOriginPolicy?: TrustedOriginPolicy;
 }
 
@@ -169,7 +170,7 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
   if (policy.mode === "any") {
     // Open profile: every Origin is trusted, so the operator guard reduces to
     // "Sec-Fetch-Site: same-origin and an Origin" (plain http is refused, WU 4A3). Say so once at startup (the only such line).
-    console.warn(`[operator-routes] ${policy.describe()}: operator routes (start, liveness, fold, approve, decline, confirm, trust, watch, wizard, edit, restore) accept any browser Origin that comes with Sec-Fetch-Site: same-origin; plain http is refused`);
+    console.warn(`[operator-routes] ${policy.describe()}: operator routes (start, liveness, fold, approve, decline, confirm, trust, watch, wizard, edit, skill write, restore) accept any browser Origin that comes with Sec-Fetch-Site: same-origin; plain http is refused`);
   }
   const learningDeps = { leadsRoot: config.leadsRoot, honoHost, leadwrightCheckoutRoot: config.leadwrightCheckoutRoot, operatorGuard };
   registerLearningFoldRoute(start.router, learningDeps);
@@ -197,6 +198,8 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
     operatorGuard,
     skillCheckLedger,
   });
+  // FR-01.81: saving an assistant's SKILL.md, same router, guard and sink.
+  registerSkillWriteRoute(start.router, learningDeps);
   return start;
 }
 

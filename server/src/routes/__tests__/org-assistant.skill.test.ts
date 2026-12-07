@@ -20,10 +20,19 @@ describe("GET /api/org/leads/:leadId/skill — `leadwright skill show`", () => {
     const { runCli, calls } = scripted([{ stdout: skillReply, code: 0 }]);
     const res = await app({ runCli }).request("/api/org/leads/planner/skill");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ skill: "planner", text: "# Planner\n\nPlans content." });
+    expect(await res.json()).toEqual({ skill: "planner", text: "# Planner\n\nPlans content.", hash: null });
     expect(calls[0].args.slice(1)).toEqual(["skill", "show", "planner"]);
     expect((calls[0].options.env as Record<string, string>).LEADWRIGHT_LEADS_ROOT).toBe(leadsRoot);
     expect(calls[0].stdin).toBe("");
+  });
+
+  // @covers FR-01.81
+  it("passes on the file's hash for the save, and null for anything that is not one", async () => {
+    write();
+    const hash = "c".repeat(64);
+    const { runCli } = scripted([{ stdout: { ...skillReply, hash }, code: 0 }, { stdout: { ...skillReply, hash: "--force" }, code: 0 }]);
+    expect(await (await app({ runCli }).request("/api/org/leads/planner/skill")).json()).toMatchObject({ hash });
+    expect(await (await app({ runCli }).request("/api/org/leads/planner/skill")).json()).toMatchObject({ hash: null });
   });
 
   // @covers FR-01.71

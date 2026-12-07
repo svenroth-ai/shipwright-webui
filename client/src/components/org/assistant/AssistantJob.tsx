@@ -4,7 +4,8 @@
  * the link: it opens the SKILL.md read-only in the existing viewer
  * (`OrgDocViewerModal`) through `leadwright skill show`; there is no separate
  * "Open SKILL.md" button. One Edit sits beside it and opens the wizard's
- * skill step as a dialog (`AssistantSkillEdit`, WU 9B).
+ * skill step as a dialog (`AssistantSkillEdit`, WU 9B); "Edit SKILL.md" edits
+ * the file's text (`AssistantSkillMd`, FR-01.81).
  *
  * The control hint (decision 7) comes from `leadwright skill control-status`:
  * "Better put the skill under control" shows only for a skill that is not
@@ -25,6 +26,7 @@ import { OrgDocViewerModal } from "../OrgDocViewerModal";
 import { EditButton } from "./assistantBits";
 import { CheckTaskButton } from "./AssistantControlFix";
 import { AssistantSkillEdit } from "./AssistantSkillEdit";
+import { AssistantSkillMd } from "./AssistantSkillMd";
 
 function ControlHint({ id }: { id: string }) {
   const control = useQuery({
@@ -97,6 +99,7 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
             </button>
           </h2>
           <EditButton ariaLabel="Edit the skill" testId="assistant-skill-edit" onClick={() => setEditOpen(true)} />
+          <AssistantSkillMd key={view.id} assistantId={view.id} skill={view.skill} />
         </div>
         <ControlHint id={view.id} />
       </div>

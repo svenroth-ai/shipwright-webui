@@ -4,6 +4,7 @@
  * notice, save-error). Split out of the modal to stay under the 300-line
  * anti-ratchet ceiling; purely presentational, no state of its own.
  */
+import type { ReactNode } from "react";
 import { AlertCircle, AlertTriangle, Info } from "lucide-react";
 
 interface Props {
@@ -11,9 +12,15 @@ interface Props {
   warnings: string[];
   hasFrontmatter: boolean;
   errorMsg: string | null;
+  /** Replaces the project file's "saved to disk only" note (FR-01.81). */
+  note?: ReactNode;
+  /** Replaces the project file's conflict sentence. */
+  conflictNote?: ReactNode;
+  /** Replaces "Save failed: " before the error. */
+  errorPrefix?: string;
 }
 
-export function MarkdownEditorBanners({ phase, warnings, hasFrontmatter, errorMsg }: Props) {
+export function MarkdownEditorBanners({ phase, warnings, hasFrontmatter, errorMsg, note, conflictNote, errorPrefix = "Save failed: " }: Props) {
   return (
     <>
       {phase !== "loading" && phase !== "load_error" && (
@@ -24,9 +31,13 @@ export function MarkdownEditorBanners({ phase, warnings, hasFrontmatter, errorMs
         >
           <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>
-            Saved to disk only — this does not commit or push. Commit &amp;
-            push separately (or run <code>/shipwright-iterate</code>) to keep
-            the change.
+            {note ?? (
+              <>
+                Saved to disk only — this does not commit or push. Commit &amp;
+                push separately (or run <code>/shipwright-iterate</code>) to keep
+                the change.
+              </>
+            )}
           </span>
         </div>
       )}
@@ -68,9 +79,13 @@ export function MarkdownEditorBanners({ phase, warnings, hasFrontmatter, errorMs
         >
           <AlertCircle size={14} className="mt-0.5 shrink-0" style={{ color: "var(--color-error, #DC2626)" }} aria-hidden="true" />
           <span>
-            This file changed on disk since you opened it (another process or
-            a Claude session may have edited it). Your edits are kept below —
-            reload to discard them and start from the current file.
+            {conflictNote ?? (
+              <>
+                This file changed on disk since you opened it (another process or
+                a Claude session may have edited it). Your edits are kept below —
+                reload to discard them and start from the current file.
+              </>
+            )}
           </span>
         </div>
       )}
@@ -81,7 +96,8 @@ export function MarkdownEditorBanners({ phase, warnings, hasFrontmatter, errorMs
           style={{ color: "var(--color-error, #DC2626)" }}
           data-testid="md-editor-save-error"
         >
-          Save failed: {errorMsg}
+          {errorPrefix}
+          {errorMsg}
         </div>
       )}
     </>

@@ -9,7 +9,7 @@
     "The WebUI sends --if-match <rev> on every write it makes from a record it showed; set-status and restore without it apply to the current revision. --preview is accepted on state restore only.",
     "An archived assistant is read-only: state update refuses it (validation) until state restore. secrets init|rotate append one cli_write line to <leadsRoot>/leadwright-audit.jsonl, done or refused; with no daemon config and no leads folder there is nowhere to audit, nothing is created and the reply carries audit: 'skipped: ...'; their reply keeps the secrets contract shape (error as text).",
     "When the audit append fails: an applied write answers failed with applied: true; a refused write keeps its own code and adds auditFailed: true. An entry that names no assistant has lead_id '(leadwright)', which no assistant id can be. A caller-supplied name and a refusal reason are cut to 200 and 500 characters in the entry.",
-    "The stdin object carries operatorSecret (see schemas/secrets-contract.json), record (state create), change (state update) and text (learning edit). Never pass the secret on the command line or in an environment variable."
+    "The stdin object carries operatorSecret (see schemas/secrets-contract.json), record (state create), change (state update) and text (learning edit: the line's new words; skill write: the whole new SKILL.md). The CLI reads at most 1 MiB from stdin. Never pass the secret on the command line or in an environment variable."
   ],
   "commands": {
     "contract": "read, no file touched; contractVersion, secretsContractVersion and this command list, for a caller to check before its first write",
@@ -27,7 +27,8 @@
     "state restore <id> --preview": "read; the stage and the subscribers the confirmation shows",
     "watch set <taskId> --assistant <id>": "operator only; the assistant watches that task's session",
     "watch clear <taskId>": "operator only",
-    "skill show <id>": "read; the SKILL.md text, resolved inside the daemon config's skillRoots (refused over 128 KiB: error.reason skill-md-too-large)",
+    "skill show <id>": "read; the SKILL.md text and its hash (SHA-256, lowercase hex, of the file's raw bytes: the --if-match of skill write), resolved inside the daemon config's skillRoots (refused over 128 KiB: error.reason skill-md-too-large)",
+    "skill write <id> --if-match <hash> --stdin": "operator only (every assistant is denied, and no session may call it); stdin.text replaces the whole SKILL.md of the assistant's skill, nothing else. --if-match is skill show's hash; another is conflict with current {hash, text}. The file keeps its byte order mark and, when it uses one line-ending style throughout, that style, whatever text carries. Refused with nothing written: validation with error.reason skill-md-too-large (over 128 KiB), skill-md-not-utf8, skill-frontmatter-invalid (the text must start with a YAML mapping between --- lines), skill-name-changed, assistant-archived, skill-roots-empty, skill-root-not-absolute, skill-name-invalid; denied with skill-outside-roots, skill-md-linked or skill-moved (the skill's link changed while writing); not-found with skill-not-found; invalid-state (damaged state file); busy (another skill write holds the lock, retry). Reply: previousHash, hash, changed, warnings (code permission-keys-changed with keys: allowed-tools, disallowed-tools or hooks changed; code skill-shared with assistants: the same file is their skill too) and check: ran true with skill check's findings, score, intent, control and steps (superseded: the file changed again while it ran), or ran false with reason and message. A failing or unavailable check keeps the write and exit code 0. No git commit and no copy of the previous text. Audited without content",
     "skill check <id|folder>": "read; runs the shipwright-skill-check checkout named by the daemon config's skillCheckRoot synchronously on the assistant's skill, or on a skill folder given by absolute path inside skillRoots: findings (check_skills.py), score (skill_score.py), intent (skill_intent.py: purpose, non_goals NG-n, capabilities CAP-n, scenarios SCN-n, fingerprint when written) and control (control.py check), each in the skill-check tool's own format; creates no task; durationMs on every reply; no skillCheckRoot: failed with error.reason skill-check-root-unset and nothing runs",
     "skill control-status <id>": "read; control.py check on the assistant's skill: underControl, changedSinceControl and the lines it printed (the assistant page's control hint; never blocks anything)",
     "skill output-check <id> <ref>": "read; runs the assistant's declared output check script (output.check, inside its skill folder; .py or .js/.mjs/.cjs) with the output reference as its one argument: exit 0 passed, 1 not passed (its stdout says why), anything else a failed run",
@@ -69,7 +70,7 @@
     "A reader ignores reply and error fields it does not know, and treats an error code it does not know as failed (exit code 1 semantics). The schema under 'reply' is loose to match: every object takes extra fields and error.code takes any string; only the secrets reply's own fields follow schemas/secrets-contract.json.",
     "contractVersion is bumped when a field is removed or renamed, a field's meaning or type changes, an exit code changes, or the stdin framing changes. Adding a command, a reply field or an error code does not bump it, and neither does a new value of an enumerated reply field that only appears for input that did not exist under the earlier version (task-launch-spec kind 'wake', permissionMode 'dontAsk' under version 1): a reader treats a value it does not know as unknown and refuses that one reply, never the contract. Version 2 (unit 2B of campaign wake-session): the task-launch-spec allowedTools entries for a task or wake session are permission rules (Bash(lwcli *), Write(<dir>/**)) and no longer plain tool names, which is a change of meaning; the reply also gains shimPath, kind 'wake' and permissionMode. Decided by the operator on 2026-12-04: merge LW 2B first and WU 4 after it; until WU 4 accepts the new grammar the WebUI start route refuses every task start (fails closed, accepted).",
     "Check before the first write: run 'leadwright contract' (it reads no file) and refuse to write when contractVersion is not the one you were built for.",
-    "busy (exit 8) means another writer held the state file's lock past the retry schedule and nothing was written: retry. failed (exit 1) is not known to be safe to retry blindly; re-read first."
+    "busy (exit 8) means another writer held the command's lock past the retry schedule and nothing was written: retry. failed (exit 1) is not known to be safe to retry blindly; re-read first."
   ],
   "identity": [
     "Inside an assistant's session (LEADWRIGHT_TASK_ID or LEADWRIGHT_ASSISTANT set) the caller is the assistant that claimed LEADWRIGHT_TASK_ID in sdk-sessions.json; LEADWRIGHT_ASSISTANT naming another assistant, or set alone, refuses the caller; an operator secret counts for nothing there.",
@@ -773,6 +774,9 @@
           },
           "text": {
             "type": "string"
+          },
+          "hash": {
+            "type": "string"
           }
         },
         "required": [
@@ -782,7 +786,231 @@
           "id",
           "skill",
           "skillMdPath",
-          "text"
+          "text",
+          "hash"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "skill write"
+          },
+          "id": {
+            "type": "string"
+          },
+          "skill": {
+            "type": "string"
+          },
+          "skillMdPath": {
+            "type": "string"
+          },
+          "previousHash": {
+            "type": "string"
+          },
+          "hash": {
+            "type": "string"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "keys": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "assistants": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "check": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "ran": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "findings": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "score": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "intent": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "control": {
+                    "type": "object",
+                    "properties": {
+                      "underControl": {
+                        "type": "boolean"
+                      },
+                      "changedSinceControl": {
+                        "type": "boolean"
+                      },
+                      "lines": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "durationMs": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "underControl",
+                      "changedSinceControl",
+                      "lines",
+                      "durationMs"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "script": {
+                          "type": "string"
+                        },
+                        "exitCode": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "durationMs": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "script",
+                        "exitCode",
+                        "durationMs"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "superseded": {
+                    "type": "boolean"
+                  },
+                  "durationMs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "ran",
+                  "findings",
+                  "score",
+                  "intent",
+                  "control",
+                  "steps",
+                  "superseded",
+                  "durationMs"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "ran": {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "durationMs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "ran",
+                  "reason",
+                  "message",
+                  "durationMs"
+                ],
+                "additionalProperties": {}
+              }
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "skill",
+          "skillMdPath",
+          "previousHash",
+          "hash",
+          "changed",
+          "warnings",
+          "check"
         ],
         "additionalProperties": {}
       },

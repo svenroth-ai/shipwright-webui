@@ -1,45 +1,15 @@
 /*
- * MarkdownEditorModal — TipTap rich-text editor for a project markdown file,
- * in a centered Radix dialog (iterate-2026-06-03-smartviewer-markdown-editor,
- * FR-01.34). "Rich editing, Markdown saved."
- *
- * Mirrors SmartViewerModal's dialog chrome. Lifecycle:
- *   loading → editing ⇄ diff → (save) → onSaved + close
- *   loading → load_error (file vanished/unreadable — review #4)
- *   diff/save → conflict (409: file changed on disk — edits PRESERVED, review #11)
- *
- * The file is loaded FRESH on open (capturing the on-disk content-hash) so the
- * If-Match precondition is taken atomically with the bytes the user edits. The
- * pre-save diff (MarkdownDiffView) and warn banner (detectLossyConstructs) are
- * the safety nets for the lossy Markdown↔ProseMirror round-trip.
+ * MarkdownEditorModal — TipTap rich-text editor for a project markdown file
+ * (iterate-2026-06-03-smartviewer-markdown-editor, FR-01.34). "Rich editing,
+ * Markdown saved." The dialog is `MarkdownEditorDialog`; this is its
+ * project-file source: load with the on-disk content hash, save with If-Match.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
-import { useEditor, EditorContent } from "@tiptap/react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { useMemo } from "react";
 
-import {
-  buildEditorExtensions,
-  serializeEditorMarkdown,
-  detectLossyConstructs,
-  splitMarkdownEnvelope,
-  composeMarkdownEnvelope,
-  type MarkdownEnvelope,
-} from "../../../lib/markdownTiptap";
-import { restoreUntouchedTables } from "../../../lib/markdownTablePreserve";
-import {
-  loadMarkdownForEdit,
-  saveMarkdown,
-  MarkdownConflictError,
-} from "../../../lib/markdownFileApi";
-import { ApiError } from "../../../lib/externalApi";
-import { MermaidCodeBlockView } from "./MermaidCodeBlockView";
-import { MarkdownDiffView } from "./MarkdownDiffView";
-import { MarkdownEditorToolbar } from "./MarkdownEditorToolbar";
-import { MarkdownEditorHeader } from "./MarkdownEditorHeader";
-import { MarkdownEditorBanners } from "./MarkdownEditorBanners";
-import { MarkdownEditorFooter } from "./MarkdownEditorFooter";
+import { loadMarkdownForEdit, saveMarkdown } from "../../../lib/markdownFileApi";
+import { MarkdownEditorDialog } from "./MarkdownEditorDialog";
+import type { EditorSource } from "./editorSource";
 
 interface Props {
   open: boolean;
@@ -51,177 +21,18 @@ interface Props {
   onSaved: () => void;
 }
 
-type Phase = "loading" | "load_error" | "editing" | "diff" | "saving" | "conflict";
-
-export function MarkdownEditorModal({
-  open,
-  onOpenChange,
-  projectId,
-  path,
-  onSaved,
-}: Props) {
-  const [phase, setPhase] = useState<Phase>("loading");
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [warnings, setWarnings] = useState<string[]>([]);
-  const [hasFrontmatter, setHasFrontmatter] = useState(false);
-  const original = useRef<string>("");
-  const fingerprint = useRef<string>("");
-  // Non-prose envelope the editor must NOT touch (see markdownTiptap.ts).
-  const envelopeRef = useRef<MarkdownEnvelope | null>(null);
-  // The editor's own serialization right after load — lets toDiff tell a table the
-  // user edited from one the editor merely re-formatted (markdownTablePreserve.ts).
-  const baselineRef = useRef<string>("");
-  // Monotonic load token — discards a stale/superseded async load result
-  // (modal reopened for another path, closed mid-flight, or reload-on-conflict).
-  const loadGen = useRef(0);
-  const [edited, setEdited] = useState<string>("");
-
-  const editor = useEditor({
-    extensions: buildEditorExtensions({ codeBlockView: MermaidCodeBlockView }),
-    content: "",
-    immediatelyRender: true,
-    editorProps: {
-      attributes: {
-        class: "markdown-body md-editor-surface focus:outline-none min-h-full",
-        "data-testid": "md-editor-surface",
+export function MarkdownEditorModal({ open, onOpenChange, projectId, path, onSaved }: Props) {
+  const source = useMemo<EditorSource<unknown>>(
+    () => ({
+      title: path,
+      mode: "rich",
+      load: async () => {
+        const res = await loadMarkdownForEdit(projectId, path);
+        return { text: res.text, version: res.fingerprint };
       },
-    },
-  });
-
-  const load = useCallback(async () => {
-    const gen = ++loadGen.current;
-    setPhase("loading");
-    setErrorMsg(null);
-    try {
-      const res = await loadMarkdownForEdit(projectId, path);
-      if (gen !== loadGen.current) return; // superseded (reopen / close / reload)
-      original.current = res.text;
-      fingerprint.current = res.fingerprint;
-      const env = splitMarkdownEnvelope(res.text);
-      envelopeRef.current = env;
-      setHasFrontmatter(env.frontmatter.length > 0);
-      // env.core (frontmatter stripped), NOT res.text (the whole file) — the
-      // editor only ever sees env.core (line below), so the warn banner must
-      // classify the SAME text or it can flag HTML-looking frontmatter the
-      // editor never touches (doubt-reviewer LOW finding, iterate-2026-08-31).
-      setWarnings(detectLossyConstructs(env.core));
-      // The editor owns ONLY the prose body; frontmatter / line-endings /
-      // trailing newline live in the envelope and are re-attached on serialize.
-      editor?.commands.setContent(env.core);
-      baselineRef.current = editor ? serializeEditorMarkdown(editor) : "";
-      setEdited(res.text); // baseline so a no-op save is detectable
-      setPhase("editing");
-    } catch (err) {
-      if (gen !== loadGen.current) return;
-      const msg = err instanceof ApiError ? err.code : err instanceof Error ? err.message : String(err);
-      setErrorMsg(msg);
-      setPhase("load_error");
-    }
-  }, [projectId, path, editor]);
-
-  // Load fresh content each time the modal opens (capturing the on-disk
-  // fingerprint atomically). Bumping loadGen on cleanup invalidates any
-  // in-flight load if the modal closes before it resolves (review #3/#5).
-  useEffect(() => {
-    if (open && editor) void load();
-    return () => {
-      loadGen.current++;
-    };
-  }, [open, editor, load]);
-
-  const toDiff = useCallback(() => {
-    if (!editor) return;
-    const env = envelopeRef.current;
-    // Tables the user did not touch go back byte-for-byte; edited ones keep the
-    // original's column padding (no whole-table diff noise).
-    const serializedCore = env
-      ? restoreUntouchedTables(env.core, baselineRef.current, serializeEditorMarkdown(editor))
-      : serializeEditorMarkdown(editor);
-    // Re-attach the preserved envelope so the diff (and the eventual save)
-    // compares full file vs full file — not body vs whole-file.
-    setEdited(
-      env ? composeMarkdownEnvelope(env, serializedCore) : serializedCore,
-    );
-    setPhase("diff");
-  }, [editor]);
-
-  const doSave = useCallback(async () => {
-    setPhase("saving");
-    setErrorMsg(null);
-    try {
-      await saveMarkdown(projectId, path, edited, fingerprint.current);
-      onSaved();
-      onOpenChange(false);
-    } catch (err) {
-      if (err instanceof MarkdownConflictError) {
-        setPhase("conflict");
-        return;
-      }
-      const msg = err instanceof ApiError ? err.code : err instanceof Error ? err.message : String(err);
-      setErrorMsg(msg);
-      setPhase("diff"); // stay on the diff with a save-error banner
-    }
-  }, [projectId, path, edited, onSaved, onOpenChange]);
-
-  const busy = phase === "saving";
-  // Editor + formatting toolbar show in every phase except loading/load_error/diff.
-  const showEditor = phase === "editing" || phase === "saving" || phase === "conflict";
-
-  return (
-    <Dialog.Root open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className="fixed left-1/2 top-1/2 z-50 flex h-[90vh] w-[min(1100px,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
-          data-testid="markdown-editor-modal"
-        >
-          <MarkdownEditorHeader path={path} busy={busy} />
-
-          <MarkdownEditorBanners
-            phase={phase}
-            warnings={warnings}
-            hasFrontmatter={hasFrontmatter}
-            errorMsg={errorMsg}
-          />
-
-          {showEditor && <MarkdownEditorToolbar editor={editor} />}
-          <div className="min-h-0 flex-1 overflow-auto p-4">
-            {phase === "loading" && (
-              <div className="flex h-full items-center justify-center text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }} data-testid="md-editor-loading">
-                <Loader2 size={16} className="mr-2 animate-spin" /> Loading…
-              </div>
-            )}
-            {phase === "load_error" && (
-              <div className="flex h-full flex-col items-center justify-center gap-2 text-[12px]" style={{ color: "var(--color-error, #DC2626)" }} data-testid="md-editor-load-error">
-                <AlertCircle size={20} aria-hidden="true" />
-                <span>Could not open this file for editing: {errorMsg}</span>
-              </div>
-            )}
-            {phase === "diff" ? (
-              <MarkdownDiffView original={original.current} edited={edited} />
-            ) : (
-              <div className={showEditor ? "h-full" : "hidden"}>
-                <EditorContent editor={editor} className="h-full text-sm leading-relaxed" />
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center justify-end gap-2 border-t border-[var(--color-border,#e0dbd4)] px-4 py-2.5">
-            <MarkdownEditorFooter
-              phase={phase}
-              busy={busy}
-              edited={edited}
-              original={original.current}
-              onClose={() => onOpenChange(false)}
-              onReload={() => void load()}
-              onBackToEditor={() => setPhase("editing")}
-              onReview={toDiff}
-              onSave={() => void doSave()}
-            />
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      save: (text, version) => saveMarkdown(projectId, path, text, version),
+    }),
+    [projectId, path],
   );
+  return <MarkdownEditorDialog open={open} onOpenChange={onOpenChange} source={source} onSaved={onSaved} />;
 }

@@ -1,0 +1,50 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "openrouter",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category:** spec | **Severity:** high  \n  **File:line:** `server/src/routes/org-skill-write.ts:92`  \n  **Finding:** The save is not reliably bound to the skill the operator reviewed. The route checks the assistant\u2019s assignment, then passes only the assistant ID and content hash to Leadwright. If the assignment changes before Leadwright resolves the ID, and both skills started with identical bytes, the hash still matches and the edit can land in the wrong skill.  \n  **Suggestion:** Have Leadwright accept the expected skill name and check it when resolving the write target. Add a regression test that reassigns the assistant between the route check and CLI resolution, using two skills with the same starting hash.\n\n- **Category:** spec | **Severity:** medium  \n  **File:line:** `client/src/lib/rawTextFidelity.ts:71`  \n  **Finding:** Editing a line in a mixed-ending file can change its untouched line ending. For example, changing only `a` to `A` in `a\\r\\nb\\nc\\n` produces `A\\nb\\nc\\n`: the diff treats the edited line as new and assigns it the majority ending. The review diff normalizes line endings, so the operator does not see the extra byte change.  \n  **Suggestion:** Preserve the original terminator for an edited existing line and use the default only for newly inserted line breaks. Add a byte-level test that edits a line with the minority terminator.\n\n- **Category:** bug | **Severity:** medium  \n  **File:line:** `client/src/lib/skillMdApi.ts:106`  \n  **Finding:** Unknown-outcome recovery can report success after reading a different skill. It checks only normalized text, so if the assistant was reassigned while the save was in flight and the new skill happens to contain that text, the dialog closes even though the reviewed skill\u2019s write was never confirmed. Normalization also lets different BOM or line-ending bytes count as a match, including in the `412` branch at line 135.  \n  **Suggestion:** Compare the reread skill name and exact bytes with the submitted change. Keep a `412` as a conflict unless its payload establishes that the same target already holds those bytes.\n\n- **Category:** spec | **Severity:** medium  \n  **File:line:** `client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx:237`  \n  **Finding:** When a `412` has no usable current snapshot, \u201cLoad the current file\u201d stashes the draft and makes a fresh read. If that read fails, `load_error` hides the stash controls, leaving the operator unable to copy or restore the draft. The conflict tests always supply a usable snapshot, so they miss this recovery path.  \n  **Suggestion:** Keep the draft copy control and a retry action available after a failed conflict reload. Test a snapshot-less `412` followed by a failed read.\n\n**Overall assessment: ship-with-fixes.** The shared-dialog approach fits the spec, but the write must be bound to the reviewed skill, and byte fidelity and draft recovery need fixes before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success",
+      "attempts": [
+        {
+          "route": "openrouter",
+          "outcome": "success"
+        }
+      ]
+    },
+    "glm": {
+      "feedback": "## Findings\n\n**1. Category: regression \u2014 Severity: medium**\n`server/src/types/leadwright-vendor-revision.ts` \u2014 `MIN_COMPATIBLE_LEADWRIGHT_REVISION` is bumped from `e5ea56f` to `f67d6d6`. The stated intent (comment, spec, plan review item 10, and `skillMdApi.ts`'s `NEEDS_UPDATE` path) is that an older Leadwright merely disables the skill editor with a sentence on open. But the min-revision gate in `leadwright-cli-client.ts` (outside the diff) refuses the CLI entirely, so every existing deployment running e5ea56f\u2013f67d6d5 loses *all* operator routes (start, fold, approvals, wizard), not just SKILL.md editing. The client `hash: null` handling in `org-assistant.ts` \u2014 explicitly built for \"an older Leadwright names no hash\" \u2014 becomes dead code, contradicting its own comment.\nSuggestion: keep `MIN_COMPATIBLE_LEADWRIGHT_REVISION` at `e5ea56f` and rely on the `hash: null` / `usage` paths to degrade only the skill editor, or make the revision gate command-aware.\n\n**2. Category: bug \u2014 Severity: low**\n`server/src/routes/org-skill-write.ts:80-82` \u2014 when `readLeadwrightState` fails (`state.ok === false`), `current` is `undefined` and the route answers 409 `skill_changed` (\"the assistant has another skill by now\"). A transient state-file read error is reported as a skill mismatch, which the client renders as \"close the editor and open it again\" \u2014 misleading and sends the operator on a wrong recovery path.\nSuggestion: when `!state.ok`, return a 503-style error; only compare when the read succeeded.\n\n**3. Category: edge-case \u2014 Severity: low**\n`client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx` \u2014 `reload` prefers `conflict.current` over a fresh `load()` whenever it is non-null, and `conflict.current` is never cleared after being consumed. Within a single dialog session a second conflict overwrites it, but if a first conflict is resolved via `show(current.text, \u2026)` and the operator later reaches a state where `reload` runs without a new `doSave` (e.g. a load-error/reload path in the same mount), the stale conflict text is shown instead of the file. Suggestion: clear `conflict.current = null` in `show()`.\n\n**4. Category: test \u2014 Severity: low**\n`client/e2e/flows/assistant-skill-md.spec.ts:141` \u2014 the phone-layout assertion `learnings.y >= editor.y + editor.height - 1` accepts the learnings overlapping the editor by up to 1px, but more importantly it only checks the top edge; an implementation that stacks learnings *over* the textarea (absolute positioning) would still pass. Minor, but a `y`-ordering plus non-overlap check (`learnings.y >= editor.y + editor.height`) would be strictly stronger.\n\nOtherwise the change is unusually well-tested: byte fidelity is proven against the real CLI (CRLF, BOM, mixed endings, no-trailing-newline), the conflict/unknown-outcome/audit-failed paths all have dedicated tests, the operator guard, secret-on-stdin, path redaction, and body cap are asserted, and the schema-sync test guards the client/server type mirror. AC1\u2013AC6 are each covered by tests that would fail on a wrong implementation.\n\nOverall: ship-with-fixes \u2014 the revision-floor bump (finding 1) is the one item that can break existing deployments beyond the feature's scope and should be resolved before merge.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-07-skill-edit",
+    "at": "2026-12-06T23:30:36.933198+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "revise"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}
