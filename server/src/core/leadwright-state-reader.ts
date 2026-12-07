@@ -142,7 +142,7 @@ const SCHEMA_PATH = path.join(
 
 let validator: SchemaValidator | undefined;
 
-function getValidator(): SchemaValidator {
+export function getValidator(): SchemaValidator {
   if (!validator) {
     const schema = JSON.parse(readFileSync(SCHEMA_PATH, "utf8")) as Record<string, unknown>;
     const unsupported = findUnsupportedKeywords(schema);

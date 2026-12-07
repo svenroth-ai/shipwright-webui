@@ -1,0 +1,6 @@
+{
+  "stage": "spec-compliance",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "Re-review: the earlier divergence is fixed. Spec line 58 of .shipwright/planning/iterate/2026-12-07-assistant-work-start.md now reads '<dataDir>/assistant-work-ledger.json (new) | JSON, one versioned document replaced atomically'. This matches ledger.ts: LEDGER_FILE is 'assistant-work-ledger.json', and write() writes a {version:1, entries} document through a temp file plus rename. The ledger.ts header comment no longer claims 'one line per start'; it now reads 'a few hundred bytes per start'. The regenerated diff introduces no new divergence: the ledger code is unchanged and only the comment changed. AC1 to AC6 and the operator decisions still hold, as in the first review. Non-blocking note, unchanged: per the ADR, dragging a card into the Done column leaves the session running, and only the close action ends it. That is consistent with AC5 ('/close') and disclosed in the ADR. Code-reviewer may run next."
+}

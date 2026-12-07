@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "openrouter",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "**1. The question, answered in one sentence.**\nSome server-side start has to exist (the acting-assistant requirement can't be met by option B or D), but not this shape: a new, *unrestricted*, architecture-rule-exempted route plus a new ledger is bigger than the smallest thing that would do.\n\n**2. The smallest thing that would do**\nExtend the one server-side start that already exists \u2014 the assistant-session start from a checked, hash-bound launch specification \u2014 to cover a project task card, with the stored request bound the same way, and keep the started session restricted rather than pinning `--permission-mode auto` with no tool/settings restriction. Idempotency lives on the task row (`assistantWork` already records the request); no separate `assistant-work-ledger.jsonl` unless the daily limit is a real requirement someone will enforce.\n\n**3. What it costs to keep**\nA permanently callable HTTP route that converts model-written text into a session with the operator's rights; a second exception to architecture rule 1 / guard 17 that every future change to either must reason about; a new ledger file that must stay consistent with task rows across restarts; and the assistants-side contract that is now published and can't be quietly reshaped.\n\n**4. What it forecloses**\nOnce \"unrestricted auto-permission start via HTTP\" exists, tightening permissions later means breaking a published contract and possibly running sessions. It also makes option B (human presses Launch) permanently harder to retreat to, because the daemon will depend on the start happening inside this call.\n\n**Findings**\n\n- Category: existence\n- Severity: low\n- Finding: The mechanism itself is justified \u2014 the acting-assistant constraint rules out options B and D, and option C moves the security boundary into the daemon where it can't be checked here.\n- Suggestion: Accept a server-side start; contest only its shape.\n\n- Category: simpler-alternative\n- Severity: high\n- Finding: The brief proposes a brand-new unrestricted route with a new architecture-rule exception when a narrower mechanism already exists: the assistant-session server-side start from a checked launch specification with a hash-bound command. Reusing that path avoids the permanent \"second exception to guard 17\" and keeps the started session inside a profile that can be tightened later; the unrestricted `--permission-mode auto`, no-restrictions choice is the most expensive possible shape for a standing mechanism whose input is model-written text.\n- Suggestion: Build this as an extension of the existing checked-launch start: same hash binding to the stored request, a restricted or at least operator-configurable permission profile, and the ADR records an extension of the existing exception rather than a new one.\n\n- Category: proportionality\n- Severity: medium\n- Finding: `assistant-work-ledger.jsonl` is a new permanent data-writing surface whose stated jobs \u2014 once-only starts and idempotency across restarts \u2014 are already satisfiable by the task row the route creates (`assistantWork` records the requester; adding the idempotency key there gives restart-surviving reuse for free). Two stores that must agree is a standing correctness obligation bought to solve a problem the card already solves.\n- Suggestion: Put the idempotency key and start record on the task row; add the ledger only if the daily limit is an actual enforced policy, and if so say who notices when it's wrong.\n\n- Category: ownership\n- Severity: medium\n- Finding: A started-but-unwatched session is a terminal and a card that no human opened; AC5's `/close` only happens if someone notices. The brief explicitly leaves the daemon's waiting/stalled reporting to a future iterate, so the first version ships a standing mechanism whose failure mode is silent.\n- Suggestion: Ship the stalled-session report in the same iterate, or state explicitly in the ADR that until the next iterate these sessions fail silently and the operator accepts that.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "**Should it exist?** Yes\u2014take option A for browserless starts, but reuse the existing server-side launch machinery and give automatic sessions a project-scoped launch policy rather than the operator\u2019s full setup.\n\n**Smallest thing that would do:** Put a thin daemon-authenticated route in front of the checked server-side launcher and create an ordinary task card. Keep a durable start receipt keyed by request ID that survives restart and card deletion. Use existing durable storage if it can retain that receipt independently of the card; otherwise the small ledger is justified.\n\n**What it costs to keep:** The server owns the daemon contract, the policy that defines what assistants can start, and the durable record of which requests have already started. B and D keep the human launch bottleneck; C moves launch ownership to the daemon while leaving task ownership here.\n\n**What it forecloses:** Inheriting the operator\u2019s setup would make it harder to change interactive tools, plugins, or credentials without also changing what unattended sessions can use.\n\nCategory: proportionality\nSeverity: high\nFinding: Permission to start work in a listed project does not require giving an acting assistant the operator\u2019s full interactive setup. That would make every future expansion of that setup an expansion of unattended authority.\nSuggestion: Revise AC1 to use the checked launcher with a project-scoped policy for unattended starts, while keeping the same browserless flow and ordinary task card.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-07-assistant-work-start",
+    "at": "2026-12-07T14:14:38.872370+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

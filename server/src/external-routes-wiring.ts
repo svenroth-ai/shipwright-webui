@@ -156,6 +156,7 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
     store: sdkSessionsStore,
     ptyManager,
     policy,
+    projects: () => deps.projectManager.getAll(),
     dataDir: config.registryDir,
     audit,
     leadsRoot: config.leadsRoot,

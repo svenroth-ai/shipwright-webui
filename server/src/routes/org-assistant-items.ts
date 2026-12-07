@@ -28,6 +28,7 @@ import { LEAD_ID_RE } from "../external/org/_helpers.js";
 import { stateFailureResponse } from "../external/org/assistants-view.js";
 import type { AssistantItemView, AssistantItemsView } from "../types/org-items.js";
 import { cliReadSiteGuard, createCliReadLimiter, type CliReadLimiter } from "./org-cli-read-gate.js";
+import { workProposalTexts, type WorkProposal } from "./org-work-proposal.js";
 import { readMessagesOf, type ReadMessage } from "./org-messages.js";
 import { readKeptAnswer } from "./org-watcher-answer-file.js";
 import { WATCHED_SESSIONS_MAX, checkQuestion, watcherAnswerView, type QuestionCheck, type WatchedSessions } from "./org-watcher-items.js";
@@ -78,12 +79,14 @@ export async function assistantItems(c: Context, deps: AssistantItemsDeps): Prom
   const items: AssistantItemView[] = [];
   const messageRefs = new Map<string, string>(); // item id -> message key
   const watcherItems = new Map<string, WatcherItem>(); // WU 12
+  const proposals = new Map<string, WorkProposal>(); // FR-01.82
   for (const [itemId, item] of Object.entries(read.state.items ?? {})) {
     if (item.kind === "learning_fold") continue;
     const inSession = isDecidedInSession(item);
     if (item.state !== "open" && !inSession) continue;
     const output = (item.kind === "output_approval" || item.kind === "assistant_approval") && item.ref !== undefined && Object.hasOwn(outputs, item.ref) ? outputs[item.ref] : undefined;
     if (item.kind === "message" && item.ref !== undefined) messageRefs.set(itemId, item.ref);
+    if (item.kind === "task_proposal" && item.answerSha256 !== undefined) proposals.set(itemId, { requestId: item.ref, answerSha256: item.answerSha256, reason: item.reason });
     if (item.kind === "watcher_answer") {
       const kept = item.notice === true ? null : readKeptAnswer(deps.leadsRoot, item.assistant, itemId, { answerLength: item.answerLength, answerSha256: item.answerSha256 });
       watcherItems.set(itemId, { turnRef: item.ref ?? null, reason: item.reason, notice: item.notice, answerLength: item.answerLength, answerSha256: item.answerSha256, fullAnswer: kept });
@@ -106,6 +109,11 @@ export async function assistantItems(c: Context, deps: AssistantItemsDeps): Prom
     });
   }
   items.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.itemId.localeCompare(b.itemId));
+  // FR-01.82: a work proposal shows the whole command it will run, or says that it cannot.
+  if (proposals.size > 0) {
+    const texts = workProposalTexts(deps.leadsRoot, proposals);
+    for (const item of items) item.messageText = texts.get(item.itemId) ?? item.messageText;
+  }
   if (messageRefs.size > 0) await attachMessages(c, deps, items, messageRefs, assistants);
   if (watcherItems.size > 0) await attachWatchers(deps.watchedSessions, items, watcherItems, assistants, read.state.watchedBy ?? {});
   const body: AssistantItemsView = { items };
