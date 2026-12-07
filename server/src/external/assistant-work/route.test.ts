@@ -2,7 +2,7 @@
  * route.test.ts — who may start a work session, what is started, and which
  * requests Leadwright's state does not allow (FR-01.82).
  */
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -136,6 +136,22 @@ describe("POST /api/external/assistant-work: what Leadwright's state does not al
     expect((await h.post(body)).json.error).toBe("start_failed");
     rmSync(path.join(fx.leads, "leadwright.json"));
     expect((await h.post(body)).json.error).toBe("request_not_found");
+    expect(h.spawn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.82
+  it("reads no state through a link", async () => {
+    const h = await harness(fx);
+    const body = arrange(fx);
+    const state = path.join(fx.leads, "leadwright.json");
+    const elsewhere = path.join(fx.leads, "elsewhere.json");
+    renameSync(state, elsewhere);
+    try {
+      symlinkSync(elsewhere, state, "file");
+    } catch {
+      return; // Windows without the right to make file links; Linux runs it.
+    }
+    expect((await h.post(body)).json.error).toBe("start_failed");
     expect(h.spawn).not.toHaveBeenCalled();
   });
 });

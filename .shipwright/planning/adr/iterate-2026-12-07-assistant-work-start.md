@@ -24,8 +24,7 @@ The command was written by a model. It is not trusted; it is compared. The route
 - After a WebUI restart a slot stays taken if the old server's process id has been reused, for at most 48 hours.
 - Deliberate: a recorded key whose card is gone (crash, or the card was deleted) is refused for good; never twice
   matters more than once for sure. A repeat of a started request tries the triage promotion again, and the triage tool
-  refuses it when the card is already taken up. The state file is read without a race-free link check on Windows;
-  whoever can swap that file can also edit it, and no assistant may write its folder.
+  refuses it when the card is already taken up. The state file is opened first and then checked to be the very file the name stands for, never a link.
 - A failed triage promotion is retried only when the same request is sent again. The task link keeps the card from being taken up twice meanwhile.
 
 ## Alternatives rejected

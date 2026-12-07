@@ -42,9 +42,11 @@ const own = <T>(record: Record<string, T>, key: string): T | undefined => (Objec
 function readDocument(file: string): { ok: true; doc: unknown } | { ok: false; reason: "absent" | "unusable" } {
   let fd: number | undefined;
   try {
-    if (lstatSync(file).isSymbolicLink()) return { ok: false, reason: "unusable" };
     fd = openSync(file, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0) | (fsConstants.O_NONBLOCK ?? 0));
-    if (!fstatSync(fd).isFile()) return { ok: false, reason: "unusable" };
+    // Checked after opening (Windows has no O_NOFOLLOW): the name must be no link and still the file that was opened.
+    const opened = fstatSync(fd, { bigint: true });
+    const named = lstatSync(file, { bigint: true });
+    if (!opened.isFile() || named.isSymbolicLink() || named.ino !== opened.ino || named.dev !== opened.dev) return { ok: false, reason: "unusable" };
     return { ok: true, doc: JSON.parse(readFileSync(fd, "utf8")) };
   } catch (err) {
     return { ok: false, reason: (err as NodeJS.ErrnoException)?.code === "ENOENT" ? "absent" : "unusable" };

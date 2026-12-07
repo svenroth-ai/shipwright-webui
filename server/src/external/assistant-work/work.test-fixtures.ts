@@ -118,7 +118,13 @@ export async function harness(fx: Fixture, over: Partial<WorkRouteDeps> = {}) {
     writeFile: (p, data) => writeFile(p, data, "utf8"),
     existsSync,
     mkdirSync: (p, o) => void mkdirSync(p, o),
-    ensureFile: (p) => { if (!existsSync(p)) writeFileSync(p, "{\"schemaVersion\":4,\"sessions\":[]}"); },
+    ensureFile: (p) => {
+      try {
+        writeFileSync(p, "{\"schemaVersion\":4,\"sessions\":[]}", { flag: "wx" });
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+      }
+    },
   });
   await store.load();
   const ptys = new Map<string, { shell: string }>();
