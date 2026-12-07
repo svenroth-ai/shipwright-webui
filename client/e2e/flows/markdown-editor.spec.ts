@@ -206,8 +206,15 @@ test.describe("SmartViewer markdown editor (FR-01.35)", () => {
     // detector to be attribute-aware instead of "any raw HTML tag present").
     await expect(page.getByTestId("md-editor-warn")).toBeHidden();
 
-    // Merely opening + saving recovers the link (the round-trip differs from the
-    // on-disk HTML, so Save is enabled with no keystroke needed).
+    // Untouched, the file is not rewritten at all.
+    await page.getByTestId("md-editor-review").click();
+    await expect(page.getByTestId("markdown-diff-summary")).toHaveText("No changes");
+    await page.getByTestId("md-editor-back").click();
+
+    // Editing the paragraph that holds the anchor writes it in the editor's form.
+    await surface.getByText("Built with").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Really.");
     await page.getByTestId("md-editor-review").click();
     await expect(page.getByTestId("markdown-diff")).toBeVisible();
     await page.getByTestId("md-editor-save").click();

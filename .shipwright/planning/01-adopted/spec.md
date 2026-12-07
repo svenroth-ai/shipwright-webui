@@ -916,6 +916,10 @@ write (creation, sub-iterate/step status, `active → complete`).
   line-diff (`[data-testid="markdown-diff"]`) of original-vs-serialized markdown
   is shown (rendered as escaped plain text); Save is reachable only from there
   and is disabled when the serialized doc is byte-identical to the original.
+- (E) **(iterate-2026-12-07-markdown-save-fidelity)** Saving a markdown file from the rich-text editor writes every part the user did not change exactly as it was in the file, and saving without a change alters nothing.
+  A part the user did change is written in the editor's own style; if the combined
+  text would not read back as the edited document, the editor's full output is
+  offered instead and the pre-save diff shows it.
 - (E) Given a confirmed save with a fresh fingerprint, when `PUT
   /api/external/projects/:id/file?path=<rel>` is called with the `If-Match`
   content hash, then the file is written atomically (tmp+rename), `200 {written,
