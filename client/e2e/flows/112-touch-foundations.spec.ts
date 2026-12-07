@@ -83,10 +83,13 @@ test.describe("phone with touch", { tag: ["@FR-01.38"] }, () => {
   test("entries of an open card menu do not take taps from each other", async ({ page }) => {
     await open(page, "/");
     await page.locator('[data-testid^="task-card-menu"]').first().click();
-    const items = page.getByRole("menu").getByRole("menuitem");
+    const items = page.getByTestId("task-card-action-sheet").locator("button.sw-action");
     await expect(items.first()).toBeVisible();
+    // The sheet slides up and scrolls: let it settle, then bring each entry into view.
+    await page.getByTestId("task-card-action-sheet").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     const bad = await items.evaluateAll((els) =>
       els.flatMap((el) => {
+        el.scrollIntoView({ block: "nearest" });
         const r = el.getBoundingClientRect();
         /* top, middle and bottom edge of the entry must all belong to it */
         return [r.top + 2, r.top + r.height / 2, r.bottom - 2]

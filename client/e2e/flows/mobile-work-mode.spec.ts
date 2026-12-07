@@ -195,8 +195,10 @@ test.describe("Mobile work mode", () => {
     await expect(descriptionToggle).toHaveAttribute("aria-expanded", "true");
     await descriptionToggle.click();
     await expect(page.getByTestId("task-description-body")).toHaveCount(0);
-    const topbarBox = await page.getByTestId("mobile-topbar").boundingBox();
-    expect(topbarBox?.y).toBeGreaterThanOrEqual(0);
+    // A task is a pushed screen: no tab bar, the header starts inside the viewport.
+    await expect(page.getByTestId("tab-bar")).toHaveCount(0);
+    const taskHeaderBox = await page.getByTestId("task-detail-header").boundingBox();
+    expect(taskHeaderBox?.y).toBeGreaterThanOrEqual(0);
     await expectMinTouchTargets([
       page.getByTestId("task-detail-back"),
       page.getByTestId("task-detail-menu-trigger"),

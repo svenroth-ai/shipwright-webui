@@ -174,7 +174,7 @@ export function ProjectCreateMenu({
             ) : (
               <Plus size={16} />
             )}
-            <span>New</span>
+            <span className="fit-label">New</span>
             <ChevronDown size={12} />
           </button>
         </DropdownMenu.Trigger>

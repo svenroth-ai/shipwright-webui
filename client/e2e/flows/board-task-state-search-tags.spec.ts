@@ -54,6 +54,7 @@ test.describe("Board: search, task state, tags", () => {
   test("search narrows the board by title", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId(`task-card-${board!.task.taskId}`)).toBeVisible();
+    await page.getByTestId("board-search-input-toggle").click();
     await page.getByTestId("board-search-input").fill("billing");
     await expect(page.getByTestId(`task-card-${second!.taskId}`)).toBeVisible();
     await expect(page.getByTestId(`task-card-${board!.task.taskId}`)).toHaveCount(0);

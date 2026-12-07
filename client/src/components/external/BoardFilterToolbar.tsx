@@ -4,7 +4,7 @@
  *
  * Extracted from TaskBoardPage (which sits at its bloat ceiling) when the board
  * grew three new axes. Order, left → right:
- *   search · session state (technical) · task state (yours) · tags ·
+ *   (text search lives in the title bar) · session state (technical) · task state (yours) · tags ·
  *   lead tags / waiting-on-PO (org-chart gated) · claimed.
  * All state lives in `useBoardFilters`; this component only renders it.
  */
@@ -15,7 +15,6 @@ import type { useBoardFilters } from "../../hooks/useBoardFilters";
 import { useTaskStates } from "../../hooks/useTaskStates";
 import { NO_TASK_STATE, type TagMode } from "../../lib/boardFilterModel";
 import { resolveTaskState, selectableTaskStates } from "../../lib/taskStates";
-import { BoardSearchInput } from "./BoardSearchInput";
 import { StatusFilterMenu } from "./BoardStatusFilter";
 import { ClaimFilterToggle } from "./ClaimFilterToggle";
 import { FacetFilterMenu, type FacetOption } from "./FacetFilterMenu";
@@ -47,7 +46,6 @@ export function BoardFilterToolbar({ filters: f }: { filters: Filters }) {
 
   return (
     <>
-      <BoardSearchInput value={f.search} onChange={f.setSearch} />
       {/* SESSION state — technical, derived from the Claude session. */}
       <StatusFilterMenu
         counts={f.statusCounts}

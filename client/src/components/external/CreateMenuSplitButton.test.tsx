@@ -111,12 +111,13 @@ describe("CreateMenuSplitButton", () => {
 
   // iterate-2026-09-09-phone-touch-targets-plus-cta — mirrors the
   // `mockCompact`/`mockPhone` matchMedia-stub pattern used by
-  // TaskDetailHeader.phone.test.tsx; `useIsPhoneViewport()` reads
-  // `(max-width: 767px)` directly.
-  describe("icon-only on phone (useIsPhoneViewport)", () => {
+  // TaskDetailHeader.phone.test.tsx; `useWidthClass()` reads
+  // `(max-width: 599px)`.
+  // @covers FR-01.38
+  describe("icon-only on phone (useWidthClass)", () => {
     function mockPhone(matches: boolean) {
       window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-        matches: query === "(max-width: 767px)" ? matches : false,
+        matches: query === "(max-width: 599px)" ? matches : false,
         media: query,
         onchange: null,
         addEventListener: vi.fn(),
@@ -147,7 +148,8 @@ describe("CreateMenuSplitButton", () => {
       const primary = screen.getByTestId("create-menu-primary");
       expect(primary.className).not.toContain("bps-main--icon-only");
       expect(primary).toHaveAccessibleName("New task");
-      expect(primary).not.toHaveAttribute("aria-label");
+      // Always named: the title bar may hide the label when it runs out of room.
+      expect(primary).toHaveAttribute("aria-label", "New task");
     });
 
     it("falls back to a real accessible name even when the action label is an empty string", () => {

@@ -1,5 +1,5 @@
 /*
- * Spec 90c — Phone up-band guard (≥768px → inline sidebar, not the drawer).
+ * Spec 90c — Phone up-band guard (≥768px → inline sidebar, not the tab bar).
  * iterate-2026-06-14-phone-responsive-view (FR-01.39, L3), split out of
  * 90-phone-responsive.spec.ts by iterate-2026-08-16-phone-spec-split-fix for
  * bloat headroom (same pattern as the 90b split by
@@ -15,12 +15,13 @@
 
 import { test, expect } from "@playwright/test";
 
-test.describe("Phone up-band guard (≥768px → inline sidebar, not the drawer)", () => {
+test.describe("Phone up-band guard (≥768px → inline sidebar, not the tab bar)", () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
-  test("at 1024px the inline sidebar renders, no phone top bar/drawer (L3)", async ({ page }) => {
+  // @covers FR-01.38
+  test("at 1024px the inline sidebar renders, no tab bar (L3)", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId("sidebar-inline")).toBeVisible();
-    await expect(page.getByTestId("mobile-topbar")).toHaveCount(0);
+    await expect(page.getByTestId("tab-bar")).toHaveCount(0);
   });
 });

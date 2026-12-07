@@ -19,6 +19,7 @@ const DiagnosticsPage = lazyPage(() => import('./pages/DiagnosticsPage'));
 const OrgPage = lazyPage(() => import('./pages/OrgPage'));
 const LeadInventoryPage = lazyPage(() => import('./pages/LeadInventoryPage'));
 const AssistantPage = lazyPage(() => import('./pages/AssistantPage'));
+const MorePage = lazyPage(() => import('./pages/MorePage'));
 const PreviewPage = lazyPage(() => import('./pages/PreviewPage'));
 const IntentWizardPage = lazyPage(() => import('./components/wizard/IntentWizard/IntentWizardPage'));
 const FirstContact = lazyPage(() => import('./components/wizard/IntentWizard/FirstContact'));
@@ -51,6 +52,8 @@ export const router = createBrowserRouter([
       { path: 'wizard', element: <IntentWizardPage /> },
       { path: 'wizard/:door', element: <IntentWizardPage /> },
       { path: 'tasks/:taskId', element: <TaskDetailPage /> },
+      // FR-01.38 — the phone tab bar's "More" tab; no `handle.nav`, it only lists destinations.
+      { path: 'more', element: <MorePage /> },
       { path: 'projects', element: <ProjectsPage />, handle: { nav: { label: 'Projects', order: 1 } } },
       // A16 (FR-01.60) — a project's HOME is its Ship's Log. This is the single
       // destination A15's openProjectLog() seam points at (client/src/lib/projectNav.ts).

@@ -1,0 +1,416 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-07-mobile-shell",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T12:25:36.618886+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-12-07T12:03:55.221508+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] ## Findings\n\n**Category: dependency — Severity: medium**\nSheet is built \"on Radix Dialog\" with drag-to-close and half/full detents (step 4, AC8). If `@radix-ui/react-dialog` isn't already in `package.json`, this adds a dependency; and if it is, Radix Dialog provides *no* drag-to-dismiss or detents out of the box — both must be hand-rolled via pointer events on the content. Drag physics + detent snapping is deceptively fiddly (nested scrollables inside the sheet, drag-vs-scroll conflict). Confirm the dependency status and decide whether the prototype's `sheet.js` gesture code can be ported rather than re-derived; budget real effort for the drag behavior, and test with a scrollable sheet body (project card menu at 390px with many actions will scroll).\n\n**Category: risk — Severity: medium**\nThe spec regenerates visual baselines \"in Linux CI flow only,\" but the change alters desktop output by the spec's own admission (search icon at 1440px changes Board/Triage baselines; drawer removal changes others). Between landing this code and the baseline regen, specs 90/90c/A20 and the visual suite will be red. Plan the landing order: either regenerate baselines in the same change or mark the affected specs skipped/updated in this run, so the tree isn't knowingly broken.\n\n**Category: edge-case — Severity: medium**\nHiding the TabBar \"with the soft keyboard up\" requires keyboard detection (`visualViewport` resize heuristics) — unreliable across iOS Safari/Android and flaky in CI. AC1/AC3 never ask for this. Consider dropping the keyboard-based hiding entirely (a fixed flex-row bar doesn't need to hide; the keyboard covers it naturally) or specify the detection mechanism and its failure mode in the E2E spec. Same caution for AC10's xterm textarea: state exactly which touch-emulation properties (16px font-size, `appearance`, `border-radius`?) are reset, or UA zoom behavior will differ.\n\n**Category: edge-case — Severity: low**\nAC4 tablet behavior depends on the width-clas […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding.** The rail rule says “medium or touch,” which would collapse the sidebar on a 1024 px mouse desktop and show a rail on a 1440 px touch display. A laptop with both a touchscreen and a mouse can also report a coarse pointer, depending on which media query the hook uses.  \n   **Suggestion.** Define the navigation mode for each width and input combination, including hybrid devices and widths of 1200 px or more. Use that decision consistently for rendering and CSS, and test a medium-width mouse viewport alongside the two tablet orientations.\n\n2. **Category** risk · **Severity** high  \n   **Finding.** Removing the phone drawer can strand users on routes outside the five tab screens. The plan explicitly hides the tab bar on `/tasks/:id` and leaves the return path from Settings, Diagnostics, and Org unspecified. Browser Back is unavailable as a reliable return path after a direct load.  \n   **Suggestion.** Define the phone navigation affordance for these routes and verify direct entry and return navigation. Keep More reachable from its destinations through the tab bar or a visible back control.\n\n3. **Category** approach · **Severity** medium  \n   **Finding.** A header fit hook that measures controls after fit levels hide labels or wrap the toolbar can oscillate near a threshold. The 20 px sweep can miss those widths, and opening search changes the space available to the other controls.  \n   **Suggestion.** Base fit decisions on stable intrinsic measurements or explicit container thresholds. Verify the transition widths while resizing in both directions, with search open and closed, and check that the search trigger remains in the same position across Board and Triage.\n\n4. **Category** risk · **Severity** medium  \n   **Finding.** A shared overlay that supports modal sheets, panels, anchored popovers, and caller-defined dialogs takes on several different focus and dismissal contracts. The project card  […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 11,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/styles/shell.css",
+          "line": 108,
+          "finding": "Open search hid all board filters on a wide screen.",
+          "suggestion": "FIXED: filters stay; the fit levels make room, on a two-row bar the field gets its own row. E2E at 1440/1000/700.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/common/Sheet.tsx",
+          "line": 125,
+          "finding": "Swipe area of the command sheet was about 16px and two swipes were needed from full height.",
+          "suggestion": "FIXED: head is at least 32px; a long swipe closes from full height.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "readability",
+          "file": "client/src/components/common/Sheet.tsx",
+          "line": 42,
+          "finding": "Panel and popover variants have no production consumer yet.",
+          "suggestion": "REJECTED: scope item 6 of the brief orders them for the campaign. Popover test added.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/common/Sheet.tsx",
+          "line": 60,
+          "finding": "Reopened sheet painted its previous height first.",
+          "suggestion": "FIXED: reset during render.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/components/external/TaskCardActionSheet.tsx",
+          "line": 5,
+          "finding": "Runtime circular import with TaskCardMenu.",
+          "suggestion": "FIXED: taskCardMenuModel.ts.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/components/external/TaskCardStateSubmenu.tsx",
+          "line": 40,
+          "finding": "Phone branch needs a dialog ancestor.",
+          "suggestion": "FIXED: documented on the prop.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/styles/sheet.css",
+          "line": 26,
+          "finding": "Safe-area strip above the on-screen keyboard.",
+          "suggestion": "FIXED.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/styles/sheet.css",
+          "line": 76,
+          "finding": "Toast offset assumed the tab bar was present.",
+          "suggestion": "FIXED: offset follows the bar.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "client/src/components/shell/useHeaderFit.ts",
+          "line": 30,
+          "finding": "Observers ran on phones where the layout is fixed.",
+          "suggestion": "FIXED: not attached on compact.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/sidebar/SidebarNav.tsx",
+          "line": 1,
+          "finding": "Whitespace-only lines.",
+          "suggestion": "FIXED.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/command/CommandPalette.tsx",
+          "line": 102,
+          "finding": "Broken indentation.",
+          "suggestion": "FIXED.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-07T12:37:17.039105+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "transport": "agent"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/external/TaskCardMenu.tsx:40",
+          "line": null,
+          "finding": "Claim under doubt: Action sheet survives a width change — Rotating twice reopened it by itself.",
+          "suggestion": "FIXED: closed when leaving the phone width; unit test added.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/shell/useHeaderFit.ts:45",
+          "line": null,
+          "finding": "Claim under doubt: Header fit follows content width — A web font swap widens text without a DOM change.",
+          "suggestion": "FIXED: re-measure on fonts ready and loadingdone.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/shell/useHeaderFit.ts:47",
+          "line": null,
+          "finding": "Claim under doubt: Measuring in the resize callback has no side effects — A level 4 change may raise a ResizeObserver loop notice.",
+          "suggestion": "CHECKED: the width sweep now asserts no such browser error; documented.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/shell/HeaderSearch.tsx:35",
+          "line": null,
+          "finding": "Claim under doubt: A pending keystroke never re-applies a cleared query — Clear-all within 200ms of the first keystroke.",
+          "suggestion": "REBUTTED: needs a second click inside 200ms before any value was applied; the typed text stays visible and can be cleared.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/common/Sheet.tsx:100",
+          "line": null,
+          "finding": "Claim under doubt: Sheet survives rotation mid-drag — The panel stayed shifted.",
+          "suggestion": "FIXED: transform only on the bottom sheet.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-07T12:41:20.502477+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "transport": "agent"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 11,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/common/Sheet.tsx (popoverStyle / style computation)",
+          "line": null,
+          "finding": "In the popover variant, `style` is `undefined` whenever `anchorRef?.current` is null (anchor unmounted on first render, or ref passed but not yet attached). `.sw-sheet--popover` has no default top/right/left/bottom in sheet.css, so the fixed-position dialog renders at its static-flow coordinates — a visible flash and a real wrong position if the anchor never materializes (e.g. trigger unmounts while the sheet is open).",
+          "suggestion": "Give `.sw-sheet--popover` a safe default (e.g. `top: 8px; right: 8px`) or render the popover only once `anchorRef.current` exists, re-rendering when the ref populates.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/common/Sheet.tsx — popoverStyle",
+          "line": null,
+          "finding": "The popover position is computed once per render from `anchor.getBoundingClientRect()`; it never updates on scroll or resize, so a popover anchored to a header control goes stale as soon as the page scrolls or the window resizes. The existing status-filter/menu consumers on desktop were Radix popovers that repositioned; this replacement does not.",
+          "suggestion": "Recompute on scroll/resize (an effect + listener or a `ResizeObserver` on the anchor), or only use the popover path for controls that can't move (fixed header).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "client/src/components/common/PageHead.tsx (toggle onClick)",
+          "line": null,
+          "finding": "searchOpen = userOpened || search.value !== ''`. If a consumer drives `search.value` from external state that is re-applied on every render (e.g. URL search params, a store that resets), the field opens without the user and the first toggle click calls `onChange('')` — which the consumer immediately re-applies — so the field can never be focused/closed via the magnifier; it also fights the `HeaderSearchField` mirror effect, potentially ping-ponging open/closed.",
+          "suggestion": "Make `userOpened` the sole open signal (external values only pre-fill when opened), or at least have the toggle open/focus the field when it's open-but-not-user-opened rather than clearing.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "client/src/components/external/MobileTopBarSlot.tsx (deleted) and client/src/layouts/MainLayout.tsx",
+          "line": null,
+          "finding": "MobileTopBarSlotProvider/Target/useMobileTopBarSlot` were deleted outright. The diff removes both known consumers, but if any file outside the diff still imports them (Mission page, wizard, other portaling code), the build breaks. Same check applies to `SidebarNav`'s removed `drawer`/`onNavigate` props and `SidebarNavItem`'s removed `onSelect` — any remaining caller passing them will fail to compile (TS) or silently lose drawer-close behavior (JS).",
+          "suggestion": "Grep the repo for `MobileTopBarSlot`, `drawer` on `SidebarNav`, and `onSelect` on `SidebarNavItem` before merging; keep the props as no-op deprecations if any caller survives.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/112-touch-foundations.spec.ts:90 (the added `waitForTimeout(400)`)",
+          "line": null,
+          "finding": "A fixed 400 ms sleep to \"let the sheet settle\" is flake-prone (slower CI machines, slower animations) and slows every run by 400 ms. It also doesn't actually prove settlement.",
+          "suggestion": "Wait for a deterministic signal instead (e.g. `expect(sheet).toHaveClass` plus a `toContainHTML`/animation-`data-` settled state, or `expect(sheet).toBeVisible()` after Playwright's auto-retrying visibility on the first item).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/common/SegmentedControl.tsx (onKeyDown)",
+          "line": null,
+          "finding": "With an empty `options` array, `findIndex` returns -1 and `options[next]` is `undefined` → crash on arrow key. Unlikely in practice but a trivially avoidable throw.",
+          "suggestion": "Guard `if (options.length === 0) return;` next to the `if (!step) return;`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/113-mobile-shell.spec.ts — \"the sidebar is open and Org, when shown, follows Projects\" (desktop block)",
+          "line": null,
+          "finding": "The Org assertion is conditional (`if (hrefs.includes(\"/org\"))`), so the test silently passes on a run where Org is genuinely missing — i.e. it can never fail for the wrong-reason case it exists to catch (Org rendered but in the wrong slot is still covered, but Org absent entirely passes vacuously). The vitest `SidebarNav.test` does assert the ordering unconditionally, which mitigates this.",
+          "suggestion": "Seed a lead so `/org` is guaranteed present in the e2e too, and assert the order unconditionally.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/styles/sheet.css — `html[data-width=\"compact\"]:not([data-kbd-open]) body:has(.tab-bar) .sw-toasts",
+          "line": null,
+          "finding": "The toast lifts above the tab bar via `:has(.tab-bar)`, but the tab bar is also hidden on task-detail routes (`showTabBar` false) — there the toast correctly stays at +12px, good. However on routes where the bar exists but `data-kbd-open` flips while a sheet is open, the toast re-anchors mid-interaction; acceptable, just noting the interaction of three selectors is easy to regress.",
+          "suggestion": "No change required; consider a comment or a single CSS variable for \"bar height offset\" to keep the three states in sync.  Overall: the diff is a faithful, well-tested implementation of the spec — breakpoints, rail session persistence, sheet detents, header fit and the xterm carve-out all match the acceptance criteria and the reconciled review notes. The findings above are refinements (stale popover positioning, the externally-driven-search edge, one fixed-sleep in an e2e) rather than blockers.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/common/Sheet.tsx",
+          "line": 26,
+          "finding": "The command palette opens at the full detent. A 100 px downward swipe moves it to the half detent and leaves the modal open. The same swipe closes the task action sheet. AC8 requires swipe-down dismissal for both, and the palette’s unit test covers only Escape.",
+          "suggestion": "Configure the command palette to dismiss on a downward swipe that crosses the normal close threshold. Add a touch-browser test that opens the palette from More, swipes once, and verifies that More is interactive again.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/113-mobile-shell.spec.ts",
+          "line": 73,
+          "finding": "The AC3 test searches only descendants of `main-scroll-container`, so it omits the shell scroller itself. It also measures scroller bounds without measuring the final element, and a route with zero matching descendants passes. A clipped final item can therefore pass this test.",
+          "suggestion": "Identify the actual scroll container and final content item on each tab route, seed enough content to exercise scrolling, and assert that the item is fully visible above the tab bar after scrolling to the end.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/113-mobile-shell.spec.ts",
+          "line": 235,
+          "finding": "The AC10 test reduces width and height to `< 44` booleans. A helper textarea that changes from 0×0 to 30×30 under touch still passes if its computed minimum dimensions stay the same.",
+          "suggestion": "Compare the measured bounding-box width and height directly across the mouse and touch contexts.  Overall assessment: ship-with-fixes. Fix the command palette’s swipe dismissal and strengthen the browser assertions for the scroll boundary and xterm geometry before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex+openrouter",
+      "completed_at": "2026-12-07T12:49:13.406824+00:00",
+      "disposition": "Fixed: one swipe closes the command sheet; AC3 and AC10 browser assertions strengthened; popover default position; empty segmented options; fixed sleep replaced. Rejected: externally driven search value (consumers hold plain state); removed exports (typecheck passes); popover repositioning (modal, scroll locked); conditional Org check (unit test asserts it).",
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Findings:\n\n- Category: bug\n  Severity: low\n  File: client/src/components/common/Sheet.tsx (popoverStyle / style computation)\n  Finding: In the popover variant, `style` is `undefined` whenever `anchorRef?.current` is null (anchor unmounted on first render, or ref passed but not yet attached). `.sw-sheet--popover` has no default top/right/left/bottom in sheet.css, so the fixed-position dialog renders at its static-flow coordinates — a visible flash and a real wrong position if the anchor never materializes (e.g. trigger unmounts while the sheet is open).\n  Suggestion: Give `.sw-sheet--popover` a safe default (e.g. `top: 8px; right: 8px`) or render the popover only once `anchorRef.current` exists, re-rendering when the ref populates.\n\n- Category: bug\n  Severity: low\n  File: client/src/components/common/Sheet.tsx — popoverStyle\n  Finding: The popover position is computed once per render from `anchor.getBoundingClientRect()`; it never updates on scroll or resize, so a popover anchored to a header control goes stale as soon as the page scrolls or the window resizes. The existing status-filter/menu consumers on desktop were Radix popovers that repositioned; this replacement does not.\n  Suggestion: Recompute on scroll/resize (an effect + listener or a `ResizeObserver` on the anchor), or only use the popover path for controls that can't move (fixed header).\n\n- Category: edge-case\n  Severity: medium\n  File: client/src/components/common/PageHead.tsx (toggle onClick)\n  Finding: `searchOpen = userOpened || search.value !== ''`. If a consumer drives `search.value` from external state that is re-applied on every render (e.g. URL search params, a store that resets), the field opens without the user and the first toggle click calls `onChange('')` — which the consumer immediately re-applies — so the field can never be focused/closed via the magnifier; it also fights the `HeaderSearchField` mirror effect, potentially ping-ponging open/closed.\n  Suggestion: Make `userOpene […truncated]\n\n[openai] - Category: spec\n- Severity: medium\n- File: `client/src/components/common/Sheet.tsx:26`\n- Finding: The command palette opens at the full detent. A 100 px downward swipe moves it to the half detent and leaves the modal open. The same swipe closes the task action sheet. AC8 requires swipe-down dismissal for both, and the palette’s unit test covers only Escape.\n- Suggestion: Configure the command palette to dismiss on a downward swipe that crosses the normal close threshold. Add a touch-browser test that opens the palette from More, swipes once, and verifies that More is interactive again.\n\n- Category: test\n- Severity: medium\n- File: `client/e2e/flows/113-mobile-shell.spec.ts:73`\n- Finding: The AC3 test searches only descendants of `main-scroll-container`, so it omits the shell scroller itself. It also measures scroller bounds without measuring the final element, and a route with zero matching descendants passes. A clipped final item can therefore pass this test.\n- Suggestion: Identify the actual scroll container and final content item on each tab route, seed enough content to exercise scrolling, and assert that the item is fully visible above the tab bar after scrolling to the end.\n\n- Category: test\n- Severity: low\n- File: `client/e2e/flows/113-mobile-shell.spec.ts:235`\n- Finding: The AC10 test reduces width and height to `< 44` booleans. A helper textarea that changes from 0×0 to 30×30 under touch still passes if its computed minimum dimensions stay the same.\n- Suggestion: Compare the measured bounding-box width and height directly across the mouse and touch contexts.\n\n**Overall assessment: ship-with-fixes.** Fix the command palette’s swipe dismissal and strengthen the browser assertions for the scroll boundary and xterm geometry before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T12:27:40.743153+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "transport": "agent",
+      "verdict": "pass",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/shell/TabBar.tsx:33",
+          "reason": "Bottom nav with five places and aria-current as a layout row; Triage dropped only in Standalone view.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/MorePage.tsx:14",
+          "reason": "Lists Org, Diagnostics, Settings and command search. Org also shows while org presence is loading, the existing sidebar rule.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/sidebar/useRailState.ts:29",
+          "reason": "Rail for medium width or touch; choice in sessionStorage; desktop mouse keeps the persisted sidebar.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/common/PageHead.tsx:100",
+          "reason": "Magnifier last in the end cluster on both screens; Escape clears and closes.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/components/shell/useHeaderFit.ts:20",
+          "reason": "Fit levels end in a two-row layout whenever the row overflows.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "client/src/components/common/Sheet.tsx:60",
+          "reason": "Modal bottom sheet; Escape and swipe down close.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/touch.css:50",
+          "reason": "Minimum-size rule excludes .xterm descendants; 16px kept.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T12:03:54.897739+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T12:03:55.051969+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

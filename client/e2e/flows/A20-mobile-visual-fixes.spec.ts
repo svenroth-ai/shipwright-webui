@@ -83,26 +83,6 @@ test.describe("Mobile visual fixes — Task Detail header", () => {
   });
 });
 
-test.describe("Mobile visual fixes — shared right-edge gutter", () => {
-  test.use({ viewport: PHONE });
-
-  test("the phone top-bar slot's right padding matches the real PageHead gutter (32px)", async ({ page, request }) => {
-    const project = await seedProject(request, { name: "a20-gutter" });
-    try {
-      await page.goto("/");
-      const slot = page.getByTestId("mobile-topbar-slot");
-      await expect(slot).toBeVisible();
-      // 32px (Tailwind pr-8), matching the real, measured PageHead/.page-container
-      // gutter — NOT the approved mockup's own illustrative "14px", which this
-      // iterate's build verified against the real app and found stale (self-review).
-      const paddingRight = await slot.evaluate((el) => parseFloat(getComputedStyle(el).paddingRight));
-      expect(paddingRight).toBeCloseTo(32, 0);
-    } finally {
-      await cleanupProject(request, project);
-    }
-  });
-});
-
 test.describe("Mobile visual fixes — Board toolbar", () => {
   test.use({ viewport: PHONE });
 
@@ -117,6 +97,7 @@ test.describe("Mobile visual fixes — Board toolbar", () => {
   // an accessible name that survives the label's removal — proven once per
   // presentation (All-Projects cascade trigger here; the single-project split
   // button's primary half below), matching the brief's acceptance criterion.
+  // @covers FR-01.38
   test("ViewToggle is icon-only and height-matched to Filter/Density; the All-Projects '+ New' trigger is a square icon-only 44px button", async ({ page, request }) => {
     const project = await seedProject(request, { name: "a20-board-toolbar" });
     try {

@@ -45,8 +45,9 @@
       min-height: 44px;
       min-width: 44px;
     }
-    /* replaced elements cannot carry a pseudo-element */
-    :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), select, textarea) {
+    /* replaced elements cannot carry a pseudo-element. Not inside .xterm: its
+       helper textarea is deliberately 0x0 and off-screen */
+    :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), select, textarea):not(:where(.xterm *)) {
       min-height: 44px;
       min-width: 44px;
     }
@@ -64,18 +65,4 @@
 @media (pointer: coarse) {
   /* icon buttons that sit closer together than 44px */
   .lc-icon-btn { min-width: 44px; min-height: 44px; }
-}
-
-@media (pointer: coarse) {
-  /* A title bar that runs out of width keeps its one row: its controls cluster
-     scrolls sideways instead of squeezing the controls into each other. */
-  .page-head .chrome-dark-controls {
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-    /* room for the filter dot, which pokes 4px above its button */
-    padding-block: 4px;
-    margin-block: -4px;
-  }
-  .page-head .chrome-dark-controls > * { flex-shrink: 0; }
 }

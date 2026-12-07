@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-07-mobile-shell",
+  "date": "2026-12-07",
+  "section": "Iterate — feature: mobile shell",
+  "title": "One shell for three widths: tab bar, icon rail, sidebar",
+  "context": "Phone and tablet should behave like an app while the desktop stays as it is (brief of the mobile-app campaign, FR-01.38).",
+  "decision": "One source lib/widthClass.ts decides navigation (under 600px tab bar; 600-1199px or touch icon rail; else sidebar). PageHead owns the header search and fit levels. Sheet, SegmentedControl and the undo toast are shared components.",
+  "consequences": "The phone drawer and MobileTopBarSlot are gone. Task Detail, Mission and the wizard still switch at 768/1024px until their campaign units move over. Board and Triage desktop headers gain a search icon.",
+  "rationale": "Extending the shared PageHead with opt-in slots is the smallest change that gives every screen the same header.",
+  "rejected": "A new global header above all pages; replacing desktop dropdowns and the desktop palette with sheets.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ""
+}

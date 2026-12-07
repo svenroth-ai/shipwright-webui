@@ -20,14 +20,6 @@
   background: var(--color-sidebar-bg);
 }
 
-/* the phone nav drawer is pinned to the left edge, outside the shell.
-   TODO: give it a class in MainLayout.tsx instead of styling by test id. */
-[data-testid="mobile-nav-drawer"] {
-  padding-left: var(--safe-l);
-  width: calc(260px + var(--safe-l));
-  background: var(--color-sidebar-bg);
-}
-
 /* bottom sheets span the full width */
 .ft-sheet {
   padding-left: calc(14px + var(--safe-l));

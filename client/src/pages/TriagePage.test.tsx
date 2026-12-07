@@ -1,6 +1,6 @@
 // @covers FR-01.30
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -248,15 +248,19 @@ describe("TriagePage", () => {
     expect(screen.getByTestId("triage-empty-state")).toBeInTheDocument();
   });
 
-  it("search appears only above 12 open items", async () => {
-    setItems(Array.from({ length: 12 }, (_, i) => mockItem(`trg-${String(i).padStart(8, "0")}`)));
-    const first = renderPage();
-    await screen.findByTestId("triage-tiles");
-    expect(screen.queryByTestId("triage-search")).not.toBeInTheDocument();
-    first.unmount();
-    setItems(Array.from({ length: 13 }, (_, i) => mockItem(`trg-${String(i).padStart(8, "0")}`)));
+  it("the header search is offered at any list size and filters @FR-01.38", async () => {
+    setItems([mockItem("trg-aaaa1111"), mockItem("trg-bbbb2222")]);
     renderPage();
-    expect(await screen.findByTestId("triage-search")).toBeInTheDocument();
+    await screen.findByTestId("triage-item-trg-aaaa1111");
+    expect(screen.queryByTestId("triage-search")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("triage-search-toggle"));
+    const field = screen.getByTestId("triage-search");
+    expect(field).toHaveFocus();
+    fireEvent.change(field, { target: { value: "no such finding" } });
+    expect(screen.queryByTestId("triage-item-trg-aaaa1111")).not.toBeInTheDocument();
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.queryByTestId("triage-search")).not.toBeInTheDocument();
+    expect(screen.getByTestId("triage-item-trg-aaaa1111")).toBeInTheDocument();
   });
 
   it("the In progress tile counts items with a Fix-now task and narrows the list to them", async () => {

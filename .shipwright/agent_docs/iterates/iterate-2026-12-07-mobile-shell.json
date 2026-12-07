@@ -1,0 +1,124 @@
+{
+  "run_id": "iterate-2026-12-07-mobile-shell",
+  "date": "2026-12-07T13:00:04.867999Z",
+  "event_at": "2026-12-07T12:59:49.444430+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "prior_source": "default",
+  "branch": "iterate/mobile-shell",
+  "spec": ".shipwright/planning/iterate/2026-12-07-mobile-shell.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-07-mobile-shell",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC1 phone tab bar navigates and marks the active tab",
+        "disposition": "tested",
+        "evidence": "e2e 113 'the tab bar navigates'; MainLayout.test.tsx"
+      },
+      {
+        "behavior": "AC2 More page lists the remaining destinations and command search",
+        "disposition": "tested",
+        "evidence": "e2e 113 'More lists the remaining destinations'"
+      },
+      {
+        "behavior": "AC3 page content ends above the tab bar",
+        "disposition": "tested",
+        "evidence": "e2e 113 'the end of every tab screen scrolls fully above the bar'"
+      },
+      {
+        "behavior": "AC4 tablet/touch icon rail with session choice",
+        "disposition": "tested",
+        "evidence": "e2e 113 tablet block; SidebarNav.test.tsx"
+      },
+      {
+        "behavior": "AC5 desktop sidebar with Org after Projects",
+        "disposition": "tested",
+        "evidence": "SidebarNav.test.tsx; e2e 113 desktop"
+      },
+      {
+        "behavior": "AC6 header search same place, focus, Escape",
+        "disposition": "tested",
+        "evidence": "e2e 113 title bar; HeaderSearch.test.tsx; TriagePage.test.tsx"
+      },
+      {
+        "behavior": "AC7 no overlapping header controls 600-1440px",
+        "disposition": "tested",
+        "evidence": "e2e 113 width sweep and active-search cases"
+      },
+      {
+        "behavior": "AC8 phone sheets: inert page, Escape, swipe down",
+        "disposition": "tested",
+        "evidence": "e2e 113 sheet tests; Sheet.test.tsx; TaskCardActionSheet.test.tsx; CommandPalette.sheet.test.tsx"
+      },
+      {
+        "behavior": "AC9 12px text, 44px targets, 16px fields in the shell",
+        "disposition": "tested",
+        "evidence": "e2e 113 'shell elements keep'; e2e 112"
+      },
+      {
+        "behavior": "AC10 xterm helper field box unchanged under touch",
+        "disposition": "tested",
+        "evidence": "e2e 113 'same box with and without touch' (fails without the fix)"
+      },
+      {
+        "behavior": "AC11 segmented control and undo toast",
+        "disposition": "tested",
+        "evidence": "SegmentedControl.test.tsx; ToastRegion.test.tsx"
+      },
+      {
+        "behavior": "typing, swipe feel and safe areas on a real iPhone and iPad",
+        "disposition": "untestable",
+        "reason_code": "requires-physical-device",
+        "reason": "iOS Safari keyboard and gesture behaviour; the owner tests it before the merge"
+      }
+    ],
+    "counts": {
+      "testable": 11,
+      "tested": 11,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 11,
+      "covered_acs": 11
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/113-mobile-shell.spec.ts e2e/flows/112-touch-foundations.spec.ts e2e/flows/board-task-state-search-tags.spec.ts --reporter=line,json",
+    "exit_code": 0,
+    "tests_run": 36,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\mobile-shell\\.shipwright\\runs\\iterate-2026-12-07-mobile-shell\\surface_verification.log",
+    "timestamp": "2026-12-07T12:58:58.898Z",
+    "attempts": 1
+  },
+  "declared_removals": [
+    {
+      "path": "client/src/components/external/MobileTopBarSlot.tsx",
+      "reason": "phone top bar replaced by the title bar"
+    },
+    {
+      "path": "client/src/components/external/MobileTopBarSlot.test.tsx",
+      "reason": "tests the removed component"
+    },
+    {
+      "path": "client/src/components/external/BoardSearchInput.tsx",
+      "reason": "replaced by the header search"
+    },
+    {
+      "path": "client/src/components/external/BoardSearchInput.test.tsx",
+      "reason": "behaviour covered by HeaderSearch.test.tsx"
+    },
+    {
+      "path": "client/src/components/triage/TriageSearch.tsx",
+      "reason": "replaced by the header search"
+    }
+  ],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": []
+}

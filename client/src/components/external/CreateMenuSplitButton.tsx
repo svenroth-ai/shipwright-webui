@@ -48,7 +48,7 @@ import {
 } from "lucide-react";
 
 import type { ActionDefinition } from "../../lib/externalApi";
-import { useIsPhoneViewport } from "../../hooks/useIsCompactViewport";
+import { useWidthClass } from "../../hooks/useWidthClass";
 import {
   CreateMenuSeparator,
   GuidedWizardSection,
@@ -128,7 +128,7 @@ export function CreateMenuSplitButton({
   // "New — choose a project" and this primary half both used to carry a full
   // label; both now drop it on phone in favour of a square touch target, and
   // both must move together (Sven flagged fixing one and not the other).
-  const iconOnly = useIsPhoneViewport();
+  const iconOnly = useWidthClass() === "compact";
 
   const primary = actions[0];
   const disabled = isLoading || !primary;
@@ -150,11 +150,11 @@ export function CreateMenuSplitButton({
         // The visible label is the accessible name on desktop (native text
         // content); icon-only on phone needs an explicit aria-label since
         // that text disappears — same pattern as ResumeCTA's iconOnly branch.
-        aria-label={iconOnly ? primaryLabel : undefined}
+        aria-label={primaryLabel}
         className={`bps-main${iconOnly ? " bps-main--icon-only" : ""}`}
       >
         {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
-        {!iconOnly && <span>{primaryLabel}</span>}
+        {!iconOnly && <span className="fit-label">{primaryLabel}</span>}
       </button>
       <DropdownMenu.Root open={open} onOpenChange={setOpen}>
         <DropdownMenu.Trigger asChild>
