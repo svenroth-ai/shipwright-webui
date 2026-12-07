@@ -15,6 +15,7 @@
  */
 
 import type { TaskAssistantSessionFields } from "./task-assistant-session.js";
+import { readTaskAssistantWork, type TaskAssistantWorkFields } from "./task-assistant-work.js";
 import { readTaskIdempotency, type TaskIdempotencyFields } from "./task-idempotency.js";
 import type { TaskTriageLink } from "./task-triage-link.js";
 
@@ -32,8 +33,8 @@ export interface TaskLeadKindFields {
 }
 
 /** Read the fields (and the create idempotency pair, task-idempotency.ts) from a persisted record; malformed values are absent. */
-export function readTaskLeadKindFields(src: Record<string, unknown>): TaskLeadKindFields & TaskIdempotencyFields {
-  const out: TaskLeadKindFields & TaskIdempotencyFields = { ...readTaskIdempotency(src) };
+export function readTaskLeadKindFields(src: Record<string, unknown>): TaskLeadKindFields & TaskIdempotencyFields & TaskAssistantWorkFields {
+  const out: TaskLeadKindFields & TaskIdempotencyFields & TaskAssistantWorkFields = { ...readTaskIdempotency(src), ...readTaskAssistantWork(src) };
   if (src.leadTaskKind === "task" || src.leadTaskKind === "skill-check" || src.leadTaskKind === "wake") out.leadTaskKind = src.leadTaskKind;
   if (typeof src.skillCheckSkill === "string" && src.skillCheckSkill !== "") out.skillCheckSkill = src.skillCheckSkill;
   if (typeof src.skillCheckControl === "boolean") out.skillCheckControl = src.skillCheckControl;
@@ -41,4 +42,4 @@ export function readTaskLeadKindFields(src: Record<string, unknown>): TaskLeadKi
 }
 
 /** The ExternalTask fields that live outside the grandfathered store module. */
-export interface ExternalTaskSideFields extends TaskTriageLink, TaskLeadKindFields, TaskAssistantSessionFields, TaskIdempotencyFields {}
+export interface ExternalTaskSideFields extends TaskTriageLink, TaskLeadKindFields, TaskAssistantSessionFields, TaskIdempotencyFields, TaskAssistantWorkFields {}

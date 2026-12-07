@@ -1,0 +1,1 @@
+- **iterate-2026-12-07-assistant-work-start** (2026-12-07): Component — daemon-only POST /api/external/assistant-work starts work sessions in listed projects (FR-01.82), a second narrow exception to rules 1/17, with a once-only ledger and limits. → decision_log (ADR via Run-ID: iterate-2026-12-07-assistant-work-start)

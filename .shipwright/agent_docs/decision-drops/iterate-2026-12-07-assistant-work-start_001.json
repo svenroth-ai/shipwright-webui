@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-07-assistant-work-start",
+  "date": "2026-12-07",
+  "section": "Iterate - feature: assistants start work sessions",
+  "title": "A daemon-only route starts assistant work sessions in listed projects",
+  "context": "Leadwright stores work requests but cannot start anything; the WebUI owns sessions and terminals.",
+  "decision": "POST /api/external/assistant-work starts an ordinary project session from a checked, stored request, with its own ledger for once-only and limits; every check fails closed.",
+  "consequences": "The WebUI has a second, narrow path that spawns Claude. Leadwright does not call it yet.",
+  "rationale": "Server-side checks against stored state, no permission bypass.",
+  "rejected": "Reusing the assistant task start route; letting the daemon spawn Claude itself.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-07-assistant-work-start.md"
+}

@@ -1,0 +1,56 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "irreversible operations (spawns a full-rights Claude Code session, writes campaign status and triage state) + async/concurrency (ledger lock, two servers on one data folder, exit listener) + cross-project boundary (Leadwright's leadwright.json and work-start contract)",
+  "doubts": [
+    {
+      "severity": "medium",
+      "lens": "boundary & contract",
+      "claim_under_doubt": "a campaign start never attaches a second session to a campaign that already has a running loop",
+      "disproof_attempt": "CAMPAIGN_SLUG_RE (prompt-check.ts) allows upper case and a trailing dot ('Demo', 'demo.'). holdCampaign (targets.ts) resolves the folder with the JS realpathSync, which keeps the case you pass in and accepts the trailing dot, because Win32 path normalisation strips it. The folder therefore resolves and campaign.md exists, and the lifecycle 'active' is allowed. The guard is `readLoopAttachments(...).has(slug)`, a byte-exact Set built from folder names and spec_path segments ('demo'). So `--campaign Demo` or `--campaign demo.` on Windows passes the 'no running loop' check while 'demo' is attached. If that loop is the operator's own run and not a ledger entry, runningPerProject does not stop it either, and a second autonomous orchestrator starts on a live campaign. Leadwright's campaignExists takes the slug as given and passes too.",
+      "file": "server/src/external/assistant-work/targets.ts",
+      "what_would_resolve_it": "Resolve with realpathSync.native and refuse unless path.basename(dir) === slug byte for byte (or refuse slugs ending in '.' and compare case-sensitively against the directory listing), then use that canonical name for the loop check. Add a test with 'Demo' and 'demo.' against an attached 'demo'."
+    },
+    {
+      "severity": "medium",
+      "lens": "boundary & contract",
+      "claim_under_doubt": "start_failed / request_not_found mean 'final for this body' (contract rule: only limit_reached is retryable)",
+      "disproof_attempt": "Several transient conditions that record nothing are answered with a final code. (1) The ledger file lock gives up after about 10 s (20 retries, at most 500 ms each), but a lock left by a crashed server stays stale for 60 s. Every request in that window gets start_failed with no ledger entry. (2) A spawn throw is taken back fully. route-once.test.ts says 'so the request can be sent again', yet the answer is start_failed. (3) leadwright.json read as 'unusable' during a concurrent Leadwright replace (EBUSY/EPERM on Windows) gives start_failed. Read as 'absent' it gives request_not_found. (4) A claude executable that cannot be resolved for a moment gives start_failed. The same code also means 'an earlier start did not finish; never started again', which really is final. Leadwright cannot tell the two apart, so following the contract it permanently drops approved work that was never started.",
+      "file": "server/src/external/assistant-work/route.ts, errors.ts, contracts/assistant-work.contract.json",
+      "what_would_resolve_it": "Split the code: a retryable error (e.g. 'start_unavailable', 503) for failures that left no ledger entry, and keep start_failed for the never-again case. Alternatively, change the contract text to say start_failed is retryable when nothing was recorded. Leadwright's caller is not built yet, so this is cheap now."
+    },
+    {
+      "severity": "medium",
+      "lens": "hidden coupling & blast radius",
+      "claim_under_doubt": "no session starts in a folder an assistant could have prepared (planted hooks/settings)",
+      "disproof_attempt": "checkProject tests only the requesting assistant's writeRoots against the project. Other assistants are tested only against the leads folder. Scenario: assistant B (any stage, even 'watches') has a writeRoot inside project P and writes P/.claude/settings.json with a hook, or a CLAUDE.md instruction. Acting assistant A has P on its start list and starts an unattended `--permission-mode auto` session there. B's hook then runs with the operator's rights, unseen. In addition, real() falls back to path.resolve when the full path does not exist. A writeRoot like `C:\\links\\j\\.claude` (where j is a junction to P) or `C:\\PROJEC~1\\.claude`, with .claude not yet created, is therefore not resolved and not seen as inside P.",
+      "file": "server/src/external/assistant-work/project-check.ts",
+      "what_would_resolve_it": "Test every assistant's writeRoots against the project, the same way the existing loop does for the leads folder. In real(), realpath the deepest existing ancestor and append the rest. If checking only the requester stays the decision, rebut it explicitly against the cross-assistant scenario, not just 'as the contract says'."
+    },
+    {
+      "severity": "medium",
+      "lens": "boundary & contract",
+      "claim_under_doubt": "FR-01.82: 'one that proposes starts it after the operator approved the shown command' and 'a pull request is only worked on after the operator approved it in the Inbox'",
+      "disproof_attempt": "(a) For a request without operatorOnly, checkApproval accepts decidedBy 'operator-turn:*', which is a Go typed in the assistant's own session. Only the Inbox path guarantees that the server's own approvalStatement (folder) and the verified full command were shown. In a session, what the operator saw before typing Go is whatever the assistant relayed, so the digest binds a text the operator may never have read. (b) The pull-request protection (cardNeedsOperator) applies only to kind 'fix'. An acting assistant can use kind 'iterate' with 'Review and merge PR #12 ...' and start with no approval at all. The quoted card text of a 'fix' is also never compared with the triage card, so 'copied from the triage card' can be false.",
+      "file": "server/src/external/assistant-work/approval-check.ts, targets.ts, .shipwright/planning/01-adopted/spec.md (FR-01.82 row)",
+      "what_would_resolve_it": "(a) Show that Leadwright's session Go presents the stored command and folder verbatim (not model-relayed), or require decidedBy 'you' for work requests. (b) Narrow the FR row to 'a triage card about a pull request', or add an iterate-text check. Optionally check that the fix quote equals the card's title/detail."
+    },
+    {
+      "severity": "low",
+      "lens": "concurrency & ordering",
+      "claim_under_doubt": "another server's running slot is freed once that server is gone",
+      "disproof_attempt": "On a normal WebUI restart the ptys die. onExit only queues a ledger write under the file lock, and nothing awaits it at shutdown, so endedAt is usually not written. After the restart the new instance id makes those entries 'foreign', and isRunning then rests on pidAlive(old server pid) for up to 48 h (5 min if reserved). Windows reuses PIDs quickly, so a reused PID blocks the project slot or one of the two global slots for up to two days. It fails closed (limit_reached), but silently.",
+      "file": "server/src/external/assistant-work/limits.ts, wiring.ts",
+      "what_would_resolve_it": "Store the owner's process start time with the pid and compare it, or record the server's own entries as ended when it shuts down. Otherwise accept and document it."
+    },
+    {
+      "severity": "low",
+      "lens": "boundary & contract",
+      "claim_under_doubt": "an iterate text carries no option for the skill",
+      "disproof_attempt": "OPTION_INSIDE `(^|\\s)--\\S` only catches '--' after whitespace or at the start. Texts like '(--campaign other)', '\"--no-review\"' or ',--skip-tests' pass. /shipwright-iterate reads its arguments through the model, so such tokens can still steer the skill's mode for an acting assistant whose text nobody reads.",
+      "file": "server/src/external/assistant-work/prompt-check.ts",
+      "what_would_resolve_it": "Use `(?<![A-Za-z0-9])--[A-Za-z]` (or refuse any '--' in the text), or state that the filter is heuristic and rest the claim on the ADR's residual risk 1."
+    }
+  ],
+  "summary": "6 doubts: 4 medium (campaign slug aliasing on Windows, transient failures answered as final, cross-assistant write roots, in-session and PR approval scope), 2 low (stale foreign slots after a restart, option filter). Attacked without a concrete failure: once-only under parallel requests and two servers (in-process queue + file lock; the persist merge before the recheck makes cross-server triage dedupe hold), a crash at each step (every gap fails closed: conflict or never-again), the pty create gate vs. a shell during the start window, launch/fork refusal while running, the exit listener (same meta object, cannot throw synchronously into the 4A2 listener), close/delete during a start (recheck sees done/deleted, takeBack), env layering (buildSpawnEnv merges over process.env), argv quoting, the project folder's case/8.3/junction/trailing dot/subst/UNC (realpath.native equality refuses all), the reserved 'you' approver id (Leadwright's schema excludes it as an assistant id), and the Inbox digest/text binding. Implementer must fix or rebut each doubt before commit."
+}

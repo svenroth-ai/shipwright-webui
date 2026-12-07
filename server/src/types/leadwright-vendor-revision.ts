@@ -17,7 +17,7 @@
  */
 
 /** The Leadwright commit the vendored schemas and contract were copied from. */
-export const VENDORED_LEADWRIGHT_REVISION = "f67d6d6";
+export const VENDORED_LEADWRIGHT_REVISION = "51c880e";
 
 /**
  * The oldest Leadwright commit this WebUI works with. 4a927cc is the first of CLI contract version 2 (it can start

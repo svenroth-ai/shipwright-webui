@@ -1,0 +1,1 @@
+Assistants can start work sessions in projects you listed for them: acting assistants by themselves, proposing ones after your approval. Each start is an ordinary task with limits, and marking it Done ends the session. Leadwright does not send these requests yet.
