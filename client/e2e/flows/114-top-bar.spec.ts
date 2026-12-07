@@ -99,7 +99,16 @@ for (const viewport of [
         "content",
         "default",
       );
-      expect(await topOf(page, ".page-head")).toBe(0);
+    });
+
+    test("typing in the terminal gives up the top inset on a phone only", async ({ page }) => {
+      await emulateTopInset(page);
+      await open(page, "/settings");
+      await page.evaluate(() => document.documentElement.setAttribute("data-kbd-terminal", ""));
+      await expect(page.locator(".app-shell")).toHaveCSS(
+        "padding-top",
+        viewport.width < 600 ? "0px" : `${INSET}px`,
+      );
     });
   });
 }

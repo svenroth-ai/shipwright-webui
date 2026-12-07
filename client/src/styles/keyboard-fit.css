@@ -26,7 +26,8 @@ html[data-kbd-pan] .app-shell {
   html[data-kbd-terminal] .mc-tabrow {
     display: none;
   }
-  html[data-kbd-terminal] .app-shell {
+  /* phone only: on a tablet the rail stays and must stay below the top inset */
+  html[data-width="compact"][data-kbd-terminal] .app-shell {
     padding-top: 0;
   }
 }
