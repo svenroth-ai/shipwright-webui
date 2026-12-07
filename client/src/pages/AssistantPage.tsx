@@ -32,6 +32,9 @@ import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { ApiError } from "../lib/externalApi";
 import { assistantKeys, fetchAssistantPage, type AssistantPageView } from "../lib/assistantApi";
+// This page is loaded on its own: it imports the `.ships-log` styles itself (guard: test/lazy-route-stylesheets).
+import "../styles/ships-log.css";
+import "../styles/ships-log-docs.css";
 
 function names(list: { name: string }[]): string {
   const all = list.map((a) => a.name);

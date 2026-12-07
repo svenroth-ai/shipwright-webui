@@ -12,6 +12,9 @@ vi.mock("../../../hooks/useMissionContext", () => ({
   useMissionContext: () => missionContextMock(),
 }));
 
+// The chip has its own tests; here only WHERE it is mounted matters (WatchedByControl.placement.test.tsx).
+vi.mock("../WatchedByControl", () => ({ WatchedByControl: () => null }));
+
 import { setStandaloneViewEnabled } from "../../../lib/standaloneView";
 import { MissionTabRow, SHIPS_LOG_ROUTE } from "./MissionTabRow";
 
