@@ -1,4 +1,3 @@
-// @covers FR-01.38
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -31,6 +30,7 @@ function Screen({ onChange }: { onChange: (v: string) => void }) {
 
 const toggle = () => screen.getByTestId("q-toggle");
 
+// @covers FR-01.38
 describe("header search", () => {
   it("is the right-most control and opens a focused field", () => {
     render(<Screen onChange={() => {}} />);
@@ -82,6 +82,7 @@ describe("header search", () => {
   });
 });
 
+// @covers FR-01.38
 describe("header fit levels", () => {
   it("stops at the first level that fits and never goes past the two-row layout", () => {
     expect(pickFitLevel(() => false)).toBe(0);

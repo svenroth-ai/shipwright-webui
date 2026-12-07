@@ -1,4 +1,3 @@
-// @covers FR-01.38
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -27,6 +26,7 @@ function setup(width: number) {
   return { handlers, cardClick };
 }
 
+// @covers FR-01.38
 describe("task card actions on a phone", () => {
   it("open as a bottom sheet and never reach the card", async () => {
     const { handlers, cardClick } = setup(390);

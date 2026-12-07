@@ -248,8 +248,7 @@ describe("TriagePage", () => {
     expect(screen.getByTestId("triage-empty-state")).toBeInTheDocument();
   });
 
-  // @covers FR-01.38
-  it("the header search is offered at any list size and filters", async () => {
+  it("the header search is offered at any list size and filters @FR-01.38", async () => {
     setItems([mockItem("trg-aaaa1111"), mockItem("trg-bbbb2222")]);
     renderPage();
     await screen.findByTestId("triage-item-trg-aaaa1111");

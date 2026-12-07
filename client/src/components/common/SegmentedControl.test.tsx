@@ -1,4 +1,3 @@
-// @covers FR-01.38
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -9,6 +8,7 @@ const OPTIONS = [
   { value: "acts", label: "Acts" },
 ] as const;
 
+// @covers FR-01.38
 describe("SegmentedControl", () => {
   it("is a radio group with one checked, tabbable segment", () => {
     render(<SegmentedControl options={OPTIONS} value="watches" onChange={() => {}} label="Mode" />);

@@ -155,7 +155,7 @@ test.describe("tablet", { tag: ["@FR-01.38"] }, () => {
     test.describe(`${viewport.width}x${viewport.height} touch`, () => {
       test.use({ hasTouch: true, isMobile: true, viewport });
 
-      test("starts as a rail and remembers the opened sidebar for the session", async ({ page }) => {
+      test(`at ${viewport.width}px starts as a rail and remembers the opened sidebar for the session`, async ({ page }) => {
         await open(page, "/");
         const nav = page.getByTestId("sidebar-inline");
         const width = async () => (await nav.boundingBox())!.width;

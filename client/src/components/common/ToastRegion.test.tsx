@@ -1,4 +1,3 @@
-// @covers FR-01.38
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,6 +12,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// @covers FR-01.38
 describe("undo toast", () => {
   it("runs the undo once and goes away", () => {
     const onUndo = vi.fn();

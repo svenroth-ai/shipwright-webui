@@ -1,4 +1,3 @@
-// @covers FR-01.38
 import { afterEach, describe, expect, it } from "vitest";
 
 import { readInputMode, readWidthClass } from "./widthClass";
@@ -7,6 +6,7 @@ import { installViewport } from "../test/viewport";
 let restore: (() => void) | undefined;
 afterEach(() => restore?.());
 
+// @covers FR-01.38
 describe("width classes", () => {
   it.each([
     [390, "compact"],
