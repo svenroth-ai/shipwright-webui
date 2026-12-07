@@ -1,0 +1,1 @@
+- **iterate-2026-12-07-0-top-bar** (2026-12-08): Convention — the title bar colour also lives in client/index.html (theme-color) and client/public/manifest.json, and is the page background on touch (styles/safe-area.css): change them together (styles/top-bar.test.ts). → decision_log (ADR via Run-ID: iterate-2026-12-07-0-top-bar)

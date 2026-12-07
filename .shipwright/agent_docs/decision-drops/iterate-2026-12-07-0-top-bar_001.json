@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-07-0-top-bar",
+  "date": "2026-12-08",
+  "section": "Iterate - bug: white line above the installed app",
+  "title": "Status bar of the installed app takes the page colour",
+  "context": "The home-screen app on iPhone and iPad showed a white bar above the dark title bar: the system paints the status bar in the page colour, which was light.",
+  "decision": "Declare the default status-bar style, give the page behind the app the title bar colour on touch and installed windows, align theme and manifest colours, reserve the top safe area at every width.",
+  "consequences": "An installed icon must be removed and added again. The title bar colour is repeated in the start page and manifest, fenced by a test. Only a real device proves the status bar itself.",
+  "rationale": "WebKit calls black-translucent deprecated and iOS 27 blurs the page under it; matching the page colour needs no layout under the bar.",
+  "rejected": "Translucent status bar with padded content; doing nothing.",
+  "commit": "",
+  "architecture_impact": "convention",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-07-0-top-bar-status-bar-colour.md"
+}

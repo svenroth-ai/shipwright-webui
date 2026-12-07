@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n- **Category: risk \u2014 Severity: medium**\n  **Finding:** The plan removes the phone's strip element and its JSX outright, which is a small refactor layered onto a bug fix. If the new `.app-shell` top padding misbehaves at some width, there's no fallback element left.\n  **Suggestion:** Keep the change minimal and verifiable: confirm the E2E emulated-inset run at 390/820/1180 explicitly asserts the reserved inset equals `env(safe-area-inset-top)` before deleting the strip. If the emulated test can't prove it at 390 (where the old strip existed), do the strip removal in this unit anyway but call it out in `result.json` so a regression is traceable.\n\n- **Category: edge-case \u2014 Severity: medium**\n  **Finding:** With `apple-mobile-web-app-status-bar-style = default`, the system draws the bar and the page sits *below* it \u2014 in that mode `env(safe-area-inset-top)` is commonly **0** in standalone. The whole fix then rests on the iOS-27-era behavior described in the research (bar auto-matching the page colour), which only a device proves, and if the inset is 0 the newly added shell padding silently contributes nothing while the strip is gone.\n  **Suggestion:** Have the device user check both: (a) no white line, and (b) content not jammed under the bar. Record both in the user-AC result, and note in `result.json` which parts are emulated-test-proven vs device-only, as the spec demands.\n\n- **Category: dependency \u2014 Severity: medium**\n  **Finding:** The plan cites WebKit bugs 260508/316008 (status-bar settings read when the icon is added) but doesn't make reinstallation an explicit step of the test protocol. A tester who re-adds the icon only once, or tests against an icon added before the fix, will see the old behavior and the fix will look broken.\n  **Suggestion:** Make \"delete the home-screen icon, re-add it, then test\" an explicit, written step for both device checks.\n\n- **Category: edge-case \u2014 Severity: low**\n  **Finding:** `pointer: coarse` as the gate for the touch background/padding covers iPhones and iPads, but iPadOS 26's window controls (mentioned in the spec) appear in the top area on iPad regardless \u2014 the safe-area padding is correctly applied \"at every width,\" but the *root colour* swap is coarse-only. If any iPad input config reports `pointer: fine` (external keyboard/trackpad scenarios can vary), the dark root disappears while the padding stays, showing light overscroll rubber-banding above a dark header.\n  **Suggestion:** Gate on `(hover: none) and (pointer: coarse)` or add `(pointer: coarse), (hover: none)` \u2014 or simply verify on the device with a trackpad attached that the root colour still matches.\n\n- **Category: edge-case \u2014 Severity: low**\n  **Finding:** The error screen \"outside the shell keeps a light ground,\" but the body is now dark on touch \u2014 the error screen must set its own background explicitly or it will inherit dark on touch devices, changing its appearance there only.\n  **Suggestion:** Confirm the error-screen styles declare their own background, and add a unit fence for it.\n\n- **Category: risk \u2014 Severity: low**\n  **Finding:** `theme_color`/`background_color` set to the dark title-bar colour affects the splash-ish install sheet and any future splash work (unit 11) \u2014 that's the intended direction, but note it so unit 11 isn't surprised.\n  **Suggestion:** One line in the unit result is enough.\n\nNo security concerns for this change. The research-first requirement is satisfied and the source citations are appropriate; scope creep (no service worker/install/splash) is correctly held at the boundary.\n\n**Overall assessment:** The approach is sound and well-researched; the main gaps are procedural (explicit re-add-icon step, dual-purpose device check) rather than architectural. With those test-protocol tightenings it's ready.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Approach \u00b7 Medium**  \n   **Finding.** WebKit describes the system bar as matching the webpage color when the legacy override is removed. The report does not establish that `body` supplies the color in this app or that an explicit `default` behaves identically to omission. Chromium\u2019s simulated inset can pass while the native bar stays white.  \n   **Suggestion.** Treat the proposed cause as a hypothesis. On the affected OS builds, test the existing installation with the CSS change, then compare a fresh installation using `default` if needed. Record which state fixes the native bar and whether existing users need to reinstall. [WebKit status-bar report](https://bugs.webkit.org/show_bug.cgi?id=317153)\n\n2. **Risk \u00b7 Medium**  \n   **Finding.** `pointer: coarse` describes the primary input, while the backdrop is needed in the installed app regardless of input. The rule also reaches regular touch browser tabs. Separately, changing the manifest\u2019s `background_color` changes startup presentation without a demonstrated role in the fix.  \n   **Suggestion.** Use a CSS standalone display-mode rule for the root backdrop if it matches both installed Apple targets, and check the iPad with a trackpad attached. Keep the manifest colors out of the patch unless a device comparison shows they are needed.\n\n3. **Edge case \u00b7 Medium**  \n   **Finding.** The 1180px Chromium case simulates a rectangular inset and cannot exercise iPadOS window controls. Moving the inset onto `.app-shell` also changes the wide layout and the terminal-typing state.  \n   **Suggestion.** Check the installed iPad app full-screen and in one resized window with the controls visible. Verify that the header and rail remain clear of the controls and that terminal typing does not expose a light strip or introduce overflow. [Apple iPad windowing guidance](https://support.apple.com/en-la/125309)\n\n4. **Dependency \u00b7 Medium**  \n   **Finding.** The mini-plan omits the required section 9 review and its completion gate.  \n   **Suggestion.** Add an explicit step to run the review, save its report in the unit screenshot folder, and record `status: \"failed\"` with the findings if it does not return PASS. Keep the owner\u2019s installed-device check explicit in the result.\n\nThe CSS-first approach is reasonable once the plan verifies native behavior on both devices, limits the color changes to what the fix needs, and includes the required review gate. No change-specific security issue is apparent from the proposal. Local shell access was blocked, so I could not verify the campaign brief, prototype notes, or current styles.  \nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-07-0-top-bar",
+    "at": "2026-12-07T23:03:02.183929+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

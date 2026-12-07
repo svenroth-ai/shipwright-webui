@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n- Category: spec\n  - Severity: medium\n  - File: (diff overall \u2014 no `result.json`, no screenshot folder, no visual-review report)\n  - Finding: The spec makes two acceptance criteria part of this unit's own work: the owner's device check recorded as a user AC, and the brief-section-9 visual review report in the unit's screenshot folder. Neither the review artefact nor the unit result appears in the diff, so those ACs cannot be verified here \u2014 and per the brief the unit may not be marked complete without the PASS.\n  - Suggestion: Include the visual-review report / screenshot folder and the unit result in the change (or point to where they are stored) so the ACs are auditable.\n\n- Category: regression\n  - Severity: medium\n  - File: client/src/styles/shell.css:14-19 and client/src/layouts/MainLayout.tsx:67\n  - Finding: `.shell-safe-top` was deleted from the stylesheet and its only visible usage removed from `MainLayout`, but the diff cannot show other references (other layouts, flightplan, terminal, or tests) that still render the class. Any remaining element would now be an unstyled zero-height div instead of a 47px taupe strip \u2014 silently wrong rather than loudly broken.\n  - Suggestion: Grep the repo for `shell-safe-top` and remove any other render sites or tests that assert on it.\n\n- Category: edge-case\n  - Severity: low\n  - File: client/src/styles/safe-area.css:41-46 (`@media (pointer: coarse), (display-mode: standalone)`)\n  - Finding: `pointer: coarse` applies the dark `--taupe` html/body background to *any* touch device in a normal browser tab, including tablets in landscape where the layout is the desktop one (e.g. iPad at 1180/1376 px). The shell covers the viewport, but overscroll / rubber-band and any transient background flash behind route-error screens will be dark where the pre-change design was light \u2014 a visible behavioral change outside the \"installed app\" scope the unit names.\n  - Suggestion: Confirm this is intended (dark overscroll on touch browsers); if not, gate the media query on `(display-mode: standalone)` plus coarse-pointer narrow widths, or keep the browser-tab body light.\n\n- Category: test\n  - Severity: low\n  - File: client/e2e/flows/114-top-bar.spec.ts:100-106 (`topOf(page, \".page-head\")).toBe(0)`)\n  - Finding: In the second test the inset is not emulated, so `--safe-t` is 0 and the assertion `topOf === 0` is tautological \u2014 it would pass with or without the safe-area change and proves nothing about the status-bar geometry. The meta-content assertion is the only real content of that test.\n  - Suggestion: Either drop the geometry assertions there or emulate the inset and assert the header starts at `INSET`, as the first test already does.\n\nThe core implementation looks sound: `apple-mobile-web-app-status-bar-style: default` plus `theme-color`/manifest at `#23262c` matching `--taupe`, the shell `padding-top: var(--safe-t)`, and the keyboard-fit compensation for the removed strip are all consistent, and the pixel-strip e2e check is a genuinely behavioral assertion. The main gap is the missing on-device/visual-review evidence the spec explicitly requires before completion.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "- **Category:** spec\n  **Severity:** medium\n  **File:line:** `client/public/manifest.json:6`\n  **Finding:** Changing `background_color` changes the generated Android launch splash, which the brief reserves for unit 11. Safari on iOS and iPadOS ignores this field, so the change does not fix the reported Apple status bar. [Chrome manifest documentation](https://web.dev/articles/add-manifest)\n  **Suggestion:** Restore the previous `background_color` and remove the unit-test assertion that requires it to match the title bar.\n\n- **Category:** regression\n  **Severity:** medium\n  **File:line:** `client/src/styles/keyboard-fit.css:30`\n  **Finding:** Opening the terminal keyboard now clears the entire shell\u2019s top inset at every width below 1024px. The previous rule hid a spacer rendered only on phones. At 820px with a nonzero top inset, the new rule also moves the tablet sidebar into the reserved top area.\n  **Suggestion:** Restrict the padding reset to the phone layout. Add an 820px test with a simulated top inset that focuses the terminal and checks that the sidebar stays below the inset.\n\n- **Category:** test\n  **Severity:** medium\n  **File:line:** `client/e2e/flows/114-top-bar.spec.ts:96`\n  **Finding:** The background-color test exercises only the touch browser configuration. The source assertion checks that the `standalone` media query exists, so a cascade regression that leaves the installed app\u2019s background light when the primary pointer is a trackpad could pass both tests.\n  **Suggestion:** Add a browser check with standalone display mode and a fine primary pointer. Assert the computed backgrounds of both `html` and `body`.\n\n- **Category:** spec\n  **Severity:** high\n  **File:line:** `client/index.html:34`\n  **Finding:** The supplied review material contains no section 9 PASS report, so the required merge gate is unverified. The adopted spec records the owner\u2019s device check, but the supplied material contains no result from either device. The Chromium assertions cover the page\u2019s painted pixels and geometry. WebKit manages the native status bar separately. [WebKit status-bar behavior](https://bugs.webkit.org/show_bug.cgi?id=317153#c2)\n  **Suggestion:** Include the section 9 PASS report in the unit\u2019s screenshot folder before merging. In the unit result, distinguish the browser findings from the owner\u2019s findings after reinstalling and opening the app on each device.\n\n**Overall assessment: ship-with-fixes.** Resolve the scope and tablet keyboard issues and verify the visual merge gate before shipping. Local command execution was blocked, so this assessment is based on the supplied diff and platform sources.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-07-0-top-bar",
+    "at": "2026-12-07T23:07:55.788869+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}
