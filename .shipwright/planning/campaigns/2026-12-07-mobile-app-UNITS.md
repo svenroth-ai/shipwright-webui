@@ -1,7 +1,7 @@
 # Campaign units: mobile-app
 
 Repo: shipwright-webui. Campaign `mobile-app`. Brief:
-`.shipwright/planning/campaigns/2026-12-07-mobile-app-BRIEF.md` (rev 4). The
+`.shipwright/planning/campaigns/2026-12-07-mobile-app-BRIEF.md` (rev 5). The
 live unit specs under `.shipwright/planning/iterate/campaigns/mobile-app/`
 are generated from the sections below; every unit also carries the "Common"
 block. Complexity floor for every unit: medium (forces the plan and code
@@ -96,7 +96,9 @@ Prototype: `css/desk.css`, `js/screens/board*.js`. Tinted columns as today,
 300 to 400 px wide and centred as a group; list view rows on a slightly darker
 ground, keeping every column and sort it has today (including Commit); filter
 label "Assistants" instead of "Lead tags"; Pipelines and Campaigns as the
-one-line strips built in unit 1; header search
+one-line strips built in unit 1, and both lanes can be collapsed and hidden
+through the board filter as unit 1 built it for phone and tablet (same
+remembered choice; default open and shown); header search
 through the shell API. Fix the tablet bug: the project picker of New Task /
 Plain Claude opens by itself (cause not investigated, probably initial focus).
 Baselines: board.png, board-launch-failed.png, palette-open.png.
@@ -105,6 +107,7 @@ Baselines: board.png, board-launch-failed.png, palette-open.png.
 
 - [ ] At 1440 the three columns are each 300 to 400 px wide and the group is centred within 2 px.
 - [ ] A pipeline or campaign strip is one line until expanded.
+- [ ] At 1440 each lane can be collapsed to one line and hidden through the board filter; the filter shows that something is hidden and the choice survives a reload.
 - [ ] New Task and Plain Claude open at 390, 820 and 1440 without any picker opening by itself.
 
 ## Unit 3: Task detail

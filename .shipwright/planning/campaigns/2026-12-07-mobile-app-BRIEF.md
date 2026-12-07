@@ -1,6 +1,6 @@
 # Campaign brief: the Command Center as an app on phone and tablet (`mobile-app`)
 
-Date: 2026-12-07. Status: rev 4 (plan review, merged shell, device test of the
+Date: 2026-12-07. Status: rev 5 (plan review, merged shell, device test of the
 shell), campaign definition only, nothing built. Branch strategy: `serial`. Unit details:
 `2026-12-07-mobile-app-UNITS.md` next to this file.
 
@@ -42,7 +42,7 @@ If one is missing, stop and report; do not rebuild it inside a unit.
    app has today. A function shown in the prototype that the code does not
    have is NOT built; record it in the unit result. A function the code has
    and the prototype lacks stays reachable (phone: overflow sheet). One
-   exception, asked for by the owner after the device test: unit 1 adds
+   exception, asked for by the owner after the device test: units 1 and 2 add
    collapsing and hiding of the Campaigns and Pipelines lanes (remembered in
    the browser, no server change).
 4. **Accent teal** only for the one primary button per view, the active nav
