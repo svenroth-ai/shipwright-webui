@@ -22,7 +22,7 @@ async function listed() {
   const app = new Hono();
   registerAssistantItemsRoute(app, { leadsRoot: fx.leads });
   const res = await app.request("/api/org/assistant-items", { headers: { "sec-fetch-site": "same-origin" } });
-  const body = (await res.json()) as { items: { reason: string; messageText: string | null }[] };
+  const body = (await res.json()) as { items: { reason: string; messageText: string | null; work: string | null }[] };
   return body.items[0];
 }
 
@@ -41,26 +41,29 @@ describe("a work proposal in the Inbox list", () => {
     expect(long.length).toBeGreaterThan(1000);
     expect(item.messageText).toBe(`${approvalStatement(fx.project)}\n\n${item.reason}`);
     expect(item.messageText!.endsWith(long)).toBe(true);
+    expect(item.work).toBe("startable");
   });
 
   // @covers FR-01.82
   it("leaves an ordinary task proposal alone", async () => {
     arrange(fx, { item: { state: "open" } });
     edit((doc) => void delete (doc.runtime.requests["req-1"] as { work?: unknown }).work);
-    expect((await listed()).messageText).toBeNull();
+    const item = await listed();
+    expect(item.messageText).toBeNull();
+    expect(item.work).toBeNull();
   });
 
   // @covers FR-01.82
   it("warns when the shown text does not end with the stored command", async () => {
     arrange(fx, { item: { state: "open" } });
     edit((doc) => void (doc.items["item-1"].reason = "Start a harmless session"));
-    expect((await listed()).messageText).toBe(MISMATCH_WARNING);
+    expect(await listed()).toMatchObject({ messageText: MISMATCH_WARNING, work: "mismatch" });
   });
 
   // @covers FR-01.82
   it("warns when the stored command is not the one the approval is bound to", async () => {
     arrange(fx, { item: { state: "open" } });
     edit((doc) => void (doc.runtime.requests["req-1"].text = "/shipwright-iterate --autonomous Something else"));
-    expect((await listed()).messageText).toBe(MISMATCH_WARNING);
+    expect(await listed()).toMatchObject({ messageText: MISMATCH_WARNING, work: "mismatch" });
   });
 });

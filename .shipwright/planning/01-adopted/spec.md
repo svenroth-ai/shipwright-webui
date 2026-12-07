@@ -1969,6 +1969,10 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) **(iterate-2026-12-07-assistant-work-start)** Given a start about a triage item, when the session has started, then the item is marked as taken up with the task as reference; given an item about a pull request without the operator's approval in the Inbox, then nothing starts.
 - (E) **(iterate-2026-12-07-assistant-work-start)** Given a started work task, when the operator marks it Done, then its session ends.
 - (E) **(iterate-2026-12-07-assistant-work-start)** Given a proposal to start work in the Inbox, when it is listed, then the folder it can start in and its whole command are delivered uncut, and a warning replaces them when the shown text is not what would start.
+- (E) **(iterate-2026-12-07-assistant-work-ui)** Given a task an assistant started whose session is running, when the operator moves it to Done by dragging or from a menu, then the operator is asked first; confirming ends the session and cancelling changes nothing.
+- (E) **(iterate-2026-12-07-assistant-work-ui)** Given a task whose assistant-started session is running, when the operator looks at it on the board, in the list or on its own page, then it offers to open the terminal and no Launch or Resume; after the session ended, Resume is offered as for any task.
+- (E) **(iterate-2026-12-07-assistant-work-ui)** Given an assistant-started session that sits on a permission or trust prompt, when the operator looks at the board or the Inbox, then the task reads Waiting for you.
+- (E) **(iterate-2026-12-07-assistant-work-ui)** Given a proposal to start a work session, when the operator reads it, then its button reads Start session, it says that approving can start a session, its text is shown once and in full, and Approve is not available when the shown command is not what would start.
 
 ## Quality Requirements
 

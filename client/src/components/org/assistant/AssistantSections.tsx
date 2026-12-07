@@ -21,7 +21,7 @@
 import { useOrgRoster } from "../../../hooks/useOrgRoster";
 import { ApiError } from "../../../lib/externalApi";
 import { AssistantItemActions } from "../../assistant-items/AssistantItemActions";
-import { itemChip, itemSentence, itemTitle } from "../../assistant-items/assistantItemModel";
+import { itemChip, itemSentence, itemTitle, showsReason } from "../../assistant-items/assistantItemModel";
 import { useAssistantItems } from "../../assistant-items/useAssistantItems";
 import { NowLine } from "../leadNowDisplay";
 import { Sheet, SheetNote } from "./assistantBits";
@@ -78,7 +78,7 @@ export function AssistantWaiting({ id }: { id: string }) {
               {itemTitle(item)}
               <span className="block text-[12px] font-normal text-[var(--muted)]">
                 {itemSentence(item)}
-                {item.reason !== null && ` ${item.reason.slice(0, 300)}`}
+                {showsReason(item) && ` ${item.reason?.slice(0, 300)}`}
               </span>
               {item.messageText !== null && (
                 <span className="block whitespace-pre-wrap text-[12.5px] font-normal [overflow-wrap:anywhere]" data-testid={`assistant-waiting-message-${item.itemId}`}>

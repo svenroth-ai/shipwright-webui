@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category** spec  \n  **Severity** medium  \n  **File:line** `server/src/routes/org-work-proposal.ts:46`  \n  **Finding** AC5\u2019s single-display rule still fails when the stored reason includes the command in its explanation and repeats it on the final line. The suffix and digest checks pass, so the proposal is marked `startable` and the full reason displays both copies in the Inbox row, sheet, and assistant page.  \n  **Suggestion** Render the verified `request.text` as the command and keep the explanatory copy separate. Add a test with a valid digest and a reason containing the command twice.\n\n- **Category** bug  \n  **Severity** medium  \n  **File:line** `client/src/components/external/mission/DesignGateDecision.tsx:86`  \n  **Finding** The work-session guard disables Cancel along with Confirm. An operator who arms the approval while a work session is running, or just before polling reports it, gets stuck in a confirmation they can neither submit nor dismiss until the session ends.  \n  **Suggestion** Disable Cancel only while a launch is actually pending. Prevent arming the approval while the work session is running.\n\n- **Category** test  \n  **Severity** low  \n  **File:line** `client/src/components/external/TaskList.tsx:373`  \n  **Finding** The new tests exercise Done by drag and through the card menu, but never select Close from the list or detail menu. Both handlers could revert to posting `/close` immediately on a running session without any of the new tests failing.  \n  **Suggestion** Exercise Close through the real list and detail menus. Assert that Cancel sends zero POSTs and Confirm sends exactly one `/close` POST.\n\n**Overall assessment** Ship-with-fixes. The main flows are implemented, but the proposal rendering can still violate AC5 and the design-gate confirmation can trap the operator. This review used the supplied diff without running tests.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "Findings after reading the diff against the spec (AC1\u2013AC5):\n\n- Category: regression, Severity: low \u2014 `client/src/components/external/TaskBoardColumns.tsx` (drag-end handler)\n  - Finding: The old code mutated even when `tasks.find` came up empty (a card dropped from a stale poll snapshot); the new `if (task) done.move(task, target)` silently swallows the drop with no feedback and no request.\n  - Suggestion: Acceptable if intentional, but at minimum keep a fallback mutation with `reopen: false` as before, or leave a comment that a stale-snapshot drop is deliberately dropped.\n\n- Category: spec, Severity: low \u2014 `client/src/components/external/mission/DesignGateDecision.tsx`\n  - Finding: While a work session runs, the design-gate Approve is disabled (`blocked`), satisfying \"no control that calls /launch\", but no \"Open terminal\" alternative and no explanation is shown on this surface, unlike the header CTA, card, list, and Answer paths.\n  - Suggestion: Either render `OpenTerminalButton` here too, or surface the same \"session running\" note used elsewhere so the disabled state isn't a dead end.\n\n- Category: edge-case, Severity: low \u2014 `client/src/components/external/useDoneGuard.tsx` (`move`, close path)\n  - Finding: When confirmed, the Done move goes through `setColumn.mutate({ column: \"done\", close: true })`. The optimistic update sets both `boardColumn` and `state`, but if `/close` on the server only flips state (not column), the next refetch could show a done card still sitting in its old column. The spec and reviews assume `/close` lands the card in Done; nothing in the diff verifies the server side of this.\n  - Suggestion: Confirm (or add a server assertion) that `/close` also sets the board column to done, or set the column server-side in the close handler.\n\nEverything else checks out: the shared `workClaudeRuns` predicate keeps UI and `launchRefusal` in agreement; the pending-start window, unreadable-request \u2192 mismatch, peek try/catch, and Inbox dedup-after-appenders all match the amendments; the waiting notice carries `resumable: false`; the command text appears exactly once on all three proposal surfaces; tests cover cancel-sends-nothing, close-never-column, and the mismatch path on both client and server, and the E2E exercises the real `/close`.\n\nOverall assessment: ship-as-is; the three low findings are refinements/verifications, not blockers.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-07-assistant-work-ui",
+    "at": "2026-12-07T20:37:53.868563+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

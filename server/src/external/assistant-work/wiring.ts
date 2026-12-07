@@ -18,13 +18,13 @@ import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import { createTriageLock } from "../../core/triage-lock.js";
 import { runTriageCli } from "../../core/triage-cli-runner.js";
 import type { PtyManager } from "../../terminal/pty-manager.js";
-import { isClaudeProgram } from "../../terminal/shell-kind.js";
 import { resolveClaudeExecutable } from "../assistant-start/claude-launch.js";
 import { checkFolderTrust } from "../assistant-start/folder-trust.js";
 import { createLedger } from "./ledger.js";
 import { FOREIGN_START_MS } from "./limits.js";
 import type { WorkProject } from "./project-check.js";
 import { createWorkRouter, type WorkRouteDeps, type WorkStore } from "./route.js";
+import { workClaudeRuns } from "./session-view.js";
 
 export interface AssistantWorkWiringDeps {
   store: WorkStore;
@@ -102,8 +102,7 @@ export function wireAssistantWork(deps: AssistantWorkWiringDeps) {
     shellRefusal: (task: ExternalTask): string | null => (pending(task) ? "a work session is starting in this task's terminal" : null),
     launchRefusal: (task: ExternalTask): string | null => {
       if (task.assistantWork === undefined) return null;
-      const live = deps.ptyManager.get(task.taskId);
-      return pending(task) || (live !== undefined && isClaudeProgram(live.shell)) ? "assistant_work_session_running" : null;
+      return pending(task) || workClaudeRuns(task.taskId, deps.ptyManager) ? "assistant_work_session_running" : null;
     },
     onExit: (taskId: string, meta: object): void => {
       const key = spawned.get(meta);

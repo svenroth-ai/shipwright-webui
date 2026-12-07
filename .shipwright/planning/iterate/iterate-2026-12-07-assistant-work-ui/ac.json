@@ -1,0 +1,6 @@
+{"items": [
+  {"kind": "add", "owner_fr": "FR-01.82", "new_text": "Given a task an assistant started whose session is running, when the operator moves it to Done by dragging or from a menu, then the operator is asked first; confirming ends the session and cancelling changes nothing.", "files": ["client/src/components/external/TaskCard.tsx"]},
+  {"kind": "add", "owner_fr": "FR-01.82", "new_text": "Given a task whose assistant-started session is running, when the operator looks at it on the board, in the list or on its own page, then it offers to open the terminal and no Launch or Resume; after the session ended, Resume is offered as for any task.", "files": ["client/src/components/external/TaskCard.tsx"]},
+  {"kind": "add", "owner_fr": "FR-01.82", "new_text": "Given an assistant-started session that sits on a permission or trust prompt, when the operator looks at the board or the Inbox, then the task reads Waiting for you.", "files": ["server/src/external/inbox/routes.ts"]},
+  {"kind": "add", "owner_fr": "FR-01.82", "new_text": "Given a proposal to start a work session, when the operator reads it, then its button reads Start session, it says that approving can start a session, its text is shown once and in full, and Approve is not available when the shown command is not what would start.", "files": ["client/src/pages/inbox/AssistantItems.tsx"]}
+]}

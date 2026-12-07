@@ -43,7 +43,7 @@ export const watcherItem = (over: Partial<AssistantItemView> = {}, w: Partial<Wa
   sessionTaskId: "task-7",
   messageText: null,
   messageToName: null,
-  decidedBy: null,
+  work: null, decidedBy: null,
   consentText: null,
   watcher: watcher(w),
   ...over,

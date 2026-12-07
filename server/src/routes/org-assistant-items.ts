@@ -104,6 +104,7 @@ export async function assistantItems(c: Context, deps: AssistantItemsDeps): Prom
       messageText: null,
       messageToName: null,
       watcher: null,
+      work: null,
       decidedBy: inSession ? (item.decidedBy ?? null) : null,
       consentText: inSession ? (item.consentText ?? null) : null,
     });
@@ -112,7 +113,12 @@ export async function assistantItems(c: Context, deps: AssistantItemsDeps): Prom
   // FR-01.82: a work proposal shows the whole command it will run, or says that it cannot.
   if (proposals.size > 0) {
     const texts = workProposalTexts(deps.leadsRoot, proposals);
-    for (const item of items) item.messageText = texts.get(item.itemId) ?? item.messageText;
+    for (const item of items) {
+      const work = texts.get(item.itemId);
+      if (work === undefined) continue;
+      item.messageText = work.text;
+      item.work = work.matches ? "startable" : "mismatch";
+    }
   }
   if (messageRefs.size > 0) await attachMessages(c, deps, items, messageRefs, assistants);
   if (watcherItems.size > 0) await attachWatchers(deps.watchedSessions, items, watcherItems, assistants, read.state.watchedBy ?? {});

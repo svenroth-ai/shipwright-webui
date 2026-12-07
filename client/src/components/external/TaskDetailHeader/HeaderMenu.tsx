@@ -27,13 +27,13 @@ import { useNavigate } from "react-router-dom";
 
 import type { ExternalTask } from "../../../lib/externalApi";
 import {
-  useCloseExternalTask,
   useMoveTaskToBacklog,
   useReopenExternalTask,
 } from "../../../hooks/useExternalTasks";
 import { copyText } from "../../../lib/clipboard";
 import { ConfirmClearHistoryDialog } from "./ConfirmClearHistoryDialog";
 import { HeaderMenuItems } from "./HeaderMenuItems";
+import { useDoneGuard } from "../useDoneGuard";
 
 export interface HeaderMenuProps {
   task: ExternalTask;
@@ -61,7 +61,7 @@ export function HeaderMenu({
   onToggleDebug,
   showDebug,
 }: HeaderMenuProps) {
-  const closeMut = useCloseExternalTask();
+  const done = useDoneGuard();
   const backlogMut = useMoveTaskToBacklog();
   const reopenMut = useReopenExternalTask();
   const navigate = useNavigate();
@@ -86,9 +86,7 @@ export function HeaderMenu({
     };
   }, []);
 
-  const handleClose = useCallback(() => {
-    closeMut.mutate(task.taskId, { onSuccess: () => navigate("/") });
-  }, [closeMut, navigate, task.taskId]);
+  const handleClose = () => done.close(task, () => navigate("/"));
 
   const handleMoveToBacklog = useCallback(() => {
     backlogMut.mutate(task.taskId);
@@ -226,6 +224,7 @@ export function HeaderMenu({
         onOpenChange={setConfirmClearHistoryOpen}
         taskId={task.taskId}
       />
+      {done.dialog}
     </>
   );
 }

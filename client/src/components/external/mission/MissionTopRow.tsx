@@ -38,12 +38,15 @@ import { WatchedByControl } from "../WatchedByControl";
 import { useTerminalExpanded } from "../../../hooks/useTerminalExpanded";
 import { Instruments } from "./Instruments";
 import { MissionMetaLine } from "./MissionMetaLine";
+import { workSessionRunning } from "../../../lib/workSession";
+import { OpenTerminalButton } from "../OpenTerminalButton";
 
-type CtaMode = "launch" | "resume" | "none";
+type CtaMode = "launch" | "resume" | "terminal" | "none";
 
 // FR-01.01 AC-6: a draft task that's already run must Resume, not Launch —
 // `claude --session-id` against an already-used session is rejected.
-function ctaFor(task: Pick<ExternalTask, "state" | "firstJsonlObservedAt">): CtaMode {
+function ctaFor(task: Pick<ExternalTask, "state" | "firstJsonlObservedAt" | "assistantWorkSession">): CtaMode {
+  if (workSessionRunning(task)) return "terminal";
   if (task.state === "draft") return hasLaunchedBefore(task) ? "resume" : "launch";
   if (task.state === "idle" || task.state === "active") return "resume";
   return "none";
@@ -136,6 +139,7 @@ export function MissionTopRow({ task, modelName }: Props) {
       {missionState !== "designgate" && cta === "resume" && (
         <ResumeCTA task={task} onError={setCtaError} iconOnly={isCompact} />
       )}
+      {missionState !== "designgate" && cta === "terminal" && <OpenTerminalButton taskId={task.taskId} iconOnly={isCompact} />}
       <HeaderMenu
         task={task}
         onOpenEditTask={() => setEditOpen(true)}
@@ -279,7 +283,7 @@ export function MissionTopRow({ task, modelName }: Props) {
     {/* Launch failure (FR-01.61, A17): a launch_failed / jsonl_missing task is
         no longer silent in the header — the SAME words as the board surfaces,
         plus Retry / Resume recovery. */}
-    {isLaunchFailure && (
+    {isLaunchFailure && cta !== "terminal" && (
       <div className="w-full px-3 pb-2 md:px-[22px]" data-testid="task-detail-failure-row">
         <LaunchFailureRecovery task={task} onError={setCtaError} />
       </div>

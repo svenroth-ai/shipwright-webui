@@ -1,0 +1,14 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "irreversible operations (Done ends a running terminal) + decisions made from polled state",
+  "doubts": [
+    {"severity": "high", "lens": "reversibility", "claim_under_doubt": "Done asks first whenever it would end a running session", "disproof_attempt": "A work session ended, the operator resumed the card in a shell; no dialog, and /close kills his own live session.", "file": "client/src/components/external/useDoneGuard.tsx", "what_would_resolve_it": "Ask when a terminal exists (task.liveSession) for such a card; add a ui test."},
+    {"severity": "medium", "lens": "concurrency & ordering", "claim_under_doubt": "Done on a work card always ends its terminal", "disproof_attempt": "/close patches done in memory, awaits persist, only then ends the terminal; a failing persist leaves the session running behind a Done card.", "file": "server/src/external/tasks/lifecycle.ts", "what_would_resolve_it": "Undo the patch or end the terminal whether or not persist succeeds; add a test."},
+    {"severity": "medium", "lens": "boundary & contract", "claim_under_doubt": "every path to Done for a work card goes through /close", "disproof_attempt": "POST /column still accepts done for such a card; an old browser tab or another caller leaves the session running.", "file": "server/src/external/tasks/lifecycle.ts", "what_would_resolve_it": "Refuse in /column, or record that the client is the only intended caller."},
+    {"severity": "low", "lens": "boundary & contract", "claim_under_doubt": "a mismatching work proposal cannot be approved", "disproof_attempt": "The block is client-only; the approve route does not check it. Start-time digest and text checks still refuse what would differ.", "file": "server/src/routes/org-approvals.ts", "what_would_resolve_it": "Check in the approve route, or rebut."},
+    {"severity": "low", "lens": "hidden coupling & blast radius", "claim_under_doubt": "an unreadable work snapshot only affects work proposals", "disproof_attempt": "An ordinary task proposal with answerSha256 becomes mismatch while the snapshot cannot be read.", "file": "server/src/routes/org-work-proposal.ts", "what_would_resolve_it": "Confirm ordinary proposals carry no answerSha256, or label separately."},
+    {"severity": "low", "lens": "concurrency & ordering", "claim_under_doubt": "a Done during starting stops the start", "disproof_attempt": "Unverified: refreshRowFromDisk might overwrite an unpersisted done.", "file": "server/src/external/assistant-work/session-start.ts", "what_would_resolve_it": "Show it cannot, or serialize."}
+  ],
+  "summary": "1 high, 2 medium, 3 low."
+}

@@ -77,7 +77,9 @@ export function createInboxRouter(deps: InboxRouterDeps): Hono {
     if (codexWatcher) appendCodexWatcherNotices(entries, { store, codexWatcher });
     appendCodexTerminalSignals(entries, { store, ptyManager });
     await appendPhaseGates(entries, { store });
-    if (assistantNotices) entries.push(...assistantNotices());
+    // FR-01.82: a work session's waiting row only when nothing above lists the task already.
+    const listed = new Set(entries.map((e) => e.taskId));
+    if (assistantNotices) entries.push(...assistantNotices().filter((n) => !(n.kind === "assistant_session" && n.noticeKind === "waiting" && listed.has(n.taskId))));
     if (storeDirty) await store.persist();
     return c.json({ items: entries });
   });

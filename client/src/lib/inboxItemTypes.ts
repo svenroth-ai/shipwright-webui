@@ -111,7 +111,8 @@ export interface CodexErrorInboxItem extends InboxItemCommon {
 export interface AssistantSessionInboxItem extends InboxItemBase {
   kind: "assistant_session";
   assistant: string | null;
-  noticeKind: "interrupted" | "idle";
+  /** "waiting" (FR-01.82): a work session sits on a permission or trust prompt. */
+  noticeKind: "interrupted" | "idle" | "waiting";
   /** An interrupted session a new start can resume (false: who started it is unknown, or another assistant holds the task). */
   resumable: boolean;
   at: string;

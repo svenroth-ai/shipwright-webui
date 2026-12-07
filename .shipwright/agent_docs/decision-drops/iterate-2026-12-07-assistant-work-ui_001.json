@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-07-assistant-work-ui",
+  "date": "2026-12-07",
+  "section": "Iterate - bug: assistant work sessions in the UI",
+  "title": "Done on an assistant's work card goes through close, asked first",
+  "context": "A board move only sets the column, so a work session with the operator's rights kept running behind a Done card, and the UI offered Launch and Resume the server refused.",
+  "decision": "The server derives a response-only session state; the client routes Done through /close, asks while a terminal is open, and offers the terminal instead of Launch or Resume while the session runs.",
+  "consequences": "C:/Program Files/Git/column stays decoupled from session state (DO-NOT #23). A browser tab from before the update must be reloaded to get the new routing.",
+  "rationale": "Same test as the launch refusal, so UI and server agree; the prompt on screen is only visible to the server.",
+  "rejected": "Refusing Done in /column (couples it to the session); deriving on the client from liveSession (a plain shell would hide Resume).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ""
+}

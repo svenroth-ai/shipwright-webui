@@ -1,9 +1,6 @@
 /*
  * Table-backed List view for the TaskBoard.
  *
- * Iterate 3 remediation v2 — Surface 1 (2026-04-21): first pass was a
- * compact row list with a grid layout.
- *
  * Iterate 3.7d-b1 (2026-04-22) rebuild:
  *   - Proper semantic <table> with <thead>/<tbody>.
  *   - Columns: Title · State · Phase · Commit · Updated · Actions.
@@ -52,12 +49,12 @@ import {
   taskLastModifiedMs,
 } from "../../lib/taskSort";
 import {
-  useCloseExternalTask,
   useDeleteExternalTask,
 } from "../../hooks/useExternalTasks";
 import { getPhaseStyle, derivePhaseFromTitle } from "../../lib/phaseStyle";
-import { TerminalLaunchButton } from "./TerminalLaunchButton";
+import { LaunchOrOpenTerminal } from "./LaunchOrOpenTerminal";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
+import { useDoneGuard } from "./useDoneGuard";
 
 const NONTERMINAL_STATES: ExternalTaskState[] = [
   "active",
@@ -243,7 +240,7 @@ function SortableTh({
 
 function TaskListRow({ task }: { task: ExternalTask }) {
   const navigate = useNavigate();
-  const closeMut = useCloseExternalTask();
+  const done = useDoneGuard();
   const deleteMut = useDeleteExternalTask();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -347,7 +344,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
                 data-testid={`task-list-launch-${task.taskId}`}
                 data-nav-action="l"
               >
-                <TerminalLaunchButton
+                <LaunchOrOpenTerminal
                   task={task}
                   variant="compact"
                   showLabel
@@ -373,7 +370,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
                   className="z-50 min-w-[160px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
                 >
                   <DropdownMenu.Item
-                    onSelect={() => closeMut.mutate(task.taskId)}
+                    onSelect={() => done.close(task)}
                     disabled={task.state === "done"}
                     className="cursor-pointer rounded px-2 py-1 text-[var(--color-text)] outline-none data-[highlighted]:bg-[var(--color-muted-bg)] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40"
                     data-testid={`task-list-close-${task.taskId}`}
@@ -403,6 +400,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
           setConfirmDelete(false);
         }}
       />
+      {done.dialog}
     </>
   );
 }

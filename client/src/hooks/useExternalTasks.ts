@@ -156,19 +156,21 @@ export function useUpdateTask() {
  * stay decoupled (rule 23). The one exception is `reopen` (a Done card moved
  * OUT of Done — see `moveReopensTask`): that routes to /reopen, which flips
  * state → draft so the card lands UNLOCKED in the dropped column instead of
- * stranded "done" + locked (board-drag-done-reopen).
+ * stranded "done" + locked (board-drag-done-reopen). `close` (FR-01.82, a card
+ * whose session an assistant started moved INTO Done) routes to /close, which
+ * ends its terminal.
  */
 export function useSetBoardColumn() {
   const qc = useQueryClient();
   return useMutation<
     ExternalTask,
     Error,
-    { taskId: string; column: BoardColumn; reopen?: boolean },
+    { taskId: string; column: BoardColumn; reopen?: boolean; close?: boolean },
     { snapshot: Array<[QueryKey, ExternalTask[] | undefined]> }
   >({
-    mutationFn: ({ taskId, column, reopen }) =>
-      reopen ? reopenTask(taskId, column) : setBoardColumn(taskId, column),
-    onMutate: async ({ taskId, column, reopen }) => {
+    mutationFn: ({ taskId, column, reopen, close }) =>
+      close ? closeTask(taskId) : reopen ? reopenTask(taskId, column) : setBoardColumn(taskId, column),
+    onMutate: async ({ taskId, column, reopen, close }) => {
       await qc.cancelQueries({ queryKey: LIST_KEY });
       const snapshot = qc.getQueriesData<ExternalTask[]>({ queryKey: LIST_KEY });
       for (const [key, list] of snapshot) {
@@ -179,7 +181,7 @@ export function useSetBoardColumn() {
           key,
           list.map((t) =>
             t.taskId === taskId
-              ? { ...t, boardColumn: column, ...(reopen ? { state: "draft" as const } : {}) }
+              ? { ...t, boardColumn: column, ...(reopen ? { state: "draft" as const } : close ? { state: "done" as const } : {}) }
               : t,
           ),
         );

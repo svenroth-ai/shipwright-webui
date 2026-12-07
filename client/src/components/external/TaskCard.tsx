@@ -59,13 +59,14 @@ import { resolveLaunchFailure, watchedJsonlPath } from "../../lib/launchFailure"
 import { LaunchFailureNotice } from "./LaunchFailureNotice";
 import { StatePill, stateIcon, iconClass } from "./taskCardState";
 import {
-  useCloseExternalTask,
   useDeleteExternalTask,
   useMoveTaskToBacklog,
   useReopenExternalTask,
-  useSetBoardColumn,
 } from "../../hooks/useExternalTasks";
-import { moveReopensTask, resolveBoardColumn } from "../../lib/boardColumnApi";
+import { resolveBoardColumn } from "../../lib/boardColumnApi";
+import { workSessionRunning } from "../../lib/workSession";
+import { OpenTerminalButton } from "./OpenTerminalButton";
+import { useDoneGuard } from "./useDoneGuard";
 import { useProjects } from "../../hooks/useProjects";
 import { getProjectColor } from "../../lib/projectColor";
 import { isInProgressState, hasLaunchedBefore } from "../../lib/taskLifecycle";
@@ -90,11 +91,11 @@ interface Props {
 
 export function TaskCard({ task }: Props) {
   const navigate = useNavigate();
-  const closeMut = useCloseExternalTask();
+  const done = useDoneGuard();
+  const workRunning = workSessionRunning(task);
   const deleteMut = useDeleteExternalTask();
   const backlogMut = useMoveTaskToBacklog();
   const reopenMut = useReopenExternalTask();
-  const setColumnMut = useSetBoardColumn();
   const { data: projects = [] } = useProjects();
   const [confirmDelete, setConfirmDelete] = useState(false);
   // iterate-2026-05-18-edit-task-dialog — the Edit Task dialog is opened
@@ -234,13 +235,11 @@ export function TaskCard({ task }: Props) {
               onEdit={() => setEditOpen(true)}
               onBacklog={() => backlogMut.mutate(task.taskId)}
               onReopen={() => reopenMut.mutate(task.taskId)}
-              onClose={() => closeMut.mutate(task.taskId)}
+              onClose={() => done.close(task)}
               onDelete={onDeleteClick}
               currentColumn={resolveBoardColumn(task)}
               stateSubmenu={<TaskCardStateSubmenu task={task} />}
-              onMoveColumn={(column) =>
-                setColumnMut.mutate({ taskId: task.taskId, column, reopen: moveReopensTask(task.state, column) })
-              }
+              onMoveColumn={(column) => done.move(task, column)}
             />
           </div>
         </div>
@@ -280,7 +279,7 @@ export function TaskCard({ task }: Props) {
         {/* Launch failure notice (FR-01.61, A17) — a launch_failed / jsonl_missing
             card is no longer silent: the SAME words as the task-detail header +
             campaign card, with recovery. Not a toast (it persists). */}
-        {(task.state === "launch_failed" || task.state === "jsonl_missing") && (
+        {!workRunning && (task.state === "launch_failed" || task.state === "jsonl_missing") && (
           <div className="mt-2" onClick={(e) => e.stopPropagation()}>
             <LaunchFailureNotice
               testId={`task-card-failure-${task.taskId}`}
@@ -335,7 +334,8 @@ export function TaskCard({ task }: Props) {
                   green fresh-Launch only for a never-launched draft. A
                   draft moved back to Backlog after running falls through
                   to the orange Resume below. */}
-              {isBacklog && !launchedBefore && (
+              {workRunning && <OpenTerminalButton taskId={task.taskId} />}
+              {!workRunning && isBacklog && !launchedBefore && (
                 <span data-testid={`task-card-launch-${task.taskId}`}>
                   <TerminalLaunchButton
                     task={task}
@@ -360,7 +360,7 @@ export function TaskCard({ task }: Props) {
               {/* iterate-2026-05-17-move-to-backlog (FR-01.01 AC-6):
                   also covers a backlogged-but-already-run draft — it must
                   Resume the existing session, not fresh-Launch. */}
-              {((isBacklog && launchedBefore) ||
+              {!workRunning && ((isBacklog && launchedBefore) ||
                 task.state === "idle" ||
                 task.state === "active") && (
                 <span data-testid={`task-card-resume-${task.taskId}`}>
@@ -397,6 +397,7 @@ export function TaskCard({ task }: Props) {
       />
 
       <EditTaskModal open={editOpen} onOpenChange={setEditOpen} task={task} />
+      {done.dialog}
     </>
   );
 }

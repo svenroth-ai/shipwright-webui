@@ -24,7 +24,7 @@
  *     manager's exit listener) and, when `sweepAtBoot` is set, once at boot
  *     (a WebUI restart kills every pty), and returns the
  *     inbox's `assistant_session` notices (presence-gated: none without a
- *     usable leadwright.json).
+ *     usable leadwright.json), plus the waiting work sessions (FR-01.82).
  *
  * When the policy trusts any Origin (HONO_HOST, or the `open` network
  * profile) the operator-route guard reduces to "an Origin is present" plus the Sec-Fetch-Site check; that
@@ -47,6 +47,7 @@ import type { PtyManager } from "../../terminal/pty-manager.js";
 import { isClaudeProgram } from "../../terminal/shell-kind.js";
 import type { MiddlewareHandler } from "hono";
 import { wireAssistantWork, type AssistantWorkWiringDeps } from "../assistant-work/wiring.js";
+import { workWaitingNotices } from "../assistant-work/session-view.js";
 import type { WorkProject } from "../assistant-work/project-check.js";
 import type { WorkStore } from "../assistant-work/route.js";
 import { classifyAssistantTask, shellRefusalFor, type ReadStateFn } from "./assistant-task.js";
@@ -182,6 +183,9 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
   if (deps.sweepAtBoot === true) {
     void sweepInterrupted(liveness).catch((err: unknown) => console.warn(`[assistant-start] interrupted-session sweep failed: ${(err as Error).message}`));
   }
-  const inboxNotices = (): AggregatedEntry[] => (readState(deps.leadsRoot).ok ? assistantSessionNotices(deps.store, deps.ptyManager) : []);
+  const inboxNotices = (): AggregatedEntry[] => [
+    ...(readState(deps.leadsRoot).ok ? assistantSessionNotices(deps.store, deps.ptyManager) : []),
+    ...workWaitingNotices(deps.store.list(), deps.ptyManager), // FR-01.82
+  ];
   return { router, launchRefusal, operatorRouteGuard, livenessRouter, inboxNotices };
 }

@@ -8,6 +8,7 @@
 
 import type { InboxItem } from "./inboxItemTypes";
 import type { AssistantSessionInfo } from "./assistantSession";
+import type { WorkSessionFields } from "./workSession";
 
 export const EXTERNAL_API = "/api/external";
 
@@ -26,7 +27,7 @@ export interface ExternalTaskInboxState {
   lastProcessedByteOffset: number;
 }
 
-export interface ExternalTask {
+export interface ExternalTask extends WorkSessionFields {
   taskId: string;
   sessionUuid: string;
   cwd: string;

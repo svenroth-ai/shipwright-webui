@@ -85,7 +85,7 @@ describe("GET /api/org/assistant-items — what waits for the operator", () => {
       sessionTaskId: null,
       messageText: null,
       messageToName: null,
-      watcher: null,
+      watcher: null, work: null,
       rev: 1,
       decidedBy: null,
       consentText: null,

@@ -150,8 +150,9 @@ function TaskDetailPageBody() {
   // back-forward does not re-snap focus. Ref-guarded against re-renders.
   const deepLinkFocusConsumedRef = useRef(false);
   useEffect(() => {
-    if (deepLinkFocusConsumedRef.current) return;
-    if (!parseTerminalFocusIntent(location.search)) return;
+    const wanted = parseTerminalFocusIntent(location.search);
+    if (!wanted) deepLinkFocusConsumedRef.current = false; // re-armed once the query is gone
+    if (!wanted || deepLinkFocusConsumedRef.current) return;
     deepLinkFocusConsumedRef.current = true;
     setMissionTab("files");
     setPendingFocus(true);
