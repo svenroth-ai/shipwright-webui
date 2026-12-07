@@ -1,27 +1,37 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { Suspense } from 'react';
+import { createBrowserRouter, type RouteObject } from 'react-router-dom';
 import { MainLayout } from './layouts/MainLayout';
 import RootRoute from './pages/RootRoute';
-import TaskDetailPage from './pages/TaskDetailPage';
-import ProjectsPage from './pages/ProjectsPage';
-import ShipsLogPage from './pages/ShipsLogPage';
-import InboxPage from './pages/InboxPage';
-import TriagePage from './pages/TriagePage';
-import SettingsPage from './pages/SettingsPage';
-import DiagnosticsPage from './pages/DiagnosticsPage';
-import OrgPage from './pages/OrgPage';
-import LeadInventoryPage from './pages/LeadInventoryPage';
-import AssistantPage from './pages/AssistantPage';
-import PreviewPage from './pages/PreviewPage';
-import IntentWizardPage from './components/wizard/IntentWizard/IntentWizardPage';
-import FirstContact from './components/wizard/IntentWizard/FirstContact';
 import { HiddenInStandaloneView } from './components/common/HiddenInStandaloneView';
-import AssistantWizardPage from './components/wizard/AssistantWizard/AssistantWizardPage';
+import { RouteError } from './components/common/RouteError';
+import { RouteFallback } from './components/common/RouteFallback';
+import { lazyPage } from './lib/lazyPage';
+
+// Each screen's code loads on demand (FR-01.38); MainLayout, RootRoute (board) stay in
+// the entry. MainLayout's <Suspense> shows <RouteFallback/> in the content area.
+const TaskDetailPage = lazyPage(() => import('./pages/TaskDetailPage'));
+const ProjectsPage = lazyPage(() => import('./pages/ProjectsPage'));
+const ShipsLogPage = lazyPage(() => import('./pages/ShipsLogPage'));
+const InboxPage = lazyPage(() => import('./pages/InboxPage'));
+const TriagePage = lazyPage(() => import('./pages/TriagePage'));
+const SettingsPage = lazyPage(() => import('./pages/SettingsPage'));
+const DiagnosticsPage = lazyPage(() => import('./pages/DiagnosticsPage'));
+const OrgPage = lazyPage(() => import('./pages/OrgPage'));
+const LeadInventoryPage = lazyPage(() => import('./pages/LeadInventoryPage'));
+const AssistantPage = lazyPage(() => import('./pages/AssistantPage'));
+const PreviewPage = lazyPage(() => import('./pages/PreviewPage'));
+const IntentWizardPage = lazyPage(() => import('./components/wizard/IntentWizard/IntentWizardPage'));
+const FirstContact = lazyPage(() => import('./components/wizard/IntentWizard/FirstContact'));
+const AssistantWizardPage = lazyPage(() => import('./components/wizard/AssistantWizard/AssistantWizardPage'));
+
+const withBoundary = (routes: RouteObject[]): RouteObject[] =>
+  routes.map((r) => ({ ...r, errorElement: <RouteError /> }));
 
 export const router = createBrowserRouter([
   {
     path: '/',
     element: <MainLayout />,
-    children: [
+    children: withBoundary([
       // `handle.nav` co-locates the command-palette "Open" label with the route
       // itself (A21, FR-01.65) — lib/navDestinations.ts reads it, so a route
       // removed here vanishes from the palette and a route with no `nav` handle
@@ -69,8 +79,16 @@ export const router = createBrowserRouter([
       { path: 'org/assistants/:assistantId', element: <AssistantPage /> },
       { path: 'settings', element: <SettingsPage />, handle: { nav: { label: 'Settings', order: 4 } } },
       { path: 'diagnostics', element: <DiagnosticsPage />, handle: { nav: { label: 'Diagnostics', order: 5 } } },
-    ],
+    ]),
   },
   // Full-screen SmartViewer pop-out (AC5) — no MainLayout/sidebar chrome.
-  { path: '/preview', element: <PreviewPage /> },
+  {
+    path: '/preview',
+    element: (
+      <Suspense fallback={<RouteFallback />}>
+        <PreviewPage />
+      </Suspense>
+    ),
+    errorElement: <RouteError />,
+  },
 ]);

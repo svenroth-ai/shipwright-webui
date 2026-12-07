@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"AC1-AC10 each have a server, unit or E2E test; first-load set measured 229,485 bytes gzip against the 400,000 budget."},
+{"name":"Error Handling","verdict":"pass","note":"Missing shell falls through to the JSON 404; a failed page chunk reloads once then shows RouteError; a failed part shows an inline alert; the build throws on budget, hash or missing-entry failure."},
+{"name":"Security Basics","verdict":"pass","note":"No new input surface. Static root unchanged; asset guard is case-insensitive and tested with a percent-encoded path; dist/.delivery.json lists only public file names."},
+{"name":"Test Quality","verdict":"pass","note":"Tests assert decoded bytes, exact header values and reload counts, not mere presence. Stale-tab recovery is proven with a one-shot 404, not two builds (disclosed)."},
+{"name":"Performance Basics","verdict":"pass","note":"Compression at build time only (about 4.6 s per build); the shell read is one small file per request as before."},
+{"name":"Naming & Structure","verdict":"pass","note":"server/src/index.ts shrank 958 to 941 lines; every new file is under 300 lines; build helpers are .mjs with one ts-expect-error import in vite.config.ts."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Packaging refuses a dist without the marker; the isolated E2E stack and CI get the plugin through vite build; navDestinations and the palette list are unchanged."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"One existing test (ComplianceGradeBadge) became async with a longer timeout because the modal now loads on click; no assertion was weakened."}
+]}

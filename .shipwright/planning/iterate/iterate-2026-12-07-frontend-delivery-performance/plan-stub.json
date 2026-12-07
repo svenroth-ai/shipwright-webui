@@ -1,0 +1,7 @@
+{
+  "run_id": "iterate-2026-12-07-frontend-delivery-performance",
+  "goal": "The built client is delivered compressed, versioned files are cached for a year, and each screen loads its own code on demand so the first screen stays under 400,000 bytes compressed.",
+  "reason": "The Command Center loads 2.1 MB uncompressed on every visit, which makes it slow on a phone or tablet; this is wave 1 of the frontend modernisation.",
+  "ref": ".shipwright/planning/iterate/2026-12-07-frontend-delivery-performance-miniplan.md",
+  "gap_fr": "FR-01.38"
+}

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { stagedServerPackageJson } from "../scripts/build-package.mjs";
+import { stagedServerPackageJson, assertClientDelivery } from "../scripts/build-package.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG = path.resolve(HERE, "..");
@@ -113,5 +113,42 @@ describe("the staged server/package.json is stamped with the PUBLISHED version",
     expect(out.name).toBe("server");
     expect(out.private).toBe(true);
     expect(raw.endsWith("\n")).toBe(true);
+  });
+});
+
+describe("assertClientDelivery (AC10)", () => {
+  const mk = () => mkdtempSync(path.join(os.tmpdir(), "sw-delivery-"));
+  const put = (dir, rel, body = "x") => {
+    const abs = path.join(dir, rel);
+    mkdirSync(path.dirname(abs), { recursive: true });
+    writeFileSync(abs, body);
+  };
+  const marker = { budget: 1, measured: 0, files: [{ file: "assets/a-AAAAAAAA.js", br: true, gz: true }] };
+
+  it("accepts a dist with marker and every listed sibling", () => { // @covers FR-01.38
+    const d = mk();
+    try {
+      put(d, ".delivery.json", JSON.stringify(marker));
+      put(d, "assets/a-AAAAAAAA.js.br");
+      put(d, "assets/a-AAAAAAAA.js.gz");
+      expect(() => assertClientDelivery(d)).not.toThrow();
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+
+  it("refuses a dist without the marker", () => { // @covers FR-01.38
+    const d = mk();
+    try {
+      put(d, "index.html");
+      expect(() => assertClientDelivery(d)).toThrow(/\.delivery\.json/);
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+
+  it("refuses a dist whose marker lists a sibling missing on disk", () => { // @covers FR-01.38
+    const d = mk();
+    try {
+      put(d, ".delivery.json", JSON.stringify(marker));
+      put(d, "assets/a-AAAAAAAA.js.br");
+      expect(() => assertClientDelivery(d)).toThrow(/a-AAAAAAAA\.js\.gz/);
+    } finally { rmSync(d, { recursive: true, force: true }); }
   });
 });

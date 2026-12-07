@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Menu } from 'lucide-react';
 import { SidebarNav } from '../components/sidebar/SidebarNav';
 import { DiagnosticsBanner } from '../components/common/DiagnosticsBanner';
+import { RouteFallback } from '../components/common/RouteFallback';
 import { SceneBackdrop } from '../components/common/SceneBackdrop';
 import { CommandCenter } from '../components/command/CommandCenter';
 import { useExternalInbox } from '../hooks/useExternalInbox';
@@ -137,7 +138,9 @@ export function MainLayout() {
             Ratchets: `src/test/shell-scroll-invariant.test.ts` (source) +
             `e2e/flows/title-bar-full-bleed.spec.ts` (real geometry). */}
         <SceneBackdrop className="[overscroll-behavior:contain] [padding-bottom:env(safe-area-inset-bottom)]">
-          <Outlet />
+          <Suspense fallback={<RouteFallback />}>
+            <Outlet />
+          </Suspense>
         </SceneBackdrop>
       </main>
     </div>

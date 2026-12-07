@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 
 import { ComplianceGradeBadge } from "./ComplianceGradeBadge";
@@ -22,6 +22,12 @@ function ok(grade: string): ComplianceResponse {
     dimensions: [],
   };
 }
+
+// The detail modal loads on first click (FR-01.38); warm the module so the first click renders it
+// within the normal findBy window even when the whole suite is under load.
+beforeAll(async () => {
+  await import("./ComplianceDetailModal");
+}, 60_000);
 
 describe("ComplianceGradeBadge", () => {
   beforeEach(() => {
@@ -71,7 +77,7 @@ describe("ComplianceGradeBadge", () => {
   });
 
   // @covers FR-01.43
-  it("opens the detail modal on click and renders the dimension table (AC-G)", () => {
+  it("opens the detail modal on click and renders the dimension table (AC-G)", async () => {
     mockResult = ok("A");
     render(<ComplianceGradeBadge projectId="p1" />);
     // The dialog must be genuinely absent before the click (not merely
@@ -79,7 +85,8 @@ describe("ComplianceGradeBadge", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByTestId("compliance-detail-modal")).toBeNull();
     fireEvent.click(screen.getByTestId("compliance-grade-p1"));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    // The modal code loads on first click (FR-01.38), so it arrives asynchronously.
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
     const modal = screen.getByTestId("compliance-detail-modal");
     expect(modal).toBeInTheDocument();
     expect(modal).toHaveTextContent("Requirement traceability");
