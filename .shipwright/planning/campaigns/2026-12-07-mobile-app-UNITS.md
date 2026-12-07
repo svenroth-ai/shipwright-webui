@@ -1,7 +1,7 @@
 # Campaign units: mobile-app
 
 Repo: shipwright-webui. Campaign `mobile-app`. Brief:
-`.shipwright/planning/campaigns/2026-12-07-mobile-app-BRIEF.md` (rev 6). The
+`.shipwright/planning/campaigns/2026-12-07-mobile-app-BRIEF.md` (rev 7). The
 live unit specs under `.shipwright/planning/iterate/campaigns/mobile-app/`
 are generated from the sections below; every unit also carries the "Common"
 block. Complexity floor for every unit: medium (forces the plan and code
@@ -15,7 +15,10 @@ bind this unit. Prototype paths are relative to
 `C:\01_Development\shipwright-webui\Spec\prototype-app\` (not in git, read
 only). Read `IMPLEMENTATION-NOTES.md` there first. Re-read every cited path
 before relying on it. English only. A unit that changes the UI passes the
-visual review of brief section 9 before its pull request is merged.
+visual review of brief section 9 before its pull request is merged. That is
+part of this unit's own work: run it yourself, and without a PASS never write
+`status: "complete"` to `result.json` - write `status: "failed"` with the
+review findings as the error.
 
 ## Unit 0: No white line at the top of the installed app
 
@@ -213,7 +216,7 @@ their dialogs and popovers use the shell sheet on touch. Baselines: triage.png.
 
 ## Unit 7: Org, assistant page, Last night, new-assistant wizard
 
-Slug `org`. depends_on: none. Requirement FR-01.71 (FOLD).
+Slug `org`. depends_on: 5. Requirement FR-01.71 (FOLD).
 
 ### Scope
 
@@ -227,8 +230,19 @@ width: the Org panel look, the shared segmented control for watches / proposes
 / acts, the shared button sizes, hairline rows, and a single column with
 actions in a sheet on the phone. The "Organization documents" box has the
 same width and corners as the other panels. The assistant page keeps its
-styles on a direct load of its URL. Layout reference where the prototype has
-none: `.shipwright/planning/campaigns/lead-sessions-mockups/`. Baselines: none.
+styles on a direct load of its URL. The only mockup is the prototype; for pages
+it does not show, this text and the look of its `#/org` screen apply.
+Baselines: none.
+
+Assistant page, element by element (brief decision 10, no own variants):
+- every box ("Its job", Settings, Doing now, Waiting for you, What it learned,
+  What it finished): the Org panel with the same padding, corners and heading;
+- Settings: hairline rows as on the Settings page, label and value aligned, the
+  shared small button for each Edit, "Make inactive" and "Archive";
+- Stage watches / proposes / acts: the shared segmented control;
+- Waiting for you: the Inbox row card with its actions (built in unit 5);
+- primary actions ("Fold into the skill"): the standard primary button;
+- title bar: the same PageHead controls as the other pages.
 
 ### Acceptance criteria
 
@@ -237,6 +251,7 @@ none: `.shipwright/planning/campaigns/lead-sessions-mockups/`. Baselines: none.
 - [ ] At 390 every settings row of the assistant page is one column and each Edit is a 44 px target.
 - [ ] The stage control is the shared segmented control at all three widths.
 - [ ] The visual review of brief section 9 returned PASS and its report is in the unit's screenshot folder.
+- [ ] Each part of the assistant page uses the element named in the scope: the same component or class as on the page it comes from.
 
 ## Unit 8: Ship's Log and Projects
 

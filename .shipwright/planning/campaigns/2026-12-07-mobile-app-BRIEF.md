@@ -1,6 +1,6 @@
 # Campaign brief: the Command Center as an app on phone and tablet (`mobile-app`)
 
-Date: 2026-12-07. Status: rev 6 (plan review, merged shell, device test of the
+Date: 2026-12-07. Status: rev 7 (plan review, merged shell, device test of the
 shell), campaign definition only, nothing built. Branch strategy: `serial`. Unit details:
 `2026-12-07-mobile-app-UNITS.md` next to this file.
 
@@ -63,6 +63,11 @@ If one is missing, stop and report; do not rebuild it inside a unit.
    its lazy chunk.
 9. **A swipe never runs an action on release.** It only reveals buttons or
    changes the visible column.
+10. **Same element, same UI.** A button, panel, card, row, chip, tab or
+    segmented control, dialog or sheet, title bar or form field that exists
+    elsewhere in the app is used as it is (the shared component or class).
+    No page gets its own variant. This also builds the pages the prototype
+    does not show.
 
 ## 4. Reference
 
@@ -163,22 +168,23 @@ app); findings become follow-up iterates.
    data, at 390 x 844 touch, 820 x 1180 touch and 1440 x 900 mouse. Each shot
    comes from a fresh load of the screen's URL, not from navigating there.
 2. **References**: the same screens of the signed-off prototype (section 4,
-   screenshot `app.html` at the same widths). Where the prototype has no such
-   screen (assistant page, new assistant, Org sub-pages), use
-   `.shipwright/planning/campaigns/lead-sessions-mockups/` (`frames/*.desktop.html`
-   and `*.phone.html`); for reminders `reminders-webui-mockups/`. The prototype
-   wins where they differ.
+   screenshot `app.html` at the same widths). It is the only mockup; use no
+   other. Where it has no such screen (assistant page, new assistant, Org
+   sub-pages, Markdown editor), the reference is the unit text plus the look of
+   the closest prototype screen (`#/org` for the Org pages).
 3. **Folder** (not in git, never attached to a PR):
    `C:\01_Development\shipwright-webui\.shipwright\planning\iterate\campaigns\mobile-app\screenshots\<unit-slug>\`.
 4. **Reviewer**: a fresh review subagent (review model tier) that gets only the
    screenshots, the references, the unit spec and section 3. It judges: matches
    the reference (a difference is fine only if section 3 or the unit text
    explains it); nothing broken (missing padding, clipped or overlapping
-   elements, unreadable text or buttons, wrong placement); desktop unchanged
-   where required. It writes `visual-review.md` into the folder with PASS or
+   elements, unreadable text or buttons, wrong placement); the same element
+   looks the same as elsewhere (decision 10); desktop unchanged where required. It writes `visual-review.md` into the folder with PASS or
    FAIL and its findings.
 5. **FAIL**: fix, take new screenshots, review again, at most three rounds; then
    stop and report.
-6. **Merge**: the orchestrator merges a unit's PR only after it read a
+6. **Gate in the runner**: without a PASS the unit reports
+   `status: "failed"`, never `complete`, so its PR is not merged.
+7. **Merge**: the orchestrator merges a unit's PR only after it read a
    `visual-review.md` with PASS for the PR's current head.
 
