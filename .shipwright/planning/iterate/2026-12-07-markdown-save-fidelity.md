@@ -3,7 +3,7 @@
 - **Run ID:** iterate-2026-12-07-markdown-save-fidelity
 - **Type:** bug
 - **Complexity:** medium
-- **Status:** draft
+- **Status:** implemented
 
 ## Goal
 
@@ -20,14 +20,14 @@ serializer's house style whether or not the user touched it.
 
 ## Acceptance Criteria
 
-- [ ] Pressing "Review changes" without editing shows no difference and Save stays disabled,
+- [x] Pressing "Review changes" without editing shows no difference and Save stays disabled,
   for files with hard-wrapped lines, tilde fences, `*` bullets, bracket and underscore text,
   inline HTML comments and XML-like tags.
-- [ ] After editing one paragraph, the saved file differs from the original only inside that
+- [x] After editing one paragraph, the saved file differs from the original only inside that
   paragraph; every other line is byte-identical (LF, CRLF and mixed line endings).
-- [ ] After editing, adding or removing one list item, the other items of that list keep
+- [x] After editing, adding or removing one list item, the other items of that list keep
   their original bytes; a sequentially numbered item that moves gets only its new number.
-- [ ] The saved file loads into the editor as the same document the user saw. When the
+- [x] The saved file loads into the editor as the same document the user saw. When the
   preserved version would not, the editor's own output is offered (today's behaviour) and
   the pre-save diff shows it.
 
