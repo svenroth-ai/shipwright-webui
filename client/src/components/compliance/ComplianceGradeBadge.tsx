@@ -12,8 +12,12 @@
 
 import { useState } from "react";
 
+import { LazyPart, lazyNamed } from "../common/LazyPart";
+
 import { useProjectCompliance } from "../../hooks/useProjectCompliance";
-import { ComplianceDetailModal } from "./ComplianceDetailModal";
+// The detail modal pulls the whole markdown + syntax-highlight pipeline; it loads
+// on first click, not with the board (FR-01.38 first-load budget).
+const ComplianceDetailModal = lazyNamed(() => import("./ComplianceDetailModal"), "ComplianceDetailModal");
 
 function gradeClasses(grade: string): string {
   const letter = grade.charAt(0).toUpperCase();
@@ -29,6 +33,7 @@ export function ComplianceGradeBadge({
 }) {
   const { data } = useProjectCompliance(projectId);
   const [open, setOpen] = useState(false);
+  const [everOpened, setEverOpened] = useState(false);
 
   if (!data || data.status !== "ok") return null;
 
@@ -46,6 +51,7 @@ export function ComplianceGradeBadge({
         onClick={(e) => {
           e.stopPropagation();
           setOpen(true);
+          setEverOpened(true);
         }}
         title={title}
         aria-label={`Compliance grade ${grade} (${score} of 100). Click for details.`}
@@ -53,15 +59,19 @@ export function ComplianceGradeBadge({
       >
         {grade}
       </button>
-      <ComplianceDetailModal
-        open={open}
-        onOpenChange={setOpen}
-        grade={grade}
-        score={score}
-        generatedAt={generatedAt}
-        controlVerdictMarkdown={data.controlVerdictMarkdown}
-        ciSecurityMarkdown={data.ciSecurityMarkdown}
-      />
+      {everOpened && (
+        <LazyPart>
+          <ComplianceDetailModal
+            open={open}
+            onOpenChange={setOpen}
+            grade={grade}
+            score={score}
+            generatedAt={generatedAt}
+            controlVerdictMarkdown={data.controlVerdictMarkdown}
+            ciSecurityMarkdown={data.ciSecurityMarkdown}
+          />
+        </LazyPart>
+      )}
     </>
   );
 }

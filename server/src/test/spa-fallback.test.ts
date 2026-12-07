@@ -78,6 +78,29 @@ describe("SPA fallback (iterate-2026-05-22-spa-fallback)", () => {
     expect(body.trim()).toBe("real-static-asset-served-by-serveStatic");
   });
 
+  // @covers FR-01.38
+  it("the shell is revalidated on every visit (no-cache) on / and a client route", async () => {
+    for (const url of ["/", "/triage"]) {
+      const res = await app.request(url);
+      expect(res.headers.get("cache-control")).toBe("no-cache");
+    }
+  });
+
+  // @covers FR-01.38
+  it("a missing /assets file is a 404, never the shell", async () => {
+    for (const url of ["/assets/does-not-exist.js", "/Assets/does-not-exist.js"]) {
+      const res = await app.request(url);
+      expect(res.status).toBe(404);
+      expect(await res.text()).not.toContain('<div id="root"></div>');
+    }
+  });
+
+  // @covers FR-01.38
+  it("real assets carry the immutable cache policy through the real app", async () => {
+    const res = await app.request("/assets/real-asset.txt");
+    expect(res.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+  });
+
   it("/api/nonexistent still returns JSON 404 (NOT the SPA shell)", async () => {
     // Critical contract: the SPA fallback MUST NOT swallow unknown /api
     // routes — they need to surface as real 404s so the client doesn't
