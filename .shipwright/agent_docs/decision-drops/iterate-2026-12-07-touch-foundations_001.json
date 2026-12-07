@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-07-touch-foundations",
+  "date": "2026-12-07",
+  "section": "Iterate — change: touch foundations",
+  "title": "Touch basics through stylesheets: halo for free-standing controls, real size for stacked ones",
+  "context": "Phone and tablet use hit iOS focus zoom, 10-11px text, notch overlap and small targets; layout changes were out of scope.",
+  "decision": "Coarse-pointer rules in styles/touch.css give 16px fields and 44px targets; a transparent halo only for free-standing controls, a real minimum size for menus, popovers and in-field buttons. 12px is the text floor.",
+  "consequences": "Desktop 10-11px text is now 12px, so visual baselines shift. The board's controls scroll sideways on touch when they do not fit.",
+  "rationale": "A halo keeps the drawn size, but between stacked entries a later halo takes taps from the one above, for example Delete from Close.",
+  "rejected": "Halo on every control; wrapping the title bar (took half the landscape height); a global font-size override.",
+  "commit": "",
+  "architecture_impact": "convention",
+  "spec_ref": ""
+}

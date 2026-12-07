@@ -3,7 +3,7 @@
 - **Run ID:** iterate-2026-12-07-touch-foundations
 - **Type:** change
 - **Complexity:** medium
-- **Status:** draft
+- **Status:** implemented
 - **Source brief:** `Spec/prototype-app/briefs/touch-foundations.md` (operator checkout, not tracked)
 
 ## Goal
@@ -12,17 +12,17 @@ no iOS zoom on input focus, no text too small to read, nothing under the notch i
 scrollbars that suit the dark surfaces, and touch targets large enough to hit.
 
 ## Acceptance Criteria
-- [ ] AC1 At 390x844 with touch emulation, on Board, Task detail, Inbox, Triage, Projects, Ship's Log,
+- [x] AC1 At 390x844 with touch emulation, on Board, Task detail, Inbox, Triage, Projects, Ship's Log,
       Org, Settings and Diagnostics: no `input`, `select`, `textarea` or editable field has a computed
       font size below 16px.
-- [ ] AC2 At 390x844 (touch) and 1440x900 (mouse), on the same screens: no visible text node has a
+- [x] AC2 At 390x844 (touch) and 1440x900 (mouse), on the same screens: no visible text node has a
       computed font size below 12px.
-- [ ] AC3 At 390x844 (touch), on the same screens: no interactive element has a hit area below 44x44px
+- [x] AC3 At 390x844 (touch), on the same screens: no interactive element has a hit area below 44x44px
       (hit area, not drawn size).
-- [ ] AC4 At 1440x900 with a mouse, input font sizes are the same as before the change.
-- [ ] AC5 At 844x390 with 47px safe-area insets left and right: no interactive element or text lies
+- [x] AC4 At 1440x900 with a mouse, input font sizes are the same as before the change.
+- [x] AC5 At 844x390 with 47px safe-area insets left and right: no interactive element or text lies
       inside the insets, on the same screens and in an open dialog.
-- [ ] AC6 A scrolling board column, Inbox list and Triage list have a transparent scrollbar track and a
+- [x] AC6 A scrolling board column, Inbox list and Triage list have a transparent scrollbar track and a
       semi-transparent thumb.
 
 **Measurement definitions.** Touch = `(pointer: coarse)` (asserted as a precondition in the test).
@@ -53,9 +53,9 @@ n/a - presentation only; no serialized format, API or persisted state changes.
 
 ## Confidence Calibration
 - **Boundaries touched:** none (CSS cascade only).
-- **Empirical probes run:** filled before F0.
-- **Test Completeness Ledger:** filled before F0.
-- **Confidence-pattern check:** filled before F0.
+- **Empirical probes run:** red baseline 8 of 10 measurement tests; screenshots phone, desktop, landscape before and after (found overlapping title-bar controls); `elementFromPoint` ownership over nine screens and an open card menu; repaired size guard found one remaining 11px size.
+- **Test Completeness Ledger:** recorded in the run entry (F5/F5c): AC1-AC6 tested by `e2e/flows/112-touch-foundations.spec.ts` and the `src/styles` guards; real iOS Safari is not reachable from this host.
+- **Confidence-pattern check:** two reviews found tap-stealing the sweep did not open (menus, popovers); the sweep sees screens in their first state only, so further popups are the residual risk.
 
 ## Verification (medium+)
 - **Surface:** web

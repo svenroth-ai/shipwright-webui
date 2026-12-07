@@ -1,0 +1,1 @@
+- **iterate-2026-12-07-touch-foundations** (2026-12-07): Convention — Touch rules live in styles/touch.css; the 44px halo is for free-standing controls only. Stacked entries, popovers and in-field buttons (.no-touch-halo) take a real minimum size, and no text is declared below 12px. → decision_log (ADR via Run-ID: iterate-2026-12-07-touch-foundations)
