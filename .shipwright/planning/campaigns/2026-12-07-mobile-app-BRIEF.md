@@ -1,6 +1,6 @@
 # Campaign brief: the Command Center as an app on phone and tablet (`mobile-app`)
 
-Date: 2026-12-07. Status: rev 6 (plan review, merged shell, device test of the
+Date: 2026-12-07. Status: rev 7 (plan review, merged shell, device test of the
 shell), campaign definition only, nothing built. Branch strategy: `serial`. Unit details:
 `2026-12-07-mobile-app-UNITS.md` next to this file.
 
@@ -179,6 +179,8 @@ app); findings become follow-up iterates.
    FAIL and its findings.
 5. **FAIL**: fix, take new screenshots, review again, at most three rounds; then
    stop and report.
-6. **Merge**: the orchestrator merges a unit's PR only after it read a
+6. **Gate in the runner**: without a PASS the unit reports
+   `status: "failed"`, never `complete`, so its PR is not merged.
+7. **Merge**: the orchestrator merges a unit's PR only after it read a
    `visual-review.md` with PASS for the PR's current head.
 
