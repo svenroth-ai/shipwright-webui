@@ -49,7 +49,7 @@ export function SeverityNumber({
       title={`Severity ${rank} · ${WORD[severity]}`}
       data-testid={small ? undefined : `triage-severity-${severity}`}
       className={`inline-flex shrink-0 items-center justify-center rounded-full border font-bold tabular-nums ${
-        small ? "h-[18px] w-[18px] text-[11px]" : "h-6 w-6 text-xs"
+        small ? "h-[18px] w-[18px] text-[12px]" : "h-6 w-6 text-xs"
       } ${RANK_CLASSES[rank]}`}
     >
       {rank}

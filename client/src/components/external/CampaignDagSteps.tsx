@@ -96,19 +96,19 @@ export function CampaignDagSteps({
           >
             <div className="flex min-w-0 items-center gap-2">
               <StepIcon kind={kind} />
-              <span className="font-mono text-[11px] text-[var(--color-muted)]">{s.id}</span>
+              <span className="font-mono text-[12px] text-[var(--color-muted)]">{s.id}</span>
               <span className={"min-w-0 truncate " + (kind === "complete" ? "text-[var(--color-muted)] line-through" : "text-[var(--color-text,#111827)]")}>
                 {s.title}
               </span>
               {showStatusText && (
-                <span className={s.status === "in_progress" ? "text-[10px] text-[var(--color-warning-text,#b45309)]" : "text-[10px] text-[var(--color-error,#dc2626)]"}>
+                <span className={s.status === "in_progress" ? "text-[12px] text-[var(--color-warning-text,#b45309)]" : "text-[12px] text-[var(--color-error,#dc2626)]"}>
                   {s.status}
                 </span>
               )}
               {flightState && (
                 <span
                   data-testid={`campaign-unit-state-${s.id}`}
-                  className={"text-[10px] " + (IN_FLIGHT.has(unit!.state) ? "text-[var(--color-warning-text,#b45309)]" : "text-[var(--color-error,#dc2626)]")}
+                  className={"text-[12px] " + (IN_FLIGHT.has(unit!.state) ? "text-[var(--color-warning-text,#b45309)]" : "text-[var(--color-error,#dc2626)]")}
                 >
                   {flightState}
                 </span>
@@ -116,7 +116,7 @@ export function CampaignDagSteps({
               {kind === "ready" && (
                 <span
                   data-testid={`campaign-unit-ready-${s.id}`}
-                  className="shrink-0 rounded-[6px] bg-[var(--color-success-bg,#e7f6ec)] px-1.5 py-[1px] text-[10px] font-semibold uppercase tracking-wide text-[var(--color-success-text,#16a34a)]"
+                  className="shrink-0 rounded-[6px] bg-[var(--color-success-bg,#e7f6ec)] px-1.5 py-[1px] text-[12px] font-semibold uppercase tracking-wide text-[var(--color-success-text,#16a34a)]"
                 >
                   ready
                 </span>
@@ -128,7 +128,7 @@ export function CampaignDagSteps({
               )}
             </div>
             {(deps.length > 0 || blockers.length > 0) && (
-              <div className="ml-[22px] flex min-w-0 flex-col gap-0.5 text-[11px] text-[var(--color-muted)]">
+              <div className="ml-[22px] flex min-w-0 flex-col gap-0.5 text-[12px] text-[var(--color-muted)]">
                 {deps.length > 0 && (
                   <span data-testid={`campaign-unit-deps-${s.id}`}>
                     after <span className="font-mono">{deps.join(", ")}</span>

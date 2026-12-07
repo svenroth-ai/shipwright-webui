@@ -202,7 +202,7 @@ export function HeaderMenu({
       {menuNotice && (
         <span
           role="status"
-          className="absolute left-6 top-full mt-1 rounded px-2 py-0.5 text-[11px]"
+          className="absolute z-10 left-6 top-full mt-1 rounded px-2 py-0.5 text-[12px]"
           style={
             menuNotice.kind === "ok"
               ? {

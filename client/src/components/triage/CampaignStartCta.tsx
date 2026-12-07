@@ -42,7 +42,7 @@ export function CampaignStartCta({
       </h4>
       <p className="text-xs text-[var(--color-text)] mb-3">
         This item is the umbrella for campaign{" "}
-        <code className="text-[11px]">{slug}</code>
+        <code className="text-[12px]">{slug}</code>
         {status ? ` (${status})` : ""}.
       </p>
       {status === "complete" ? (

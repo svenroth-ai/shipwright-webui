@@ -30,7 +30,7 @@ export function AssistantItemDialog({ item, onClose }: { item: AssistantItemView
             e.preventDefault();
             document.querySelector<HTMLElement>(`[data-testid="inbox-assistant-item-title-${CSS.escape(key)}"]`)?.focus();
           }}
-          className="kbd-dialog fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-[640px] max-w-[90vw] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[var(--radius-card)] bg-[var(--surface-form,#edeae7)] p-6 shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+          className="kbd-dialog fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-[640px] max-w-[min(90vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[var(--radius-card)] bg-[var(--surface-form,#edeae7)] p-6 shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
           data-testid={`inbox-assistant-item-detail-${key}`}
         >
           <div className="mb-4 flex items-start justify-between gap-3 border-b border-[var(--surface-form-divider,#c3b8ae)] pb-4">

@@ -49,7 +49,7 @@ function LifecycleBadge({ slug, status }: { slug: string; status: CampaignLifecy
     <span
       data-testid={`campaign-status-${slug}`}
       data-status={status}
-      className="shrink-0 rounded-[6px] px-1.5 py-[1px] text-[10px] font-semibold uppercase tracking-wide"
+      className="shrink-0 rounded-[6px] px-1.5 py-[1px] text-[12px] font-semibold uppercase tracking-wide"
       style={{ background: tone[status].bg, color: tone[status].fg }}
     >
       {status}
@@ -137,7 +137,7 @@ export function CampaignLaneCard({
         <LifecycleBadge slug={campaign.slug} status={lifecycle} />
         {campaign.derivedFromEvents && (
           <span
-            className="shrink-0 rounded-[6px] bg-[var(--color-muted-bg)] px-1.5 py-[1px] text-[10px] font-medium uppercase tracking-wide text-[var(--color-muted)]"
+            className="shrink-0 rounded-[6px] bg-[var(--color-muted-bg)] px-1.5 py-[1px] text-[12px] font-medium uppercase tracking-wide text-[var(--color-muted)]"
             data-testid={`campaign-events-badge-${campaign.slug}`}
             title="Reconstructed from the tracked event log — this campaign's planning dir isn't present on this checkout, so only completed sub-iterates are shown."
           >
@@ -145,12 +145,12 @@ export function CampaignLaneCard({
           </span>
         )}
         {!collapsed && campaign.branchStrategy && (
-          <span className="rounded-[6px] bg-[var(--color-muted-bg)] px-1.5 py-[1px] text-[10px] font-medium uppercase tracking-wide text-[var(--color-muted)]">
+          <span className="rounded-[6px] bg-[var(--color-muted-bg)] px-1.5 py-[1px] text-[12px] font-medium uppercase tracking-wide text-[var(--color-muted)]">
             {campaign.branchStrategy}
           </span>
         )}
         <span
-          className="ml-auto shrink-0 text-[11px] font-semibold text-[var(--color-muted)]"
+          className="ml-auto shrink-0 text-[12px] font-semibold text-[var(--color-muted)]"
           data-testid={`campaign-progress-${campaign.slug}`}
         >
           {campaign.done}/{campaign.total}
@@ -161,7 +161,7 @@ export function CampaignLaneCard({
         {!collapsed && campaign.expandsTriage && !standaloneView && (
           <Link
             to="/triage"
-            className="inline-flex shrink-0 items-center gap-1 text-[11px] text-[var(--color-primary)] hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 text-[12px] text-[var(--color-primary)] hover:underline"
             title={`Promoted from triage ${campaign.expandsTriage}`}
             data-testid={`campaign-triage-link-${campaign.slug}`}
           >
@@ -182,7 +182,7 @@ export function CampaignLaneCard({
                 onClick={() => setDescOpen(!descOpen)}
                 aria-expanded={descOpen}
                 data-testid={`campaign-description-toggle-${campaign.slug}`}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--color-muted)] transition hover:text-[var(--color-text,#1a1a1a)]"
+                className="inline-flex items-center gap-1 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--color-muted)] transition hover:text-[var(--color-text,#1a1a1a)]"
               >
                 {descOpen ? (
                   <ChevronDown size={12} aria-hidden="true" />
@@ -222,7 +222,7 @@ export function CampaignLaneCard({
             <div
               data-testid={`campaign-readiness-banner-${campaign.slug}`}
               data-tone={banner.tone}
-              className={"text-[11px] " + (banner.tone === "warn" ? "text-[var(--color-warning-text,#b45309)]" : "text-[var(--color-muted)]")}
+              className={"text-[12px] " + (banner.tone === "warn" ? "text-[var(--color-warning-text,#b45309)]" : "text-[var(--color-muted)]")}
             >
               {banner.text}
             </div>

@@ -141,7 +141,7 @@ export function BubbleTranscript({ content, initialTail = DEFAULT_TAIL, task }: 
       />
       <div
         ref={scrollContainerRef}
-        className="scroll-themed flex-1 overflow-y-auto overflow-x-hidden"
+        className="flex-1 overflow-y-auto overflow-x-hidden"
         style={{
           overflowAnchor: "auto",
           scrollPaddingBottom: "40px",

@@ -1,0 +1,31 @@
+/* ============================================================================
+   SCROLLBARS (FR-01.38): thin, transparent track, semi-transparent thumb, so the
+   surface shows through. A surface changes the colour by overriding --sb-thumb
+   only. The default is for light surfaces; dark and photo surfaces use the light
+   thumb.
+
+   scrollbar-width / -color are the standard (Chromium 121+, Firefox); the
+   ::-webkit-scrollbar rules cover older WebKit. Both live in @layer base so a
+   component that hides its bar (scrollbar-width: none) still wins.
+   ============================================================================ */
+:root {
+  --sb-thumb-on-light: rgba(121, 113, 107, .5);
+  --sb-thumb-on-dark: rgba(255, 255, 255, .32);
+  --sb-thumb: var(--sb-thumb-on-light);
+}
+
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sb-thumb) transparent;
+  }
+  *::-webkit-scrollbar { width: 6px; height: 6px; }
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner { background: transparent; }
+  *::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 3px; }
+}
+
+/* dark / photo scrollers: board columns, Inbox and Triage lists, Mission feed,
+   terminal side panels, navigation */
+.sb-on-dark,
+.mc-hero { --sb-thumb: var(--sb-thumb-on-dark); }

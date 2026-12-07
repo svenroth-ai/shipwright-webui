@@ -80,7 +80,7 @@ export function TaskCardLeadExpander({ task }: ExpanderProps) {
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
         data-testid={`task-card-lead-expander-toggle-${task.taskId}`}
-        className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--color-muted)] transition hover:text-[var(--color-text)]"
+        className="inline-flex items-center gap-1 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--color-muted)] transition hover:text-[var(--color-text)]"
       >
         {expanded ? (
           <ChevronDown size={12} aria-hidden="true" />
@@ -99,7 +99,7 @@ export function TaskCardLeadExpander({ task }: ExpanderProps) {
             <span
               data-testid={`task-card-lead-priority-${task.taskId}`}
               className={
-                "inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide " +
+                "inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide " +
                 PRIORITY_CLASS[task.priority]
               }
             >
@@ -109,7 +109,7 @@ export function TaskCardLeadExpander({ task }: ExpanderProps) {
           {task.domain && (
             <span
               data-testid={`task-card-lead-domain-${task.taskId}`}
-              className="inline-flex items-center rounded-[6px] bg-[var(--color-muted-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-muted)]"
+              className="inline-flex items-center rounded-[6px] bg-[var(--color-muted-bg)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--color-muted)]"
             >
               {task.domain}
             </span>
@@ -117,7 +117,7 @@ export function TaskCardLeadExpander({ task }: ExpanderProps) {
           {task.complexityHint && (
             <span
               data-testid={`task-card-lead-complexity-${task.taskId}`}
-              className="inline-flex items-center rounded-[6px] bg-[var(--color-muted-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-muted)]"
+              className="inline-flex items-center rounded-[6px] bg-[var(--color-muted-bg)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--color-muted)]"
             >
               {task.complexityHint}
             </span>
@@ -131,7 +131,7 @@ export function TaskCardLeadExpander({ task }: ExpanderProps) {
           {isLeadOriginated(task.tags) && (
             <span
               data-testid={`task-card-lead-origin-${task.taskId}`}
-              className="max-w-full break-all text-[10px] text-[var(--color-muted)]"
+              className="max-w-full break-all text-[12px] text-[var(--color-muted)]"
             >
               Created by: {leadOriginId(task.tags)}
             </span>
@@ -139,7 +139,7 @@ export function TaskCardLeadExpander({ task }: ExpanderProps) {
           {isWaitingOnPo(task.tags) && (
             <span
               data-testid={`task-card-lead-wait-${task.taskId}`}
-              className="text-[10px] text-[var(--color-muted)]"
+              className="text-[12px] text-[var(--color-muted)]"
             >
               Waiting on PO
             </span>
@@ -147,7 +147,7 @@ export function TaskCardLeadExpander({ task }: ExpanderProps) {
           {hasDedupTag(task.tags) && (
             <span
               data-testid={`task-card-lead-dedup-${task.taskId}`}
-              className="max-w-full break-all text-[10px] text-[var(--color-muted)]"
+              className="max-w-full break-all text-[12px] text-[var(--color-muted)]"
             >
               Dedup: {dedupKey(task.tags)}
             </span>

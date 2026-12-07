@@ -200,7 +200,7 @@ export function MissionTopRow({ task, modelName }: Props) {
           <div className={`flex min-w-0 flex-wrap items-center gap-x-2 pl-[52px]${missionState === "designgate" ? "" : " mc-top-extra"}`} data-testid="task-detail-mobile-status-row">
             <StateBadge state={task.state} />
             {missionState === "designgate" && (
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warn-tint px-2.5 py-0.5 text-[11px] font-semibold text-warn" data-testid="mission-awaiting-approval">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warn-tint px-2.5 py-0.5 text-[12px] font-semibold text-warn" data-testid="mission-awaiting-approval">
                 <span className="inline-block h-[7px] w-[7px] shrink-0 rounded-full bg-[var(--warn-solid)]" style={{ animation: "taskDetailPulseDot 1.5s infinite" }} />
                 Awaiting approval
               </span>
@@ -217,7 +217,7 @@ export function MissionTopRow({ task, modelName }: Props) {
           </Link>
 
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <nav className="mc-crumb inline-flex items-center gap-1.5 text-[11px] text-[var(--color-muted,#6b7280)]" aria-label="Breadcrumb" data-testid="task-detail-breadcrumb">
+            <nav className="mc-crumb inline-flex items-center gap-1.5 text-[12px] text-[var(--color-muted,#6b7280)]" aria-label="Breadcrumb" data-testid="task-detail-breadcrumb">
               <Link to="/" className="crumb-link transition hover:text-[var(--color-text,#1a1a1a)]" data-testid="task-detail-crumb-board">Board</Link>
               <ChevronRight size={10} aria-hidden="true" className="opacity-50" />
               <Link to="/projects" className="crumb-link truncate transition hover:text-[var(--color-text,#1a1a1a)]" data-testid="task-detail-crumb-project">{projectName}</Link>
@@ -227,7 +227,7 @@ export function MissionTopRow({ task, modelName }: Props) {
               <TitleEdit ref={titleRef} task={task} />
               <StateBadge state={task.state} />
               {missionState === "designgate" && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-warn-tint px-2.5 py-0.5 text-[11px] font-semibold text-warn" data-testid="mission-awaiting-approval">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-warn-tint px-2.5 py-0.5 text-[12px] font-semibold text-warn" data-testid="mission-awaiting-approval">
                   <span className="inline-block h-[7px] w-[7px] shrink-0 rounded-full bg-[var(--warn-solid)]" style={{ animation: "taskDetailPulseDot 1.5s infinite" }} />
                   Awaiting approval
                 </span>
@@ -253,7 +253,7 @@ export function MissionTopRow({ task, modelName }: Props) {
       )}
 
       {ctaError && (
-        <span role="alert" className="absolute right-6 top-full mt-1 rounded bg-[var(--color-error,#DC2626)]/10 px-2 py-0.5 text-[11px]" style={{ color: "var(--color-error, #DC2626)" }} data-testid="task-detail-cta-error">
+        <span role="alert" className="absolute z-10 right-6 top-full mt-1 rounded bg-[var(--color-error,#DC2626)]/10 px-2 py-0.5 text-[12px]" style={{ color: "var(--color-error, #DC2626)" }} data-testid="task-detail-cta-error">
           {ctaError}
         </span>
       )}

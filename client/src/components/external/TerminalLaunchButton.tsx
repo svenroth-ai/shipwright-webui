@@ -177,7 +177,7 @@ export function TerminalLaunchButton({
         }}
         disabled={launchMut.isPending}
         className={
-          "inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-medium " +
+          "inline-flex items-center gap-1 px-1.5 py-0.5 text-[12px] font-medium " +
           "text-[var(--color-muted)] transition-colors hover:bg-[var(--color-muted-bg)] hover:text-[var(--color-text)] disabled:opacity-50"
         }
         style={{ borderRadius: "var(--radius-button)" }}

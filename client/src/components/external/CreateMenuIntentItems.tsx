@@ -41,7 +41,7 @@ const ITEM_CLS =
 export function CreateMenuHeading() {
   return (
     <DropdownMenu.Label
-      className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-muted)]"
+      className="px-2.5 py-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-muted)]"
       data-testid="create-menu-heading"
     >
       Start something
@@ -77,7 +77,7 @@ export function GuidedWizardMenuItem() {
           Guided — Intent Wizard
         </span>
       </span>
-      <span className="ml-2 shrink-0 text-[11px] text-[var(--color-muted)]">
+      <span className="ml-2 shrink-0 text-[12px] text-[var(--color-muted)]">
         recommended
       </span>
     </DropdownMenu.Item>

@@ -37,7 +37,7 @@ export function TriageFilePanel({ projectId, path, onClose }: Props) {
       <div className="flex items-center gap-2 border-b border-[var(--color-border)] px-3 py-2">
         <FileText size={13} className="shrink-0 text-[var(--color-accent,#857568)]" aria-hidden="true" />
         <span
-          className="min-w-0 flex-1 truncate font-mono text-[11px]"
+          className="min-w-0 flex-1 truncate font-mono text-[12px]"
           title={path}
           data-testid="triage-file-panel-path"
         >

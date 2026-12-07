@@ -39,7 +39,7 @@ export function PipelineLaneCard({
       className="page-container flex w-full flex-col gap-3 pt-6 pb-2"
       data-testid="task-board-pipelines-lane"
     >
-      <div className="text-[11px] font-bold uppercase tracking-wide text-[var(--color-muted,#6b7280)]">
+      <div className="text-[12px] font-bold uppercase tracking-wide text-[var(--color-muted,#6b7280)]">
         Pipelines
       </div>
       {resolveRunMode(config) === "single_session" ? (

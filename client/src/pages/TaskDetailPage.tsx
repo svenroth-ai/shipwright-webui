@@ -413,7 +413,7 @@ function TaskDetailPageBody() {
                   stays for FocusModeToggle; role="tab" is deliberately NOT kept
                   as a decorative one-item tablist. */}
               {!compact && <div
-                className="ft-head text-[11px]"
+                className="ft-head text-[12px]"
                 data-testid="task-detail-center-header"
               >
                 {/* Maximize terminal (A18): collapses both side cards via the
@@ -458,7 +458,7 @@ function TaskDetailPageBody() {
                     <button
                       type="button"
                       onClick={() => setPasteImageError(null)}
-                      className="text-[11px] text-[var(--color-muted,#6b7280)]"
+                      className="text-[12px] text-[var(--color-muted,#6b7280)]"
                       data-testid="paste-image-error-dismiss"
                       aria-label="Dismiss"
                     >
@@ -479,7 +479,7 @@ function TaskDetailPageBody() {
                         type="button"
                         onClick={() => void handleGitignoreAppend()}
                         disabled={gitignoreAppending}
-                        className="rounded bg-[var(--color-primary,#171717)] px-2 py-1 text-[11px] font-medium text-white disabled:opacity-50"
+                        className="rounded bg-[var(--color-primary,#171717)] px-2 py-1 text-[12px] font-medium text-white disabled:opacity-50"
                         data-testid="gitignore-suggestion-append"
                       >
                         {gitignoreAppending ? "Adding…" : "Append"}
@@ -487,7 +487,7 @@ function TaskDetailPageBody() {
                       <button
                         type="button"
                         onClick={() => setGitignoreToastOpen(false)}
-                        className="text-[11px] text-[var(--color-muted,#6b7280)]"
+                        className="text-[12px] text-[var(--color-muted,#6b7280)]"
                         data-testid="gitignore-suggestion-dismiss"
                         aria-label="Dismiss"
                       >
@@ -496,7 +496,7 @@ function TaskDetailPageBody() {
                     </div>
                     {gitignoreError ? (
                       <span
-                        className="text-[11px] text-[var(--color-error,#DC2626)]"
+                        className="text-[12px] text-[var(--color-error,#DC2626)]"
                         data-testid="gitignore-suggestion-error"
                       >
                         Failed: {gitignoreError}

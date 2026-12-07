@@ -111,7 +111,7 @@ export function ProjectChipMenu({ task, open: openProp, onOpenChange, trigger }:
       <Popover.Trigger asChild>
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border,#e0dbd4)] bg-[var(--color-muted-bg,#ede8e1)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-text,#1a1a1a)] transition hover:border-[var(--color-primary,#6b5e56)]"
+          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border,#e0dbd4)] bg-[var(--color-muted-bg,#ede8e1)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--color-text,#1a1a1a)] transition hover:border-[var(--color-primary,#6b5e56)]"
           data-testid="project-chip-trigger"
           aria-haspopup="listbox"
           aria-expanded={open}

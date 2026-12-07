@@ -47,7 +47,7 @@ export function ProjectPlainPicker({
           data-testid="plain-cascade-content"
           className={`${SURFACE_CLS} min-w-[220px]`}
         >
-          <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">
+          <div className="px-2.5 py-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">
             Plain Claude in…
           </div>
           {projects.map((p) => (

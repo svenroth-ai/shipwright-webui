@@ -55,7 +55,7 @@ export function AssistantPill({ name, label, tone = "light", suffix, testId, suf
       data-testid={testId}
       data-tone={tone}
       className={
-        "inline-flex max-w-full items-center gap-1 rounded-[10px] border px-2 py-[1px] text-[11px] font-semibold " +
+        "inline-flex max-w-full items-center gap-1 rounded-[10px] border px-2 py-[1px] text-[12px] font-semibold " +
         TONE_CLASS[tone]
       }
     >
@@ -101,7 +101,7 @@ function InterruptedChip({ taskId }: { taskId: string }) {
     <span
       data-testid={`task-card-session-interrupted-${taskId}`}
       title="The assistant's session stopped before the task was done. It is not started again by itself."
-      className="inline-flex items-center rounded-[10px] border border-[var(--assistant-line)] px-2 py-[1px] text-[11px] font-semibold text-[var(--assistant)]"
+      className="inline-flex items-center rounded-[10px] border border-[var(--assistant-line)] px-2 py-[1px] text-[12px] font-semibold text-[var(--assistant)]"
     >
       interrupted
     </span>

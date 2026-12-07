@@ -59,7 +59,7 @@ function StepsBlock({ beat }: { beat: BeatInventoryView }) {
         ))}
       </ol>
       {steps.unreadableLines > 0 && (
-        <p data-testid={`beat-steps-partial-${beat.beatId}`} className="text-[11px] italic text-[var(--color-muted)]">
+        <p data-testid={`beat-steps-partial-${beat.beatId}`} className="text-[12px] italic text-[var(--color-muted)]">
           +{steps.unreadableLines} unreadable line{steps.unreadableLines === 1 ? "" : "s"}
         </p>
       )}

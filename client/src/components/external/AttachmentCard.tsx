@@ -92,7 +92,7 @@ export function AttachmentCard({ basename, extraCount = 0 }: Props) {
         </div>
         {extraCount > 0 && (
           <div
-            className="text-[11px] mt-0.5"
+            className="text-[12px] mt-0.5"
             style={{ color: "var(--color-muted, #6b7280)" }}
             data-testid="attachment-extra-count"
           >

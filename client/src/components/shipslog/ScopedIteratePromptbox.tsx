@@ -115,11 +115,11 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
           <Dialog.Content
             aria-describedby={undefined}
             data-testid="shipslog-plan-card"
-            className="fixed top-1/2 left-1/2 z-50 w-[560px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-card)] bg-[var(--color-surface)] p-6 shadow-[var(--shadow-modal)]"
+            className="fixed top-1/2 left-1/2 z-50 w-[560px] max-w-[min(92vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-card)] bg-[var(--color-surface)] p-6 shadow-[var(--shadow-modal)]"
           >
             <div className="flex items-start justify-between">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">
+                <p className="text-[12px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">
                   New iterate · scoped plan
                 </p>
                 <Dialog.Title className="mt-1 text-lg font-semibold text-[var(--color-text)]">

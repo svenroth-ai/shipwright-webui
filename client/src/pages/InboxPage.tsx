@@ -203,7 +203,7 @@ export default function InboxPage() {
           .page-container), so the content's left edge does not jump when the
           operator switches between the two pages. The Inbox is simply narrower:
           its cards use the full page width like the Triage lanes. */}
-      <div className="flex-1 overflow-y-auto pt-4 pb-10 md:pt-6">
+      <div className="sb-on-dark flex-1 overflow-y-auto pt-4 pb-10 md:pt-6">
         <div className="page-container density-surface">
           {isLoading && (
             // on-photo-legibility: rides bare on the photo → flipping `--muted`.

@@ -37,7 +37,7 @@ export function BandChip({ band, variant }: BandChipProps) {
   return (
     <span
       data-testid={`band-chip-${band}`}
-      className={`inline-flex items-center rounded-full px-2 py-[2px] text-[11px] font-medium ${variantClass}`}
+      className={`inline-flex items-center rounded-full px-2 py-[2px] text-[12px] font-medium ${variantClass}`}
     >
       {BAND_LABELS[band]}
     </span>

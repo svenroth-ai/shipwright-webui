@@ -30,7 +30,7 @@ export function ImageRenderer({ projectId, path, sessionTaskId }: Props) {
       >
         <ImageIcon size={24} aria-hidden="true" />
         <span>Image could not be loaded.</span>
-        <code className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[11px]">
+        <code className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[12px]">
           {path}
         </code>
       </div>

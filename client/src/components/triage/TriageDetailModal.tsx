@@ -159,7 +159,7 @@ export function TriageDetailModal({
           <Dialog.Overlay className="fixed inset-0 bg-black/40 backdrop-blur-[4px] z-40" />
           <Dialog.Content
             className={`fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 kbd-dialog z-50 flex overflow-hidden bg-[var(--surface-form,#edeae7)] rounded-[var(--radius-card)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))] ${
-              openFilePath ? "h-[85vh] w-[1440px] max-w-[95vw]" : "max-h-[85vh] w-[640px] max-w-[90vw]"
+              openFilePath ? "h-[85vh] w-[1440px] max-w-[min(95vw,var(--safe-w))]" : "max-h-[85vh] w-[640px] max-w-[min(90vw,var(--safe-w))]"
             }`}
             data-testid="triage-detail-modal"
           >

@@ -135,7 +135,7 @@ function AskUserBubble({
       data-tool-use-id={id}
     >
       <div
-        className="text-[10px] font-semibold uppercase tracking-wide"
+        className="text-[12px] font-semibold uppercase tracking-wide"
         style={{
           color: isResolved
             ? "var(--color-success, #059669)"

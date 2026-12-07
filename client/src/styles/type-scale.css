@@ -7,8 +7,8 @@
    tokens + scene; A04 swept the colours; A05 adds the six type steps and the
    uniform chrome (sidebar is already anthracite via A04's --color-sidebar-bg).
 
-   ── THE SIX STEPS (and ONLY six) ────────────────────────────────────────────
-   Fable counted ~20 inline font-sizes breaking the scale. These six classes are
+   ── THE FIVE STEPS (and ONLY five; 12px floor) ────────────────────────────────────────────
+   Fable counted ~20 inline font-sizes breaking the scale. These classes are
    the closed set; the guard type-scale.test.ts fails the build on a NEW inline
    fontSize / off-scale text-[Npx] in client/src. A short documented allowlist in
    that test carries the pre-existing dense-surface sizes (13/12.5/11.5/10/15px,
@@ -19,7 +19,7 @@
      .heading   16 / 24 / 600
      body       14 / 1.45                 (the document default, index.css body)
      .caption   12 / 18 / 500
-     .eyebrow   11 / 600 / .06em / UPPERCASE / --muted
+     .eyebrow   12 / 600 / .06em / UPPERCASE / --muted
 
    MONO IS FOR DATA. "Geist Mono only for data" (prototype header comment). --mono
    is wired into Tailwind's --font-mono (weather-deck.css @theme), so every
@@ -34,14 +34,14 @@
    var(--mono) later is a one-line change; contradicting the SSoT silently is not.
    ============================================================================ */
 
-/* ── the six type steps — element + class so a bare <h1>/<h2> also lands on the
+/* ── the type steps — element + class so a bare <h1>/<h2> also lands on the
       scale (the prototype maps `h1,.title` / `h2,.heading`). `.markdown-body h1`
       / `.page-title` out-specify these, so they are unaffected. ── */
 .display { font-size: 30px; line-height: 38px; font-weight: 600; letter-spacing: -.02em; color: var(--ink); }
 h1, .title { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
 h2, .heading { font-size: 16px; line-height: 24px; font-weight: 600; color: var(--ink); }
 .caption { font-size: 12px; line-height: 18px; font-weight: 500; color: var(--muted); }
-.eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 /* body step (14/1.45) — the document default, so unclassed prose is on-scale, not
    the browser's 16px. Explicit `text-*` utilities still win where set. */
 body { font-size: 14px; line-height: 1.45; }

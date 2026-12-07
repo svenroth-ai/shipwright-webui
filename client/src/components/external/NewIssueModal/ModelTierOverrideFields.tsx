@@ -129,7 +129,7 @@ export function ModelTierOverrideFields({
         );
       })}
       {defaultStatus && (
-        <p className="col-span-full text-[11px] text-[var(--body,#44403c)]" role="status" data-testid="model-tier-default-status">
+        <p className="col-span-full text-[12px] text-[var(--body,#44403c)]" role="status" data-testid="model-tier-default-status">
           {defaultStatus}
         </p>
       )}

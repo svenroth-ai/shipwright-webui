@@ -32,7 +32,7 @@ export function TaskNotificationChip({ status, summary, taskId }: Props) {
       <span
         data-testid="task-notification-chip"
         data-status={status}
-        className="inline-flex max-w-[95%] items-center gap-1.5 px-2.5 py-1 text-[11px]"
+        className="inline-flex max-w-[95%] items-center gap-1.5 px-2.5 py-1 text-[12px]"
         style={{
           fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, monospace)",
           color: palette.text,

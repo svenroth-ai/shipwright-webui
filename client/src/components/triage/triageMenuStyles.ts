@@ -11,11 +11,11 @@ export const MENU_ITEM =
   "flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-[var(--color-text)] outline-none data-[highlighted]:bg-[var(--color-muted-bg)]";
 
 export const MENU_LABEL =
-  "px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--color-muted)]";
+  "px-2 py-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--color-muted)]";
 
 export const MENU_SEPARATOR = "my-1 h-px bg-[var(--color-border)]";
 
-export const MENU_COUNT = "font-mono text-[10px] text-[var(--color-muted)]";
+export const MENU_COUNT = "font-mono text-[12px] text-[var(--color-muted)]";
 
 export const MENU_CHECK = "flex h-4 w-4 items-center justify-center text-[var(--color-primary)]";
 

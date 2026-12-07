@@ -51,7 +51,7 @@ export function Toolbar({
           onClick={onToggleSystem}
           aria-pressed={showSystem}
           disabled={!hasSystem}
-          className="px-2.5 py-0.5 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+          className="px-2.5 py-0.5 text-[12px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60"
           style={{
             border: "1px solid var(--color-border, #e0dbd4)",
             borderRadius: "12px",
@@ -70,7 +70,7 @@ export function Toolbar({
           <button
             type="button"
             onClick={onLoadOlder}
-            className="px-2.5 py-0.5 text-[11px] font-medium transition-colors"
+            className="px-2.5 py-0.5 text-[12px] font-medium transition-colors"
             style={{
               border: "1px solid var(--color-border, #e0dbd4)",
               borderRadius: "12px",

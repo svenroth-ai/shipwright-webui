@@ -24,7 +24,7 @@
   background: #e6f3f0; color: #0b5e53; font-size: 12.5px; font-weight: 800;
 }
 .org-page .ax-you b { display: block; font-size: 14px; }
-.org-page .ax-you-r { display: block; font-size: 11.5px; color: #57534e; }
+.org-page .ax-you-r { display: block; font-size: 12px; color: #57534e; }
 .org-page .ax-tree ul { position: relative; display: flex; justify-content: center; margin: 0; padding: 20px 0 0; list-style: none; }
 /* A tree wider than the sheet grows to its content and scrolls; centred inside, it never clips on the left. */
 .org-page .ax-tree > .ax-lvl { width: max-content; min-width: 100%; }
@@ -76,7 +76,7 @@
 /* Stage / state pills and the plain buttons: unscoped because the restore
    confirmation renders in a portal outside .org-page. */
 .ax-stage, .ax-state {
-  display: inline-flex; align-items: center; padding: 1px 8px; border: 1px solid; border-radius: 999px; font-size: 11px; font-weight: 600;
+  display: inline-flex; align-items: center; padding: 1px 8px; border: 1px solid; border-radius: 999px; font-size: 12px; font-weight: 600;
 }
 .ax-stage.is-acts { color: #0b5e53; background: #e6f3f0; border-color: #9fd3ca; }
 .ax-stage.is-proposes { color: #4c2fb0; background: #efeafd; border-color: #c9b9f7; }
@@ -96,7 +96,7 @@
 
 .org-page .rost { padding: 16px 18px 18px; background: #FAFAF9; }
 .org-page .rost h6 {
-  font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
   color: #79716B; margin: 0 0 10px;
 }
 .org-page .doctiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 8px; }
@@ -109,10 +109,10 @@
   display: flex; align-items: center; gap: 6px; min-width: 0;
 }
 .org-page .dtile .dn span.t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.org-page .dtile .dm { font-size: 11px; color: #79716B; }
+.org-page .dtile .dm { font-size: 12px; color: #79716B; }
 .org-page .dtile .da {
   margin-top: 5px; display: flex; align-items: center; gap: 6px;
-  font-size: 11px; font-weight: 600; color: #0E7A6B; background: none; border: none; padding: 0; cursor: pointer;
+  font-size: 12px; font-weight: 600; color: #0E7A6B; background: none; border: none; padding: 0; cursor: pointer;
 }
 .org-page .dtile .da .pen { color: #A8A29E; font-weight: 500; }
 
@@ -127,7 +127,7 @@
   background: #E6F3F0; color: #0E7A6B; flex: 0 0 auto; font-size: 12px; font-weight: 700;
 }
 .org-page .rcard2 .rh .nm2 { font-size: 14.5px; font-weight: 650; color: #1C1917; line-height: 1.2; }
-.org-page .rcard2 .rh .ro2 { font-size: 11.5px; color: #79716B; }
+.org-page .rcard2 .rh .ro2 { font-size: 12px; color: #79716B; }
 .org-page .rcard2 .rh .ctl { margin-left: auto; display: flex; align-items: center; gap: 7px; }
 
 .org-page .switch {
@@ -164,30 +164,30 @@
 .org-page .register-finding.attn { background: #FFFAEB; border: 1px solid #FEDF89; color: #B54708; }
 .org-page .register-finding.muted { background: #F5F5F4; border: 1px solid #E7E5E4; color: #79716B; }
 .org-page .register-finding-release {
-  flex: 0 0 auto; padding: 4px 10px; border-radius: 7px; font-size: 11.5px; font-weight: 600;
+  flex: 0 0 auto; padding: 4px 10px; border-radius: 7px; font-size: 12px; font-weight: 600;
   background: #FFFFFF; color: #B54708; border: 1px solid #FEDF89; cursor: pointer;
 }
 .org-page .register-finding-release:disabled { opacity: .6; cursor: default; }
 .org-page .register-finding-error {
-  flex: 1 0 100%; font-size: 11.5px; color: #B42318;
+  flex: 1 0 100%; font-size: 12px; color: #B42318;
 }
 
 .org-page .statrow {
   display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
   margin: 11px 14px 0; padding-top: 11px; border-top: 1px solid #F5F5F4;
 }
-.org-page .stat .k { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #A8A29E; }
+.org-page .stat .k { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #A8A29E; }
 .org-page .stat .v { font-size: 13px; font-weight: 600; color: #1C1917; font-variant-numeric: tabular-nums; }
 .org-page .stat .v.hot { color: #B54708; }
 .org-page .stat .v.unmeasured { color: #A8A29E; font-weight: 500; font-variant-numeric: normal; }
 .org-page .stat .v.partial { color: #B54708; }
-.org-page .usagenote { margin: 6px 14px 0; font-size: 10.5px; color: #A8A29E; }
+.org-page .usagenote { margin: 6px 14px 0; font-size: 12px; color: #A8A29E; }
 
 .org-page .rcard2 .docs { padding: 12px 14px 14px; }
 
 .org-page .badge {
   display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px;
-  font-size: 11px; font-weight: 600; background: #F5F5F4; color: #57534E; border: 1px solid #E7E5E4;
+  font-size: 12px; font-weight: 600; background: #F5F5F4; color: #57534E; border: 1px solid #E7E5E4;
 }
 .org-page .badge.acc  { background: #E6F3F0; color: #0E7A6B; border-color: #9fd3ca; }
 .org-page .badge.warn { background: #FFFAEB; color: #B54708; border-color: #FEDF89; }
@@ -210,7 +210,7 @@
 .org-page .thread-line + .thread-line { margin-top: 4px; }
 .org-page .thread-label {
   flex: 0 0 auto; width: 18px; height: 18px; border-radius: 5px; text-align: center;
-  font-size: 10.5px; font-weight: 700; line-height: 18px; background: #F5F5F4; color: #79716B;
+  font-size: 12px; font-weight: 700; line-height: 18px; background: #F5F5F4; color: #79716B;
 }
 .org-page .thread-a .thread-label { background: #E6F3F0; color: #0E7A6B; }
 .org-page .thread-text { color: #44403C; white-space: pre-wrap; word-break: break-word; }

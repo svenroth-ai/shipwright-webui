@@ -54,7 +54,7 @@ export function EditTaskModal({ open, onOpenChange, task }: Props) {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
         <Dialog.Content
-          className="fixed left-1/2 top-[10%] z-50 w-[540px] max-w-[95vw] -translate-x-1/2 overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--surface-form,#edeae7)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+          className="fixed left-1/2 top-[10%] z-50 w-[540px] max-w-[min(95vw,var(--safe-w))] -translate-x-1/2 overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--surface-form,#edeae7)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
           data-testid="edit-task-modal"
         >
           <div className="flex items-center gap-3 border-b border-[var(--surface-form-divider,#c3b8ae)] px-5 py-4">

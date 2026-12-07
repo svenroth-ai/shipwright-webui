@@ -962,6 +962,11 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) **(iterate-2026-12-07-frontend-delivery-performance, MODIFY)** Given a finished build of the Command Center, when its size is checked, then the script the start page loads first is smaller than 400,000 bytes compressed, and the check fails and names the measured size when it is larger.
 - (E) **(iterate-2026-12-07-frontend-delivery-performance, MODIFY)** Given the Command Center is open, when a screen is opened by its address or reloaded, then that screen shows its own heading with the navigation visible, and while the screen is still loading the content area shows a still placeholder without animation.
 - (E) **(iterate-2026-12-07-frontend-delivery-performance, MODIFY)** Given a browser tab that was opened before the Command Center was updated, when the operator opens a screen whose files the server no longer has, then the tab reloads itself once and shows the screen, and a second failure shows the error screen with a reload button instead of reloading again.
+- (K) Given a touch device, when a person focuses any field of the Command Center, then the page does not zoom, because the field text is at least 16 pixels high; with a mouse the field sizes stay as before.
+- (L) Given any screen of the Command Center at any width, when it is shown, then no visible text is smaller than 12 pixels.
+- (M) Given a touch device, when a person taps a button, tab, menu entry or field, then it can be hit within an area of at least 44 by 44 pixels.
+- (N) Given a phone held sideways, when a screen of the Command Center is shown, then no text and no control lies under the notch at the left or right edge.
+- (O) Given a board column, the Inbox list or the Triage list, when it scrolls, then its scrollbar is thin, has no visible track and shows the surface through the handle.
 
 ### FR-01.43 Compliance Grade surface (badge + detail modal)
 

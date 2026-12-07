@@ -107,7 +107,7 @@ export function ContinuePipelineModal({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
         <Dialog.Content
-          className="fixed left-1/2 top-[10%] z-50 w-[540px] max-w-[95vw] -translate-x-1/2 overflow-hidden rounded-[var(--radius-card,12px)] bg-white shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+          className="fixed left-1/2 top-[10%] z-50 w-[540px] max-w-[min(95vw,var(--safe-w))] -translate-x-1/2 overflow-hidden rounded-[var(--radius-card,12px)] bg-white shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
           data-testid="continue-pipeline-modal"
         >
           <div className="flex items-center gap-3 border-b border-[var(--color-border,#e0dbd4)] px-5 py-4">
@@ -169,8 +169,8 @@ export function ContinuePipelineModal({
             )}
 
             <div className="flex flex-wrap items-center gap-2 border-t border-[var(--color-border,#e0dbd4)] bg-[var(--color-bg,#f5f0eb)] px-5 py-3">
-              <div className="flex-1 text-[11px] text-[var(--color-muted,#6b7280)]">
-                <kbd className="rounded-[3px] border border-[var(--color-border,#e0dbd4)] bg-white px-1.5 py-0.5 font-mono text-[10px]">
+              <div className="flex-1 text-[12px] text-[var(--color-muted,#6b7280)]">
+                <kbd className="rounded-[3px] border border-[var(--color-border,#e0dbd4)] bg-white px-1.5 py-0.5 font-mono text-[12px]">
                   Esc
                 </kbd>{" "}
                 to cancel
@@ -301,7 +301,7 @@ function PhaseRow({ task }: { task: PhaseTask }) {
           </>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--color-muted,#6b7280)]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--color-muted,#6b7280)]">
         <span className="font-mono">{task.slashCommand}</span>
         <span>·</span>
         <span className="font-mono">{task.sessionUuid.slice(-8)}</span>

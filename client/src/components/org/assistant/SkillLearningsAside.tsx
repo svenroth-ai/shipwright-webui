@@ -42,7 +42,7 @@ export function SkillLearningsAside({ assistantId }: { assistantId: string }) {
         <div key={l.line} className="rounded-[6px] border border-[var(--color-border,#e0dbd4)] p-2" data-testid="skill-learning-line">
           <p className="m-0 select-text whitespace-pre-wrap break-words text-[12px]">{l.text}</p>
           <div className="mt-1 flex items-center gap-2">
-            <button type="button" className="rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-0.5 text-[11px] font-medium" onClick={() => copy(l.line, l.text)} data-testid="skill-learning-copy">
+            <button type="button" className="rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-0.5 text-[12px] font-medium" onClick={() => copy(l.line, l.text)} data-testid="skill-learning-copy">
               Copy
             </button>
             {status?.line === l.line && <span className={muted} role="status">{status.text}</span>}

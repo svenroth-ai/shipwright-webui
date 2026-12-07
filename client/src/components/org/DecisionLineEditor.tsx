@@ -8,7 +8,7 @@ import { useEffect, useRef } from "react";
 import { LearningLabelView } from "./LearningLabelView";
 
 const BTN =
-  "rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[11px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50";
+  "rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50";
 
 export function DecisionLineEditor({
   rowKey,
@@ -33,7 +33,7 @@ export function DecisionLineEditor({
   useEffect(() => field.current?.focus(), []); // opening the editor moves focus into it
   return (
     <div className="flex flex-col gap-1" data-testid={`org-decisions-proposed-editor-${rowKey}`}>
-      <label htmlFor={id} className="text-[11px] font-medium">
+      <label htmlFor={id} className="text-[12px] font-medium">
         Line for the decisions log
       </label>
       <textarea
@@ -48,12 +48,12 @@ export function DecisionLineEditor({
         data-testid={`org-decisions-proposed-edit-input-${rowKey}`}
         className="w-full rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px]"
       />
-      <p id={hintId} className="text-[11px]" style={{ color: "var(--color-muted, #6b7280)" }}>
+      <p id={hintId} className="text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>
         Only this line is written to the log. The original wording is not kept, and quotes are never copied, so write it in your own words.
       </p>
       {learning && (
         <div className="flex flex-col gap-0.5">
-          <span className="text-[11px]" style={{ color: "var(--color-muted, #6b7280)" }}>The leads will read this line as:</span>
+          <span className="text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>The leads will read this line as:</span>
           <LearningLabelView line={value} testId={`org-decisions-proposed-edit-learning-${rowKey}`} showRule={false} />
         </div>
       )}

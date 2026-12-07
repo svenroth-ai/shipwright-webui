@@ -66,7 +66,7 @@ export function StopHookCard({ gateName, body }: Props) {
             <ShieldAlert size={12} aria-hidden="true" />
           </div>
           <span
-            className="shrink-0 text-[11px] uppercase tracking-wide"
+            className="shrink-0 text-[12px] uppercase tracking-wide"
             style={{ color: "var(--color-warning-text, #92400E)", fontWeight: 600 }}
           >
             Stop hook
@@ -99,7 +99,7 @@ export function StopHookCard({ gateName, body }: Props) {
             data-testid="stop-hook-card-body"
           >
             <pre
-              className="overflow-x-auto text-[11.5px] leading-snug"
+              className="overflow-x-auto text-[12px] leading-snug"
               style={{
                 fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, monospace)",
                 color: "var(--color-text, #1a1a1a)",

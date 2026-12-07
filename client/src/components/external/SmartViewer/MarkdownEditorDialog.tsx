@@ -235,7 +235,7 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
           aria-describedby={undefined}
           onEscapeKeyDown={keepDraft}
           onInteractOutside={keepDraft}
-          className="fixed left-1/2 top-1/2 z-50 flex h-[90vh] w-[min(1100px,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+          className="fixed left-1/2 top-1/2 z-50 flex h-[90vh] w-[min(1100px,92vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
           data-testid="markdown-editor-modal"
         >
           <MarkdownEditorHeader path={source.title} busy={busy} />

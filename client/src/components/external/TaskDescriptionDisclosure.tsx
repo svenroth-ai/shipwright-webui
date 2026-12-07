@@ -62,7 +62,7 @@ export function TaskDescriptionDisclosure({ task, inline = false }: Props) {
         onClick={() => setCollapsed(!collapsed)}
         aria-expanded={!collapsed}
         data-testid="task-description-toggle"
-        className="inline-flex min-h-11 items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--color-muted,#6b7280)] transition hover:text-[var(--color-text,#1a1a1a)] md:min-h-0"
+        className="inline-flex min-h-11 items-center gap-1 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--color-muted,#6b7280)] transition hover:text-[var(--color-text,#1a1a1a)] md:min-h-0"
       >
         {collapsed ? (
           <ChevronRight size={12} aria-hidden="true" />

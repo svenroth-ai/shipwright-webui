@@ -35,7 +35,7 @@ export function TooLargeNotice({ maxBytes, source, path }: Props) {
             ? `Preview cap is ${mb} MB for text / markdown / code.`
             : `Server cap is ${mb} MB.`}
         </div>
-        <code className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[11px]">
+        <code className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[12px]">
           {path}
         </code>
       </div>

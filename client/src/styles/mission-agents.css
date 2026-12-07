@@ -63,7 +63,7 @@
 .ag-handback { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; font-size: 13px; color: var(--ag-sub); }
 .sr-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 /* An agent hash in prose: a chip that opens that agent. */
-.hash-link { font-family: var(--mono); font-size: .92em; padding: 1px 6px; border-radius: 6px; background: var(--accent-tint); border: 1px solid var(--accent-line); color: var(--accent-hover, var(--accent)); font-weight: 600; cursor: pointer; }
+.hash-link { font-family: var(--mono); font-size: max(12px, .92em); padding: 1px 6px; border-radius: 6px; background: var(--accent-tint); border: 1px solid var(--accent-line); color: var(--accent-hover, var(--accent)); font-weight: 600; cursor: pointer; }
 .hash-link:hover { border-color: var(--accent); }
 .hash-link:focus-visible { outline: none; box-shadow: var(--focus); }
 @media (pointer: coarse) { .hash-link { padding: 11px 8px; margin: -10px 0; } } /* tap area without inflating the prose line */

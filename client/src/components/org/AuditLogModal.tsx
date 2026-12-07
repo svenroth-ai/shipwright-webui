@@ -22,13 +22,13 @@ interface Props {
 function EntryRow({ entry }: { entry: AuditLogEntry }) {
   if (!entry.parsed) {
     return (
-      <pre className="whitespace-pre-wrap break-all rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)]/40 p-2 text-[11px] text-[var(--color-muted,#6b7280)]">
+      <pre className="whitespace-pre-wrap break-all rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)]/40 p-2 text-[12px] text-[var(--color-muted,#6b7280)]">
         {entry.raw}
       </pre>
     );
   }
   return (
-    <pre className="whitespace-pre-wrap break-all rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)]/40 p-2 text-[11px] text-[var(--color-text,#1a1a1a)]">
+    <pre className="whitespace-pre-wrap break-all rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)]/40 p-2 text-[12px] text-[var(--color-text,#1a1a1a)]">
       {JSON.stringify(entry.parsed, null, 2)}
     </pre>
   );
@@ -100,7 +100,7 @@ export function AuditLogModal({ open, onOpenChange, leadId }: Props) {
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed left-1/2 top-1/2 z-50 flex h-[80vh] w-[min(900px,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+          className="fixed left-1/2 top-1/2 z-50 flex h-[80vh] w-[min(900px,92vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
           data-testid="org-audit-log-modal"
         >
           <div className="flex items-center gap-2 border-b border-[var(--color-border,#e0dbd4)] px-4 py-2.5">
@@ -144,7 +144,7 @@ export function AuditLogModal({ open, onOpenChange, leadId }: Props) {
                 ))}
                 {lastFailed && (
                   <span
-                    className="self-center text-[11px]"
+                    className="self-center text-[12px]"
                     style={{ color: "var(--color-error, #DC2626)" }}
                     data-testid="org-audit-log-page-error"
                   >

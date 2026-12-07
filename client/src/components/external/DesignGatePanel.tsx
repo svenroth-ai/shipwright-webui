@@ -19,7 +19,7 @@ export function DesignGatePanel(_props: { projectId: string }) {
   return (
     <div
       data-testid="design-gate-panel"
-      className="flex items-start gap-2 rounded-[var(--radius-button,8px)] border border-[var(--warn-line)] bg-warn-tint px-2.5 py-2 text-[11px] text-warn"
+      className="flex items-start gap-2 rounded-[var(--radius-button,8px)] border border-[var(--warn-line)] bg-warn-tint px-2.5 py-2 text-[12px] text-warn"
     >
       <AlertTriangle size={12} className="mt-[2px] shrink-0" aria-hidden="true" />
       <span>

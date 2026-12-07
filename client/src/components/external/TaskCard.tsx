@@ -299,7 +299,7 @@ export function TaskCard({ task }: Props) {
             stack below the timestamp instead of overflowing. Each action
             button stops click propagation so it copies the command instead
             of navigating to TaskDetail (iterate 3.7d-b1). */}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--color-muted)]">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--color-muted)]">
           <div className="flex items-center gap-2 min-w-0">
             {stamp && (
               <span
@@ -312,7 +312,7 @@ export function TaskCard({ task }: Props) {
             )}
             {!isBacklog && (
               <span
-                className="font-mono text-[11px] opacity-75"
+                className="font-mono text-[12px] opacity-75"
                 data-testid={`task-card-commit-${task.taskId}`}
               >
                 {commitMarker}

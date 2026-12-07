@@ -16,7 +16,7 @@
   position: relative;
 }
 .flightplan .fh {
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.5);
@@ -55,7 +55,7 @@
   box-shadow: 0 0 0 3px var(--accent-tint);
 }
 .fp-item .fk {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.4);
@@ -91,7 +91,7 @@
 }
 .fp-node .fk {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 1px;
   text-transform: uppercase;
   color: var(--muted);
@@ -186,7 +186,7 @@
   border-radius: var(--r-badge);
   background: var(--ok-tint);
   color: var(--ok);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 2px 8px;
 }

@@ -30,7 +30,7 @@ export function SlashCommandChip({ commandName }: Props) {
       data-testid="slash-command-chip"
     >
       <span
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-mono text-[11px]"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-mono text-[12px]"
         style={{
           background: "rgba(107,114,128,0.10)",
           color: "var(--color-muted, #6b7280)",

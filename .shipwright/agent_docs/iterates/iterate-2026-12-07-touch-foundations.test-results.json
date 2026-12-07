@@ -1,0 +1,95 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-07-touch-foundations",
+    "date": "2026-12-07",
+    "unit": {
+      "status": "passed",
+      "passed": 12062,
+      "skipped": 52,
+      "total": 12114
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 14,
+      "skipped": 0,
+      "total": 14
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC1 fields are at least 16px on a touch device",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/112-touch-foundations.spec.ts::fields are at least 16px PASSED"
+        },
+        {
+          "behavior": "AC2 no visible text below 12px",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/112-touch-foundations.spec.ts (phone and desktop text checks) and src/styles/type-scale.test.ts PASSED"
+        },
+        {
+          "behavior": "AC3 hit areas of at least 44x44 on a touch device",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/112-touch-foundations.spec.ts::hit areas are at least 44x44 PASSED"
+        },
+        {
+          "behavior": "AC3 menu and popover entries do not take taps from each other",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/112-touch-foundations.spec.ts (card menu and popover tests) PASSED"
+        },
+        {
+          "behavior": "AC4 field sizes unchanged with a mouse",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/112-touch-foundations.spec.ts::field sizes stay as they were PASSED"
+        },
+        {
+          "behavior": "AC5 nothing under the side insets",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/112-touch-foundations.spec.ts (landscape tests) and src/styles/safe-area.test.ts PASSED"
+        },
+        {
+          "behavior": "AC6 translucent scrollbars on board, Inbox, Triage",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/112-touch-foundations.spec.ts (scrollbar tests) PASSED"
+        },
+        {
+          "behavior": "no focus zoom and real notch on an iOS device",
+          "disposition": "untestable",
+          "reason_code": "requires-physical-device",
+          "reason": "iOS Safari is not available on this host; Chromium emulation only"
+        }
+      ],
+      "counts": {
+        "testable": 7,
+        "tested": 7,
+        "untestable": 1,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 6,
+        "covered_acs": 6
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/112-touch-foundations.spec.ts",
+      "exit_code": 0,
+      "tests_run": 14,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\touch-foundations\\.shipwright\\runs\\iterate-2026-12-07-touch-foundations\\surface_verification.log",
+      "timestamp": "2026-12-07T10:35:18.993Z",
+      "attempts": 1,
+      "run_id": "iterate-2026-12-07-touch-foundations"
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-07-touch-foundations",
+    "commit": "94dc6b4dd47b00983b60cd15c2262f7767cbf9da",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

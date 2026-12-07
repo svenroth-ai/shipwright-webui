@@ -25,12 +25,12 @@ export function TaskCardTags({ task }: { task: ExternalTask }) {
       {shown.map((t) => (
         <span
           key={t}
-          className="max-w-[110px] truncate rounded bg-[var(--color-muted-bg)] px-1.5 py-px text-[11px] text-[var(--color-muted)]"
+          className="max-w-[110px] truncate rounded bg-[var(--color-muted-bg)] px-1.5 py-px text-[12px] text-[var(--color-muted)]"
         >
           #{t}
         </span>
       ))}
-      {more > 0 && <span className="text-[11px] text-[var(--color-muted)]">+{more}</span>}
+      {more > 0 && <span className="text-[12px] text-[var(--color-muted)]">+{more}</span>}
     </div>
   );
 }

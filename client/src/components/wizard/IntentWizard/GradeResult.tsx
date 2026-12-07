@@ -160,7 +160,7 @@ export function GradeResult({
               className="pill"
               data-testid="wizard-grade-band"
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 600,
                 padding: "3px 9px",
                 borderRadius: "var(--r-badge)",
@@ -247,7 +247,7 @@ export function GradeResult({
           </div>
           <div style={{ fontSize: 12.5, color: "var(--body)", lineHeight: 1.55, marginBottom: 7 }}>{M.network_note}</div>
           {M.network_enrichments.map((e) => (
-            <div key={e} className="mono" style={{ fontSize: 11.5, color: "var(--muted)", padding: "2px 0" }}>
+            <div key={e} className="mono" style={{ fontSize: 12, color: "var(--muted)", padding: "2px 0" }}>
               → {e}
             </div>
           ))}

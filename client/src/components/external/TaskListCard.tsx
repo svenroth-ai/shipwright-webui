@@ -106,7 +106,7 @@ export function TaskListCardShell({
           {headerLabel}
         </span>
         <span
-          className="shrink-0 text-[11px] tabular-nums"
+          className="shrink-0 text-[12px] tabular-nums"
           style={{ color: "var(--color-muted, #6b7280)", fontWeight: 500 }}
           data-testid="task-list-card-progress"
         >
@@ -158,7 +158,7 @@ function TaskRow({ task }: { task: TaskListItem }) {
       </span>
       {!isKnown && (
         <span
-          className="shrink-0 text-[10px] italic"
+          className="shrink-0 text-[12px] italic"
           style={{ color: "var(--color-muted, #6b7280)" }}
           data-testid="task-list-card-unknown-status"
         >

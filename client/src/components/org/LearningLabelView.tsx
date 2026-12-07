@@ -9,7 +9,7 @@ import { AlertCircle } from "lucide-react";
 import { parseLearningLabel } from "../../lib/orgLearningLabel";
 import { normalizeLine } from "../../lib/orgProposedGrammar";
 
-const CHIP = "rounded-[4px] border border-[var(--color-border,#e0dbd4)] px-1.5 py-[1px] text-[10px]";
+const CHIP = "rounded-[4px] border border-[var(--color-border,#e0dbd4)] px-1.5 py-[1px] text-[12px]";
 
 export function LearningLabelView({ line, testId, showRule = true }: { line: string; testId: string; showRule?: boolean }) {
   // the label is read from the line as it will be LOGGED (the countersign normalises an edited line: newlines, space
@@ -17,7 +17,7 @@ export function LearningLabelView({ line, testId, showRule = true }: { line: str
   const parsed = parseLearningLabel(normalizeLine(line));
   if (!parsed.ok) {
     return (
-      <p role="status" className="flex items-start gap-1 text-[11px] text-[var(--color-warning-text,#b45309)]" data-testid={testId} data-state="unreadable">
+      <p role="status" className="flex items-start gap-1 text-[12px] text-[var(--color-warning-text,#b45309)]" data-testid={testId} data-state="unreadable">
         <AlertCircle size={12} aria-hidden="true" className="mt-[2px] shrink-0" />
         <span className="flex flex-col gap-1">
           <span>
@@ -41,7 +41,7 @@ export function LearningLabelView({ line, testId, showRule = true }: { line: str
         <span className={CHIP} data-testid={`${testId}-importance`}>importance {label.importance} of 5</span>
         {label.pinned && <span className={CHIP} data-testid={`${testId}-pinned`}>pinned</span>}
         {label.replaces !== undefined && <span className={CHIP} data-testid={`${testId}-replaces`}>replaces {label.replaces}</span>}
-        {!labelled && <span className="text-[10px]" style={{ color: "var(--color-muted, #6b7280)" }}>(no label: counts as this lead, importance 3)</span>}
+        {!labelled && <span className="text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>(no label: counts as this lead, importance 3)</span>}
       </div>
       {showRule && (
         <p className="whitespace-pre-wrap break-words text-[12px] font-medium" data-testid={`${testId}-rule`}>

@@ -91,7 +91,7 @@ export function TaskStatesCard() {
         {builtins.map((b) => (
           <li key={b.id} className="flex items-center gap-2 opacity-70" data-testid={`task-state-builtin-${b.id}`}>
             <Lock size={13} aria-hidden className="text-[var(--color-muted)]" />
-            <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={taskStateBadgeStyle(b.color)}>
+            <span className="rounded-full px-2 py-0.5 text-[12px] font-semibold" style={taskStateBadgeStyle(b.color)}>
               {b.label}
             </span>
             <span className="text-xs text-[var(--color-muted)]">board column — fixed</span>
@@ -125,7 +125,7 @@ export function TaskStatesCard() {
                 </option>
               ))}
             </select>
-            <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="p-1 disabled:opacity-30">
+            <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="p-1 disabled:opacity-30 pointer-coarse:min-w-[44px]">
               <ArrowUp size={14} />
             </button>
             <button
@@ -133,7 +133,7 @@ export function TaskStatesCard() {
               aria-label="Move down"
               disabled={i === rows.length - 1}
               onClick={() => move(i, 1)}
-              className="p-1 disabled:opacity-30"
+              className="p-1 disabled:opacity-30 pointer-coarse:min-w-[44px]"
             >
               <ArrowDown size={14} />
             </button>
@@ -141,7 +141,7 @@ export function TaskStatesCard() {
               type="button"
               aria-label={`Delete ${r.label || "task state"}`}
               onClick={() => edit(rows.filter((_, j) => j !== i))}
-              className="p-1 text-[var(--color-muted)] hover:text-[var(--color-danger,#b91c1c)]"
+              className="p-1 pointer-coarse:min-w-[44px] text-[var(--color-muted)] hover:text-[var(--color-danger,#b91c1c)]"
               data-testid={`task-state-delete-${r.id}`}
             >
               <Trash2 size={14} />

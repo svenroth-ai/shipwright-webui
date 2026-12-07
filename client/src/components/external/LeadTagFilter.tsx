@@ -94,7 +94,7 @@ export function LeadTagFilterMenu({ counts, total, active, onToggle, onReset }: 
           data-testid="board-lead-filter-menu"
           className="z-50 min-w-[200px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
         >
-          <DropdownMenu.Label className="px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--color-muted)]">
+          <DropdownMenu.Label className="px-2 py-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--color-muted)]">
             Filter by lead tag
           </DropdownMenu.Label>
           <DropdownMenu.Item
@@ -106,7 +106,7 @@ export function LeadTagFilterMenu({ counts, total, active, onToggle, onReset }: 
               {!hasActive && <Check size={13} />}
             </span>
             <span className="flex-1">All</span>
-            <span className="font-mono text-[10px] text-[var(--color-muted)]">{total}</span>
+            <span className="font-mono text-[12px] text-[var(--color-muted)]">{total}</span>
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-[var(--color-border)]" />
           {LEAD_TAG_FILTER_OPTIONS.map((opt) => (
@@ -124,7 +124,7 @@ export function LeadTagFilterMenu({ counts, total, active, onToggle, onReset }: 
                 </DropdownMenu.ItemIndicator>
               </span>
               <span className="flex-1">{opt.label}</span>
-              <span className="font-mono text-[10px] text-[var(--color-muted)]">
+              <span className="font-mono text-[12px] text-[var(--color-muted)]">
                 {counts[opt.value]}
               </span>
             </DropdownMenu.CheckboxItem>

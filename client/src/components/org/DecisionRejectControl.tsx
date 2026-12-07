@@ -7,7 +7,7 @@
 import { useState } from "react";
 
 const BTN =
-  "rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[11px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50";
+  "rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50";
 
 export function DecisionRejectControl({
   rowKey,
@@ -45,7 +45,7 @@ export function DecisionRejectControl({
       className="flex w-full flex-col gap-1.5"
       data-testid={`org-decisions-proposed-reject-confirm-${rowKey}`}
     >
-      <label className="text-[11px]" style={{ color: "var(--color-muted, #6b7280)" }}>
+      <label className="text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>
         Why reject? (optional, one line, max 600 characters) - the leads read it in the shared list of rejected decisions, so do not paste quotes
         <input
           type="text"
@@ -54,7 +54,7 @@ export function DecisionRejectControl({
           disabled={pending || locked}
           onChange={(e) => setReason(e.target.value)}
           data-testid={`org-decisions-proposed-reject-reason-${rowKey}`}
-          className="mt-0.5 block w-full rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[11px]"
+          className="mt-0.5 block w-full rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px]"
         />
       </label>
       <div className="flex gap-2">

@@ -33,12 +33,12 @@ export function MissionMetaLine({ task, startedAt, lastEventAt, modelName, trail
 
   return (
     <div
-      className="flex flex-wrap items-center gap-2.5 font-mono text-[11px] text-[var(--color-muted,#6b7280)]"
+      className="flex flex-wrap items-center gap-2.5 font-mono text-[12px] text-[var(--color-muted,#6b7280)]"
       data-testid="task-detail-subline"
     >
       {phase && (
         <>
-          <span className={`inline-flex items-center gap-1.5 rounded-[10px] px-2 py-0.5 font-sans text-[10px] font-semibold uppercase tracking-[0.04em] ${phase.cls}`}>
+          <span className={`inline-flex items-center gap-1.5 rounded-[10px] px-2 py-0.5 font-sans text-[12px] font-semibold uppercase tracking-[0.04em] ${phase.cls}`}>
             <span className={`inline-block h-[5px] w-[5px] rounded-full ${phase.dot}`} />
             {phase.label}
           </span>
@@ -52,7 +52,7 @@ export function MissionMetaLine({ task, startedAt, lastEventAt, modelName, trail
       {modelName && (
         <>
           <span aria-hidden="true" className="inline-block h-[10px] w-px bg-[var(--color-border,#e0dbd4)]" />
-          <span className="font-mono text-[11px]">{modelName}</span>
+          <span className="font-mono text-[12px]">{modelName}</span>
         </>
       )}
       {trailing}

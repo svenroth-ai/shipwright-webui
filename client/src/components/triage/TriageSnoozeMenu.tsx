@@ -72,7 +72,7 @@ export function TriageSnoozeMenu({
       className={`${MENU_ITEM} w-full text-left disabled:opacity-50`}
     >
       <span className="flex-1">{label}</span>
-      {value && <span className="font-mono text-[10px] text-[var(--color-muted)]">{value}</span>}
+      {value && <span className="font-mono text-[12px] text-[var(--color-muted)]">{value}</span>}
     </button>
   );
 

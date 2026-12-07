@@ -19,7 +19,7 @@ export function InboxBadge({ count, problem = false }: InboxBadgeProps) {
   // saturated hue. Verified in tokens.contrast.test.ts.
   return (
     <span
-      className="min-w-[18px] h-[18px] rounded-full bg-[var(--err-solid)] text-ink text-[11px] font-semibold flex items-center justify-center px-1"
+      className="min-w-[18px] h-[18px] rounded-full bg-[var(--err-solid)] text-ink text-[12px] font-semibold flex items-center justify-center px-1"
       data-testid={problem ? 'inbox-badge-problem' : undefined}
       title={problem ? 'Some reminders could not be read. Open the Inbox for details.' : undefined}
     >

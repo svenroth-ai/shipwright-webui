@@ -56,7 +56,7 @@ interface Props {
 }
 
 const TOOLBAR_BTN =
-  "inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-medium";
+  "inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[12px] font-medium";
 
 export function MarkdownRenderer({
   text,

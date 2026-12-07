@@ -275,7 +275,7 @@ function StateBadge({
     <span
       data-testid={testId}
       style={{
-        fontSize: "11px",
+        fontSize: "12px",
         fontWeight: 700,
         textTransform: "uppercase",
         letterSpacing: "0.04em",

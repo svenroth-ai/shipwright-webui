@@ -75,7 +75,7 @@ export function SkillCard({ skillName, body }: Props) {
             <BookOpen size={12} aria-hidden="true" />
           </div>
           <span
-            className="shrink-0 text-[11px] uppercase tracking-wide"
+            className="shrink-0 text-[12px] uppercase tracking-wide"
             style={{ color: "var(--color-muted, #6b7280)", fontWeight: 600 }}
           >
             Skill
