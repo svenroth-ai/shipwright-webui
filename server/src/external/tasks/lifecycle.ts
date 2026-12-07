@@ -48,7 +48,8 @@ export function registerTasksLifecycle(
     const updated = store.patch(task.taskId, { state: "done", boardColumn: "done" });
     await store.persist();
     // Wake-session WU 4: a wake session's own `task done` (it lands here) ends its terminal, after the answer.
-    if (task.leadTaskKind === "wake") endTerminalSoon(ptyManager, task.taskId);
+    // FR-01.82: so does Done on a card whose session an assistant started.
+    if (task.leadTaskKind === "wake" || task.assistantWork !== undefined) endTerminalSoon(ptyManager, task.taskId);
     return c.json({ task: withLiveSession(updated, ptyManager) });
   });
 

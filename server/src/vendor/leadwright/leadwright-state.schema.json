@@ -58,6 +58,23 @@
       "additionalProperties": false,
       "default": {}
     },
+    "startProjects": {
+      "type": "object",
+      "patternProperties": {
+        "^(?!you$)[a-z0-9][a-z0-9-]*$": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "minItems": 1,
+          "maxItems": 20
+        }
+      },
+      "additionalProperties": false,
+      "description": "by assistant id: the project folders it may start work in; set only by the operator ('start-projects set'); absent for an assistant that may start none"
+    },
     "runtime": {
       "$ref": "#/$defs/Runtime",
       "default": {
@@ -1487,6 +1504,49 @@
                   "type": "string",
                   "minLength": 1,
                   "description": "a task create's action, frozen at the first claim"
+                },
+                "work": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "iterate",
+                        "campaign",
+                        "fix"
+                      ]
+                    },
+                    "project": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "campaign": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "triageId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "operatorOnly": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300,
+                      "description": "why this request waits for the operator whatever the assistant's stage"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "project",
+                    "sha256"
+                  ],
+                  "additionalProperties": false,
+                  "description": "a task create that asks to start work in a project: 'text' is then the whole command"
                 }
               },
               "required": [

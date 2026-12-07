@@ -1,0 +1,78 @@
+{
+  "section": "iterate-2026-12-07-assistant-work-start",
+  "review": [
+    {
+      "severity": "medium",
+      "category": "security",
+      "file": "server/src/routes/org-work-proposal.ts",
+      "line": 22,
+      "finding": "The Inbox text check only proves that the reason ENDS with the stored command. The header above it is not checked. Leadwright's current header (lib/assistant-work.ts:121 at the vendored revision 51c880e) reads [quotation of Leadwright source removed, this repository is public; it says approval starts nothing] and names only the project's short name, not work.project. The WebUI therefore shows that header without a warning, and checkApproval (approval-check.ts:31-37) accepts an item approved under it. The operator approves a text that says nothing will start, and this route then starts a full auto-mode session as soon as the next Leadwright iterate wires up the call. Today Leadwright's item executor ends such items, which narrows the gap, but the WebUI side does not enforce it. The header's project name is also never compared with work.project.",
+      "suggestion": "Bind consent to the wording: refuse (and show MISMATCH_WARNING for) a task_proposal whose reason does not start with the header the start contract expects for work.kind and work.project, or carry a header/contract version in the item and require it in checkApproval. Write down in the ADR that items approved before that version never start."
+    },
+    {
+      "severity": "medium",
+      "category": "correctness",
+      "file": "server/src/external/assistant-work/route.ts",
+      "line": 92,
+      "finding": "FR-01.82 promises a start 'once per request', but once-only is enforced per idempotency key, and for a proposal the key is task-proposal:<assistant>:<itemId>. If Leadwright later links the same request to a new approved item, that is a new key; APPROVED_REQUEST_STATES (approval-check.ts:18) still accepts 'proposed'/'converted', so the replay check passes and a second session starts for the same requestId. Nothing in the WebUI looks up an earlier start by (assistant, requestId).",
+      "suggestion": "Under the ledger lock, also refuse a new key when a ledger entry or a card's assistantWork already holds the same assistant and requestId (store requestId in LedgerEntry). Add a test with item-1 started, then item-2 approved for the same request: expect no second spawn."
+    },
+    {
+      "severity": "medium",
+      "category": "performance",
+      "file": "server/src/routes/org-work-proposal.ts",
+      "line": 19,
+      "finding": "workProposalText calls readWorkSnapshot once per task_proposal item while the Inbox is listed. Each call re-reads leadwright.json and schema-validates every assistant, every item and every start list. The Inbox list therefore costs O(items x file size) per GET, and every invalid part logs one warning per item, so many proposals mean many reads and much log noise.",
+      "suggestion": "Read the document once per assistantItems() call (or add a readWorkSnapshot variant that returns all requests from one validated read) and pass the requests map into workProposalText."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "server/src/external/assistant-work/route.ts",
+      "line": 208,
+      "finding": "On the path where the spawn threw but a claude process came up, kill() is fire-and-forget (errors swallowed, exit not awaited). takeBack then deletes the card and REMOVES the key. If the kill did not take, or the process outlives it for a moment, a resent request starts a second session on a new task id while the first still runs. That breaks the 'never a second process' rule of AC3 on this path.",
+      "suggestion": "When a claude process was seen after a failed spawn, keep the ledger key reserved (do not call ledger.remove) unless ptyManager.get(taskId) is undefined after the kill, or wait for the exit listener before freeing the key."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "server/src/external/assistant-work/route.ts",
+      "line": 76,
+      "finding": "A ledger entry, or a card that has not spawned yet, from another server instance counts as running (and blocks shells in wiring.ts:93 via pending()) for as long as process.kill(pid, 0) succeeds. Windows reuses PIDs quickly, so after a crash an unrelated process with the recycled PID keeps the running slot and the shell refusal alive indefinitely. This fails closed, but it is an availability trap with no way out short of marking the card Done.",
+      "suggestion": "Also expire foreign entries after a bound (e.g. a reserved entry older than the lock's stale time), or record the process start time with the pid and compare it."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "server/src/external/assistant-work/targets.ts",
+      "line": 62,
+      "finding": "pickLifecycle returns null for an unreadable or unknown campaign status. holdCampaign accepts null (it refuses only 'complete'), activates the campaign, and on failure reverts it to 'draft' even though it was never draft. The comment says 'not be complete', but an unknown state is not a known-good state.",
+      "suggestion": "Refuse with campaign_unavailable when before === null, and revert to `before` rather than a literal 'draft'."
+    },
+    {
+      "severity": "low",
+      "category": "security",
+      "file": "server/src/external/assistant-work/approval-check.ts",
+      "line": 30,
+      "finding": "The title is compared only when the stored request has one. Without it, body.title is any string of up to 200 characters from the caller and becomes the card title unfiltered (only the --name argv goes through sessionName). The plan review listed 'title unchecked' as fixed, but the fix depends on the request carrying a title.",
+      "suggestion": "Require request.title !== undefined && request.title === body.title, or apply the prompt's visible-one-line rule to the title before store.create."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "server/src/external/assistant-work/ledger.ts",
+      "line": 67,
+      "finding": "onCompromised only logs. proper-lockfile's default throws, so a compromised lock (an event-loop stall past `stale`, or a second server taking the lock over) lets the in-flight check-and-start continue without mutual exclusion, which is the double-start case the lock exists for.",
+      "suggestion": "Set a flag in onCompromised and check it right before ptyManager.spawn (refuse start_failed and take back), so a start never goes ahead on a lock it lost."
+    },
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "server/src/external/assistant-work/route.ts",
+      "line": 148,
+      "finding": "spawnSession is about 77 lines, with try/try/catch nesting three levels deep, and mixes four phases: record, pre-spawn re-check, spawn, and rollback or confirm. The ordering is load-bearing (no await between the re-check and the spawn), which makes the length risky to edit.",
+      "suggestion": "Extract recordStart(...) (create/patch/ledger/persist/activate, returning a rollback) and confirmStarted(...); keep the synchronous re-check plus spawn block inline with its comment."
+    }
+  ],
+  "notes": "Architecture rules check: .shipwright/agent_docs/conventions.md in the worktree has no shipwright:architecture-rules block (grep found no marker), so no rules were declared and none were checked. The diff edits CLAUDE.md rules 1 and 17 to add this route as a second narrow exception; the change is consistent with the ADR named in the spec. Checked and found sound: daemon-token-only auth runs before the body limit; parseWorkBody rejects unknown fields; key and digest are re-derived on the server; the stored request is compared field by field; the stage/state/decidedBy/operatorOnly matrix; byte-exact start list plus own-real-path, home, protected-folder, write-root and leads-writer checks; argv with no shell, --permission-mode auto and the Windows round-trip test; the create gate refuses a shell while a start is in flight; the synchronous re-check before the spawn; refreshRowFromDisk merges rather than overwrites, so a Done during the awaits is seen; exit listener meta identity (pty-manager.ts:605 passes the same meta object spawn returned); a work card's /close ends its terminal. Size: about 1000 new source lines plus tests in one feature diff. That is above the Osmani split threshold, but it is one atomic boundary feature; noted, not raised. Moving parseWindowsCommandLine into a shared fixture is a small refactor inside the feature commit (Osmani 'separate refactor'); acceptable as a test-only extraction. No external LLM review was run from this reviewer."
+}

@@ -1,0 +1,472 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-07-assistant-work-start",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T14:27:44.813512+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 13,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Define a reconciliation rule explicitly: on startup (and/or on each request), a row in `awaiting_external_start` older than a grace period is treated as failed (row removed, ledger key released); \"running\" is computed from the pty store / process handle where available, not just from ledger entries. Add a test for the crash-between-reserve-and-spawn case.  2. `/close` semantics for the spawned process",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "State explicitly in the spec that `/close` terminates the process (or relies on the same kill-on-close the ordinary launch path uses), and add a fake-pty test asserting the kill is issued.  3. Title/argv bounds unspecified",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Bound and sanitize the title (same character checks as the prompt, reasonable length cap) before it reaches argv.  4. Env sanitization completeness",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "Prefer an explicit allowlist of inherited env vars (PATH, SYSTEMROOT, TMP, etc.) over subtracting two prefixes; at minimum test that no `CLAUDE_` variables survive.  5. Windows argv quoting coverage is thin for the risk it carries",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "A small property/quoting test set over the full character checks from step 3 (iterate, campaign, fix kinds) plus adversarial strings (`\"`, `\\`, trailing backslash, embedded NUL-adjacent bytes) asserting argv arrives byte-identical on the fake side. Cheap to add, directly protects the boundary.  6. Campaign revert on spawn failure may race the target check",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "State that target check runs inside the same ledger lock (it appears to, but it isn't explicit in step 6/7 ordering).  7. Deleted-card idempotency conflict recovery",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Document the recovery path (new idempotency key) in the error response or spec.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "The lock serializes requests, but it does not make the ledger write, task write, and process creation atomic. If the server dies after Claude starts but before `spawnedAt` is saved, releasing the reservation on retry can launch a second process. Conversely, a crash before spawn can leave a card that falsely reports a successful start.",
+          "suggestion": "Define recovery for each persisted state. Make the reservation durable before attempting spawn, and never release it unless the launcher can prove no process was created. Treat an ambiguous reservation as a named conflict, not `started:true`. After authenticating and validating the body, resolve existing keys before checking mutable request or target state, so a retry still works after triage promotion, approval consumption, or card deletion. Test crashes on both sides of spawn.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "security |",
+          "file": null,
+          "line": null,
+          "finding": "The prompt checks constrain syntax, not what Claude can do. An allowed prompt can still ask Claude to use tools with the operator’s rights. Also, matching a digest proves what was approved, not who approved it; `decidedBy` is only meaningful if the requester cannot write those approval fields.",
+          "suggestion": "Verify that the server can trust approval provenance independently of the daemon’s request, especially for PR and unknown GitHub targets. Derive the approval requirement server-side and enforce the exact `you` decision for those targets. Document the project allowlist as an explicit opt-in to operator-rights execution of model-written prompts, not as a filesystem sandbox.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "security |",
+          "file": null,
+          "line": null,
+          "finding": "The child environment is effectively a denylist. Removing `LEADWRIGHT_` and one secret does not establish that the Claude session cannot inherit other WebUI credentials, service tokens, or secret-bearing config overrides. Those would be capabilities beyond the intended operator session.",
+          "suggestion": "Start from the embedded-terminal environment policy and explicitly keep server-only credentials out of the child, using case-insensitive key comparisons on Windows. Test the actual environment handed to the launcher with representative server secrets present.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "The persisted card is visible before the server-owned launch finishes, but the plan says ordinary launch/resume will treat it like any other card. Unless existing guards cover `awaiting_external_start`, launch, resume, or close can race the start and create a duplicate or leave an untracked terminal. The plan also does not say how `/close` or the running limits behave after a server restart.",
+          "suggestion": "Guard ordinary launch/resume during the pending state and while the server-owned terminal is live. Coordinate `/close` with the pending-to-running transition and use the terminal manager’s ownership and exit signals for running counts. Specify whether terminals survive a restart and, if they do, how the server reclaims them or fails closed.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "The ledger lock protects this route from itself, not necessarily from existing campaign-loop or triage writers. Another path can claim the target after validation. Unconditional campaign rollback can also overwrite a concurrent transition, while a logged-only triage promotion failure leaves an already-started session out of sync with triage.",
+          "suggestion": "Use the existing writers’ lock or conditional-update mechanism for target transitions. Roll back only the campaign activation owned by this attempt. Make failed post-start triage promotion retryable without spawning again, and test a concurrent claim through an existing path.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency |",
+          "file": null,
+          "line": null,
+          "finding": "A fake PTY and quoting round-trip do not prove that the production Windows launcher passes the prompt unchanged to Claude or that the installed CLI accepts `--permission-mode auto`. A PTY handle alone can also mask an immediate CLI startup failure.",
+          "suggestion": "Test the actual Windows launch wrapper with a harmless argv-echo executable, and verify the flags against the supported Claude CLI version. Define what qualifies as “started” for the `200` response and test immediate exit separately from successful process creation.  The shell-free, server-side launch is the right approach. Before shipping, make crash recovery and terminal ownership explicit, and verify that operator approvals and child credentials are bounded as intended.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-07T14:16:55.528853+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Review Findings\n\n**1. Running-count liveness is undefined (limits can deadlock or leak)**\n- Category: edge-case — Severity: **high**\n- The ledger enforces \"2 running in total, 1 running per project,\" but nothing defines how \"running\" is determined after a server restart, a crash mid-start, or a `claude.exe` that exits without the server noticing. A crash between `reserved` and `spawnedAt` (step 8 explicitly persists in that order) leaves a reserved key and a card in `awaiting_external_start` that may never resolve — consuming a running slot indefinitely and blocking the project.\n- Suggestion: Define a reconciliation rule explicitly: on startup (and/or on each request), a row in `awaiting_external_start` older than a grace period is treated as failed (row removed, ledger key released); \"running\" is computed from the pty store / process handle where available, not just from ledger entries. Add a test for the crash-between-reserve-and-spawn case.\n\n**2. `/close` semantics for the spawned process**\n- Category: risk — Severity: **medium**\n- AC5 says `/close` \"ends its terminal\" but doesn't state the process is killed. If closing the card detaches without terminating `claude.exe` running with `--permission-mode auto`, you get orphaned auto-permission processes with no card. Existing embedded terminals presumably have defined kill-on-close behavior — confirm this path reuses it.\n- Suggestion: State explicitly in the spec that `/close` terminates the process (or relies on the same kill-on-close the ordinary launch path uses), and add a fake-pty test asserting the kill is issued.\n\n**3. Title/argv bounds unspecified**\n- Category: edge-case — Severity: **low**\n- The prompt is bounded to 1500 UTF-16 units, but `--name <title>` goes into argv without a stated length/content check. Windows has a ~32 KiB command-line limit and node-pty has its own quoting quirks; a long or control-character-laden title is model/operator-influenced input reaching argv.\n- Suggestion:  […truncated]\n\n[openai] 1. **Category: risk | Severity: high**\n   - **Finding:** The lock serializes requests, but it does not make the ledger write, task write, and process creation atomic. If the server dies after Claude starts but before `spawnedAt` is saved, releasing the reservation on retry can launch a second process. Conversely, a crash before spawn can leave a card that falsely reports a successful start.\n   - **Suggestion:** Define recovery for each persisted state. Make the reservation durable before attempting spawn, and never release it unless the launcher can prove no process was created. Treat an ambiguous reservation as a named conflict, not `started:true`. After authenticating and validating the body, resolve existing keys before checking mutable request or target state, so a retry still works after triage promotion, approval consumption, or card deletion. Test crashes on both sides of spawn.\n\n2. **Category: security | Severity: high**\n   - **Finding:** The prompt checks constrain syntax, not what Claude can do. An allowed prompt can still ask Claude to use tools with the operator’s rights. Also, matching a digest proves what was approved, not who approved it; `decidedBy` is only meaningful if the requester cannot write those approval fields.\n   - **Suggestion:** Verify that the server can trust approval provenance independently of the daemon’s request, especially for PR and unknown GitHub targets. Derive the approval requirement server-side and enforce the exact `you` decision for those targets. Document the project allowlist as an explicit opt-in to operator-rights execution of model-written prompts, not as a filesystem sandbox.\n\n3. **Category: security | Severity: high**\n   - **Finding:** The child environment is effectively a denylist. Removing `LEADWRIGHT_*` and one secret does not establish that the Claude session cannot inherit other WebUI credentials, service tokens, or secret-bearing config overrides. Those would be capabilities beyond the intended op […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 9,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "security",
+          "file": "server/src/routes/org-work-proposal.ts",
+          "line": 22,
+          "finding": "The Inbox text check only proves that the reason ENDS with the stored command. The header above it is not checked. Leadwright's current header (lib/assistant-work.ts:121 at the vendored revision 51c880e) reads [quotation of Leadwright source removed, this repository is public; it says approval starts nothing] and names only the project's short name, not work.project. The WebUI therefore shows that header without a warning, and checkApproval (approval-check.ts:31-37) accepts an item approved under it. The operator approves a text that says nothing will start, and this route then starts a full auto-mode session as soon as the next Leadwright iterate wires up the call. Today Leadwright's item executor ends such items, which narrows the gap, but the WebUI side does not enforce it. The header's project name is also never compared with work.project.",
+          "suggestion": "Bind consent to the wording: refuse (and show MISMATCH_WARNING for) a task_proposal whose reason does not start with the header the start contract expects for work.kind and work.project, or carry a header/contract version in the item and require it in checkApproval. Write down in the ADR that items approved before that version never start.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/external/assistant-work/route.ts",
+          "line": 92,
+          "finding": "FR-01.82 promises a start 'once per request', but once-only is enforced per idempotency key, and for a proposal the key is task-proposal:<assistant>:<itemId>. If Leadwright later links the same request to a new approved item, that is a new key; APPROVED_REQUEST_STATES (approval-check.ts:18) still accepts 'proposed'/'converted', so the replay check passes and a second session starts for the same requestId. Nothing in the WebUI looks up an earlier start by (assistant, requestId).",
+          "suggestion": "Under the ledger lock, also refuse a new key when a ledger entry or a card's assistantWork already holds the same assistant and requestId (store requestId in LedgerEntry). Add a test with item-1 started, then item-2 approved for the same request: expect no second spawn.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "performance",
+          "file": "server/src/routes/org-work-proposal.ts",
+          "line": 19,
+          "finding": "workProposalText calls readWorkSnapshot once per task_proposal item while the Inbox is listed. Each call re-reads leadwright.json and schema-validates every assistant, every item and every start list. The Inbox list therefore costs O(items x file size) per GET, and every invalid part logs one warning per item, so many proposals mean many reads and much log noise.",
+          "suggestion": "Read the document once per assistantItems() call (or add a readWorkSnapshot variant that returns all requests from one validated read) and pass the requests map into workProposalText.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-work/route.ts",
+          "line": 208,
+          "finding": "On the path where the spawn threw but a claude process came up, kill() is fire-and-forget (errors swallowed, exit not awaited). takeBack then deletes the card and REMOVES the key. If the kill did not take, or the process outlives it for a moment, a resent request starts a second session on a new task id while the first still runs. That breaks the 'never a second process' rule of AC3 on this path.",
+          "suggestion": "When a claude process was seen after a failed spawn, keep the ledger key reserved (do not call ledger.remove) unless ptyManager.get(taskId) is undefined after the kill, or wait for the exit listener before freeing the key.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-work/route.ts",
+          "line": 76,
+          "finding": "A ledger entry, or a card that has not spawned yet, from another server instance counts as running (and blocks shells in wiring.ts:93 via pending()) for as long as process.kill(pid, 0) succeeds. Windows reuses PIDs quickly, so after a crash an unrelated process with the recycled PID keeps the running slot and the shell refusal alive indefinitely. This fails closed, but it is an availability trap with no way out short of marking the card Done.",
+          "suggestion": "Also expire foreign entries after a bound (e.g. a reserved entry older than the lock's stale time), or record the process start time with the pid and compare it.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-work/targets.ts",
+          "line": 62,
+          "finding": "pickLifecycle returns null for an unreadable or unknown campaign status. holdCampaign accepts null (it refuses only 'complete'), activates the campaign, and on failure reverts it to 'draft' even though it was never draft. The comment says 'not be complete', but an unknown state is not a known-good state.",
+          "suggestion": "Refuse with campaign_unavailable when before === null, and revert to `before` rather than a literal 'draft'.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/external/assistant-work/approval-check.ts",
+          "line": 30,
+          "finding": "The title is compared only when the stored request has one. Without it, body.title is any string of up to 200 characters from the caller and becomes the card title unfiltered (only the --name argv goes through sessionName). The plan review listed 'title unchecked' as fixed, but the fix depends on the request carrying a title.",
+          "suggestion": "Require request.title !== undefined && request.title === body.title, or apply the prompt's visible-one-line rule to the title before store.create.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-work/ledger.ts",
+          "line": 67,
+          "finding": "onCompromised only logs. proper-lockfile's default throws, so a compromised lock (an event-loop stall past `stale`, or a second server taking the lock over) lets the in-flight check-and-start continue without mutual exclusion, which is the double-start case the lock exists for.",
+          "suggestion": "Set a flag in onCompromised and check it right before ptyManager.spawn (refuse start_failed and take back), so a start never goes ahead on a lock it lost.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/assistant-work/route.ts",
+          "line": 148,
+          "finding": "spawnSession is about 77 lines, with try/try/catch nesting three levels deep, and mixes four phases: record, pre-spawn re-check, spawn, and rollback or confirm. The ordering is load-bearing (no await between the re-check and the spawn), which makes the length risky to edit.",
+          "suggestion": "Extract recordStart(...) (create/patch/ledger/persist/activate, returning a rollback) and confirmStarted(...); keep the synchronous re-check plus spawn block inline with its comment.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-07T14:44:11.272699+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "Architecture rules check: .shipwright/agent_docs/conventions.md in the worktree has no shipwright:architecture-rules block (grep found no marker), so no rules were declared and none were checked. The diff edits CLAUDE.md rules 1 and 17 to add this route as a second narrow exception; the change is consistent with the ADR named in the spec. Checked and found sound: daemon-token-only auth runs before the body limit; parseWorkBody rejects unknown fields; key and digest are re-derived on the server; the stored request is compared field by field; the stage/state/decidedBy/operatorOnly matrix; byte-exact start list plus own-real-path, home, protected-folder, write-root and leads-writer checks; argv with no shell, --permission-mode auto and the Windows round-trip test; the create gate refuses a shell while a start is in flight; the synchronous re-check before the spawn; refreshRowFromDisk merges rather than overwrites, so a Done during the awaits is seen; exit listener meta identi […truncated]"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "server/src/external/assistant-work/targets.ts",
+          "line": null,
+          "finding": "Claim under doubt: a campaign start never attaches a second session to a campaign that already has a running loop — CAMPAIGN_SLUG_RE (prompt-check.ts) allows upper case and a trailing dot ('Demo', 'demo.'). holdCampaign (targets.ts) resolves the folder with the JS realpathSync, which keeps the case you pass in and accepts the trailing dot, because Win32 path normalisation strips it. The folder therefore resolves and campaign.md exists, and the lifecycle 'active' is allowed. The guard is `readLoopAttachments(...).has(slug)`, a byte-exact Set built from folder names and spec_path segments ('demo'). So `--campaign Demo` or `--campaign demo.` on Windows passes the 'no running loop' check while 'demo' is attached. If that loop is the operator's own run and not a ledger entry, runningPerProject does not stop it either, and a second autonomous orchestrator starts on a live campaign. Leadwright's campaignExists takes the slug as given and passes too.",
+          "suggestion": "Resolve with realpathSync.native and refuse unless path.basename(dir) === slug byte for byte (or refuse slugs ending in '.' and compare case-sensitively against the directory listing), then use that canonical name for the loop check. Add a test with 'Demo' and 'demo.' against an attached 'demo'.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "server/src/external/assistant-work/route.ts, errors.ts, contracts/assistant-work.contract.json",
+          "line": null,
+          "finding": "Claim under doubt: start_failed / request_not_found mean 'final for this body' (contract rule: only limit_reached is retryable) — Several transient conditions that record nothing are answered with a final code. (1) The ledger file lock gives up after about 10 s (20 retries, at most 500 ms each), but a lock left by a crashed server stays stale for 60 s. Every request in that window gets start_failed with no ledger entry. (2) A spawn throw is taken back fully. route-once.test.ts says 'so the request can be sent again', yet the answer is start_failed. (3) leadwright.json read as 'unusable' during a concurrent Leadwright replace (EBUSY/EPERM on Windows) gives start_failed. Read as 'absent' it gives request_not_found. (4) A claude executable that cannot be resolved for a moment gives start_failed. The same code also means 'an earlier start did not finish; never started again', which really is final. Leadwright cannot tell the two apart, so following the contract it permanently drops approved work that was never started.",
+          "suggestion": "Split the code: a retryable error (e.g. 'start_unavailable', 503) for failures that left no ledger entry, and keep start_failed for the never-again case. Alternatively, change the contract text to say start_failed is retryable when nothing was recorded. Leadwright's caller is not built yet, so this is cheap now.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius",
+          "file": "server/src/external/assistant-work/project-check.ts",
+          "line": null,
+          "finding": "Claim under doubt: no session starts in a folder an assistant could have prepared (planted hooks/settings) — checkProject tests only the requesting assistant's writeRoots against the project. Other assistants are tested only against the leads folder. Scenario: assistant B (any stage, even 'watches') has a writeRoot inside project P and writes P/.claude/settings.json with a hook, or a CLAUDE.md instruction. Acting assistant A has P on its start list and starts an unattended `--permission-mode auto` session there. B's hook then runs with the operator's rights, unseen. In addition, real() falls back to path.resolve when the full path does not exist. A writeRoot like `C:\\links\\j\\.claude` (where j is a junction to P) or `C:\\PROJEC~1\\.claude`, with .claude not yet created, is therefore not resolved and not seen as inside P.",
+          "suggestion": "Test every assistant's writeRoots against the project, the same way the existing loop does for the leads folder. In real(), realpath the deepest existing ancestor and append the rest. If checking only the requester stays the decision, rebut it explicitly against the cross-assistant scenario, not just 'as the contract says'.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "server/src/external/assistant-work/approval-check.ts, targets.ts, .shipwright/planning/01-adopted/spec.md (FR-01.82 row)",
+          "line": null,
+          "finding": "Claim under doubt: FR-01.82: 'one that proposes starts it after the operator approved the shown command' and 'a pull request is only worked on after the operator approved it in the Inbox' — (a) For a request without operatorOnly, checkApproval accepts decidedBy 'operator-turn:*', which is a Go typed in the assistant's own session. Only the Inbox path guarantees that the server's own approvalStatement (folder) and the verified full command were shown. In a session, what the operator saw before typing Go is whatever the assistant relayed, so the digest binds a text the operator may never have read. (b) The pull-request protection (cardNeedsOperator) applies only to kind 'fix'. An acting assistant can use kind 'iterate' with 'Review and merge PR #12 ...' and start with no approval at all. The quoted card text of a 'fix' is also never compared with the triage card, so 'copied from the triage card' can be false.",
+          "suggestion": "(a) Show that Leadwright's session Go presents the stored command and folder verbatim (not model-relayed), or require decidedBy 'you' for work requests. (b) Narrow the FR row to 'a triage card about a pull request', or add an iterate-text check. Optionally check that the fix quote equals the card's title/detail.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/external/assistant-work/limits.ts, wiring.ts",
+          "line": null,
+          "finding": "Claim under doubt: another server's running slot is freed once that server is gone — On a normal WebUI restart the ptys die. onExit only queues a ledger write under the file lock, and nothing awaits it at shutdown, so endedAt is usually not written. After the restart the new instance id makes those entries 'foreign', and isRunning then rests on pidAlive(old server pid) for up to 48 h (5 min if reserved). Windows reuses PIDs quickly, so a reused PID blocks the project slot or one of the two global slots for up to two days. It fails closed (limit_reached), but silently.",
+          "suggestion": "Store the owner's process start time with the pid and compare it, or record the server's own entries as ended when it shuts down. Otherwise accept and document it.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/external/assistant-work/prompt-check.ts",
+          "line": null,
+          "finding": "Claim under doubt: an iterate text carries no option for the skill — OPTION_INSIDE `(^|\\s)--\\S` only catches '--' after whitespace or at the start. Texts like '(--campaign other)', '\"--no-review\"' or ',--skip-tests' pass. /shipwright-iterate reads its arguments through the model, so such tokens can still steer the skill's mode for an acting assistant whose text nobody reads.",
+          "suggestion": "Use `(?<![A-Za-z0-9])--[A-Za-z]` (or refuse any '--' in the text), or state that the filter is heuristic and rest the claim on the ADR's residual risk 1.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-07T14:43:25.652043+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 11,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "regression |",
+          "file": "server/src/routes/org-assistant-items.ts` (the `messageText:` line)",
+          "line": null,
+          "finding": "workProposalText` is applied to every `task_proposal` item that carries an `answerSha256`, not only work proposals. A plain \"create task\" proposal (FR-01.79 flow) also has an `answerSha256` and its request has no `work` field, so `workProposalText` returns `MISMATCH_WARNING` — the Inbox now tells the operator \"Do not approve it\" for ordinary, perfectly valid task proposals. That is a behavior change for existing non-work proposals and directly contradicts the intent (warn only when the shown text is not what would start).",
+          "suggestion": "Gate the call on the stored request actually being a work request (e.g. pass the request's `work.kind` through, or have `workProposalText` distinguish \"not a work proposal → show reason as before / null\" from \"work proposal whose text mismatches → warning\").",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug |",
+          "file": "server/src/external/assistant-work/project-check.ts` — `if (isWithin(project, real(deps.homeDir))) return refuse(\"the home folder or a folder above it\")",
+          "line": null,
+          "finding": "Assuming `isWithin(child, parent)` means \"child inside parent\", this line refuses a project inside home but not one above home. The route-targets test \"lies above the home folder\" passes only by accident, because that fixture's root also contains the data folder (a `protectedDirs` overlap). A project that is a strict ancestor of the home folder without overlapping any protected dir would be accepted, contradicting the check's own message (\"the home folder or a folder above it\") and the plan-review intent.",
+          "suggestion": "Also refuse when `isWithin(real(deps.homeDir), project)` (home inside project), and add a fixture whose ancestor-of-home project does not overlap any protected dir.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "server/src/external/assistant-work/approval-check.ts` — the title comparison `request.title !== undefined && request.title !== body.title",
+          "line": null,
+          "finding": "When the stored request carries no `title`, the body's `title` is unconstrained (it is not part of the digest), so the daemon can name the task card anything, including a title that misrepresents the session in the operator's task list. The digest covers kind/project/prompt only, by design, so the title check should not silently weaken when the stored request omits the title.",
+          "suggestion": "Require `request.title === body.title` in both directions (refuse a body title when the stored request has none), or default the card title from the stored request instead of the body.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "server/src/routes/__tests__/org-work-proposal.test.ts",
+          "line": null,
+          "finding": "The suite never exercises a non-work task proposal (an item whose request has no `work` field), so the regression above would pass unnoticed. All three tests use the work fixture.",
+          "suggestion": "Add a case where a task_proposal's request is an ordinary create-task request and assert `messageText` is the reason (or the pre-change behavior), not `MISMATCH_WARNING`.  What is solid: the once-only machinery (ledger + idempotency key + in-flight gate), the no-await window between re-check and spawn, the argv construction and Windows round-trip tests, the fail-closed snapshot reader, the create-gate shell refusal, `Done`-ends-terminal, and the tampered-body matrix are all genuinely behavioral and match AC1–AC5 closely. The contract-sync test that pins the JSON contract to the code is a nice guard.  Overall: the feature core is sound and well tested; fix the Inbox warning over-reach (and the ancestor-of-home gap) before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "server/src/external/assistant-work/route.ts",
+          "line": 93,
+          "finding": "The ledger deduplicates by HTTP idempotency key, not by stored request identity. If a request starts while the assistant is acting and is later linked to an approved proposal, the same request gets a different valid key. Once the first session exits, the second key can start another process for that request, contrary to AC3 and FR-01.82.",
+          "suggestion": "Persist `(assistant, requestId)` in the ledger and check it under the same lock regardless of which key the caller supplies. Test an acting request that is replayed after it gains an approval item.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "server/src/external/assistant-work/route.ts",
+          "line": 101,
+          "finding": "Replay treats any terminal on the card as proof that the work session started. If the server crashes after persisting the reservation but before spawning Claude, the recovered card can later acquire an ordinary shell. A replay then returns `started: true, reused: true` for a work session that never ran. For a fix request, it can also promote the triage item, violating AC4.",
+          "suggestion": "Require durable start evidence or a live process identified as the process created by this reservation. Add a restart test that loads a reserved card, opens an ordinary shell, and verifies that replay neither reports success nor promotes the item.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "server/src/external/assistant-work/route.ts",
+          "line": 208,
+          "finding": "When spawn throws after creating a process, cleanup ignores an asynchronous kill failure and proceeds to delete the card and release the key. If the kill throws synchronously, cleanup is skipped instead. In the first case, a retry can start a second process while the first is still running; the existing test covers only successful cleanup.",
+          "suggestion": "Retain the reservation whenever a process appeared or its creation is uncertain. Handle both synchronous and asynchronous kill failures, and keep the process tracked until its exit is confirmed. Test a late spawn failure followed by a failed kill.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "security",
+          "file": "server/src/external/assistant-work/route.ts",
+          "line": 181,
+          "finding": "The route uses the approval, assistant stage, project permissions, and triage classification checked earlier, even though it awaits campaign locking and task-store I/O before spawning. A revocation during those waits does not stop the launch: the final checks cover only the task, terminal, and folder path. For example, an operator can switch an assistant to `watches` while a campaign lock is pending and still get a session started with operator rights.",
+          "suggestion": "Re-read and revalidate the authorization and target state after the last asynchronous preparation step, immediately before spawn. If those checks fail, roll back the reservation, card, and any campaign activation.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/external/assistant-work/route.ts",
+          "line": 75,
+          "finding": "Marking a card Done immediately frees its running slot, even though `/close` schedules terminal termination for later. A new request can start in the same project during that gap, exceeding the one-running-session limit. The limit test explicitly expects the slot to free while the old PTY is still present.",
+          "suggestion": "Count the original process until it exits or is confirmed dead, regardless of the card state. Update the test to expect `limit_reached` before exit and a successful start afterward.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/external/assistant-work/route.ts",
+          "line": 228,
+          "finding": "A transient promotion failure can leave a successfully started fix unpromoted indefinitely. The endpoint returns success and does not schedule a retry; promotion is only attempted again if the caller happens to replay the successful request. That leaves AC4 incomplete on a routine tool failure.",
+          "suggestion": "Persist pending promotion work with the started entry and retry it after transient failures and on restart. Treat an already-promoted item as success only when it points to the expected `EXT:<taskId>`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "security",
+          "file": "server/src/routes/org-work-proposal.ts",
+          "line": 25,
+          "finding": "The Inbox verifies the command suffix and digest but returns the rest of `reason` unchecked. A proposal can therefore display a header naming project A while the request and digest are bound to project B. The command is shown uncut, but the operator is misled about where it will run.",
+          "suggestion": "Derive the displayed project header from the same validated request as the command, or require the entire displayed text to match a canonical rendering. Add a test with the correct command and digest but the wrong project in the header.  Overall assessment: Ship with fixes. The server-side launch approach matches the specification, but the authorization, idempotency, and lifecycle gaps need to be closed before unattended starts are enabled. SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-07T14:35:07.275206+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Reviewing the diff against the six acceptance criteria and the plan-review findings.\n\n**Findings**\n\n- Category: regression | Severity: medium\n  File: `server/src/routes/org-assistant-items.ts` (the `messageText:` line)\n  Finding: `workProposalText` is applied to **every** `task_proposal` item that carries an `answerSha256`, not only work proposals. A plain \"create task\" proposal (FR-01.79 flow) also has an `answerSha256` and its request has no `work` field, so `workProposalText` returns `MISMATCH_WARNING` — the Inbox now tells the operator \"Do not approve it\" for ordinary, perfectly valid task proposals. That is a behavior change for existing non-work proposals and directly contradicts the intent (warn only when the shown text is not what would start).\n  Suggestion: Gate the call on the stored request actually being a work request (e.g. pass the request's `work.kind` through, or have `workProposalText` distinguish \"not a work proposal → show reason as before / null\" from \"work proposal whose text mismatches → warning\").\n\n- Category: bug | Severity: low\n  File: `server/src/external/assistant-work/project-check.ts` — `if (isWithin(project, real(deps.homeDir))) return refuse(\"the home folder or a folder above it\")`\n  Finding: Assuming `isWithin(child, parent)` means \"child inside parent\", this line refuses a project *inside* home but not one *above* home. The route-targets test \"lies above the home folder\" passes only by accident, because that fixture's root also contains the data folder (a `protectedDirs` overlap). A project that is a strict ancestor of the home folder without overlapping any protected dir would be accepted, contradicting the check's own message (\"the home folder or a folder above it\") and the plan-review intent.\n  Suggestion: Also refuse when `isWithin(real(deps.homeDir), project)` (home inside project), and add a fixture whose ancestor-of-home project does not overlap any protected dir.\n\n- Category: edge-case | Severity: low\n  File: `se […truncated]\n\n[openai] - Category: spec\n  Severity: high\n  File: `server/src/external/assistant-work/route.ts:93`\n  Finding: The ledger deduplicates by HTTP idempotency key, not by stored request identity. If a request starts while the assistant is acting and is later linked to an approved proposal, the same request gets a different valid key. Once the first session exits, the second key can start another process for that request, contrary to AC3 and FR-01.82.\n  Suggestion: Persist `(assistant, requestId)` in the ledger and check it under the same lock regardless of which key the caller supplies. Test an acting request that is replayed after it gains an approval item.\n\n- Category: bug\n  Severity: high\n  File: `server/src/external/assistant-work/route.ts:101`\n  Finding: Replay treats any terminal on the card as proof that the work session started. If the server crashes after persisting the reservation but before spawning Claude, the recovered card can later acquire an ordinary shell. A replay then returns `started: true, reused: true` for a work session that never ran. For a fix request, it can also promote the triage item, violating AC4.\n  Suggestion: Require durable start evidence or a live process identified as the process created by this reservation. Add a restart test that loads a reserved card, opens an ordinary shell, and verifies that replay neither reports success nor promotes the item.\n\n- Category: bug\n  Severity: high\n  File: `server/src/external/assistant-work/route.ts:208`\n  Finding: When spawn throws after creating a process, cleanup ignores an asynchronous kill failure and proceeds to delete the card and release the key. If the kill throws synchronously, cleanup is skipped instead. In the first case, a retry can start a second process while the first is still running; the existing test covers only successful cleanup.\n  Suggestion: Retain the reservation whenever a process appeared or its creation is uncertain. Handle both synchronous and asynchronous kill failur […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T14:29:29.404237+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T14:16:55.266296+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T14:16:55.399754+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

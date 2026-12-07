@@ -46,6 +46,9 @@ import { orgWriteGuard } from "../../routes/org-write-guard.js";
 import type { PtyManager } from "../../terminal/pty-manager.js";
 import { isClaudeProgram } from "../../terminal/shell-kind.js";
 import type { MiddlewareHandler } from "hono";
+import { wireAssistantWork, type AssistantWorkWiringDeps } from "../assistant-work/wiring.js";
+import type { WorkProject } from "../assistant-work/project-check.js";
+import type { WorkStore } from "../assistant-work/route.js";
 import { classifyAssistantTask, shellRefusalFor, type ReadStateFn } from "./assistant-task.js";
 import { resolveClaudeExecutable } from "./claude-launch.js";
 import { createStartAuth } from "./start-auth.js";
@@ -62,7 +65,11 @@ const EXIT_RETRY_MS = 2_000;
 export const WEBUI_CHECKOUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 
 export interface AssistantStartWiringDeps {
-  store: LivenessStore & Pick<WakeCloseStore, "patch">;
+  store: LivenessStore & Pick<WakeCloseStore, "patch"> & WorkStore;
+  /** FR-01.82: the registered projects an assistant work start may use; without them none starts. */
+  projects?: () => WorkProject[];
+  /** Test seams of the work route. */
+  workOverrides?: AssistantWorkWiringDeps["overrides"];
   ptyManager: PtyManager;
   policy: TrustedOriginPolicy;
   /** The WebUI's data folder (`config.registryDir`): audit file, task list. */
@@ -100,9 +107,13 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
 
   // The in-memory row is stale until a refresh: a claim the daemon just wrote is on disk only.
   const claimOnDisk = deps.claimOnDisk ?? createTaskClaimOnDisk(path.join(deps.dataDir, "sdk-sessions.json"));
+  // FR-01.82: work sessions assistants start in projects (ordinary cards, own route).
+  const work = wireAssistantWork({ store: deps.store, ptyManager: deps.ptyManager, dataDir: deps.dataDir, leadsRoot: deps.leadsRoot, projects: deps.projects, jsonlExistsOnDisk: deps.jsonlExistsOnDisk, overrides: deps.workOverrides });
   deps.ptyManager.setCreateGate((taskId) => {
     const task = deps.store.get(taskId);
     if (task === undefined) return null;
+    const starting = work.shellRefusal(task);
+    if (starting !== null) return starting;
     const fromMemory = shellRefusalFor(verdictOf(task));
     if (fromMemory !== null) return fromMemory;
     const disk = claimOnDisk(taskId);
@@ -144,7 +155,10 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
   });
   // Wake-session WU 4: the daemon-token-only close of a wake task (ends its terminal); the in-session `task done` uses /close.
   router.route("/", createWakeCloseRouter({ store: deps.store, ptyManager: deps.ptyManager, verifyToken: (presented) => verifyDaemonToken(presented) }));
+  router.route("/", work.router);
   const launchRefusal = (task: ExternalTask): string | null => {
+    const refused = work.launchRefusal(task);
+    if (refused !== null) return refused;
     const kind = verdictOf(task).kind;
     return kind === "assistant" ? "assistant_task_uses_start_route" : kind === "unknown" ? "leadwright_state_unusable" : null;
   };
@@ -153,6 +167,7 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
   const livenessRouter = createLivenessRouter({ ...liveness, auth });
   // Claude Code's process is gone (closed, reaped, exited): a started, unfinished session is interrupted.
   deps.ptyManager.setExitListener((taskId, meta) => {
+    work.onExit(taskId, meta);
     // Only the run this very pty was spawned for: a late exit never marks a newer start.
     const runId = SPAWNED_RUNS.get(meta);
     const task = deps.store.get(taskId);
