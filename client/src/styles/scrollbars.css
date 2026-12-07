@@ -28,6 +28,4 @@
 /* dark / photo scrollers: board columns, Inbox and Triage lists, Mission feed,
    terminal side panels, navigation */
 .sb-on-dark,
-.mc-feed-scroll,
-.mc-hero,
-.mc-gate-scroll { --sb-thumb: var(--sb-thumb-on-dark); }
+.mc-hero { --sb-thumb: var(--sb-thumb-on-dark); }
