@@ -4,7 +4,6 @@
  * extensions: the defect is the serializer's normalisation, so a mock would
  * prove nothing.
  */
-// @covers FR-01.35
 import { describe, expect, it } from "vitest";
 import { Editor } from "@tiptap/core";
 

@@ -946,7 +946,7 @@ write (creation, sub-iterate/step status, `active → complete`).
   `iterate-2026-06-04-md-editor-toolbar`.
 - (E) **(iterate-2026-11-17-md-editor-table-editing)** Given a Markdown file with tables is open in the editor, when it is saved after edits, then a table you did not touch is saved exactly as it was written and a table you did change keeps its original column alignment, so the review shows only the rows that really differ.
 - (E) **(iterate-2026-11-17-md-editor-table-editing)** Given a table cell contains a line break, when the file is saved from the editor, then the table stays a normal Markdown table, and when you choose to edit the table under the cursor as Markdown, then any problem is shown before the change is applied.
-- (E) Saving a markdown file from the rich-text editor writes every part the user did not change exactly as it was in the file, and saving without a change alters nothing.
+- (E) Given a markdown file is open in the rich-text editor, when the user saves it, then parts they did not change are written exactly as they were in the file, any part the editor cannot safely keep that way is shown as changed in the pre-save diff, and saving without a change alters nothing.
 
 Added by `iterate-2026-06-03-smartviewer-markdown-editor`. The first project-file
 write surface; gated, path-guarded, and concurrency-safe.

@@ -45,3 +45,6 @@ Playwright: open a file with the constructs, edit one paragraph, save, compare b
 
 - Line-level three-way merge (diff3) of O, B, C without block structure.
 - Carry source positions on ProseMirror nodes and serialize unchanged nodes from source.
+
+Goal: saving from the rich-text editor leaves every unchanged part of a markdown file byte for byte.
+Reason: the editor rewrote untouched parts, so the real edit drowned in the pre-save diff.

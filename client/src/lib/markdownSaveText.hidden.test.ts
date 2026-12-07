@@ -2,7 +2,6 @@
  * markdownSaveText.hidden.test.ts — content the editor does not show must
  * survive every edit around it (FR-01.35, iterate-2026-12-07-markdown-save-fidelity).
  */
-// @covers FR-01.35
 import { describe, expect, it } from "vitest";
 import { Editor } from "@tiptap/core";
 

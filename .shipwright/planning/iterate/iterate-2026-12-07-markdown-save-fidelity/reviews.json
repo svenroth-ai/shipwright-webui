@@ -263,7 +263,7 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-07T22:34:38.262978+00:00",
+      "completed_at": "2026-12-07T22:59:41.312825+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
@@ -274,7 +274,7 @@
           "ac": "item-1",
           "verdict": "matches",
           "diff_location": "client/src/lib/markdownSaveText.ts",
-          "reason": "Saving with no change returns the loaded file byte for byte. After an edit, untouched blocks and gaps are copied from the original source with their own line endings, and a per-line emission count stops loss or duplication. When the read-back gate fails the fallback rewrites in the editor style, which the spec allows and the diff shows.",
+          "reason": "With no edit the file is returned as it was. With an edit, unchanged blocks are copied from the original source and hidden lines between blocks are never dropped. A part that cannot be kept safely is written as editor output into the same string the pre-save diff renders and Save writes, so the diff shows it as changed.",
           "weakens": false
         }
       ]
