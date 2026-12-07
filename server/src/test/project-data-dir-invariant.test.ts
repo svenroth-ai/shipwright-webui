@@ -19,6 +19,7 @@ const ALLOWED = new Map<string, string>([
   ["terminal/image-paste.ts", "regular-project pastes dir + gitignore hint"],
   ["routes/projects.ts", "regular-project .code-workspace bootstrap (only for `shared` projects)"],
   ["core/leadwright-cli-env.ts", "Leadwright's default task list ~/.shipwright-webui/sdk-sessions.json, compared, never written"],
+  ["external/assistant-work/wiring.ts", "the GLOBAL ~/.shipwright-webui dir, refused as a place for work sessions, never written"],
 ]);
 
 function walk(dir: string, out: string[] = []): string[] {
