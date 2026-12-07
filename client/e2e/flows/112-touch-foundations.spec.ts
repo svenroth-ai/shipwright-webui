@@ -72,11 +72,11 @@ test.describe("phone with touch", { tag: ["@FR-01.38"] }, () => {
     await sweep(page, board!, () => measure(page, "smallFields(16)"));
   });
 
-  test("text is at least 12px", async ({ page }) => {
+  test("text is at least 12px on a phone", async ({ page }) => {
     await sweep(page, board!, () => measure(page, "smallText(12)"));
   });
 
-  test("title bar controls do not overlap", async ({ page }) => {
+  test("title bar controls do not overlap on a phone", async ({ page }) => {
     await sweep(page, board!, () => measure(page, "overlappingControls()"));
   });
 
@@ -134,7 +134,7 @@ test.describe("desktop with a mouse", { tag: ["@FR-01.38"] }, () => {
   test.use({ viewport: DESKTOP });
   test.setTimeout(180_000);
 
-  test("text is at least 12px", async ({ page }) => {
+  test("text is at least 12px with a mouse", async ({ page }) => {
     await sweep(page, board!, () => measure(page, "smallText(12)"));
   });
 
@@ -184,7 +184,7 @@ test.describe("phone landscape with side insets", { tag: ["@FR-01.38"] }, () => 
     await sweep(page, board!, () => measure(page, "insideInsets(47)"));
   });
 
-  test("title bar controls do not overlap", async ({ page }) => {
+  test("title bar controls do not overlap in phone landscape", async ({ page }) => {
     await sweep(page, board!, () => measure(page, "overlappingControls()"));
   });
 
