@@ -72,8 +72,9 @@ export async function holdCampaign(projectRoot: string, slug: string, lock: Camp
   return {
     activate: () => {
       if (before === "active") return;
-      setCampaignStatus(dir, "active");
+      // Marked first: a write that fails half-way is taken back too.
       activated = true;
+      setCampaignStatus(dir, "active");
     },
     revert: () => {
       if (!activated) return;

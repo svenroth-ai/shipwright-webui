@@ -9,6 +9,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLedger } from "./ledger.js";
 import { arrange, fixture, harness, TRIAGE_ID, writeCampaign, writeCard, type Fixture } from "./work.test-fixtures.js";
 
+const failing = vi.hoisted(() => ({ afterStatusWrite: false }));
+vi.mock("../../core/campaign-write.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../core/campaign-write.js")>();
+  return {
+    ...real,
+    setCampaignStatus: (...args: Parameters<typeof real.setCampaignStatus>) => {
+      real.setCampaignStatus(...args);
+      if (failing.afterStatusWrite) {
+        failing.afterStatusWrite = false;
+        throw new Error("failed after writing");
+      }
+    },
+  };
+});
+
 let fx: Fixture;
 beforeEach(() => {
   fx = fixture();
@@ -50,6 +65,16 @@ describe("what changes while a start waits", () => {
     writeCampaign(fx.project, "active", "demo");
     const h = await harness(fx);
     expect((await h.post(arrange(fx, { kind: "campaign", campaign: alias }))).json.error).toBe("campaign_unavailable");
+    expect(h.spawn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.82
+  it("takes back a campaign activation that failed after writing", async () => {
+    const md = writeCampaign(fx.project, "draft");
+    const h = await harness(fx);
+    failing.afterStatusWrite = true;
+    expect((await h.post(arrange(fx, { kind: "campaign" }))).json.error).toBe("start_failed");
+    expect(readFileSync(md, "utf8")).toContain("status: draft");
     expect(h.spawn).not.toHaveBeenCalled();
   });
 

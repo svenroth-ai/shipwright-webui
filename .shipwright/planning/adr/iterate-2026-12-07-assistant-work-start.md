@@ -22,6 +22,10 @@ The command was written by a model. It is not trusted; it is compared. The route
 - `start_failed` covers passing faults (lock busy, state file being replaced, spawn error) as well as "never again". Sending the same body again is always safe, so the caller may retry a bounded number of times.
 - The option filter on the free text matches Leadwright's rule and is a heuristic, not a boundary.
 - After a WebUI restart a slot stays taken if the old server's process id has been reused, for at most 48 hours.
+- Deliberate: a recorded key whose card is gone (crash, or the card was deleted) is refused for good; never twice
+  matters more than once for sure. A repeat of a started request tries the triage promotion again, and the triage tool
+  refuses it when the card is already taken up. The state file is read without a race-free link check on Windows;
+  whoever can swap that file can also edit it, and no assistant may write its folder.
 - A failed triage promotion is retried only when the same request is sent again. The task link keeps the card from being taken up twice meanwhile.
 
 ## Alternatives rejected

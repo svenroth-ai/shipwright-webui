@@ -70,6 +70,15 @@ describe("one session per request", () => {
   });
 
   // @covers FR-01.82
+  it("never starts again a key that was recorded but whose card was never saved", async () => {
+    const h = await harness(fx);
+    const body = arrange(fx);
+    createLedger(fx.data).put({ key: body.idempotencyKey, assistant: "planner", requestId: "req-1", project: fx.project, sha256: body.sha256, taskId: "never-saved", at: new Date().toISOString(), state: "reserved", owner: { pid: 1, instance: "gone" } });
+    expect((await h.post(body)).json.error).toBe("idempotency_conflict");
+    expect(h.spawn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.82
   it("starts nothing when its ledger cannot be read", async () => {
     writeFileSync(path.join(fx.data, LEDGER_FILE), "{broken");
     const h = await harness(fx);
