@@ -1,0 +1,105 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-07-org-ui-fixes",
+    "date": "2026-12-07",
+    "unit": {
+      "status": "passed",
+      "passed": 12344,
+      "skipped": 52,
+      "total": 12396
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 7,
+      "skipped": 0,
+      "total": 7
+    },
+    "design_fidelity": {
+      "status": "passed",
+      "passed": 3,
+      "total": 3
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Assistant page styled on a direct load",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/114-org-ui-fixes.spec.ts direct-load test PASSED"
+        },
+        {
+          "behavior": "A lazy page or part missing a stylesheet fails the build",
+          "disposition": "tested",
+          "evidence": "client/src/test/lazy-route-stylesheets.test.ts both tests PASSED"
+        },
+        {
+          "behavior": "Org title bar buttons at 4.5:1, also hovered",
+          "disposition": "tested",
+          "evidence": "e2e 114 contrast test PASSED; OrgPage.test.tsx PASSED"
+        },
+        {
+          "behavior": "Watched by in the tab row from 600px, in Info below",
+          "disposition": "tested",
+          "evidence": "WatchedByControl.placement.test.tsx and e2e 114 boundary test PASSED"
+        },
+        {
+          "behavior": "Choose and stop a watcher by mouse, touch and keyboard",
+          "disposition": "tested",
+          "evidence": "e2e 114 desktop and phone tests PASSED"
+        },
+        {
+          "behavior": "Stage hints and error texts kept; nothing without Leadwright",
+          "disposition": "tested",
+          "evidence": "WatchedByControl.test.tsx and e2e 114 PASSED"
+        },
+        {
+          "behavior": "A change error survives a move and a failed re-read",
+          "disposition": "tested",
+          "evidence": "WatchedByControl.test.tsx PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 7,
+        "tested": 7,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 7,
+        "covered_acs": 7
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "node .shipwright/runs/iterate-2026-12-07-org-ui-fixes/f05.mjs",
+      "exit_code": 0,
+      "tests_run": 7,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\org-ui-fixes\\.shipwright\\runs\\iterate-2026-12-07-org-ui-fixes\\surface_verification.log",
+      "timestamp": "2026-12-07T22:43:18.375Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-07-org-ui-fixes",
+    "commit": "60d2324190e98c3b9e756344b382985b04b4a980",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

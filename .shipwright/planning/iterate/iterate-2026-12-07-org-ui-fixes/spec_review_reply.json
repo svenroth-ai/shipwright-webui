@@ -1,0 +1,12 @@
+{
+  "stage": "spec-compliance",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "All 7 acceptance criteria are present, faithful and in scope: assistant page imports its stylesheets; guard with known-bad self-test also found the edit dialog case; Org header uses chrome-dark-controls; the chip is in the tab row from 600px and in the active Info panel below it; mouse, touch and keyboard covered; hints and error texts unchanged.",
+  "ac_verdicts": [
+    {"ac": "FR-01.71.AC68", "verdict": "matches", "diff_location": "client/src/components/external/WatchedByControl.tsx", "reason": "The chip names the watcher and the menu shows every choice with its stage; the closed chip no longer shows the current watcher's stage, so the new text promises less than the old one.", "weakens": true},
+    {"ac": "item-2", "verdict": "matches", "diff_location": "client/src/components/external/mission/MissionTabRow.tsx", "reason": "Tab row from 600px, active Info panel below it.", "weakens": false},
+    {"ac": "item-3", "verdict": "matches", "diff_location": "client/src/pages/AssistantPage.tsx", "reason": "Stylesheets imported statically.", "weakens": false},
+    {"ac": "item-4", "verdict": "matches", "diff_location": "client/src/pages/OrgPage.tsx", "reason": "chrome-dark-controls on the actions group.", "weakens": false}
+  ]
+}

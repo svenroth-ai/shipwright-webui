@@ -20,6 +20,8 @@ import { BookOpen } from "lucide-react";
 import { MissionSegmented, type SegmentOption } from "./MissionSegmented";
 import { useMissionContext } from "../../../hooks/useMissionContext";
 import { useStandaloneView } from "../../../lib/standaloneView";
+import { useWidthClass } from "../../../hooks/useWidthClass";
+import { WatchedByControl } from "../WatchedByControl";
 
 export type MissionTab = "mission" | "files";
 
@@ -45,6 +47,8 @@ interface Props {
 export function MissionTabRow({ value, onChange, taskId }: Props) {
   const context = useMissionContext(taskId);
   const standaloneView = useStandaloneView();
+  // On a phone "Watched by" is in the Info view (MissionInfoPanel) — same 600px class there.
+  const phone = useWidthClass() === "compact";
 
   // Hide ONLY on an explicit `false` from the resolver: while the query is
   // loading, or if it fails, the tab stays — hiding a useful tab on an unknown
@@ -69,6 +73,7 @@ export function MissionTabRow({ value, onChange, taskId }: Props) {
         ariaLabel="Task detail view"
       />
       <span className="grow" aria-hidden="true" />
+      {taskId && !phone ? <WatchedByControl key={taskId} taskId={taskId} placement="row" /> : null}
       {!standaloneView && (
       <Link
         to={SHIPS_LOG_ROUTE}

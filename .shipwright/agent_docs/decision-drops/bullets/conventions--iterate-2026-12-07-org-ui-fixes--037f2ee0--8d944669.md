@@ -1,0 +1,1 @@
+- **iterate-2026-12-07-org-ui-fixes** (2026-12-07): Convention — a page or part loaded on demand imports every stylesheet whose classes it uses itself; guard client/src/test/lazy-route-stylesheets.test.ts. → decision_log.md (ADR via Run-ID: iterate-2026-12-07-org-ui-fixes)
