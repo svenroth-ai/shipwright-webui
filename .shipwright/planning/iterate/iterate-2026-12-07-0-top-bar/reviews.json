@@ -88,15 +88,24 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 2,
+      "findings_count": 3,
       "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/styles/safe-area.css",
+          "line": 39,
+          "finding": "The root route has no errorElement, so a crash of the main layout renders the default error screen on the now dark body on touch (unreadable). The gap existed before; this unit makes it worse on touch.",
+          "suggestion": "Add errorElement RouteError to the root route; the existing light-ground rule then covers it. Carried to a later campaign unit.",
+          "source": "code-reviewer"
+        },
         {
           "severity": "low",
           "category": "readability",
           "file": "client/src/styles/safe-area.css",
-          "line": 41,
-          "finding": "The title-bar colour is reached through two tokens (--color-sidebar-bg and --taupe); a unit test fences their equality.",
-          "suggestion": "Use one token for both rules, keep the fence.",
+          "line": 43,
+          "finding": "The stylesheet uses a test id as its styling hook.",
+          "suggestion": "Optional: give RouteError a semantic class.",
           "source": "code-reviewer"
         },
         {
@@ -104,20 +113,19 @@
           "category": "correctness",
           "file": "client/src/styles/safe-area.css",
           "line": 39,
-          "finding": "The coarse-pointer branch also darkens the page background in normal touch browser tabs; the /preview Suspense fallback is briefly dark on touch.",
-          "suggestion": "Record as intended or narrow to standalone.",
+          "finding": "display-mode standalone also matches an installed desktop window, where overscroll and pre-shell paint show the dark colour.",
+          "suggestion": "Accepted: narrowing would lose the trackpad iPad case.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-07T23:12:07.285051+00:00",
+      "completed_at": "2026-12-07T23:54:56.976233+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "4c3450c7be79e18adb67e7eeaadad030e982cbc5"
+      "reviewer_notes": "No architecture-rules block declared. Composes with main; no leftover references; inset not counted twice; no reducibility findings."
     },
     "doubt": {
       "review_type": "doubt",
@@ -125,8 +133,8 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-07T23:10:47.285809+00:00",
-      "disposition": "Presentation-only change: no migration, concurrency, cross-plugin import or irreversible operation.",
+      "completed_at": "2026-12-07T23:55:06.952674+00:00",
+      "disposition": "Stage 3 is conditional and did not trigger for this diff (CSS, manifest, test); Stage 2 passed at 3f-bis",
       "recorded_by": "none",
       "parse_status": null,
       "raw_excerpt": null,
@@ -227,28 +235,26 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-07T23:12:06.907082+00:00",
+      "completed_at": "2026-12-07T23:54:56.839658+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "4c3450c7be79e18adb67e7eeaadad030e982cbc5",
       "ac_verdicts": [
         {
           "ac": "item-1",
           "verdict": "matches",
-          "diff_location": "client/src/styles/safe-area.css:35",
-          "reason": "The shell keeps room for the top inset on the title-bar colour and the page behind it is the same colour on touch and installed; E2E 114 proves it at 390, 820 and 1180.",
+          "diff_location": "client/src/styles/safe-area.css:19",
+          "reason": "The app shell reserves the top inset on the title bar colour; title bar and rail start below it; root and body take that colour on touch or standalone.",
           "weakens": false
         },
         {
           "ac": "item-2",
           "verdict": "matches",
-          "diff_location": "client/index.html:162",
-          "reason": "Every setting the system reads is changed; whether the white line is gone can only be confirmed by the owner's device check.",
-          "weakens": false
+          "diff_location": "client/index.html:34",
+          "reason": "Every setting iOS reads is changed; that the white line is gone is left to the owner's device check.",
+          "weakens": null
         }
       ]
     },
