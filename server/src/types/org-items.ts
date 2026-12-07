@@ -45,6 +45,8 @@ export interface AssistantItemView {
   messageToName: string | null;
   /** Only for kind watcher_answer (WU 12): what the row says about the watcher's answer and its question; null for every other kind. */
   watcher: WatcherAnswerView | null;
+  /** FR-01.82: a proposal to start a work session. startable: `messageText` is what would run; mismatch: it cannot be checked. Null otherwise. */
+  work: "startable" | "mismatch" | null;
   /** Set on an item the operator already decided in the session (`operator-turn:<turn>`, WU 5) that still waits for its execution; null on an open item. */
   decidedBy: string | null;
   /** The operator's consent turn text of an item decided in the session (up to 2000 characters); null otherwise. */

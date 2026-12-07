@@ -24,10 +24,16 @@ export interface WorkProposal {
   reason: string | undefined;
 }
 
+export interface WorkProposalText {
+  text: string;
+  /** False: the stored request is unreadable or not what the text shows; Approve is not offered. */
+  matches: boolean;
+}
+
 /** Item id to the text to show; no entry for an item that is not a work proposal. One read of the state file. */
-export function workProposalTexts(leadsRoot: string, proposals: Map<string, WorkProposal>): Map<string, string> {
+export function workProposalTexts(leadsRoot: string, proposals: Map<string, WorkProposal>): Map<string, WorkProposalText> {
   const read = readWorkSnapshot(leadsRoot, ...[...proposals.values()].flatMap((p) => (p.requestId === undefined ? [] : [p.requestId])));
-  const out = new Map<string, string>();
+  const out = new Map<string, WorkProposalText>();
   for (const [itemId, { requestId, answerSha256, reason }] of proposals) {
     const request = read.ok && requestId !== undefined && Object.hasOwn(read.snapshot.requests, requestId) ? read.snapshot.requests[requestId] : undefined;
     if (request !== undefined && request.work === undefined) continue;
@@ -37,7 +43,7 @@ export function workProposalTexts(leadsRoot: string, proposals: Map<string, Work
       work.sha256 === answerSha256 &&
       workDigest(work.kind, work.project, request.text) === answerSha256 &&
       reason.endsWith(`\n${request.text}`);
-    out.set(itemId, matches ? `${approvalStatement(work.project)}\n\n${reason}` : MISMATCH_WARNING);
+    out.set(itemId, { matches, text: matches ? `${approvalStatement(work.project)}\n\n${reason}` : MISMATCH_WARNING });
   }
   return out;
 }

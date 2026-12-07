@@ -1,0 +1,108 @@
+{
+  "unattended": true,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.82",
+      "new_text": "Given a task an assistant started whose session is running, when the operator moves it to Done by dragging or from a menu, then the operator is asked first; confirming ends the session and cancelling changes nothing.",
+      "files": [
+        "client/src/components/external/TaskCard.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.82",
+      "new_text": "Given a task whose assistant-started session is running, when the operator looks at it on the board, in the list or on its own page, then it offers to open the terminal and no Launch or Resume; after the session ended, Resume is offered as for any task.",
+      "files": [
+        "client/src/components/external/TaskCard.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.82",
+      "new_text": "Given an assistant-started session that sits on a permission or trust prompt, when the operator looks at the board or the Inbox, then the task reads Waiting for you.",
+      "files": [
+        "server/src/external/inbox/routes.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.82",
+      "new_text": "Given a proposal to start a work session, when the operator reads it, then its button reads Start session, it says that approving can start a session, its text is shown once and in full, and Approve is not available when the shown command is not what would start.",
+      "files": [
+        "client/src/pages/inbox/AssistantItems.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.82.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.82.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.82.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.82.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 4,
+    "auto": 4,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "default (unattended)"
+  },
+  "run_id": "iterate-2026-12-07-assistant-work-ui",
+  "bind_id": "iterate-2026-12-07-assistant-work-ui",
+  "exemption_check": "tested against the current diff (5 file(s), 5 not observable)",
+  "surface": {
+    "observable": false,
+    "files": [],
+    "ignored": 5
+  }
+}

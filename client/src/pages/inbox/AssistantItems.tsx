@@ -31,7 +31,7 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, CornerDownRight } from "lucide-react";
 
 import { AssistantItemActions } from "../../components/assistant-items/AssistantItemActions";
-import { itemChip, itemSentence, itemTitle } from "../../components/assistant-items/assistantItemModel";
+import { itemChip, itemSentence, itemTitle, showsReason } from "../../components/assistant-items/assistantItemModel";
 import { ConsentLine } from "../../components/assistant-items/ConsentLine";
 import { WatcherItemLines, watcherQuestionId } from "../../components/assistant-items/WatcherItemLines";
 import { ApiError } from "../../lib/externalApi";
@@ -87,7 +87,7 @@ export function AssistantItemRow({ item, onOpen, placement = { kind: "group" } }
               {item.assistantName}
             </Link>{" "}
             {itemSentence(item, { above: pair })}
-            {item.reason !== null && item.watcher == null && <span> {item.reason.slice(0, 300)}</span>}
+            {showsReason(item) && item.watcher == null && <span> {item.reason?.slice(0, 300)}</span>}
           </p>
           <WatcherItemLines item={item} tone="dark" testIdBase={`inbox-assistant-item-${key}`} question={!pair} />
           <ConsentLine item={item} tone="dark" testIdBase={`inbox-assistant-item-${key}`} />

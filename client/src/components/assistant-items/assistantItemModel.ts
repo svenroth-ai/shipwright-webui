@@ -39,7 +39,10 @@ export const answerUnverified = (item: AssistantItemView): boolean => {
   const w = item.watcher;
   return item.kind === "watcher_answer" && w != null && w.form === "answer" && (w.answerLength != null || w.answerSha256 != null) && w.fullAnswer == null;
 };
-export const canApprove = (item: AssistantItemView): boolean => APPROVE_KINDS.has(item.kind) && !messageUnreadable(item) && !answerUnverified(item);
+/** FR-01.82: a proposal to start a work session. Its `messageText` already carries the whole text, so `reason` is not shown again. */
+export const isWorkProposal = (item: AssistantItemView): boolean => item.work === "startable" || item.work === "mismatch";
+export const showsReason = (item: AssistantItemView): boolean => item.reason !== null && !isWorkProposal(item);
+export const canApprove = (item: AssistantItemView): boolean => APPROVE_KINDS.has(item.kind) && !messageUnreadable(item) && !answerUnverified(item) && item.work !== "mismatch";
 export const canDecline = (item: AssistantItemView): boolean => DECLINE_KINDS.has(item.kind);
 export const canDiscuss = (item: AssistantItemView): boolean => item.sessionTaskId !== null;
 
@@ -74,7 +77,7 @@ export const decidedInSession = (item: AssistantItemView): boolean => typeof ite
 export function approveLabel(item: AssistantItemView): string {
   switch (item.kind) {
     case "task_proposal":
-      return "Create task";
+      return isWorkProposal(item) ? "Start session" : "Create task";
     case "message":
       return "Deliver message";
     case "output_approval":
@@ -94,6 +97,7 @@ export function unavailableNote(item: AssistantItemView): string | null {
   if (watcher !== null) parts.push(watcher);
   if (answerUnverified(item)) parts.push("the full text of this answer could not be checked against the hash Leadwright recorded, so Approve is held rather than sending an answer you have not seen in full; it is read again on the next refresh");
   if (messageUnreadable(item)) parts.push("the message text could not be read, so Approve is held rather than approving it blind; it is read again on the next refresh; when several assistants wait, decide the older items first");
+  if (item.work === "mismatch") parts.push("the command of this proposal could not be checked against what would start, so Approve is held");
   if (!APPROVE_KINDS.has(item.kind)) parts.push("Leadwright takes no Approve or Decline for this kind of item yet");
   else if (!canDecline(item)) parts.push("a held message cannot be declined: it waits until you approve it");
   if (!canDiscuss(item)) parts.push("it did not come from a session, so Discuss has none to open");
@@ -134,7 +138,7 @@ export function itemChip(item: AssistantItemView): string {
     case "message":
       return "assistant message";
     case "task_proposal":
-      return "assistant proposes a task";
+      return isWorkProposal(item) ? "assistant proposes a session" : "assistant proposes a task";
     case "brake":
       return "assistant stopped";
     case "interrupted":
@@ -167,7 +171,7 @@ export function itemTitle(item: AssistantItemView): string {
     case "card_proposal":
       return "A new task card";
     case "task_proposal":
-      return "A new task";
+      return isWorkProposal(item) ? "A work session" : "A new task";
     case "watcher_answer":
       return "An answer to a session it watches";
     case "brake":
@@ -216,7 +220,9 @@ export function itemSentence(item: AssistantItemView, { above = false }: { above
     case "card_proposal":
       return "proposes a task card and waits for your OK.";
     case "task_proposal":
-      return "proposes a task and waits for your OK. Create task makes it; nothing is created before.";
+      return isWorkProposal(item)
+        ? "proposes a work session and waits for your OK. Approving can start a session; nothing starts before."
+        : "proposes a task and waits for your OK. Create task makes it; nothing is created before.";
     default:
       return "waits for you.";
   }

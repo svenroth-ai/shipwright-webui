@@ -23,6 +23,8 @@ import { Check, MessageSquare, X } from "lucide-react";
 
 import type { ExternalTask } from "../../../lib/externalApi";
 import { useLaunchTask } from "../../../hooks/useLaunchTask";
+import { workSessionRunning } from "../../../lib/workSession";
+import { OpenTerminalButton } from "../OpenTerminalButton";
 import { useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
 
 interface Props {
@@ -60,6 +62,15 @@ export function DesignGateDecision({ task, onRequestChanges, savedRound }: Props
       setError(err instanceof Error ? err.message : String(err));
     }
   }, [pending, launchMut, task.taskId, coord]);
+
+  // FR-01.82: a running assistant-started session is answered in its terminal; approving would resume into it.
+  if (workSessionRunning(task)) {
+    return (
+      <div className="mc-gate-bar" data-testid="design-gate-decision">
+        <OpenTerminalButton taskId={task.taskId} />
+      </div>
+    );
+  }
 
   return (
     <div className="mc-gate-bar" data-testid="design-gate-decision">

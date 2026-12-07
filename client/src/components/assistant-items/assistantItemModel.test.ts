@@ -20,7 +20,7 @@ const base: AssistantItemView = {
   sessionTaskId: "t",
   messageText: null,
   messageToName: null,
-  decidedBy: null,
+  work: null, decidedBy: null,
   consentText: null,
   watcher: null,
 };

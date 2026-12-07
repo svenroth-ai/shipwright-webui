@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n- **Category: edge-case \u2014 Severity: medium**\n  **Finding:** `waiting_for_you` is derived by peeking the pty screen on every task response, but nothing describes how the client learns about state *transitions*. A card rendered as `running` won't become `waiting_for_you` (or show the Inbox row) until the next poll/refetch. If the existing liveness polling only covers assistant tasks (finding 3 says it \"answers only for assistant tasks\"), confirm that work cards are actually included in whatever polling drives board/inbox refresh \u2014 otherwise AC4 is only satisfied at reload time.\n  **Suggestion:** Verify the polling surface includes `assistantWork` cards; if not, add it to the plan explicitly (it's currently implicit and is a real missing dependency).\n\n- **Category: risk \u2014 Severity: medium**\n  **Finding:** Step 1 calls `screenWaitsForYou(peek)` inside `withLiveSession`, i.e. on *every* task response (list, get, transcript, mutations). That's a screen-buffer read per card per request. On a large board this could be a measurable per-request cost, and `withLiveSession` is a shared hot path for all responses.\n  **Suggestion:** Cache the peek result briefly (e.g. keyed by task + a short TTL), or only compute it for `assistantWork` cards not marked done (which the predicate already gates \u2014 confirm that gate is applied *before* the peek, not after).\n\n- **Category: edge-case \u2014 Severity: medium**\n  **Finding:** AC3 says Resume is offered again \"when a plain shell is open since\" the session ended \u2014 but `workSessionState` only inspects the live pty's screen for Claude Code. How is \"this pty is Claude Code\" determined? If detection is by screen content or the shell prompt after Claude exits, a Claude Code session sitting at a shell prompt inside Claude (e.g. a `!bash` escape or a nested shell) could misclassify, and conversely a leftover pane could read as `running` when the process actually died. The mini-plan mentions `live pty is Claude Code` as if it's an existing discriminator; state exactly what it is.\n  **Suggestion:** Pin down the discriminator (process command line vs. screen heuristic) and add the \"session crashed / pty still open\" case to the step-1 tests, not just the three happy negatives.\n\n- **Category: risk \u2014 Severity: low**\n  **Finding:** Step 4's optimistic-done `/close` path: `/close` on a card whose session is running requires confirmation, but after confirm, if `/close` fails (session refuses to end, pty busy), the optimistic \"done\" state will mask a still-running session. Given the server refuses launches while sessions run, a stale \"done\" card that's actually running re-opens the original defect class.\n  **Suggestion:** Roll back optimistic state on `/close` failure (presumably existing behavior \u2014 confirm), and make sure the confirm dialog is also driven off the *server-reported* `assistantWorkSession`, not a client snapshot that could be stale.\n\n- **Category: approach \u2014 Severity: low**\n  **Finding:** The Inbox dedupe (\"unless the Inbox already holds a question entry for the task\") needs a defined comparison key and ordering guarantee. If the question notice and the waiting notice are generated in different passes, a race or ordering change could produce the double row AC4 forbids.\n  **Suggestion:** Dedupe in a single pass in `inboxRowModel.ts`/notice assembly keyed by task id, and add a test with both a question notice and a waiting notice present.\n\n- **Category: security \u2014 Severity: low**\n  **Finding:** Nothing sensitive is leaked by design (session state is response-only, never persisted) \u2014 good. One check: the terminal deep link and \"Open terminal\" button must respect the existing terminal access authorization. If `buildTaskTerminalDeepLink` is already auth-gated, fine; just don't introduce a new unauthenticated path through the Inbox row.\n  **Suggestion:** Confirm the Inbox waiting row routes through the same authed deep-link helper.\n\n- **Category: approach \u2014 Severity: low**\n  **Finding:** The rejected alternative is correctly rejected \u2014 server-side derivation is the right call given the prompt is only visible server-side. No over-production concerns; the module split respects the grandfathered-file constraint and each new module has a real consumer.\n\n## Overall assessment\n\nThe approach is sound and well-scoped: server-derived session state is the right architecture, and the two defects are correctly localized. The main gaps are operational details \u2014 polling coverage for AC4, the Claude-Code discriminator definition, and peek cost on the hot path \u2014 all addressable without restructuring.\n\nSHIPWREIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** edge-case \u00b7 **Severity** high  \n   **Finding** The confirmation depends on the client\u2019s last task response. An idle card can start a work session before the user moves it to Done, causing the unconfirmed `/close` request to terminate it. A confirmation can also outlive the session it was opened for.  \n   **Suggestion** Have `/close` check the current work session at the point of termination. If an unconfirmed request encounters an active session, return a conflict that opens the dialog. Bind confirmation to the session the user saw so it cannot close a replacement session.\n\n2. **Category** dependency \u00b7 **Severity** medium  \n   **Finding** Adding the field to task responses leaves open how the board, list, detail page, and Inbox learn that Claude reached a prompt or exited while the page stayed open. The UI could keep showing \u201cOpen terminal\u201d after exit or miss \u201cWaiting for you\u201d until reload.  \n   **Suggestion** Identify the existing liveness polling or event path and wire it to refresh both task state and Inbox notices. Verify that a prompt appearing, clearing, and being followed by a plain shell updates an already-open page.\n\n3. **Category** security \u00b7 **Severity** medium  \n   **Finding** The proposal\u2019s `work` flag is a snapshot. A proposal can become a mismatch after listing, and a disabled button only affects the UI. Hiding `reason` on all work proposals also leaves the source of the mismatch explanation unspecified.  \n   **Suggestion** Confirm the approval handler revalidates the current proposal and project authorization using the same matching rules before starting a session. Give the disabled control a concise mismatch reason that does not repeat the command.\n\n4. **Category** approach \u00b7 **Severity** medium  \n   **Finding** Stubbing task and item responses in the only browser flow bypasses the server-to-client behavior this change adds. The flow could pass with correct rendering even if real responses never carry the derived state or proposal flag.  \n   **Suggestion** Keep the real task, Inbox, item, and close routes in the browser flow. Stub the terminal and proposal inputs behind those routes so the test can deterministically verify prompt detection, the JSON fields, and termination through `/close`. Keep the per-path request assertions in client tests.\n\nThe server-derived state and reuse of `/close` fit the change. Resolve the close race and specify how live state reaches open views, then verify those behaviors through the real routes.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-07-assistant-work-ui",
+    "at": "2026-12-07T20:23:37.009596+00:00"
+  },
+  "verdicts": {
+    "glm": "unknown",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": false,
+    "requires_resolution": true,
+    "reason": "verdict could not be read for: glm (glm=unknown, openai=revise)"
+  }
+}

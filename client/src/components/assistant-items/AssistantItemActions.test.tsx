@@ -37,7 +37,7 @@ const item = (over: Partial<AssistantItemView> = {}): AssistantItemView => ({
   sessionTaskId: "task-7",
   messageText: null,
   messageToName: null,
-  decidedBy: null,
+  work: null, decidedBy: null,
   consentText: null,
   watcher: null,
   ...over,

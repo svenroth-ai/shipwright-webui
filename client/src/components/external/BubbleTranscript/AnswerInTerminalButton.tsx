@@ -14,6 +14,8 @@ import { useCallback, useMemo, useState, type MouseEvent } from "react";
 import { Terminal as TerminalIcon } from "lucide-react";
 
 import { useLaunchTask } from "../../../hooks/useLaunchTask";
+import { workSessionRunning } from "../../../lib/workSession";
+import { OpenTerminalButton } from "../OpenTerminalButton";
 import type { CopyCommandForms, ExternalTask } from "../../../lib/externalApi";
 
 export function AnswerInTerminalButton({ task }: { task: ExternalTask }) {
@@ -45,6 +47,9 @@ export function AnswerInTerminalButton({ task }: { task: ExternalTask }) {
     },
     [launchMut, task.taskId, platform],
   );
+
+  // FR-01.82: no resume command while the assistant-started session runs.
+  if (workSessionRunning(task)) return <OpenTerminalButton taskId={task.taskId} />;
 
   return (
     <div className="flex items-center gap-2">

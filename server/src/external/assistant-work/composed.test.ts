@@ -95,6 +95,19 @@ describe("a work card in the composed server", () => {
   });
 
   // @covers FR-01.82
+  it("Done ends the session even when the card cannot be written", async () => {
+    const s = await server();
+    const { taskId } = await s.start("a");
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(s.h.store, "persist").mockRejectedValue(Object.assign(new Error("locked"), { code: "ELOCKED" }));
+    vi.useFakeTimers();
+    const res = await s.app.request(`/api/external/tasks/${taskId}/close`, { method: "POST" });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(s.h.kill).toHaveBeenCalledWith(taskId);
+  });
+
+  // @covers FR-01.82
   it("Done on an ordinary card leaves its terminal alone", async () => {
     const s = await server();
     const card = s.h.store.create({ title: "mine", cwd: fx.project });

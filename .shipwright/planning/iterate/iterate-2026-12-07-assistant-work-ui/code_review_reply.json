@@ -1,0 +1,10 @@
+{
+  "section": "iterate-2026-12-07-assistant-work-ui",
+  "review": [
+    {"severity": "low", "category": "readability", "file": "client/src/pages/TaskDetailPage.tsx", "line": 153, "finding": "The deep-link re-arm fix is written as one expression with a `void` side effect; the reset is easy to drop.", "suggestion": "Write it plainly: reset the ref when no intent, then return when consumed."},
+    {"severity": "low", "category": "performance", "file": "client/src/components/external/useDoneGuard.tsx", "line": 907, "finding": "useDoneGuard returns a new object every render, so the callers' useCallback wrappers never hold.", "suggestion": "Memoise in the hook or drop the useCallback wrappers in the two callers."},
+    {"severity": "low", "category": "correctness", "file": "client/src/components/external/mission/MissionTopRow.tsx", "line": 142, "finding": "A work card at the design gate shows two identical Open terminal buttons.", "suggestion": "Guard the header terminal CTA with missionState !== designgate like the other CTAs."},
+    {"severity": "low", "category": "architecture", "file": "client/src/components/external/TaskList.tsx", "line": 4, "finding": "An unrelated historical header comment was deleted.", "suggestion": "Restore it, or name the line budget as the reason in the commit body."}
+  ],
+  "notes": "CLAUDE.md DO-NOT #23 and #7 checked by hand; hooks order, inbox dedup, fail-closed mismatch, shared predicate and rollback checked without a finding."
+}

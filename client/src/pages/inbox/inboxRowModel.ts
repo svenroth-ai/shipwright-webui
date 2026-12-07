@@ -121,6 +121,11 @@ export function inboxRowModel(item: InboxItem): InboxRowModel {
     case "assistant_session": {
       const who = item.assistant ?? "An assistant";
       const when = formatAt(item.at);
+      // FR-01.82: a question to answer, not a notice; the answer is typed in its terminal.
+      if (item.noticeKind === "waiting") {
+        const asks = `${who}'s session for "${item.taskTitle}" is waiting for you on a permission or trust prompt.`;
+        return { filter: "awaiting", chip: { label: "Waiting for you", tone: "awaiting" }, title: asks, textLabel: "Waiting for you", text: asks, format: "plain", asks: [], answeredInTerminal: true };
+      }
       const text =
         item.noticeKind === "idle"
           ? `${who}'s session for "${item.taskTitle}" has been idle with no one watching. It will be closed${when} unless you open the task.`

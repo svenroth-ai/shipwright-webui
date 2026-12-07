@@ -81,13 +81,13 @@ export type AggregatedEntry =
       bestEffort: true;
     }
   | {
-      /** WU 4A2 — an assistant's session was interrupted, or is idle and will be closed at `at`. */
+      /** WU 4A2 — an assistant's session was interrupted, or is idle and will be closed at `at`. FR-01.82: or a work session waits on a prompt. */
       kind: "assistant_session";
       taskId: string;
       sessionUuid: string;
       taskTitle: string;
       assistant: string | null;
-      noticeKind: "interrupted" | "idle";
+      noticeKind: "interrupted" | "idle" | "waiting";
       /** An interrupted session a new start can resume (false: who started it is unknown, or another assistant holds the task). */
       resumable: boolean;
       at: string;

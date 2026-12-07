@@ -19,6 +19,9 @@
  * before the task was done: terminal closed, idle reaper, WebUI restart), an
  * "interrupted" chip follows the pill. The WebUI never starts it again by
  * itself; the inbox carries the same notice.
+ *
+ * FR-01.82: a work session sitting on a permission or trust prompt reads
+ * "Waiting for you".
  */
 import { Bot } from "lucide-react";
 
@@ -27,6 +30,7 @@ import type { ExternalTask } from "../../lib/externalApi";
 import { assistantDisplayName, assistantOwner, type AssistantOwner } from "../../lib/assistantOwner";
 import { isSessionInterrupted } from "../../lib/assistantSession";
 import { formatRelativeTime } from "../../lib/formatTime";
+import { workSessionWaiting } from "../../lib/workSession";
 
 const TONE_CLASS = {
   light: "border-[var(--assistant-line)] bg-[var(--assistant-tint)] text-[var(--assistant)]",
@@ -108,12 +112,26 @@ function InterruptedChip({ taskId }: { taskId: string }) {
   );
 }
 
+function WaitingChip({ taskId }: { taskId: string }) {
+  return (
+    <span
+      data-testid={`task-card-session-waiting-${taskId}`}
+      title="The session an assistant started waits on a prompt in its terminal."
+      className="inline-flex items-center rounded-[10px] border border-[var(--assistant-line)] bg-[var(--assistant-tint)] px-2 py-[1px] text-[12px] font-semibold text-[var(--assistant)]"
+    >
+      Waiting for you
+    </span>
+  );
+}
+
 export function TaskCardAssistantPill({ task }: { task: ExternalTask }) {
   const owner = assistantOwner(task);
   const interrupted = isSessionInterrupted(task);
-  if (!owner) return interrupted ? <InterruptedChip taskId={task.taskId} /> : null;
+  const waiting = workSessionWaiting(task) && <WaitingChip taskId={task.taskId} />;
+  if (!owner) return <>{interrupted && <InterruptedChip taskId={task.taskId} />}{waiting}</>;
   return (
     <>
+      {waiting}
       <OwnedTaskPill taskId={task.taskId} owner={owner} />
       {interrupted && <InterruptedChip taskId={task.taskId} />}
     </>

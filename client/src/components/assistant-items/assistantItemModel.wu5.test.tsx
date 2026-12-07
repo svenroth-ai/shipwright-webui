@@ -12,7 +12,7 @@ import { answerUnverified, approveLabel, canApprove, canDecline, canDiscuss, dec
 
 const base: AssistantItemView = {
   itemId: "i", rev: 2, kind: "task_proposal", assistantId: "p", assistantName: "Planner", at: "2026-12-05T10:00:00Z", reason: "task proposal 'x': y",
-  outputName: null, sessionTaskId: null, messageText: null, messageToName: null, decidedBy: null, consentText: null, watcher: null,
+  outputName: null, sessionTaskId: null, messageText: null, messageToName: null, work: null, decidedBy: null, consentText: null, watcher: null,
 };
 const w = (over: Partial<WatcherAnswerView> = {}): WatcherAnswerView => ({
   stage: "proposes", form: "answer", proposedAnswer: "x".repeat(595), why: null, question: "open", questionText: null, sessionTitle: null, answerLength: null, answerSha256: null, fullAnswer: null, ...over,

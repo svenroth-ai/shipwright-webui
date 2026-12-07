@@ -50,3 +50,12 @@ describe("inbox: assistant session notices", () => {
     expect(m.text).toMatch(/^An assistant's session .* will be closed at .+ unless you open the task\.$/);
   });
 });
+
+describe("a waiting work session (FR-01.82)", () => {
+  // @covers FR-01.82
+  it("is something to answer in the terminal, never something to start again", () => {
+    const model = inboxRowModel({ kind: "assistant_session", taskId: "t", sessionUuid: "s", taskTitle: "Fix it", assistant: "Ada", noticeKind: "waiting", resumable: false, at: "2026-12-07T10:00:00Z" });
+    expect(model).toMatchObject({ filter: "awaiting", answeredInTerminal: true, chip: { label: "Waiting for you" } });
+    expect(model.text).not.toMatch(/start|resume/i);
+  });
+});

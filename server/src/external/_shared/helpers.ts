@@ -11,6 +11,7 @@
  */
 
 import { ExternalTask, UNASSIGNED_PROJECT_ID } from "../../core/sdk-sessions-store.js";
+import { workSessionState, type WorkSessionState } from "../assistant-work/session-view.js";
 
 // ---------------------------------------------------------------------------
 // Thresholds + caps
@@ -70,18 +71,21 @@ export interface ExternalRouteProjectView {
  * ADR-095 — augment a serialized task with `liveSession`, derived from
  * `ptyManager.get(taskId) !== undefined`. Defensive: handles undefined /
  * null input (returns it unchanged) so callers that already 404'd can
- * still pass-through. Returns a shallow clone.
+ * still pass-through. Returns a shallow clone. FR-01.82: a card whose work
+ * session runs also carries `assistantWorkSession`.
  */
 export function withLiveSession<T extends ExternalTask | undefined | null>(
   task: T,
   ptyManager: { get(taskId: string): unknown },
 ): T extends ExternalTask
-  ? ExternalTask & { liveSession: boolean }
+  ? ExternalTask & { liveSession: boolean; assistantWorkSession?: WorkSessionState }
   : T {
   if (!task) return task as never;
+  const work = workSessionState(task, ptyManager);
   return {
     ...task,
     liveSession: ptyManager.get(task.taskId) !== undefined,
+    ...(work === undefined ? {} : { assistantWorkSession: work }),
   } as never;
 }
 

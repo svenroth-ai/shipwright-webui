@@ -1,0 +1,94 @@
+{
+  "run_id": "iterate-2026-12-07-assistant-work-ui",
+  "date": "2026-12-07T20:55:04.143669Z",
+  "event_at": "2026-12-07T14:50:03.006386+00:00",
+  "type": "bug",
+  "complexity": "medium",
+  "prior_source": "default",
+  "branch": "iterate/assistant-work-ui",
+  "spec": ".shipwright/planning/iterate/2026-12-07-assistant-work-ui.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-07-assistant-work-ui",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "Done by drag asks while the session runs; cancel sends nothing; confirm calls close",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/workSession.ui.test.tsx + e2e/flows/assistant-work-ui.spec.ts"
+      },
+      {
+        "behavior": "Close from card, list and detail menus asks first",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/workSession.ui.test.tsx"
+      },
+      {
+        "behavior": "A terminal the operator opened since asks before Done",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/workSession.ui.test.tsx"
+      },
+      {
+        "behavior": "A failing write in close still ends the work terminal",
+        "disposition": "tested",
+        "evidence": "server/src/external/assistant-work/composed.test.ts"
+      },
+      {
+        "behavior": "Ordinary card to Done keeps the column move, no dialog",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/workSession.ui.test.tsx"
+      },
+      {
+        "behavior": "No Launch or Resume while the session runs; Resume back after",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/workSession.ui.test.tsx"
+      },
+      {
+        "behavior": "Derived session state: running, waiting, starting, ended, plain shell",
+        "disposition": "tested",
+        "evidence": "server/src/external/assistant-work/session-view.test.ts"
+      },
+      {
+        "behavior": "Waiting for you on the card and one Inbox row",
+        "disposition": "tested",
+        "evidence": "session-view.test.ts + inboxRowModel.assistant-session.test.ts"
+      },
+      {
+        "behavior": "Work proposal reads Start session, text once, mismatch not approvable",
+        "disposition": "tested",
+        "evidence": "client/src/components/assistant-items/workProposal.test.tsx + org-work-proposal.test.ts"
+      },
+      {
+        "behavior": "Terminal link works repeatedly on the task page and by keyboard",
+        "disposition": "tested",
+        "evidence": "e2e/flows/assistant-work-ui.spec.ts"
+      }
+    ],
+    "counts": {
+      "testable": 10,
+      "tested": 10,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 5,
+      "covered_acs": 5
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e -- client/e2e/flows/assistant-work-ui.spec.ts --reporter=line,json",
+    "exit_code": 0,
+    "tests_run": 2,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\assistant-work-ui\\.shipwright\\runs\\iterate-2026-12-07-assistant-work-ui\\surface_verification.log",
+    "timestamp": "2026-12-07T20:57:58.776Z",
+    "attempts": 1
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_auth"
+  ]
+}

@@ -12,7 +12,7 @@ import { X } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { AssistantItemActions } from "../../components/assistant-items/AssistantItemActions";
-import { itemChip, itemSentence, itemTitle } from "../../components/assistant-items/assistantItemModel";
+import { itemChip, itemSentence, itemTitle, showsReason } from "../../components/assistant-items/assistantItemModel";
 import { ConsentLine } from "../../components/assistant-items/ConsentLine";
 import { WatcherItemLines, watcherQuestionId } from "../../components/assistant-items/WatcherItemLines";
 import type { AssistantItemView } from "../../lib/itemsApi";
@@ -66,7 +66,7 @@ export function AssistantItemDialog({ item, onClose }: { item: AssistantItemView
             <WatcherItemLines item={item} tone="light" testIdBase={`inbox-assistant-item-detail-${key}`} place="sheet" />
             <ConsentLine item={item} tone="light" testIdBase={`inbox-assistant-item-detail-${key}`} />
           </div>
-          {item.reason !== null && item.watcher == null && (
+          {showsReason(item) && item.watcher == null && (
             <p className="m-0 mt-2 whitespace-pre-wrap text-sm text-[var(--body,#44403c)] [overflow-wrap:anywhere]" data-testid={`inbox-assistant-item-reason-${key}`}>
               {item.reason}
             </p>

@@ -46,7 +46,13 @@ export function registerTasksLifecycle(
     // iterate-2026-06-17 — sync boardColumn so a prior manual drag can't
     // strand the closed card outside Done (AC-6).
     const updated = store.patch(task.taskId, { state: "done", boardColumn: "done" });
-    await store.persist();
+    try {
+      await store.persist();
+    } catch (err) {
+      // FR-01.82: the card already reads done here, so a failed write must not leave its session running behind it.
+      if (task.assistantWork !== undefined) endTerminalSoon(ptyManager, task.taskId);
+      throw err;
+    }
     // Wake-session WU 4: a wake session's own `task done` (it lands here) ends its terminal, after the answer.
     // FR-01.82: so does Done on a card whose session an assistant started.
     if (task.leadTaskKind === "wake" || task.assistantWork !== undefined) endTerminalSoon(ptyManager, task.taskId);

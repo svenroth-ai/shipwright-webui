@@ -35,12 +35,11 @@ import {
 
 import type { ExternalTask } from "../../lib/externalApi";
 import {
-  moveReopensTask,
   resolveBoardColumn,
   type BoardColumn,
 } from "../../lib/boardColumnApi";
 import { sortTasksByLastModifiedDesc } from "../../lib/taskSort";
-import { useSetBoardColumn } from "../../hooks/useExternalTasks";
+import { useDoneGuard } from "./useDoneGuard";
 import { TaskCard } from "./TaskCard";
 
 import { COLUMN_META, COLUMN_STYLES, type ColumnMeta } from "./boardColumnStyles";
@@ -179,7 +178,7 @@ export function TaskBoardColumns({ tasks }: { tasks: ExternalTask[] }) {
   // fold. The ~2 s poll returns a fresh array reference, which correctly busts
   // the memo and re-sorts.
   const columns = useMemo(() => groupByColumn(tasks), [tasks]);
-  const setColumn = useSetBoardColumn();
+  const done = useDoneGuard();
   const [activeTask, setActiveTask] = useState<ExternalTask | null>(null);
 
   // Multi-input activation so a click (open detail) / ⋯-menu / touch tap /
@@ -199,27 +198,21 @@ export function TaskBoardColumns({ tasks }: { tasks: ExternalTask[] }) {
     [tasks],
   );
 
-  const onDragEnd = useCallback(
-    (ev: DragEndEvent) => {
-      setActiveTask(null);
-      const { active, over } = ev;
-      if (!over) return;
-      const target = over.id as BoardColumn;
-      const source = active.data.current?.column as BoardColumn | undefined;
-      // Same-column drop → zero API calls (plan-review fold, Gemini #5).
-      if (source === target) return;
-      // A terminal `done` card dragged OUT of Done must reopen (done → draft)
-      // so it lands UNLOCKED with a CTA, not stranded "done" + locked in the
-      // new column (board-drag-done-reopen). Live cards stay a pure column move.
-      const task = tasks.find((t) => t.taskId === String(active.id));
-      setColumn.mutate({
-        taskId: String(active.id),
-        column: target,
-        reopen: task ? moveReopensTask(task.state, target) : false,
-      });
-    },
-    [setColumn, tasks],
-  );
+  const onDragEnd = (ev: DragEndEvent) => {
+    setActiveTask(null);
+    const { active, over } = ev;
+    if (!over) return;
+    const target = over.id as BoardColumn;
+    const source = active.data.current?.column as BoardColumn | undefined;
+    // Same-column drop → zero API calls (plan-review fold, Gemini #5).
+    if (source === target) return;
+    // A terminal `done` card dragged OUT of Done must reopen (done → draft)
+    // so it lands UNLOCKED with a CTA, not stranded "done" + locked in the
+    // new column (board-drag-done-reopen). Live cards stay a pure column move;
+    // useDoneGuard holds both rules, and the assistant work card's (FR-01.82).
+    const task = tasks.find((t) => t.taskId === String(active.id));
+    if (task) done.move(task, target);
+  };
 
   return (
     <DndContext
@@ -247,6 +240,7 @@ export function TaskBoardColumns({ tasks }: { tasks: ExternalTask[] }) {
       <DragOverlay dropAnimation={null}>
         {activeTask ? <TaskCard task={activeTask} /> : null}
       </DragOverlay>
+      {done.dialog}
     </DndContext>
   );
 }

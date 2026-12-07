@@ -1,0 +1,330 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-07-assistant-work-ui",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T20:37:36.980805+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "waiting_for_you` is derived by peeking the pty screen on every task response, but nothing describes how the client learns about state transitions. A card rendered as `running` won't become `waiting_for_you` (or show the Inbox row) until the next poll/refetch. If the existing liveness polling only covers assistant tasks (finding 3 says it \"answers only for assistant tasks\"), confirm that work cards are actually included in whatever polling drives board/inbox refresh — otherwise AC4 is only satisfied at reload time.",
+          "suggestion": "Verify the polling surface includes `assistantWork` cards; if not, add it to the plan explicitly (it's currently implicit and is a real missing dependency).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Step 1 calls `screenWaitsForYou(peek)` inside `withLiveSession`, i.e. on every task response (list, get, transcript, mutations). That's a screen-buffer read per card per request. On a large board this could be a measurable per-request cost, and `withLiveSession` is a shared hot path for all responses.",
+          "suggestion": "Cache the peek result briefly (e.g. keyed by task + a short TTL), or only compute it for `assistantWork` cards not marked done (which the predicate already gates — confirm that gate is applied before the peek, not after).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "AC3 says Resume is offered again \"when a plain shell is open since\" the session ended — but `workSessionState` only inspects the live pty's screen for Claude Code. How is \"this pty is Claude Code\" determined? If detection is by screen content or the shell prompt after Claude exits, a Claude Code session sitting at a shell prompt inside Claude (e.g. a `!bash` escape or a nested shell) could misclassify, and conversely a leftover pane could read as `running` when the process actually died. The mini-plan mentions `live pty is Claude Code` as if it's an existing discriminator; state exactly what it is.",
+          "suggestion": "Pin down the discriminator (process command line vs. screen heuristic) and add the \"session crashed / pty still open\" case to the step-1 tests, not just the three happy negatives.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Step 4's optimistic-done `/close` path: `/close` on a card whose session is running requires confirmation, but after confirm, if `/close` fails (session refuses to end, pty busy), the optimistic \"done\" state will mask a still-running session. Given the server refuses launches while sessions run, a stale \"done\" card that's actually running re-opens the original defect class.",
+          "suggestion": "Roll back optimistic state on `/close` failure (presumably existing behavior — confirm), and make sure the confirm dialog is also driven off the server-reported `assistantWorkSession`, not a client snapshot that could be stale.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The Inbox dedupe (\"unless the Inbox already holds a question entry for the task\") needs a defined comparison key and ordering guarantee. If the question notice and the waiting notice are generated in different passes, a race or ordering change could produce the double row AC4 forbids.",
+          "suggestion": "Dedupe in a single pass in `inboxRowModel.ts`/notice assembly keyed by task id, and add a test with both a question notice and a waiting notice present.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "Nothing sensitive is leaked by design (session state is response-only, never persisted) — good. One check: the terminal deep link and \"Open terminal\" button must respect the existing terminal access authorization. If `buildTaskTerminalDeepLink` is already auth-gated, fine; just don't introduce a new unauthenticated path through the Inbox row.",
+          "suggestion": "Confirm the Inbox waiting row routes through the same authed deep-link helper.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The rejected alternative is correctly rejected — server-side derivation is the right call given the prompt is only visible server-side. No over-production concerns; the module split respects the grandfathered-file constraint and each new module has a real consumer.",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-07T20:25:33.491957+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** `waiting_for_you` is derived by peeking the pty screen on every task response, but nothing describes how the client learns about state *transitions*. A card rendered as `running` won't become `waiting_for_you` (or show the Inbox row) until the next poll/refetch. If the existing liveness polling only covers assistant tasks (finding 3 says it \"answers only for assistant tasks\"), confirm that work cards are actually included in whatever polling drives board/inbox refresh — otherwise AC4 is only satisfied at reload time.\n  **Suggestion:** Verify the polling surface includes `assistantWork` cards; if not, add it to the plan explicitly (it's currently implicit and is a real missing dependency).\n\n- **Category: risk — Severity: medium**\n  **Finding:** Step 1 calls `screenWaitsForYou(peek)` inside `withLiveSession`, i.e. on *every* task response (list, get, transcript, mutations). That's a screen-buffer read per card per request. On a large board this could be a measurable per-request cost, and `withLiveSession` is a shared hot path for all responses.\n  **Suggestion:** Cache the peek result briefly (e.g. keyed by task + a short TTL), or only compute it for `assistantWork` cards not marked done (which the predicate already gates — confirm that gate is applied *before* the peek, not after).\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** AC3 says Resume is offered again \"when a plain shell is open since\" the session ended — but `workSessionState` only inspects the live pty's screen for Claude Code. How is \"this pty is Claude Code\" determined? If detection is by screen content or the shell prompt after Claude exits, a Claude Code session sitting at a shell prompt inside Claude (e.g. a `!bash` escape or a nested shell) could misclassify, and conversely a leftover pane could read as `running` when the process actually died. The mini-plan mentions `live pty is Claude Code` as if it's […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding** The confirmation depends on the client’s last task response. An idle card can start a work session before the user moves it to Done, causing the unconfirmed `/close` request to terminate it. A confirmation can also outlive the session it was opened for.  \n   **Suggestion** Have `/close` check the current work session at the point of termination. If an unconfirmed request encounters an active session, return a conflict that opens the dialog. Bind confirmation to the session the user saw so it cannot close a replacement session.\n\n2. **Category** dependency · **Severity** medium  \n   **Finding** Adding the field to task responses leaves open how the board, list, detail page, and Inbox learn that Claude reached a prompt or exited while the page stayed open. The UI could keep showing “Open terminal” after exit or miss “Waiting for you” until reload.  \n   **Suggestion** Identify the existing liveness polling or event path and wire it to refresh both task state and Inbox notices. Verify that a prompt appearing, clearing, and being followed by a plain shell updates an already-open page.\n\n3. **Category** security · **Severity** medium  \n   **Finding** The proposal’s `work` flag is a snapshot. A proposal can become a mismatch after listing, and a disabled button only affects the UI. Hiding `reason` on all work proposals also leaves the source of the mismatch explanation unspecified.  \n   **Suggestion** Confirm the approval handler revalidates the current proposal and project authorization using the same matching rules before starting a session. Give the disabled control a concise mismatch reason that does not repeat the command.\n\n4. **Category** approach · **Severity** medium  \n   **Finding** Stubbing task and item responses in the only browser flow bypasses the server-to-client behavior this change adds. The flow could pass with correct rendering even if real responses never carry the derived state o […truncated]",
+      "verdicts": {
+        "glm": "unknown",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/pages/TaskDetailPage.tsx",
+          "line": 153,
+          "finding": "The deep-link re-arm fix is written as one expression with a `void` side effect; the reset is easy to drop.",
+          "suggestion": "Write it plainly: reset the ref when no intent, then return when consumed.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "client/src/components/external/useDoneGuard.tsx",
+          "line": 907,
+          "finding": "useDoneGuard returns a new object every render, so the callers' useCallback wrappers never hold.",
+          "suggestion": "Memoise in the hook or drop the useCallback wrappers in the two callers.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/external/mission/MissionTopRow.tsx",
+          "line": 142,
+          "finding": "A work card at the design gate shows two identical Open terminal buttons.",
+          "suggestion": "Guard the header terminal CTA with missionState !== designgate like the other CTAs.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/components/external/TaskList.tsx",
+          "line": 4,
+          "finding": "An unrelated historical header comment was deleted.",
+          "suggestion": "Restore it, or name the line budget as the reason in the commit body.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-07T20:41:17.618849+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "CLAUDE.md DO-NOT #23 and #7 checked by hand; hooks order, inbox dedup, fail-closed mismatch, shared predicate and rollback checked without a finding."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "reversibility",
+          "file": "client/src/components/external/useDoneGuard.tsx",
+          "line": null,
+          "finding": "Claim under doubt: Done asks first whenever it would end a running session — A work session ended, the operator resumed the card in a shell; no dialog, and /close kills his own live session.",
+          "suggestion": "Ask when a terminal exists (task.liveSession) for such a card; add a ui test.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "server/src/external/tasks/lifecycle.ts",
+          "line": null,
+          "finding": "Claim under doubt: Done on a work card always ends its terminal — /close patches done in memory, awaits persist, only then ends the terminal; a failing persist leaves the session running behind a Done card.",
+          "suggestion": "Undo the patch or end the terminal whether or not persist succeeds; add a test.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "server/src/external/tasks/lifecycle.ts",
+          "line": null,
+          "finding": "Claim under doubt: every path to Done for a work card goes through /close — POST /column still accepts done for such a card; an old browser tab or another caller leaves the session running.",
+          "suggestion": "Refuse in /column, or record that the client is the only intended caller.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/routes/org-approvals.ts",
+          "line": null,
+          "finding": "Claim under doubt: a mismatching work proposal cannot be approved — The block is client-only; the approve route does not check it. Start-time digest and text checks still refuse what would differ.",
+          "suggestion": "Check in the approve route, or rebut.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "server/src/routes/org-work-proposal.ts",
+          "line": null,
+          "finding": "Claim under doubt: an unreadable work snapshot only affects work proposals — An ordinary task proposal with answerSha256 becomes mismatch while the snapshot cannot be read.",
+          "suggestion": "Confirm ordinary proposals carry no answerSha256, or label separately.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/external/assistant-work/session-start.ts",
+          "line": null,
+          "finding": "Claim under doubt: a Done during starting stops the start — Unverified: refreshRowFromDisk might overwrite an unpersisted done.",
+          "suggestion": "Show it cannot, or serialize.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-07T20:45:38.975795+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "regression,",
+          "file": null,
+          "line": null,
+          "finding": "The old code mutated even when `tasks.find` came up empty (a card dropped from a stale poll snapshot); the new `if (task) done.move(task, target)` silently swallows the drop with no feedback and no request.",
+          "suggestion": "Acceptable if intentional, but at minimum keep a fallback mutation with `reopen: false` as before, or leave a comment that a stale-snapshot drop is deliberately dropped.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec,",
+          "file": null,
+          "line": null,
+          "finding": "While a work session runs, the design-gate Approve is disabled (`blocked`), satisfying \"no control that calls /launch\", but no \"Open terminal\" alternative and no explanation is shown on this surface, unlike the header CTA, card, list, and Answer paths.",
+          "suggestion": "Either render `OpenTerminalButton` here too, or surface the same \"session running\" note used elsewhere so the disabled state isn't a dead end.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case,",
+          "file": null,
+          "line": null,
+          "finding": "When confirmed, the Done move goes through `setColumn.mutate({ column: \"done\", close: true })`. The optimistic update sets both `boardColumn` and `state`, but if `/close` on the server only flips state (not column), the next refetch could show a done card still sitting in its old column. The spec and reviews assume `/close` lands the card in Done; nothing in the diff verifies the server side of this.",
+          "suggestion": "Confirm (or add a server assertion) that `/close` also sets the board column to done, or set the column server-side in the close handler.  Everything else checks out: the shared `workClaudeRuns` predicate keeps UI and `launchRefusal` in agreement; the pending-start window, unreadable-request → mismatch, peek try/catch, and Inbox dedup-after-appenders all match the amendments; the waiting notice carries `resumable: false`; the command text appears exactly once on all three proposal surfaces; tests cover cancel-sends-nothing, close-never-column, and the mismatch path on both client and server, and the E2E exercises the real `/close`.  Overall assessment: ship-as-is; the three low findings are refinements/verifications, not blockers.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-07T20:38:33.122893+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] Findings after reading the diff against the spec (AC1–AC5):\n\n- Category: regression, Severity: low — `client/src/components/external/TaskBoardColumns.tsx` (drag-end handler)\n  - Finding: The old code mutated even when `tasks.find` came up empty (a card dropped from a stale poll snapshot); the new `if (task) done.move(task, target)` silently swallows the drop with no feedback and no request.\n  - Suggestion: Acceptable if intentional, but at minimum keep a fallback mutation with `reopen: false` as before, or leave a comment that a stale-snapshot drop is deliberately dropped.\n\n- Category: spec, Severity: low — `client/src/components/external/mission/DesignGateDecision.tsx`\n  - Finding: While a work session runs, the design-gate Approve is disabled (`blocked`), satisfying \"no control that calls /launch\", but no \"Open terminal\" alternative and no explanation is shown on this surface, unlike the header CTA, card, list, and Answer paths.\n  - Suggestion: Either render `OpenTerminalButton` here too, or surface the same \"session running\" note used elsewhere so the disabled state isn't a dead end.\n\n- Category: edge-case, Severity: low — `client/src/components/external/useDoneGuard.tsx` (`move`, close path)\n  - Finding: When confirmed, the Done move goes through `setColumn.mutate({ column: \"done\", close: true })`. The optimistic update sets both `boardColumn` and `state`, but if `/close` on the server only flips state (not column), the next refetch could show a done card still sitting in its old column. The spec and reviews assume `/close` lands the card in Done; nothing in the diff verifies the server side of this.\n  - Suggestion: Confirm (or add a server assertion) that `/close` also sets the board column to done, or set the column server-side in the close handler.\n\nEverything else checks out: the shared `workClaudeRuns` predicate keeps UI and `launchRefusal` in agreement; the pending-start window, unreadable-request → mismatch, peek try/catch, and Inbox dedup-af […truncated]\n\n[openai] - **Category** spec  \n  **Severity** medium  \n  **File:line** `server/src/routes/org-work-proposal.ts:46`  \n  **Finding** AC5’s single-display rule still fails when the stored reason includes the command in its explanation and repeats it on the final line. The suffix and digest checks pass, so the proposal is marked `startable` and the full reason displays both copies in the Inbox row, sheet, and assistant page.  \n  **Suggestion** Render the verified `request.text` as the command and keep the explanatory copy separate. Add a test with a valid digest and a reason containing the command twice.\n\n- **Category** bug  \n  **Severity** medium  \n  **File:line** `client/src/components/external/mission/DesignGateDecision.tsx:86`  \n  **Finding** The work-session guard disables Cancel along with Confirm. An operator who arms the approval while a work session is running, or just before polling reports it, gets stuck in a confirmation they can neither submit nor dismiss until the session ends.  \n  **Suggestion** Disable Cancel only while a launch is actually pending. Prevent arming the approval while the work session is running.\n\n- **Category** test  \n  **Severity** low  \n  **File:line** `client/src/components/external/TaskList.tsx:373`  \n  **Finding** The new tests exercise Done by drag and through the card menu, but never select Close from the list or detail menu. Both handlers could revert to posting `/close` immediately on a running session without any of the new tests failing.  \n  **Suggestion** Exercise Close through the real list and detail menus. Assert that Cancel sends zero POSTs and Confirm sends exactly one `/close` POST.\n\n**Overall assessment** Ship-with-fixes. The main flows are implemented, but the proposal rendering can still violate AC5 and the design-gate confirmation can trap the operator. This review used the supplied diff without running tests.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T20:39:14.295113+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/useDoneGuard.tsx:32-38",
+          "reason": "Drag and every menu Done path go through the guard; a running work session asks first, Confirm calls /close (closeTask, which ends the terminal) and Cancel only clears the dialog state.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/lib/workSession.ts:16",
+          "reason": "While assistantWorkSession is set, card, list row, detail header, Answer and design-gate approve show Open terminal or are blocked, and no Launch or Resume is offered; once the server stops sending the field (process ended or plain shell), the existing Resume rendering applies unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/external/assistant-work/session-view.ts:36",
+          "reason": "screenWaitsForYou on the live mirror yields waiting_for_you, which shows the 'Waiting for you' chip on the card and adds one Inbox row with noticeKind 'waiting', dropped when an earlier entry already lists the task.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/assistant-items/assistantItemModel.ts:189-200",
+          "reason": "Work proposals read Start session with the 'Approving can start a session' sentence, the cut reason copy is suppressed on row, sheet and assistant page so messageText carries the full text once, and work 'mismatch' (also for an unreadable request) disables Approve.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T20:25:33.157437+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T20:25:33.318445+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
