@@ -1,0 +1,139 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-07-assistant-work-start",
+    "date": "2026-12-07",
+    "unit": {
+      "status": "passed",
+      "passed": 12262,
+      "skipped": 52,
+      "total": 12314
+    },
+    "integration": {
+      "status": "passed",
+      "passed": 5,
+      "skipped": 0,
+      "total": 5
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "design_fidelity": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "daemon token only; every other caller is refused and nothing starts",
+          "disposition": "tested",
+          "evidence": "server/src/external/assistant-work/route.test.ts 'refuses %s and starts nothing' PASSED"
+        },
+        {
+          "behavior": "acting assistant and approved proposal start one ordinary session with the stored command; watching or unapproved starts nothing",
+          "disposition": "tested",
+          "evidence": "server/src/external/assistant-work/route.test.ts 'an acting assistant''s request starts one ordinary session', 'starts a proposal %s', 'refuses %s' PASSED"
+        },
+        {
+          "behavior": "mismatching command, project or approval, and unlisted, unregistered, untrusted or assistant-writable folders are refused without task or session",
+          "disposition": "tested",
+          "evidence": "server/src/external/assistant-work/route.test.ts 'refuses a body with %s'; route-targets.test.ts 'is refused when it %s' PASSED"
+        },
+        {
+          "behavior": "prompt templates only; options, invisible characters and mentions refused; the command reaches Windows as one argument",
+          "disposition": "tested",
+          "evidence": "server/src/external/assistant-work/prompt-check.test.ts PASSED"
+        },
+        {
+          "behavior": "one session per request; replay, parallel requests, lost lock, failed spawn and unreadable ledger never give a second session",
+          "disposition": "tested",
+          "evidence": "server/src/external/assistant-work/route-once.test.ts, route-races.test.ts PASSED"
+        },
+        {
+          "behavior": "six starts per assistant per day, two running sessions, one per project",
+          "disposition": "tested",
+          "evidence": "server/src/external/assistant-work/route-once.test.ts 'allows six starts per assistant in 24 hours', 'runs one work session per project and two in all' PASSED"
+        },
+        {
+          "behavior": "triage card is promoted only after the session started; a pull-request card needs an Inbox approval",
+          "disposition": "tested",
+          "evidence": "server/src/external/assistant-work/route-targets.test.ts 'promotes the card with the task as reference', 'starts on a pull request card the operator approved' PASSED"
+        },
+        {
+          "behavior": "campaign is activated before the start, set back when none comes up, refused when held, attached, unknown or aliased",
+          "disposition": "tested",
+          "evidence": "server/src/external/assistant-work/route-targets.test.ts, route-races.test.ts PASSED"
+        },
+        {
+          "behavior": "marking the task Done ends the session",
+          "disposition": "tested",
+          "evidence": "server/src/external/assistant-work/composed.test.ts 'Done ends the session' PASSED"
+        },
+        {
+          "behavior": "the Inbox receives a work proposal's whole text with the folder, and a warning on mismatch",
+          "disposition": "tested",
+          "evidence": "server/src/routes/__tests__/org-work-proposal.test.ts PASSED"
+        },
+        {
+          "behavior": "mounted route, terminal create gate, launch refusal, close route and exit listener compose",
+          "disposition": "tested",
+          "evidence": "server/src/external/assistant-work/composed.test.ts PASSED",
+          "category": "integration"
+        },
+        {
+          "behavior": "the real triage CLI performs the promotion",
+          "disposition": "untestable",
+          "reason_code": "covered-by-existing-test",
+          "reason": "server/src/routes/triage-cli-routes.test.ts drives the real CLI promote; the route test fakes the call"
+        },
+        {
+          "behavior": "an unattended real claude session runs the command to the end",
+          "disposition": "untestable",
+          "reason_code": "requires-external-nondeterministic-service",
+          "reason": "needs a live full-rights model session; no test may start one"
+        }
+      ],
+      "counts": {
+        "testable": 11,
+        "tested": 11,
+        "untestable": 2,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 6,
+        "covered_acs": 6
+      }
+    },
+    "surface_verification": {
+      "surface": "api",
+      "runner": "cmd /c server\\node_modules\\.bin\\vitest.cmd run --root server src/external/assistant-work src/routes/__tests__/org-work-proposal.test.ts",
+      "exit_code": 0,
+      "tests_run": 125,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\assistant-work-start\\.shipwright\\runs\\iterate-2026-12-07-assistant-work-start\\surface_verification.log",
+      "timestamp": "2026-12-07T14:49:26.468Z",
+      "attempts": 1,
+      "run_id": "iterate-2026-12-07-assistant-work-start"
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-07-assistant-work-start",
+    "commit": "4895f0dc42e51807a8bdbff2f44a465d099ac65e",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
