@@ -63,7 +63,7 @@ export function BoardSearchInput({ value, onChange }: Props) {
         placeholder="Filter tasks…"
         aria-label="Filter tasks by title or description"
         data-testid="board-search-input"
-        className="h-full w-[150px] bg-transparent pl-7 pr-6 text-[13px] text-[var(--color-text)] outline-none placeholder:text-[var(--color-muted)] pointer-coarse:min-h-[44px] pointer-coarse:text-[16px] [&::-webkit-search-cancel-button]:hidden"
+        className="h-full w-[150px] bg-transparent pl-7 pr-6 pointer-coarse:pr-[44px] text-[13px] text-[var(--color-text)] outline-none placeholder:text-[var(--color-muted)] pointer-coarse:min-h-[44px] pointer-coarse:text-[16px] [&::-webkit-search-cancel-button]:hidden"
       />
       {text && (
         <button
@@ -71,7 +71,7 @@ export function BoardSearchInput({ value, onChange }: Props) {
           aria-label="Clear search"
           onClick={clear}
           data-testid="board-search-clear"
-          className="absolute right-1.5 rounded p-0.5 hover:text-[var(--color-text)]"
+          className="no-touch-halo pointer-coarse:right-0 pointer-coarse:flex pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px] pointer-coarse:items-center pointer-coarse:justify-center absolute right-1.5 rounded p-0.5 hover:text-[var(--color-text)]"
         >
           <X size={12} />
         </button>

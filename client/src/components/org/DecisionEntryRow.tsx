@@ -81,13 +81,13 @@ export function DecisionEntryRow({
       aria-labelledby={labelId}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span id={labelId} className="font-mono text-[11px] text-[var(--color-muted,#6b7280)]">
+        <span id={labelId} className="font-mono text-[12px] text-[var(--color-muted,#6b7280)]">
           <span className="sr-only">Proposal from </span>
           {entry.timestamp} — {entry.leadId}
         </span>
         {isRepeat && !settled && (
           <span
-            className="rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)] px-1.5 py-0.5 text-[11px]"
+            className="rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)] px-1.5 py-0.5 text-[12px]"
             data-testid={`org-decisions-proposed-repeat-${rowKey}`}
           >
             Repeat of a rejected proposal
@@ -100,7 +100,7 @@ export function DecisionEntryRow({
             disabled={pending || changed}
             aria-label={`${pending ? "Countersigning" : "Countersign"} proposal from ${entry.leadId} at ${entry.timestamp}`}
             onClick={() => onCountersign(original === null ? undefined : editing ? draft : original, noteOpen && note.trim() !== "" ? note : undefined)}
-            className="rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[11px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50"
+            className="rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50"
           >
             {pending ? "Countersigning…" : "Countersign"}
           </button>
@@ -113,7 +113,7 @@ export function DecisionEntryRow({
             aria-pressed={editing}
             aria-label={`Edit line of the proposal from ${entry.leadId} at ${entry.timestamp}`}
             onClick={() => setEditing((on) => !on)}
-            className="rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[11px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50"
+            className="rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50"
           >
             Edit line
           </button>
@@ -126,7 +126,7 @@ export function DecisionEntryRow({
             aria-pressed={noteOpen}
             aria-label={`Add a note to the countersign of the proposal from ${entry.leadId} at ${entry.timestamp}`}
             onClick={() => setNoteOpen((on) => !on)}
-            className="rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[11px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50"
+            className="rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50"
           >
             Add note
           </button>
@@ -134,7 +134,7 @@ export function DecisionEntryRow({
         {!settled && <DecisionRejectControl rowKey={rowKey} pending={pending} locked={changed} onReject={onReject} />}
       </div>
       {noteOpen && !settled && (
-        <label className="mt-2 block text-[11px]" style={{ color: "var(--color-muted, #6b7280)" }}>
+        <label className="mt-2 block text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>
           Note for the decisions log (optional, one line, max 600 characters; written below the line - do not paste quotes)
           <input
             type="text"
@@ -143,19 +143,19 @@ export function DecisionEntryRow({
             disabled={pending || changed}
             onChange={(e) => setNote(e.target.value)}
             data-testid={`org-decisions-proposed-note-input-${rowKey}`}
-            className="mt-0.5 block w-full rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[11px]"
+            className="mt-0.5 block w-full rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px]"
           />
         </label>
       )}
       {editDiscarded && !changed && (
-        <div role="status" className="mt-2 text-[11px]" data-testid={`org-decisions-proposed-edit-replaced-${rowKey}`}>
+        <div role="status" className="mt-2 text-[12px]" data-testid={`org-decisions-proposed-edit-replaced-${rowKey}`}>
           Your open edit was replaced by the proposed line of the current version.
         </div>
       )}
       {changed && (
         <div
           role="alert"
-          className="mt-2 flex flex-wrap items-center gap-2 rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)] px-2 py-1.5 text-[11px]"
+          className="mt-2 flex flex-wrap items-center gap-2 rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)] px-2 py-1.5 text-[12px]"
           data-testid={`org-decisions-proposed-changed-${rowKey}`}
         >
           <AlertCircle size={12} aria-hidden="true" />
@@ -185,7 +185,7 @@ export function DecisionEntryRow({
 
       {status.kind === "done" && (
         <div
-          className="mt-2 flex items-center gap-1 text-[11px]"
+          className="mt-2 flex items-center gap-1 text-[12px]"
           style={{ color: "var(--color-success, #15803d)" }}
           data-testid={`org-decisions-proposed-result-${rowKey}`}
           role="status"
@@ -198,7 +198,7 @@ export function DecisionEntryRow({
       )}
       {status.kind === "blocked" && (
         <div
-          className="mt-2 flex items-center gap-1 text-[11px]"
+          className="mt-2 flex items-center gap-1 text-[12px]"
           style={{ color: "var(--color-error, #DC2626)" }}
           data-testid={`org-decisions-proposed-result-${rowKey}`}
           role="alert"
@@ -209,7 +209,7 @@ export function DecisionEntryRow({
       )}
       {status.kind === "duplicate" && (
         <div
-          className="mt-2 flex items-center gap-1 text-[11px]"
+          className="mt-2 flex items-center gap-1 text-[12px]"
           style={{ color: "var(--color-error, #DC2626)" }}
           data-testid={`org-decisions-proposed-result-${rowKey}`}
           role="alert"
@@ -220,7 +220,7 @@ export function DecisionEntryRow({
       )}
       {status.kind === "resolved-elsewhere" && (
         <div
-          className="mt-2 flex items-center gap-1 text-[11px]"
+          className="mt-2 flex items-center gap-1 text-[12px]"
           style={{ color: "var(--color-muted, #6b7280)" }}
           data-testid={`org-decisions-proposed-result-${rowKey}`}
           role="status"
@@ -231,7 +231,7 @@ export function DecisionEntryRow({
       )}
       {status.kind === "error" && (
         <div
-          className="mt-2 flex items-center gap-1 text-[11px]"
+          className="mt-2 flex items-center gap-1 text-[12px]"
           style={{ color: "var(--color-error, #DC2626)" }}
           data-testid={`org-decisions-proposed-result-${rowKey}`}
           role="alert"

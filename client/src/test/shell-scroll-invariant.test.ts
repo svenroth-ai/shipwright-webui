@@ -12,9 +12,9 @@
  * is cut, right hand side, about 5mm"; measured in headed Edge on Windows it is
  * a 15px strip on every route.
  *
- * 15px, not the 6px the app believes it draws: `scrollbar-width: thin` is set on
- * `html, body` in index.css and scrollbar-width DOES NOT INHERIT, so the shell
- * scroller resolves `auto` and reserves the NATIVE width.
+ * 15px, not the 6px the app believed it drew: at the time `scrollbar-width: thin`
+ * was set on `html, body` only, and scrollbar-width DOES NOT INHERIT. It is set on
+ * every element now (styles/scrollbars.css); a reserved gutter would still show.
  *
  * CHESTERTON-FENCE — why the gutter was there, and why removing it is safe now.
  * PR #8 (iterate 3.8c, April 2026) added it to stop a horizontal "spring" when

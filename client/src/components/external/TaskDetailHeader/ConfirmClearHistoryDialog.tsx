@@ -58,7 +58,7 @@ export function ConfirmClearHistoryDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/30"
+      className="fixed inset-0 z-[100] flex items-center justify-center pl-[var(--safe-l)] pr-[var(--safe-r)] bg-black/30"
       data-testid="confirm-clear-history-overlay"
       onClick={(e) => {
         if (e.target === e.currentTarget) onOpenChange(false);

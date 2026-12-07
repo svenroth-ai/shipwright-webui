@@ -95,7 +95,7 @@ export function CodexModelOverrideFields({
       </div>
       {isCodextender && (
         <p
-          className="text-[11px] text-[var(--body,#44403c)]"
+          className="text-[12px] text-[var(--body,#44403c)]"
           data-testid="codextender-review-inherit-note"
         >
           Reviews automatically follow Codextender's default model (sol).
@@ -103,7 +103,7 @@ export function CodexModelOverrideFields({
       )}
       {!isCodextender && (catalogStatus === "stale" || catalogStatus === "unavailable") && (
         <p
-          className="text-[11px] text-[var(--body,#44403c)]"
+          className="text-[12px] text-[var(--body,#44403c)]"
           role="status"
           data-testid="codex-model-catalog-status"
         >
@@ -114,7 +114,7 @@ export function CodexModelOverrideFields({
       )}
       {isCodextender && catalogStatus !== "ok" && (
         <p
-          className="text-[11px] text-[var(--body,#44403c)]"
+          className="text-[12px] text-[var(--body,#44403c)]"
           role="status"
           data-testid="codextender-model-catalog-status"
         >
@@ -189,7 +189,7 @@ function CodexModelField({
       />
       {isInvalidShape && (
         <p
-          className="text-[11px] text-[var(--color-error,#DC2626)]"
+          className="text-[12px] text-[var(--color-error,#DC2626)]"
           data-testid={`${paramKey}-hint`}
         >
           Letters, digits, {"."} _ - only (no spaces) — the launch will be

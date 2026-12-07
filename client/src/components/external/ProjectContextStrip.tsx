@@ -68,7 +68,7 @@ export function ProjectContextStrip({
       </span>
       {path && (
         <span
-          className="ml-auto min-w-0 max-w-[200px] overflow-hidden truncate whitespace-nowrap font-mono text-[11px] opacity-80"
+          className="ml-auto min-w-0 max-w-[200px] overflow-hidden truncate whitespace-nowrap font-mono text-[12px] opacity-80"
           title={path}
           data-testid="project-context-path"
         >

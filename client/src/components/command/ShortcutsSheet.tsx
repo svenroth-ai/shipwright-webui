@@ -62,7 +62,7 @@ export function ShortcutsSheet({ open, onOpenChange }: Props) {
 
           <div className="cmd-list">
             <div
-              className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 px-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--muted)]"
+              className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 px-2 pb-1 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--muted)]"
             >
               <span>Action</span>
               <span className="text-right">Windows / Linux</span>

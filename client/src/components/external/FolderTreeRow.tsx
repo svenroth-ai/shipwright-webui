@@ -147,7 +147,7 @@ export function FolderTreeRow({ row, selected, tabbable, loading, error, onActiv
       </button>
       {row.kind === "dir" && error && (
         <div
-          className="ml-8 mr-2 my-1 rounded-sm border border-[var(--color-error,#DC2626)]/30 bg-[var(--color-error,#DC2626)]/10 px-1.5 py-0.5 text-[10px]"
+          className="ml-8 mr-2 my-1 rounded-sm border border-[var(--color-error,#DC2626)]/30 bg-[var(--color-error,#DC2626)]/10 px-1.5 py-0.5 text-[12px]"
           style={{ color: "var(--color-error, #DC2626)" }}
           data-testid={`folder-tree-error-${row.path}`}
         >

@@ -152,7 +152,7 @@ export default function TriagePage() {
         }
       />
 
-      <div className="flex-1 overflow-y-auto pt-4 pb-10 md:pt-6">
+      <div className="sb-on-dark flex-1 overflow-y-auto pt-4 pb-10 md:pt-6">
         <div className="page-container density-surface">
           {realProjects.length === 0 ? (
             <p className="text-sm text-[var(--muted)]" data-testid="triage-no-projects">

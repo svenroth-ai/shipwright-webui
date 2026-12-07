@@ -21,7 +21,7 @@ export function TaskStateBadge({ taskStateId, taskId }: Props) {
   if (!state) return null;
   return (
     <span
-      className="inline-flex max-w-[140px] items-center truncate rounded-full px-2 py-0.5 text-[11px] font-semibold leading-4"
+      className="inline-flex max-w-[140px] items-center truncate rounded-full px-2 py-0.5 text-[12px] font-semibold leading-4"
       style={taskStateBadgeStyle(state.color)}
       data-testid={taskId ? `task-state-badge-${taskId}` : "task-state-badge"}
       data-unknown={state.unknown || undefined}

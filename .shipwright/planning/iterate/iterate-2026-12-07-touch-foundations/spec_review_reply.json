@@ -1,0 +1,13 @@
+{
+  "stage": "spec-compliance",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "All six acceptance criteria have matching code. The diff does not touch router.tsx, MainLayout.tsx, main.tsx, vite.config.ts or server/**. For the code-reviewer: (1) the title bar's left cluster scrolls sideways under pointer: coarse so the 44px controls do not overlap; (2) BubbleTranscript.tsx still used the removed .scroll-themed class (removed since).",
+  "ac_verdicts": [
+    {"ac": "item-1", "verdict": "matches", "diff_location": "client/src/styles/touch.css:21", "reason": "Under pointer: coarse every text field, select, textarea and contenteditable is forced to 16px (fields already larger keep their size); no rule applies with a mouse, so desktop sizes stay as before.", "weakens": false},
+    {"ac": "item-2", "verdict": "matches", "diff_location": "client/src/styles/type-scale.test.ts:1159", "reason": "Sizes below 12px are raised at the source and a guard over every ts/tsx/css source fails on anything smaller; xterm metrics are exempt as the spec allows.", "weakens": false},
+    {"ac": "item-3", "verdict": "matches", "diff_location": "client/src/styles/touch.css:34", "reason": "On touch, controls get a centred 44x44 hit pseudo-element, fields get min 44x44, checkbox labels get 44px, and clipped or crowded controls get real 44px minimums.", "weakens": false},
+    {"ac": "item-4", "verdict": "matches", "diff_location": "client/src/styles/safe-area.css:17", "reason": "Shell, nav drawer, sheets and full-screen overlays are padded by the safe-area tokens, and centred dialog widths are capped by --safe-w.", "weakens": false},
+    {"ac": "item-5", "verdict": "matches", "diff_location": "client/src/styles/scrollbars.css:991", "reason": "All scrollers are thin with a transparent track and a semi-transparent thumb; board columns, Inbox and Triage lists carry the dark-surface variant.", "weakens": false}
+  ]
+}

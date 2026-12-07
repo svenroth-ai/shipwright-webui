@@ -111,7 +111,7 @@ function InlineCode({ children, ...rest }: { children?: ReactNode }) {
   const target = useFileTarget(text.includes("\n") || insideLink ? "" : text);
   if (target) return <FileChip target={target} />;
   return (
-    <code className="rounded bg-inset px-1 py-0.5 font-mono text-[0.85em]" {...rest}>
+    <code className="rounded bg-inset px-1 py-0.5 font-mono text-[length:max(12px,0.85em)]" {...rest}>
       {children}
     </code>
   );

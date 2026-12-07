@@ -91,7 +91,7 @@ export function NewReminderDialog({ open, onOpenChange, projects, scopedProject,
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
         <Dialog.Content
           aria-describedby="new-reminder-sub"
-          className="kbd-dialog fixed left-1/2 top-[10%] z-50 flex max-h-[80dvh] w-[560px] max-w-[95vw] -translate-x-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--surface-form,#edeae7)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+          className="kbd-dialog fixed left-1/2 top-[10%] z-50 flex max-h-[80dvh] w-[560px] max-w-[min(95vw,var(--safe-w))] -translate-x-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--surface-form,#edeae7)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
           data-testid="new-reminder-dialog"
         >
           <div className="flex shrink-0 items-center gap-3 border-b border-[var(--surface-form-divider,#c3b8ae)] px-5 py-4">
@@ -197,7 +197,7 @@ export function NewReminderDialog({ open, onOpenChange, projects, scopedProject,
                       data-testid="new-reminder-command"
                       className={INPUT}
                     />
-                    <span className="text-[11px] text-[var(--body,#44403c)]">
+                    <span className="text-[12px] text-[var(--body,#44403c)]">
                       Normally filled in by Shipwright when it creates a reminder for you. Leave empty for your own reminders.
                     </span>
                   </FieldLabel>
@@ -221,8 +221,8 @@ export function NewReminderDialog({ open, onOpenChange, projects, scopedProject,
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--surface-form-divider,#c3b8ae)] bg-[var(--surface-form-sunken,#e4dfda)] px-5 py-3">
-              <div className="flex-1 text-[11px] text-[var(--body,#44403c)]">
-                <kbd className="rounded-[3px] border border-[var(--surface-form-line,#847a75)] bg-white px-1.5 py-0.5 font-mono text-[10px]">Esc</kbd> to cancel
+              <div className="flex-1 text-[12px] text-[var(--body,#44403c)]">
+                <kbd className="rounded-[3px] border border-[var(--surface-form-line,#847a75)] bg-white px-1.5 py-0.5 font-mono text-[12px]">Esc</kbd> to cancel
               </div>
               <Dialog.Close asChild>
                 <button

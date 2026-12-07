@@ -103,7 +103,7 @@
   border-radius: 10px;
   background: rgba(255, 255, 255, .9);
   padding: 0 6px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--g700);
 }
@@ -130,7 +130,7 @@
   flex: none;
   border-radius: 9999px;
   padding: 1px 9px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: .05em;
   text-transform: uppercase;

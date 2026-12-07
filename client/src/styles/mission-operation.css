@@ -93,7 +93,7 @@
    the card wider than its track. Swapping it would re-open that overflow. */
 .mc-feed-card p { margin: 0 0 7px; overflow-wrap: anywhere; }.mc-feed-card p:last-child { margin-bottom: 0; }
 .mc-feed-card b, .mc-feed-card strong { color: var(--ink); font-weight: 600; }
-.mc-feed-card code { font-family: var(--mono); font-size: .92em; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: var(--accent); }
+.mc-feed-card code { font-family: var(--mono); font-size: max(12px, .92em); background: rgba(255, 255, 255, .06); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: var(--accent); }
 .mc-feed-card[data-kind="system"] { border-style: dashed; background: transparent; color: var(--faint); font-size: 12px; }
 /* Kind labels + per-card timestamps removed site-wide
    (iterate-2026-09-26-mission-tab-subrunner) — the timeline node's icon +

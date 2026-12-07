@@ -113,7 +113,7 @@ function SegmentButton({
       data-active={active ? "true" : undefined}
       data-testid={testId}
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 border-0 px-3 py-1.5 text-[12px] font-medium transition-colors first:border-r-[1.5px] first:border-[var(--color-border,#e0dbd4)] ${
+      className={`inline-flex items-center gap-1.5 border-0 px-3 py-1.5 pointer-coarse:min-h-[44px] text-[12px] font-medium transition-colors first:border-r-[1.5px] first:border-[var(--color-border,#e0dbd4)] ${
         active
           ? "bg-[var(--color-primary,#6b5e56)] text-white"
           : "bg-white text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)] hover:text-[var(--color-text,#1a1a1a)]"

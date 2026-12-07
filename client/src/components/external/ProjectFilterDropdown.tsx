@@ -150,7 +150,7 @@ export function ProjectFilterDropdown({
               width is what actually shrinks it, not a padding tweak
               (iterate-2026-08-13-mission-mobile-visual). */}
           {!fluid && showCounts && (
-            <span className="text-[11px] font-normal text-[var(--color-muted)]">
+            <span className="text-[12px] font-normal text-[var(--color-muted)]">
               {triggerCount} {triggerCount === 1 ? "task" : "tasks"}
             </span>
           )}
@@ -262,7 +262,7 @@ function DropdownMenuRow({
       )}
       <span className="flex-1 truncate">{label}</span>
       {count !== undefined && (
-        <span className="text-[11px] font-normal text-[var(--color-muted)]">{count}</span>
+        <span className="text-[12px] font-normal text-[var(--color-muted)]">{count}</span>
       )}
       <Check
         size={14}

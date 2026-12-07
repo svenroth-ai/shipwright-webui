@@ -103,7 +103,7 @@ export function TerminalBanners(props: TerminalBannersProps): ReactElement {
     <>
       {reconnecting || reconnectStalled ? (
         <div
-          className="-mx-2 -mt-2 mb-2 border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-warning-bg,#fff7ed)] px-3 py-1 text-[11px] text-[var(--color-warning,#9a3412)]"
+          className="-mx-2 -mt-2 mb-2 border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-warning-bg,#fff7ed)] px-3 py-1 text-[12px] text-[var(--color-warning,#9a3412)]"
           data-testid="embedded-terminal-reconnecting"
           data-stalled={reconnectStalled ? "true" : "false"}
           role="status"
@@ -115,7 +115,7 @@ export function TerminalBanners(props: TerminalBannersProps): ReactElement {
       ) : null}
       {readOnly ? (
         <div
-          className="-mx-2 -mt-2 mb-2 border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-warning-bg,#fff7ed)] px-3 py-1 text-[11px] text-[var(--color-warning,#9a3412)]"
+          className="-mx-2 -mt-2 mb-2 border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-warning-bg,#fff7ed)] px-3 py-1 text-[12px] text-[var(--color-warning,#9a3412)]"
           data-testid="embedded-terminal-readonly"
         >
           Read-only — another tab is the active writer for this task.
@@ -123,7 +123,7 @@ export function TerminalBanners(props: TerminalBannersProps): ReactElement {
       ) : null}
       {showResetBanner ? (
         <div
-          className="-mx-2 -mt-2 mb-2 flex items-start justify-between gap-2 border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-warning-bg,#fff7ed)] px-3 py-1 text-[11px] text-[var(--color-warning,#9a3412)]"
+          className="-mx-2 -mt-2 mb-2 flex items-start justify-between gap-2 border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-warning-bg,#fff7ed)] px-3 py-1 text-[12px] text-[var(--color-warning,#9a3412)]"
           data-testid="embedded-terminal-reset"
         >
           <div className="flex flex-col gap-0.5">
@@ -154,7 +154,7 @@ export function TerminalBanners(props: TerminalBannersProps): ReactElement {
       ) : null}
       {replayOnly ? (
         <div
-          className="-mx-2 -mt-2 mb-2 border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-muted-bg,#ede8e1)] px-3 py-1 text-[11px] text-[var(--color-muted,#6b7280)]"
+          className="-mx-2 -mt-2 mb-2 border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-muted-bg,#ede8e1)] px-3 py-1 text-[12px] text-[var(--color-muted,#6b7280)]"
           data-testid="embedded-terminal-replay-only"
         >
           Session ended — viewing historical terminal scrollback only.
@@ -162,7 +162,7 @@ export function TerminalBanners(props: TerminalBannersProps): ReactElement {
       ) : null}
       {previewCommand ? (
         <div
-          className="-mx-2 -mt-2 mb-2 max-h-24 shrink-0 overflow-y-auto border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-info-bg,#eff6ff)] px-3 py-1 font-mono text-[11px] text-[var(--color-info,#1d4ed8)]"
+          className="-mx-2 -mt-2 mb-2 max-h-24 shrink-0 overflow-y-auto border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-info-bg,#eff6ff)] px-3 py-1 font-mono text-[12px] text-[var(--color-info,#1d4ed8)]"
           data-testid="embedded-terminal-launch-preview"
         >
           <span className="opacity-70" aria-hidden>About to run:</span>{" "}
@@ -171,7 +171,7 @@ export function TerminalBanners(props: TerminalBannersProps): ReactElement {
       ) : null}
       {manualSendCommand ? (
         <div
-          className="-mx-2 -mt-2 mb-2 flex max-h-32 shrink-0 flex-col gap-1 overflow-y-auto [&>*]:shrink-0 border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-warning-bg,#fff7ed)] px-3 py-1.5 text-[11px] text-[var(--color-warning,#9a3412)]"
+          className="-mx-2 -mt-2 mb-2 flex max-h-32 shrink-0 flex-col gap-1 overflow-y-auto [&>*]:shrink-0 border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-warning-bg,#fff7ed)] px-3 py-1.5 text-[12px] text-[var(--color-warning,#9a3412)]"
           data-testid="embedded-terminal-manual-send"
         >
           <div className="flex items-start justify-between gap-2">
@@ -207,7 +207,7 @@ export function TerminalBanners(props: TerminalBannersProps): ReactElement {
       ) : null}
       {clipboardNotice ? (
         <div
-          className={`absolute bottom-3 right-3 z-10 flex max-w-[min(90%,28rem)] items-center gap-2 rounded border px-2.5 py-1 text-[11px] shadow-md ${CLIPBOARD_NOTICE_CLASS[clipboardNotice]}`}
+          className={`absolute bottom-3 right-3 z-10 flex max-w-[min(90%,28rem)] items-center gap-2 rounded border px-2.5 py-1 text-[12px] shadow-md ${CLIPBOARD_NOTICE_CLASS[clipboardNotice]}`}
           data-testid="embedded-terminal-clipboard-notice"
           data-notice-kind={clipboardNotice}
         >

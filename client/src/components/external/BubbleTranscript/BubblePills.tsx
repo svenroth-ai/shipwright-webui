@@ -25,13 +25,13 @@ export function BubbleHeader({ role, timestamp }: { role: string; timestamp?: st
   const fmt = formatTimestamp(timestamp);
   return (
     <div
-      className="mb-1 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wide"
+      className="mb-1 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide"
       style={{ color: "var(--color-muted, #6b7280)" }}
     >
       <span>{role}</span>
       {fmt && (
         <span
-          className="text-[10px] font-normal normal-case"
+          className="text-[12px] font-normal normal-case"
           style={{ color: "var(--color-muted, #6b7280)", opacity: 0.75 }}
           title={fmt.iso}
           data-testid="bubble-timestamp"
@@ -47,7 +47,7 @@ export function SystemPill({ event }: { event: SystemEvent }) {
   return (
     <div className="flex justify-start" data-testid="bubble-system">
       <span
-        className="inline-flex max-w-[95%] items-center gap-1.5 truncate px-2.5 py-1 text-[11px]"
+        className="inline-flex max-w-[95%] items-center gap-1.5 truncate px-2.5 py-1 text-[12px]"
         style={{
           fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, monospace)",
           color: "var(--color-muted, #6b7280)",
@@ -69,7 +69,7 @@ export function CustomTitlePill({ event }: { event: CustomTitleEvent }) {
   return (
     <div className="flex justify-start" data-testid="bubble-custom-title">
       <span
-        className="inline-flex max-w-full items-center gap-1 truncate px-2.5 py-1 text-[11px]"
+        className="inline-flex max-w-full items-center gap-1 truncate px-2.5 py-1 text-[12px]"
         style={{
           fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, monospace)",
           color: "var(--info)",
@@ -88,7 +88,7 @@ export function AgentNamePill({ event }: { event: AgentNameEvent }) {
   return (
     <div className="flex justify-start" data-testid="bubble-agent-name">
       <span
-        className="inline-flex max-w-full items-center gap-1 truncate px-2.5 py-1 text-[11px]"
+        className="inline-flex max-w-full items-center gap-1 truncate px-2.5 py-1 text-[12px]"
         style={{
           fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, monospace)",
           color: "var(--color-accent, #857568)",
@@ -110,7 +110,7 @@ export function PermissionModePill({ event }: { event: PermissionModeEvent }) {
   return (
     <div className="flex justify-start" data-testid="bubble-permission-mode">
       <span
-        className="inline-flex max-w-full items-center gap-1 truncate px-2.5 py-1 text-[11px]"
+        className="inline-flex max-w-full items-center gap-1 truncate px-2.5 py-1 text-[12px]"
         style={{
           fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, monospace)",
           color: "var(--info)",
@@ -135,7 +135,7 @@ export function ModeChangePill({ event }: { event: ModeChangeEvent }) {
   return (
     <div className="flex justify-start" data-testid="bubble-mode-change">
       <span
-        className="inline-flex max-w-full items-center gap-1 truncate px-2.5 py-1 text-[11px]"
+        className="inline-flex max-w-full items-center gap-1 truncate px-2.5 py-1 text-[12px]"
         style={{
           fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, monospace)",
           color: "var(--info)",
@@ -164,7 +164,7 @@ export function UnknownDetails({ event }: { event: UnknownEvent }) {
         }}
       >
         <summary className="cursor-pointer">Unknown event: {event.originalType}</summary>
-        <pre className="mt-1 overflow-x-auto text-[10px]">{JSON.stringify(event.raw, null, 2)}</pre>
+        <pre className="mt-1 overflow-x-auto text-[12px]">{JSON.stringify(event.raw, null, 2)}</pre>
       </details>
     </div>
   );
@@ -173,7 +173,7 @@ export function UnknownDetails({ event }: { event: UnknownEvent }) {
 export function FallbackChip({ event }: { event: ParsedEvent }) {
   return (
     <div
-      className="p-1 text-[10px]"
+      className="p-1 text-[12px]"
       style={{
         border: "1px solid var(--color-border, #e0dbd4)",
         background: "var(--color-surface, #ffffff)",

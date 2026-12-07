@@ -50,7 +50,7 @@ export function CopySnippet({ command, label, ...rest }: Props) {
         "flex items-start gap-2 rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] bg-white p-2"
       }
     >
-      <code className="min-w-0 flex-1 break-all font-mono text-[11px] leading-snug text-[var(--color-text,#1a1a1a)]">
+      <code className="min-w-0 flex-1 break-all font-mono text-[12px] leading-snug text-[var(--color-text,#1a1a1a)]">
         {command}
       </code>
       <button
@@ -58,7 +58,7 @@ export function CopySnippet({ command, label, ...rest }: Props) {
         onClick={() => void onCopy()}
         aria-label={label ?? "Copy command"}
         title={copied ? "Copied!" : (label ?? "Copy command")}
-        className="flex h-6 shrink-0 items-center gap-1 rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)] px-2 text-[11px] font-medium text-[var(--color-text,#1a1a1a)] hover:bg-[var(--color-border,#e0dbd4)] pointer-coarse:min-h-[44px]"
+        className="flex h-6 shrink-0 items-center gap-1 rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)] px-2 text-[12px] font-medium text-[var(--color-text,#1a1a1a)] hover:bg-[var(--color-border,#e0dbd4)] pointer-coarse:min-h-[44px]"
       >
         <Copy size={11} />
         {copied ? "Copied" : "Copy"}

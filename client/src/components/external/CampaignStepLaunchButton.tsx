@@ -108,7 +108,7 @@ export function CampaignStepLaunchButton({
         onClick={() => launchable && setOpen(true)}
         disabled={!launchable || submitting}
         data-testid={stepId ? `campaign-step-launch-${slug}-${stepId}` : `campaign-step-launch-${slug}`}
-        className={(compact ? "px-2 py-0.5 text-[11px] " : "px-2.5 py-1 text-[12px] ") + "inline-flex shrink-0 items-center gap-1.5 rounded-[6px] border border-[var(--color-border)] font-medium text-[var(--color-text,#111827)] transition-colors enabled:hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-50"}
+        className={(compact ? "px-2 py-0.5 text-[12px] " : "px-2.5 py-1 text-[12px] ") + "inline-flex shrink-0 items-center gap-1.5 rounded-[6px] border border-[var(--color-border)] font-medium text-[var(--color-text,#111827)] transition-colors enabled:hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-50"}
         title={
           attached
             ? "A run is already attached to this campaign — launching again would spawn a second orchestrator."

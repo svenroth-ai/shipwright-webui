@@ -56,12 +56,12 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot }: { rowK
           {view.proposedLine}
         </p>
       )) : (
-        <div className="text-[11px] leading-relaxed">
+        <div className="text-[12px] leading-relaxed">
           <DocumentMarkdown text={entry.body} />
         </div>
       ))}
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11px]" style={MUTED}>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12px]" style={MUTED}>
         <dt>Lead</dt>
         <dd data-testid={`org-decisions-proposed-lead-${rowKey}`}>{entry.leadId}</dd>
         {view.beat !== null && (
@@ -82,14 +82,14 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot }: { rowK
 
       {view.quotes.length > 0 && (
         <div role="group" aria-labelledby={quotesId}>
-          <h3 id={quotesId} className="text-[11px] font-medium" style={MUTED}>
+          <h3 id={quotesId} className="text-[12px] font-medium" style={MUTED}>
             Quotes from the lead ({view.quotes.length})
           </h3>
           <ul className="mt-1 flex flex-col gap-1.5" data-testid={`org-decisions-proposed-quotes-${rowKey}`}>
             {view.quotes.map((q, i) => (
               <li key={i} className="rounded-[6px] border-l-2 border-[var(--color-border,#e0dbd4)] pl-2" data-testid={`org-decisions-proposed-quote-${rowKey}-${i}`}>
-                <blockquote className="m-0 whitespace-pre-wrap break-words text-[11px]">{q.text}</blockquote>
-                <div className="text-[10px]" style={MUTED}>
+                <blockquote className="m-0 whitespace-pre-wrap break-words text-[12px]">{q.text}</blockquote>
+                <div className="text-[12px]" style={MUTED}>
                   Source{q.inherited ? " (entry evidence)" : ""}: <SourceLabel source={q.source} testId={`org-decisions-proposed-quote-source-${rowKey}-${i}`} />
                 </div>
               </li>

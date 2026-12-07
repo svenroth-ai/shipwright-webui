@@ -87,12 +87,12 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span className="[overflow-wrap:anywhere]">{shown}</span>
           {line.folded && (
-            <span className="rounded border border-[var(--line)] px-1 text-[11px]" data-testid={`assistant-learned-folded-${n}`}>
+            <span className="rounded border border-[var(--line)] px-1 text-[12px]" data-testid={`assistant-learned-folded-${n}`}>
               folded
             </span>
           )}
           {!line.valid && (
-            <span className="rounded border border-[var(--line)] px-1 text-[11px]" data-testid={`assistant-learned-unread-${n}`}>
+            <span className="rounded border border-[var(--line)] px-1 text-[12px]" data-testid={`assistant-learned-unread-${n}`}>
               not read
             </span>
           )}

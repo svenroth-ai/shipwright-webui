@@ -37,7 +37,7 @@ export function SmartViewerModal({ open, onOpenChange, projectId, path, sessionT
           // The file path in the header doubles as the accessible title; no
           // separate description is needed, so opt out of Radix's warning.
           aria-describedby={undefined}
-          className="fixed left-1/2 top-1/2 z-50 flex h-[90vh] w-[min(1200px,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+          className="fixed left-1/2 top-1/2 z-50 flex h-[90vh] w-[min(1200px,92vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
           data-testid="smart-viewer-modal"
         >
           <div className="flex items-center gap-2 border-b border-[var(--color-border,#e0dbd4)] px-4 py-2.5">

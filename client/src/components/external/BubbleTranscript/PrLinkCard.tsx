@@ -51,7 +51,7 @@ function PrStateBadge({ state }: { state: Exclude<PrState, "unknown"> }) {
   return (
     <span
       className="inline-flex items-center rounded-[999px] font-semibold"
-      style={{ padding: "1px 8px", fontSize: "11px", background: s.bg, color: s.fg }}
+      style={{ padding: "1px 8px", fontSize: "12px", background: s.bg, color: s.fg }}
       data-testid={`pr-state-${state}`}
     >
       {s.label}

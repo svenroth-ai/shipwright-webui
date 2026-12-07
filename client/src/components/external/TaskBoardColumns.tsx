@@ -151,7 +151,7 @@ function DroppableColumn({ meta, items }: DroppableColumnProps) {
       >
         <span>{meta.title}</span>
         <span
-          className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-[10px] px-1.5 text-[11px] font-bold"
+          className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-[10px] px-1.5 text-[12px] font-bold"
           style={{ background: s.count.bg, color: s.count.fg }}
         >
           {items.length}
@@ -161,9 +161,9 @@ function DroppableColumn({ meta, items }: DroppableColumnProps) {
           components/common/ModalScrollBody.tsx for the invariant. NB the
           direct child is DraggableCard's wrapper div, so TaskCard's own
           shrink-0 is a grandchild and does NOT guard this container. */}
-      <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-[10px] pb-[14px] [&>*]:shrink-0">
+      <div className="sb-on-dark flex flex-1 flex-col gap-2 overflow-y-auto px-[10px] pb-[14px] [&>*]:shrink-0">
         {items.length === 0 && (
-          <div className="py-1 text-[11px] text-[var(--color-muted)]">none</div>
+          <div className="py-1 text-[12px] text-[var(--color-muted)]">none</div>
         )}
         {items.map((t) => (
           <DraggableCard key={t.taskId} task={t} column={meta.col} />

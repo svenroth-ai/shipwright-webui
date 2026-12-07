@@ -49,7 +49,7 @@ export function ProjectColorPicker({
           aria-pressed={value === null}
           aria-label="Auto — derive color from project id"
           title="Auto (hash-derived)"
-          className="flex items-center justify-center text-[11px] font-semibold transition-all"
+          className="flex items-center justify-center text-[12px] font-semibold transition-all"
           style={{
             width: '28px',
             height: '28px',

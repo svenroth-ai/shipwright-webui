@@ -93,7 +93,7 @@ export function LaunchFailureNotice({
         <HeadIcon size={14} aria-hidden />
         <span data-testid={`${testId}-title`}>{failure.title}</span>
         <span
-          className="ml-auto font-mono text-[10px] font-normal opacity-70"
+          className="ml-auto font-mono text-[12px] font-normal opacity-70"
           data-testid={`${testId}-code`}
           title="machine reason"
         >
@@ -102,7 +102,7 @@ export function LaunchFailureNotice({
       </div>
 
       {attempted && (
-        <div className="text-[11px] font-medium text-[var(--color-text,#111827)]" data-testid={`${testId}-attempted`}>
+        <div className="text-[12px] font-medium text-[var(--color-text,#111827)]" data-testid={`${testId}-attempted`}>
           {attempted}
         </div>
       )}
@@ -114,7 +114,7 @@ export function LaunchFailureNotice({
       {failure.showPath && path && (
         <code
           data-testid={`${testId}-path`}
-          className="block overflow-x-auto whitespace-pre rounded-[6px] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-bg,#f5f0eb)] px-2 py-1 font-mono text-[11px] text-[var(--color-text,#111827)]"
+          className="block overflow-x-auto whitespace-pre rounded-[6px] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-bg,#f5f0eb)] px-2 py-1 font-mono text-[12px] text-[var(--color-text,#111827)]"
         >
           {path}
         </code>
@@ -129,7 +129,7 @@ export function LaunchFailureNotice({
             const label = cfg.label ?? DEFAULT_LABEL[action];
             const disabled = action === "retry" && busy;
             const cls =
-              "inline-flex items-center gap-1 rounded-[6px] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#fff)] px-2 py-1 text-[11px] font-medium text-[var(--color-text,#111827)] transition enabled:hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:cursor-not-allowed disabled:opacity-50";
+              "inline-flex items-center gap-1 rounded-[6px] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#fff)] px-2 py-1 text-[12px] font-medium text-[var(--color-text,#111827)] transition enabled:hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:cursor-not-allowed disabled:opacity-50";
             const inner = (
               <>
                 <Ico size={12} aria-hidden />

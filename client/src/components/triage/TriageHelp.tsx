@@ -19,7 +19,7 @@ export function TriageHelp({ help, subject }: { help: HelpText; subject: string 
           data-testid={`triage-help-${subject}`}
           // stopPropagation: a "?" inside a clickable card must not open the card.
           onClick={(e) => e.stopPropagation()}
-          className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] text-[11px] font-semibold leading-none text-[var(--color-muted)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] data-[state=open]:border-[var(--color-primary)] data-[state=open]:text-[var(--color-primary)]"
+          className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] text-[12px] font-semibold leading-none text-[var(--color-muted)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] data-[state=open]:border-[var(--color-primary)] data-[state=open]:text-[var(--color-primary)]"
         >
           ?
         </button>
@@ -44,7 +44,7 @@ export function TriageHelp({ help, subject }: { help: HelpText; subject: string 
             ] as const
           ).map(([k, v]) => (
             <p key={k} className="mb-1.5 last:mb-0">
-              <span className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--color-muted)]">
+              <span className="block text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--color-muted)]">
                 {k}
               </span>
               {v}

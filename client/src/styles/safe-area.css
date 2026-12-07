@@ -1,0 +1,42 @@
+/* ============================================================================
+   SAFE AREAS (FR-01.38) — one place that reads env(safe-area-inset-*).
+   Needs viewport-fit=cover (client/index.html). Everything is 0 on a device
+   without a notch, so nothing here changes the desktop. Tests simulate a notch
+   by overriding --safe-l / --safe-r (env() cannot be forced).
+   ============================================================================ */
+:root {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  /* widest a CENTRED surface may be without reaching under either side */
+  --safe-w: calc(100vw - 2 * max(var(--safe-l), var(--safe-r)));
+}
+
+/* the shell (nav, title bars, page bodies) steps in from both sides */
+.app-shell {
+  padding-left: var(--safe-l);
+  padding-right: var(--safe-r);
+  background: var(--color-sidebar-bg);
+}
+
+/* the phone nav drawer is pinned to the left edge, outside the shell.
+   TODO: give it a class in MainLayout.tsx instead of styling by test id. */
+[data-testid="mobile-nav-drawer"] {
+  padding-left: var(--safe-l);
+  width: calc(260px + var(--safe-l));
+  background: var(--color-sidebar-bg);
+}
+
+/* bottom sheets span the full width */
+.ft-sheet {
+  padding-left: calc(14px + var(--safe-l));
+  padding-right: calc(14px + var(--safe-r));
+  padding-bottom: calc(18px + var(--safe-b));
+}
+/* .flightplan.fp-sheet takes its insets in flightplan-mobile.css, which loads
+   later and would reset them */
+
+/* centred overlays that carry their own width rule */
+.cmd-palette { width: min(640px, calc(var(--safe-w) - 32px)); }
+.ag-window { max-width: var(--safe-w); }

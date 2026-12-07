@@ -108,11 +108,11 @@ export function NewGenericModal({ form }: { form: UseNewIssueFormReturn }) {
             className="rounded-[var(--radius-button,8px)] border-[1.5px] border-dashed border-[var(--surface-form-line,#847a75)] bg-white px-3 py-3 text-[12px] leading-[1.55] text-[var(--body,#44403c)]"
           >
             The exact command is generated server-side from this action's{" "}
-            <code className="rounded-[3px] bg-white px-1 py-0.5 font-mono text-[11px]">
+            <code className="rounded-[3px] bg-white px-1 py-0.5 font-mono text-[12px]">
               command_template
             </code>{" "}
             in{" "}
-            <code className="rounded-[3px] bg-white px-1 py-0.5 font-mono text-[11px]">
+            <code className="rounded-[3px] bg-white px-1 py-0.5 font-mono text-[12px]">
               .shipwright-webui/actions.json
             </code>
             . It will appear on the TaskDetail page after Launch.

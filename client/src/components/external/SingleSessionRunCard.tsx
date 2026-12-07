@@ -47,7 +47,7 @@ function RunStatusBadge({ status }: { status: RunStatus }) {
   return (
     <span
       data-testid={`single-session-run-status-${status}`}
-      className="rounded-[4px] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+      className="rounded-[4px] px-1.5 py-0.5 text-[12px] font-bold uppercase tracking-wide"
       style={{ background: palette.bg, color: palette.fg }}
     >
       {status.replace(/_/g, " ")}
@@ -108,7 +108,7 @@ export function SingleSessionRunCard({
         </span>
         <RunStatusBadge status={config.status} />
         <span
-          className="ml-auto shrink-0 text-[11px] font-semibold text-[var(--color-muted)]"
+          className="ml-auto shrink-0 text-[12px] font-semibold text-[var(--color-muted)]"
           data-testid={`single-session-progress-${config.runId}`}
         >
           {progress.donePhases}/{progress.totalPhases}
@@ -119,7 +119,7 @@ export function SingleSessionRunCard({
       {diagnostics.droppedPhaseTaskIds.length > 0 && (
         <div
           data-testid={`single-session-diagnostics-${config.runId}`}
-          className="flex items-start gap-2 rounded-[var(--radius-button,8px)] bg-warn-tint px-2.5 py-1.5 text-[11px] text-warn"
+          className="flex items-start gap-2 rounded-[var(--radius-button,8px)] bg-warn-tint px-2.5 py-1.5 text-[12px] text-warn"
         >
           <AlertTriangle size={12} className="mt-[2px] shrink-0" />
           <span>
@@ -164,8 +164,8 @@ export function SingleSessionRunCard({
                 <span
                   className={
                     note.tone === "error"
-                      ? "shrink-0 text-[10px] text-[var(--color-error,#dc2626)]"
-                      : "shrink-0 text-[10px] text-[var(--color-warning-text,#b45309)]"
+                      ? "shrink-0 text-[12px] text-[var(--color-error,#dc2626)]"
+                      : "shrink-0 text-[12px] text-[var(--color-warning-text,#b45309)]"
                   }
                 >
                   {note.text}

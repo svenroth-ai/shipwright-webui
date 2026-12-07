@@ -85,7 +85,7 @@ export default function DiagnosticsPage() {
                       className="inline-flex items-center rounded-[999px] font-semibold"
                       style={{
                         padding: "2px 10px",
-                        fontSize: "11px",
+                        fontSize: "12px",
                         background: data.claudeCli.supported
                           ? "var(--color-success-bg)"
                           : "var(--color-error-bg)",
@@ -144,7 +144,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h2
         className="font-semibold uppercase tracking-[0.06em]"
         style={{
-          fontSize: "11px",
+          fontSize: "12px",
           color: "var(--color-muted)",
           marginBottom: "12px",
         }}

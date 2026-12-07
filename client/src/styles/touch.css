@@ -1,0 +1,81 @@
+/* ============================================================================
+   TOUCH BASICS (FR-01.38) — only under (pointer: coarse); a mouse sees nothing.
+   ============================================================================ */
+
+/* Fields at 16px, so iOS does not zoom in on focus. Unlayered + !important on
+   purpose: it has to beat every size utility and component rule. Fields that are
+   already larger than 16px (.text-lg / .text-xl) are left alone. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], .text-lg, .text-xl),
+  select,
+  textarea:not(.text-lg, .text-xl),
+  [contenteditable]:not([contenteditable="false"]) {
+    font-size: 16px !important;
+  }
+}
+
+/* 44x44 hit area without changing what is drawn: a transparent ::before centred
+   on the control. Zero specificity inside @layer base, so a component's own
+   position or size wins. Where an ancestor clips it or two controls sit closer
+   than 44px, that component takes a real minimum size.
+   NOT for: entries of menus and lists (stacked - a later overlay would take taps
+   from the entry above it, e.g. Delete from Close; the same holds for anything in
+   a popover), controls that draw their own ::before (it would inherit height and
+   transform), buttons inside a field (.no-touch-halo: the halo would cover the
+   text), table rows, and links or file chips in running text. */
+@layer base {
+  @media (pointer: coarse) {
+    :where(button, a[href], summary, [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]):not(:where([role="menu"] *, [role="listbox"] *, [data-radix-popper-content-wrapper] *, [class*="before:"], .rec-node, .no-touch-halo, tr)) {
+      position: relative;
+    }
+    :where(button, a[href], summary, [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]):not(:where([role="menu"] *, [role="listbox"] *, [data-radix-popper-content-wrapper] *, [class*="before:"], .rec-node, .no-touch-halo, tr, p a, td a, blockquote a, .markdown-body li a, .smart-viewer-markdown li a, .mc-file))::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+    /* these get a real height instead of the overlay */
+    :where([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="menu"] button, [class*="before:"]:is(button, a), .rec-node) {
+      min-height: 44px;
+    }
+    :where([data-radix-popper-content-wrapper] button) {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    /* replaced elements cannot carry a pseudo-element */
+    :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), select, textarea) {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    :where(input[type="range"], [contenteditable]:not([contenteditable="false"])) {
+      min-height: 44px;
+    }
+    /* a checkbox or radio is hit through its label */
+    :where(label:has(> input:is([type="checkbox"], [type="radio"]))) {
+      min-height: 44px;
+      padding-block: 12px;
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  /* icon buttons that sit closer together than 44px */
+  .lc-icon-btn { min-width: 44px; min-height: 44px; }
+}
+
+@media (pointer: coarse) {
+  /* A title bar that runs out of width keeps its one row: its controls cluster
+     scrolls sideways instead of squeezing the controls into each other. */
+  .page-head .chrome-dark-controls {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* room for the filter dot, which pokes 4px above its button */
+    padding-block: 4px;
+    margin-block: -4px;
+  }
+  .page-head .chrome-dark-controls > * { flex-shrink: 0; }
+}

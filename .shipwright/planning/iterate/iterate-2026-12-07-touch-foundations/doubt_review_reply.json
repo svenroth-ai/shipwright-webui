@@ -1,0 +1,13 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "global CSS with a wide blast radius (touch.css changes hit-testing under pointer: coarse)",
+  "doubts": [
+    {"severity": "high", "lens": "hidden coupling & blast radius", "claim_under_doubt": "stacked menu or list entries are kept out of the 44px overlay", "disproof_attempt": "The exclusion matches ARIA roles only. The triage snooze presets are plain buttons in a Radix popover (role=dialog); each overlay reaches into the entry above and a wrong tap writes a wrong snooze.", "file": "client/src/styles/touch.css", "what_would_resolve_it": "Exclude everything inside a Radix popper wrapper and give those entries a real height."},
+    {"severity": "medium", "lens": "hidden coupling & blast radius", "claim_under_doubt": "an overlay never sends a tap to a wrong or sensitive control", "disproof_attempt": "In-field buttons (reveal secret, clear search, show secrets) get overlays covering the text.", "file": "client/src/styles/touch.css", "what_would_resolve_it": "An opt-out class plus an explicit size with matching field padding."},
+    {"severity": "medium", "lens": "boundary & contract", "claim_under_doubt": "inline controls in transcripts do not steal taps", "disproof_attempt": "File chips are inline buttons; in a list of paths the lower chip covers the upper one.", "file": "client/src/styles/touch.css", "what_would_resolve_it": "Exempt the chips as inline targets."},
+    {"severity": "medium", "lens": "boundary & contract", "claim_under_doubt": "position: relative plus ::before behaves the same on every matched element", "disproof_attempt": "Task list rows are tr role=button; an engine that ignores position on table rows would place the overlay against the scroller.", "file": "client/src/components/external/TaskList.tsx", "what_would_resolve_it": "Exclude tr from the overlay."},
+    {"severity": "low", "lens": "concurrency & ordering", "claim_under_doubt": "only the hit area changes, not what is drawn", "disproof_attempt": "Positioned buttons now paint over earlier z-index:auto notices (HeaderMenu notice, MissionTopRow error).", "file": "client/src/styles/touch.css", "what_would_resolve_it": "Give those notices a z-index."},
+    {"severity": "low", "lens": "boundary & contract", "claim_under_doubt": "no selector drops a rule silently", "disproof_attempt": "An engine without :has() drops the checkbox label rule.", "file": "client/src/styles/touch.css", "what_would_resolve_it": "Record the supported browser floor."}
+  ]
+}

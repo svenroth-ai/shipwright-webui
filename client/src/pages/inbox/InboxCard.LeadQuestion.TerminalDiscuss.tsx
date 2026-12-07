@@ -96,7 +96,7 @@ export function LeadQuestionTerminalDiscussRow({
         data-testid={`inbox-lead-terminal-caveat-${itemKey}`}
         style={{
           marginTop: "4px",
-          fontSize: "11px",
+          fontSize: "12px",
           color: "var(--color-muted)",
         }}
       >

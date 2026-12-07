@@ -109,7 +109,7 @@ export function MockupReviewOverlay({
         <Dialog.Content
           aria-describedby={undefined}
           data-testid="mockup-review-overlay"
-          className="fixed inset-0 z-50 flex flex-col bg-[var(--color-surface,#ffffff)]"
+          className="fixed inset-0 z-50 flex flex-col pl-[var(--safe-l)] pr-[var(--safe-r)] bg-[var(--color-surface,#ffffff)]"
         >
           <div className="flex items-center gap-2 border-b border-[var(--color-border,#e0dbd4)] px-4 py-2.5">
             <MonitorPlay

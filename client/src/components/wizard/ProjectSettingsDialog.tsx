@@ -111,7 +111,7 @@ export function ProjectSettingsDialog({
         <Dialog.Overlay className="fixed inset-0 bg-black/40 backdrop-blur-[4px] z-40" />
         <Dialog.Content
           data-testid="project-settings-dialog"
-          className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-[var(--color-surface)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] w-full max-w-[520px] max-h-[90vh] overflow-hidden flex flex-col z-50"
+          className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-[var(--color-surface)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] w-full max-w-[min(520px,var(--safe-w))] max-h-[90vh] overflow-hidden flex flex-col z-50"
         >
           {/* Header */}
           <div className="flex items-center justify-between px-7 pt-6">

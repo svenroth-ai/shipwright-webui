@@ -113,7 +113,7 @@ export function MasterRunLaunchButton({
       {error && (
         <span
           data-testid={`master-run-launch-error-${config.runId}`}
-          className="text-[11px] text-[var(--color-error,#dc2626)]"
+          className="text-[12px] text-[var(--color-error,#dc2626)]"
         >
           {error}
         </span>

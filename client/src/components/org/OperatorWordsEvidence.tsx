@@ -34,7 +34,7 @@ export function OperatorWordsEvidence({ rowKey, form, pointer, quote }: { rowKey
   // a background re-check counts as checking: a cached confirmation is never shown while the record is re-read
   if (isPending || isFetching) {
     return (
-      <p role="status" className="text-[11px]" style={MUTED} data-testid={testId} data-state="checking">
+      <p role="status" className="text-[12px]" style={MUTED} data-testid={testId} data-state="checking">
         Checking the quote against your {form === "rejected" ? "reason" : "note"}...
       </p>
     );
@@ -42,20 +42,20 @@ export function OperatorWordsEvidence({ rowKey, form, pointer, quote }: { rowKey
   if (!isError && data?.status === "confirmed") {
     return (
       <div className="flex flex-col gap-1" data-testid={testId} data-state="confirmed">
-        <h3 className="text-[11px] font-medium" style={MUTED}>
+        <h3 className="text-[12px] font-medium" style={MUTED}>
           Your own words, cited by the lead (found in {data.file} when shown)
         </h3>
-        <blockquote className="m-0 rounded-[6px] border-l-2 border-[var(--color-border,#e0dbd4)] pl-2 whitespace-pre-wrap break-words text-[11px]" data-testid={`${testId}-quote`}>
+        <blockquote className="m-0 rounded-[6px] border-l-2 border-[var(--color-border,#e0dbd4)] pl-2 whitespace-pre-wrap break-words text-[12px]" data-testid={`${testId}-quote`}>
           {quote}
         </blockquote>
-        <div className="text-[10px]" style={MUTED}>
+        <div className="text-[12px]" style={MUTED}>
           Your full {form === "rejected" ? "reason" : "note"}: <span className="break-words" data-testid={`${testId}-words`}>{data.words}</span>
         </div>
       </div>
     );
   }
   return (
-    <p role="status" className="flex items-start gap-1 text-[11px] text-[var(--color-warning-text,#b45309)]" data-testid={testId} data-state={isError ? "error" : (data?.status ?? "error")}>
+    <p role="status" className="flex items-start gap-1 text-[12px] text-[var(--color-warning-text,#b45309)]" data-testid={testId} data-state={isError ? "error" : (data?.status ?? "error")}>
       <AlertCircle size={12} aria-hidden="true" className="mt-[2px] shrink-0" />
       <span>{notCheckedText(form, data, isError)}</span>
     </p>

@@ -50,7 +50,7 @@ export function CampaignsLane({
           Weather-Deck `--muted` token that flips WHITE under `.on-photo`
           (prototype `.orch .sec-h{color:var(--muted)}`), NOT the legacy
           `--color-muted` alias (computed at :root, stays dark → invisible). */}
-      <div className="text-[11px] font-bold uppercase tracking-wide text-[var(--muted)]">
+      <div className="text-[12px] font-bold uppercase tracking-wide text-[var(--muted)]">
         Campaigns
       </div>
       <div
@@ -71,7 +71,7 @@ export function CampaignsLane({
               onClick={() => setShowDismissed((v) => !v)}
               aria-expanded={showDismissed}
               data-testid="campaigns-show-dismissed-toggle"
-              className="self-start text-[11px] font-medium text-[var(--muted)] transition hover:text-[var(--ink)] hover:underline"
+              className="self-start text-[12px] font-medium text-[var(--muted)] transition hover:text-[var(--ink)] hover:underline"
             >
               {showDismissed
                 ? "Erledigte ausblenden"

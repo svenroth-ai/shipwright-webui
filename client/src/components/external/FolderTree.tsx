@@ -223,7 +223,7 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
       >
         {rootState?.error && (
           <div
-            className="mx-2 mb-2 rounded-md border border-[var(--color-error,#DC2626)]/30 bg-[var(--color-error,#DC2626)]/10 px-2 py-1.5 text-[11px]"
+            className="mx-2 mb-2 rounded-md border border-[var(--color-error,#DC2626)]/30 bg-[var(--color-error,#DC2626)]/10 px-2 py-1.5 text-[12px]"
             style={{ color: "var(--color-error, #DC2626)" }}
             data-testid="folder-tree-error"
           >
@@ -246,7 +246,7 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
         ))}
         {rootState && !rootState.loading && visibleRows.length === 0 && !rootState.error && (
           <div
-            className="px-4 py-3 text-[11px] italic"
+            className="px-4 py-3 text-[12px] italic"
             style={{ color: "var(--color-muted, #6b7280)" }}
             data-testid="folder-tree-empty"
           >
@@ -263,7 +263,7 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
           data-testid="folder-tree-show-ignored-toggle"
         />
         <span className="cursor-pointer">Show ignored entries</span>
-        <span className="ml-auto text-[11px] italic opacity-70" data-testid="folder-tree-saved-hint">
+        <span className="ml-auto text-[12px] italic opacity-70" data-testid="folder-tree-saved-hint">
           saved per project
         </span>
       </label>

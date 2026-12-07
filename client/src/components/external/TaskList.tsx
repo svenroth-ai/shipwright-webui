@@ -127,7 +127,7 @@ export function TaskList({ tasks }: Props) {
             <tr
               className={
                 "border-b border-[var(--color-border)] bg-[var(--color-muted-bg)] " +
-                "text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--color-muted)]"
+                "text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--color-muted)]"
               }
             >
               <SortableTh
@@ -219,7 +219,7 @@ function SortableTh({
         type="button"
         onClick={() => onClick(col)}
         className={
-          "inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.04em] " +
+          "inline-flex items-center gap-1 text-[12px] font-semibold uppercase tracking-[0.04em] " +
           (active
             ? "text-[var(--color-text)]"
             : "text-[var(--color-muted)] hover:text-[var(--color-text)]")
@@ -313,7 +313,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
           <StatePill state={task.state} />
         </td>
         <td
-          className="hidden whitespace-nowrap px-4 py-3 text-[11px] text-[var(--color-muted)] md:table-cell"
+          className="hidden whitespace-nowrap px-4 py-3 text-[12px] text-[var(--color-muted)] md:table-cell"
           data-testid={`task-list-cell-${task.taskId}-phase`}
         >
           {/* v0.4.2 — phase badge using the same source-priority chain
@@ -323,13 +323,13 @@ function TaskListRow({ task }: { task: ExternalTask }) {
           <PhaseCell task={task} />
         </td>
         <td
-          className="hidden whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[var(--color-muted)] opacity-75 lg:table-cell"
+          className="hidden whitespace-nowrap px-4 py-3 font-mono text-[12px] text-[var(--color-muted)] opacity-75 lg:table-cell"
           data-testid={`task-list-cell-${task.taskId}-commit`}
         >
           {isDraft ? "—" : commitMarker}
         </td>
         <td
-          className="whitespace-nowrap px-4 py-3 text-[11px] text-[var(--color-muted)]"
+          className="whitespace-nowrap px-4 py-3 text-[12px] text-[var(--color-muted)]"
           title={stamp?.full}
           data-testid={`task-list-cell-${task.taskId}-updated`}
         >
@@ -430,7 +430,7 @@ function PhaseCell({ task }: { task: ExternalTask }) {
   const style = getPhaseStyle(phaseId);
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${style.cls}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium ${style.cls}`}
       data-testid={`task-list-phase-${task.taskId}`}
       data-phase={phaseId}
       data-phase-source={task.phase ? "task" : "title-fallback"}
@@ -449,7 +449,7 @@ function StatePill({ state }: { state: ExternalTaskState }) {
   const tone = statePillTone(state);
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-[10px] px-2 py-[2px] text-[11px] font-semibold"
+      className="inline-flex items-center gap-1 rounded-[10px] px-2 py-[2px] text-[12px] font-semibold"
       style={{ background: tone.bg, color: tone.fg }}
     >
       {state}

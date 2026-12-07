@@ -32,7 +32,7 @@ export function ProjectPill({
       data-project-id={projectId}
       data-project-color={color.hsl}
       title={`Project: ${name}`}
-      className="inline-flex max-w-[150px] items-center gap-1.5 rounded-[10px] border px-2 py-[2px] text-[11px] font-semibold text-[var(--color-text)]"
+      className="inline-flex max-w-[150px] items-center gap-1.5 rounded-[10px] border px-2 py-[2px] text-[12px] font-semibold text-[var(--color-text)]"
       style={{
         background: `color-mix(in srgb, ${color.hsl} 14%, var(--color-surface))`,
         borderColor: `color-mix(in srgb, ${color.hsl} 42%, transparent)`,

@@ -112,7 +112,7 @@ export function PromoteModal({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 bg-black/40 backdrop-blur-[4px] z-40" />
         <Dialog.Content
-          className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[540px] max-w-[90vw] bg-[var(--color-surface)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)]"
+          className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[540px] max-w-[min(90vw,var(--safe-w))] bg-[var(--color-surface)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)]"
           data-testid="triage-promote-modal"
         >
           <form onSubmit={onSubmit} className="p-6">
@@ -141,14 +141,14 @@ export function PromoteModal({
               <div className="flex items-center gap-2 flex-wrap">
                 <SourceBadge source={item.source} />
                 <SeverityBadge severity={item.severity} />
-                <code className="text-[11px] text-[var(--color-muted)]">{item.id}</code>
+                <code className="text-[12px] text-[var(--color-muted)]">{item.id}</code>
               </div>
               <h3 className="text-sm font-medium text-[var(--color-text)]">
                 {item.title}
               </h3>
               {item.dedupKey && (
                 <p
-                  className="text-[10px] text-[var(--color-muted)] font-mono"
+                  className="text-[12px] text-[var(--color-muted)] font-mono"
                   data-testid="promote-dedupKey"
                 >
                   dedup: {item.dedupKey}
@@ -223,7 +223,7 @@ export function PromoteModal({
               </label>
             </div>
 
-            <p className="text-[11px] text-[var(--color-muted)] mt-2">
+            <p className="text-[12px] text-[var(--color-muted)] mt-2">
               Auto-tags <code>source:{item.source}</code>,{" "}
               <code>severity:{item.severity}</code>,{" "}
               <code>triage:{item.id}</code> are added automatically.

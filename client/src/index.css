@@ -23,6 +23,9 @@
 @import "./styles/keyboard-fit.css";   /* soft-keyboard fit — shell follows the visual viewport (touch only) */
 @import "./styles/smart-viewer-code.css"; /* Smart Viewer code: wrap toggle + 13px/1.6 (V7) */
 @import "./styles/org.css";            /* Org page — chart + lead card, ported from the approved mockup */
+@import "./styles/safe-area.css";      /* side/top/bottom safe-area tokens + shell insets (FR-01.38) */
+@import "./styles/scrollbars.css";     /* thin translucent scrollbars (FR-01.38) */
+@import "./styles/touch.css";          /* pointer: coarse - 16px fields, 44px hit areas (FR-01.38) */
 
 /* Markdown body — GitHub-style rendering conventions (iterate-20260423-chat-livetest-2
  * AC-C). Adapted from github-markdown-light.css tokens, re-skinned onto
@@ -63,8 +66,8 @@
 }
 .markdown-body h3 { font-size: 1.1em; }
 .markdown-body h4 { font-size: 1em; }
-.markdown-body h5 { font-size: 0.9em; }
-.markdown-body h6 { font-size: 0.85em; color: var(--color-muted, #6b7280); }
+.markdown-body h5 { font-size: max(12px, 0.9em); }
+.markdown-body h6 { font-size: max(12px, 0.85em); color: var(--color-muted, #6b7280); }
 
 /* First heading / paragraph starts flush (no accumulated top margin when
  * the markdown is the first child of its bubble / pane). */
@@ -120,7 +123,7 @@
 .markdown-body code {
   padding: 0.2em 0.4em;
   margin: 0;
-  font-size: 85%;
+  font-size: max(12px, 85%);
   background-color: rgba(175, 184, 193, 0.2);
   border-radius: 6px;
   font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
@@ -328,62 +331,6 @@ body,
 }
 #root {
   min-height: 100dvh;
-}
-
-/* Iterate 3 remediation v2 Phase 0 (2026-04-21):
-   Themed scrollbar — applied globally so that every scroll container
-   (TaskBoard columns, Inbox, Projects, Settings, TaskDetail panes,
-   modals) inherits the warm-beige palette instead of the default
-   white OS scrollbar. Thumb uses --color-border (warm beige), track
-   is transparent (inherits the container bg). Firefox equivalents
-   set at html/body and inherited. A utility class .scroll-themed is
-   additionally exposed as an explicit opt-in for future components
-   that want to override a localized rule.
-   Rationale for going global (vs utility-class):
-     - Less regression-risk: no touching of Surface 1..5 components
-       in Phase 0 (boundary rule).
-     - Palette already matches any muted-bg / column-bg surface.
-     - Mockups (10-kanban-board, 13-global-inbox, 15-settings,
-       task-detail-3pane) all use the same thumb/track colors. */
-html,
-body {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-border) transparent;
-}
-
-*::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
-*::-webkit-scrollbar-thumb {
-  background: var(--color-border);
-  border-radius: 3px;
-}
-*::-webkit-scrollbar-thumb:hover {
-  background: var(--color-accent);
-}
-/* Explicit opt-in utility — usable when a component wants the theme
-   inside a nested scroller whose ancestor overrode scrollbar rules. */
-.scroll-themed {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-border) transparent;
-}
-.scroll-themed::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-.scroll-themed::-webkit-scrollbar-track {
-  background: transparent;
-}
-.scroll-themed::-webkit-scrollbar-thumb {
-  background: var(--color-border);
-  border-radius: 3px;
-}
-.scroll-themed::-webkit-scrollbar-thumb:hover {
-  background: var(--color-accent);
 }
 
 /* Iterate 3 remediation v2 Phase 0 — page-container utility.

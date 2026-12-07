@@ -58,7 +58,7 @@ export function PrivacyDisclosureFooter({
     // to the parent surface, not the terminal box. Inset to bottom-2/left-2/
     // right-2 + rounded-md so the footer visually belongs to the padded box.
     <div
-      className="absolute bottom-2 left-2 right-2 flex items-center gap-2 rounded-md border border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#ffffff)] px-3 py-1.5 text-[11px] text-[var(--color-muted,#6b7280)]"
+      className="absolute bottom-2 left-2 right-2 flex items-center gap-2 rounded-md border border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#ffffff)] px-3 py-1.5 text-[12px] text-[var(--color-muted,#6b7280)]"
       data-testid="terminal-privacy-disclosure"
     >
       <span aria-hidden>ⓘ</span>

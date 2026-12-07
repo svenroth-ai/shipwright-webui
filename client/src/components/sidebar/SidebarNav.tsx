@@ -131,7 +131,7 @@ export function SidebarNav({ inboxCount, inboxProblem = false, triageCount, draw
           With room to spare this behaves exactly like the old spacer: the
           items stack at the top and the unused flex-1 space is simply blank
           below them, inside `<nav>` rather than in a sibling div. */}
-      <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-2 px-3 [&>*]:shrink-0">
+      <nav className="sb-on-dark flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-2 px-3 [&>*]:shrink-0">
         <SidebarNavItem icon={LayoutDashboard} label="Task Board" to="/" collapsed={railed} onSelect={onNavigate} />
         <SidebarNavItem icon={FolderOpen} label="Projects" to="/projects" collapsed={railed} onSelect={onNavigate} />
         <SidebarNavItem
@@ -171,7 +171,7 @@ export function SidebarNav({ inboxCount, inboxProblem = false, triageCount, draw
     return (
       <div
         data-testid="sidebar-drawer-body"
-        className="flex h-full w-full flex-col bg-[var(--color-sidebar-bg)] [padding-top:env(safe-area-inset-top)] [padding-bottom:env(safe-area-inset-bottom)]"
+        className="flex h-full w-full flex-col bg-[var(--color-sidebar-bg)] [padding-top:var(--safe-t)] [padding-bottom:var(--safe-b)]"
       >
         {body}
       </div>

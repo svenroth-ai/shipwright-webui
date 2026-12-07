@@ -191,7 +191,7 @@ export function MasterTaskCard({
               data-testid={`master-card-blocked-${config.runId}`}
               data-state={blockedSummary.state}
               className={
-                "inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide " +
+                "inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide " +
                 (blockedSummary.state === "done"
                   ? "bg-ok-tint text-ok"
                   : blockedSummary.state === "failed"
@@ -229,7 +229,7 @@ export function MasterTaskCard({
               data-testid={`master-card-priority-${config.runId}`}
               data-severity={masterShadow.priority}
               className={
-                "inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide " +
+                "inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide " +
                 (masterShadow.priority === "P0"
                   ? "bg-err-tint text-err"
                   : masterShadow.priority === "P1"
@@ -245,7 +245,7 @@ export function MasterTaskCard({
           {typeof masterShadow?.domain === "string" && masterShadow.domain.length > 0 && (
             <span
               data-testid={`master-card-domain-${config.runId}`}
-              className="inline-flex items-center rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-muted,#6b7280)]"
+              className="inline-flex items-center rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--color-muted,#6b7280)]"
             >
               {masterShadow.domain}
             </span>
@@ -316,7 +316,7 @@ export function MasterTaskCard({
                   ) : null}
                 </span>
                 <PhaseTaskBadge status={pt.status} />
-                <span className="ml-auto font-mono text-[11px] text-[var(--color-muted,#6b7280)]">
+                <span className="ml-auto font-mono text-[12px] text-[var(--color-muted,#6b7280)]">
                   {pt.sessionUuid.slice(-8)}
                 </span>
                 {pt.status === "awaiting_launch" && (
@@ -331,13 +331,13 @@ export function MasterTaskCard({
                       void onContinue(pt.phaseTaskId);
                     }}
                     disabled={pendingPhaseTaskId === pt.phaseTaskId}
-                    className="rounded-[var(--radius-button,8px)] bg-[var(--color-success,#059669)] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-ok disabled:cursor-not-allowed disabled:opacity-60"
+                    className="rounded-[var(--radius-button,8px)] bg-[var(--color-success,#059669)] px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-ok disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {pendingPhaseTaskId === pt.phaseTaskId ? "…" : "Continue"}
                   </button>
                 )}
                 {pt.status === "failed" && (
-                  <span className="text-[11px] font-medium text-err">failed</span>
+                  <span className="text-[12px] font-medium text-err">failed</span>
                 )}
               </li>
             );
@@ -494,7 +494,7 @@ function RunStatusBadge({ status }: { status: RunStatus }) {
   return (
     <span
       data-testid={`master-card-run-status-${status}`}
-      className="rounded-[4px] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+      className="rounded-[4px] px-1.5 py-0.5 text-[12px] font-bold uppercase tracking-wide"
       style={{ background: palette.bg, color: palette.fg }}
     >
       {status.replace(/_/g, " ")}
@@ -513,7 +513,7 @@ function PhaseTaskBadge({ status }: { status: PhaseTaskStatus }) {
   const palette = PHASE_TASK_STATUS_PALETTE[status];
   return (
     <span
-      className="rounded-[4px] px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide"
+      className="rounded-[4px] px-1.5 py-0.5 text-[12px] font-medium uppercase tracking-wide"
       style={{ background: palette.bg, color: palette.fg }}
     >
       {status.replace(/_/g, " ")}
@@ -557,7 +557,7 @@ function Chip({
 }: React.HTMLAttributes<HTMLSpanElement> & { children: React.ReactNode }) {
   return (
     <span
-      className="rounded-[var(--radius-button,8px)] bg-[var(--color-muted-bg,#ede8e1)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-muted,#6b7280)]"
+      className="rounded-[var(--radius-button,8px)] bg-[var(--color-muted-bg,#ede8e1)] px-2 py-0.5 text-[12px] font-medium text-[var(--color-muted,#6b7280)]"
       {...rest}
     >
       {children}

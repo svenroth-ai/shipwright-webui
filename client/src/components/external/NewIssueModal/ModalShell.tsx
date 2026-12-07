@@ -73,7 +73,7 @@ export function ModalShell({
           // and footer below are `shrink-0`; the scroll-body wrapper is
           // `min-h-0 flex-1` so it — not a hardcoded pixel budget — absorbs
           // whatever height header+footer don't use.
-          className={`kbd-dialog fixed left-1/2 top-[10%] z-50 flex max-h-[80dvh] flex-col ${widthClass} max-w-[95vw] -translate-x-1/2 overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--surface-form,#edeae7)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]`}
+          className={`kbd-dialog fixed left-1/2 top-[10%] z-50 flex max-h-[80dvh] flex-col ${widthClass} max-w-[min(95vw,var(--safe-w))] -translate-x-1/2 overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--surface-form,#edeae7)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]`}
           data-testid={`new-issue-modal-${mode}`}
         >
           {/* Header: icon tile + title/subtitle + close */}
@@ -195,10 +195,10 @@ export function ModalShell({
 
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--surface-form-divider,#c3b8ae)] bg-[var(--surface-form-sunken,#e4dfda)] px-5 py-3">
               <div
-                className="flex-1 text-[11px] text-[var(--body,#44403c)]"
+                className="flex-1 text-[12px] text-[var(--body,#44403c)]"
                 data-testid="new-issue-footer-hint"
               >
-                <kbd className="rounded-[3px] border border-[var(--surface-form-line,#847a75)] bg-white px-1.5 py-0.5 font-mono text-[10px]">
+                <kbd className="rounded-[3px] border border-[var(--surface-form-line,#847a75)] bg-white px-1.5 py-0.5 font-mono text-[12px]">
                   Esc
                 </kbd>{" "}
                 to cancel

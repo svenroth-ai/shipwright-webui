@@ -57,7 +57,7 @@ export function AuditTimelineFilterBar({
   }
   return (
     <div
-      className="flex flex-wrap items-center gap-3 border-b border-[var(--color-border,#e0dbd4)] px-4 py-2 text-[11px]"
+      className="flex flex-wrap items-center gap-3 border-b border-[var(--color-border,#e0dbd4)] px-4 py-2 text-[12px]"
       data-testid="org-audit-timeline-filters"
     >
       <fieldset className="flex flex-wrap items-center gap-1.5" title="Nothing checked shows every lead — check one or more to narrow the view to just those.">

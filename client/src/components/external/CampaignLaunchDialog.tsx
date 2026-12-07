@@ -76,7 +76,7 @@ export function CampaignLaunchDialog(props: CampaignLaunchDialogProps) {
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
         <Dialog.Content
           data-testid={tid("dialog")}
-          className="kbd-dialog fixed left-1/2 top-[10%] z-50 flex max-h-[80vh] w-[540px] max-w-[95vw] -translate-x-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-white shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+          className="kbd-dialog fixed left-1/2 top-[10%] z-50 flex max-h-[80vh] w-[540px] max-w-[min(95vw,var(--safe-w))] -translate-x-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-white shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
         >
           <div className="flex items-center gap-3 border-b border-[var(--color-border,#e0dbd4)] px-5 py-4">
             <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[8px]" style={{ background: "var(--info-tint)", color: "var(--info)" }} aria-hidden>
@@ -98,20 +98,20 @@ export function CampaignLaunchDialog(props: CampaignLaunchDialogProps) {
               {what.stepId && <span className="font-mono font-semibold">{what.stepId}</span>}{" "}
               <span className="text-[var(--color-muted)]">{what.stepTitle ?? slug}</span>
               {what.specPath && (
-                <div className="mt-0.5 font-mono text-[11px] text-[var(--color-muted)]">{what.specPath}</div>
+                <div className="mt-0.5 font-mono text-[12px] text-[var(--color-muted)]">{what.specPath}</div>
               )}
             </Field>
 
             {/* WHERE */}
             <Field label="Where" testId={tid("where")}>
               <span className="font-medium">{where.projectName}</span>
-              <div className="mt-0.5 font-mono text-[11px] text-[var(--color-muted)]">{where.cwd}</div>
+              <div className="mt-0.5 font-mono text-[12px] text-[var(--color-muted)]">{where.cwd}</div>
             </Field>
 
             {runtimePicker && (
               <Field label="Runtime" testId={tid("runtime")}>
                 <RuntimeToggle value={runtimePicker.runtime} onChange={runtimePicker.onChange} />
-                <div className="mt-1 text-[11px] text-[var(--color-muted)]">
+                <div className="mt-1 text-[12px] text-[var(--color-muted)]">
                   Codex runs the campaign through Codextender (Claude Code on a Codex model).
                 </div>
               </Field>
@@ -126,7 +126,7 @@ export function CampaignLaunchDialog(props: CampaignLaunchDialogProps) {
 
             {variant === "autonomous" && (
               <div data-testid={tid("remaining")} className="rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-bg,#f5f0eb)] px-3 py-2">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--color-muted,#6b7280)]">
+                <div className="text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--color-muted,#6b7280)]">
                   Runs {remaining.length} remaining sub-iterate{remaining.length === 1 ? "" : "s"}, unattended
                 </div>
                 <ul className="mt-1 flex flex-col gap-0.5">
@@ -137,7 +137,7 @@ export function CampaignLaunchDialog(props: CampaignLaunchDialogProps) {
                     </li>
                   ))}
                 </ul>
-                <div className="mt-1.5 text-[11px] font-medium text-[var(--warn,#b45309)]">
+                <div className="mt-1.5 text-[12px] font-medium text-[var(--warn,#b45309)]">
                   It will not ask again — it keeps going until every step is done or one fails.
                 </div>
               </div>
@@ -205,7 +205,7 @@ export function CampaignLaunchDialog(props: CampaignLaunchDialogProps) {
 function Field({ label, testId, children }: { label: string; testId: string; children: React.ReactNode }) {
   return (
     <div data-testid={testId}>
-      <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--color-muted,#6b7280)]">
+      <div className="mb-1 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--color-muted,#6b7280)]">
         {label}
       </div>
       <div>{children}</div>

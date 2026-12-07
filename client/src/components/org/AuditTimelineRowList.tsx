@@ -69,7 +69,7 @@ export function AuditTimelineRowList({
       )}
       {failedLeadNames.length > 0 && (
         <div
-          className="mb-2 flex items-center gap-2 rounded-[6px] p-2 text-[11px]"
+          className="mb-2 flex items-center gap-2 rounded-[6px] p-2 text-[12px]"
           style={{ color: "var(--color-error, #DC2626)" }}
           role="alert"
           data-testid="org-audit-timeline-error"
@@ -108,7 +108,7 @@ export function AuditTimelineRowList({
                   </span>
                 </button>
                 {isOpen && (
-                  <pre className="mt-2 whitespace-pre-wrap break-all rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)]/40 p-2 text-[11px]">
+                  <pre className="mt-2 whitespace-pre-wrap break-all rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)]/40 p-2 text-[12px]">
                     {row.entry.parsed ? JSON.stringify(row.entry.parsed, null, 2) : row.entry.raw}
                   </pre>
                 )}
@@ -117,7 +117,7 @@ export function AuditTimelineRowList({
           })}
           {isWindowLoading ? (
             <span
-              className="mt-1 flex items-center justify-center gap-2 self-center py-2 text-[11px]"
+              className="mt-1 flex items-center justify-center gap-2 self-center py-2 text-[12px]"
               style={{ color: "var(--color-muted, #6b7280)" }}
               data-testid="org-audit-timeline-window-loading"
             >
@@ -127,7 +127,7 @@ export function AuditTimelineRowList({
             <>
               {atCeiling && (
                 <span
-                  className="self-center py-2 text-[11px]"
+                  className="self-center py-2 text-[12px]"
                   style={{ color: "var(--color-muted, #6b7280)" }}
                   data-testid="org-audit-timeline-ceiling"
                 >

@@ -1,0 +1,13 @@
+{
+  "section": "iterate-2026-12-07-touch-foundations",
+  "review": [
+    {"severity": "high", "category": "correctness", "file": "client/src/styles/touch.css", "line": 26, "finding": "The 44px ::before lets a later control take taps meant for the control above it. In TaskCardMenu the Delete item reaches about 8px up into Close; for a done task Delete fires without confirmation. The probe never opens a menu.", "suggestion": "Give menu items a real 44px minimum height instead of the overlay, and probe an open menu."},
+    {"severity": "medium", "category": "correctness", "file": "client/src/styles/touch.css", "line": 26, "finding": "The hit-area ::before passes height and transform on to decorations that already use ::before (SidebarNavItem active rail, .rec-node.active), shifting them.", "suggestion": "Exclude elements that own a ::before and give them a real minimum height."},
+    {"severity": "medium", "category": "correctness", "file": "client/src/styles/touch.css", "line": 59, "finding": "The sideways-scrolling title bar is not recorded in the spec, hides its scrollbar, and its structural selector also matches the plain title block.", "suggestion": "Record it in the spec and narrow the selector to the controls cluster."},
+    {"severity": "medium", "category": "correctness", "file": "client/src/styles/touch.css", "line": 24, "finding": "Links in running text are exempt from the criterion but still get the 44px overlay, which takes taps from neighbouring lines.", "suggestion": "Remove the overlay for text links."},
+    {"severity": "low", "category": "correctness", "file": "client/src/styles/touch.css", "line": 49, "finding": "The unlayered checkbox-label rule beats the component's own py utilities.", "suggestion": "Move it into @layer base with :where()."},
+    {"severity": "low", "category": "correctness", "file": "client/src/styles/type-scale.test.ts", "line": 120, "finding": "The 12px guard passes small em values and does not scan percentages.", "suggestion": "Flag bare em or % sizes below 100% unless wrapped in max(12px, ...)."},
+    {"severity": "low", "category": "architecture", "file": "client/src/styles/safe-area.css", "line": 24, "finding": "The drawer insets hang on a data-testid selector because MainLayout is out of scope.", "suggestion": "Note a follow-up to add a semantic class."},
+    {"severity": "low", "category": "readability", "file": "client/src/test/shell-scroll-invariant.test.ts", "line": 15, "finding": "Comments still describe the old html/body scrollbar rule.", "suggestion": "Update the comment; note the same one in MainLayout.tsx."}
+  ]
+}

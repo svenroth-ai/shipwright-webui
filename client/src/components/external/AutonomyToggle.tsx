@@ -80,7 +80,7 @@ export function AutonomyToggle({
         vertically when the user toggles. Iterate 3.7c-3.
       */}
       <div
-        className="flex-1 min-h-[50px] text-[11px] leading-[1.5] text-[var(--color-muted,#6b7280)]"
+        className="flex-1 min-h-[50px] text-[12px] leading-[1.5] text-[var(--color-muted,#6b7280)]"
         data-testid="autonomy-hint"
       >
         {hint}

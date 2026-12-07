@@ -67,7 +67,7 @@ export function FacetFilterMenu({
           data-active={hasActive || undefined}
           // pointer-coarse:min-h-[44px] — touch-target floor (height only; see
           // ViewToggle.tsx for the width-exemption rationale this shares).
-          className="relative inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-button)] pointer-coarse:min-h-[44px] border-[1.5px] border-[var(--color-border)] text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-text)] data-[active]:border-[var(--color-primary)] data-[active]:text-[var(--color-primary)]"
+          className="relative inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-button)] pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px] border-[1.5px] border-[var(--color-border)] text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-text)] data-[active]:border-[var(--color-primary)] data-[active]:text-[var(--color-primary)]"
         >
           {icon}
           {hasActive && (
@@ -85,7 +85,7 @@ export function FacetFilterMenu({
           data-testid={testIdPrefix}
           className="z-50 max-h-[60vh] min-w-[200px] overflow-y-auto rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
         >
-          <DropdownMenu.Label className="px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--color-muted)]">
+          <DropdownMenu.Label className="px-2 py-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--color-muted)]">
             {title}
           </DropdownMenu.Label>
           {/* "All" = clear the filter; ✓ marks it when nothing is selected. */}
@@ -94,7 +94,7 @@ export function FacetFilterMenu({
               {!hasActive && <Check size={13} />}
             </span>
             <span className="flex-1">All</span>
-            <span className="font-mono text-[10px] text-[var(--color-muted)]">{total}</span>
+            <span className="font-mono text-[12px] text-[var(--color-muted)]">{total}</span>
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-[var(--color-border)]" />
           {options.length === 0 && emptyHint && (
@@ -122,7 +122,7 @@ export function FacetFilterMenu({
                 />
               )}
               <span className="flex-1 truncate">{opt.label}</span>
-              <span className="font-mono text-[10px] text-[var(--color-muted)]">{opt.count}</span>
+              <span className="font-mono text-[12px] text-[var(--color-muted)]">{opt.count}</span>
             </DropdownMenu.CheckboxItem>
           ))}
           {footer}

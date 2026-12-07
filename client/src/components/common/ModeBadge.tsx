@@ -26,7 +26,7 @@ export function ModeBadge({ mode }: ModeBadgeProps) {
   return (
     <span
       data-testid={`mode-badge-${mode}`}
-      className={`inline-flex items-center px-2 py-0.5 text-[10px] font-semibold rounded ${style.bg} ${style.text} select-none pointer-events-none`}
+      className={`inline-flex items-center px-2 py-0.5 text-[12px] font-semibold rounded ${style.bg} ${style.text} select-none pointer-events-none`}
       aria-label={`Mode: ${style.label}`}
     >
       {style.label}

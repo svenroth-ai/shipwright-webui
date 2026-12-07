@@ -156,7 +156,7 @@ export function ParamField({
   const requiredBadge = isRequired ? (
     <span
       data-testid={`paramfield-${schema.name}-required-badge`}
-      className="ml-1.5 rounded-[4px] bg-[var(--color-error-bg,#FEE2E2)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-error,#DC2626)]"
+      className="ml-1.5 rounded-[4px] bg-[var(--color-error-bg,#FEE2E2)] px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-error,#DC2626)]"
     >
       Required
     </span>
@@ -173,7 +173,7 @@ export function ParamField({
           {effectiveHelpText && (
             <span
               id={helpId}
-              className="block text-[11px] leading-[1.4] text-[var(--color-muted,#6b7280)]"
+              className="block text-[12px] leading-[1.4] text-[var(--color-muted,#6b7280)]"
             >
               {effectiveHelpText}
             </span>
@@ -224,7 +224,7 @@ export function ParamField({
           {effectiveHelpText && (
             <span
               id={helpId}
-              className="text-[11px] leading-[1.4] text-[var(--color-muted,#6b7280)]"
+              className="text-[12px] leading-[1.4] text-[var(--color-muted,#6b7280)]"
             >
               {effectiveHelpText}
             </span>
@@ -232,13 +232,13 @@ export function ParamField({
           {showEmptyHint && (
             <span
               data-testid={`paramfield-${schema.name}-empty-hint`}
-              className="text-[11px] italic text-[var(--color-muted,#6b7280)]"
+              className="text-[12px] italic text-[var(--color-muted,#6b7280)]"
             >
               Value empty — flag will not be emitted
             </span>
           )}
           {showRequiredError && (
-            <span className="text-[11px] text-[var(--color-error,#DC2626)]">
+            <span className="text-[12px] text-[var(--color-error,#DC2626)]">
               Required
             </span>
           )}
@@ -278,7 +278,7 @@ export function ParamField({
               showRequiredError
                 ? "border-[var(--color-error,#DC2626)]"
                 : "border-[var(--color-border,#e0dbd4)]"
-            } ${isSensitive ? "pr-8 font-mono" : ""} ${
+            } ${isSensitive ? "pr-8 pointer-coarse:pr-[48px] font-mono" : ""} ${
               valueDisabled ? "cursor-not-allowed bg-[var(--color-muted-bg,#ede8e1)] opacity-60" : "bg-[var(--color-surface,#fff)]"
             }`}
           />
@@ -289,7 +289,7 @@ export function ParamField({
               disabled={valueDisabled}
               aria-label={revealed ? "Hide value" : "Reveal value"}
               data-testid={`paramfield-${schema.name}-reveal`}
-              className="absolute right-1 top-1/2 -translate-y-1/2 rounded-[4px] p-1 text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:cursor-not-allowed disabled:opacity-60"
+              className="no-touch-halo pointer-coarse:right-0 pointer-coarse:flex pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px] pointer-coarse:items-center pointer-coarse:justify-center absolute right-1 top-1/2 -translate-y-1/2 rounded-[4px] p-1 text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
@@ -298,7 +298,7 @@ export function ParamField({
         {effectiveHelpText && (
           <span
             id={helpId}
-            className="text-[11px] leading-[1.4] text-[var(--color-muted,#6b7280)]"
+            className="text-[12px] leading-[1.4] text-[var(--color-muted,#6b7280)]"
           >
             {effectiveHelpText}
           </span>
@@ -306,13 +306,13 @@ export function ParamField({
         {showEmptyHint && (
           <span
             data-testid={`paramfield-${schema.name}-empty-hint`}
-            className="text-[11px] italic text-[var(--color-muted,#6b7280)]"
+            className="text-[12px] italic text-[var(--color-muted,#6b7280)]"
           >
             Value empty — flag will not be emitted
           </span>
         )}
         {showRequiredError && (
-          <span className="text-[11px] text-[var(--color-error,#DC2626)]">
+          <span className="text-[12px] text-[var(--color-error,#DC2626)]">
             Required
           </span>
         )}

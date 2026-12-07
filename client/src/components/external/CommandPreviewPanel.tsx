@@ -231,7 +231,7 @@ export function CommandPreviewPanel({
   return (
     <div
       data-testid="command-preview-panel"
-      className="relative overflow-x-auto rounded-[var(--radius-button,8px)] px-[18px] py-[14px] font-mono text-[12px] leading-[1.7]"
+      className={`relative overflow-x-auto rounded-[var(--radius-button,8px)] px-[18px] py-[14px] font-mono text-[12px] leading-[1.7]${hasSensitive ? " pointer-coarse:pt-[56px]" : ""}`}
       style={{
         background: "var(--dark)",
         color: "var(--inset)",
@@ -244,7 +244,7 @@ export function CommandPreviewPanel({
           data-testid="command-preview-reveal"
           onClick={() => setRevealSecrets((s) => !s)}
           aria-label={revealSecrets ? "Hide secrets" : "Show secrets"}
-          className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-[4px] bg-dark-2 px-2 py-1 text-[10px] font-medium text-faint hover:bg-[var(--dark-line)] hover:text-inset"
+          className="no-touch-halo pointer-coarse:min-h-[44px] absolute right-2 top-2 inline-flex items-center gap-1 rounded-[4px] bg-dark-2 px-2 py-1 text-[12px] font-medium text-faint hover:bg-[var(--dark-line)] hover:text-inset"
         >
           {revealSecrets ? <EyeOff size={11} /> : <Eye size={11} />}
           {revealSecrets ? "Hide" : "Show"} secrets

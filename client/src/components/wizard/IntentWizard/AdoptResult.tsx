@@ -48,7 +48,7 @@ function Table({ rows, accent }: { rows: Array<{ label: string; value: string; s
           <span style={{ fontSize: 12.5, color: "var(--body)", lineHeight: 1.5, overflowWrap: "anywhere", minWidth: 0 }}>
             {r.value}
             {r.state === "sample" ? (
-              <span data-testid="wizard-adopt-sample-tag" style={{ marginLeft: 8, fontSize: 11, color: "var(--muted)" }}>
+              <span data-testid="wizard-adopt-sample-tag" style={{ marginLeft: 8, fontSize: 12, color: "var(--muted)" }}>
                 (sample)
               </span>
             ) : null}

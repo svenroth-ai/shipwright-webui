@@ -215,7 +215,7 @@ export function CreateMenuSplitButton({
                     </span>
                     {subtitle && (
                       <span
-                        className="mt-[2px] text-[11px] text-[var(--color-muted)]"
+                        className="mt-[2px] text-[12px] text-[var(--color-muted)]"
                         style={{ whiteSpace: "normal", lineHeight: 1.3 }}
                         data-testid={`create-menu-item-subtitle-${a.id}`}
                       >

@@ -46,7 +46,7 @@ export function TriageDetailMeta({
   const findings =
     item.source === "compliance" || item.source === "phaseQuality" ? parseFindings(item.detail) : [];
 
-  const FIELD = "text-[11px] font-semibold uppercase tracking-wide text-[var(--body,#44403c)]";
+  const FIELD = "text-[12px] font-semibold uppercase tracking-wide text-[var(--body,#44403c)]";
   const BOX = "rounded-[var(--radius-button,8px)] border border-[var(--surface-form-divider,#c3b8ae)] bg-white px-3 py-2.5";
   return (
     <>

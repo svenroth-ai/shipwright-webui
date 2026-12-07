@@ -43,7 +43,7 @@ export function MarkdownDiffView({ original, edited }: Props) {
   return (
     <div className="flex h-full flex-col" data-testid="markdown-diff">
       <div
-        className="border-b border-[var(--color-border,#e0dbd4)] px-3 py-1.5 text-[11px]"
+        className="border-b border-[var(--color-border,#e0dbd4)] px-3 py-1.5 text-[12px]"
         style={{ color: "var(--color-muted, #6b7280)" }}
         data-testid="markdown-diff-summary"
       >

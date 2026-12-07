@@ -21,7 +21,7 @@ export function ToolOutputBlock({ text, isError = false }: Props) {
   const cleaned = stripControl(stripAnsi(text));
   return (
     <pre
-      className="max-h-[400px] overflow-auto whitespace-pre-wrap break-words p-2 font-mono text-[11px] leading-snug"
+      className="max-h-[400px] overflow-auto whitespace-pre-wrap break-words p-2 font-mono text-[12px] leading-snug"
       style={{
         borderRadius: "var(--radius-button)",
         border: isError ? "1px solid #FECACA" : "1px solid var(--color-border)",

@@ -60,7 +60,7 @@ function FinishedMore({ view }: { view: AssistantPageView }) {
         <Dialog.Content
           aria-describedby={undefined}
           data-testid="assistant-finished-dialog"
-          className="ships-log fixed left-1/2 top-1/2 z-50 flex max-h-[85vh] w-[min(720px,94vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+          className="ships-log fixed left-1/2 top-1/2 z-50 flex max-h-[85vh] w-[min(720px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
           style={{ display: "flex", height: "auto" }}
         >
           <div className="flex items-center gap-2 border-b border-[var(--color-border,#e0dbd4)] px-4 py-3">

@@ -33,7 +33,7 @@ export function VideoRenderer({ projectId, path, sessionTaskId }: Props) {
       >
         <Film size={24} aria-hidden="true" />
         <span>Video could not be played.</span>
-        <code className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[11px]">
+        <code className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[12px]">
           {path}
         </code>
       </div>

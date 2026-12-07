@@ -43,7 +43,7 @@ export function TriageTiles({ open, attention, inProgress, parked, selected, sho
             aria-pressed={t.pressed}
             onClick={() => onSelect(t.id)}
             data-testid={`triage-tile-${t.id}`}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/20 bg-[var(--triage-lane-solid)] px-3.5 text-[13px] text-white/85 shadow-[0_1px_2px_rgb(0_0_0/0.25)] transition-colors hover:bg-white/[0.14] aria-pressed:border-[var(--nav-active-rail)] aria-pressed:bg-[var(--nav-active-bg)] aria-pressed:text-white"
+            className="inline-flex h-8 pointer-coarse:min-h-[44px] items-center gap-1.5 rounded-full border border-white/20 bg-[var(--triage-lane-solid)] px-3.5 text-[13px] text-white/85 shadow-[0_1px_2px_rgb(0_0_0/0.25)] transition-colors hover:bg-white/[0.14] aria-pressed:border-[var(--nav-active-rail)] aria-pressed:bg-[var(--nav-active-bg)] aria-pressed:text-white"
           >
             <b className="font-semibold tabular-nums text-white">{t.n}</b>
             {t.label}

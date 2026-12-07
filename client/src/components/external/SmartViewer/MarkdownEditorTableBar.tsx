@@ -80,7 +80,7 @@ export function MarkdownEditorTableBar({ editor }: { editor: Editor | null }) {
         role="toolbar"
         aria-label="Tabelle"
       >
-        <span className="mr-2 text-[11px] text-[var(--color-muted,#6b7280)]">Tabelle</span>
+        <span className="mr-2 text-[12px] text-[var(--color-muted,#6b7280)]">Tabelle</span>
         {BUTTONS.map(({ id, label, Icon, run, enabled, active }) => {
           const isActive = active ? active(editor) : false;
           return (

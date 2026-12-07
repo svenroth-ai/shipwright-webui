@@ -85,7 +85,7 @@ export function StateBadge({ state }: StateBadgeProps) {
   const badge = STATE_BADGE[state];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.bg} ${badge.fg}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${badge.bg} ${badge.fg}`}
       data-testid="task-state-badge"
     >
       <span

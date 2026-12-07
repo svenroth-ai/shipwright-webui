@@ -13,7 +13,7 @@ export function SkippedEntriesNotice({ skipped }: { skipped: SkippedEntries | un
   return (
     <div
       role="status"
-      className="mb-2 flex items-center gap-1 text-[11px]"
+      className="mb-2 flex items-center gap-1 text-[12px]"
       style={{ color: "var(--color-muted, #6b7280)" }}
       data-testid="org-decisions-proposed-skipped"
     >

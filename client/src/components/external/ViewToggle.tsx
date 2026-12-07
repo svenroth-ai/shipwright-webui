@@ -107,7 +107,7 @@ function ToggleButton({ active, onClick, testId, icon, label, iconOnly }: Toggle
       onClick={onClick}
       data-testid={testId}
       className={
-        "inline-flex h-full items-center justify-center gap-1.5 text-[12px] font-medium transition-colors " +
+        "pointer-coarse:min-w-[44px] inline-flex h-full items-center justify-center gap-1.5 text-[12px] font-medium transition-colors " +
         (iconOnly ? "w-8" : "px-3") + " " +
         (active
           ? "bg-[var(--color-muted-bg)] text-[var(--color-primary)]"

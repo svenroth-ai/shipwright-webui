@@ -84,7 +84,7 @@ export function AnswerInTerminalButton({ task }: { task: ExternalTask }) {
       {error && (
         <span
           role="alert"
-          className="text-[11px]"
+          className="text-[12px]"
           style={{ color: "var(--color-error, #DC2626)" }}
         >
           {error}

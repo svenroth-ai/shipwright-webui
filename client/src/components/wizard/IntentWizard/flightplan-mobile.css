@@ -52,7 +52,7 @@
   font-weight: 700;
 }
 .fp-chip-t span {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .fp-chip-dots {
@@ -98,7 +98,7 @@
   overflow-y: auto;
   border-radius: 16px 16px 0 0;
   box-shadow: 0 -8px 24px -8px rgba(0, 0, 0, 0.4);
-  padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+  padding: 20px calc(20px + var(--safe-r)) calc(20px + var(--safe-b)) calc(20px + var(--safe-l));
 }
 .on-photo .flightplan.fp-sheet {
   background: var(--dark);

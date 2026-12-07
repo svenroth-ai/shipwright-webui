@@ -102,10 +102,10 @@ export function GradeDimensionRow({ dim }: { dim: DimensionView }) {
           <div className="eyebrow" style={{ marginBottom: 3 }}>
             How this was measured
           </div>
-          <div className="mono" style={{ fontSize: 11.5, color: "var(--body)" }}>
+          <div className="mono" style={{ fontSize: 12, color: "var(--body)" }}>
             {dim.provenance.source}
           </div>
-          <div className="mono" style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
+          <div className="mono" style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>
             mode: {dim.provenance.mode} · freshness: {dim.provenance.freshness}
             {dim.provenance.sampled ? " · sampled" : ""}
             {dim.provenance.truncated ? " · truncated" : ""}

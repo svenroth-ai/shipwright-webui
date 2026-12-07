@@ -126,7 +126,7 @@ export function HtmlRenderer({ text, projectId, sessionTaskId, path, onPopOut }:
           <button
             type="button"
             onClick={onPopOut}
-            className="ml-auto inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[11px] font-medium text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)]"
+            className="ml-auto inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[12px] font-medium text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)]"
             data-testid="smart-viewer-popout"
             title="Expand to a larger view"
           >

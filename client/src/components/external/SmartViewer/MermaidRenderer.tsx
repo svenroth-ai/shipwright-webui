@@ -180,7 +180,7 @@ function MermaidRendererImpl({ text, contentHash }: Props) {
       <button
         type="button"
         onClick={() => setFit((v) => !v)}
-        className="mb-2 inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px]"
+        className="mb-2 inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[12px]"
         style={{ color: "var(--color-muted, #6b7280)", borderColor: "currentColor" }}
         aria-pressed={fit}
         data-testid="smart-viewer-mermaid-fit"

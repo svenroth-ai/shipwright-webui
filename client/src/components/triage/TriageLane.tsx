@@ -58,7 +58,7 @@ export function TriageLane({
         <span aria-hidden="true" className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: g.color }} />
       )}
       <span className="min-w-0 [overflow-wrap:anywhere]">{g.label}</span>
-      <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-[10px] bg-white/90 px-1.5 text-[11px] font-bold text-[var(--g700)]">
+      <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-[10px] bg-white/90 px-1.5 text-[12px] font-bold text-[var(--g700)]">
         {g.entries.length}
       </span>
     </>

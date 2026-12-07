@@ -23,7 +23,7 @@ export function TaskCardPhaseBadge({ task }: { task: ExternalTask }) {
         : "title-fallback";
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ${style.cls}`}
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-medium ${style.cls}`}
       data-testid={`task-card-phase-${task.taskId}`}
       data-phase={resolved.id}
       data-phase-source={phaseSource}

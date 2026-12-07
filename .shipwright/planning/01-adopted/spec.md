@@ -956,6 +956,11 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (H) **(iterate-2026-10-08-tablet-mobile-layout-polish)** Given a touch tablet at desktop-layout width (coarse pointer, 1024–1399px), when Task Detail opens, then the Smart Viewer starts hidden (the terminal keeps its width) and is summoned on demand by a toggle in the terminal card's head or by opening a file from the tree; the choice is transient and never overwrites the persisted desktop collapse preference.
 - (I) **(iterate-2026-10-08-tablet-mobile-layout-polish)** Given a phone, when Task Detail renders, then (1) no "maximize terminal" control is shown in the compact tab layout, (2) the task Description is a plain chevron + label that unfolds IN PLACE (this supersedes the overlay behaviour for Description in (E); the title popover is unchanged), (3) Files-tree rows are ≥44px tall with 15px text and 20px icons, (4) Markdown tables keep readable column widths and scroll sideways inside their own box, and (5) while a soft keyboard is up the app shell is sized to the visible viewport and, when the terminal has focus, the page chrome folds away so the terminal gets every remaining pixel.
 - (J) **(iterate-2026-10-08-tablet-mobile-layout-polish)** Given a triage card below 1500px wide, when the list renders, then its timestamp follows the badge cluster instead of being pushed to the far edge.
+- (K) **(iterate-2026-12-07-touch-foundations)** On a touch device, focusing any field of the Command Center does not zoom the page, because the field text is at least 16 pixels high; with a mouse the field sizes stay as before.
+- (L) **(iterate-2026-12-07-touch-foundations)** On every screen of the Command Center and at every width, no visible text is smaller than 12 pixels.
+- (M) **(iterate-2026-12-07-touch-foundations)** On a touch device, every button, tab, menu entry and field can be hit within an area of at least 44 by 44 pixels.
+- (N) **(iterate-2026-12-07-touch-foundations)** On a phone held sideways, no text and no control of the Command Center lies under the notch at the left or right edge.
+- (O) **(iterate-2026-12-07-touch-foundations)** Scrollbars in the board columns, the Inbox list and the Triage list are thin, have no visible track and show the surface through the handle.
 
 ### FR-01.43 Compliance Grade surface (badge + detail modal)
 
