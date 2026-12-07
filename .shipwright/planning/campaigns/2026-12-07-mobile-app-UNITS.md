@@ -1,7 +1,7 @@
 # Campaign units: mobile-app
 
 Repo: shipwright-webui. Campaign `mobile-app`. Brief:
-`.shipwright/planning/campaigns/2026-12-07-mobile-app-BRIEF.md` (rev 3). The
+`.shipwright/planning/campaigns/2026-12-07-mobile-app-BRIEF.md` (rev 4). The
 live unit specs under `.shipwright/planning/iterate/campaigns/mobile-app/`
 are generated from the sections below; every unit also carries the "Common"
 block. Complexity floor for every unit: medium (forces the plan and code
@@ -15,6 +15,28 @@ bind this unit. Prototype paths are relative to
 `C:\01_Development\shipwright-webui\Spec\prototype-app\` (not in git, read
 only). Read `IMPLEMENTATION-NOTES.md` there first. Re-read every cited path
 before relying on it. English only.
+
+## Unit 0: No white line at the top of the installed app
+
+Slug `top-bar`. depends_on: none. Requirement FR-01.38 (FOLD).
+
+### Scope
+
+Owner device test of the shell, 7 December 2026: a white line / bar sits on top
+of the installed home-screen app, on the iPhone and the iPad. Research FIRST how
+current iOS and iPadOS treat the top area of home-screen apps
+(`client/index.html` has no `apple-mobile-web-app-status-bar-style`; window
+controls since iPadOS 26), record the cause, then fix `client/index.html`, the
+manifest if needed and the header / safe-area styles. No service worker, no
+install entry, no splash (unit 11). The cause cannot be seen in Chromium, so
+state in the unit result what is proven by test and what only the device shows.
+Baselines: none.
+
+### Acceptance criteria
+
+- [ ] The page declares the status-bar style the research chose, and with an emulated top safe area the header's own colour reaches the top edge at 390, 820 and 1180 touch.
+- [ ] The desktop layout is unchanged.
+- [ ] User check on a real iPhone and iPad, installed app: no white line at the top (recorded as a user AC).
 
 ## Unit 1: Board on phone and tablet
 
@@ -36,7 +58,23 @@ running session, added by the separate assistant-work UI iterate; keep its
 confirmation), and record the deviation.
 New Task, Edit task and Continue pipeline open as a full-height sheet on the
 phone with every field kept (including Runtime and model overrides). Plain
-Claude start stays reachable. Baselines: board.png, board-launch-failed.png.
+Claude start stays reachable.
+
+Lanes (device test): on phone and tablet the Campaigns lane
+(`client/src/components/external/CampaignsLane.tsx`, up to 40 percent of the
+screen height) and the Pipelines lane (`PipelineLaneCard.tsx`) can each be
+collapsed as a whole to one line and hidden through the board filter, also in
+the phone filter sheet; both choices are remembered in the browser. Inside an
+open lane each pipeline or campaign is a one-line strip (name, state, progress,
+next step) that expands on demand; build the strip here, unit 2 uses it on the
+desktop. Desktop stays unchanged in this unit.
+
+Bottom gap (device test): the board leaves 32 px between the columns and the
+tab bar (`TaskBoardColumns.tsx:232`, `pb-8`), and on the iPad the safe-area
+padding adds to it. Make it about 8 px on phone and tablet, desktop unchanged.
+Check the other screens for the same gap (for example `TaskBoardBody.tsx`,
+`TaskBoardEmptyState.tsx`) and fix it there too.
+Baselines: board.png, board-launch-failed.png.
 
 ### Acceptance criteria
 
@@ -44,6 +82,9 @@ Claude start stays reachable. Baselines: board.png, board-launch-failed.png.
 - [ ] Given a failed move or a second move of the same card, When the first toast is used or shown, Then no newer column is overwritten.
 - [ ] Given the board at 390 touch, When the user swipes, Then the column changes and the segmented control follows.
 - [ ] Given the filter sheet, Then it offers every filter the desktop bar has.
+- [ ] At 390 and 820 touch a collapsed lane takes one line and stays collapsed after a reload (Campaigns and Pipelines).
+- [ ] With "hide campaigns" or "hide pipelines" set, that lane is not shown, the filter shows that something is hidden, and the choice survives a reload.
+- [ ] At 390 and 820 touch the space between the board columns and the tab bar (or the bottom edge) is at most 12 px plus the device safe area, counted once; the desktop spacing is unchanged.
 
 ## Unit 2: Board on the desktop
 
@@ -54,8 +95,8 @@ Slug `board-desk`. depends_on: 1. Requirement FR-01.38 (FOLD).
 Prototype: `css/desk.css`, `js/screens/board*.js`. Tinted columns as today,
 300 to 400 px wide and centred as a group; list view rows on a slightly darker
 ground, keeping every column and sort it has today (including Commit); filter
-label "Assistants" instead of "Lead tags"; Pipelines and Campaigns as one-line
-strips (name, state, progress, next step) that expand on demand; header search
+label "Assistants" instead of "Lead tags"; Pipelines and Campaigns as the
+one-line strips built in unit 1; header search
 through the shell API. Fix the tablet bug: the project picker of New Task /
 Plain Claude opens by itself (cause not investigated, probably initial focus).
 Baselines: board.png, board-launch-failed.png, palette-open.png.
@@ -237,7 +278,7 @@ open file handles on Windows), and correct the message of
 
 ## Unit 11: Installable app (PWA)
 
-Slug `pwa`. depends_on: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10. Requirement: MINT-vs-FOLD
+Slug `pwa`. depends_on: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10. Requirement: MINT-vs-FOLD
 decided in the unit (candidate: a new requirement "Installable app").
 
 ### Scope
@@ -252,11 +293,8 @@ once. The worker script and manifest stay `no-cache`
 (`server/src/core/static-delivery.ts`). Ship a kill switch: a documented way to
 serve a self-unregistering worker. Install entry on the More page and in
 Settings; on iOS and iPadOS it shows the Share, "Add to Home Screen" steps;
-hidden when already running installed. iOS meta tags and splash. Research FIRST
-how iPadOS 27 treats the top area of home-screen apps (the owner sees a white
-bar on top of the installed app; `client/index.html` has no
-`apple-mobile-web-app-status-bar-style`; window controls since iPadOS 26) and
-fix header and meta. Offline: the shell opens and says it is offline; the
+hidden when already running installed. Remaining iOS meta tags and splash (the
+top bar is unit 0; do not undo it). Offline: the shell opens and says it is offline; the
 terminal stays online only. Test only on the isolated stack. Baselines: only
 settings.png.
 
@@ -269,7 +307,6 @@ settings.png.
 - [ ] Given a tab open across a new build, When it opens a screen it had not loaded, Then it reaches the new version and not an old cached start page.
 - [ ] Given the kill switch is served, Then the next visit unregisters the worker and clears its caches.
 - [ ] The worker script and manifest are served with `no-cache`; the first-load budget still passes.
-- [ ] User check on iPadOS 27: no white bar on top (recorded as a user AC).
 
 ## Unit 12: Motion and loading placeholders
 
