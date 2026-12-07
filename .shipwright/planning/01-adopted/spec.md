@@ -975,6 +975,8 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (T) Given a window between 600 and 1440 pixels wide with one project selected, when the Task Board shows its title bar, then no two controls in it overlap.
 - (U) Given a phone, when the person opens the command search or the menu of a task card, then it slides up from the bottom, the page behind cannot be used, and the Escape key or a swipe downwards closes it.
 - (V) Given a touch device, when the terminal is open, then the invisible typing field of the terminal keeps the same size and place as with a mouse.
+- (W) Given a phone or tablet that keeps room at the top of the screen for the clock and battery, when a screen of the Command Center is shown, then that room has the same dark colour as the title bar, and the title bar and the navigation start below it.
+- (X) Given the Command Center added again to the home screen of an Apple phone or tablet, when a person opens it from the icon, then no white line or white bar shows at the top; this is checked by the owner on the real devices.
 
 ### FR-01.43 Compliance Grade surface (badge + detail modal)
 
