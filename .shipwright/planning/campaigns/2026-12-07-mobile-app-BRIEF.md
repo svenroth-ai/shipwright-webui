@@ -1,7 +1,7 @@
 # Campaign brief: the Command Center as an app on phone and tablet (`mobile-app`)
 
-Date: 2026-12-07. Status: rev 3 (plan review, then the merged shell), campaign
-definition only, nothing built. Branch strategy: `serial`. Unit details:
+Date: 2026-12-07. Status: rev 4 (plan review, merged shell, device test of the
+shell), campaign definition only, nothing built. Branch strategy: `serial`. Unit details:
 `2026-12-07-mobile-app-UNITS.md` next to this file.
 
 Start (only after section 2 holds):
@@ -41,7 +41,10 @@ If one is missing, stop and report; do not rebuild it inside a unit.
 3. **Redesign, not new features.** Every control must map to a function the
    app has today. A function shown in the prototype that the code does not
    have is NOT built; record it in the unit result. A function the code has
-   and the prototype lacks stays reachable (phone: overflow sheet).
+   and the prototype lacks stays reachable (phone: overflow sheet). One
+   exception, asked for by the owner after the device test: unit 1 adds
+   collapsing and hiding of the Campaigns and Pipelines lanes (remembered in
+   the browser, no server change).
 4. **Accent teal** only for the one primary button per view, the active nav
    item, links and the focus ring. Launch stays green and Resume / Retry teal
    on cards, as today. No accent tints, no coloured top edges in Org.
