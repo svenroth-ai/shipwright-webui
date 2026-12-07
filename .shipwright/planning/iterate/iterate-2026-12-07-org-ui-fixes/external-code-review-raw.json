@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- Category: spec\n  Severity: medium\n  File:line \u2014 `client/src/test/lazy-route-stylesheets.test.ts:127`\n  Finding: A standalone global rule for a class exempts that class from all route-scoped stylesheet checks. If global CSS defines `.step-dot { color: \u2026 }` and a route stylesheet defines `.step-dot { width: \u2026; height: \u2026 }`, another lazy route can use `step-dot` without importing the sizing rules and the guard passes.\n  Suggestion: Check the dependency on each route-scoped stylesheet even when the class also has global rules. Use a targeted exception where the available rules intentionally replace the missing ones, and add a self-test for partial global styling.\n\n- Category: spec\n  Severity: medium\n  File:line \u2014 `client/src/test/lazy-route-stylesheets.test.ts:151`\n  Finding: Nested lazy parts inherit their parent\u2019s stylesheet set. If a parent imports a stylesheet and its lazy dialog uses an anchor class from it, the guard passes even though the dialog\u2019s own static import graph lacks the stylesheet. This misses the explicit acceptance criterion for lazy parts.\n  Suggestion: Check each lazy entry against the eager global stylesheets and its own static import graph. Add a self-test where only the lazy part\u2019s parent imports the required stylesheet.\n\n**Overall assessment: ship-with-fixes.** The UI changes appear aligned with the brief on static review, but the stylesheet guard has two concrete false negatives. The checkout command was blocked, so I could not run the tests.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "The diff is a faithful implementation of the spec: the assistant page imports its styles, the guard test exists with a positive control and a self-test of the original defect, the Org header flips to `chrome-dark-controls` with a browser-measured contrast check, and \"Watched by\" is a chip in the tab row / Info view with the state moved to the mutation cache (the openai \"high\" finding). I looked hard for correctness bugs and the change holds up well; the remaining items are minor.\n\n- Category: regression\n  Severity: low\n  File: client/src/components/external/WatchedByControl.tsx (removed `task-watch-select`, `task-watch-set`, `task-watch-clear`, `task-watch-assistant`, `task-watch-hint` test ids)\n  Finding: The old WU-12 markup and its test ids are gone entirely. Any out-of-diff unit/e2e spec or helper that queries these ids (e.g. existing flows that verified the pill or \"Stop watching\") will now fail or, worse, silently assert absence.\n  Suggestion: Grep the repo for the removed test ids and update/confirm the callers; if any e2e flow asserted the old control, port it to the chip ids in this change.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/test/lazy-route-stylesheets.test.ts (line with `file.endsWith(\"router.tsx\") ? global : available`)\n  Finding: The inheritance heuristic assumes dynamic imports that should inherit only the global shell live in files literally named `*router.tsx`. If a route's `import()` is performed inside a shared helper (a `lazyPage` wrapper), the lazily loaded page inherits the helper's `available` set instead of the global set, which can both mask a real violation and produce false positives.\n  Suggestion: Mark the helper explicitly (e.g. a well-known filename or exported flag) so pages loaded through it inherit the intended set, or document the assumption in the test.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/components/external/WatchedByControl.tsx (row placement error box: `absolute right-0 top-full z-40 ... w-[min(300px,80vw)]`)\n  Finding: Just above 600px, the absolutely positioned change-error box is anchored to the container's right edge while the chip sits left of Shiplog; on narrow-just-above-600 widths the box can cover the Shiplog link (only the dismissed-alert path is covered by the e2e viewport check at exactly 600px).\n  Suggestion: Verify visually at ~601\u2013650px that the error box does not overlap Shiplog, or anchor it under the chip (`left-0` in LTR) instead of the container's right edge.\n\n- Category: test\n  Severity: low\n  File: client/e2e/flows/114-org-ui-fixes.spec.ts (`expect(entries.length)` is in the guard test, not here \u2014 but same file family: the phone capture at the end of `capture()`)\n  Finding: The phone screenshot flow taps the Info tab then clicks the chip; between the tap and `expect(chip).toBeVisible()` there is no wait on the chip text, so the \"task-390-watched\" screenshot can capture \"Watched by nobody\" if the read is slow \u2014 screenshots are review evidence, so this could mislead a reviewer. Minor, since `toHaveText` is awaited before the watched shot in the functional tests, only partially here.\n  Suggestion: Await the chip text before the \"watched\" screenshot in `capture()`.\n\nNo security issues (no new input reaches a sensitive sink; the watch API calls and secret handling are unchanged). The mutation-cache move correctly preserves pending/error across the 600px boundary, and the placement test enforces \"never both\". The guard's known limits (reverse leak, runtime class names) are disclosed in the spec, not hidden.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-07-org-ui-fixes",
+    "at": "2026-12-07T22:33:32.624857+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-07-org-ui-fixes",
+  "date": "2026-12-07",
+  "section": "Iterate — change: org UI fixes",
+  "title": "Lazy pages import their own stylesheets; Watched by is a tab-row chip",
+  "context": "Since route splitting the assistant page lost its styles on a direct load; the Org title bar buttons were unreadable; Watched by sat loose on the photo.",
+  "decision": "Each lazy page imports the sheets it uses, enforced by a static guard test. Watched by is a chip with a menu in the tab row, in the Info view below 600px, its change state kept in the query cache.",
+  "consequences": "A new cross-page class use fails the build. The closed chip no longer shows the watcher's stage; it is in the menu.",
+  "rationale": "The signed-off brief orders a guard test; it also found a second missing stylesheet (assistant edit dialog).",
+  "rejected": "Browser test of the one page only (both external architecture reviewers preferred it); moving the route sheets into the global stylesheet.",
+  "commit": "",
+  "architecture_impact": "convention",
+  "spec_ref": ""
+}

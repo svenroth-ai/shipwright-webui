@@ -1,474 +1,459 @@
 # Decision Log — INDEX
 
-_Auto-generated — do not edit by hand. Each row's title comes from
-that decision's own `### ADR-NNN` (or design's `### DR-NNN`) heading
-in `decision_log.md`, so change the heading, not this file.
-`superseded by ADR-NNN` is derived from a `(supersedes ADR-NNN)`
-marker in a LATER entry's title, never from the `**Status**` field
-(present on a minority of entries)._
+_Auto-generated, do not edit. Only decisions in force. Read an entry by
+searching `decision_log.md` for its `### ADR-NNN` heading._
+_Superseded and retired decisions: `decision_log_index_superseded.md`._
 
 _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_decision_log_index.py --project-root .`
 
-- [ADR-001 — Dynamic CORS origin matching for localhost](decision_log.md#adr-001-dynamic-cors-origin-matching-for-localhost)
-- [ADR-002 — Injectable FileSystemDeps for testability](decision_log.md#adr-002-injectable-filesystemdeps-for-testability)
-- [ADR-003 — Standalone NDJSON parser as separate module](decision_log.md#adr-003-standalone-ndjson-parser-as-separate-module)
-- [ADR-004 — PID file for orphan detection across restarts](decision_log.md#adr-004-pid-file-for-orphan-detection-across-restarts)
-- [ADR-005 — Task actions — Close + Delete (no Cancel)](decision_log.md#adr-005-task-actions--close--delete-no-cancel)
-- [ADR-006 — Autonomy as per-project setting (not chat toggle)](decision_log.md#adr-006-autonomy-as-per-project-setting-not-chat-toggle)
-- [ADR-007 — task_updated event for description edits](decision_log.md#adr-007-task_updated-event-for-description-edits)
-- [ADR-008 — Path traversal prevention in doc-index](decision_log.md#adr-008-path-traversal-prevention-in-doc-index)
-- [ADR-009 — Persistent Claude CLI Process via --input-format stream-json](decision_log.md#adr-009-persistent-claude-cli-process-via---input-format-stream-json)
-- [ADR-010 — Companion MarkdownContent Port (MIT) for chat rendering](decision_log.md#adr-010-companion-markdowncontent-port-mit-for-chat-rendering)
-- [ADR-011 — VS Code Permission Modes — Default is bypassPermissions](decision_log.md#adr-011-vs-code-permission-modes--default-is-bypasspermissions)
-- [ADR-012 — Rule-based phase detection via classify_phase.py](decision_log.md#adr-012-rule-based-phase-detection-via-classify_phasepy)
-- [ADR-013 — Persist requested phase on task_created events; close NewIssueModal classify race](decision_log.md#adr-013-persist-requested-phase-on-task_created-events-close-newissuemodal-classify-race)
-- [ADR-014 — Fold tool_result into tool_use by toolUseId — live and persisted](decision_log.md#adr-014-fold-tool_result-into-tool_use-by-tooluseid--live-and-persisted)
-- [ADR-015 — Extract AskUserQuestion nested schema + dedupe streaming against persisted](decision_log.md#adr-015-extract-askuserquestion-nested-schema--dedupe-streaming-against-persisted)
-- [ADR-016 — Kill content_block persistence + displayContent guard + AskUserCard redesign + classifier tiebreak](decision_log.md#adr-016-kill-content_block-persistence--displaycontent-guard--askusercard-redesign--classifier-tiebreak)
-- [ADR-017 — Correct AskUserQuestion schema path (options direct, multiSelect boolean) + orange accent + thinking label](decision_log.md#adr-017-correct-askuserquestion-schema-path-options-direct-multiselect-boolean--orange-accent--thinking-label)
-- [ADR-018 — Reset displayContent per assistant event + inbox id = toolUseId + dev-restart helper](decision_log.md#adr-018-reset-displaycontent-per-assistant-event--inbox-id--tooluseid--dev-restart-helper)
-- [ADR-019 — tool_result blocks unblock AskUserQuestion + inbox latency + plugin scope + ADR budget](decision_log.md#adr-019-tool_result-blocks-unblock-askuserquestion--inbox-latency--plugin-scope--adr-budget)
-- [ADR-020 — Persist task_cancelled / work_completed / task_updated to events.jsonl](decision_log.md#adr-020-persist-task_cancelled--work_completed--task_updated-to-eventsjsonl)
-- [ADR-021 — Inbox projectId + replay + collapse AskUserQuestion noise + model/effort wire-through](decision_log.md#adr-021-inbox-projectid--replay--collapse-askuserquestion-noise--modeleffort-wire-through)
-- [ADR-022 — Mid-task mode switching via --resume + autonomy sync to shipwright_run_config.json](decision_log.md#adr-022-mid-task-mode-switching-via---resume--autonomy-sync-to-shipwright_run_configjson)
-- [ADR-023 — Revert iterate-7 tool_result send (API 400) + inbox filter + model selector fixes + finalization verifier](decision_log.md#adr-023-revert-iterate-7-tool_result-send-api-400--inbox-filter--model-selector-fixes--finalization-verifier)
-- [ADR-024 — Inbox dedupe by normalized question + zombie-task filter (no live process)](decision_log.md#adr-024-inbox-dedupe-by-normalized-question--zombie-task-filter-no-live-process)
-- [ADR-025 — Revert 11.1 zombie filter + show latest pending inbox item per task](decision_log.md#adr-025-revert-111-zombie-filter--show-latest-pending-inbox-item-per-task)
-- [ADR-027 — Iterate 14 omnibus — phase cleanup, multi-question inbox, pipeline entry, constitution discipline](decision_log.md#adr-027-iterate-14-omnibus--phase-cleanup-multi-question-inbox-pipeline-entry-constitution-discipline)
-- [ADR-028 — Iterate 14.7 — Post-launch fixes, multi-project kanban, interrupted task status](decision_log.md#adr-028-iterate-147--post-launch-fixes-multi-project-kanban-interrupted-task-status)
-- [ADR-029 — Last-write-wins chatStore + spawn indicator sans message-gate + AUQ submit error surfacing](decision_log.md#adr-029-last-write-wins-chatstore--spawn-indicator-sans-message-gate--auq-submit-error-surfacing)
-- [ADR-030 — Mid-task model switch pending-target UX + spawn indicator task-undefined + empty-prompt suppression](decision_log.md#adr-030-mid-task-model-switch-pending-target-ux--spawn-indicator-task-undefined--empty-prompt-suppression)
-- [ADR-031 — Second-round UAT fixes: new-task model precedence, ghost bubble, resume UX](decision_log.md#adr-031-second-round-uat-fixes-new-task-model-precedence-ghost-bubble-resume-ux)
-- [ADR-032 — Multi-select split(', ') bug + notBlocked banner slimmed + switch timeout 15s->30s](decision_log.md#adr-032-multi-select-split--bug--notblocked-banner-slimmed--switch-timeout-15s-30s)
-- [ADR-034 — External-launch pivot (Plan D'' variant a)](decision_log.md#adr-034-external-launch-pivot-plan-d-variant-a)
-- [ADR-035 — Iterate 2 — title integration via `--name`, rendering libs, and doc-sync strategy](decision_log.md#adr-035-iterate-2--title-integration-via---name-rendering-libs-and-doc-sync-strategy)
-- [ADR-036 — Visibility gate = profile.stack.frontend presence...](decision_log.md#adr-036-visibility-gate--profilestackfrontend-presence)
-- [ADR-037 — (a) synthesize server-side. Deterministic...](decision_log.md#adr-037-a-synthesize-server-side-deterministic)
-- [ADR-038 — (a) incremental migration. CURRENT_SCHEMA_VERSION=2; v1...](decision_log.md#adr-038-a-incremental-migration-current_schema_version2-v1)
-- [ADR-039 — New TS module lib/classifyPhase.ts (project-agnostic,...](decision_log.md#adr-039-new-ts-module-libclassifyphasets-project-agnostic)
-- [ADR-040 — All 39 findings accepted and integrated. 10...](decision_log.md#adr-040-all-39-findings-accepted-and-integrated-10)
-- [ADR-041 — Parser interface names stay product-shaped (text/title/name/mode)](decision_log.md#adr-041-parser-interface-names-stay-product-shaped-texttitlenamemode)
-- [ADR-042 — System visibility is a single global localStorage key, not per-task](decision_log.md#adr-042-system-visibility-is-a-single-global-localstorage-key-not-per-task)
-- [ADR-043 — Attachment rendering keyed off payload presence, not a mime sniff](decision_log.md#adr-043-attachment-rendering-keyed-off-payload-presence-not-a-mime-sniff)
-- [ADR-044 — Iterate 3 — design overhaul, project↔task wiring, configurable actions, 3-pane TaskDetail](decision_log.md#adr-044-iterate-3--design-overhaul-projecttask-wiring-configurable-actions-3-pane-taskdetail)
-- [ADR-045 — Adopt phase exposed via New Task (one-shot, server-gated)](decision_log.md#adr-045-adopt-phase-exposed-via-new-task-one-shot-server-gated)
-- [ADR-046 — Launch route routes through substitutePlaceholders with full action context](decision_log.md#adr-046-launch-route-routes-through-substituteplaceholders-with-full-action-context)
-- [ADR-047 — substitutePlaceholders flattens POSIX line-continuations for cross-shell safety](decision_log.md#adr-047-substituteplaceholders-flattens-posix-line-continuations-for-cross-shell-safety)
-- [ADR-048 — Command template uses --add-dir (the real Claude CLI flag), not --project-root](decision_log.md#adr-048-command-template-uses---add-dir-the-real-claude-cli-flag-not---project-root)
-- [ADR-049 — ADR-049: {cd.prefix} placeholder for shell-aware cwd injection](decision_log.md#adr-049-adr-049-cdprefix-placeholder-for-shell-aware-cwd-injection)
-- [ADR-050 — ADR-050: Route language-mermaid fences in markdown to MermaidRenderer](decision_log.md#adr-050-adr-050-route-language-mermaid-fences-in-markdown-to-mermaidrenderer)
-- [ADR-051 — ADR-051: Extend cd-prefix to legacy buildCopyCommands (Resume/Fork)](decision_log.md#adr-051-adr-051-extend-cd-prefix-to-legacy-buildcopycommands-resumefork)
-- [ADR-052 — ADR-052: Move MermaidRenderer memo to DOM dataset for StrictMode resilience](decision_log.md#adr-052-adr-052-move-mermaidrenderer-memo-to-dom-dataset-for-strictmode-resilience)
-- [ADR-053 — ADR-053: Hoist ReactMarkdown config to module scope + memo MermaidRenderer](decision_log.md#adr-053-adr-053-hoist-reactmarkdown-config-to-module-scope--memo-mermaidrenderer)
-- [ADR-054 — ADR-054: Chat bubble rendering aligned with mockup (6 AC bundle)](decision_log.md#adr-054-adr-054-chat-bubble-rendering-aligned-with-mockup-6-ac-bundle)
-- [ADR-055 — Chat-followups: fold tool_result, auto-scroll fix, skill chip, snapshot filter (4 follow-ups to ADR-054)](decision_log.md#adr-055-chat-followups-fold-tool_result-auto-scroll-fix-skill-chip-snapshot-filter-4-follow-ups-to-adr-054)
-- [ADR-056 — Chat-livetest-2: SkillCard + phase-on-create + GitHub-md + TodoWriteCard (4 follow-ups to ADR-055 live-test)](decision_log.md#adr-056-chat-livetest-2-skillcard--phase-on-create--github-md--todowritecard-4-follow-ups-to-adr-055-live-test)
-- [ADR-057 — Unified VS Code-style task list for TodoWrite + TaskCreate + TaskUpdate](decision_log.md#adr-057-unified-vs-code-style-task-list-for-todowrite--taskcreate--taskupdate)
-- [ADR-058 — WebUI three-fix bundle: stuck Awaiting-launch state, chat padding, system pills](decision_log.md#adr-058-webui-three-fix-bundle-stuck-awaiting-launch-state-chat-padding-system-pills)
-- [ADR-059 — VS Code .code-workspace auto-generated on POST /api/projects](decision_log.md#adr-059-vs-code-code-workspace-auto-generated-on-post-apiprojects)
-- [ADR-060 — Render Claude Code background-task notifications as a status chip, not a raw user bubble](decision_log.md#adr-060-render-claude-code-background-task-notifications-as-a-status-chip-not-a-raw-user-bubble)
-- [ADR-061 — Left-align all system chips and add active-scroll guard to useAutoScroll](decision_log.md#adr-061-left-align-all-system-chips-and-add-active-scroll-guard-to-useautoscroll)
-- [ADR-062 — Stabilize virtualized transcript with getItemKey + animation-frame measurements](decision_log.md#adr-062-stabilize-virtualized-transcript-with-getitemkey--animation-frame-measurements)
-- [ADR-063 — Disable browser scroll-anchoring in virtualized transcript branch  **\[REVERTED 2026-05-01\]**](decision_log.md#adr-063-disable-browser-scroll-anchoring-in-virtualized-transcript-branch--reverted-2026-05-01)
-- [ADR-064 — Short-circuit useTaskTranscript polling on byte-identical chunks  **\[REVERTED 2026-05-01 — never pushed to origin\]**](decision_log.md#adr-064-short-circuit-usetasktranscript-polling-on-byte-identical-chunks--reverted-2026-05-01--never-pushed-to-origin)
-- [ADR-065 — Filter null-rendering events out of virtualized transcript list](decision_log.md#adr-065-filter-null-rendering-events-out-of-virtualized-transcript-list)
-- [ADR-066 — Persistent virtualizer measurement cache + first-visit warmup](decision_log.md#adr-066-persistent-virtualizer-measurement-cache--first-visit-warmup)
-- [ADR-067 — ADR-067: Embedded terminal launcher (Plan-D''-conform shell pane + image-paste flow)](decision_log.md#adr-067-adr-067-embedded-terminal-launcher-plan-d-conform-shell-pane--image-paste-flow) — **superseded by ADR-227**
-- [ADR-068 — ADR-068-A1: Embedded-terminal auto-launch via WS data-frame + disk-backed scrollback persistence](decision_log.md#adr-068-adr-068-a1-embedded-terminal-auto-launch-via-ws-data-frame--disk-backed-scrollback-persistence)
-- [ADR-069 — ADR-069: Post-v0.8 stabilization — terminal scrollback ANSI sanitizer + writer-stuck watchdog with per-conn refcount](decision_log.md#adr-069-adr-069-post-v08-stabilization--terminal-scrollback-ansi-sanitizer--writer-stuck-watchdog-with-per-conn-refcount)
-- [ADR-070 — v0.8.2 polish — Spec 74 modal flake fix + xterm dark theme + Ctrl+V parity + paste latency + paste-dir migration + replay-only mode + conditional disclosure footer](decision_log.md#adr-070-v082-polish--spec-74-modal-flake-fix--xterm-dark-theme--ctrlv-parity--paste-latency--paste-dir-migration--replay-only-mode--conditional-disclosure-footer)
-- [ADR-071 — VITE_HOST opt-in for multi-device dev-server access (Tailscale / LAN)](decision_log.md#adr-071-vite_host-opt-in-for-multi-device-dev-server-access-tailscale--lan)
-- [ADR-072 — HONO_HOST opt-in: backend default-binds loopback, opt-in for non-loopback](decision_log.md#adr-072-hono_host-opt-in-backend-default-binds-loopback-opt-in-for-non-loopback)
-- [ADR-073 — v0.8.3 — Real Ctrl+V image-paste via attachCustomKeyEventHandler + clipboard.read; terminal padding; disclosure copy](decision_log.md#adr-073-v083--real-ctrlv-image-paste-via-attachcustomkeyeventhandler--clipboardread-terminal-padding-disclosure-copy)
-- [ADR-074 — v0.8.4 — Trusted-Origin gate honors HONO_HOST + WEBUI_TRUSTED_ORIGINS opt-in (Tailscale terminal fix)](decision_log.md#adr-074-v084--trusted-origin-gate-honors-hono_host--webui_trusted_origins-opt-in-tailscale-terminal-fix)
-- [ADR-075 — v0.8.5 — terminal fixes + Ctrl+V handler revert (5 ACs across 4 stages)](decision_log.md#adr-075-v085--terminal-fixes--ctrlv-handler-revert-5-acs-across-4-stages)
-- [ADR-076 — v0.8.6 — terminal reattach regressions + TaskCard CTA cleanup; v0.8.5-discipline carry-through (E2E-first)](decision_log.md#adr-076-v086--terminal-reattach-regressions--taskcard-cta-cleanup-v085-discipline-carry-through-e2e-first)
-- [ADR-076 — a (amendment): v0.8.6 AC-2 root cause was ConPTY READLINE redraw on no-op resize, not "phantom historical content"](decision_log.md#adr-076-a-amendment-v086-ac-2-root-cause-was-conpty-readline-redraw-on-no-op-resize-not-phantom-historical-content)
-- [ADR-077 — v0.8.7 — scrollback hygiene (shell-stopped marker + replay-time collapse + footer disclosure) + new-plain idle transition](decision_log.md#adr-077-v087--scrollback-hygiene-shell-stopped-marker--replay-time-collapse--footer-disclosure--new-plain-idle-transition)
-- [ADR-078 — v0.8.8 — new-plain Resume fix + cli-compat robustness (4 ACs, 1 day, ship-after-2-review-rounds)](decision_log.md#adr-078-v088--new-plain-resume-fix--cli-compat-robustness-4-acs-1-day-ship-after-2-review-rounds)
-- [ADR-079 — v0.8.9 — replay-pushdown so live shell renders at viewport top after replay-on-attach](decision_log.md#adr-079-v089--replay-pushdown-so-live-shell-renders-at-viewport-top-after-replay-on-attach)
-- [ADR-080 — Type-system isolation between workspaces (retire 4-baseline-error carve-out)](decision_log.md#adr-080-type-system-isolation-between-workspaces-retire-4-baseline-error-carve-out)
-- [ADR-081 — SHIPWRIGHT_NETWORK_PROFILE env-flag (local | tailscale | open) for dev-server bind security](decision_log.md#adr-081-shipwright_network_profile-env-flag-local--tailscale--open-for-dev-server-bind-security)
-- [ADR-082 — Wire .env.local into both dev-server processes (tsx --env-file-if-exists + vite loadEnv)](decision_log.md#adr-082-wire-envlocal-into-both-dev-server-processes-tsx---env-file-if-exists--vite-loadenv)
-- [ADR-083 — v0.9.1 — wire boot-time Trusted-Origin policy into WS upgrade gate (single source of truth)](decision_log.md#adr-083-v091--wire-boot-time-trusted-origin-policy-into-ws-upgrade-gate-single-source-of-truth)
-- [ADR-084 — v0.9.2 — EmbeddedTerminal StrictMode mount-race fixes (readonly banner grace + xterm dimensions-stub on dispose)](decision_log.md#adr-084-v092--embeddedterminal-strictmode-mount-race-fixes-readonly-banner-grace--xterm-dimensions-stub-on-dispose)
-- [ADR-085 — v0.9.3 — Resume click on idle new-plain converges to active (scope mtime-decay to non-new-plain)](decision_log.md#adr-085-v093--resume-click-on-idle-new-plain-converges-to-active-scope-mtime-decay-to-non-new-plain)
-- [ADR-086 — v0.9.4 — Skip disk-scrollback replay on attach for new-plain tasks (Claude TUI corruption fix)](decision_log.md#adr-086-v094--skip-disk-scrollback-replay-on-attach-for-new-plain-tasks-claude-tui-corruption-fix)
-- [ADR-088 — Iterate A — Server-side @xterm/headless mirror behind feature flag (default off)](decision_log.md#adr-088-iterate-a--server-side-xtermheadless-mirror-behind-feature-flag-default-off)
-- [ADR-089 — Iterate B — replay_snapshot WS envelope + default-on flag flip + snapshot-store hardening](decision_log.md#adr-089-iterate-b--replay_snapshot-ws-envelope--default-on-flag-flip--snapshot-store-hardening)
-- [ADR-087 — Cell-state snapshot replay supersedes byte-stream chunked replay (Iterate C — retire ADR-069/077/079/086 compensations)](decision_log.md#adr-087-cell-state-snapshot-replay-supersedes-byte-stream-chunked-replay-iterate-c--retire-adr-069077079086-compensations)
-- [ADR-090 — Post-campaign E2E verification matrix for headless-terminal-refactor (Iterate D — test-only authorship)](decision_log.md#adr-090-post-campaign-e2e-verification-matrix-for-headless-terminal-refactor-iterate-d--test-only-authorship)
-- [ADR-091 — Iterate D-bis — LIVE-pty re-attach loses terminal state across SPA navigation (empirical bug confirmation; no fix attempted)](decision_log.md#adr-091-iterate-d-bis--live-pty-re-attach-loses-terminal-state-across-spa-navigation-empirical-bug-confirmation-no-fix-attempted)
-- [ADR-092 — Iterate E — Live-pty replay fix via serialize-on-attach + snapshot-on-detach (closes ADR-091)](decision_log.md#adr-092-iterate-e--live-pty-replay-fix-via-serialize-on-attach--snapshot-on-detach-closes-adr-091)
-- [ADR-093 — Iterate F — xterm.js client config Vorbild-Alignment (convertEol + WebGL + scrollback + allowProposedApi)](decision_log.md#adr-093-iterate-f--xtermjs-client-config-vorbild-alignment-converteol--webgl--scrollback--allowproposedapi) — **superseded by ADR-109**
-- [ADR-094 — Wizard stack-profile step renders from /api/profiles instead of hardcoded array](decision_log.md#adr-094-wizard-stack-profile-step-renders-from-apiprofiles-instead-of-hardcoded-array)
-- [ADR-095 — Claude TUI flicker workaround (CLAUDE_CODE_NO_FLICKER env injection) + Resume-button gating via liveSession](decision_log.md#adr-095-claude-tui-flicker-workaround-claude_code_no_flicker-env-injection--resume-button-gating-via-livesession)
-- [ADR-096 — Iterate H — Snapshot preservation on pty death + TaskCard Resume gating](decision_log.md#adr-096-iterate-h--snapshot-preservation-on-pty-death--taskcard-resume-gating)
-- [ADR-097 — Iterate I — xterm.js 5.5.0 → 6.0.0 upgrade + `CLAUDE_CODE_NO_FLICKER` default flipped to opt-in (SUPERSEDED-IN-PART by ADR-098)](decision_log.md#adr-097-iterate-i--xtermjs-550--600-upgrade--claude_code_no_flicker-default-flipped-to-opt-in-superseded-in-part-by-adr-098)
-- [ADR-098 — Iterate J — Restore `CLAUDE_CODE_NO_FLICKER=1` default to opt-out (reverts ADR-097's default-OFF clause; restores ADR-095 stance)](decision_log.md#adr-098-iterate-j--restore-claude_code_no_flicker1-default-to-opt-out-reverts-adr-097s-default-off-clause-restores-adr-095-stance)
-- [ADR-099 — Iterate K — xterm.js 6.0 WebGL atlas-corruption workaround + addon-serialize SGR-encoding fix (v1 → v8)](decision_log.md#adr-099-iterate-k--xtermjs-60-webgl-atlas-corruption-workaround--addon-serialize-sgr-encoding-fix-v1--v8)
-- [ADR-100 — ExternalTask 13-field extension for leadwright daemon routing/claim](decision_log.md#adr-100-externaltask-13-field-extension-for-leadwright-daemon-routingclaim)
-- [ADR-101 — WebUI Triage Tab + Promote bridge (FR-01.30, ADR-101)](decision_log.md#adr-101-webui-triage-tab--promote-bridge-fr-0130-adr-101)
-- [ADR-102 — Triage tab: white-surface cards + wizard-matched dialogs](decision_log.md#adr-102-triage-tab-white-surface-cards--wizard-matched-dialogs)
-- [ADR-103 — Close task redirects to the task board](decision_log.md#adr-103-close-task-redirects-to-the-task-board)
-- [ADR-104 — Terminal remount-smear fix + reset banner](decision_log.md#adr-104-terminal-remount-smear-fix--reset-banner)
-- [ADR-105 — TaskCard project-identity pill](decision_log.md#adr-105-taskcard-project-identity-pill)
-- [ADR-106 — Triage write 500 fix — lock-collision + self-deadlock](decision_log.md#adr-106-triage-write-500-fix--lock-collision--self-deadlock)
-- [ADR-107 — Decouple the embedded-terminal pty host from the Hono server process](decision_log.md#adr-107-decouple-the-embedded-terminal-pty-host-from-the-hono-server-process)
-- [ADR-108 — Replay drain gate replaces ADR-099 atlas machinery (Bug B smear fix)](decision_log.md#adr-108-replay-drain-gate-replaces-adr-099-atlas-machinery-bug-b-smear-fix)
-- [ADR-109 — convertEol:false — fix Bug B left-column terminal smear (supersedes ADR-093)](decision_log.md#adr-109-converteolfalse--fix-bug-b-left-column-terminal-smear-supersedes-adr-093)
-- [ADR-110 — Remove the Resume-CTA activity gate; one-shot inject guard + Copy Resume command](decision_log.md#adr-110-remove-the-resume-cta-activity-gate-one-shot-inject-guard--copy-resume-command)
-- [ADR-111 — Remove orphaned Resume-CTA liveness-gate code](decision_log.md#adr-111-remove-orphaned-resume-cta-liveness-gate-code)
-- [ADR-112 — Move-to-Backlog endpoint + In-Progress→draft state flip](decision_log.md#adr-112-move-to-backlog-endpoint--in-progressdraft-state-flip)
-- [ADR-113 — Inbox surfaces waiting terminal pickers + focuses terminal on Inbox click](decision_log.md#adr-113-inbox-surfaces-waiting-terminal-pickers--focuses-terminal-on-inbox-click)
-- [ADR-114 — Embedded-terminal keyboard copy/paste via attachCustomKeyEventHandler](decision_log.md#adr-114-embedded-terminal-keyboard-copypaste-via-attachcustomkeyeventhandler)
-- [ADR-115 — oxlint replaces the dead lint script; CORS test env-isolated via vi.hoisted](decision_log.md#adr-115-oxlint-replaces-the-dead-lint-script-cors-test-env-isolated-via-vihoisted)
-- [ADR-116 — Triage Tab gains launchPayload rendering + Fix-now CTA (WebUI counterpart to shipwright Iterate A)](decision_log.md#adr-116-triage-tab-gains-launchpayload-rendering--fix-now-cta-webui-counterpart-to-shipwright-iterate-a)
-- [ADR-117 — Skip WS reconnect on clean close of a replay-only attach](decision_log.md#adr-117-skip-ws-reconnect-on-clean-close-of-a-replay-only-attach)
-- [ADR-118 — Triage Fix-now opens NewIssueModal (lifted to TriagePage); 4 phase slashes namespaced via :skill suffix](decision_log.md#adr-118-triage-fix-now-opens-newissuemodal-lifted-to-triagepage-4-phase-slashes-namespaced-via-skill-suffix)
-- [ADR-119 — Phase 0f: clear F4-F7 ADR-bloat / arch-marker / CLAUDE.md hygiene](decision_log.md#adr-119-phase-0f-clear-f4-f7-adr-bloat--arch-marker--claudemd-hygiene)
-- [ADR-120 — Hono SPA fallback to client/dist/index.html for non-/api GETs](decision_log.md#adr-120-hono-spa-fallback-to-clientdistindexhtml-for-non-api-gets)
-- [ADR-121 — Thread projectId through FixNowIntent → NewIssueModal](decision_log.md#adr-121-thread-projectid-through-fixnowintent--newissuemodal)
-- [ADR-122 — VS Code-aligned terminal selection + copy-on-mouseup + mouse-mode hint](decision_log.md#adr-122-vs-code-aligned-terminal-selection--copy-on-mouseup--mouse-mode-hint)
-- [ADR-123 — Auto-focus xterm on Terminal tab activation](decision_log.md#adr-123-auto-focus-xterm-on-terminal-tab-activation)
-- [ADR-124 — InboxPage split into sections + useInboxData hook (Campaign C — C7)](decision_log.md#adr-124-inboxpage-split-into-sections--useinboxdata-hook-campaign-c--c7)
-- [ADR-125 — Campaign C / C5 — EmbeddedTerminal.tsx split into shell + extracted modules](decision_log.md#adr-125-campaign-c--c5--embeddedterminaltsx-split-into-shell--extracted-modules)
-- [ADR-126 — Split BubbleTranscript.tsx into stable-props sub-modules (Campaign C, C3)](decision_log.md#adr-126-split-bubbletranscripttsx-into-stable-props-sub-modules-campaign-c-c3)
-- [ADR-127 — doc-sync follows file-map move out of CLAUDE.md](decision_log.md#adr-127-doc-sync-follows-file-map-move-out-of-claudemd)
-- [ADR-128 — Retroactively backfill work_completed events for 14 chore/docs commits](decision_log.md#adr-128-retroactively-backfill-work_completed-events-for-14-choredocs-commits)
-- [ADR-129 — One-finger pan-to-scroll in the embedded xterm](decision_log.md#adr-129-one-finger-pan-to-scroll-in-the-embedded-xterm)
-- [ADR-130 — Drop OR-fallback that defeated .gitignore directory-form negations](decision_log.md#adr-130-drop-or-fallback-that-defeated-gitignore-directory-form-negations)
-- [ADR-131 — NewIssueModal split into ModalShell + 3 mode-specific modals](decision_log.md#adr-131-newissuemodal-split-into-modalshell--3-mode-specific-modals)
-- [ADR-132 — C5 EmbeddedTerminal-split E2E backfill (auto-execute + ptyReused regression fence)](decision_log.md#adr-132-c5-embeddedterminal-split-e2e-backfill-auto-execute--ptyreused-regression-fence)
-- [ADR-133 — TaskDetailHeader split into stable-props sub-components](decision_log.md#adr-133-taskdetailheader-split-into-stable-props-sub-components)
-- [ADR-134 — API contract sweep as in-memory vitest suite](decision_log.md#adr-134-api-contract-sweep-as-in-memory-vitest-suite)
-- [ADR-135 — Superpowers anti-slop PR template + per-source Acknowledgments block](decision_log.md#adr-135-superpowers-anti-slop-pr-template--per-source-acknowledgments-block)
-- [ADR-136 — actionId-aware phase pill resolution; new-iterate never derives from title](decision_log.md#adr-136-actionid-aware-phase-pill-resolution-new-iterate-never-derives-from-title)
-- [ADR-137 — ready.ptyReused semantics refined — hadPriorWriter (atomic snapshot inside attach())](decision_log.md#adr-137-readyptyreused-semantics-refined--hadpriorwriter-atomic-snapshot-inside-attach)
-- [ADR-138 — Render mode / pr-link / stop-hook JSONL events + intent-based scroll detach](decision_log.md#adr-138-render-mode--pr-link--stop-hook-jsonl-events--intent-based-scroll-detach)
-- [ADR-139 — WS-upgrade-handler split (ADR-103 retirement candidate #1 partially landed)](decision_log.md#adr-139-ws-upgrade-handler-split-adr-103-retirement-candidate-1-partially-landed)
-- [ADR-140 — Diagnostics Launchers removed; Triage header aligned to Inbox/Projects](decision_log.md#adr-140-diagnostics-launchers-removed-triage-header-aligned-to-inboxprojects)
-- [ADR-141 — PR card bubble parity + open/merged badge via gh](decision_log.md#adr-141-pr-card-bubble-parity--openmerged-badge-via-gh)
-- [ADR-142 — Separate DocumentMarkdown renderer for file preview (controlled HTML)](decision_log.md#adr-142-separate-documentmarkdown-renderer-for-file-preview-controlled-html)
-- [ADR-143 — Re-open endpoint targets draft, preserving the session](decision_log.md#adr-143-re-open-endpoint-targets-draft-preserving-the-session)
-- [ADR-144 — SmartViewer pop-out opens a centered in-app modal, not a new browser tab](decision_log.md#adr-144-smartviewer-pop-out-opens-a-centered-in-app-modal-not-a-new-browser-tab)
-- [ADR-145 — WS ping/pong liveness keepalive reaps stale terminal writer slots](decision_log.md#adr-145-ws-pingpong-liveness-keepalive-reaps-stale-terminal-writer-slots)
-- [ADR-146 — Campaign C, C1: CLAUDE.md verification (Phase-0f organic outcome)](decision_log.md#adr-146-campaign-c-c1-claudemd-verification-phase-0f-organic-outcome)
-- [ADR-147 — Accept pty-manager.ts as deep module; baseline state=exception](decision_log.md#adr-147-accept-pty-managerts-as-deep-module-baseline-stateexception)
-- [ADR-148 — WebUI writes campaign lifecycle status (Triage "Start Campaign" action)](decision_log.md#adr-148-webui-writes-campaign-lifecycle-status-triage-start-campaign-action)
-- [ADR-149 — All-Projects create-menu is a project-first cascade](decision_log.md#adr-149-all-projects-create-menu-is-a-project-first-cascade)
-- [ADR-150 — Campaigns lane is read+copy-launch; copy-command MVP over Continue-Pipeline auto-inject](decision_log.md#adr-150-campaigns-lane-is-readcopy-launch-copy-command-mvp-over-continue-pipeline-auto-inject)
-- [ADR-151 — Campaign autonomous launch via a server-built command + body-only campaignSlug](decision_log.md#adr-151-campaign-autonomous-launch-via-a-server-built-command--body-only-campaignslug)
-- [ADR-152 — Campaign lane cards collapse by default + per-slug persisted; lane height-capped so the board can't be pushed off-screen](decision_log.md#adr-152-campaign-lane-cards-collapse-by-default--per-slug-persisted-lane-height-capped-so-the-board-cant-be-pushed-off-screen)
-- [ADR-153 — Campaigns lane filters on a producer-owned lifecycle status (Option B consumer side); draft hidden = triage-only](decision_log.md#adr-153-campaigns-lane-filters-on-a-producer-owned-lifecycle-status-option-b-consumer-side-draft-hidden--triage-only)
-- [ADR-154 — Envelope preserves frontmatter + line-endings across the markdown round-trip](decision_log.md#adr-154-envelope-preserves-frontmatter--line-endings-across-the-markdown-round-trip)
-- [ADR-155 — SmartViewer in-app Markdown editor + first project-file write surface](decision_log.md#adr-155-smartviewer-in-app-markdown-editor--first-project-file-write-surface)
-- [ADR-156 — Separate Range-streaming /media route for video; /file left atomic](decision_log.md#adr-156-separate-range-streaming-media-route-for-video-file-left-atomic)
-- [ADR-157 — Parse campaign Sub-Iterates table by header + strip Markdown emphasis](decision_log.md#adr-157-parse-campaign-sub-iterates-table-by-header--strip-markdown-emphasis)
-- [ADR-158 — One-click single campaign sub-iterate launch (server-built command)](decision_log.md#adr-158-one-click-single-campaign-sub-iterate-launch-server-built-command)
-- [ADR-159 — Markdown editor formatting toolbar (headless TipTap -> explicit button bar)](decision_log.md#adr-159-markdown-editor-formatting-toolbar-headless-tiptap---explicit-button-bar)
-- [ADR-160 — Hide done==total campaigns from the lane even on a stale active lifecycle](decision_log.md#adr-160-hide-donetotal-campaigns-from-the-lane-even-on-a-stale-active-lifecycle)
-- [ADR-161 — Accept deliberate Phase-B security-scan activation (A5.6 dormant-trigger)](decision_log.md#adr-161-accept-deliberate-phase-b-security-scan-activation-a56-dormant-trigger)
-- [ADR-162 — Touch-scroll falls back to a no-op inside DECSET-1049 alt-buffer (Claude Code TUI)](decision_log.md#adr-162-touch-scroll-falls-back-to-a-no-op-inside-decset-1049-alt-buffer-claude-code-tui)
-- [ADR-163 — Touch-scroll routes by xterm buffer type: alt-buffer → pty arrow-keystrokes, normal-buffer → scrollLines](decision_log.md#adr-163-touch-scroll-routes-by-xterm-buffer-type-alt-buffer--pty-arrow-keystrokes-normal-buffer--scrolllines)
-- [ADR-164 — Campaign attached-run guard via loop_state.json + server-side double-launch enforcement](decision_log.md#adr-164-campaign-attached-run-guard-via-loop_statejson--server-side-double-launch-enforcement)
-- [ADR-165 — Force full-viewport refresh after replay-drain settle](decision_log.md#adr-165-force-full-viewport-refresh-after-replay-drain-settle)
-- [ADR-166 — WebUI triage reader unions tracked ∪ outbox; status writes residence-derived](decision_log.md#adr-166-webui-triage-reader-unions-tracked--outbox-status-writes-residence-derived)
-- [ADR-167 — Live per-step in_progress overlay derived from loop_state.json](decision_log.md#adr-167-live-per-step-in_progress-overlay-derived-from-loop_statejson)
-- [ADR-168 — Scroll-triggered full-viewport WebGL repaint (table smear fix)](decision_log.md#adr-168-scroll-triggered-full-viewport-webgl-repaint-table-smear-fix)
-- [ADR-169 — pendingDelivery as route enrichment parity-gated against the real triage CLI](decision_log.md#adr-169-pendingdelivery-as-route-enrichment-parity-gated-against-the-real-triage-cli)
-- [ADR-170 — Project Campaigns-board status from the tracked event log](decision_log.md#adr-170-project-campaigns-board-status-from-the-tracked-event-log)
-- [ADR-171 — Custom-action slash_command fuses description into the launch prompt](decision_log.md#adr-171-custom-action-slash_command-fuses-description-into-the-launch-prompt)
-- [ADR-172 — Condense agent_docs (architecture.md + conventions.md) to ADR-anchored pointers](decision_log.md#adr-172-condense-agent_docs-architecturemd--conventionsmd-to-adr-anchored-pointers)
-- [ADR-173 — Vendor an OpenRouter Tier-3 PR reviewer into the WebUI (align to monorepo B4.5 Phase 2)](decision_log.md#adr-173-vendor-an-openrouter-tier-3-pr-reviewer-into-the-webui-align-to-monorepo-b45-phase-2)
-- [ADR-174 — Flat campaign card + non-clipping list view](decision_log.md#adr-174-flat-campaign-card--non-clipping-list-view)
-- [ADR-175 — Manual board dismiss/restore for campaigns (webui-owned quittance, not producer status)](decision_log.md#adr-175-manual-board-dismissrestore-for-campaigns-webui-owned-quittance-not-producer-status)
-- [ADR-176 — Reconcile detective audit G2 + H1/H2](decision_log.md#adr-176-reconcile-detective-audit-g2--h1h2)
-- [ADR-177 — Reconcile post-v0.18.0 detective-audit findings B7/F5/G2](decision_log.md#adr-177-reconcile-post-v0180-detective-audit-findings-b7f5g2)
-- [ADR-178 — Document the automerge convention-impact drop in conventions.md (F5)](decision_log.md#adr-178-document-the-automerge-convention-impact-drop-in-conventionsmd-f5)
-- [ADR-179 — README leads with production single-process install](decision_log.md#adr-179-readme-leads-with-production-single-process-install)
-- [ADR-180 — Strip parent/child Claude-session env markers from embedded-terminal pty spawn](decision_log.md#adr-180-strip-parentchild-claude-session-env-markers-from-embedded-terminal-pty-spawn)
-- [ADR-181 — Thorough guide.md correctness audit + package.json version align](decision_log.md#adr-181-thorough-guidemd-correctness-audit--packagejson-version-align)
-- [ADR-182 — Correct stale .webui/ path in live spec (post-v0.17.0 rename)](decision_log.md#adr-182-correct-stale-webui-path-in-live-spec-post-v0170-rename)
-- [ADR-183 — Actions-config upload surface reused in the project edit modal; upload-route slash_command fix](decision_log.md#adr-183-actions-config-upload-surface-reused-in-the-project-edit-modal-upload-route-slash_command-fix)
-- [ADR-184 — Reconcile detective-audit D3/G2/H1 (responsive iterates)](decision_log.md#adr-184-reconcile-detective-audit-d3g2h1-responsive-iterates)
-- [ADR-185 — Phone responsive view: sidebar overlay drawer + on-screen terminal key bar](decision_log.md#adr-185-phone-responsive-view-sidebar-overlay-drawer--on-screen-terminal-key-bar)
-- [ADR-186 — Self-heal ~/.claude.json at deploy END, not only Step 0](decision_log.md#adr-186-self-heal-claudejson-at-deploy-end-not-only-step-0)
-- [ADR-187 — Deploy-time self-heal of corrupt ~/.claude.json](decision_log.md#adr-187-deploy-time-self-heal-of-corrupt-claudejson)
-- [ADR-188 — Tablet responsive view (≤1023px) — compact band, persistent-PanelGroup detail](decision_log.md#adr-188-tablet-responsive-view-1023px--compact-band-persistent-panelgroup-detail)
-- [ADR-189 — Tablet-view polish: bidirectional rail collapse, bottom safe-area, greedy list-title, terminal touch-action](decision_log.md#adr-189-tablet-view-polish-bidirectional-rail-collapse-bottom-safe-area-greedy-list-title-terminal-touch-action)
-- [ADR-190 — Repaint embedded terminal on window focus / visibility regain](decision_log.md#adr-190-repaint-embedded-terminal-on-window-focus--visibility-regain)
-- [ADR-191 — Tighten bloat baseline ceiling for terminal/routes.ts (620 to 509)](decision_log.md#adr-191-tighten-bloat-baseline-ceiling-for-terminalroutests-620-to-509)
-- [ADR-192 — Mobile/tablet layout polish: portal-slot top bar + extracted board status filter](decision_log.md#adr-192-mobiletablet-layout-polish-portal-slot-top-bar--extracted-board-status-filter)
-- [ADR-193 — Phone header polish: content-width top-bar dropdown + flat '+ New' drill-down](decision_log.md#adr-193-phone-header-polish-content-width-top-bar-dropdown--flat--new-drill-down)
-- [ADR-194 — Read-only narrow replay corruption: resize terminal to the snapshot's cols/rows before writing it](decision_log.md#adr-194-read-only-narrow-replay-corruption-resize-terminal-to-the-snapshots-colsrows-before-writing-it)
-- [ADR-195 — Trailing repaint after terminal reflow (alt-buffer input-box fix)](decision_log.md#adr-195-trailing-repaint-after-terminal-reflow-alt-buffer-input-box-fix)
-- [ADR-196 — Touch-scroll replicates the mouse wheel (synthetic WheelEvent on term.element), superseding the ADR-132 arrow-key path](decision_log.md#adr-196-touch-scroll-replicates-the-mouse-wheel-synthetic-wheelevent-on-termelement-superseding-the-adr-132-arrow-key-path)
-- [ADR-197 — Markdown editor parses raw HTML (html:true)](decision_log.md#adr-197-markdown-editor-parses-raw-html-htmltrue)
-- [ADR-198 — Beta branding + issue templates + server typecheck script](decision_log.md#adr-198-beta-branding--issue-templates--server-typecheck-script)
-- [ADR-199 — Scrub residual PII + close the *.md.lock gitignore gap](decision_log.md#adr-199-scrub-residual-pii--close-the-mdlock-gitignore-gap)
-- [ADR-200 — Sync vendored gates to monorepo fail-closed fixes](decision_log.md#adr-200-sync-vendored-gates-to-monorepo-fail-closed-fixes)
-- [ADR-201 — Deploy + autostart scripts run npm install before build](decision_log.md#adr-201-deploy--autostart-scripts-run-npm-install-before-build)
-- [ADR-202 — Mobile/touch terminal UX: condense phone header, buffer-first touch-scroll, data-driven settle-repaint](decision_log.md#adr-202-mobiletouch-terminal-ux-condense-phone-header-buffer-first-touch-scroll-data-driven-settle-repaint)
-- [ADR-203 — Data-independent activation repaint for idle terminal tab-switch](decision_log.md#adr-203-data-independent-activation-repaint-for-idle-terminal-tab-switch)
-- [ADR-204 — Reopen a Done card dragged out of the Done column](decision_log.md#adr-204-reopen-a-done-card-dragged-out-of-the-done-column)
-- [ADR-205 — Disable DragOverlay drop animation on the board](decision_log.md#adr-205-disable-dragoverlay-drop-animation-on-the-board)
-- [ADR-206 — Runtime renderer override to isolate the WebGL smear root cause](decision_log.md#adr-206-runtime-renderer-override-to-isolate-the-webgl-smear-root-cause)
-- [ADR-207 — CodeQL config hardening + qCmd CommandLineToArgvW quoting](decision_log.md#adr-207-codeql-config-hardening--qcmd-commandlinetoargvw-quoting)
-- [ADR-208 — Mobile modal touch-safety: iOS focus-zoom + footer button symmetry](decision_log.md#adr-208-mobile-modal-touch-safety-ios-focus-zoom--footer-button-symmetry)
-- [ADR-209 — Repaint the embedded terminal on every WebGL texture-atlas mutation](decision_log.md#adr-209-repaint-the-embedded-terminal-on-every-webgl-texture-atlas-mutation)
-- [ADR-210 — BP-1 WebUI traceability backfill: classify all events + close NOT-VERIFIED FRs](decision_log.md#adr-210-bp-1-webui-traceability-backfill-classify-all-events--close-not-verified-frs)
-- [ADR-211 — WebUI compliance reformat + reconciliation to A (regenerate with current plugin)](decision_log.md#adr-211-webui-compliance-reformat--reconciliation-to-a-regenerate-with-current-plugin)
-- [ADR-212 — Bump 7 dependencies to clear Trivy high+medium CVEs (light Security dimension)](decision_log.md#adr-212-bump-7-dependencies-to-clear-trivy-highmedium-cves-light-security-dimension)
-- [ADR-213 — Light the Security dimension via AR-10 SARIF ingest (0 high/critical to A99)](decision_log.md#adr-213-light-the-security-dimension-via-ar-10-sarif-ingest-0-highcritical-to-a99)
-- [ADR-214 — Reconcile detective-audit B7/D3/G2/H2 post-v0.21.0](decision_log.md#adr-214-reconcile-detective-audit-b7d3g2h2-post-v0210)
-- [ADR-215 — Empirical Playwright coverage of both Grade render sites + absence](decision_log.md#adr-215-empirical-playwright-coverage-of-both-grade-render-sites--absence)
-- [ADR-216 — Surface per-project compliance Grade by parsing dashboard.md](decision_log.md#adr-216-surface-per-project-compliance-grade-by-parsing-dashboardmd)
-- [ADR-217 — Clear OSV/Scorecard dependency advisories via lockfile-only bumps](decision_log.md#adr-217-clear-osvscorecard-dependency-advisories-via-lockfile-only-bumps)
-- [ADR-218 — Suppress Semgrep audit-rule FPs; converge dashboard/GitHub/triage](decision_log.md#adr-218-suppress-semgrep-audit-rule-fps-converge-dashboardgithubtriage)
-- [ADR-219 — Pre-launch pty size-sync](decision_log.md#adr-219-pre-launch-pty-size-sync)
-- [ADR-220 — Create dialogs: collapse below-Description area into a gray 'More options' section](decision_log.md#adr-220-create-dialogs-collapse-below-description-area-into-a-gray-more-options-section)
-- [ADR-221 — Normalise paste-artifact quoting on filesystem paths at the input boundary](decision_log.md#adr-221-normalise-paste-artifact-quoting-on-filesystem-paths-at-the-input-boundary)
-- [ADR-222 — macOS/Linux production rebuild+restart parallel to the Windows scripts](decision_log.md#adr-222-macoslinux-production-rebuildrestart-parallel-to-the-windows-scripts)
-- [ADR-223 — Playwright browser E2E for project-delete cascade](decision_log.md#adr-223-playwright-browser-e2e-for-project-delete-cascade)
-- [ADR-224 — Project delete cascade-removes its tasks (no phantom Unassigned row)](decision_log.md#adr-224-project-delete-cascade-removes-its-tasks-no-phantom-unassigned-row)
-- [ADR-225 — Drop the wizard clipboard Paste button; guide manual paste](decision_log.md#adr-225-drop-the-wizard-clipboard-paste-button-guide-manual-paste)
-- [ADR-226 — Redraw-proof terminal copy cache](decision_log.md#adr-226-redraw-proof-terminal-copy-cache)
-- [ADR-227 — Embedded terminal appearance: faithful truecolor + mirror Claude Code (supersedes ADR-067 brand-fit)](decision_log.md#adr-227-embedded-terminal-appearance-faithful-truecolor--mirror-claude-code-supersedes-adr-067-brand-fit)
-- [ADR-228 — Heal WebGL atlas corruption with clearTextureAtlas (model clear), not term.refresh](decision_log.md#adr-228-heal-webgl-atlas-corruption-with-cleartextureatlas-model-clear-not-termrefresh)
-- [ADR-229 — OSC 52 as the sole terminal copy path](decision_log.md#adr-229-osc-52-as-the-sole-terminal-copy-path)
-- [ADR-230 — Don't forward right-click to the pty](decision_log.md#adr-230-dont-forward-right-click-to-the-pty)
-- [ADR-231 — Board + List default order = Last Modified (desc)](decision_log.md#adr-231-board--list-default-order--last-modified-desc)
-- [ADR-232 — Reconcile detective-audit B7/D3/G2/H1/H2 post-v0.21.0](decision_log.md#adr-232-reconcile-detective-audit-b7d3g2h1h2-post-v0210)
-- [ADR-233 — Flip webui diff-coverage gate to hard-block + SHA-pin the composite action](decision_log.md#adr-233-flip-webui-diff-coverage-gate-to-hard-block--sha-pin-the-composite-action)
-- [ADR-234 — Two-tone More-options panel (grey header, lighter body, white fields)](decision_log.md#adr-234-two-tone-more-options-panel-grey-header-lighter-body-white-fields)
-- [ADR-235 — run_config.mode awareness + SHIPWRIGHT_WEBUI spawn marker](decision_log.md#adr-235-run_configmode-awareness--shipwright_webui-spawn-marker)
-- [ADR-236 — Single-session master-launch via masterRun launch branch + pending-auto-launch handoff](decision_log.md#adr-236-single-session-master-launch-via-masterrun-launch-branch--pending-auto-launch-handoff)
-- [ADR-237 — Single-session pipeline board is a campaign-like card](decision_log.md#adr-237-single-session-pipeline-board-is-a-campaign-like-card)
-- [ADR-238 — Single-session pipeline cross-surface E2E capstone (flow 99)](decision_log.md#adr-238-single-session-pipeline-cross-surface-e2e-capstone-flow-99)
-- [ADR-239 — Empty stack.frontend {} is backend-only in the boot preview-coherence check (F32)](decision_log.md#adr-239-empty-stackfrontend--is-backend-only-in-the-boot-preview-coherence-check-f32)
-- [ADR-240 — CLAUDE.md guards + architecture rules become a one-line index](decision_log.md#adr-240-claudemd-guards--architecture-rules-become-a-one-line-index)
-- [ADR-241 — DELETE kills the live pty before wiping; SnapshotStore.clear fences the write queue](decision_log.md#adr-241-delete-kills-the-live-pty-before-wiping-snapshotstoreclear-fences-the-write-queue)
-- [ADR-242 — Host the emitted design viewer in-app; bridge Export→worktree write](decision_log.md#adr-242-host-the-emitted-design-viewer-in-app-bridge-exportworktree-write)
-- [ADR-243 — dev-restart kill scope: structural netstat parse (LISTENING + exact port), IPv6-inclusive; POSIX -sTCP:LISTEN](decision_log.md#adr-243-dev-restart-kill-scope-structural-netstat-parse-listening--exact-port-ipv6-inclusive-posix--stcplisten)
-- [ADR-244 — Isolated-store repair of the two ADR-038 schema E2E guards](decision_log.md#adr-244-isolated-store-repair-of-the-two-adr-038-schema-e2e-guards)
-- [ADR-245 — Reject a .md-named symlink escape on the markdown write path](decision_log.md#adr-245-reject-a-md-named-symlink-escape-on-the-markdown-write-path)
-- [ADR-246 — install-windows writes the autostart VBS as UTF-16LE (D13/F18)](decision_log.md#adr-246-install-windows-writes-the-autostart-vbs-as-utf-16le-d13f18)
-- [ADR-247 — Master-shadow identity is project-scoped (client) + stamped at launch (server)](decision_log.md#adr-247-master-shadow-identity-is-project-scoped-client--stamped-at-launch-server)
-- [ADR-248 — Preview child lifecycle: drain stdio, dedup spawn, tree-kill + await-exit](decision_log.md#adr-248-preview-child-lifecycle-drain-stdio-dedup-spawn-tree-kill--await-exit)
-- [ADR-249 — Preview: host-pin the returned URL + reject an invalid dev_server.port (F10/F30)](decision_log.md#adr-249-preview-host-pin-the-returned-url--reject-an-invalid-dev_serverport-f10f30)
-- [ADR-250 — Win32 Preview spawn: PATHEXT + cmd.exe wrapper, shell:false preserved](decision_log.md#adr-250-win32-preview-spawn-pathext--cmdexe-wrapper-shellfalse-preserved)
-- [ADR-251 — PS1 prod start/stop scripts honor $env:PORT like their .sh twins (D14/F35)](decision_log.md#adr-251-ps1-prod-startstop-scripts-honor-envport-like-their-sh-twins-d14f35)
-- [ADR-252 — ProjectManager tolerates a corrupt projects.json on boot + writes it atomically](decision_log.md#adr-252-projectmanager-tolerates-a-corrupt-projectsjson-on-boot--writes-it-atomically)
-- [ADR-253 — Resolve the disk replay snapshot BEFORE spawn() when no live pty exists, so a fresh empty mirror can no longer shadow it](decision_log.md#adr-253-resolve-the-disk-replay-snapshot-before-spawn-when-no-live-pty-exists-so-a-fresh-empty-mirror-can-no-longer-shadow-it)
-- [ADR-254 — Central 409 (ELOCKED) + 400 (invalid_json body) mapping in the shared errorHandler](decision_log.md#adr-254-central-409-elocked--400-invalid_json-body-mapping-in-the-shared-errorhandler)
-- [ADR-255 — Run-config stat probe joins the torn-read retry envelope; last-good TTL raised above the poll cadence; client stops latching on transient invalid](decision_log.md#adr-255-run-config-stat-probe-joins-the-torn-read-retry-envelope-last-good-ttl-raised-above-the-poll-cadence-client-stops-latching-on-transient-invalid)
-- [ADR-256 — Strip webui PORT/VITE_PORT/HONO_HOST from the embedded-pty env](decision_log.md#adr-256-strip-webui-portvite_porthono_host-from-the-embedded-pty-env)
-- [ADR-257 — sdk-sessions persist merges under lock (3-way) + atomic write](decision_log.md#adr-257-sdk-sessions-persist-merges-under-lock-3-way--atomic-write)
-- [ADR-258 — D04 footprint deviation + deferred tombstone follow-ups](decision_log.md#adr-258-d04-footprint-deviation--deferred-tombstone-follow-ups)
-- [ADR-259 — D04 non-blocking robustness notes (deferred)](decision_log.md#adr-259-d04-non-blocking-robustness-notes-deferred)
-- [ADR-260 — Validate task titles at create + fork with the same rule PATCH applies (F27)](decision_log.md#adr-260-validate-task-titles-at-create--fork-with-the-same-rule-patch-applies-f27)
-- [ADR-261 — Transcript poller stops on terminal state (state ref) + one poller per page (model name flows as a prop)](decision_log.md#adr-261-transcript-poller-stops-on-terminal-state-state-ref--one-poller-per-page-model-name-flows-as-a-prop)
-- [ADR-262 — Transcript poll: terminal states immutable + dirty-checked persist + findByUuid retry](decision_log.md#adr-262-transcript-poll-terminal-states-immutable--dirty-checked-persist--findbyuuid-retry)
-- [ADR-263 — Share the ADR-096 preserve-gate across both snapshot write paths](decision_log.md#adr-263-share-the-adr-096-preserve-gate-across-both-snapshot-write-paths)
-- [ADR-264 — Mission stage derived from real phase markers; TodoWrite premise falsified empirically](decision_log.md#adr-264-mission-stage-derived-from-real-phase-markers-todowrite-premise-falsified-empirically)
-- [ADR-265 — Mission middle restyle and phone-viewport visual fixes](decision_log.md#adr-265-mission-middle-restyle-and-phone-viewport-visual-fixes)
-- [ADR-266 — Remove the retracted .gitignore blanket rule for decision-drops/](decision_log.md#adr-266-remove-the-retracted-gitignore-blanket-rule-for-decision-drops)
-- [ADR-267 — Assert the locked ProjectContextStrip, not a project select, on the phone drill-in New Task flow](decision_log.md#adr-267-assert-the-locked-projectcontextstrip-not-a-project-select-on-the-phone-drill-in-new-task-flow)
-- [ADR-268 — Split 90-phone-responsive.spec.ts for bloat headroom; fix trg-9435df9d touch-safe hang](decision_log.md#adr-268-split-90-phone-responsivespects-for-bloat-headroom-fix-trg-9435df9d-touch-safe-hang)
-- [ADR-269 — Lead fields: poFeedback PATCH, leadParentTaskId create, ?tag= filter](decision_log.md#adr-269-lead-fields-pofeedback-patch-leadparenttaskid-create-tag-filter)
-- [ADR-270 — Complete hono CVE fix: patch bootstrapper/, raise both declared floors](decision_log.md#adr-270-complete-hono-cve-fix-patch-bootstrapper-raise-both-declared-floors)
-- [ADR-271 — Leads org route — host+secret gated /api/external/org/* family](decision_log.md#adr-271-leads-org-route--hostsecret-gated-apiexternalorg-family)
-- [ADR-272 — Beat-register release, last-run staleness, open-register finding](decision_log.md#adr-272-beat-register-release-last-run-staleness-open-register-finding)
-- [ADR-273 — Real transcript content for all nine ActivityCard kinds](decision_log.md#adr-273-real-transcript-content-for-all-nine-activitycard-kinds)
-- [ADR-274 — Cross-platform prerequisite detection + uv-coupled Python gate](decision_log.md#adr-274-cross-platform-prerequisite-detection--uv-coupled-python-gate)
-- [ADR-275 — Mission activity-feed classification and identity-recovery fixes](decision_log.md#adr-275-mission-activity-feed-classification-and-identity-recovery-fixes)
-- [ADR-276 — Fix the npx bootstrapper's main-module guard so it runs under a node_modules/.bin symlink](decision_log.md#adr-276-fix-the-npx-bootstrappers-main-module-guard-so-it-runs-under-a-node_modulesbin-symlink)
-- [ADR-277 — Fix the npx cold-start: ship cron-parser (+ dep-drift guard), write the server boot log, and hard-stop when prerequisites are missing](decision_log.md#adr-277-fix-the-npx-cold-start-ship-cron-parser--dep-drift-guard-write-the-server-boot-log-and-hard-stop-when-prerequisites-are-missing)
-- [ADR-278 — Readiness gate accepts uv-managed Python, names per-tool installs, and reads legibly on the photo hero](decision_log.md#adr-278-readiness-gate-accepts-uv-managed-python-names-per-tool-installs-and-reads-legibly-on-the-photo-hero)
-- [ADR-279 — Server readiness probe augments its lookup PATH (mirror of preflight)](decision_log.md#adr-279-server-readiness-probe-augments-its-lookup-path-mirror-of-preflight)
-- [ADR-280 — Reader-role WS connections may send SGR mouse reports to the shared pty](decision_log.md#adr-280-reader-role-ws-connections-may-send-sgr-mouse-reports-to-the-shared-pty)
-- [ADR-281 — Blocker recovery only folds into the original card when the current card is unambiguously about just that command](decision_log.md#adr-281-blocker-recovery-only-folds-into-the-original-card-when-the-current-card-is-unambiguously-about-just-that-command)
-- [ADR-282 — Mission feed: restore a turn's own words, drop the narration toggle](decision_log.md#adr-282-mission-feed-restore-a-turns-own-words-drop-the-narration-toggle)
-- [ADR-283 — Grade-result band pill resets to solid-surface tokens](decision_log.md#adr-283-grade-result-band-pill-resets-to-solid-surface-tokens)
-- [ADR-284 — Route grade.py and triage_cli.py through uv run, never a bare system Python](decision_log.md#adr-284-route-gradepy-and-triage_clipy-through-uv-run-never-a-bare-system-python)
-- [ADR-285 — Org page: plain-surface proxy over the existing secret-gated org routes](decision_log.md#adr-285-org-page-plain-surface-proxy-over-the-existing-secret-gated-org-routes)
-- [ADR-286 — Bounded pendingNarration carry-forward across non-consuming turns](decision_log.md#adr-286-bounded-pendingnarration-carry-forward-across-non-consuming-turns)
-- [ADR-287 — Replay-only interaction-mode teardown + Reopen WS reconnect](decision_log.md#adr-287-replay-only-interaction-mode-teardown--reopen-ws-reconnect)
-- [ADR-288 — Root cause of the residual embedded-terminal table smear (documented, no fix)](decision_log.md#adr-288-root-cause-of-the-residual-embedded-terminal-table-smear-documented-no-fix)
-- [ADR-289 — Inline file mentions in the Triage detail popup open a side-by-side viewer](decision_log.md#adr-289-inline-file-mentions-in-the-triage-detail-popup-open-a-side-by-side-viewer)
-- [ADR-290 — Definite Dialog height + max-content pre width fix triage file-viewer scroll; batched existence check gates file links](decision_log.md#adr-290-definite-dialog-height--max-content-pre-width-fix-triage-file-viewer-scroll-batched-existence-check-gates-file-links)
-- [ADR-291 — Widen the triage file-viewer panel to 1440px total modal width](decision_log.md#adr-291-widen-the-triage-file-viewer-panel-to-1440px-total-modal-width)
-- [ADR-292 — Reconcile compliance findings B7/H1/H2/H6](decision_log.md#adr-292-reconcile-compliance-findings-b7h1h2h6)
-- [ADR-293 — Raw HTML block passthrough via a structurally-restricted TipTap node](decision_log.md#adr-293-raw-html-block-passthrough-via-a-structurally-restricted-tiptap-node)
-- [ADR-294 — Mission tab feed staleness, timestamps, banner recognition, scroll direction](decision_log.md#adr-294-mission-tab-feed-staleness-timestamps-banner-recognition-scroll-direction)
-- [ADR-295 — Ship's-Log Documents panel + Edit-button decoupling from popOut](decision_log.md#adr-295-ships-log-documents-panel--edit-button-decoupling-from-popout)
-- [ADR-296 — Trusted-publishing npm workflow (OIDC) — reverse the no-publish-workflow stance](decision_log.md#adr-296-trusted-publishing-npm-workflow-oidc--reverse-the-no-publish-workflow-stance)
-- [ADR-297 — Board surface for lead-agent work (FR-04.11)](decision_log.md#adr-297-board-surface-for-lead-agent-work-fr-0411)
-- [ADR-298 — Lead-question inbox kind](decision_log.md#adr-298-lead-question-inbox-kind)
-- [ADR-299 — Org-page conversation thread (FR-04.42)](decision_log.md#adr-299-org-page-conversation-thread-fr-0442)
-- [ADR-300 — Swap the vendored Tier-3 PR-review gate's default model to GLM 5.3](decision_log.md#adr-300-swap-the-vendored-tier-3-pr-review-gates-default-model-to-glm-53)
-- [ADR-301 — Claim chip + filter keyed on claimedBy, not state](decision_log.md#adr-301-claim-chip--filter-keyed-on-claimedby-not-state)
-- [ADR-302 — Bootstrapper probe host follows SHIPWRIGHT_NETWORK_PROFILE (webui#415)](decision_log.md#adr-302-bootstrapper-probe-host-follows-shipwright_network_profile-webui415)
-- [ADR-303 — Consumed-spend display replaces budget label](decision_log.md#adr-303-consumed-spend-display-replaces-budget-label)
-- [ADR-304 — Claim-holder launch exception + fresh-disk-read gate](decision_log.md#adr-304-claim-holder-launch-exception--fresh-disk-read-gate)
-- [ADR-305 — Wire the Org page thread to leadwright's real round store](decision_log.md#adr-305-wire-the-org-page-thread-to-leadwrights-real-round-store)
-- [ADR-306 — Log every PR-review decision, not just unknown ones (webui port)](decision_log.md#adr-306-log-every-pr-review-decision-not-just-unknown-ones-webui-port)
-- [ADR-307 — Persisted desktop sidebar collapse + plugin/webui version badges](decision_log.md#adr-307-persisted-desktop-sidebar-collapse--pluginwebui-version-badges)
-- [ADR-308 — Chunk pty.write() to stop the macOS large-command hang](decision_log.md#adr-308-chunk-ptywrite-to-stop-the-macos-large-command-hang)
-- [ADR-309 — Generalize the awaiting_external_start → active liveness flip to every Codex-runtime actionId](decision_log.md#adr-309-generalize-the-awaiting_external_start--active-liveness-flip-to-every-codex-runtime-actionid)
-- [ADR-310 — Claim-authorized launch gets an explicit permission perimeter](decision_log.md#adr-310-claim-authorized-launch-gets-an-explicit-permission-perimeter)
-- [ADR-311 — State the FR-04.28 lock contract explicitly at both call sites](decision_log.md#adr-311-state-the-fr-0428-lock-contract-explicitly-at-both-call-sites)
-- [ADR-312 — Decisions-proposed.md countersign — browser surface](decision_log.md#adr-312-decisions-proposedmd-countersign--browser-surface)
-- [ADR-313 — Client-side stateless merge for the cross-lead audit timeline](decision_log.md#adr-313-client-side-stateless-merge-for-the-cross-lead-audit-timeline)
-- [ADR-314 — Surface server staleness + beat-register findings on the org card](decision_log.md#adr-314-surface-server-staleness--beat-register-findings-on-the-org-card)
-- [ADR-315 — Off-DOM measured column auto-fit, scoped to the SmartViewer pane](decision_log.md#adr-315-off-dom-measured-column-auto-fit-scoped-to-the-smartviewer-pane)
-- [ADR-316 — Top-align SmartViewer table cells, scoped only to that pane](decision_log.md#adr-316-top-align-smartviewer-table-cells-scoped-only-to-that-pane)
-- [ADR-317 — Tablet/iPad UX pass: terminal reconnect visibility, title truncation, Ship's Log independent scroll](decision_log.md#adr-317-tabletipad-ux-pass-terminal-reconnect-visibility-title-truncation-ships-log-independent-scroll)
-- [ADR-318 — CI regenerates and diffs the traceability manifest against the commit](decision_log.md#adr-318-ci-regenerates-and-diffs-the-traceability-manifest-against-the-commit)
-- [ADR-319 — CI pin bump for schema v4 manifest support, AC work deferred](decision_log.md#adr-319-ci-pin-bump-for-schema-v4-manifest-support-ac-work-deferred)
-- [ADR-320 — Lead-setup wizard: real-verdict re-verification + single write-sequence lock](decision_log.md#adr-320-lead-setup-wizard-real-verdict-re-verification--single-write-sequence-lock)
-- [ADR-321 — Origin->Basis rename + Layers column retrofit; 29-vs-35 discrepancy resolved](decision_log.md#adr-321-origin-basis-rename--layers-column-retrofit-29-vs-35-discrepancy-resolved)
-- [ADR-322 — Reader on manifest v4: accept AC-scoped @covers tags without a false ahead-warning](decision_log.md#adr-322-reader-on-manifest-v4-accept-ac-scoped-covers-tags-without-a-false-ahead-warning)
-- [ADR-323 — Tagging backfill: 32/32 FRs bound, coverage 15.75% -> 31.97%](decision_log.md#adr-323-tagging-backfill-3232-frs-bound-coverage-1575---3197)
-- [ADR-324 — FR-level layer promotion: autonomous, one-way, per-requirement](decision_log.md#adr-324-fr-level-layer-promotion-autonomous-one-way-per-requirement)
-- [ADR-325 — Reconcile B7/G2/H1/H2 compliance findings](decision_log.md#adr-325-reconcile-b7g2h1h2-compliance-findings)
-- [ADR-326 — Lead Inventory page: per-lead authority ladder + unclaimed-effect warning](decision_log.md#adr-326-lead-inventory-page-per-lead-authority-ladder--unclaimed-effect-warning)
-- [ADR-327 — Lead-question 'Discuss in terminal' escape hatch](decision_log.md#adr-327-lead-question-discuss-in-terminal-escape-hatch)
-- [ADR-328 — Traceability manifest gate: advisory severity + CI-opened regen PR](decision_log.md#adr-328-traceability-manifest-gate-advisory-severity--ci-opened-regen-pr)
-- [ADR-329 — Repo-scoped tsx-watch kill sweep](decision_log.md#adr-329-repo-scoped-tsx-watch-kill-sweep)
-- [ADR-330 — Gate leadwright board/dialog affordances on useOrgChartPresence(), reuse FR-01.71's signal](decision_log.md#adr-330-gate-leadwright-boarddialog-affordances-on-useorgchartpresence-reuse-fr-0171s-signal)
-- [ADR-331 — Compare vendored leadwright schemas against a real checkout, gated on SHIPWRIGHT_LEADWRIGHT_CHECKOUT](decision_log.md#adr-331-compare-vendored-leadwright-schemas-against-a-real-checkout-gated-on-shipwright_leadwright_checkout)
-- [ADR-332 — Mission Control Tests artifact: per-AC coverage view](decision_log.md#adr-332-mission-control-tests-artifact-per-ac-coverage-view)
-- [ADR-333 — Phone touch-target audit + icon-only "+ New" reversal](decision_log.md#adr-333-phone-touch-target-audit--icon-only--new-reversal)
-- [ADR-334 — Delete the traceability-manifest gate instead of tightening it](decision_log.md#adr-334-delete-the-traceability-manifest-gate-instead-of-tightening-it)
-- [ADR-335 — Reconcile B7/G2/I5 compliance findings](decision_log.md#adr-335-reconcile-b7g2i5-compliance-findings)
-- [ADR-336 — Distinct list load-error state; run-mode default fixed to standalone](decision_log.md#adr-336-distinct-list-load-error-state-run-mode-default-fixed-to-standalone)
-- [ADR-337 — Move FR-01.31/33/35 provenance notes after their bullets so spec_parser recognizes their existing acceptance criteria](decision_log.md#adr-337-move-fr-01313335-provenance-notes-after-their-bullets-so-spec_parser-recognizes-their-existing-acceptance-criteria)
-- [ADR-338 — Port local-wins status precedence into the WebUI triage composer](decision_log.md#adr-338-port-local-wins-status-precedence-into-the-webui-triage-composer)
-- [ADR-339 — ModalShell flex height-chain + Triage phone spacing/collapse](decision_log.md#adr-339-modalshell-flex-height-chain--triage-phone-spacingcollapse)
-- [ADR-340 — Codex CLI as an alternate task runtime](decision_log.md#adr-340-codex-cli-as-an-alternate-task-runtime)
-- [ADR-341 — Route the codex probe through win32-spawn's shim resolver, not defaultRun](decision_log.md#adr-341-route-the-codex-probe-through-win32-spawns-shim-resolver-not-defaultrun)
-- [ADR-342 — Mission feed plain-language rendering + TDD gate-stamp exclusion](decision_log.md#adr-342-mission-feed-plain-language-rendering--tdd-gate-stamp-exclusion)
-- [ADR-343 — Fix empty phase on triage-promote + unprefixed SKILL.md path in Codex launch prompt](decision_log.md#adr-343-fix-empty-phase-on-triage-promote--unprefixed-skillmd-path-in-codex-launch-prompt)
-- [ADR-344 — Fix Codex launch failing on Windows PowerShell 7 (PSReadLine multi-line buffer corruption)](decision_log.md#adr-344-fix-codex-launch-failing-on-windows-powershell-7-psreadline-multi-line-buffer-corruption)
-- [ADR-345 — Live Codex model catalog for the New Iterate launch form](decision_log.md#adr-345-live-codex-model-catalog-for-the-new-iterate-launch-form)
-- [ADR-346 — Codex More-options panel: real Plan review / Review overrides, Implementation model relocated](decision_log.md#adr-346-codex-more-options-panel-real-plan-review--review-overrides-implementation-model-relocated)
-- [ADR-347 — Codex-runtime terminal flicker: two upstream causes, one fixed here](decision_log.md#adr-347-codex-runtime-terminal-flicker-two-upstream-causes-one-fixed-here)
-- [ADR-348 — Fix invisible phase description text in the New-Project wizard plan card](decision_log.md#adr-348-fix-invisible-phase-description-text-in-the-new-project-wizard-plan-card)
-- [ADR-349 — Mission activity feed: transcript fidelity fixes](decision_log.md#adr-349-mission-activity-feed-transcript-fidelity-fixes)
-- [ADR-350 — Codextender integration mode for Codex-runtime tasks](decision_log.md#adr-350-codextender-integration-mode-for-codex-runtime-tasks)
-- [ADR-351 — Disable Plan review / Review model fields under Codextender integration mode](decision_log.md#adr-351-disable-plan-review--review-model-fields-under-codextender-integration-mode)
-- [ADR-352 — Re-sync webui AGENTS.md with monorepo Codex operating contract](decision_log.md#adr-352-re-sync-webui-agentsmd-with-monorepo-codex-operating-contract)
-- [ADR-353 — Remove the Codex Implementation-model override field](decision_log.md#adr-353-remove-the-codex-implementation-model-override-field)
-- [ADR-354 — Codextender launches set CLAUDE_CODE_MAX_CONTEXT_TOKENS from the proxy's declared window](decision_log.md#adr-354-codextender-launches-set-claude_code_max_context_tokens-from-the-proxys-declared-window)
-- [ADR-355 — Mission feed subrunner card + polish items](decision_log.md#adr-355-mission-feed-subrunner-card--polish-items)
-- [ADR-356 — Gate the runtime badge and the board's Claim filter on their own presence signals](decision_log.md#adr-356-gate-the-runtime-badge-and-the-boards-claim-filter-on-their-own-presence-signals)
-- [ADR-357 — Codextender launches unset CLAUDE_CODE_MAX_CONTEXT_TOKENS on probe-miss and set CLAUDE_CODE_AUTO_MODE_SERVER=0](decision_log.md#adr-357-codextender-launches-unset-claude_code_max_context_tokens-on-probe-miss-and-set-claude_code_auto_mode_server0)
-- [ADR-358 — 35-no-chat-panel.spec.ts deletes its own fixture task; title-bar-full-bleed.spec.ts seeds its own](decision_log.md#adr-358-35-no-chat-panelspects-deletes-its-own-fixture-task-title-bar-full-bleedspects-seeds-its-own)
-- [ADR-359 — Mission-tab completeness fixes (6 defects, real-session-driven)](decision_log.md#adr-359-mission-tab-completeness-fixes-6-defects-real-session-driven)
-- [ADR-360 — Close 3 open Tier-1 phase-quality FAILs (design C1/D1, iterate W3)](decision_log.md#adr-360-close-3-open-tier-1-phase-quality-fails-design-c1d1-iterate-w3)
-- [ADR-361 — Cohesive campaign selector module](decision_log.md#adr-361-cohesive-campaign-selector-module)
-- [ADR-362 — Render the scheduler's readiness verdict; never re-derive it](decision_log.md#adr-362-render-the-schedulers-readiness-verdict-never-re-derive-it)
-- [ADR-363 — Codextender launches pin ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL to the launch alias](decision_log.md#adr-363-codextender-launches-pin-anthropic_default_opussonnethaiku_model-to-the-launch-alias)
-- [ADR-364 — Probe PowerShell once per test file and fail loud in CI](decision_log.md#adr-364-probe-powershell-once-per-test-file-and-fail-loud-in-ci)
-- [ADR-365 — Opt-in HTTPS via tailscale serve for secure-context paste](decision_log.md#adr-365-opt-in-https-via-tailscale-serve-for-secure-context-paste)
-- [ADR-366 — Bind loopback when the tailscale HTTPS front is on](decision_log.md#adr-366-bind-loopback-when-the-tailscale-https-front-is-on)
-- [ADR-367 — Tablet lanes share width; Smart Viewer on demand; soft-keyboard viewport fit](decision_log.md#adr-367-tablet-lanes-share-width-smart-viewer-on-demand-soft-keyboard-viewport-fit)
-- [ADR-368 — Extract lane palette and splitter key handlers to clear H1 bloat drift](decision_log.md#adr-368-extract-lane-palette-and-splitter-key-handlers-to-clear-h1-bloat-drift)
-- [ADR-369 — Specs 55/80/80b stop depending on, and leaking, shared E2E state](decision_log.md#adr-369-specs-558080b-stop-depending-on-and-leaking-shared-e2e-state)
-- [ADR-370 — E2E specs follow the current product surface; the full isolated run is green](decision_log.md#adr-370-e2e-specs-follow-the-current-product-surface-the-full-isolated-run-is-green)
-- [ADR-371 — Add pr-review to g2_stoplist](decision_log.md#adr-371-add-pr-review-to-g2_stoplist)
-- [ADR-372 — Phone polish: header-hosted expand, tap Paste key, keyboard-fit anchoring, ship's-wheel icon](decision_log.md#adr-372-phone-polish-header-hosted-expand-tap-paste-key-keyboard-fit-anchoring-ships-wheel-icon)
-- [ADR-373 — Ctrl+V and Alt+V paste a browser-clipboard image via the existing paste-image route](decision_log.md#adr-373-ctrlv-and-altv-paste-a-browser-clipboard-image-via-the-existing-paste-image-route)
-- [ADR-374 — Triage card buttons are display:block (no line-box gap in Safari)](decision_log.md#adr-374-triage-card-buttons-are-displayblock-no-line-box-gap-in-safari)
-- [ADR-375 — Board toolbar controls share one fixed height (32px desktop, 44px touch)](decision_log.md#adr-375-board-toolbar-controls-share-one-fixed-height-32px-desktop-44px-touch)
-- [ADR-376 — Render .html in a sandboxed, network-blocked iframe](decision_log.md#adr-376-render-html-in-a-sandboxed-network-blocked-iframe)
-- [ADR-377 — Reconcile four open compliance findings at their causes](decision_log.md#adr-377-reconcile-four-open-compliance-findings-at-their-causes)
-- [ADR-378 — Preview for custom stack profiles; live Adopt profile row](decision_log.md#adr-378-preview-for-custom-stack-profiles-live-adopt-profile-row)
-- [ADR-379 — Surface custom stack profiles through the monorepo resolver CLI, not by reading the profile dirs](decision_log.md#adr-379-surface-custom-stack-profiles-through-the-monorepo-resolver-cli-not-by-reading-the-profile-dirs)
-- [ADR-380 — Profile first in the Intake trailer; live Adopt rows from the scan](decision_log.md#adr-380-profile-first-in-the-intake-trailer-live-adopt-rows-from-the-scan)
-- [ADR-381 — Reconcile G2 and H1 by config and extraction; defer D1/D-layer to the refresh flow](decision_log.md#adr-381-reconcile-g2-and-h1-by-config-and-extraction-defer-d1d-layer-to-the-refresh-flow)
-- [ADR-382 — Campaign board explains both ways to start a campaign](decision_log.md#adr-382-campaign-board-explains-both-ways-to-start-a-campaign)
-- [ADR-383 — Renew the GHSA-frvp-7c67-39w9 acceptance for three months](decision_log.md#adr-383-renew-the-ghsa-frvp-7c67-39w9-acceptance-for-three-months)
-- [ADR-384 — Surface guided-phase human-gate waits in the Inbox via run_loop_state](decision_log.md#adr-384-surface-guided-phase-human-gate-waits-in-the-inbox-via-run_loop_state)
-- [ADR-385 — Preview origin host comes from the profile's dev_server.host](decision_log.md#adr-385-preview-origin-host-comes-from-the-profiles-dev_serverhost)
-- [ADR-386 — Standalone projects: per-project webui files move to a central data dir, repo-writing routes are refused](decision_log.md#adr-386-standalone-projects-per-project-webui-files-move-to-a-central-data-dir-repo-writing-routes-are-refused)
-- [ADR-387 — Central webui data by default; shared is the opt-in; no repo write lock](decision_log.md#adr-387-central-webui-data-by-default-shared-is-the-opt-in-no-repo-write-lock)
-- [ADR-388 — Standalone view: a per-browser Settings switch hides Triage and Ship's Log](decision_log.md#adr-388-standalone-view-a-per-browser-settings-switch-hides-triage-and-ships-log)
-- [ADR-389 — Mission feed shows no error/blocker cards](decision_log.md#adr-389-mission-feed-shows-no-errorblocker-cards)
-- [ADR-390 — Read-only session-info endpoint](decision_log.md#adr-390-read-only-session-info-endpoint)
-- [ADR-391 — Mission right sidebar, client-only, no poll timer](decision_log.md#adr-391-mission-right-sidebar-client-only-no-poll-timer)
-- [ADR-392 — Mission Agents window: modal tree + read-only agent transcript route](decision_log.md#adr-392-mission-agents-window-modal-tree--read-only-agent-transcript-route)
-- [ADR-393 — Mission chat desktop-app style + answered-question cards](decision_log.md#adr-393-mission-chat-desktop-app-style--answered-question-cards)
-- [ADR-394 — Inline only .css stylesheets, with linear masking and a time box; cover the HTML viewer with an E2E regression](decision_log.md#adr-394-inline-only-css-stylesheets-with-linear-masking-and-a-time-box-cover-the-html-viewer-with-an-e2e-regression)
-- [ADR-395 — Full chat messages, readable scale, dark tables, teal links](decision_log.md#adr-395-full-chat-messages-readable-scale-dark-tables-teal-links)
-- [ADR-396 — Hand-back is a parser event kind; Run result is render-time grouping](decision_log.md#adr-396-hand-back-is-a-parser-event-kind-run-result-is-render-time-grouping)
-- [ADR-397 — Read files outside the project only when the session evidences them](decision_log.md#adr-397-read-files-outside-the-project-only-when-the-session-evidences-them)
-- [ADR-398 — Shared FileTree: flat variant and row context menu on existing Radix primitives](decision_log.md#adr-398-shared-filetree-flat-variant-and-row-context-menu-on-existing-radix-primitives)
-- [ADR-399 — One client resolver opens every file (project route or session-file route)](decision_log.md#adr-399-one-client-resolver-opens-every-file-project-route-or-session-file-route)
-- [ADR-400 — Smart Viewer code wraps by default with per-browser toggle](decision_log.md#adr-400-smart-viewer-code-wraps-by-default-with-per-browser-toggle)
-- [ADR-401 — Terminal file paths open in the Smart Viewer through an xterm link provider](decision_log.md#adr-401-terminal-file-paths-open-in-the-smart-viewer-through-an-xterm-link-provider)
-- [ADR-402 — Agents transcript reuses the chat renderer; panel answer from the agent own data](decision_log.md#adr-402-agents-transcript-reuses-the-chat-renderer-panel-answer-from-the-agent-own-data)
-- [ADR-403 — Host the existing MissionInfoSidebar in Files & Terminal via an embed config](decision_log.md#adr-403-host-the-existing-missioninfosidebar-in-files--terminal-via-an-embed-config)
-- [ADR-404 — Guard the Mission look with CSS-level a11y tests; phone Agents window is a list-then-detail sheet](decision_log.md#adr-404-guard-the-mission-look-with-css-level-a11y-tests-phone-agents-window-is-a-list-then-detail-sheet)
-- [ADR-405 — Info sidebar never overflows; gone Outputs files are hidden](decision_log.md#adr-405-info-sidebar-never-overflows-gone-outputs-files-are-hidden)
-- [ADR-406 — Mission document links open in the Info sidebar Viewer; a read-only probe keeps dead paths from being links](decision_log.md#adr-406-mission-document-links-open-in-the-info-sidebar-viewer-a-read-only-probe-keeps-dead-paths-from-being-links)
-- [ADR-407 — One row type size, shared column layout, Agents pill in the Environment card](decision_log.md#adr-407-one-row-type-size-shared-column-layout-agents-pill-in-the-environment-card)
-- [ADR-408 — Mission follow-up: five fixes](decision_log.md#adr-408-mission-follow-up-five-fixes)
-- [ADR-409 — HTML preview loads page resources through a bounded client loader and an assetOf server rule](decision_log.md#adr-409-html-preview-loads-page-resources-through-a-bounded-client-loader-and-an-assetof-server-rule)
-- [ADR-410 — Terminal file links: touch answers from the probe cache, spec 106 asserts post-565 behaviour](decision_log.md#adr-410-terminal-file-links-touch-answers-from-the-probe-cache-spec-106-asserts-post-565-behaviour)
-- [ADR-411 — Join wrapped terminal paths into one logical line, hard wraps only by a conservative heuristic](decision_log.md#adr-411-join-wrapped-terminal-paths-into-one-logical-line-hard-wraps-only-by-a-conservative-heuristic)
-- [ADR-412 — Readiness banner: Codex is info, Standalone skips plugin checks](decision_log.md#adr-412-readiness-banner-codex-is-info-standalone-skips-plugin-checks)
-- [ADR-413 — ListLoadErrorState on a dark glass panel](decision_log.md#adr-413-listloaderrorstate-on-a-dark-glass-panel)
-- [ADR-414 — Reconcile B7, G2, H1 and I5 audit findings](decision_log.md#adr-414-reconcile-b7-g2-h1-and-i5-audit-findings)
-- [ADR-415 — Standalone view: no actions.json means plain Claude only](decision_log.md#adr-415-standalone-view-no-actionsjson-means-plain-claude-only)
-- [ADR-416 — Standalone view drops the Intent Wizard; New task opens its dialog](decision_log.md#adr-416-standalone-view-drops-the-intent-wizard-new-task-opens-its-dialog)
-- [ADR-417 — Readable worktree names via {task.slug} and {task.short_id}](decision_log.md#adr-417-readable-worktree-names-via-taskslug-and-taskshort_id)
-- [ADR-418 — One assembled event-log reader for both plugin layouts](decision_log.md#adr-418-one-assembled-event-log-reader-for-both-plugin-layouts)
-- [ADR-419 — Condense re-export comment to stay at the size limit](decision_log.md#adr-419-condense-re-export-comment-to-stay-at-the-size-limit)
-- [ADR-420 — Nudge echo is absorbed; self-report checked before nudging](decision_log.md#adr-420-nudge-echo-is-absorbed-self-report-checked-before-nudging)
-- [ADR-421 — Triage page: one aggregated list, include-set filters, saved view](decision_log.md#adr-421-triage-page-one-aggregated-list-include-set-filters-saved-view)
-- [ADR-422 — Fix-now task link lives on the task, not in triage.jsonl](decision_log.md#adr-422-fix-now-task-link-lives-on-the-task-not-in-triagejsonl)
-- [ADR-423 — Triage help is framework-only and honest about Fix now](decision_log.md#adr-423-triage-help-is-framework-only-and-honest-about-fix-now)
-- [ADR-424 — Boolean default:true opens pre-checked; slash_command takes fixed plain flags](decision_log.md#adr-424-boolean-defaulttrue-opens-pre-checked-slash_command-takes-fixed-plain-flags)
-- [ADR-425 — SmartViewer follows every relative file link in-pane](decision_log.md#adr-425-smartviewer-follows-every-relative-file-link-in-pane)
-- [ADR-426 — Mermaid renders at natural size with page-matched theme](decision_log.md#adr-426-mermaid-renders-at-natural-size-with-page-matched-theme)
-- [ADR-427 — Triage card and detail dialog adopt the New Task sheet look; equal-height cards](decision_log.md#adr-427-triage-card-and-detail-dialog-adopt-the-new-task-sheet-look-equal-height-cards)
-- [ADR-428 — Markdown editor loads real table/task/image/code-fence nodes with GFM-safe serializers](decision_log.md#adr-428-markdown-editor-loads-real-tabletaskimagecode-fence-nodes-with-gfm-safe-serializers)
-- [ADR-429 — Triage page: dark project lanes of rows instead of cards](decision_log.md#adr-429-triage-page-dark-project-lanes-of-rows-instead-of-cards)
-- [ADR-430 — Reconcile D-layer, D1, H1, H2 compliance findings](decision_log.md#adr-430-reconcile-d-layer-d1-h1-h2-compliance-findings)
-- [ADR-431 — Inbox wears the Triage dark-glass look; project groups fold and reorder](decision_log.md#adr-431-inbox-wears-the-triage-dark-glass-look-project-groups-fold-and-reorder)
-- [ADR-432 — Triage: one orange behind-origin alert with a popover, darker severity legend](decision_log.md#adr-432-triage-one-orange-behind-origin-alert-with-a-popover-darker-severity-legend)
-- [ADR-433 — Triage lanes: solid background, spacing, hover strip on the right](decision_log.md#adr-433-triage-lanes-solid-background-spacing-hover-strip-on-the-right)
-- [ADR-434 — Triage rows: round severity number on the right, fixed action zone, row bars, summary pills](decision_log.md#adr-434-triage-rows-round-severity-number-on-the-right-fixed-action-zone-row-bars-summary-pills)
-- [ADR-435 — Switch the webui project to the per-run event-file layout](decision_log.md#adr-435-switch-the-webui-project-to-the-per-run-event-file-layout)
-- [ADR-436 — Split instantKey out of event-log-assemble.ts](decision_log.md#adr-436-split-instantkey-out-of-event-log-assemblets)
-- [ADR-437 — Corroborate a transcript Run-ID footer from origin/main as well as the working tree](decision_log.md#adr-437-corroborate-a-transcript-run-id-footer-from-originmain-as-well-as-the-working-tree)
-- [ADR-438 — Keep tables intact through the markdown editor round trip](decision_log.md#adr-438-keep-tables-intact-through-the-markdown-editor-round-trip)
-- [ADR-439 — HTML preview scrolls #fragment links inside the frame](decision_log.md#adr-439-html-preview-scrolls-fragment-links-inside-the-frame)
-- [ADR-440 — Markdown images resolve through the file route](decision_log.md#adr-440-markdown-images-resolve-through-the-file-route)
-- [ADR-441 — Triage owns its project filter](decision_log.md#adr-441-triage-owns-its-project-filter)
-- [ADR-442 — Reminders UI mockups before any build](decision_log.md#adr-442-reminders-ui-mockups-before-any-build)
-- [ADR-443 — Reminder data only through reminder_cli.py](decision_log.md#adr-443-reminder-data-only-through-reminder_clipy)
-- [ADR-444 — Inbox entries as compact Triage rows + detail dialog](decision_log.md#adr-444-inbox-entries-as-compact-triage-rows--detail-dialog)
-- [ADR-445 — Reminders and expired parks live in the Inbox; the sidebar count is the alert](decision_log.md#adr-445-reminders-and-expired-parks-live-in-the-inbox-the-sidebar-count-is-the-alert)
-- [ADR-446 — Reminder mail: in-process timer, claim-before-send ledger, pinned SMTP library](decision_log.md#adr-446-reminder-mail-in-process-timer-claim-before-send-ledger-pinned-smtp-library)
-- [ADR-447 — Inbox reminders follow-ups: unreadable badge, exact Triage deep link, no-triage-log is not an error](decision_log.md#adr-447-inbox-reminders-follow-ups-unreadable-badge-exact-triage-deep-link-no-triage-log-is-not-an-error)
-- [ADR-448 — Scope the proposal-review window as a four-unit campaign](decision_log.md#adr-448-scope-the-proposal-review-window-as-a-four-unit-campaign)
-- [ADR-449 — decisions-proposed.md accepts the daemon header form](decision_log.md#adr-449-decisions-proposedmd-accepts-the-daemon-header-form)
-- [ADR-450 — Structured proposal view as a client-only read-only display model](decision_log.md#adr-450-structured-proposal-view-as-a-client-only-read-only-display-model)
-- [ADR-451 — Reject proposals under the decisions lock, with an audit line](decision_log.md#adr-451-reject-proposals-under-the-decisions-lock-with-an-audit-line)
-- [ADR-452 — Countersign logs only the operator line](decision_log.md#adr-452-countersign-logs-only-the-operator-line)
-- [ADR-453 — Evidence-line quote grammar](decision_log.md#adr-453-evidence-line-quote-grammar)
-- [ADR-454 — Org proposal decisions: guard, own audit record, stale-entry digest, text rules](decision_log.md#adr-454-org-proposal-decisions-guard-own-audit-record-stale-entry-digest-text-rules)
-- [ADR-455 — Close the limits left by org-proposals-hardening](decision_log.md#adr-455-close-the-limits-left-by-org-proposals-hardening)
-- [ADR-456 — Guard e2e specs against touching a real ~/.claude/leads and normalise fixture EOL in tests](decision_log.md#adr-456-guard-e2e-specs-against-touching-a-real-claudeleads-and-normalise-fixture-eol-in-tests)
-- [ADR-457 — Resolve the operator's own words as evidence on the server, fail closed](decision_log.md#adr-457-resolve-the-operators-own-words-as-evidence-on-the-server-fail-closed)
-- [ADR-458 — Rejected lead decisions go to an org-wide decisions-rejected.md; countersign takes a note](decision_log.md#adr-458-rejected-lead-decisions-go-to-an-org-wide-decisions-rejectedmd-countersign-takes-a-note)
-- [ADR-459 — File-line and journal-event evidence pointers](decision_log.md#adr-459-file-line-and-journal-event-evidence-pointers)
-- [ADR-460 — Move the backend to @hono/node-server 2.x](decision_log.md#adr-460-move-the-backend-to-hononode-server-2x)
-- [ADR-461 — One purple assistant pill per board card](decision_log.md#adr-461-one-purple-assistant-pill-per-board-card)
-- [ADR-462 — Verify the assistant-session launch assumptions by live runs before building](decision_log.md#adr-462-verify-the-assistant-session-launch-assumptions-by-live-runs-before-building)
-- [ADR-463 — A missing reminder tool is a quiet setup state, not a fault](decision_log.md#adr-463-a-missing-reminder-tool-is-a-quiet-setup-state-not-a-fault)
-- [ADR-464 — Task create resolves a missing cwd from the project, never from the server's own directory](decision_log.md#adr-464-task-create-resolves-a-missing-cwd-from-the-project-never-from-the-servers-own-directory)
+- ADR-001 2026-04-10 Dynamic CORS origin matching for localhost
+- ADR-002 2026-04-11 Injectable FileSystemDeps for testability
+- ADR-003 2026-04-11 Standalone NDJSON parser as separate module
+- ADR-004 2026-04-11 PID file for orphan detection across restarts
+- ADR-005 2026-04-11 Task actions — Close + Delete (no Cancel)
+- ADR-006 2026-04-11 Autonomy as per-project setting (not chat toggle)
+- ADR-007 2026-04-11 task_updated event for description edits
+- ADR-008 2026-04-11 Path traversal prevention in doc-index
+- ADR-009 2026-04-12 Persistent Claude CLI Process via --input-format stream-json
+- ADR-010 2026-04-12 Companion MarkdownContent Port (MIT) for chat rendering
+- ADR-012 2026-04-13 Rule-based phase detection via classify_phase.py
+- ADR-013 2026-04-13 Persist requested phase on task_created events; close NewIssueModal classify race
+- ADR-014 2026-04-13 Fold tool_result into tool_use by toolUseId — live and persisted
+- ADR-015 2026-04-13 Extract AskUserQuestion nested schema + dedupe streaming against persisted
+- ADR-016 2026-04-13 Kill content_block persistence + displayContent guard + AskUserCard redesign + cla…
+- ADR-017 2026-04-13 Correct AskUserQuestion schema path (options direct, multiSelect boolean) + orange…
+- ADR-018 2026-04-13 Reset displayContent per assistant event + inbox id = toolUseId + dev-restart helper
+- ADR-019 2026-04-13 tool_result blocks unblock AskUserQuestion + inbox latency + plugin scope + ADR bu…
+- ADR-020 2026-04-13 Persist task_cancelled / work_completed / task_updated to events.jsonl
+- ADR-021 2026-04-13 Inbox projectId + replay + collapse AskUserQuestion noise + model/effort wire-through
+- ADR-022 2026-04-13 Mid-task mode switching via --resume + autonomy sync to shipwright_run_config.json
+- ADR-023 2026-04-13 Revert iterate-7 tool_result send (API 400) + inbox filter + model selector fixes…
+- ADR-024 2026-04-13 Inbox dedupe by normalized question + zombie-task filter (no live process)
+- ADR-025 2026-04-13 Revert 11.1 zombie filter + show latest pending inbox item per task
+- ADR-027 2026-04-15 Iterate 14 omnibus — phase cleanup, multi-question inbox, pipeline entry, consti…
+- ADR-028 2026-04-15 Iterate 14.7 — Post-launch fixes, multi-project kanban, interrupted task status
+- ADR-029 2026-04-17 Last-write-wins chatStore + spawn indicator sans message-gate + AUQ submit error s…
+- ADR-030 2026-04-18 Mid-task model switch pending-target UX + spawn indicator task-undefined + empty-p…
+- ADR-031 2026-04-18 Second-round UAT fixes: new-task model precedence, ghost bubble, resume UX
+- ADR-032 2026-04-18 Multi-select split(', ') bug + notBlocked banner slimmed + switch timeout 15s->30s
+- ADR-034 2026-04-19 External-launch pivot (Plan D'' variant a)
+- ADR-035 2026-04-20 Iterate 2 — title integration via `--name`, rendering libs, and doc-sync strategy
+- ADR-036 2026-04-20 Visibility gate = profile.stack.frontend presence...
+- ADR-037 2026-04-20 (a) synthesize server-side. Deterministic...
+- ADR-038 2026-04-20 (a) incremental migration. CURRENT_SCHEMA_VERSION=2; v1...
+- ADR-039 2026-04-20 New TS module lib/classifyPhase.ts (project-agnostic,...
+- ADR-040 2026-04-20 All 39 findings accepted and integrated. 10...
+- ADR-041 2026-04-20 Parser interface names stay product-shaped (text/title/name/mode)
+- ADR-042 2026-04-20 System visibility is a single global localStorage key, not per-task
+- ADR-043 2026-04-20 Attachment rendering keyed off payload presence, not a mime sniff
+- ADR-044 2026-04-20 Iterate 3 — design overhaul, project↔task wiring, configurable actions, 3-pane…
+- ADR-045 2026-04-23 Adopt phase exposed via New Task (one-shot, server-gated)
+- ADR-046 2026-04-23 Launch route routes through substitutePlaceholders with full action context
+- ADR-047 2026-04-23 substitutePlaceholders flattens POSIX line-continuations for cross-shell safety
+- ADR-048 2026-04-23 Command template uses --add-dir (the real Claude CLI flag), not --project-root
+- ADR-049 2026-04-23 ADR-049: {cd.prefix} placeholder for shell-aware cwd injection
+- ADR-050 2026-04-23 ADR-050: Route language-mermaid fences in markdown to MermaidRenderer
+- ADR-051 2026-04-23 ADR-051: Extend cd-prefix to legacy buildCopyCommands (Resume/Fork)
+- ADR-052 2026-04-23 ADR-052: Move MermaidRenderer memo to DOM dataset for StrictMode resilience
+- ADR-053 2026-04-23 ADR-053: Hoist ReactMarkdown config to module scope + memo MermaidRenderer
+- ADR-054 2026-04-23 ADR-054: Chat bubble rendering aligned with mockup (6 AC bundle)
+- ADR-055 2026-04-23 Chat-followups: fold tool_result, auto-scroll fix, skill chip, snapshot filter (4…
+- ADR-056 2026-04-23 Chat-livetest-2: SkillCard + phase-on-create + GitHub-md + TodoWriteCard (4 follow…
+- ADR-057 2026-04-23 Unified VS Code-style task list for TodoWrite + TaskCreate + TaskUpdate
+- ADR-058 2026-04-24 WebUI three-fix bundle: stuck Awaiting-launch state, chat padding, system pills
+- ADR-059 2026-05-01 VS Code .code-workspace auto-generated on POST /api/projects
+- ADR-060 2026-05-01 Render Claude Code background-task notifications as a status chip, not a raw user…
+- ADR-061 2026-05-01 Left-align all system chips and add active-scroll guard to useAutoScroll
+- ADR-062 2026-05-01 Stabilize virtualized transcript with getItemKey + animation-frame measurements
+- ADR-065 2026-05-01 Filter null-rendering events out of virtualized transcript list
+- ADR-066 2026-05-02 Persistent virtualizer measurement cache + first-visit warmup
+- ADR-068 2026-05-04 ADR-068-A1: Embedded-terminal auto-launch via WS data-frame + disk-backed scrollba…
+- ADR-070 2026-05-06 v0.8.2 polish — Spec 74 modal flake fix + xterm dark theme + Ctrl+V parity + pas…
+- ADR-071 2026-05-07 VITE_HOST opt-in for multi-device dev-server access (Tailscale / LAN)
+- ADR-072 2026-05-07 HONO_HOST opt-in: backend default-binds loopback, opt-in for non-loopback
+- ADR-073 2026-05-07 v0.8.3 — Real Ctrl+V image-paste via attachCustomKeyEventHandler + clipboard.rea…
+- ADR-074 2026-05-07 v0.8.4 — Trusted-Origin gate honors HONO_HOST + WEBUI_TRUSTED_ORIGINS opt-in (Ta…
+- ADR-075 2026-05-08 v0.8.5 — terminal fixes + Ctrl+V handler revert (5 ACs across 4 stages)
+- ADR-076 2026-05-08 v0.8.6 — terminal reattach regressions + TaskCard CTA cleanup; v0.8.5-discipline…
+- ADR-076a 2026-05-08 (amendment): v0.8.6 AC-2 root cause was ConPTY READLINE redraw on no-op resize, no…
+- ADR-078 2026-05-08 v0.8.8 — new-plain Resume fix + cli-compat robustness (4 ACs, 1 day, ship-after-…
+- ADR-080 2026-05-09 Type-system isolation between workspaces (retire 4-baseline-error carve-out)
+- ADR-081 2026-05-10 SHIPWRIGHT_NETWORK_PROFILE env-flag (local | tailscale | open) for dev-server bind…
+- ADR-082 2026-05-10 Wire .env.local into both dev-server processes (tsx --env-file-if-exists + vite lo…
+- ADR-083 2026-05-11 v0.9.1 — wire boot-time Trusted-Origin policy into WS upgrade gate (single sourc…
+- ADR-084 2026-05-11 v0.9.2 — EmbeddedTerminal StrictMode mount-race fixes (readonly banner grace + x…
+- ADR-085 2026-05-11 v0.9.3 — Resume click on idle new-plain converges to active (scope mtime-decay t…
+- ADR-088 2026-05-11 Iterate A — Server-side @xterm/headless mirror behind feature flag (default off)
+- ADR-089 2026-05-11 Iterate B — replay_snapshot WS envelope + default-on flag flip + snapshot-store…
+- ADR-087 2026-05-12 Cell-state snapshot replay supersedes byte-stream chunked replay (Iterate C — re…
+- ADR-090 2026-05-12 Post-campaign E2E verification matrix for headless-terminal-refactor (Iterate D…
+- ADR-092 2026-05-12 Iterate E — Live-pty replay fix via serialize-on-attach + snapshot-on-detach (cl…
+- ADR-094 2026-05-13 Wizard stack-profile step renders from /api/profiles instead of hardcoded array
+- ADR-095 2026-05-13 Claude TUI flicker workaround (CLAUDE_CODE_NO_FLICKER env injection) + Resume-butt…
+- ADR-096 2026-05-13 Iterate H — Snapshot preservation on pty death + TaskCard Resume gating
+- ADR-098 2026-05-13 Iterate J — Restore `CLAUDE_CODE_NO_FLICKER=1` default to opt-out (reverts ADR-0…
+- ADR-100 2026-05-14 ExternalTask 13-field extension for leadwright daemon routing/claim
+- ADR-101 2026-05-15 WebUI Triage Tab + Promote bridge (FR-01.30, ADR-101)
+- ADR-102 2026-05-15 Triage tab: white-surface cards + wizard-matched dialogs
+- ADR-103 2026-05-15 Close task redirects to the task board
+- ADR-104 2026-05-15 Terminal remount-smear fix + reset banner
+- ADR-105 2026-05-15 TaskCard project-identity pill
+- ADR-106 2026-05-15 Triage write 500 fix — lock-collision + self-deadlock
+- ADR-107 2026-05-15 Decouple the embedded-terminal pty host from the Hono server process
+- ADR-108 2026-05-16 Replay drain gate replaces ADR-099 atlas machinery (Bug B smear fix)
+- ADR-109 2026-05-16 convertEol:false — fix Bug B left-column terminal smear (supersedes ADR-093)
+- ADR-110 2026-05-16 Remove the Resume-CTA activity gate; one-shot inject guard + Copy Resume command
+- ADR-111 2026-05-17 Remove orphaned Resume-CTA liveness-gate code
+- ADR-112 2026-05-18 Move-to-Backlog endpoint + In-Progress→draft state flip
+- ADR-113 2026-05-18 Inbox surfaces waiting terminal pickers + focuses terminal on Inbox click
+- ADR-114 2026-05-18 Embedded-terminal keyboard copy/paste via attachCustomKeyEventHandler
+- ADR-115 2026-05-19 oxlint replaces the dead lint script; CORS test env-isolated via vi.hoisted
+- ADR-116 2026-05-20 Triage Tab gains launchPayload rendering + Fix-now CTA (WebUI counterpart to shipw…
+- ADR-117 2026-05-21 Skip WS reconnect on clean close of a replay-only attach
+- ADR-118 2026-05-21 Triage Fix-now opens NewIssueModal (lifted to TriagePage); 4 phase slashes namespa…
+- ADR-119 2026-05-22 Phase 0f: clear F4-F7 ADR-bloat / arch-marker / CLAUDE.md hygiene
+- ADR-120 2026-05-22 Hono SPA fallback to client/dist/index.html for non-/api GETs
+- ADR-121 2026-05-22 Thread projectId through FixNowIntent → NewIssueModal
+- ADR-122 2026-05-23 VS Code-aligned terminal selection + copy-on-mouseup + mouse-mode hint
+- ADR-123 2026-05-23 Auto-focus xterm on Terminal tab activation
+- ADR-124 2026-05-26 InboxPage split into sections + useInboxData hook (Campaign C — C7)
+- ADR-125 2026-05-26 Campaign C / C5 — EmbeddedTerminal.tsx split into shell + extracted modules
+- ADR-126 2026-05-26 Split BubbleTranscript.tsx into stable-props sub-modules (Campaign C, C3)
+- ADR-127 2026-05-23 doc-sync follows file-map move out of CLAUDE.md
+- ADR-128 2026-05-23 Retroactively backfill work_completed events for 14 chore/docs commits
+- ADR-129 2026-05-25 One-finger pan-to-scroll in the embedded xterm
+- ADR-130 2026-05-25 Drop OR-fallback that defeated .gitignore directory-form negations
+- ADR-131 2026-05-26 NewIssueModal split into ModalShell + 3 mode-specific modals
+- ADR-132 2026-05-27 C5 EmbeddedTerminal-split E2E backfill (auto-execute + ptyReused regression fence)
+- ADR-133 2026-05-26 TaskDetailHeader split into stable-props sub-components
+- ADR-134 2026-05-27 API contract sweep as in-memory vitest suite
+- ADR-135 2026-05-26 Superpowers anti-slop PR template + per-source Acknowledgments block
+- ADR-136 2026-05-27 actionId-aware phase pill resolution; new-iterate never derives from title
+- ADR-137 2026-05-27 ready.ptyReused semantics refined — hadPriorWriter (atomic snapshot inside attac…
+- ADR-138 2026-05-29 Render mode / pr-link / stop-hook JSONL events + intent-based scroll detach
+- ADR-139 2026-05-27 WS-upgrade-handler split (ADR-103 retirement candidate #1 partially landed)
+- ADR-140 2026-05-30 Diagnostics Launchers removed; Triage header aligned to Inbox/Projects
+- ADR-141 2026-05-30 PR card bubble parity + open/merged badge via gh
+- ADR-142 2026-05-30 Separate DocumentMarkdown renderer for file preview (controlled HTML)
+- ADR-143 2026-05-31 Re-open endpoint targets draft, preserving the session
+- ADR-144 2026-05-31 SmartViewer pop-out opens a centered in-app modal, not a new browser tab
+- ADR-145 2026-05-31 WS ping/pong liveness keepalive reaps stale terminal writer slots
+- ADR-146 2026-05-25 Campaign C, C1: CLAUDE.md verification (Phase-0f organic outcome)
+- ADR-147 2026-05-25 Accept pty-manager.ts as deep module; baseline state=exception
+- ADR-148 2026-06-03 WebUI writes campaign lifecycle status (Triage "Start Campaign" action)
+- ADR-149 2026-06-02 All-Projects create-menu is a project-first cascade
+- ADR-150 2026-06-02 Campaigns lane is read+copy-launch; copy-command MVP over Continue-Pipeline auto-i…
+- ADR-151 2026-06-03 Campaign autonomous launch via a server-built command + body-only campaignSlug
+- ADR-152 2026-06-03 Campaign lane cards collapse by default + per-slug persisted; lane height-capped s…
+- ADR-153 2026-06-03 Campaigns lane filters on a producer-owned lifecycle status (Option B consumer sid…
+- ADR-154 2026-06-03 Envelope preserves frontmatter + line-endings across the markdown round-trip
+- ADR-155 2026-06-03 SmartViewer in-app Markdown editor + first project-file write surface
+- ADR-156 2026-06-03 Separate Range-streaming /media route for video; /file left atomic
+- ADR-157 2026-06-04 Parse campaign Sub-Iterates table by header + strip Markdown emphasis
+- ADR-158 2026-06-04 One-click single campaign sub-iterate launch (server-built command)
+- ADR-159 2026-06-04 Markdown editor formatting toolbar (headless TipTap -> explicit button bar)
+- ADR-160 2026-06-05 Hide done==total campaigns from the lane even on a stale active lifecycle
+- ADR-161 2026-06-07 Accept deliberate Phase-B security-scan activation (A5.6 dormant-trigger)
+- ADR-162 2026-06-07 Touch-scroll falls back to a no-op inside DECSET-1049 alt-buffer (Claude Code TUI)
+- ADR-163 2026-06-07 Touch-scroll routes by xterm buffer type: alt-buffer → pty arrow-keystrokes, nor…
+- ADR-164 2026-06-08 Campaign attached-run guard via loop_state.json + server-side double-launch enforc…
+- ADR-165 2026-06-08 Force full-viewport refresh after replay-drain settle
+- ADR-166 2026-06-08 WebUI triage reader unions tracked ∪ outbox; status writes residence-derived
+- ADR-167 2026-06-09 Live per-step in_progress overlay derived from loop_state.json
+- ADR-168 2026-06-09 Scroll-triggered full-viewport WebGL repaint (table smear fix)
+- ADR-169 2026-06-10 pendingDelivery as route enrichment parity-gated against the real triage CLI
+- ADR-170 2026-06-11 Project Campaigns-board status from the tracked event log
+- ADR-171 2026-06-11 Custom-action slash_command fuses description into the launch prompt
+- ADR-172 2026-06-12 Condense agent_docs (architecture.md + conventions.md) to ADR-anchored pointers
+- ADR-173 2026-06-12 Vendor an OpenRouter Tier-3 PR reviewer into the WebUI (align to monorepo B4.5 Pha…
+- ADR-174 2026-06-13 Flat campaign card + non-clipping list view
+- ADR-175 2026-06-12 Manual board dismiss/restore for campaigns (webui-owned quittance, not producer st…
+- ADR-176 2026-06-12 Reconcile detective audit G2 + H1/H2
+- ADR-177 2026-06-12 Reconcile post-v0.18.0 detective-audit findings B7/F5/G2
+- ADR-178 2026-06-13 Document the automerge convention-impact drop in conventions.md (F5)
+- ADR-179 2026-06-13 README leads with production single-process install
+- ADR-180 2026-06-13 Strip parent/child Claude-session env markers from embedded-terminal pty spawn
+- ADR-181 2026-06-13 Thorough guide.md correctness audit + package.json version align
+- ADR-182 2026-06-13 Correct stale .webui/ path in live spec (post-v0.17.0 rename)
+- ADR-183 2026-06-14 Actions-config upload surface reused in the project edit modal; upload-route slash…
+- ADR-184 2026-06-14 Reconcile detective-audit D3/G2/H1 (responsive iterates)
+- ADR-185 2026-06-14 Phone responsive view: sidebar overlay drawer + on-screen terminal key bar
+- ADR-186 2026-06-14 Self-heal ~/.claude.json at deploy END, not only Step 0
+- ADR-187 2026-06-14 Deploy-time self-heal of corrupt ~/.claude.json
+- ADR-188 2026-06-14 Tablet responsive view (≤1023px) — compact band, persistent-PanelGroup detail
+- ADR-189 2026-06-14 Tablet-view polish: bidirectional rail collapse, bottom safe-area, greedy list-tit…
+- ADR-190 2026-06-14 Repaint embedded terminal on window focus / visibility regain
+- ADR-191 2026-06-14 Tighten bloat baseline ceiling for terminal/routes.ts (620 to 509)
+- ADR-192 2026-06-15 Mobile/tablet layout polish: portal-slot top bar + extracted board status filter
+- ADR-193 2026-06-15 Phone header polish: content-width top-bar dropdown + flat '+ New' drill-down
+- ADR-194 2026-06-15 Read-only narrow replay corruption: resize terminal to the snapshot's cols/rows be…
+- ADR-195 2026-06-15 Trailing repaint after terminal reflow (alt-buffer input-box fix)
+- ADR-196 2026-06-15 Touch-scroll replicates the mouse wheel (synthetic WheelEvent on term.element), su…
+- ADR-197 2026-06-16 Markdown editor parses raw HTML (html:true)
+- ADR-198 2026-06-17 Beta branding + issue templates + server typecheck script
+- ADR-199 2026-06-17 Scrub residual PII + close the *.md.lock gitignore gap
+- ADR-200 2026-06-17 Sync vendored gates to monorepo fail-closed fixes
+- ADR-201 2026-06-19 Deploy + autostart scripts run npm install before build
+- ADR-202 2026-06-20 Mobile/touch terminal UX: condense phone header, buffer-first touch-scroll, data-d…
+- ADR-203 2026-06-22 Data-independent activation repaint for idle terminal tab-switch
+- ADR-204 2026-06-23 Reopen a Done card dragged out of the Done column
+- ADR-205 2026-06-23 Disable DragOverlay drop animation on the board
+- ADR-206 2026-06-23 Runtime renderer override to isolate the WebGL smear root cause
+- ADR-207 2026-06-27 CodeQL config hardening + qCmd CommandLineToArgvW quoting
+- ADR-208 2026-06-27 Mobile modal touch-safety: iOS focus-zoom + footer button symmetry
+- ADR-209 2026-06-27 Repaint the embedded terminal on every WebGL texture-atlas mutation
+- ADR-210 2026-06-28 BP-1 WebUI traceability backfill: classify all events + close NOT-VERIFIED FRs
+- ADR-211 2026-06-28 WebUI compliance reformat + reconciliation to A (regenerate with current plugin)
+- ADR-212 2026-06-28 Bump 7 dependencies to clear Trivy high+medium CVEs (light Security dimension)
+- ADR-213 2026-06-28 Light the Security dimension via AR-10 SARIF ingest (0 high/critical to A99)
+- ADR-214 2026-06-29 Reconcile detective-audit B7/D3/G2/H2 post-v0.21.0
+- ADR-215 2026-06-30 Empirical Playwright coverage of both Grade render sites + absence
+- ADR-216 2026-06-30 Surface per-project compliance Grade by parsing dashboard.md
+- ADR-217 2026-06-30 Clear OSV/Scorecard dependency advisories via lockfile-only bumps
+- ADR-218 2026-06-30 Suppress Semgrep audit-rule FPs; converge dashboard/GitHub/triage
+- ADR-219 2026-07-01 Pre-launch pty size-sync
+- ADR-220 2026-07-06 Create dialogs: collapse below-Description area into a gray 'More options' section
+- ADR-221 2026-07-06 Normalise paste-artifact quoting on filesystem paths at the input boundary
+- ADR-222 2026-07-06 macOS/Linux production rebuild+restart parallel to the Windows scripts
+- ADR-223 2026-07-06 Playwright browser E2E for project-delete cascade
+- ADR-224 2026-07-06 Project delete cascade-removes its tasks (no phantom Unassigned row)
+- ADR-225 2026-07-06 Drop the wizard clipboard Paste button; guide manual paste
+- ADR-226 2026-07-06 Redraw-proof terminal copy cache
+- ADR-227 2026-07-06 Embedded terminal appearance: faithful truecolor + mirror Claude Code (supersedes…
+- ADR-228 2026-07-07 Heal WebGL atlas corruption with clearTextureAtlas (model clear), not term.refresh
+- ADR-229 2026-07-07 OSC 52 as the sole terminal copy path
+- ADR-230 2026-07-07 Don't forward right-click to the pty
+- ADR-231 2026-07-08 Board + List default order = Last Modified (desc)
+- ADR-232 2026-07-08 Reconcile detective-audit B7/D3/G2/H1/H2 post-v0.21.0
+- ADR-233 2026-07-08 Flip webui diff-coverage gate to hard-block + SHA-pin the composite action
+- ADR-234 2026-07-08 Two-tone More-options panel (grey header, lighter body, white fields)
+- ADR-235 2026-07-09 run_config.mode awareness + SHIPWRIGHT_WEBUI spawn marker
+- ADR-236 2026-07-09 Single-session master-launch via masterRun launch branch + pending-auto-launch han…
+- ADR-237 2026-07-09 Single-session pipeline board is a campaign-like card
+- ADR-238 2026-07-09 Single-session pipeline cross-surface E2E capstone (flow 99)
+- ADR-239 2026-07-11 Empty stack.frontend {} is backend-only in the boot preview-coherence check (F32)
+- ADR-240 2026-07-10 CLAUDE.md guards + architecture rules become a one-line index
+- ADR-241 2026-07-11 DELETE kills the live pty before wiping; SnapshotStore.clear fences the write queue
+- ADR-242 2026-07-10 Host the emitted design viewer in-app; bridge Export→worktree write
+- ADR-243 2026-07-11 dev-restart kill scope: structural netstat parse (LISTENING + exact port), IPv6-in…
+- ADR-244 2026-07-11 Isolated-store repair of the two ADR-038 schema E2E guards
+- ADR-245 2026-07-11 Reject a .md-named symlink escape on the markdown write path
+- ADR-246 2026-07-11 install-windows writes the autostart VBS as UTF-16LE (D13/F18)
+- ADR-247 2026-07-11 Master-shadow identity is project-scoped (client) + stamped at launch (server)
+- ADR-248 2026-07-11 Preview child lifecycle: drain stdio, dedup spawn, tree-kill + await-exit
+- ADR-249 2026-07-11 Preview: host-pin the returned URL + reject an invalid dev_server.port (F10/F30)
+- ADR-250 2026-07-11 Win32 Preview spawn: PATHEXT + cmd.exe wrapper, shell:false preserved
+- ADR-251 2026-07-11 PS1 prod start/stop scripts honor $env:PORT like their .sh twins (D14/F35)
+- ADR-252 2026-07-11 ProjectManager tolerates a corrupt projects.json on boot + writes it atomically
+- ADR-253 2026-07-11 Resolve the disk replay snapshot BEFORE spawn() when no live pty exists, so a fres…
+- ADR-254 2026-07-11 Central 409 (ELOCKED) + 400 (invalid_json body) mapping in the shared errorHandler
+- ADR-255 2026-07-11 Run-config stat probe joins the torn-read retry envelope; last-good TTL raised abo…
+- ADR-256 2026-07-11 Strip webui PORT/VITE_PORT/HONO_HOST from the embedded-pty env
+- ADR-257 2026-07-11 sdk-sessions persist merges under lock (3-way) + atomic write
+- ADR-258 2026-07-11 D04 footprint deviation + deferred tombstone follow-ups
+- ADR-259 2026-07-11 D04 non-blocking robustness notes (deferred)
+- ADR-260 2026-07-11 Validate task titles at create + fork with the same rule PATCH applies (F27)
+- ADR-261 2026-07-11 Transcript poller stops on terminal state (state ref) + one poller per page (model…
+- ADR-262 2026-07-11 Transcript poll: terminal states immutable + dirty-checked persist + findByUuid retry
+- ADR-263 2026-07-12 Share the ADR-096 preserve-gate across both snapshot write paths
+- ADR-264 2026-07-19 Mission stage derived from real phase markers; TodoWrite premise falsified empiric…
+- ADR-265 2026-08-13 Mission middle restyle and phone-viewport visual fixes
+- ADR-266 2026-08-15 Remove the retracted .gitignore blanket rule for decision-drops/
+- ADR-267 2026-08-15 Assert the locked ProjectContextStrip, not a project select, on the phone drill-in…
+- ADR-268 2026-08-16 Split 90-phone-responsive.spec.ts for bloat headroom; fix trg-9435df9d touch-safe…
+- ADR-269 2026-08-17 Lead fields: poFeedback PATCH, leadParentTaskId create, ?tag= filter
+- ADR-270 2026-08-17 Complete hono CVE fix: patch bootstrapper/, raise both declared floors
+- ADR-271 2026-08-17 Leads org route — host+secret gated /api/external/org/* family
+- ADR-272 2026-08-18 Beat-register release, last-run staleness, open-register finding
+- ADR-273 2026-08-20 Real transcript content for all nine ActivityCard kinds
+- ADR-274 2026-08-22 Cross-platform prerequisite detection + uv-coupled Python gate
+- ADR-275 2026-08-22 Mission activity-feed classification and identity-recovery fixes
+- ADR-276 2026-08-22 Fix the npx bootstrapper's main-module guard so it runs under a node_modules/.bin…
+- ADR-277 2026-08-22 Fix the npx cold-start: ship cron-parser (+ dep-drift guard), write the server boo…
+- ADR-278 2026-08-22 Readiness gate accepts uv-managed Python, names per-tool installs, and reads legib…
+- ADR-279 2026-08-23 Server readiness probe augments its lookup PATH (mirror of preflight)
+- ADR-280 2026-08-24 Reader-role WS connections may send SGR mouse reports to the shared pty
+- ADR-281 2026-08-26 Blocker recovery only folds into the original card when the current card is unambi…
+- ADR-282 2026-08-25 Mission feed: restore a turn's own words, drop the narration toggle
+- ADR-283 2026-08-26 Grade-result band pill resets to solid-surface tokens
+- ADR-284 2026-08-26 Route grade.py and triage_cli.py through uv run, never a bare system Python
+- ADR-285 2026-08-26 Org page: plain-surface proxy over the existing secret-gated org routes
+- ADR-286 2026-08-27 Bounded pendingNarration carry-forward across non-consuming turns
+- ADR-287 2026-08-27 Replay-only interaction-mode teardown + Reopen WS reconnect
+- ADR-288 2026-09-01 Root cause of the residual embedded-terminal table smear (documented, no fix)
+- ADR-289 2026-08-29 Inline file mentions in the Triage detail popup open a side-by-side viewer
+- ADR-290 2026-08-30 Definite Dialog height + max-content pre width fix triage file-viewer scroll; batc…
+- ADR-291 2026-08-30 Widen the triage file-viewer panel to 1440px total modal width
+- ADR-292 2026-08-31 Reconcile compliance findings B7/H1/H2/H6
+- ADR-293 2026-08-31 Raw HTML block passthrough via a structurally-restricted TipTap node
+- ADR-294 2026-08-31 Mission tab feed staleness, timestamps, banner recognition, scroll direction
+- ADR-295 2026-09-01 Ship's-Log Documents panel + Edit-button decoupling from popOut
+- ADR-296 2026-09-01 Trusted-publishing npm workflow (OIDC) — reverse the no-publish-workflow stance
+- ADR-297 2026-09-02 Board surface for lead-agent work (FR-04.11)
+- ADR-298 2026-09-01 Lead-question inbox kind
+- ADR-299 2026-09-01 Org-page conversation thread (FR-04.42)
+- ADR-300 2026-09-01 Swap the vendored Tier-3 PR-review gate's default model to GLM 5.3
+- ADR-301 2026-09-03 Claim chip + filter keyed on claimedBy, not state
+- ADR-302 2026-09-03 Bootstrapper probe host follows SHIPWRIGHT_NETWORK_PROFILE (webui#415)
+- ADR-303 2026-09-04 Consumed-spend display replaces budget label
+- ADR-304 2026-09-03 Claim-holder launch exception + fresh-disk-read gate
+- ADR-305 2026-09-03 Wire the Org page thread to leadwright's real round store
+- ADR-306 2026-09-03 Log every PR-review decision, not just unknown ones (webui port)
+- ADR-307 2026-09-05 Persisted desktop sidebar collapse + plugin/webui version badges
+- ADR-308 2026-09-05 Chunk pty.write() to stop the macOS large-command hang
+- ADR-309 2026-09-20 Generalize the awaiting_external_start → active liveness flip to every Codex-run…
+- ADR-310 2026-09-06 Claim-authorized launch gets an explicit permission perimeter
+- ADR-311 2026-09-06 State the FR-04.28 lock contract explicitly at both call sites
+- ADR-312 2026-09-06 Decisions-proposed.md countersign — browser surface
+- ADR-313 2026-09-06 Client-side stateless merge for the cross-lead audit timeline
+- ADR-314 2026-09-06 Surface server staleness + beat-register findings on the org card
+- ADR-315 2026-09-06 Off-DOM measured column auto-fit, scoped to the SmartViewer pane
+- ADR-316 2026-09-06 Top-align SmartViewer table cells, scoped only to that pane
+- ADR-317 2026-09-06 Tablet/iPad UX pass: terminal reconnect visibility, title truncation, Ship's Log i…
+- ADR-318 2026-09-07 CI regenerates and diffs the traceability manifest against the commit
+- ADR-319 2026-09-07 CI pin bump for schema v4 manifest support, AC work deferred
+- ADR-320 2026-09-07 Lead-setup wizard: real-verdict re-verification + single write-sequence lock
+- ADR-321 2026-09-07 Origin->Basis rename + Layers column retrofit; 29-vs-35 discrepancy resolved
+- ADR-322 2026-09-07 Reader on manifest v4: accept AC-scoped @covers tags without a false ahead-warning
+- ADR-323 2026-09-07 Tagging backfill: 32/32 FRs bound, coverage 15.75% -> 31.97%
+- ADR-324 2026-09-07 FR-level layer promotion: autonomous, one-way, per-requirement
+- ADR-325 2026-09-08 Reconcile B7/G2/H1/H2 compliance findings
+- ADR-326 2026-09-08 Lead Inventory page: per-lead authority ladder + unclaimed-effect warning
+- ADR-327 2026-09-08 Lead-question 'Discuss in terminal' escape hatch
+- ADR-328 2026-09-08 Traceability manifest gate: advisory severity + CI-opened regen PR
+- ADR-329 2026-09-09 Repo-scoped tsx-watch kill sweep
+- ADR-330 2026-09-09 Gate leadwright board/dialog affordances on useOrgChartPresence(), reuse FR-01.71'…
+- ADR-331 2026-09-09 Compare vendored leadwright schemas against a real checkout, gated on SHIPWRIGHT_L…
+- ADR-332 2026-09-09 Mission Control Tests artifact: per-AC coverage view
+- ADR-333 2026-09-09 Phone touch-target audit + icon-only "+ New" reversal
+- ADR-334 2026-09-09 Delete the traceability-manifest gate instead of tightening it
+- ADR-335 2026-09-11 Reconcile B7/G2/I5 compliance findings
+- ADR-336 2026-09-11 Distinct list load-error state; run-mode default fixed to standalone
+- ADR-337 2026-09-11 Move FR-01.31/33/35 provenance notes after their bullets so spec_parser recognizes…
+- ADR-338 2026-09-11 Port local-wins status precedence into the WebUI triage composer
+- ADR-339 2026-09-12 ModalShell flex height-chain + Triage phone spacing/collapse
+- ADR-340 2026-09-16 Codex CLI as an alternate task runtime
+- ADR-341 2026-09-16 Route the codex probe through win32-spawn's shim resolver, not defaultRun
+- ADR-342 2026-09-17 Mission feed plain-language rendering + TDD gate-stamp exclusion
+- ADR-343 2026-09-19 Fix empty phase on triage-promote + unprefixed SKILL.md path in Codex launch prompt
+- ADR-344 2026-09-19 Fix Codex launch failing on Windows PowerShell 7 (PSReadLine multi-line buffer cor…
+- ADR-345 2026-09-19 Live Codex model catalog for the New Iterate launch form
+- ADR-346 2026-09-19 Codex More-options panel: real Plan review / Review overrides, Implementation mode…
+- ADR-347 2026-09-19 Codex-runtime terminal flicker: two upstream causes, one fixed here
+- ADR-348 2026-09-19 Fix invisible phase description text in the New-Project wizard plan card
+- ADR-349 2026-09-20 Mission activity feed: transcript fidelity fixes
+- ADR-350 2026-09-23 Codextender integration mode for Codex-runtime tasks
+- ADR-351 2026-09-24 Disable Plan review / Review model fields under Codextender integration mode
+- ADR-352 2026-09-26 Re-sync webui AGENTS.md with monorepo Codex operating contract
+- ADR-353 2026-09-26 Remove the Codex Implementation-model override field
+- ADR-354 2026-09-26 Codextender launches set CLAUDE_CODE_MAX_CONTEXT_TOKENS from the proxy's declared…
+- ADR-355 2026-09-26 Mission feed subrunner card + polish items
+- ADR-356 2026-09-26 Gate the runtime badge and the board's Claim filter on their own presence signals
+- ADR-357 2026-09-28 Codextender launches unset CLAUDE_CODE_MAX_CONTEXT_TOKENS on probe-miss and set CL…
+- ADR-358 2026-09-28 35-no-chat-panel.spec.ts deletes its own fixture task; title-bar-full-bleed.spec.t…
+- ADR-359 2026-09-28 Mission-tab completeness fixes (6 defects, real-session-driven)
+- ADR-360 2026-09-28 Close 3 open Tier-1 phase-quality FAILs (design C1/D1, iterate W3)
+- ADR-361 2026-09-29 Cohesive campaign selector module
+- ADR-362 2026-09-29 Render the scheduler's readiness verdict; never re-derive it
+- ADR-363 2026-09-29 Codextender launches pin ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL to the launch…
+- ADR-364 2026-09-30 Probe PowerShell once per test file and fail loud in CI
+- ADR-365 2026-10-01 Opt-in HTTPS via tailscale serve for secure-context paste
+- ADR-366 2026-10-02 Bind loopback when the tailscale HTTPS front is on
+- ADR-367 2026-10-08 Tablet lanes share width; Smart Viewer on demand; soft-keyboard viewport fit
+- ADR-368 2026-10-09 Extract lane palette and splitter key handlers to clear H1 bloat drift
+- ADR-369 2026-10-09 Specs 55/80/80b stop depending on, and leaking, shared E2E state
+- ADR-370 2026-10-09 E2E specs follow the current product surface; the full isolated run is green
+- ADR-371 2026-10-09 Add pr-review to g2_stoplist
+- ADR-372 2026-10-10 Phone polish: header-hosted expand, tap Paste key, keyboard-fit anchoring, ship's-…
+- ADR-373 2026-10-10 Ctrl+V and Alt+V paste a browser-clipboard image via the existing paste-image route
+- ADR-374 2026-10-10 Triage card buttons are display:block (no line-box gap in Safari)
+- ADR-375 2026-10-10 Board toolbar controls share one fixed height (32px desktop, 44px touch)
+- ADR-376 2026-10-23 Render .html in a sandboxed, network-blocked iframe
+- ADR-377 2026-10-24 Reconcile four open compliance findings at their causes
+- ADR-378 2026-10-25 Preview for custom stack profiles; live Adopt profile row
+- ADR-379 2026-10-25 Surface custom stack profiles through the monorepo resolver CLI, not by reading th…
+- ADR-380 2026-10-26 Profile first in the Intake trailer; live Adopt rows from the scan
+- ADR-381 2026-10-26 Reconcile G2 and H1 by config and extraction; defer D1/D-layer to the refresh flow
+- ADR-382 2026-10-28 Campaign board explains both ways to start a campaign
+- ADR-383 2026-10-28 Renew the GHSA-frvp-7c67-39w9 acceptance for three months
+- ADR-384 2026-10-29 Surface guided-phase human-gate waits in the Inbox via run_loop_state
+- ADR-385 2026-10-29 Preview origin host comes from the profile's dev_server.host
+- ADR-386 2026-10-29 Standalone projects: per-project webui files move to a central data dir, repo-writ…
+- ADR-387 2026-10-30 Central webui data by default; shared is the opt-in; no repo write lock
+- ADR-388 2026-10-30 Standalone view: a per-browser Settings switch hides Triage and Ship's Log
+- ADR-389 2026-10-30 Mission feed shows no error/blocker cards
+- ADR-390 2026-10-30 Read-only session-info endpoint
+- ADR-391 2026-10-30 Mission right sidebar, client-only, no poll timer
+- ADR-392 2026-10-30 Mission Agents window: modal tree + read-only agent transcript route
+- ADR-393 2026-10-30 Mission chat desktop-app style + answered-question cards
+- ADR-394 2026-10-31 Inline only .css stylesheets, with linear masking and a time box; cover the HTML v…
+- ADR-395 2026-10-31 Full chat messages, readable scale, dark tables, teal links
+- ADR-396 2026-10-31 Hand-back is a parser event kind; Run result is render-time grouping
+- ADR-397 2026-10-31 Read files outside the project only when the session evidences them
+- ADR-398 2026-10-31 Shared FileTree: flat variant and row context menu on existing Radix primitives
+- ADR-399 2026-10-31 One client resolver opens every file (project route or session-file route)
+- ADR-400 2026-10-31 Smart Viewer code wraps by default with per-browser toggle
+- ADR-401 2026-11-01 Terminal file paths open in the Smart Viewer through an xterm link provider
+- ADR-402 2026-11-01 Agents transcript reuses the chat renderer; panel answer from the agent own data
+- ADR-403 2026-11-01 Host the existing MissionInfoSidebar in Files & Terminal via an embed config
+- ADR-404 2026-11-01 Guard the Mission look with CSS-level a11y tests; phone Agents window is a list-th…
+- ADR-405 2026-11-02 Info sidebar never overflows; gone Outputs files are hidden
+- ADR-406 2026-11-02 Mission document links open in the Info sidebar Viewer; a read-only probe keeps de…
+- ADR-407 2026-11-02 One row type size, shared column layout, Agents pill in the Environment card
+- ADR-408 2026-11-02 Mission follow-up: five fixes
+- ADR-409 2026-11-02 HTML preview loads page resources through a bounded client loader and an assetOf s…
+- ADR-410 2026-11-03 Terminal file links: touch answers from the probe cache, spec 106 asserts post-565…
+- ADR-411 2026-11-03 Join wrapped terminal paths into one logical line, hard wraps only by a conservati…
+- ADR-412 2026-11-04 Readiness banner: Codex is info, Standalone skips plugin checks
+- ADR-413 2026-11-04 ListLoadErrorState on a dark glass panel
+- ADR-414 2026-11-04 Reconcile B7, G2, H1 and I5 audit findings
+- ADR-415 2026-11-04 Standalone view: no actions.json means plain Claude only
+- ADR-416 2026-11-04 Standalone view drops the Intent Wizard; New task opens its dialog
+- ADR-417 2026-11-05 Readable worktree names via {task.slug} and {task.short_id}
+- ADR-418 2026-11-07 One assembled event-log reader for both plugin layouts
+- ADR-419 2026-11-08 Condense re-export comment to stay at the size limit
+- ADR-420 2026-11-08 Nudge echo is absorbed; self-report checked before nudging
+- ADR-421 2026-11-08 Triage page: one aggregated list, include-set filters, saved view
+- ADR-422 2026-11-09 Fix-now task link lives on the task, not in triage.jsonl
+- ADR-423 2026-11-09 Triage help is framework-only and honest about Fix now
+- ADR-424 2026-11-10 Boolean default:true opens pre-checked; slash_command takes fixed plain flags
+- ADR-425 2026-11-10 SmartViewer follows every relative file link in-pane
+- ADR-426 2026-11-10 Mermaid renders at natural size with page-matched theme
+- ADR-427 2026-11-11 Triage card and detail dialog adopt the New Task sheet look; equal-height cards
+- ADR-428 2026-11-12 Markdown editor loads real table/task/image/code-fence nodes with GFM-safe seriali…
+- ADR-429 2026-11-12 Triage page: dark project lanes of rows instead of cards
+- ADR-430 2026-11-13 Reconcile D-layer, D1, H1, H2 compliance findings
+- ADR-431 2026-11-13 Inbox wears the Triage dark-glass look; project groups fold and reorder
+- ADR-432 2026-11-13 Triage: one orange behind-origin alert with a popover, darker severity legend
+- ADR-433 2026-11-13 Triage lanes: solid background, spacing, hover strip on the right
+- ADR-434 2026-11-13 Triage rows: round severity number on the right, fixed action zone, row bars, summ…
+- ADR-435 2026-11-14 Switch the webui project to the per-run event-file layout
+- ADR-436 2026-11-15 Split instantKey out of event-log-assemble.ts
+- ADR-437 2026-11-16 Corroborate a transcript Run-ID footer from origin/main as well as the working tree
+- ADR-438 2026-11-17 Keep tables intact through the markdown editor round trip
+- ADR-439 2026-11-18 HTML preview scrolls #fragment links inside the frame
+- ADR-440 2026-11-18 Markdown images resolve through the file route
+- ADR-441 2026-11-18 Triage owns its project filter
+- ADR-442 2026-11-22 Reminders UI mockups before any build
+- ADR-443 2026-11-22 Reminder data only through reminder_cli.py
+- ADR-444 2026-11-22 Inbox entries as compact Triage rows + detail dialog
+- ADR-445 2026-11-22 Reminders and expired parks live in the Inbox; the sidebar count is the alert
+- ADR-446 2026-11-22 Reminder mail: in-process timer, claim-before-send ledger, pinned SMTP library
+- ADR-447 2026-11-23 Inbox reminders follow-ups: unreadable badge, exact Triage deep link, no-triage-lo…
+- ADR-448 2026-11-23 Scope the proposal-review window as a four-unit campaign
+- ADR-449 2026-11-23 decisions-proposed.md accepts the daemon header form
+- ADR-450 2026-11-23 Structured proposal view as a client-only read-only display model
+- ADR-451 2026-11-23 Reject proposals under the decisions lock, with an audit line
+- ADR-452 2026-11-23 Countersign logs only the operator line
+- ADR-453 2026-11-24 Evidence-line quote grammar
+- ADR-454 2026-11-24 Org proposal decisions: guard, own audit record, stale-entry digest, text rules
+- ADR-455 2026-11-24 Close the limits left by org-proposals-hardening
+- ADR-456 2026-11-24 Guard e2e specs against touching a real ~/.claude/leads and normalise fixture EOL…
+- ADR-457 2026-11-28 Resolve the operator's own words as evidence on the server, fail closed
+- ADR-458 2026-11-28 Rejected lead decisions go to an org-wide decisions-rejected.md; countersign takes…
+- ADR-459 2026-11-28 File-line and journal-event evidence pointers
+- ADR-460 2026-11-28 Move the backend to @hono/node-server 2.x
+- ADR-461 2026-11-29 One purple assistant pill per board card
+- ADR-462 2026-11-29 Verify the assistant-session launch assumptions by live runs before building
+- ADR-463 2026-11-30 A missing reminder tool is a quiet setup state, not a fault
+- ADR-464 2026-11-30 Task create resolves a missing cwd from the project, never from the server's own d…

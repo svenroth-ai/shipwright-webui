@@ -47,6 +47,8 @@ export default function OrgPage() {
       <PageHead
         title="Org"
         testId="org-header"
+        // Flips the --color-* aliases to light values: the buttons sit on the dark title bar.
+        actionsClassName="chrome-dark-controls"
         actions={
           <div className="flex items-center gap-2">
             {presence === "present" && roster && roster.leads.length > 0 ? (

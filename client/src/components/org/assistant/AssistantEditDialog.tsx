@@ -33,6 +33,7 @@ import { ApproverField, BudgetField, OutputField, RootsFields, WakeFields } from
 import type { AssistantWizardAnswers } from "../../wizard/AssistantWizard/assistantWizardState";
 import { answersFromSnapshot, changeFor, currentCron, snapshotLines } from "./assistantEditState";
 import "../../wizard/IntentWizard/intent-wizard.css";
+import "../../wizard/IntentWizard/intent-wizard-panels.css";
 import "../../wizard/AssistantWizard/assistant-wizard.css";
 
 /** One save of one group; re-reads the page, its skill and its control status after it, whatever the outcome (14B carry-over). */

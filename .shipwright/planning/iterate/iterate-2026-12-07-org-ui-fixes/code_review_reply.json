@@ -1,0 +1,6 @@
+{"section":"iterate-2026-12-07-org-ui-fixes","review":[
+{"severity":"medium","category":"correctness","file":"client/e2e/flows/114-org-ui-fixes.spec.ts","line":90,"finding":"The contrast check skipped semi-transparent layers, so the resting value was too high and the hover assertion compared the same pair.","suggestion":"Composite the layers and assert the hover background differs."},
+{"severity":"low","category":"correctness","file":"client/src/components/external/WatchedByControl.tsx","finding":"A failed change stays in the mutation cache for 5 minutes and reappears after returning to the task.","suggestion":"Short gcTime."},
+{"severity":"low","category":"correctness","file":"client/src/test/lazy-route-stylesheets.test.ts","finding":"A lazy part with two parents was checked only against the first parent's stylesheets.","suggestion":"Intersect inherited sets or key by entry plus set."},
+{"severity":"low","category":"readability","file":"client/src/components/external/WatchedByControl.tsx","finding":"choose() reused dismiss(), which also moves focus.","suggestion":"Split clearing from focus."}
+]}

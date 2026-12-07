@@ -1,0 +1,329 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-07-org-ui-fixes",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T22:27:18.854439+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "Keep the guard, but scope it to the known failure mode: for each lazy route, assert that every stylesheet defining classes used by that route's components is reachable from the route's static imports. Validate the walker against the known red case (AssistantPage) and one known-green case before trusting it. Also confirm the build tool makes the static import graph statically analyzable — dynamic `import()` with computed paths would break the walker.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Cap the fix to the minimum set that turns the AssistantPage case green, and verify no cascade-order regressions on the Ship's Log route in the E2E (you already plan screenshots there — make the \"same computed padding\" assertion explicit for both load paths).",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Add the \"Watched by\" chip text to the contrast measurement set, and either test against a deliberately low-contrast photo or assert the chip's own solid background color rather than the photo pixels.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "Name the source of truth for the breakpoint and ensure exactly-one-mount is tested across the 600px boundary (resize test), not just at 390 and 1440.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Verify/reuse the Sheet's existing focus behavior; add a keyboard-path E2E assertion (Tab to chip, Enter opens, arrow/Tab selects, Escape closes, focus returns).",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Minor — just specify that a failed candidates refresh reuses the same alert surface so two error styles don't diverge.",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-07T22:26:55.570157+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: approach** — **Severity: medium** — The guard test is the riskiest piece of the plan. It builds a static import-graph walker plus CSS selector parsing (\"anchor classes\") in one shot. Anchor-class extraction from raw CSS is fragile: compound selectors, pseudo-classes, `:global`, CSS modules/scoping, and classes that exist in both a route-scoped and global stylesheet (you handle the latter, but \"also defines\" needs exact-match semantics, not substring) all produce false positives/negatives. A false positive blocks unrelated future work; a false negative silently defeats the test's purpose.\n  **Suggestion:** Keep the guard, but scope it to the known failure mode: for each lazy route, assert that every stylesheet defining classes used by that route's components is reachable from the route's static imports. Validate the walker against the known red case (AssistantPage) and one known-green case before trusting it. Also confirm the build tool makes the static import graph statically analyzable — dynamic `import()` with computed paths would break the walker.\n\n- **Category: risk** — **Severity: medium** — Step 1 says AssistantPage sub-components get edited \"whatever the guard test reports.\" That's an open-ended scope driven by a brand-new, unproven heuristic. If the guard over-reports, the fix sprays `ships-log.css` imports (or worse, stylesheet reordering) across many files, which can change cascade order and break currently-styled routes.\n  **Suggestion:** Cap the fix to the minimum set that turns the AssistantPage case green, and verify no cascade-order regressions on the Ship's Log route in the E2E (you already plan screenshots there — make the \"same computed padding\" assertion explicit for both load paths).\n\n- **Category: edge-case** — **Severity: medium** — Contrast ≥ 4.5:1 is measured \"against what is behind them,\" and the header sits over a photo. Photo content varies; a passing seed screenshot can mask a real-world failure. Al […truncated]\n\n[openai] 1. **Category** approach · **Severity** medium  \n   **Finding.** The guard’s class-level exemption can miss the defect it is meant to catch. If global CSS defines `.ships-log` and a route stylesheet defines `.ships-log .sheet-h`, exempting the shared `.ships-log` anchor can let missing padding pass the guard.  \n   **Suggestion.** Keep the check focused on route-owned selectors and account for the selector that carries the scoped rule when an anchor is shared. Add a guard fixture for that overlap and verify that the test fails before the assistant imports are added.\n\n2. **Category** dependency · **Severity** medium  \n   **Finding.** The guard depends on resolving the same imports as the app. The plan leaves alias imports, barrel re-exports, CSS `@import`, and the application’s eager stylesheet imports unspecified. It also needs to preserve the direction of lazy dependencies so a route cannot take credit for CSS loaded only after a child opens.  \n   **Suggestion.** Check which of these patterns the repo actually uses and reuse its existing resolver or parser where available. Verify the route-to-child boundary with a small fixture and make unresolved local imports fail with a useful diagnostic.\n\n3. **Category** risk · **Severity** high  \n   **Finding.** Mounting separate watcher controls in the tab row and Info panel can discard pending state or feedback when the viewport crosses 600px or the user leaves Info during a request. If the replacement control reads before the write settles, it can show a stale watcher or permit a second change.  \n   **Suggestion.** Keep watcher data, mutation state, and feedback in the existing shared mission owner if one exists, or in the nearest parent that survives both placements. Test a delayed write across a layout or Info-view transition and verify the settled label and error behavior.\n\n4. **Category** edge-case · **Severity** medium  \n   **Finding.** Keyboard selection alone does not verify focus recovery. The one-tap fl […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/e2e/flows/114-org-ui-fixes.spec.ts",
+          "line": 90,
+          "finding": "The contrast check skipped semi-transparent layers, so the resting value was too high and the hover assertion compared the same pair.",
+          "suggestion": "Composite the layers and assert the hover background differs.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/external/WatchedByControl.tsx",
+          "line": null,
+          "finding": "A failed change stays in the mutation cache for 5 minutes and reappears after returning to the task.",
+          "suggestion": "Short gcTime.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/test/lazy-route-stylesheets.test.ts",
+          "line": null,
+          "finding": "A lazy part with two parents was checked only against the first parent's stylesheets.",
+          "suggestion": "Intersect inherited sets or key by entry plus set.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/external/WatchedByControl.tsx",
+          "line": null,
+          "finding": "choose() reused dismiss(), which also moves focus.",
+          "suggestion": "Split clearing from focus.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-07T22:30:40.982785+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/external/WatchedByControl.tsx",
+          "line": null,
+          "finding": "Claim under doubt: a refused or lost change is always said at the chip — A failed re-read after a failed change replaced the whole control, hiding the change error and dropping focus.",
+          "suggestion": "Only a failed first read replaces the control.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/external/WatchedByControl.tsx",
+          "line": null,
+          "finding": "Claim under doubt: a change error survives the move to the other place — A moved or unmounted error expires after 30 s.",
+          "suggestion": "Accept in writing.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "client/src/components/external/mission/MissionTabRow.tsx",
+          "line": null,
+          "finding": "Claim under doubt: keyboard choosing across the 600px boundary — Resizing with the menu open closes it and drops focus.",
+          "suggestion": "Accept in writing.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/pages/AssistantPage.tsx",
+          "line": null,
+          "finding": "Claim under doubt: the stylesheet import changes nothing else — The finished-list dialog gets the 18px gap on a direct load, as it already did after a Ship's Log visit.",
+          "suggestion": "Accept in writing.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-07T22:38:06.499370+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/src/components/external/WatchedByControl.tsx (removed `task-watch-select`, `task-watch-set`, `task-watch-clear`, `task-watch-assistant`, `task-watch-hint` test ids)",
+          "line": null,
+          "finding": "The old WU-12 markup and its test ids are gone entirely. Any out-of-diff unit/e2e spec or helper that queries these ids (e.g. existing flows that verified the pill or \"Stop watching\") will now fail or, worse, silently assert absence.",
+          "suggestion": "Grep the repo for the removed test ids and update/confirm the callers; if any e2e flow asserted the old control, port it to the chip ids in this change.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/test/lazy-route-stylesheets.test.ts (line with `file.endsWith(\"router.tsx\") ? global : available`)",
+          "line": null,
+          "finding": "The inheritance heuristic assumes dynamic imports that should inherit only the global shell live in files literally named `router.tsx`. If a route's `import()` is performed inside a shared helper (a `lazyPage` wrapper), the lazily loaded page inherits the helper's `available` set instead of the global set, which can both mask a real violation and produce false positives.",
+          "suggestion": "Mark the helper explicitly (e.g. a well-known filename or exported flag) so pages loaded through it inherit the intended set, or document the assumption in the test.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/external/WatchedByControl.tsx (row placement error box: `absolute right-0 top-full z-40 ... w-[min(300px,80vw)]`)",
+          "line": null,
+          "finding": "Just above 600px, the absolutely positioned change-error box is anchored to the container's right edge while the chip sits left of Shiplog; on narrow-just-above-600 widths the box can cover the Shiplog link (only the dismissed-alert path is covered by the e2e viewport check at exactly 600px).",
+          "suggestion": "Verify visually at ~601–650px that the error box does not overlap Shiplog, or anchor it under the chip (`left-0` in LTR) instead of the container's right edge.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/114-org-ui-fixes.spec.ts (`expect(entries.length)` is in the guard test, not here — but same file family: the phone capture at the end of `capture()`)",
+          "line": null,
+          "finding": "The phone screenshot flow taps the Info tab then clicks the chip; between the tap and `expect(chip).toBeVisible()` there is no wait on the chip text, so the \"task-390-watched\" screenshot can capture \"Watched by nobody\" if the read is slow — screenshots are review evidence, so this could mislead a reviewer. Minor, since `toHaveText` is awaited before the watched shot in the functional tests, only partially here.",
+          "suggestion": "Await the chip text before the \"watched\" screenshot in `capture()`.  No security issues (no new input reaches a sensitive sink; the watch API calls and secret handling are unchanged). The mutation-cache move correctly preserves pending/error across the 600px boundary, and the placement test enforces \"never both\". The guard's known limits (reverse leak, runtime class names) are disclosed in the spec, not hidden.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "line — `client/src/test/lazy-route-stylesheets.test.ts",
+          "line": 127,
+          "finding": "A standalone global rule for a class exempts that class from all route-scoped stylesheet checks. If global CSS defines `.step-dot { color: … }` and a route stylesheet defines `.step-dot { width: …; height: … }`, another lazy route can use `step-dot` without importing the sizing rules and the guard passes.",
+          "suggestion": "Check the dependency on each route-scoped stylesheet even when the class also has global rules. Use a targeted exception where the available rules intentionally replace the missing ones, and add a self-test for partial global styling.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "line — `client/src/test/lazy-route-stylesheets.test.ts",
+          "line": 151,
+          "finding": "Nested lazy parts inherit their parent’s stylesheet set. If a parent imports a stylesheet and its lazy dialog uses an anchor class from it, the guard passes even though the dialog’s own static import graph lacks the stylesheet. This misses the explicit acceptance criterion for lazy parts.",
+          "suggestion": "Check each lazy entry against the eager global stylesheets and its own static import graph. Add a self-test where only the lazy part’s parent imports the required stylesheet.  Overall assessment: ship-with-fixes. The UI changes appear aligned with the brief on static review, but the stylesheet guard has two concrete false negatives. The checkout command was blocked, so I could not run the tests.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-07T22:34:13.986561+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] The diff is a faithful implementation of the spec: the assistant page imports its styles, the guard test exists with a positive control and a self-test of the original defect, the Org header flips to `chrome-dark-controls` with a browser-measured contrast check, and \"Watched by\" is a chip in the tab row / Info view with the state moved to the mutation cache (the openai \"high\" finding). I looked hard for correctness bugs and the change holds up well; the remaining items are minor.\n\n- Category: regression\n  Severity: low\n  File: client/src/components/external/WatchedByControl.tsx (removed `task-watch-select`, `task-watch-set`, `task-watch-clear`, `task-watch-assistant`, `task-watch-hint` test ids)\n  Finding: The old WU-12 markup and its test ids are gone entirely. Any out-of-diff unit/e2e spec or helper that queries these ids (e.g. existing flows that verified the pill or \"Stop watching\") will now fail or, worse, silently assert absence.\n  Suggestion: Grep the repo for the removed test ids and update/confirm the callers; if any e2e flow asserted the old control, port it to the chip ids in this change.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/test/lazy-route-stylesheets.test.ts (line with `file.endsWith(\"router.tsx\") ? global : available`)\n  Finding: The inheritance heuristic assumes dynamic imports that should inherit only the global shell live in files literally named `*router.tsx`. If a route's `import()` is performed inside a shared helper (a `lazyPage` wrapper), the lazily loaded page inherits the helper's `available` set instead of the global set, which can both mask a real violation and produce false positives.\n  Suggestion: Mark the helper explicitly (e.g. a well-known filename or exported flag) so pages loaded through it inherit the intended set, or document the assumption in the test.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/components/external/WatchedByControl.tsx (row placement error box: `absolute right-0 top- […truncated]\n\n[openai] - Category: spec\n  Severity: medium\n  File:line — `client/src/test/lazy-route-stylesheets.test.ts:127`\n  Finding: A standalone global rule for a class exempts that class from all route-scoped stylesheet checks. If global CSS defines `.step-dot { color: … }` and a route stylesheet defines `.step-dot { width: …; height: … }`, another lazy route can use `step-dot` without importing the sizing rules and the guard passes.\n  Suggestion: Check the dependency on each route-scoped stylesheet even when the class also has global rules. Use a targeted exception where the available rules intentionally replace the missing ones, and add a self-test for partial global styling.\n\n- Category: spec\n  Severity: medium\n  File:line — `client/src/test/lazy-route-stylesheets.test.ts:151`\n  Finding: Nested lazy parts inherit their parent’s stylesheet set. If a parent imports a stylesheet and its lazy dialog uses an anchor class from it, the guard passes even though the dialog’s own static import graph lacks the stylesheet. This misses the explicit acceptance criterion for lazy parts.\n  Suggestion: Check each lazy entry against the eager global stylesheets and its own static import graph. Add a self-test where only the lazy part’s parent imports the required stylesheet.\n\n**Overall assessment: ship-with-fixes.** The UI changes appear aligned with the brief on static review, but the stylesheet guard has two concrete false negatives. The checkout command was blocked, so I could not run the tests.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T22:29:05.224733+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.71.AC68",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/WatchedByControl.tsx",
+          "reason": "The chip names the watcher and the menu shows every choice with its stage; the closed chip no longer shows the current watcher's stage, so the new text promises less than the old one.",
+          "weakens": true
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/MissionTabRow.tsx",
+          "reason": "Tab row from 600px, active Info panel below it.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/AssistantPage.tsx",
+          "reason": "Stylesheets imported statically.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/OrgPage.tsx",
+          "reason": "chrome-dark-controls on the actions group.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T22:26:55.189608+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T22:26:55.367934+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
