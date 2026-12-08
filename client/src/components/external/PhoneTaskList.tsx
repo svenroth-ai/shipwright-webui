@@ -53,14 +53,8 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
             <span className="phone-list-title" data-testid={`task-list-title-${task.taskId}`}>{task.title}</span>
             <span className="phone-list-meta">
               <span className="phone-list-project">{project}</span>
-              <span aria-hidden="true">·</span>
-              <StatePill state={task.state} />
-              {stamp ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>{ago(stamp)}</span>
-                </>
-              ) : null}
+              <span><StatePill state={task.state} /></span>
+              {stamp ? <span>{ago(stamp)}</span> : null}
             </span>
           </span>
         </button>

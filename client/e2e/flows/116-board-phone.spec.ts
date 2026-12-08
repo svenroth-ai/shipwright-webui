@@ -227,12 +227,23 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await expect(page.getByRole("region", { name: "Backlog" })).toBeVisible();
     const row = page.getByTestId(`task-list-row-${taskId}`);
     await expect(row.getByTestId("session-state")).toHaveText("draft");
-    // "project · state · time" on one line
-    const middles = await row.locator(".phone-list-meta > *").evaluateAll((parts) =>
-      parts.map((el) => Math.round(el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2)),
-    );
-    expect(middles).toHaveLength(5);
-    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(2);
+    // "project · state · time": nothing cut off, and no dot left at a line's edge
+    const meta = await row.locator(".phone-list-meta").evaluate((line) => {
+      const left = line.getBoundingClientRect().left;
+      return [...line.children].map((el) => ({
+        cut: el.scrollWidth > el.clientWidth + 1,
+        dot: getComputedStyle(el, "::before").content,
+        startsLine: Math.abs(el.getBoundingClientRect().left - left) < 1,
+        gap: el.previousElementSibling
+          ? el.getBoundingClientRect().left - el.previousElementSibling.getBoundingClientRect().right
+          : 0,
+      }));
+    });
+    expect(meta).toHaveLength(3);
+    expect(meta.map((part) => part.cut)).toEqual([false, false, false]);
+    expect(meta.map((part) => part.dot)).toEqual(["none", '"·"', '"·"']);
+    // a part is either first on its line (dot clipped) or has the 14px dot gap before it
+    for (const part of meta.slice(1)) expect(part.startsLine || Math.abs(part.gap - 14) < 1).toBe(true);
     const launch = row.getByTestId(`task-list-launch-${taskId}`).getByRole("button");
     await expect(launch).toContainText("Launch");
     const menu = (await row.getByTestId(`task-card-menu-${taskId}`).boundingBox())!;
