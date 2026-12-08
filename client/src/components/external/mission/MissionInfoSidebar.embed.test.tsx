@@ -124,3 +124,22 @@ describe("MissionInfoSidebar embedded in Files and Terminal (V8)", () => {
     expect(screen.queryByTestId("ft-side-body-info")).toBeNull();
   });
 });
+
+describe("tablet column", () => {
+  const view = (startsOpen: boolean) => (
+    <QueryClientProvider client={qc}>
+      <MissionInfoSidebar task={task} compact={false} column={{ width: 280, startsOpen }} />
+    </QueryClientProvider>
+  );
+
+  it("a rotation starts from the new default again, whatever was chosen before", () => {
+    const { rerender } = render(view(true));
+    fireEvent.click(screen.getByTestId("mission-side-collapse"));
+    expect(screen.getByTestId("mission-side-expand")).toBeTruthy();
+    rerender(view(false));
+    expect(screen.getByTestId("mission-side-expand")).toBeTruthy();
+    rerender(view(true));
+    expect(screen.queryByTestId("mission-side-expand")).toBeNull();
+    expect(screen.queryByTestId("mission-side-splitter")).toBeNull();
+  });
+});

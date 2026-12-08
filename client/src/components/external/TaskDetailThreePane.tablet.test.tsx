@@ -4,7 +4,7 @@
  * still without it, the right card starts closed. Transient: never written to
  * the persisted desktop preference.
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { TaskDetailThreePane } from "./TaskDetailThreePane";
@@ -104,6 +104,27 @@ describe("tablet columns", () => {
     expect(collapsed("pane-left")).toBe(false);
     expect(screen.getByTestId("splitter-left")).toHaveAttribute("data-panel-resize-handle-enabled", "false");
     expect(screen.getByTestId("splitter-right")).toHaveAttribute("data-panel-resize-handle-enabled", "false");
+  });
+
+  it("the fixed left splitter is out of the tab order, the right one stays reachable", () => {
+    restore = installViewport({ width: 1180, touch: true });
+    render(shell(1050));
+    expect(screen.getByTestId("splitter-left")).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByTestId("splitter-right")).toHaveAttribute("tabindex", "0");
+  });
+
+  it("measures again when a hidden row is shown", () => {
+    restore = installViewport({ width: 820, touch: true });
+    let width = 0;
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ width }) as DOMRect);
+    const row = (visible: boolean) => (
+      <TaskDetailThreePane visible={visible} left={<div />} center={<Probe />} right={<div />} />
+    );
+    const { rerender } = render(row(false));
+    width = 664;
+    rerender(row(true));
+    expect(screen.getByTestId("files-in-right")).toHaveTextContent("true");
+    rect.mockRestore();
   });
 
   it("desktop with a mouse: viewer stays open and there is no viewer button", () => {

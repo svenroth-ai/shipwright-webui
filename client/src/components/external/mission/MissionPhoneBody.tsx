@@ -8,7 +8,7 @@
  *            artifacts, environment, context, outputs. A file or document
  *            opens over it, with a way back.
  *
- * Both stay mounted so opened viewer tabs survive a tab switch.
+ * Both stay mounted, so opened viewer tabs survive switching between the two.
  */
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";

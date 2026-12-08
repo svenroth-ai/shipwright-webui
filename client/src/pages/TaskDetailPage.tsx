@@ -349,6 +349,7 @@ function TaskDetailPageBody() {
         <TaskDetailThreePane
           activePane={tabs.activePane}
           viewerRequestKey={viewerRequest?.nonce ?? 0}
+          visible={tabs.workspaceShown}
           left={<FilesCard task={task} selectedPath={activePath} onSelect={handleSelect} />}
           center={
             <section

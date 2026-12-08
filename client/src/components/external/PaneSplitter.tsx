@@ -22,6 +22,7 @@ interface Props {
   hidden: boolean;
   /** The gutter stays, but the columns cannot be dragged (tablet). */
   fixed?: boolean;
+  outOfTabOrder?: boolean;
   testId: string;
   ariaValueMin: number;
   ariaValueMax: number;
@@ -33,6 +34,7 @@ interface Props {
 export function PaneSplitter({
   hidden,
   fixed = false,
+  outOfTabOrder = false,
   testId,
   ariaValueMin,
   ariaValueMax,
@@ -55,7 +57,8 @@ export function PaneSplitter({
       aria-valuemax={ariaValueMax}
       aria-valuenow={ariaValueNow}
       aria-label={ariaLabel}
-      tabIndex={0}
+      tabIndex={outOfTabOrder ? -1 : 0}
+      aria-disabled={outOfTabOrder || undefined}
       // react-resizable-panels' HTMLAttributes alias types onKeyDown as
       // KeyboardEventHandler<string> (a library typing quirk); our handler is
       // structurally compatible, so cast locally in this single-prop scope.

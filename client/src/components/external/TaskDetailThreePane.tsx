@@ -34,6 +34,8 @@ interface Props {
   /** Bumped by the page whenever the user opens a file; summons the (otherwise
    *  hidden) right card on a tablet and on a collapsed desktop. */
   viewerRequestKey?: number;
+  /** False while the row is hidden (Mission / Info): it cannot be measured then. */
+  visible?: boolean;
 }
 
 export function TaskDetailThreePane({
@@ -43,6 +45,7 @@ export function TaskDetailThreePane({
   containerWidth,
   activePane: resolvedPane = "center",
   viewerRequestKey = 0,
+  visible = true,
 }: Props) {
   const layout = useThreePaneLayout();
   const { phone: compact, tablet } = useTaskDetailLayout();
@@ -62,8 +65,8 @@ export function TaskDetailThreePane({
     containerWidth ?? 1280,
   );
 
-  // Layout effect: the real width is known before the first paint, so a tablet
-  // never flashes the wrong columns (or resizes the pty twice).
+  // Layout effect, re-run when the row is shown: the real width is known before
+  // the paint, so a tablet never flashes stale columns (or resizes the pty twice).
   useLayoutEffect(() => {
     if (containerWidth !== undefined) {
       setMeasuredWidth(containerWidth);
@@ -83,7 +86,7 @@ export function TaskDetailThreePane({
     return () => {
       if (ro) ro.disconnect();
     };
-  }, [containerWidth]);
+  }, [containerWidth, visible]);
 
   // Translate px layout to panel percentages; focus mode hides both sides at 0.
   const maxed = layout.maximized;
@@ -238,10 +241,12 @@ export function TaskDetailThreePane({
         <PaneSplitter
           hidden={hideLeftSplitter}
           fixed={tablet}
+          // Nothing to do here on a tablet (the right one still toggles with Enter).
+          outOfTabOrder={tablet}
           testId="splitter-left"
           ariaValueMin={LEFT_MIN}
           ariaValueMax={LEFT_MAX}
-          ariaValueNow={layout.leftWidth}
+          ariaValueNow={tablet ? TABLET_LEFT_PX : layout.leftWidth}
           ariaLabel="Resize folder tree pane"
           onKeyDown={leftSplitterKeydown}
         />

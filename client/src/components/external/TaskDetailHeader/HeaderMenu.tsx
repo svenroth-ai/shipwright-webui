@@ -77,6 +77,8 @@ export function HeaderMenu({
   // Phone: the menu is a bottom sheet instead of a dropdown.
   const phone = useWidthClass() === "compact";
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Turning the device must not bring the sheet back later on its own.
+  if (!phone && sheetOpen) setSheetOpen(false);
 
   const flashMenuNotice = useCallback((kind: "ok" | "err", text: string) => {
     setMenuNotice({ kind, text });
