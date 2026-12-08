@@ -246,7 +246,7 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
         className={phone ? "mc-side mc-side-embed" : "mc-side"}
         style={compact ? undefined : { width: column?.width ?? liveW ?? layout.width }}
         aria-label="Session info"
-        data-testid={phone ? "ft-side" : "mission-side"}
+        data-testid={phone ? "mission-phone-side" : "mission-side"}
       >
         {!phone && <div className="ft-head mc-side-head" data-testid="mission-side-head">
           {segmented}
@@ -262,7 +262,7 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
             </button>
           )}
         </div>}
-        <div className={seg === "viewer" ? "mc-side-flush" : "mc-side-body"} data-testid={`${phone ? "ft-side" : "mission-side"}-body-${seg}`}>
+        <div className={seg === "viewer" ? "mc-side-flush" : "mc-side-body"} data-testid={`${phone ? "mission-phone-side" : "mission-side"}-body-${seg}`}>
           {seg === "info" && (visible || !phone) && <MissionInfoPanel task={task} onOpenOutput={openTarget} active={visible} agents={agents} />}
           {seg === "folders" && visible && (
             <FolderTree projectId={task.projectId} selectedPath={target?.outside ? null : (target?.path ?? null)} onSelect={(p) => openTarget({ path: p, outside: false })} projectRoot={projectRoot} label={project?.name ?? null} />

@@ -19,11 +19,18 @@ vi.mock("./SmartViewer/MarkdownEditorModal", () => ({
   ),
 }));
 vi.mock("../../hooks/useMissionContext", () => ({ useMissionContext: () => ({ data: undefined }) }));
+const asked = vi.hoisted(() => ({ live: [] as unknown[], agents: [] as unknown[] }));
 vi.mock("../../hooks/useMissionLive", () => ({
-  useMissionLive: () => ({ missionState: "running", feed: { cards: [] }, nodes: [] }),
+  useMissionLive: (_task: unknown, _content: unknown, options: { active?: boolean }) => {
+    asked.live.push(options.active);
+    return { missionState: "running", feed: { cards: [] }, nodes: [] };
+  },
 }));
 vi.mock("../../hooks/useMissionAgents", () => ({
-  useMissionAgents: () => ({ agents: [], setOpen: () => {}, openFor: () => false, canOpen: () => false }),
+  useMissionAgents: (taskId: unknown) => {
+    asked.agents.push(taskId);
+    return { agents: [], setOpen: () => {}, openFor: () => false, canOpen: () => false };
+  },
 }));
 vi.mock("../../hooks/useMissionFileOpen", () => ({ useMissionFileOpen: () => ({ fileOpen: null, request: null }) }));
 vi.mock("./mission/MissionLeftPanel", () => ({ MissionLeftPanel: () => <div /> }));
@@ -62,8 +69,10 @@ describe("MissionBody across layouts", () => {
     }
   });
 
-  it("a hidden Mission shows nothing and reads nothing", () => {
+  it("a hidden Mission shows nothing and switches its live view and agent scan off", () => {
     render(body("info", false));
+    expect(asked.live.at(-1)).toBe(false);
+    expect(asked.agents.at(-1)).toBeNull();
     expect(screen.getByTestId("task-detail-mission")).toHaveClass("hidden");
     expect(screen.getByTestId("side-state")).toHaveAttribute("data-visible", "false");
   });

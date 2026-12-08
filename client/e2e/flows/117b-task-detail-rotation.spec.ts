@@ -54,7 +54,7 @@ async function turnThrough(page: Page, check: () => Promise<void>): Promise<void
 }
 
 /** Type in the rich editor and in the raw (table source) editor, then turn. */
-async function typeAndTurn(page: Page): Promise<void> {
+async function typeAndTurn(page: Page, upright: () => Promise<void> = async () => {}): Promise<void> {
   await page.getByTestId("smart-viewer-edit").filter({ visible: true }).tap();
   const surface = page.getByTestId("md-editor-surface");
   await expect(surface).toContainText("First line.");
@@ -66,6 +66,7 @@ async function typeAndTurn(page: Page): Promise<void> {
   const raw = page.getByTestId("md-table-source-input");
   await raw.fill("| a | b |\n| - | - |\n| 9 | 8 |");
   await turnThrough(page, async () => {
+    if ((await page.getByTestId("phone-task-tabs").count()) > 0) await upright();
     await expect(surface).toContainText("Typed, not saved.");
     await expect(raw).toHaveValue("| a | b |\n| - | - |\n| 9 | 8 |");
   });
@@ -78,9 +79,16 @@ test.describe("turning a tablet", { tag: ["@FR-01.38"] }, () => {
     await openTask(page);
     await page.getByTestId("folder-tree-row-notes.md").tap();
     await expect(page.getByTestId("viewer-tab-notes.md")).toBeVisible();
-    // The terminal is the pane in front when the tablet turns upright.
-    await page.locator(".xterm").first().tap();
-    await typeAndTurn(page);
+    // `t` brings the terminal in front (focus mode); leaving that mode keeps it the front pane.
+    await page.keyboard.press("t");
+    const maximize = page.getByTestId("terminal-maximize");
+    await expect(maximize).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".xterm-helper-textarea").first()).toBeFocused();
+    await maximize.tap();
+    await expect(maximize).toHaveAttribute("aria-pressed", "false");
+    await typeAndTurn(page, async () => {
+      await expect(page.getByTestId("pane-tab-terminal")).toHaveAttribute("aria-checked", "true");
+    });
     await page.getByRole("button", { name: "Cancel" }).tap();
     await page.getByTestId("pane-tab-left").tap();
     await page.getByTestId("folder-tree-row-notes.md").tap();

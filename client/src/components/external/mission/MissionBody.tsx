@@ -120,6 +120,7 @@ export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView
     artifactKeys,
     runId: context?.scenario === "iterate" ? context.runId : undefined,
     context,
+    active: shown,
   });
   const agents = useMissionAgents(shown ? task.taskId : null, task.state, model.feed.cards);
   const closeAgents = agents.setOpen;
@@ -178,7 +179,7 @@ export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView
   // removed `OperationCard` used to carry still reaches the user. Pinned by two tests
   // in `MissionBody.context.test.tsx` that both pass `transcriptContent=""`.
   const middle = isDesignGate ? (
-    <OperationCard task={task} context={context} />
+    <OperationCard task={task} context={context} active={shown} />
   ) : (
     <MissionActivityFeed feed={model.feed} onArtifactClick={openDoc} onSubrunnerClick={(id) => agents.openFor(id) || openDoc(`subrunner:${id}`)} canOpenAgent={agents.canOpen} commitArtifact={commitArtifact} task={task} visible={feedShown} />
   );

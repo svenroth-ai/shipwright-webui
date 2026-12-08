@@ -83,6 +83,11 @@
 /* ── tablet: Mission's left column ─────────────────────────────────────────── */
 .mc-body[data-columns="tablet"] .record { width: 220px; }
 
+/* ── touch: the activity card is rounded like the panels beside it ─────────── */
+@media (pointer: coarse) {
+  [data-testid="task-detail-page"] .mc-body .mc-op { border-radius: 16px; }
+}
+
 /* ── tablet: under the title ───────────────────────────────────────────────── */
 .task-head-sub { padding-left: 4px; }
 .task-head-sub .instr { padding: 1px 8px; }
@@ -90,12 +95,12 @@
   [data-testid="mission-tabrow"] [data-testid="project-chip-trigger"] { min-height: 44px; }
 }
 
-/* ── touch: the light tab controls read like the shared segmented control ───── */
+/* ── every width: the light tab controls read like the shared segmented control ── */
+[data-testid="task-detail-page"] .mc-tabs.mc-tabs {
+  background: var(--g200); border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+[data-testid="task-detail-page"] .mc-tabs .mc-tab:not(.active) { color: var(--g700); }
 @media (pointer: coarse), (max-width: 1023px) {
-  [data-testid="task-detail-page"] .mc-tabs.mc-tabs {
-    background: var(--g200); border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none;
-  }
-  [data-testid="task-detail-page"] .mc-tabs .mc-tab:not(.active) { color: var(--g700); }
   [data-testid="task-detail-page"] .mc-side-embed .ft-head .mc-tabs { flex: 1; display: flex; }
   [data-testid="task-detail-page"] .mc-side-embed .ft-head .mc-tab { flex: 1; justify-content: center; }
 }
