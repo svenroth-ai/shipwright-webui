@@ -8,6 +8,9 @@
 .lane-strip-icon { display: inline-flex; flex-shrink: 0; color: var(--muted); }
 .lane-strip-name { flex: 1 1 0; min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .lane-strip-state, .lane-strip-progress { flex-shrink: 0; }
+/* the line's state pill reads as words, like the campaign's */
+.lane-strip-state > * { display: inline-block; border-radius: 999px; padding-inline: 8px; text-transform: none; letter-spacing: 0; }
+.lane-strip-state > *::first-letter { text-transform: uppercase; }
 .lane-strip-progress { font-variant-numeric: tabular-nums; color: var(--body); white-space: nowrap; }
 .lane-strip-chevron { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; color: var(--muted); cursor: pointer; }
 .lane-strip-chevron:hover { background: var(--g100); color: var(--ink); }
@@ -53,6 +56,7 @@ html[data-input="touch"] .lane-strip-body > :not(.lane-strip-close) > :first-chi
 .lane-body-btn { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); cursor: pointer; }
 .lane-body-btn:enabled:hover { background: var(--g100); }
 .lane-body-btn:disabled { opacity: .5; cursor: not-allowed; }
+.lane-body-btn--primary, .lane-body-btn--primary:enabled:hover { border-color: var(--btn-primary-bg); background: var(--btn-primary-bg); color: #fff; }
 .lane-body-btn--row { min-height: 28px; padding: 0 10px; font-size: 12px; }
 html[data-input="touch"] .lane-body-btn:not(.lane-body-btn--row) { min-height: 44px; }
 html[data-input="touch"] .lane-body-btn--row { min-height: 32px; }

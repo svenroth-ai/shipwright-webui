@@ -114,7 +114,7 @@ export function CampaignStepLaunchButton({
         onClick={() => launchable && onOpenChange(true)}
         disabled={!launchable || submitting}
         data-testid={(strip ? "strip-" : "") + (stepId ? `campaign-step-launch-${slug}-${stepId}` : `campaign-step-launch-${slug}`)}
-        className={strip ? "lane-strip-btn lane-strip-btn--primary" : compact ? "lane-body-btn lane-body-btn--row" : "lane-body-btn"}
+        className={strip ? "lane-strip-btn lane-strip-btn--primary" : compact ? "lane-body-btn lane-body-btn--row lane-body-btn--primary" : "lane-body-btn"}
         title={
           attached
             ? "A run is already attached to this campaign — launching again would spawn a second orchestrator."

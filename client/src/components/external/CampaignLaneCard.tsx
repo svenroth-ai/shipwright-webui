@@ -37,7 +37,7 @@ const LIFECYCLE_WORD: Record<CampaignLifecycleStatus, string> = {
 export function LifecycleBadge({ status }: { status: CampaignLifecycleStatus }) {
   const tone: Record<CampaignLifecycleStatus, { bg: string; fg: string }> = {
     draft: { bg: "var(--color-muted-bg)", fg: "var(--color-muted)" },
-    active: { bg: "var(--info-tint, #eef4ff)", fg: "var(--info, #2563eb)" },
+    active: { bg: "var(--color-success-bg, #e7f6ec)", fg: "var(--color-success-text, #16a34a)" },
     complete: { bg: "var(--color-success-bg, #e7f6ec)", fg: "var(--color-success-text, #16a34a)" },
   };
   return (
