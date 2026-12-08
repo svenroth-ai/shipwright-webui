@@ -112,6 +112,24 @@ describe("Settings on a phone", () => {
   });
 
   // @covers FR-01.38
+  it("the default runtime is the shared segmented control on touch, and a choice is saved", async () => {
+    const saved: unknown[] = [];
+    server.use(
+      http.get("/api/settings", () => HttpResponse.json({ data: {} })),
+      http.put("/api/settings", async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        saved.push(body);
+        return HttpResponse.json({ data: body });
+      }),
+    );
+    renderAt(390, "/settings/codex");
+    const group = await screen.findByRole("radiogroup", { name: "Runtime" });
+    expect(group).toHaveClass("sw-seg");
+    fireEvent.click(within(group).getByRole("radio", { name: "Codex" }));
+    await waitFor(() => expect(saved).toContainEqual({ runtimeDefault: "codex" }));
+  });
+
+  // @covers FR-01.38
   it("the standalone view hides Stack profiles, also by address", () => {
     setStandaloneViewEnabled(true);
     renderAt(390, "/settings/stack-profiles");

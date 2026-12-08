@@ -25,10 +25,10 @@ export function StandaloneViewCard() {
           Using the Command Center without Shipwright? Turn this on to hide the pages that only
           make sense for Shipwright projects.
         </p>
-        <label className="settings-label flex items-start gap-2 text-sm text-[var(--color-text)]">
+        <label className="settings-label sw-switch-row flex items-start gap-2 text-sm text-[var(--color-text)]">
           <input
             type="checkbox"
-            className="mt-0.5"
+            className="sw-switch mt-0.5"
             checked={enabled}
             onChange={(e) => setStandaloneViewEnabled(e.target.checked)}
             data-testid="standalone-view-toggle"

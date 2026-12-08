@@ -65,19 +65,20 @@ export function TerminalSettingsCard() {
     setGpuEnabledState(next);
   };
 
+  const gpuTitle = { fontSize: "14px", color: "var(--color-text)" } as const;
+  const gpuBox = (
+    <input
+      id="settings-terminal-gpu-box"
+      type="checkbox"
+      className="sw-switch"
+      checked={gpuEnabled}
+      onChange={(e) => changeGpu(e.target.checked)}
+      data-testid="settings-terminal-gpu-checkbox"
+    />
+  );
   const gpuSwitch = (
-    <label
-      key="switch"
-      className="flex items-center gap-2 font-medium"
-      style={{ fontSize: "14px", color: "var(--color-text)" }}
-    >
-      <input
-        id="settings-terminal-gpu-box"
-        type="checkbox"
-        checked={gpuEnabled}
-        onChange={(e) => changeGpu(e.target.checked)}
-        data-testid="settings-terminal-gpu-checkbox"
-      />
+    <label key="switch" className="sw-switch-row flex items-center gap-2 font-medium" style={gpuTitle}>
+      {gpuBox}
       Use GPU acceleration
     </label>
   );
@@ -161,8 +162,16 @@ export function TerminalSettingsCard() {
           style={{ marginTop: "12px" }}
           data-testid="settings-terminal-gpu"
         >
-          {/* Wide: tick box, then its help. Phone: help first, the tick box below. */}
-          {phone ? [gpuHelp, gpuSwitch] : [gpuSwitch, gpuHelp]}
+          {/* Wide: tick box, then its help. Phone: title, help, the switch below. */}
+          {phone ? (
+            <>
+              <label htmlFor="settings-terminal-gpu-box" className="font-medium" style={gpuTitle}>Use GPU acceleration</label>
+              {gpuHelp}
+              <label className="sw-switch-row">{gpuBox}</label>
+            </>
+          ) : (
+            [gpuSwitch, gpuHelp]
+          )}
         </div>
       </div>
     </section>

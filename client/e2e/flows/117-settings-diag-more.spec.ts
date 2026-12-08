@@ -177,6 +177,23 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
     expect((await helpAboveControl(page)).offenders).toEqual([]);
   });
 
+  test("on/off settings are switches at the end of their row, and the runtime choice is the shared segmented control", async ({ page }) => {
+    for (const [url, testId] of [["/settings/reminder-mail", "reminder-mail-enabled"], ["/settings/terminal", "settings-terminal-gpu-checkbox"], ["/settings/standalone-view", "standalone-view-toggle"]]) {
+      await open(page, url);
+      const box = page.getByTestId(testId);
+      const size = (await box.boundingBox())!;
+      expect([Math.round(size.width), Math.round(size.height)], testId).toEqual([51, 31]);
+      expect(size.x + size.width, `${testId} sits at the end of its row`).toBeGreaterThan(PHONE.width - 40);
+    }
+    await open(page, "/settings/codex");
+    const group = page.getByRole("radiogroup", { name: "Runtime" });
+    expect((await group.boundingBox())!.width).toBeGreaterThan(300);
+    await group.getByRole("radio", { name: "Codex" }).click();
+    await expect(group.getByRole("radio", { name: "Codex" })).toHaveAttribute("aria-checked", "true");
+    await group.getByRole("radio", { name: "Claude" }).click();
+    await expect(group.getByRole("radio", { name: "Claude" })).toHaveAttribute("aria-checked", "true");
+  });
+
   test("a new task state keeps its row on screen and its dot follows the chosen colour", async ({ page }) => {
     await open(page, "/settings/task-states");
     await page.getByTestId("task-state-add").click();

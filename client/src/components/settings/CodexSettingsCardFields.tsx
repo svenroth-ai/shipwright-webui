@@ -6,7 +6,8 @@
  */
 import { RuntimeToggle, type RuntimeValue } from "../external/RuntimeToggle";
 import type { GlobalSettings } from "../../types/settings";
-import { useWidthClass } from "../../hooks/useWidthClass";
+import { useInputMode, useWidthClass } from "../../hooks/useWidthClass";
+import { SegmentedControl, type Segment } from "../common/SegmentedControl";
 
 type IntegrationMode = NonNullable<GlobalSettings["codexIntegrationMode"]>;
 type Availability = NonNullable<GlobalSettings["codexAvailability"]>;
@@ -26,6 +27,11 @@ const numberInputStyle = {
   ...selectStyle,
   width: "100px",
 };
+
+const RUNTIME_SEGMENTS: readonly Segment<RuntimeValue>[] = [
+  { value: "claude", label: "Claude" },
+  { value: "codex", label: "Codex" },
+];
 
 export function CodexSettingsCardFields({
   runtime,
@@ -57,6 +63,7 @@ export function CodexSettingsCardFields({
   minStallTimeoutMinutes: number;
 }) {
   const phone = useWidthClass() === "compact";
+  const touch = useInputMode() === "touch";
   const modeSelect = (
     <select
       key="select"
@@ -131,8 +138,12 @@ export function CodexSettingsCardFields({
           runtime it was created with; changing this never affects existing
           tasks. Only applies when both runtimes are available above.
         </span>
-        <div style={{ marginTop: "2px" }}>
-          <RuntimeToggle value={runtime} onChange={changeRuntime} availability={availability} />
+        <div className="settings-seg" style={{ marginTop: "2px" }}>
+          {!touch ? (
+            <RuntimeToggle value={runtime} onChange={changeRuntime} availability={availability} />
+          ) : availability === "both" ? (
+            <SegmentedControl label="Runtime" testId="runtime-toggle" options={RUNTIME_SEGMENTS} value={runtime} onChange={changeRuntime} />
+          ) : null}
         </div>
       </div>
 

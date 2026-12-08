@@ -51,8 +51,8 @@ function Field({ label, htmlFor, helpText, children }: { label: string; htmlFor:
 
 function Check({ id, checked, onChange, children }: { id: string; checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
-    <label htmlFor={id} className="flex items-center gap-2 font-medium" style={{ fontSize: "14px", color: "var(--color-text)" }}>
-      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={id} />
+    <label htmlFor={id} className="sw-switch-row flex items-center gap-2 font-medium" style={{ fontSize: "14px", color: "var(--color-text)" }}>
+      <input id={id} type="checkbox" className="sw-switch" checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={id} />
       {children}
     </label>
   );
