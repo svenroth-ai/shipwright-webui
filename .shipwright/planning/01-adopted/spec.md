@@ -995,10 +995,10 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (AM) Given a logbook entry on a project's Ship's Log page, when the person opens it, then the task opens on its Mission view.
 - (AN) Given a phone or tablet, when Task Detail is shown, then the task state sits on the title row, Grade, Tests and Serves sit under the title on a landscape tablet and in Info where the four tabs are used, and there the task's description is in Info too. This replaces the placement of Description beside the state badge described under iterate-2026-08-02-mobile-work-mode.
 - (E) **(iterate-2026-12-08-5-inbox)** Given a mouse, when the Inbox shows an entry, then its action buttons are invisible until the pointer is over the entry or the keyboard focus is inside it, and the entry keeps its height.
-- (E) **(iterate-2026-12-08-5-inbox)** Given a phone or tablet, when a person presses the three-dot button of an Inbox entry or swipes the entry sideways, then both offer the same actions, and nothing is sent until one of the buttons is tapped.
+- (E) **(iterate-2026-12-08-5-inbox)** Given a phone or tablet, when a person presses the three-dot button of an Inbox entry or swipes the entry sideways, then both offer the same actions, the three-dot menu also offers to open the details, and nothing is sent until one of the buttons is tapped.
 - (E) **(iterate-2026-12-08-5-inbox)** Given a desktop or a tablet held sideways, when a person opens an Inbox entry, then its details appear as a panel to the right of the list that starts level with the top of the list, and the Escape key closes it and returns to the entry.
 - (E) **(iterate-2026-12-08-5-inbox)** Given a phone or a tablet held upright, when a person opens an Inbox entry, then its details slide up from the bottom, and text already typed there is still present after the device is turned.
-- (E) **(iterate-2026-12-08-5-inbox)** Given a phone or tablet, when a person starts a new reminder, then the form slides up from the bottom and keeps every field of the desktop form.
+- (E) **(iterate-2026-12-08-5-inbox)** Given a phone or a tablet held upright, when a person starts a new reminder, then the form slides up from the bottom and keeps every field of the desktop form.
 - (E) **(iterate-2026-12-08-5-inbox)** Given a phone or tablet, when a person declines an assistant entry, then a field asks for the reason and nothing is sent until the Decline button is pressed.
 
 ### FR-01.43 Compliance Grade surface (badge + detail modal)
