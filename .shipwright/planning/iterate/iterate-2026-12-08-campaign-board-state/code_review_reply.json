@@ -1,0 +1,6 @@
+{"section":"iterate-2026-12-08-campaign-board-state","review":[
+{"severity":"medium","category":"correctness","file":"server/src/core/campaign-events.ts","line":239,"finding":"delivered-by-event assumes the completion event reaches the main checkout only with the merged PR.","suggestion":"Verified on three running campaigns: no unmerged unit has an event in the main log. Rule kept."},
+{"severity":"medium","category":"correctness","file":"server/src/core/campaign-loop-state.ts","line":214,"finding":"A hold without a timestamp never aged out.","suggestion":"Fixed: ages by the loop-state file's last write; test added."},
+{"severity":"low","category":"architecture","file":"server/src/core/campaign-worktree-merge.ts","line":47,"finding":"Progress rule duplicated.","suggestion":"Fixed: campaign-progress.ts used by merge, events and overlay."},
+{"severity":"low","category":"correctness","file":"server/src/external/launch/campaign-step-branch.ts","line":92,"finding":"Step launch does not apply the hold overlay.","suggestion":"Kept: launchability is the scheduler's verdict from the loop state; documented in the spec."}
+]}

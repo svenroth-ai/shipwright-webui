@@ -28,13 +28,20 @@ import { readAssembledEventLog } from "./event-log-files.js";
 import { recordsFromLines } from "./jsonl-records.js";
 
 import type { Campaign, CampaignStep } from "./campaign-store.js";
+import { recomputeProgress } from "./campaign-progress.js";
 
 export interface SubEventProjection {
   /** Commit sha from the latest matching `work_completed` event, or null when
    *  it carried none (a worktree F5b event is written with `commit==""`). Tests
    *  are intentionally NOT projected — the board renders no test column. */
   commit: string | null;
+  /** That event's `ts` as epoch ms; absent when missing/unparseable. */
+  at?: number;
 }
+
+/** An events-only campaign leaves the lane after this long without a completion:
+ *  events record completions only, so nothing ever says "campaign finished". */
+export const EVENTS_ONLY_QUIET_MS = 3 * 24 * 60 * 60 * 1000;
 
 /** slug → (sub_iterate_id → projection of its latest `work_completed` event). */
 export type CampaignEventsProjection = Map<string, Map<string, SubEventProjection>>;
@@ -98,7 +105,9 @@ export function projectCampaignEvents(
   const out: CampaignEventsProjection = new Map();
   for (const [slug, bySid] of best) {
     const clean = new Map<string, SubEventProjection>();
-    for (const [sid, b] of bySid) clean.set(sid, { commit: b.commit });
+    for (const [sid, b] of bySid) {
+      clean.set(sid, Number.isFinite(b.key) ? { commit: b.commit, at: b.key } : { commit: b.commit });
+    }
     out.set(slug, clean);
   }
   return out;
@@ -118,17 +127,13 @@ export function readCampaignEvents(projectRoot: string): CampaignEventsProjectio
   return projectCampaignEvents(log.lines);
 }
 
-function recomputeProgress(c: Campaign): void {
-  c.done = c.steps.filter((s) => s.status === "complete").length;
-  const next = c.steps.find((s) => s.status !== "complete") ?? null;
-  c.nextPending = next ? { id: next.id, specPath: next.specPath } : null;
-}
-
 /** Build a skeleton-less campaign from its completed sub-iterates alone. */
 function synthesizeCampaign(
   slug: string,
   subs: Map<string, SubEventProjection>,
+  nowMs: number,
 ): Campaign {
+  const lastAt = Math.max(...[...subs.values()].map((p) => p.at ?? -Infinity));
   const steps: CampaignStep[] = [...subs.entries()]
     .map(([id, p]): CampaignStep => ({
       id,
@@ -165,6 +170,8 @@ function synthesizeCampaign(
     total: steps.length,
     nextPending: null,
     derivedFromEvents: true,
+    // No usable `ts` at all → stays visible (an operator can still dismiss it).
+    eventsQuiet: Number.isFinite(lastAt) && nowMs - lastAt > EVENTS_ONLY_QUIET_MS,
   };
 }
 
@@ -182,6 +189,7 @@ function synthesizeCampaign(
 export function applyEventsProjection(
   campaigns: Campaign[],
   projection: CampaignEventsProjection,
+  nowMs: number = Date.now(),
 ): Campaign[] {
   const localSlugs = new Set(campaigns.map((c) => c.slug));
 
@@ -192,6 +200,7 @@ export function applyEventsProjection(
       const p = subs.get(step.id);
       if (!p) continue; // no event → untouched (never downgrade)
       step.status = "complete";
+      step.delivered = true; // the log reaches this checkout with the merged PR
       if (p.commit) step.commit = p.commit;
     }
     recomputeProgress(c);
@@ -200,7 +209,7 @@ export function applyEventsProjection(
   const synthesized: Campaign[] = [];
   for (const [slug, subs] of projection) {
     if (localSlugs.has(slug) || subs.size === 0) continue;
-    synthesized.push(synthesizeCampaign(slug, subs));
+    synthesized.push(synthesizeCampaign(slug, subs, nowMs));
   }
 
   const all = [...campaigns, ...synthesized];

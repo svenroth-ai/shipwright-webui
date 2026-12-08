@@ -21,12 +21,10 @@
  * through to the legacy `--resume` branch.
  */
 
-import { existsSync, realpathSync } from "node:fs";
-import path from "node:path";
-
 import { buildCopyCommands } from "../../core/launcher.js";
-import { resolveCampaignsDir, isWithin } from "../../core/campaign-paths.js";
+import { resolveCampaignsDir } from "../../core/campaign-paths.js";
 import { readCampaigns } from "../../core/campaign-store.js";
+import { hasCampaignDir } from "../../core/campaign-worktree-merge.js";
 import { readLoopAttachments } from "../../core/campaign-loop-state.js";
 import { getReadiness } from "../../core/campaign-readiness.js";
 import {
@@ -91,14 +89,7 @@ export async function applyCampaignStepBranch(args: {
 
   // The slug must resolve to a real campaign dir under the realpath-guarded
   // campaigns tree (defense-in-depth; mirrors the autonomous branch).
-  const campaignDir = path.join(resolved.absolute, step.slug);
-  let dirOk = false;
-  try {
-    dirOk = existsSync(campaignDir) && isWithin(resolved.absolute, realpathSync(campaignDir));
-  } catch {
-    dirOk = false;
-  }
-  if (!dirOk) {
+  if (!hasCampaignDir(resolved.projectRoot, step.slug)) {
     return { error: { error: "campaign_not_found", detail: step.slug }, status: 400 };
   }
 

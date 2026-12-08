@@ -48,6 +48,7 @@ function makeCampaign(over: Partial<Campaign> = {}): Campaign {
 
 // ---- projectCampaignEvents -----------------------------------------------
 
+// @covers FR-01.33
 describe("campaign-events: projectCampaignEvents", () => {
   it("groups work_completed by top-level campaign, carrying commit (tests ignored — no board surface)", () => {
     const lines = [
@@ -57,8 +58,8 @@ describe("campaign-events: projectCampaignEvents", () => {
     const proj = projectCampaignEvents(lines);
     expect([...proj.keys()]).toEqual(["2026-06-10-x"]);
     const x = proj.get("2026-06-10-x")!;
-    expect(x.get("C1")).toEqual({ commit: "aaa" });
-    expect(x.get("C2")).toEqual({ commit: "bbb" });
+    expect(x.get("C1")).toEqual({ commit: "aaa", at: Date.parse("2026-06-10T01:00:00Z") });
+    expect(x.get("C2")).toEqual({ commit: "bbb", at: Date.parse("2026-06-10T02:00:00Z") });
   });
 
   it("ignores non-work_completed, missing campaign, and missing sub_iterate_id", () => {

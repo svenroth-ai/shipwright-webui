@@ -82,6 +82,9 @@ export interface Campaign {
    *  (`core/campaign-events.ts`); optional for deploy-skew safety. Mirror of
    *  `server/src/core/campaign-store.ts`. */
   derivedFromEvents?: boolean;
+  /** Events-only campaign without a recent completion: it has left the lane.
+   *  Server-set; optional for deploy-skew safety. */
+  eventsQuiet?: boolean;
   /** True when an operator manually dismissed this campaign from the board (a
    *  webui-owned quittance, NOT a producer status). Server-set
    *  (`core/dismissed-campaigns-store.ts` via `routes/campaigns.ts`);

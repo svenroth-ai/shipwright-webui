@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-08-campaign-board-state",
+  "date": "2026-12-08",
+  "section": "Iterate - bug: campaign board state",
+  "title": "Unite the main and worktree view of a campaign",
+  "context": "The board read the main checkout only. The campaign worktree has units and folders the main checkout lacks, but its statuses can lag, and the main status says complete before a unit's PR merges.",
+  "decision": "Unite both copies (complete from either wins), let the worktree loop state lower unmerged units unless an event or a merged status proves delivery, and hide events-only campaigns after 3 quiet days.",
+  "consequences": "Real totals while a campaign runs; finished campaigns leave by themselves. A paused events-only campaign is hidden until its next completed unit. Holds expire after 7 days.",
+  "rationale": "No single file is reliably newest; the event log reaches the main checkout only with the merged PR.",
+  "rejected": "Reading the worktree instead of the main checkout (takes back progress on real data); a webui-owned finished record.",
+  "commit": "",
+  "architecture_impact": "data-flow",
+  "spec_ref": ""
+}
