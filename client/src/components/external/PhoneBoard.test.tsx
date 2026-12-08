@@ -79,16 +79,18 @@ describe("PhoneBoard", () => {
   it("filters from the sheet and says on the button that something is on", () => {
     render(<Harness />);
     fireEvent.click(screen.getByTestId("phone-board-filter"));
-    for (const id of ["filter-sheet-session-draft", "filter-sheet-claimed", "filter-sheet-hide-campaigns"]) {
+    fireEvent.click(screen.getByTestId("filter-sheet-session-draft"));
+    expect(screen.getByTestId("filter-sheet-session-draft").getAttribute("aria-checked")).toBe("true");
+    for (const id of ["filter-sheet-claimed", "filter-sheet-hide-campaigns"]) {
       fireEvent.click(screen.getByTestId(id));
-      expect(screen.getByTestId(id).getAttribute("aria-checked")).toBe("true");
+      expect(screen.getByRole("checkbox", { name: id.includes("claimed") ? "Only claimed tasks" : /campaigns/i })).toBeChecked();
     }
     expect(getLanePrefs().campaigns.hidden).toBe(true);
     const label = screen.getByTestId("phone-board-filter").getAttribute("aria-label");
     expect(label).toBe("Filters and view (filters active, campaigns hidden)");
     expect(screen.getByTestId("desktop-body")).toBeTruthy();
     fireEvent.click(screen.getByTestId("filter-sheet-clear"));
-    expect(screen.getByTestId("filter-sheet-claimed").getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByTestId("filter-sheet-claimed")).not.toBeChecked();
   });
 
   it("names the active filters above the column and clears them there", () => {

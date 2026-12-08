@@ -60,7 +60,8 @@ filters, card status icon on the first line, larger card menu button, card
 spacing, card action sheet (task name, icons, sub-pages, Cancel), filter sheet
 ("All" rows, checkbox and radio style, equal footer buttons), grouped list rows,
 dashed empty column, flat empty card, teal focus ring in dialogs, Undo toast
-right of the sidebar, fade on a cut lane.
+right of the sidebar, fade on a cut lane. On/off rows use the shared switch,
+drop-downs in the form sheets the shared chevron style (both from unit 9).
 
 Left as they differ, with the reason:
 
@@ -69,7 +70,6 @@ Left as they differ, with the reason:
   button after the search button's place, all tab labels white.
 - Cards and rows keep the app's own project chip, state dot and phase badge.
 - List titles may take two lines (the prototype cuts them after one).
-- "Only claimed tasks" stays a checkbox (no shared switch exists).
 - Tablet keeps three columns and the desktop title bar and card menu
   (desktop look with touch sizes); the prototype shows two columns and a peek.
 - Lanes follow the unit text (collapsible strips), not the prototype's one chip.

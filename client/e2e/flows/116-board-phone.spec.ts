@@ -131,6 +131,9 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     }
     await expect(sheet.getByTestId("filter-sheet-density")).toBeVisible();
     await expectTouchClean(page);
+    // the shared switch: its knob rests inside the track
+    const knob = await sheet.getByTestId("filter-sheet-hide-campaigns").evaluate((el) => getComputedStyle(el, "::before").transform);
+    expect(knob).toBe("none");
     await sheet.getByTestId("filter-sheet-session-done").click();
     // two buttons of equal width at the foot
     const [clear, done] = await Promise.all(["filter-sheet-clear", "filter-sheet-done"].map((id) => sheet.getByTestId(id).boundingBox()));

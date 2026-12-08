@@ -54,6 +54,16 @@ function Row({ testId, checked, label, count, color, radio, onClick }: {
   );
 }
 
+/** An on/off setting, not a filter choice: the app's shared switch. */
+function Toggle({ testId, checked, label, onChange }: { testId: string; checked: boolean; label: string; onChange: () => void }) {
+  return (
+    <label className="sw-action sw-switch-row">
+      <span className="filter-label">{label}</span>
+      <input type="checkbox" className="sw-switch" checked={checked} onChange={onChange} data-testid={testId} />
+    </label>
+  );
+}
+
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div role="group" aria-label={title} className="sw-actions">
@@ -178,18 +188,18 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
               onClick={() => f.toggleLeadTag(o.value)}
             />
           ))}
-          <Row testId="filter-sheet-claimed" checked={f.claimFilter} label="Only claimed tasks" onClick={f.toggleClaim} />
+          <Toggle testId="filter-sheet-claimed" checked={f.claimFilter} label="Only claimed tasks" onChange={f.toggleClaim} />
         </Group>
       )}
 
       <Group title="Lanes">
         {BOARD_LANE_IDS.map((id) => (
-          <Row
+          <Toggle
             key={id}
             testId={`filter-sheet-hide-${id}`}
             checked={lanes[id].hidden}
             label={HIDE_LANE_LABEL[id]}
-            onClick={() => setLanePref(id, { hidden: !lanes[id].hidden })}
+            onChange={() => setLanePref(id, { hidden: !lanes[id].hidden })}
           />
         ))}
       </Group>
