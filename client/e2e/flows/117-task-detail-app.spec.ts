@@ -176,6 +176,8 @@ for (const viewport of [
       if (viewport.width === 820) {
         await expect(page.getByTestId("ft-side-seg-files")).toBeHidden();
         await page.getByTestId("viewer-toggle").tap();
+        // The card lies over the terminal; the terminal keeps its width.
+        await expect.poll(width).toBeGreaterThanOrEqual(480);
         await page.getByTestId("ft-side-seg-files").tap();
         await page.getByTestId("folder-tree-row-notes.md").tap();
         await expect(page.getByTestId("ft-side-seg-viewer")).toHaveAttribute("aria-checked", "true");
