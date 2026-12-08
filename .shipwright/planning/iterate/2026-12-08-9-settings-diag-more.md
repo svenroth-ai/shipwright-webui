@@ -13,13 +13,13 @@ desktop keeps today's arrangement; only the unit-named changes apply there.
 
 ## Acceptance Criteria
 
-- [ ] At 390 px in Settings every control's top is below its help text's bottom.
-- [ ] No Settings input is below 16 px on touch.
-- [ ] Every Settings card of the desktop page can be opened at 390 px and left again with Back.
-- [ ] Task states are rows with hairlines inside one card; the colour dot shows the chosen colour.
-- [ ] Diagnostics and More have a phone layout; no horizontal overflow, 44 px targets, 12 px text.
-- [ ] The root route has an error element, so a crash in the shell shows the readable error screen.
-- [ ] The visual review of brief section 9 returns PASS.
+- [x] At 390 px in Settings every control's top is below its help text's bottom.
+- [x] No Settings input is below 16 px on touch.
+- [x] Every Settings card of the desktop page can be opened at 390 px and left again with Back.
+- [x] Task states are rows with hairlines inside one card; the colour dot shows the chosen colour.
+- [x] Diagnostics and More have a phone layout; no horizontal overflow, 44 px targets, 12 px text.
+- [x] The root route has an error element, so a crash in the shell shows the readable error screen.
+- [x] The visual review of brief section 9 returns PASS.
 
 ## Spec Impact
 - **Classification:** modify
@@ -29,8 +29,8 @@ desktop keeps today's arrangement; only the unit-named changes apply there.
 
 - No new server route and no new API field.
 - The prototype's left section navigation on wide screens (desktop keeps today's arrangement).
-- "Install as app" row (unit 11), the prototype's "Prototype" switches, the switch control
-  (the app uses native tick boxes), picker sheets for select fields (native select stays).
+- "Install as app" row (unit 11), the prototype's "Prototype" switches, picker sheets for
+  select fields (native select stays).
 
 ## Design Notes
 
@@ -38,6 +38,8 @@ desktop keeps today's arrangement; only the unit-named changes apply there.
 - Cards stay the same components at every width; only the order of control and help text
   and the row wrapping differ on the phone.
 - The list rows of Settings and More are one shared component.
+- On touch, on/off settings are the native tick box drawn as a switch (`styles/switch.css`)
+  and the default runtime is the shared segmented control; a mouse keeps today's controls.
 
 ## Affected Boundaries
 

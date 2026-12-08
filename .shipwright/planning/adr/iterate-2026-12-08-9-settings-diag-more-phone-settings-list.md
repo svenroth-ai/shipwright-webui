@@ -9,6 +9,8 @@ Run-ID: iterate-2026-12-08-9-settings-diag-more. Spec: ../iterate/2026-12-08-9-s
 - Code review: shared card surface style, indentation, comment and test cleanup (fixed). The `!important` overrides and negative intro margins stay until a card's inline styles move to classes.
 - Doubt review: the phone spec 90b and the Inbox mail notice now open the card's own address (fixed); the upload icon stays inside Settings (fixed). Leaving a card, or turning a landscape phone to the list, drops unsaved input like leaving the page does (accepted).
 
+- Visual review round 1 (FAIL): on/off settings are switches on touch, the default runtime is the shared segmented control on touch, the phone GPU block opens with its title (fixed); also the More column width, the action buttons and the error screen outside the shell (fixed).
+
 ## Self-Review
 All seven items pass: spec compliance, error handling, security basics (no new input path), test quality, performance, naming and structure, affected boundaries (the card address; no serialized format changed).
 
