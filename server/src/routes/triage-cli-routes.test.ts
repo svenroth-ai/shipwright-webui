@@ -20,6 +20,7 @@ function seed(h: Harness, id = "trg-aaaa1111"): void {
   _clearCache_TEST_ONLY();
 }
 
+// @covers FR-01.30
 describe("triage routes — Python CLI writer", () => {
   let h: Harness;
 
@@ -194,7 +195,7 @@ describe("triage routes — Python CLI writer", () => {
       expect(producerCode.stderr).toMatch(/status precondition failed/);
     }
     _clearCache_TEST_ONLY();
-    const listed = await h.app.request("/api/triage/proj-a");
+    const listed = await h.app.request("/api/triage/proj-a?status=all");
     const readerItem = (await listed.json()).items.find((value: { id: string }) => value.id === "trg-cccc3333");
     const shown = await execFileAsync(python!.bin, [
       script!, "--project-root", projectRoot, "show", "trg-cccc3333", "--json",
@@ -205,7 +206,7 @@ describe("triage routes — Python CLI writer", () => {
     // resolved item, not only the winner's status.
     expect(readerItem).toMatchObject(cliItem);
     expect(["dismissed", "snoozed"]).toContain(cliItem.status);
-  });
+  }, 30_000); // three real Python processes
 
   it("preserves a new task when the promote CLI result is ambiguous", async () => {
     const cliFailure = async (): Promise<TriageCliResult> => ({

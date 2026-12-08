@@ -1,0 +1,1 @@
+- **iterate-2026-12-08-triage-fixref** (2026-12-09): Component — TriageItem carries fixRef for cards closed as fixed, and the per-event status overlay lives in core/triage-status-overlay.ts. → decision_log (ADR via Run-ID: iterate-2026-12-08-triage-fixref)
