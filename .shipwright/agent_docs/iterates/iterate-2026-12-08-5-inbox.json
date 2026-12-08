@@ -1,0 +1,107 @@
+{
+  "run_id": "iterate-2026-12-08-5-inbox",
+  "date": "2026-12-08T13:02:30.743327Z",
+  "event_at": "2026-12-08T12:57:53.365387+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "prior_source": "default",
+  "branch": "iterate/campaign-mobile-app--5",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-08-5-inbox",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "Mouse: row actions hidden at rest, shown on hover and focus, row height unchanged",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/118-inbox-devices.spec.ts PASSED"
+      },
+      {
+        "behavior": "Touch: three dots and swipe offer the same actions; a swipe sends nothing",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/InboxPage.devices.test.tsx 'a full swipe either way sends nothing' PASSED; client/e2e/flows/118-inbox-devices.spec.ts PASSED"
+      },
+      {
+        "behavior": "Detail panel level with the list at 1180 and 1440; Escape returns focus",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/118-inbox-devices.spec.ts PASSED; client/src/pages/inbox/InboxPage.devices.test.tsx Escape cases PASSED"
+      },
+      {
+        "behavior": "Phone and portrait tablet: details as bottom sheet; typed text survives turning",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/InboxPage.devices.test.tsx 'keep a half-typed decline reason' PASSED"
+      },
+      {
+        "behavior": "New reminder opens as a sheet on touch",
+        "disposition": "tested",
+        "evidence": "client/src/components/common/FormDialog.test.tsx tablet sheetOnTouch PASSED"
+      },
+      {
+        "behavior": "Decline asks for a reason with its limit and sends only on submit",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/InboxPage.devices.test.tsx 'Decline from the row opens the reason field' PASSED"
+      },
+      {
+        "behavior": "Assistant entry offers Approve, Decline and Discuss in Inbox and assistant page",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/assistant-item-actions.spec.ts PASSED"
+      },
+      {
+        "behavior": "Reminder and parked triage chip colours",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/inbox-reminders.spec.ts PASSED"
+      },
+      {
+        "behavior": "Reminder actions behind hover or three dots",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/inbox-reminders.spec.ts narrow screen PASSED"
+      },
+      {
+        "behavior": "Row title contrast at least 4.5 to 1",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/118-inbox-devices.spec.ts PASSED"
+      },
+      {
+        "behavior": "A late reply never closes another entry's details",
+        "disposition": "tested",
+        "evidence": "client/src/components/common/detailSelection.test.tsx PASSED"
+      },
+      {
+        "behavior": "A refusal arriving after a device turn is shown once",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/InboxPage.devices.test.tsx 'a refusal that arrives after the device was turned' PASSED"
+      },
+      {
+        "behavior": "After a decision focus moves to a row that is still there",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/InboxPage.devices.test.tsx 'focus moves to a row that is still there' PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 13,
+      "tested": 13,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 9,
+      "covered_acs": 9
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e -- e2e/flows/118-inbox-devices.spec.ts e2e/flows/inbox- e2e/flows/assistant- --reporter=line,json",
+    "exit_code": 0,
+    "tests_run": 54,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--5\\.shipwright\\runs\\iterate-2026-12-08-5-inbox\\surface_verification.log",
+    "timestamp": "2026-12-08T13:02:19.968Z",
+    "attempts": 1
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": []
+}
