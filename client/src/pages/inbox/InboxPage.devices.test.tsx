@@ -183,6 +183,22 @@ describe("Inbox details", () => {
     expect(screen.queryByTestId("inbox-detail-panel")).toBeNull();
   });
 
+  it("a refusal that arrives after the device was turned is still shown", async () => {
+    let refuse: () => void = () => {};
+    approve.mockImplementation(() => new Promise((_, reject) => (refuse = () => reject(new Error("stale revision")))));
+    const view = renderInbox({ width: 820, touch: true });
+    fireEvent.click(await screen.findByTestId("inbox-assistant-item-title-item-1"));
+    const base = "inbox-assistant-item-detail-actions-item-1";
+    await act(async () => {
+      fireEvent.click(await screen.findByTestId(`${base}-approve`));
+    });
+    restore?.();
+    restore = installViewport({ width: 1280, touch: true });
+    view.rerender(view.ui());
+    await act(async () => refuse());
+    await waitFor(() => expect(screen.getByTestId(`${base}-error`)).toBeTruthy());
+  });
+
   it("a decline answered after the device was turned still clears the form", async () => {
     let answer: () => void = () => {};
     decline.mockImplementation(() => new Promise((resolve) => (answer = () => resolve(undefined as never))));

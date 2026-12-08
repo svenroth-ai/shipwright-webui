@@ -29,12 +29,23 @@ function focusRow(testId: string): void {
   document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(testId)}"]`)?.focus();
 }
 
-/** The entry left the list (decided in its details): keyboard focus goes to the first row left. */
-function focusSurvivor(returnFocus: string): void {
+/** The row titles in list order, taken when the details open. */
+function rowOrder(): string[] {
+  return Array.from(document.querySelectorAll<HTMLElement>(".inbox-row-title"), (el) => el.dataset.testid ?? "");
+}
+
+/**
+ * The entry left the list (decided in its details): focus goes to the row that
+ * came after it, else the one before, and the list stays where it was.
+ */
+function focusSurvivor(returnFocus: string, order: readonly string[]): void {
   setTimeout(() => {
-    if (document.querySelector(`[data-testid="${CSS.escape(returnFocus)}"]`)) return;
+    const find = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(id)}"]`);
+    if (find(returnFocus)) return;
     if (document.activeElement && document.activeElement !== document.body) return;
-    document.querySelector<HTMLElement>(".inbox-row-title")?.focus();
+    const at = order.indexOf(returnFocus);
+    const next = [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0)).reverse()].map(find).find(Boolean);
+    (next ?? document.querySelector<HTMLElement>(".inbox-row-title"))?.focus({ preventScroll: true });
   }, 0);
 }
 
@@ -45,7 +56,10 @@ export function DetailFrame({ heading, name, onClose, returnFocus, testId, descr
   const body = useRef<HTMLDivElement>(null);
 
   useEffect(() => host?.register(), [host?.register]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => focusSurvivor(returnFocus), [returnFocus]);
+  useEffect(() => {
+    const order = rowOrder();
+    return () => focusSurvivor(returnFocus, order);
+  }, [returnFocus]);
 
   useEffect(() => {
     if (!panel) return;

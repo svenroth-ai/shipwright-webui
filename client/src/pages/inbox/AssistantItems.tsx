@@ -37,7 +37,6 @@ import { ItemDecisionNotes } from "../../components/assistant-items/ItemDecision
 import { useItemDecision } from "../../components/assistant-items/useItemDecision";
 import { useDetailHost } from "../../components/common/detailSelection";
 import type { RowAction } from "../../components/common/RowMoreMenu";
-import { useInputMode } from "../../hooks/useWidthClass";
 import { ConsentLine } from "../../components/assistant-items/ConsentLine";
 import { WatcherItemLines, watcherQuestionId } from "../../components/assistant-items/WatcherItemLines";
 import { ApiError } from "../../lib/externalApi";
@@ -64,7 +63,6 @@ export function AssistantItemRow({ item, onOpen, selected = false, placement = {
   const actionsBase = `inbox-assistant-item-actions-${key}`;
   const decision = useItemDecision(item);
   const discuss = useDiscuss(item);
-  const touch = useInputMode() === "touch";
   const [declineOpen, setDeclineOpen] = useDraft(`decline-open:row:${key}`, false);
   const noteId = useId();
   const blocked = decision.pending || decision.held;
@@ -99,7 +97,7 @@ export function AssistantItemRow({ item, onOpen, selected = false, placement = {
         menuLabel={`Actions for ${itemTitle(item)}`}
         actions={actions}
         leading={["approve"]}
-        zone={<AssistantItemActions item={item} tone="dark" testIdBase={actionsBase} decision={decision} declineAs={touch ? "dialog" : "popover"} noteId={noteId} />}
+        zone={<AssistantItemActions item={item} tone="dark" testIdBase={actionsBase} decision={decision} noteId={noteId} />}
         main={
           <>
             {pair && (

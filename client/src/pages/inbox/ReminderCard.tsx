@@ -8,6 +8,7 @@
 import { useMemo } from "react";
 
 import { useDetailSelection } from "../../components/common/detailSelection";
+import { useForgetDraftsWith } from "../../lib/useDraft";
 import { ReminderDetailDialog } from "./ReminderDetailDialog";
 import { ReminderRow } from "./ReminderRow";
 import { reminderRowModel, type ReminderEntry } from "./reminderModel";
@@ -23,6 +24,8 @@ export function ReminderCard({
   ui: ReminderUi | undefined;
 }) {
   const { open, setOpen } = useDetailSelection(`r:${entry.key}`);
+  // A reminder that left the list comes back with a fresh snooze day.
+  useForgetDraftsWith([`snooze-day:${entry.key}`]);
   const model = useMemo(() => reminderRowModel(entry), [entry]);
   return (
     <>

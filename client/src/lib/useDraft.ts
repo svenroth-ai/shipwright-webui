@@ -15,6 +15,18 @@ export function useForgetDraftsOnLeave(): void {
   useEffect(() => () => void stores.get(client)?.clear(), [client]);
 }
 
+/** Drops these drafts when the owner goes away (its details were closed or replaced). */
+export function useForgetDraftsWith(keys: readonly string[]): void {
+  const client = useQueryClient();
+  const joined = JSON.stringify(keys);
+  useEffect(
+    () => () => {
+      for (const key of JSON.parse(joined) as string[]) stores.get(client)?.delete(key);
+    },
+    [client, joined],
+  );
+}
+
 export function useDraft<T>(key: string, initial: T): [T, (value: T) => void] {
   const client = useQueryClient();
   let store = stores.get(client);

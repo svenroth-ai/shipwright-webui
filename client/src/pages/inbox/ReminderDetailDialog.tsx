@@ -15,7 +15,7 @@ import { Check, Clock, ExternalLink, Play } from "lucide-react";
 
 import { DetailFrame } from "../../components/common/DetailFrame";
 import type { ReminderLink } from "../../lib/remindersApi";
-import { useDraft } from "../../lib/useDraft";
+import { useDraft, useForgetDraftsWith } from "../../lib/useDraft";
 import { capitalised, DetailFact, DetailHero } from "./DetailParts";
 import type { ReminderEntry, ReminderRowModel } from "./reminderModel";
 import { ReminderSnoozePanel } from "../../components/reminders/ReminderSnoozePanel";
@@ -66,6 +66,8 @@ interface Props {
 export function ReminderDetailDialog({ open, onOpenChange, entry, model, projectName, ui }: Props) {
   const { item, key } = entry;
   const [snoozeOpen, setSnoozeOpen] = useDraft(`snooze-open:${key}`, false);
+  // Another row, or the entry leaving the list, ends the details: Snooze opens closed next time.
+  useForgetDraftsWith([`snooze-open:${key}`, `snooze-day:${key}`]);
   const busy = ui?.busyKeys.has(key) === true;
   const error = ui?.errors[key] ?? null;
   const parked = !model.canAct && model.filter === "parked";

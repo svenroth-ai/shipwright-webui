@@ -12,6 +12,9 @@
  * `.chrome-dark-controls` does for the taupe bar).
  */
 
+/* The phone ground; the sticky filter bar has to match the scroller exactly. */
+html[data-width="compact"] { --inbox-stone: #e9e6e1; }
+
 .inbox-card {
   --acc: rgba(255, 255, 255, .35);
   --inbox-card-bg: color-mix(in srgb, var(--acc) 12%, var(--triage-lane-solid));
@@ -56,7 +59,7 @@ html[data-width="compact"] .inbox-filter-bar {
   z-index: 5;
   margin: -16px -16px 0;
   padding: 16px 16px 8px;
-  background: #e9e6e1;
+  background: var(--inbox-stone);
 }
 html[data-width="compact"] .inbox-filter-chip {
   border-color: #d6d3d1;
@@ -136,7 +139,7 @@ html[data-width="compact"] .inbox-group-cards {
 
 /* Phone: stone ground under the panels. */
 html[data-width="compact"] .inbox-scroll {
-  background: #e9e6e1;
+  background: var(--inbox-stone);
   padding-top: 16px;
 }
 html[data-width="compact"] .inbox-column {

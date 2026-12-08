@@ -24,12 +24,13 @@ import { mayHaveRun } from "./assistantItemModel";
 type Decision = { verb: "approve" } | { verb: "decline"; reason: string };
 
 /** Per query client (the one that holds the item list): item id -> when a decision on it may have run unseen. */
-type Holds = { since: Map<string, number>; listeners: Set<() => void> };
+type Failure = { error: Error; verb: Decision["verb"] };
+type Holds = { since: Map<string, number>; failed: Map<string, Failure>; listeners: Set<() => void> };
 const holdsByClient = new WeakMap<QueryClient, Holds>();
 function holdsOf(qc: QueryClient): Holds {
   let h = holdsByClient.get(qc);
   if (h === undefined) {
-    h = { since: new Map(), listeners: new Set() };
+    h = { since: new Map(), failed: new Map(), listeners: new Set() };
     holdsByClient.set(qc, h);
   }
   return h;
@@ -40,19 +41,25 @@ function setHeld(h: Holds, itemId: string, at: number | null): void {
   h.listeners.forEach((l) => l());
 }
 
+/** The last failure is kept per item too: turning the device rebuilds the buttons while a request runs. */
+function setFailed(h: Holds, itemId: string, failure: Failure | null): void {
+  if (failure === null) h.failed.delete(itemId);
+  else h.failed.set(itemId, failure);
+  h.listeners.forEach((l) => l());
+}
+
 export function useItemDecision(item: AssistantItemView) {
   const qc = useQueryClient();
   const holds = holdsOf(qc);
-  const heldAt = useSyncExternalStore(
-    useCallback(
-      (onChange: () => void) => {
-        holds.listeners.add(onChange);
-        return () => holds.listeners.delete(onChange);
-      },
-      [holds],
-    ),
-    () => holds.since.get(item.itemId) ?? null,
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      holds.listeners.add(onChange);
+      return () => holds.listeners.delete(onChange);
+    },
+    [holds],
   );
+  const heldAt = useSyncExternalStore(subscribe, () => holds.since.get(item.itemId) ?? null);
+  const failure = useSyncExternalStore(subscribe, () => holds.failed.get(item.itemId) ?? null);
   const listReadAt = useSyncExternalStore(
     useCallback((onChange: () => void) => qc.getQueryCache().subscribe(onChange), [qc]),
     () => qc.getQueryState(itemKeys.list)?.dataUpdatedAt ?? 0,
@@ -69,7 +76,10 @@ export function useItemDecision(item: AssistantItemView) {
   const decide = useMutation({
     mutationKey,
     mutationFn: (d: Decision) => (d.verb === "approve" ? approveItem(item.itemId, item.rev) : declineItem(item.itemId, item.rev, d.reason)),
-    onMutate: () => setHeld(holds, item.itemId, null),
+    onMutate: () => {
+      setHeld(holds, item.itemId, null);
+      setFailed(holds, item.itemId, null);
+    },
     onSuccess: () => {
       // Decided: drop it from the cached list now (the re-read below confirms it; a failed re-read cannot revive it).
       // `updatedAt` keeps the last READ time: a local edit must not end another item's hold (only a real read does).
@@ -80,7 +90,8 @@ export function useItemDecision(item: AssistantItemView) {
         { updatedAt: readAt },
       );
     },
-    onError: (err) => {
+    onError: (err, sent) => {
+      setFailed(holds, item.itemId, { error: err, verb: sent.verb });
       if (mayHaveRun(err)) setHeld(holds, item.itemId, Date.now());
     },
     // Read the list (and the assistant's page: an approved output moves to "What it finished") again before the
@@ -97,9 +108,12 @@ export function useItemDecision(item: AssistantItemView) {
   return {
     pending: decide.isPending || decidingElsewhere,
     held,
-    verb: decide.variables?.verb,
-    error: decide.isError ? decide.error : null,
-    reset: decide.reset,
+    verb: decide.variables?.verb ?? failure?.verb,
+    error: failure?.error ?? null,
+    reset: () => {
+      setFailed(holds, item.itemId, null);
+      decide.reset();
+    },
     approve: () => decide.mutate({ verb: "approve" }),
     // The promise, not a per-call callback: that one is dropped when turning the device rebuilds the form.
     // A failure is already shown from the mutation's state.
