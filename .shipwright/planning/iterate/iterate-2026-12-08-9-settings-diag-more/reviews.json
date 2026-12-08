@@ -88,24 +88,79 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 0,
-      "findings": [],
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/styles/settings-pages.css",
+          "line": 104,
+          "finding": ".actions-state is not scoped to .settings-card and reaches the project settings dialog on touch.",
+          "suggestion": "Carried to campaign unit 12.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/styles/select.css",
+          "line": 5,
+          "finding": "select.sw-select matches nothing yet.",
+          "suggestion": "Accepted: later units use the shared class.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/styles/settings-pages.css",
+          "line": 161,
+          "finding": "Plain white captions over the photo rely on a text shadow.",
+          "suggestion": "Accepted: follows the prototype; visual review PASS.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": "2026-12-08T08:00:04.299277+00:00",
+      "completed_at": "2026-12-08T08:30:32.864036+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "reviewer_notes": "Re-review at head 74a8261eb. Earlier findings are closed (forced-colors switch, disabled style, GPU help, RouteError comment). One medium finding on SettingsPage rotation was raised and then withdrawn on evidence: the keyed card survives opening it from the list. Accepted and on record: no desktop scroll to /settings/:section, commented negative margins, own card style in two cards, light off-track switch colour as in the prototype."
+      "model_tier": "opus"
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 0,
-      "findings": [],
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "forced colours",
+          "file": "client/src/styles/sheet.css",
+          "line": null,
+          "finding": "Claim under doubt: the selected segment is visible in forced colours — Only font weight separates it.",
+          "suggestion": "Carried to campaign unit 12.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "client/src/styles/settings-pages.css",
+          "line": null,
+          "finding": "Claim under doubt: every row keeps the 16px inset on a phone — The reminder-mail failure banner has inline padding and touches the card edges.",
+          "suggestion": "Carried to campaign unit 12.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "blast radius",
+          "file": "client/src/styles/settings-pages.css",
+          "line": null,
+          "finding": "Claim under doubt: touch rules stay inside Settings — .actions-state reaches the project dialog.",
+          "suggestion": "Carried to campaign unit 12.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": "2026-12-08T08:00:04.436784+00:00",
+      "completed_at": "2026-12-08T08:30:32.993403+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
@@ -189,49 +244,12 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T08:00:04.156988+00:00",
+      "completed_at": "2026-12-08T08:30:32.742994+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "ac_verdicts": [
-        {
-          "ac": "item-1",
-          "verdict": "matches",
-          "diff_location": "client/src/pages/SettingsPage.tsx:121",
-          "reason": "The phone list and one card per page with Back are unchanged.",
-          "weakens": false
-        },
-        {
-          "ac": "item-2",
-          "verdict": "matches",
-          "diff_location": "client/src/components/settings/TerminalSettingsCard.tsx:86",
-          "reason": "Help stays before the control.",
-          "weakens": false
-        },
-        {
-          "ac": "item-3",
-          "verdict": "matches",
-          "diff_location": "client/src/components/settings/TaskStatesCard.tsx:2838",
-          "reason": "Hairline rows and chosen colour dot unchanged.",
-          "weakens": false
-        },
-        {
-          "ac": "item-4",
-          "verdict": "matches",
-          "diff_location": "client/src/pages/MorePage.tsx:3594",
-          "reason": "Diagnostics and More unchanged.",
-          "weakens": false
-        },
-        {
-          "ac": "item-5",
-          "verdict": "matches",
-          "diff_location": "client/src/router.tsx:4043",
-          "reason": "Root errorElement unchanged.",
-          "weakens": false
-        }
-      ]
+      "model_tier": "opus"
     },
     "plan_internal": {
       "review_type": "plan_internal",
