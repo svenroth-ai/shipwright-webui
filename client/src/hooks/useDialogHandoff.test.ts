@@ -26,4 +26,15 @@ describe("useDialogHandoff", () => {
     await Promise.resolve();
     expect(open).toHaveBeenCalledTimes(1);
   });
+
+  it("still opens, once, when the menu never reports that it closed", () => {
+    vi.useFakeTimers();
+    const open = vi.fn();
+    const { result } = renderHook(() => useDialogHandoff());
+    result.current.later(open);
+    vi.advanceTimersByTime(500);
+    result.current.onCloseAutoFocus();
+    expect(open).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
 });

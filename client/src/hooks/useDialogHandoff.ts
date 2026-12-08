@@ -10,12 +10,23 @@
  */
 import { useCallback, useRef } from "react";
 
+/** If the menu never reports that it closed, the choice must not be lost. */
+const FALLBACK_MS = 500;
+
 export function useDialogHandoff() {
   const pending = useRef<(() => void) | null>(null);
+  const timer = useRef<number | undefined>(undefined);
   const later = useCallback((open: () => void) => {
     pending.current = open;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      if (pending.current !== open) return;
+      pending.current = null;
+      open();
+    }, FALLBACK_MS);
   }, []);
   const onCloseAutoFocus = useCallback(() => {
+    window.clearTimeout(timer.current);
     const open = pending.current;
     pending.current = null;
     // after the menu's own handler has focused its button

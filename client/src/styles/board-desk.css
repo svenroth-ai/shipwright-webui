@@ -1,6 +1,6 @@
 /* ============================================================================
-   TASK BOARD ON THE DESKTOP (FR-01.38): column group, lanes and list ground.
-   Phone and tablet rules live in board.css.
+   TASK BOARD (FR-01.38): column group and lanes on the desktop, and the list
+   ground at every width that draws the table. Other rules live in board.css.
    ============================================================================ */
 
 /* ── columns: 300 to 400px each, centred as a group, down to the bottom edge ──
@@ -23,7 +23,7 @@ html[data-width="expanded"][data-input="mouse"] .board-lane-head { min-height: 3
 
 /* ── list view: rows on a slightly darker ground than the column titles ───── */
 [data-testid="task-list-table"] thead th { background: var(--g50); }
-[data-testid="task-list-table"] tbody td { background: #F3F1EE; }
+[data-testid="task-list-table"] tbody td { background: var(--g75); }
 [data-testid="task-list-table"] tbody tr:is(:hover, :focus-visible) td { background: var(--g200); }
 /* muted grey is under 4.5:1 on that ground: quiet text takes the body ink, and
    the grey state pills need one step darker than the row to stay visible
