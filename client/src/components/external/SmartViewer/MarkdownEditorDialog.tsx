@@ -39,7 +39,8 @@ import { RawTextSurface } from "./RawTextSurface";
 import { DraftStashBar } from "./DraftStashBar";
 import type { EditorSource } from "./editorSource";
 import { EditorLoadState } from "./EditorLoadState";
-import { keepDraftCopy, readDraft, useUnloadPrompt } from "./keptDraft";
+import { keepDraftCopy, readDraft } from "./keptDraft";
+import { useEditorClosing } from "./useEditorClosing";
 
 interface Props<R> {
   open: boolean;
@@ -207,23 +208,15 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
   const dirty = raw && opened && (stash !== null || surface !== toSurfaceText(original.current));
   // Editor + formatting toolbar show in every phase except loading/load_error/diff.
   const showEditor = phase === "editing" || phase === "saving" || phase === "conflict";
-  const keepDraft = (e: Event) => {
-    if (dirty) e.preventDefault();
-  };
-  // Closing on purpose discards the draft; the page going away under the dialog does not.
-  const close = () => {
-    keepDraftCopy(source.draftKey, null);
-    onOpenChange(false);
-  };
   const unsaved = surface !== toSurfaceText(original.current) ? surface : stash;
-  useEffect(() => {
-    if (opened) keepDraftCopy(source.draftKey, dirty ? unsaved : null);
-  }, [source, opened, dirty, unsaved]);
-
-  useUnloadPrompt(open && (dirty || (raw && busy)));
+  const changed = () =>
+    raw ? dirty || stash !== null : opened && !!editor && serializeEditorMarkdown(editor) !== baselineRef.current;
+  const { keepDraft, requestClose, discardDialog } = useEditorClosing(
+    { draftKey: source.draftKey, open, onOpenChange, raw, opened, busy, dirty, unsaved, changed },
+  );
 
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => !busy && (o ? onOpenChange(o) : close())}>
+    <Dialog.Root open={open} onOpenChange={(o) => !busy && (o ? onOpenChange(o) : requestClose())}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
         <Dialog.Content
@@ -232,6 +225,7 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
           onInteractOutside={keepDraft}
           className="mde-dialog fixed left-1/2 top-1/2 z-50 flex h-[90vh] w-[min(1100px,92vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
           data-testid="markdown-editor-modal"
+          data-phase={phase}
         >
           <MarkdownEditorHeader path={source.title} busy={busy} />
 
@@ -279,7 +273,7 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
               busy={busy}
               edited={edited}
               original={original.current}
-              onClose={close}
+              onClose={requestClose}
               onReload={reload}
               onBackToEditor={() => setPhase("editing")}
               onReview={toDiff}
@@ -288,6 +282,7 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
               savingLabel={source.savingLabel}
             />
           </div>
+          {discardDialog}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

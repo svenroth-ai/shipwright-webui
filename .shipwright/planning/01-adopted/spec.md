@@ -1012,6 +1012,7 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (AN) Given a phone or tablet, when Task Detail is shown, then the task state sits on the title row, Grade, Tests and Serves sit under the title on a landscape tablet and in Info where the four tabs are used, and there the task's description is in Info too. This replaces the placement of Description beside the state badge described under iterate-2026-08-02-mobile-work-mode.
 - (AO) Given a phone, when the person edits a Markdown file or an assistant's skill file, then the editor fills the whole screen with Cancel and the next step as large buttons at the bottom, and every formatting function of the desktop editor is reachable in a sideways-scrolling row above them.
 - (AP) Given a phone or tablet with the on-screen keyboard open, when the Markdown editor is shown, then the formatting row and the Save button stay inside the visible part of the screen; the owner checks this on a real Apple phone.
+- (AQ) Given a phone or tablet and changed text in the Markdown editor, when the person presses Cancel, the close button, Escape or taps outside, then the editor asks whether to discard the changes before it closes; with a mouse it closes as before, and the system's back gesture is unchanged.
 
 ### FR-01.43 Compliance Grade surface (badge + detail modal)
 

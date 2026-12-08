@@ -52,3 +52,18 @@ stays above the formatting row (0.2 px rounding). No finding.
 Link and image still use the browser's own prompt. The system back gesture
 discards unsaved rich edits, as before. Behaviour on a real Apple phone is the
 owner's check.
+
+## Fix round 1 (visual and doubt review)
+
+- On touch, changed text is only discarded after a question (new
+  `common/ConfirmDialog`; the app had task-specific confirm dialogs only). A
+  mouse closes as before; the system back gesture is unchanged.
+- The toolbar's group dividers trail their group, so a wrapped line never starts
+  with one; spacing is unchanged.
+- A conflict keeps its message with the keyboard up on a sideways phone; on
+  tablets the notices scroll and the text keeps 96 px.
+- Table-row label and learnings block line up at 16 px; a test holds the
+  follow-up media queries to the phone breakpoints.
+- Not changed: the focus ring stays off in the document also with a hardware
+  keyboard on a tablet. The caret marks the focus there, as on the desktop; the
+  buttons around it keep their ring.

@@ -28,6 +28,10 @@
   .mde-source button,
   .mde-dialog [data-testid="skill-learning-copy"] { min-height: 44px; min-width: 44px; padding-inline: 12px; }
 
+  /* with the keyboard up, notices scroll in their own box and the text keeps a few lines */
+  html[data-kbd-open] .mde-notices { display: block; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  html[data-kbd-open] .mde-body { min-height: 96px; }
+
   /* the keyboard covers the lower half of the layout viewport (flags: useKeyboardViewportFit) */
   html[data-kbd-open] .mde-dialog {
     top: calc(var(--app-top, 0px) + 8px);
@@ -88,6 +92,10 @@
     mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
   }
   html .mde-tools .mde-row > * { flex-shrink: 0; white-space: nowrap; }
+  /* a row that starts with text ("Tabelle") lines up with the document at 16px */
+  html .mde-tools .mde-row > span:first-child { margin-left: 8px; }
+  /* the block under the text shares its inset */
+  html .mde-body [data-testid="skill-learnings"] { padding-inline: 16px; }
   html .mde-source { border-bottom: 0; border-top: 1px solid var(--color-border); }
   html .mde-source > div { flex-wrap: wrap; justify-content: flex-end; }
   html .mde-source > div > span { flex-basis: 100%; }
@@ -109,10 +117,13 @@
 }
 
 /* sideways with the keyboard up about 180px remain: title and notices step aside
-   until it closes (Cancel stays in the bottom row). The width keeps an upright
+   until it closes (Cancel stays in the bottom row). A conflict keeps its message,
+   which explains the button that discards the edits. The width keeps an upright
    phone out, whose notices must stay. */
 @media (pointer: coarse) and (max-height: 500px) and (min-width: 480px) {
   html[data-kbd-open] .mde-dialog .mde-head,
-  html[data-kbd-open] .mde-notices { display: none; }
+  html[data-kbd-open] .mde-dialog:not([data-phase="conflict"]) .mde-notices { display: none; }
+  html[data-kbd-open] .mde-dialog[data-phase="conflict"] .mde-notices { max-height: 40%; }
+  html[data-kbd-open] .mde-notices > :not([data-testid="md-editor-conflict"]) { display: none; }
   html[data-kbd-open] .mde-body { min-height: 0; }
 }

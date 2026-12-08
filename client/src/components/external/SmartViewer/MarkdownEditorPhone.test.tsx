@@ -94,6 +94,19 @@ describe("formatting row focus", () => {
   });
 });
 
+// @covers FR-01.38
+it("the follow-up queries use the same breakpoints", () => {
+  const css = readFileSync(resolve(process.cwd(), "src/styles/md-editor-touch.css"), "utf8");
+  const widest = [...PHONE_EDITOR_QUERY.matchAll(/max-width: (\d+)px/g)][0][1];
+  const low = [...PHONE_EDITOR_QUERY.matchAll(/max-height: (\d+)px/g)][0][1];
+  const queries = css.split("\n").filter((line) => line.startsWith("@media"));
+  for (const line of queries) {
+    for (const [, px] of line.matchAll(/max-width: (\d+)px/g)) expect(px).toBe(widest);
+  }
+  // the sideways rule starts at the height that makes a screen a phone
+  expect(queries.some((l) => l.includes(`(max-height: ${low}px) and (min-width:`))).toBe(true);
+});
+
 // The stylesheet and the title bar must switch on the same condition.
 // @covers FR-01.38
 it("the stylesheet's phone condition is the one the title bar uses", () => {

@@ -129,7 +129,6 @@ export function MarkdownEditorToolbar({ editor }: { editor: Editor | null }) {
     >
       {GROUPS.map((group, gi) => (
         <div key={group[0].id} className="flex items-center gap-0.5">
-          {gi > 0 && <span className="mx-1 h-5 w-px bg-[var(--color-border,#e0dbd4)]" aria-hidden="true" />}
           {group.map(({ id, label, Icon, run, active, enabled }) => {
             const isActive = active ? active(editor) : false;
             const isEnabled = enabled ? enabled(editor) : true;
@@ -149,6 +148,8 @@ export function MarkdownEditorToolbar({ editor }: { editor: Editor | null }) {
               </button>
             );
           })}
+          {/* the divider trails its group, so a wrapped line never starts with one */}
+          {gi < GROUPS.length - 1 && <span className="mx-1 h-5 w-px bg-[var(--color-border,#e0dbd4)]" aria-hidden="true" />}
         </div>
       ))}
       </div>
