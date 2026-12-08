@@ -82,7 +82,10 @@ async function replaceFile(ops, from, to, delays, { keepName = false } = {}) {
   try {
     await retry(() => ops.rename(from, to), delays);
   } catch (error) {
-    await retry(() => ops.rename(aside, to), delays);
+    // If even the way back fails the file is gone from its name: the report must not say "not changed".
+    await retry(() => ops.rename(aside, to), delays).catch(() => {
+      error.lost = true;
+    });
     throw error;
   }
   await ops.rm(aside, { force: true }).catch(() => {});
@@ -131,8 +134,10 @@ async function planChanges(ops, stagingDir, distDir, staged) {
 /** Apply steps 1 to 3; on failure put back what was there and throw. */
 async function applyChanges(ops, stagingDir, distDir, changes, delays) {
   const done = [];
+  let current;
   try {
     for (const { rel, move } of changes) {
+      current = rel;
       const to = path.join(distDir, rel);
       const before = await readOrNull(ops, to);
       if (move) {
@@ -144,7 +149,7 @@ async function applyChanges(ops, stagingDir, distDir, changes, delays) {
       done.push({ rel, before });
     }
   } catch (error) {
-    const stuck = [];
+    const stuck = error.lost ? [current] : [];
     for (const { rel, before } of done.reverse()) {
       const to = path.join(distDir, rel);
       try {

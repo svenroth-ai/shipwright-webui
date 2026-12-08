@@ -271,6 +271,15 @@ describe('promoteDist: the swap itself fails', () => {
   });
 
   // @covers FR-01.38
+  it('names a file that was moved aside and could not be put back', async () => {
+    put(dist, OLD);
+    put(staging, NEW);
+    // Nothing can be renamed onto manifest.json any more: neither the new file nor the old one.
+    const ops = opsWith({ refuse: (_from, to) => to === 'dist/manifest.json' });
+    await expect(promoteDist(staging, dist, { ...fast, ops })).rejects.toThrow(/could NOT be restored.*manifest\.json/);
+  });
+
+  // @covers FR-01.38
   it('an old file that cannot be removed after the new start page is in is reported, not thrown', async () => {
     put(dist, OLD);
     put(staging, NEW);

@@ -71,8 +71,9 @@ export function sweepStaging(target) {
     return;
   }
   for (const name of names) {
-    const pid = name.startsWith(prefix) ? Number(name.slice(prefix.length)) : NaN;
-    if (!Number.isInteger(pid) || pid === process.pid || isRunning(pid)) continue;
+    const suffix = name.startsWith(prefix) ? name.slice(prefix.length) : '';
+    const pid = /^[1-9]\d*$/.test(suffix) ? Number(suffix) : 0;
+    if (!pid || pid === process.pid || isRunning(pid)) continue;
     try {
       rmSync(path.join(path.dirname(target), name), { recursive: true, force: true });
     } catch {
