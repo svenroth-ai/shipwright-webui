@@ -1,0 +1,24 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "editor that writes files, phone and tablet layout",
+  "doubts": [
+    {
+      "severity": "low",
+      "lens": "concurrency & ordering",
+      "claim_under_doubt": "Turning the device while the question is open is harmless.",
+      "disproof_attempt": "Sheet and dialog swap, focus jumps; sideways phone gets the dialog.",
+      "file": "client/src/components/common/ConfirmDialog.tsx",
+      "what_would_resolve_it": "Rebutted: no text is lost and the choice is rare; fixing the choice at open is carried to unit 14."
+    },
+    {
+      "severity": "low",
+      "lens": "boundary & contract",
+      "claim_under_doubt": "Divider marks always match the wrap points.",
+      "disproof_attempt": "A wrap point can move without the row resizing.",
+      "file": "client/src/components/external/SmartViewer/useLineEndDividers.ts",
+      "what_would_resolve_it": "Accepted as cosmetic."
+    }
+  ],
+  "summary": "Every way of closing the question keeps the text; two cosmetic lows, rebutted or carried."
+}

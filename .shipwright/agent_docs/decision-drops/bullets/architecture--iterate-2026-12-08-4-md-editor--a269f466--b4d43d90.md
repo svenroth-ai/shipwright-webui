@@ -1,0 +1,1 @@
+- **iterate-2026-12-08-4-md-editor** (2026-12-08): Component — The Markdown editor's phone layout is styles/md-editor-touch.css over one component tree (MarkdownEditorTools, usePhoneEditorLayout); layouts differ by class only. → decision_log (ADR via Run-ID: iterate-2026-12-08-4-md-editor)

@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Phone full screen, formatting row above the buttons, 390x500 case and tablet sizes proven in spec 118; real iPhone stays a user check."},
+{"name":"Error Handling","verdict":"pass","note":"Load, save and conflict paths are untouched; conflict buttons fit at 390x500."},
+{"name":"Security Basics","verdict":"pass","note":"Client layout only; the file name is rendered as text; no route or API change."},
+{"name":"Test Quality","verdict":"pass","note":"Unit tests for title bar, focus and breakpoint drift; browser assertions measure boxes and targets."},
+{"name":"Performance Basics","verdict":"pass","note":"CSS plus the existing keyboard hook; first-load scripts 241481 bytes of 400000."},
+{"name":"Naming & Structure","verdict":"pass","note":"New files under 300 lines, dialog at 295; one mde- prefix for the new classes."},
+{"name":"Affected Boundaries","verdict":"pass","note":"No serialized format changed; saved bytes come from the unchanged save path."}
+]}
