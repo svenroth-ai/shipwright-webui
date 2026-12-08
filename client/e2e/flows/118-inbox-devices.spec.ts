@@ -8,7 +8,6 @@
  * sends nothing; Decline asks for the reason; typed text survives turning the
  * device. Every width: no sideways scroll, 12px text, 44px targets on touch. The
  * three-dot menu leads with "Open details" and marks its row while it is open.
- *
  * The Inbox's sources are route-mocked so the content is controlled exactly.
  * Set INBOX_SHOTS to a folder to keep the screenshots.
  */
@@ -220,6 +219,8 @@ for (const size of [PHONE, TABLET, TABLET_WIDE]) {
       await settled(panel);
       if (size === PHONE) {
         await reason.blur();
+        await expect(page.getByTestId("inbox-row-decline-item-1-decline-submit")).toBeInViewport({ ratio: 1 });
+        await expect(reason).toBeInViewport({ ratio: 1 });
         expect((await panel.boundingBox())!.height, "as high as its content").toBeLessThan(size.height * 0.6);
       }
       await expectTouchClean(page, "decline");
