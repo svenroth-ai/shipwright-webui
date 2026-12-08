@@ -88,7 +88,7 @@ export function TaskCardMenu(props: TaskCardMenuProps) {
         <DropdownMenu.Content
           align="end"
           sideOffset={4}
-          className="z-50 min-w-[160px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
+          className="task-card-menu z-50 min-w-[160px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
         >
           {/* Edit a task's fields. Available in every state; the dialog
               itself greys out the launch-shaping fields once started. */}
@@ -117,7 +117,7 @@ export function TaskCardMenu(props: TaskCardMenuProps) {
               <DropdownMenu.Portal>
                 <DropdownMenu.SubContent
                   sideOffset={2}
-                  className="z-50 min-w-[140px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
+                  className="task-card-menu z-50 min-w-[140px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
                 >
                   {MOVE_COLUMNS.map(({ col, label }) => (
                     <DropdownMenu.Item

@@ -118,6 +118,11 @@ html[data-width="medium"] .task-card svg:has(+ .task-card-title),
 html[data-input="touch"] .task-card svg:has(+ .task-card-title) { flex-shrink: 0; }
 html[data-width="compact"] .task-card svg:has(+ .task-card-title) { flex-shrink: 0; width: 16px; height: 16px; }
 
+/* ── tablet: one row height in the card menu, titles in full ─────────────── */
+html[data-input="touch"]:not([data-width="compact"]) .task-card-menu > [role^="menuitem"] { display: flex; align-items: center; height: 44px; margin: 0; }
+html[data-width="medium"] .task-card-title,
+html[data-input="touch"]:not([data-width="compact"]) .task-card-title { display: block; -webkit-line-clamp: none; overflow: visible; overflow-wrap: anywhere; }
+
 /* ── phone: list rows are two lines, the title gets the whole width ───────── */
 html[data-width="compact"] .page-container.board-end-gap:has([data-testid="task-list-view"]) { padding: 0 12px 8px; }
 html[data-width="compact"] [data-testid="task-list-table"],

@@ -268,6 +268,44 @@ test.describe("board on a tablet", { tag: ["@FR-01.38"] }, () => {
     await expectLanesRemembered(page);
   });
 
+  test("the card menu has equal 44px rows with centred labels", async ({ page }) => {
+    await open(page);
+    await page.getByTestId(`task-card-menu-${board!.task.taskId}`).click();
+    const menu = page.getByRole("menu");
+    await settled(menu);
+    const rows = await menu.getByRole("menuitem").evaluateAll((items) =>
+      items.map((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const box = el.getBoundingClientRect();
+        const text = range.getBoundingClientRect();
+        return {
+          height: Math.round(box.height),
+          offCentre: Math.abs(text.top + text.height / 2 - (box.top + box.height / 2)),
+          top: box.top,
+          bottom: box.bottom,
+        };
+      }),
+    );
+    expect(rows.length).toBeGreaterThanOrEqual(4);
+    expect(rows.map((r) => r.height)).toEqual(rows.map(() => 44));
+    for (const r of rows) expect(r.offCentre).toBeLessThanOrEqual(2);
+    const gaps = rows.slice(1).map((r, i) => Math.round(r.top - rows[i]!.bottom));
+    expect(new Set(gaps).size, `gaps ${gaps.join(",")}`).toBe(1);
+  });
+
+  test("a long card title is shown in full in the three columns", async ({ page, request }) => {
+    const { taskId } = board!.task;
+    const title = "Rewrite the onboarding checklist so that every long step name stays readable in a narrow column";
+    await request.patch(apiUrl(`/api/external/tasks/${taskId}`), { data: { title } });
+    await open(page);
+    const text = page.getByTestId(`task-card-${taskId}`).locator(".task-card-title");
+    await expect(text).toHaveText(title);
+    expect(await text.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+    await expect(page.getByTestId("column-draft")).toBeVisible();
+    await expect(page.getByTestId("column-done")).toBeInViewport();
+  });
+
   test("a lane can be hidden from the title bar's lane filter", async ({ page }) => {
     await open(page);
     await page.getByTestId("board-lane-filter-trigger").click();

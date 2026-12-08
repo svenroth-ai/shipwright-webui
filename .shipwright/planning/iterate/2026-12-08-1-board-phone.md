@@ -42,6 +42,8 @@ Not built, or different, with reason:
   "Move to backlog" and "Close" (they change the session state, which a column move cannot restore).
 - A mouse window of 600 to 1199 px gets the tablet board (lane strips, lane filter, Undo, narrow bottom
   gap), because the shell already treats that width as a tablet; "desktop unchanged" holds from 1200 px.
+- Tablet keeps three columns (the prototype scrolls wider columns sideways); card titles wrap in full
+  there, and the card menu rows share one 44px height (visual review follow-up).
 - No drag and drop on the phone: with one column on screen there is nowhere to drop.
 - A window between 600 and 767 px (not a phone) keeps the side-scrolling columns.
 - No Undo for a move whose way back would put the card into Done (Done has its own question).

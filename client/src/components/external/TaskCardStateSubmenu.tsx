@@ -64,7 +64,7 @@ export function TaskCardStateSubmenu({ task }: { task: Pick<ExternalTask, "taskI
       <DropdownMenu.Portal>
         <DropdownMenu.SubContent
           sideOffset={2}
-          className="z-50 min-w-[160px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
+          className="task-card-menu z-50 min-w-[160px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
         >
           <DropdownMenu.Item
             onClick={(ev) => ev.stopPropagation()}
