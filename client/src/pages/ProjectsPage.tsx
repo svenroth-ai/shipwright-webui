@@ -152,83 +152,83 @@ export default function ProjectsPage() {
 
       <div className="flex flex-1 flex-col overflow-y-auto [&>*]:shrink-0">
         <div className={compact ? "board-stone projects-ground" : "contents"}>
-        <div className="page-container projects-container w-full">
-          {isLoading ? (
-            <div className="log-gallery">
-              {[1, 2, 3, 4].map((i) => (
-                <div
-                  key={i}
-                  className="animate-pulse"
-                  style={{
-                    height: "168px",
-                    background: "var(--color-muted-bg)",
-                    borderRadius: "16px",
-                  }}
-                />
-              ))}
-            </div>
-          ) : projectsError ? (
-            // FR-01.01 triage trg-0f040744 finding 1 — a failed load is not
-            // the same claim as "you have zero projects".
-            <ListLoadErrorState
-              testId="projects-load-error"
-              label="projects"
-              onRetry={() => void refetchProjects()}
-            />
-          ) : projects.length === 0 ? (
-            // The page sits on the photo backdrop: bare dark text over sky/sails
-            // was unreadable. A dark glass panel + the .on-photo flipped
-            // (light) tokens give it a reading ground.
-            <div
-              className="glass-d flex flex-col items-center text-center"
-              style={{
-                padding: "40px 32px",
-                margin: "64px auto",
-                maxWidth: 520,
-                borderRadius: 16,
-                color: "var(--muted)",
-              }}
-              data-testid="projects-empty"
-            >
-              <FolderOpen size={48} className="mb-3 opacity-60" />
-              <p className="text-lg" style={{ color: "var(--ink)" }}>
-                No projects yet
-              </p>
-              {/* A07 teaching empty state — one sentence + exactly one action. */}
-              <p className="text-sm mb-4" data-testid="projects-empty-sentence">
-                Each project&rsquo;s logbook — the accumulated proof between runs.
-              </p>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => navigate("/wizard")}
-              >
-                <Plus size={16} /> Create Project
-              </button>
-            </div>
-          ) : (
-            <div className="log-gallery density-surface" data-testid="projects-gallery">
-              {ordered.map((project) => {
-                const rq = runsByProject.get(project.id);
-                return (
-                  <ProjectLogCard
-                    key={project.id}
-                    project={project}
-                    runs={rq?.data}
-                    runsResolved={rq?.resolved ?? false}
-                    runsError={rq?.error ?? false}
-                    taskCount={taskCountByProject.get(project.id) ?? 0}
-                    color={
-                      getProjectColor(project.id, project.settings?.color).hsl
-                    }
-                    onOpenSettings={setSettingsFor}
-                    onDelete={handleDelete}
+          <div className="page-container projects-container w-full">
+            {isLoading ? (
+              <div className="log-gallery">
+                {[1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    className="animate-pulse"
+                    style={{
+                      height: "168px",
+                      background: "var(--color-muted-bg)",
+                      borderRadius: "16px",
+                    }}
                   />
-                );
-              })}
-            </div>
-          )}
-        </div>
+                ))}
+              </div>
+            ) : projectsError ? (
+              // FR-01.01 triage trg-0f040744 finding 1 — a failed load is not
+              // the same claim as "you have zero projects".
+              <ListLoadErrorState
+                testId="projects-load-error"
+                label="projects"
+                onRetry={() => void refetchProjects()}
+              />
+            ) : projects.length === 0 ? (
+              // The page sits on the photo backdrop: bare dark text over sky/sails
+              // was unreadable. A dark glass panel + the .on-photo flipped
+              // (light) tokens give it a reading ground.
+              <div
+                className="glass-d flex flex-col items-center text-center"
+                style={{
+                  padding: "40px 32px",
+                  margin: "64px auto",
+                  maxWidth: 520,
+                  borderRadius: 16,
+                  color: "var(--muted)",
+                }}
+                data-testid="projects-empty"
+              >
+                <FolderOpen size={48} className="mb-3 opacity-60" />
+                <p className="text-lg" style={{ color: "var(--ink)" }}>
+                  No projects yet
+                </p>
+                {/* A07 teaching empty state — one sentence + exactly one action. */}
+                <p className="text-sm mb-4" data-testid="projects-empty-sentence">
+                  Each project&rsquo;s logbook — the accumulated proof between runs.
+                </p>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => navigate("/wizard")}
+                >
+                  <Plus size={16} /> Create Project
+                </button>
+              </div>
+            ) : (
+              <div className="log-gallery density-surface" data-testid="projects-gallery">
+                {ordered.map((project) => {
+                  const rq = runsByProject.get(project.id);
+                  return (
+                    <ProjectLogCard
+                      key={project.id}
+                      project={project}
+                      runs={rq?.data}
+                      runsResolved={rq?.resolved ?? false}
+                      runsError={rq?.error ?? false}
+                      taskCount={taskCountByProject.get(project.id) ?? 0}
+                      color={
+                        getProjectColor(project.id, project.settings?.color).hsl
+                      }
+                      onOpenSettings={setSettingsFor}
+                      onDelete={handleDelete}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

@@ -51,9 +51,13 @@ export function ShipsLogSpecsTabs({ requirements, iterateSpecs, onOpen, query = 
   // clipped shell around it and push the title bar off the screen.
   const ref = useRef<HTMLDivElement>(null);
   const searching = query.trim() !== "";
+  const scrolled = useRef(false);
   useEffect(() => {
     const card = ref.current?.closest<HTMLElement>(".sheet");
-    if (!searching || !card) return;
+    if (!searching) scrolled.current = false;
+    // once per search: a later refresh of the list must not move the page again
+    if (!searching || !card || scrolled.current) return;
+    scrolled.current = iterateSpecs.length > 0;
     const page = card.closest<HTMLElement>(".sl-page");
     const column = card.closest<HTMLElement>(".sl-docs");
     if (page && getComputedStyle(page).overflowY === "auto") {
@@ -61,7 +65,7 @@ export function ShipsLogSpecsTabs({ requirements, iterateSpecs, onOpen, query = 
     } else if (column) {
       column.scrollTop = 0;
     }
-    // the counts: scroll again once a late document list has rendered
+    // the count: a document list that arrives late still gets its scroll
   }, [searching, iterateSpecs.length]);
 
   const filteredIterate = useMemo(() => {

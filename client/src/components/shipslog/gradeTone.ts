@@ -25,5 +25,5 @@ export const DIMENSION_WORD: Record<Tone, string> = {
   ok: "OK",
   warn: "Warning",
   err: "Failing",
-  none: "",
+  none: "Unknown",
 };

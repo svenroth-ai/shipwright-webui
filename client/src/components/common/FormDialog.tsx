@@ -29,6 +29,8 @@ interface Props {
   ground?: "form" | "plain";
   /** Height of the phone sheet; "half" is as high as its content. */
   detent?: "half" | "full";
+  /** Id of an element in `children` that is read out with the desktop title. */
+  describedBy?: string;
   children: ReactNode;
 }
 
@@ -42,6 +44,7 @@ export function FormDialog({
   header,
   ground = "form",
   detent = "full",
+  describedBy,
   children,
 }: Props) {
   const compactNow = useWidthClass() === "compact";
@@ -61,7 +64,7 @@ export function FormDialog({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
-        <Dialog.Content className={className} data-testid={testId}>
+        <Dialog.Content className={className} data-testid={testId} aria-describedby={describedBy}>
           {header}
           {children}
         </Dialog.Content>

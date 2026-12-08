@@ -73,7 +73,7 @@ export function CaptainsDrawer({ projectId }: { projectId: string }) {
                 >
                   <span className="sl-sub-k">{d.label}</span>
                   {/* the bar's colour, said in words */}
-                  <span className="sr-only">: {DIMENSION_WORD[dimensionState(d.pct)] || "unknown"}</span>
+                  <span className="sr-only">: {DIMENSION_WORD[dimensionState(d.pct)]}</span>
                   <span className="sl-sub-bar" aria-hidden="true">
                     <i style={{ width: d.pct != null ? `${d.pct}%` : 0 }} />
                   </span>

@@ -113,6 +113,7 @@ export default function ShipsLogPage() {
       <PageHead
         testId="ships-log-header"
         back={BACK}
+        searchPlacement="start"
         title={
           <span className="sl-title">
             <span className="sl-title-name">{project?.name ?? "Project"}</span>

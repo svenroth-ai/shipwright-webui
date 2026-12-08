@@ -21,7 +21,6 @@ export function DrawerDetail({ projectId, data }: { projectId: string; data: Com
   const dimensions = data.dimensions ?? [];
   const trend = (runs?.status === "ok" ? runs.gradeTrend : [])
     .filter((s) => typeof s.score === "number")
-    .slice()
     .sort((a, b) => (a.ts ?? "").localeCompare(b.ts ?? ""))
     .slice(-TREND_POINTS)
     .map((s) => s.score as number);

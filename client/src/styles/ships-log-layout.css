@@ -37,7 +37,6 @@ html[data-width="medium"][data-input="touch"] div.sl-page > * {
   flex-shrink: 0; padding: 2px 9px; border-radius: 999px; background: #fff; color: var(--ink-fixed);
   font-size: 12px; font-weight: 600; line-height: 18px;
 }
-[data-testid="shipslog-iterate-search-toggle"] { order: -1; }
 .sl-head-btn {
   display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 6px;
   height: var(--btn-h); min-width: var(--btn-h); padding: 0 16px; border-radius: 8px;

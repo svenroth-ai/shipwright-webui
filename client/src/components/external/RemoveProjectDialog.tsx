@@ -61,6 +61,7 @@ export function RemoveProjectDialog({
 
   return (
     <FormDialog
+      describedBy="project-remove-warning"
       open
       onOpenChange={(open) => {
         if (!open) close();
@@ -84,7 +85,7 @@ export function RemoveProjectDialog({
           void confirmRemove();
         }}
       >
-        <div className="ps-body ps-remove-text">
+        <div className="ps-body ps-remove-text" id="project-remove-warning">
           <p>Remove &quot;{project.name}&quot; from the WebUI?</p>
           {taskCount > 0 && (
             <p data-testid="project-remove-tasks">
