@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "**Findings**\n\n- **Category: dependency \u2014 Severity: medium**\n  \"Fix now\" opens the New Task dialog *prefilled*, but nothing in the plan verifies that the existing New Task dialog supports prefill (or that its host accepts a seeded draft from outside). If it doesn't, this silently becomes extra work or a degraded flow. Suggestion: confirm prefill support in the New Task unit before building the wiring, and note the integration point in the plan.\n\n- **Category: edge-case \u2014 Severity: medium**\n  The acceptance criterion \"Escape closes the detail panel and focus returns to the row\" has no corresponding step in the mini-plan (step 4 covers the panel shape but not focus management). Focus return breaks easily when the row is rebuilt by a triage write \u2014 the row to refocus may no longer exist (e.g., the item was just Dismissed/Resolved). Suggestion: specify where focus goes when the triggering row is gone (next row is the usual answer) and test it.\n\n- **Category: risk \u2014 Severity: low**\n  Legacy E2E specs (`triage-polish-r3`, `triage-restyle`, 5 cases expecting the old card look) are addressed in step 6, but the plan says the specs \"have not been verified on main\" \u2014 updating them without first confirming they currently pass risks conflating pre-existing failures with regressions from this change. Suggestion: run them on main once before starting, and record the baseline result.\n\n- **Category: edge-case \u2014 Severity: low**\n  Step 5's severity legend toggles between inline and a `?` button \"measured\" \u2014 this needs a re-measure on resize (and possibly on orientation change between phone/tablet profiles). A one-time measure on mount will desync after window resize. Suggestion: use a resize observer or re-measure on breakpoint change; one-liner if the pill row already exposes a fitting check.\n\n- **Category: risk \u2014 Severity: low**\n  Step 3's mutation-key cache assumes one in-flight write per item per project, but a swipe-revealed button and the `...` menu can be open simultaneously on the same row. If both trigger the same action (or a second action while one is pending), confirm the disabled state covers all entry points, not just the form's submit button.\n\n- **Category: approach \u2014 Severity: low**\n  The 1 px top-alignment criterion at exactly 1180 and 1440 implies a pixel-measured layout between the list and the shared details frame. Ensure the shared frame's positioning logic (from the Inbox) actually applies to Triage's header height (pill row differs from the Inbox's four tiles); the alignment may need the pill row's height included in whatever offset math the frame uses.\n\n**Overall assessment**: The plan is sound and appropriately reuses Inbox primitives; the main gaps are an unverified dependency on New Task prefill and unaddressed focus-return behavior, both cheap to confirm now. Approve with those checks folded in.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** dependency \u00b7 **Severity** high  \n   **Finding** The plan omits shell header search and leaves Fix now and Resolve out of the action flow. Fix now has an explicit acceptance criterion, and sharing the Inbox row does not wire these behaviors.  \n   **Suggestion** Specify how Triage registers search through the shell API, how Fix now opens the existing New Task dialog with Triage context prefilled, and how Resolve invokes the existing action. Test that Fix now opens the dialog without launching a terminal.\n\n2. **Category** approach \u00b7 **Severity** medium  \n   **Finding** The tablet form rules conflict with the touch requirement. At 820px or 1180px on touch, Snooze would use an anchored popover and other forms would use centered dialogs.  \n   **Suggestion** Route action forms through the shell sheet on touch at both widths. Keep the responsive rules for the detail panel independent of action form presentation.\n\n3. **Category** risk \u00b7 **Severity** medium  \n   **Finding** A project-level mutation key alone cannot identify which item is pending. Reading the mutation cache can keep a rebuilt form disabled, but it leaves open whether another action entry point can submit again while the write is pending.  \n   **Suggestion** Reuse the existing mutation hooks and scope pending state to project and item, using mutation variables or the key. Apply the same pending guard when submitting from any surface for that item. Verify that another row remains usable and that an error allows retry with the entered values intact.\n\n4. **Category** edge-case \u00b7 **Severity** medium  \n   **Finding** Focus restoration is undefined when the row that opened the detail panel disappears after a write or filter change. Sharing the panel frame also does not establish that Triage\u2019s panel and list start at the same vertical position.  \n   **Suggestion** Return focus to the originating row when it still exists and use a stable list control as the fallback. Add explicit assertions for Escape, restored focus, and the 1 px alignment tolerance at 1180px and 1440px.\n\n5. **Category** dependency \u00b7 **Severity** medium  \n   **Finding** The Playwright coverage does not by itself satisfy the required visual review and saved report.  \n   **Suggestion** Include the brief section 9 review against `triage.png` in the verification steps and save its PASS report in the unit\u2019s screenshot folder. Confirm which legacy assertions still apply before updating the old card-layout cases.\n\nReusing the Inbox primitives is a sound approach. The plan needs explicit action and search wiring, consistent touch forms, and verification of the stated acceptance criteria. The proposed reuse of existing routes and APIs introduces no specific new security concern apparent from the plan.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-08-6-triage",
+    "at": "2026-12-08T23:00:07.822787+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

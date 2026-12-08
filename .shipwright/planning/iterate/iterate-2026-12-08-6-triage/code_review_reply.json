@@ -1,0 +1,71 @@
+{
+ "section": "6-triage",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "client/src/components/triage/TriageDetailModal.tsx",
+   "finding": "A late write from finding A's form could close finding B's details (fixed: alive guard)."
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "client/src/components/triage/triageRowActions.tsx",
+   "finding": "Row anchor and focus lookups use the item id only; duplicate ids across projects would focus the wrong row."
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "client/src/components/triage/TriageLegendButton.tsx",
+   "finding": "Severity key button is 32px wide on touch (fixed)."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/triage/TriageDismissDialog.tsx",
+   "finding": "Same-instance repeat before re-render relies on the batched pending notification."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/triage/TriageDetailFileDialog.tsx",
+   "finding": "Focus lost when the details close while a file is open (fixed)."
+  },
+  {
+   "severity": "low",
+   "category": "performance",
+   "file": "client/src/hooks/useSummaryFit.ts",
+   "finding": "Layout measured on every render."
+  },
+  {
+   "severity": "low",
+   "category": "architecture",
+   "file": "client/src/components/triage/TriageItemRow.tsx",
+   "finding": "Hover Promote used a row-owned dialog that a rebuilt row would lose (fixed: page-held)."
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/components/triage/PromoteModal.tsx",
+   "finding": "Broken JSX indentation (fixed)."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/triage/TriageDetailFileDialog.test.tsx",
+   "finding": "Only the full-close focus path is tested. (optional, not changed)"
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/hooks/useTriage.pending.test.tsx",
+   "finding": "Real timers are restored only when the test passes. (optional, not changed)"
+  },
+  {
+   "severity": "low",
+   "category": "performance",
+   "file": "client/src/hooks/useTriage.ts",
+   "finding": "The 8 s timer is not cleared when the reload wins. (optional, not changed)"
+  }
+ ]
+}

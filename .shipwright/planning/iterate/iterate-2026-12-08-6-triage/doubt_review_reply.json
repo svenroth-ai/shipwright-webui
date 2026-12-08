@@ -1,0 +1,22 @@
+{
+ "stage": "doubt",
+ "gating": "advisory-must-address",
+ "doubts": [
+  {
+   "severity": "medium",
+   "claim_under_doubt": "the pending guard always releases",
+   "disposition": "fixed: the write waits at most 8 s for the reloaded list"
+  },
+  {
+   "severity": "medium",
+   "claim_under_doubt": "the longer pending window only affects one finding",
+   "disposition": "rebutted: the project-wide snooze guard is unchanged from main and now bounded"
+  },
+  {
+   "severity": "low",
+   "claim_under_doubt": "focus and anchors target the right finding with duplicate ids across projects",
+   "disposition": "accepted as cosmetic; writes are bound to project and id"
+  }
+ ],
+ "summary": "Re-check found nothing that should block."
+}

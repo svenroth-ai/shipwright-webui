@@ -1,0 +1,358 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-08-6-triage",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T23:12:27.897447+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T23:00:49.033872+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] **Findings**\n\n- **Category: dependency — Severity: medium**\n  \"Fix now\" opens the New Task dialog *prefilled*, but nothing in the plan verifies that the existing New Task dialog supports prefill (or that its host accepts a seeded draft from outside). If it doesn't, this silently becomes extra work or a degraded flow. Suggestion: confirm prefill support in the New Task unit before building the wiring, and note the integration point in the plan.\n\n- **Category: edge-case — Severity: medium**\n  The acceptance criterion \"Escape closes the detail panel and focus returns to the row\" has no corresponding step in the mini-plan (step 4 covers the panel shape but not focus management). Focus return breaks easily when the row is rebuilt by a triage write — the row to refocus may no longer exist (e.g., the item was just Dismissed/Resolved). Suggestion: specify where focus goes when the triggering row is gone (next row is the usual answer) and test it.\n\n- **Category: risk — Severity: low**\n  Legacy E2E specs (`triage-polish-r3`, `triage-restyle`, 5 cases expecting the old card look) are addressed in step 6, but the plan says the specs \"have not been verified on main\" — updating them without first confirming they currently pass risks conflating pre-existing failures with regressions from this change. Suggestion: run them on main once before starting, and record the baseline result.\n\n- **Category: edge-case — Severity: low**\n  Step 5's severity legend toggles between inline and a `?` button \"measured\" — this needs a re-measure on resize (and possibly on orientation change between phone/tablet profiles). A one-time measure on mount will desync after window resize. Suggestion: use a resize observer or re-measure on breakpoint change; one-liner if the pill row already exposes a fitting check.\n\n- **Category: risk — Severity: low**\n  Step 3's mutation-key cache assumes one in-flight write per item per project, but a swipe-revealed button and the `...` menu can be open simul […truncated]\n\n[openai] 1. **Category** dependency · **Severity** high  \n   **Finding** The plan omits shell header search and leaves Fix now and Resolve out of the action flow. Fix now has an explicit acceptance criterion, and sharing the Inbox row does not wire these behaviors.  \n   **Suggestion** Specify how Triage registers search through the shell API, how Fix now opens the existing New Task dialog with Triage context prefilled, and how Resolve invokes the existing action. Test that Fix now opens the dialog without launching a terminal.\n\n2. **Category** approach · **Severity** medium  \n   **Finding** The tablet form rules conflict with the touch requirement. At 820px or 1180px on touch, Snooze would use an anchored popover and other forms would use centered dialogs.  \n   **Suggestion** Route action forms through the shell sheet on touch at both widths. Keep the responsive rules for the detail panel independent of action form presentation.\n\n3. **Category** risk · **Severity** medium  \n   **Finding** A project-level mutation key alone cannot identify which item is pending. Reading the mutation cache can keep a rebuilt form disabled, but it leaves open whether another action entry point can submit again while the write is pending.  \n   **Suggestion** Reuse the existing mutation hooks and scope pending state to project and item, using mutation variables or the key. Apply the same pending guard when submitting from any surface for that item. Verify that another row remains usable and that an error allows retry with the entered values intact.\n\n4. **Category** edge-case · **Severity** medium  \n   **Finding** Focus restoration is undefined when the row that opened the detail panel disappears after a write or filter change. Sharing the panel frame also does not establish that Triage’s panel and list start at the same vertical position.  \n   **Suggestion** Return focus to the originating row when it still exists and use a stable list control as the fallback. Add explicit assertions […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 11,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/triage/TriageDetailModal.tsx",
+          "line": null,
+          "finding": "A late write from finding A's form could close finding B's details (fixed: alive guard).",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/triage/triageRowActions.tsx",
+          "line": null,
+          "finding": "Row anchor and focus lookups use the item id only; duplicate ids across projects would focus the wrong row.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/triage/TriageLegendButton.tsx",
+          "line": null,
+          "finding": "Severity key button is 32px wide on touch (fixed).",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/triage/TriageDismissDialog.tsx",
+          "line": null,
+          "finding": "Same-instance repeat before re-render relies on the batched pending notification.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/triage/TriageDetailFileDialog.tsx",
+          "line": null,
+          "finding": "Focus lost when the details close while a file is open (fixed).",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "client/src/hooks/useSummaryFit.ts",
+          "line": null,
+          "finding": "Layout measured on every render.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/components/triage/TriageItemRow.tsx",
+          "line": null,
+          "finding": "Hover Promote used a row-owned dialog that a rebuilt row would lose (fixed: page-held).",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/triage/PromoteModal.tsx",
+          "line": null,
+          "finding": "Broken JSX indentation (fixed).",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/triage/TriageDetailFileDialog.test.tsx",
+          "line": null,
+          "finding": "Only the full-close focus path is tested. (optional, not changed)",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/hooks/useTriage.pending.test.tsx",
+          "line": null,
+          "finding": "Real timers are restored only when the test passes. (optional, not changed)",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "client/src/hooks/useTriage.ts",
+          "line": null,
+          "finding": "The 8 s timer is not cleared when the reload wins. (optional, not changed)",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T23:25:51.565607+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ea80549d016af34e1478a56427b7cb1865b5a61e"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "the pending guard always releases",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "the longer pending window only affects one finding",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "focus and anchors target the right finding with duplicate ids across projects",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T23:25:51.837516+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ea80549d016af34e1478a56427b7cb1865b5a61e"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 12,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "test / spec",
+          "file": "entire diff (no test files touched)",
+          "line": null,
+          "finding": "The spec's carried-over item explicitly says the Triage E2E specs must be rerun and that `triage-polish-r3` / `triage-restyle` contain 5 cases expecting the old card look — yet this diff contains zero test updates. Worse, it removes test hooks those specs likely target: the `data-testid=\"triage-row-actions-${item.id}\"` wrapper is gone (TriageItemRow.tsx, old lines removed), the row markup was rebuilt onto `RowCard`, and `TriageDetailHeader` dropped its `Dialog.Title`-based structure. Any of the 5 carried cases plus other selectors (`.triage-row-in`, `.triage-row-main`, `.triage-row-wide` — all removed from triage-rows.css) will fail or silently pass against the wrong DOM.",
+          "suggestion": "Run the triage E2E specs and update the 5 outdated cases plus any selector relying on the removed wrappers/classes; add coverage for the new sheet/dialog action forms (dismiss reason, snooze presets, quick-edit dialog).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/triage/TriageAmendForm.tsx (~line 84, `JSON.parse(base)`)",
+          "line": null,
+          "finding": "initialItem = base ? { ...atMount, ...(JSON.parse(base) as AmendDelta) } : atMount` parses the persisted draft with no try/catch. `useDraft` is presumably storage-backed; a corrupt, truncated, or schema-mismatched draft value throws during render and takes down the whole detail panel (error boundary or blank panel).",
+          "suggestion": "Wrap in a safe parse helper that returns `null`/`{}` on failure (and clears the bad draft), e.g. `const parsed = base ? safeJsonParse(base) : null`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/triage/TriageDetailActions.tsx — phone `Sheet` entries (~line 70)",
+          "line": null,
+          "finding": "In the phone \"More\" sheet, `Snooze…` is disabled by `writeDisabled || dismissing` only, while the tablet-touch branch and the desktop Dismiss button also check `snoozing` (`useSnoozePending`). A snooze in flight for the project does not disable the phone Snooze entry, so the user can stack a snooze request on top of a pending one.",
+          "suggestion": "Add `snoozing` to the phone Snooze entry's disabled expression (the sheet's own `blocked` check partially covers it, but the button state should be consistent).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug / spec",
+          "file": "client/src/components/triage/triageRowActions.tsx (~line 41) and TriageDismissDialog.tsx",
+          "line": null,
+          "finding": "\"Resolve\" (when a Fix-now task exists) is implemented by opening the dismiss dialog and calling `dismissTriageItem` with a reason `\"Resolved via task: …\"`. The spec lists Resolve as a distinct real action from Dismiss (\"Dismiss with reason, Resolve\"); if the backend distinguishes `resolved` from `dismissed` statuses, this change silently records resolved items as dismissed. Even if the prototype does the same, the dialog's title/testids say \"Dismiss\" when `kind === \"resolve\"` only relabels the button — the request still routes to the dismiss endpoint with no confirmation that this is the intended semantic.",
+          "suggestion": "Confirm the prototype/backend contract; if resolve is a distinct endpoint or status, wire it separately. At minimum document why dismiss-with-reason is the correct vehicle for Resolve.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/hooks/useSummaryFit.ts (~line 21)",
+          "line": null,
+          "finding": "natural` is computed with a hard-coded 8px inter-pill gap and a hard-coded 12px margin to the key. If `toggle-pills` / `.triage-summary` gap values in CSS change (the CSS in this diff sets `gap: 12px` on `.triage-summary`), the fit calculation silently drifts from reality and the `?` legend button appears/hides at the wrong widths — exactly the state the ACs measure visually.",
+          "suggestion": "Read the actual computed gap from `getComputedStyle(pills).columnGap`, or measure the key's bounding rect against the row's instead of summing child widths.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/src/components/triage/TriageLane.tsx (`<ul>` → `<div role=\"list\">`)",
+          "line": null,
+          "finding": "The list became `<div role=\"list\">` while rows are `<li>` rendered by `RowCard` outside a `ul`/`ol`. Browsers will render it, but assistive-tech pairing of `role=\"list\"` with bare `li` children is inconsistent across combos (some expose the `li` without a `listitem` role when not in a real list). The Inbox rows this is meant to mirror may already handle this; worth confirming `RowCard`'s root carries the right role.",
+          "suggestion": "Give the row container `role=\"list\"` children explicit `role=\"listitem\"` (or have RowCard's root set it) to make the pairing unambiguous.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "line `client/src/components/triage/TriagePageHead.tsx",
+          "line": 40,
+          "finding": "The phone header never renders the `?` severity legend control, even when the status pills overflow. Spelling out severity on each row still leaves users without the requested key for the numeric scale.",
+          "suggestion": "Render the legend control in the compact header when the pill row is full and open the key in the shell sheet on touch.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "line `client/src/components/triage/TriageDetailActions.tsx",
+          "line": 112,
+          "finding": "The tablet detail view wires Dismiss directly to the mutation handler. On a touch tablet, tapping Dismiss submits immediately with whatever is in the inline reason field, including an empty reason. The same action from the row opens a reason form first.",
+          "suggestion": "Route touch-tablet Dismiss through `onForm(\"dismiss\")`, prefill the reason, and submit only when the user confirms in the shell sheet.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "line `client/src/components/triage/TriageDetailModal.tsx",
+          "line": 161,
+          "finding": "An action started on finding A can close finding B. For example, on desktop, start Dismiss on A and open B while the write is pending. A’s completion calls its old `onOpenChange(false)`, which clears the page’s current selection unconditionally.",
+          "suggestion": "Clear the selection only if it still matches the project and finding that initiated the action.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "line `client/src/components/triage/TriageActionDialogs.tsx",
+          "line": 49,
+          "finding": "A pending action can close a newer action form and discard its input. Dismiss and Snooze allow the form to close while a request is pending. If the user opens another form before the first request succeeds, the first request’s `onClose` clears the newer form.",
+          "suggestion": "Bind completion callbacks to a unique request ID and clear the active form only when that ID still matches.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "line `client/src/components/triage/TriageDetailModal.tsx",
+          "line": 280,
+          "finding": "Focus restoration identifies the row by item ID alone, even though Triage explicitly supports the same item ID in multiple projects. In the all-projects view, pressing Escape after opening the second matching row can return focus to the first. The action anchor and focus helpers also use item-only selectors.",
+          "suggestion": "Use the project-qualified `entryKey` or a ref to the actual opener for detail focus restoration, action anchors, and action-form focus restoration.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "line `client/src/pages/TriagePage.tsx",
+          "line": 148,
+          "finding": "The supplied change contains no Triage E2E updates or run results and no section 9 visual PASS report. The five known old-card cases remain unverified in the supplied evidence, as do the 1180 px and 1440 px alignment checks. Workspace access was blocked, so I could not verify artifacts outside the diff.",
+          "suggestion": "Update the stale assertions and rerun the Triage specs with checks for swipe without a write, Escape returning focus to the opening row, panel alignment at both widths, and the prefilled New Task dialog. Include the section 9 PASS report in the unit’s screenshot folder.  Ship-with-fixes. The shared Inbox primitives fit the requested approach, but the touch behavior, stale completion callbacks, and focus restoration need correction before shipping, and the required verification remains outstanding.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T23:15:32.645294+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: test / spec\n  - Severity: high\n  - File: entire diff (no test files touched)\n  - Finding: The spec's carried-over item explicitly says the Triage E2E specs must be rerun and that `triage-polish-r3` / `triage-restyle` contain 5 cases expecting the old card look — yet this diff contains zero test updates. Worse, it removes test hooks those specs likely target: the `data-testid=\"triage-row-actions-${item.id}\"` wrapper is gone (TriageItemRow.tsx, old lines removed), the row markup was rebuilt onto `RowCard`, and `TriageDetailHeader` dropped its `Dialog.Title`-based structure. Any of the 5 carried cases plus other selectors (`.triage-row-in`, `.triage-row-main`, `.triage-row-wide` — all removed from triage-rows.css) will fail or silently pass against the wrong DOM.\n  - Suggestion: Run the triage E2E specs and update the 5 outdated cases plus any selector relying on the removed wrappers/classes; add coverage for the new sheet/dialog action forms (dismiss reason, snooze presets, quick-edit dialog).\n\n- Category: bug\n  - Severity: medium\n  - File: client/src/components/triage/TriageAmendForm.tsx (~line 84, `JSON.parse(base)`)\n  - Finding: `initialItem = base ? { ...atMount, ...(JSON.parse(base) as AmendDelta) } : atMount` parses the persisted draft with no try/catch. `useDraft` is presumably storage-backed; a corrupt, truncated, or schema-mismatched draft value throws during render and takes down the whole detail panel (error boundary or blank panel).\n  - Suggestion: Wrap in a safe parse helper that returns `null`/`{}` on failure (and clears the bad draft), e.g. `const parsed = base ? safeJsonParse(base) : null`.\n\n- Category: bug\n  - Severity: low\n  - File: client/src/components/triage/TriageDetailActions.tsx — phone `Sheet` entries (~line 70)\n  - Finding: In the phone \"More\" sheet, `Snooze…` is disabled by `writeDisabled || dismissing` only, while the tablet-touch branch and the desktop Dismiss button also check `snoozing` (`useSnoozePe […truncated]\n\n[openai] 1. **Category:** spec  \n   **Severity:** medium  \n   **File:line** `client/src/components/triage/TriagePageHead.tsx:40`  \n   **Finding:** The phone header never renders the `?` severity legend control, even when the status pills overflow. Spelling out severity on each row still leaves users without the requested key for the numeric scale.  \n   **Suggestion:** Render the legend control in the compact header when the pill row is full and open the key in the shell sheet on touch.\n\n2. **Category:** spec  \n   **Severity:** medium  \n   **File:line** `client/src/components/triage/TriageDetailActions.tsx:112`  \n   **Finding:** The tablet detail view wires Dismiss directly to the mutation handler. On a touch tablet, tapping Dismiss submits immediately with whatever is in the inline reason field, including an empty reason. The same action from the row opens a reason form first.  \n   **Suggestion:** Route touch-tablet Dismiss through `onForm(\"dismiss\")`, prefill the reason, and submit only when the user confirms in the shell sheet.\n\n3. **Category:** bug  \n   **Severity:** medium  \n   **File:line** `client/src/components/triage/TriageDetailModal.tsx:161`  \n   **Finding:** An action started on finding A can close finding B. For example, on desktop, start Dismiss on A and open B while the write is pending. A’s completion calls its old `onOpenChange(false)`, which clears the page’s current selection unconditionally.  \n   **Suggestion:** Clear the selection only if it still matches the project and finding that initiated the action.\n\n4. **Category:** bug  \n   **Severity:** medium  \n   **File:line** `client/src/components/triage/TriageActionDialogs.tsx:49`  \n   **Finding:** A pending action can close a newer action form and discard its input. Dismiss and Snooze allow the form to close while a request is pending. If the user opens another form before the first request succeeds, the first request’s `onClose` clears the newer form.  \n   **Suggestion:** Bind completion callb […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T23:25:43.240072+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ea80549d016af34e1478a56427b7cb1865b5a61e"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T23:03:06.835158+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T23:00:48.022502+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
