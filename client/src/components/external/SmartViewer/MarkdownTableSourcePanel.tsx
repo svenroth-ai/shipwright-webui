@@ -14,7 +14,7 @@ export function MarkdownTableSourcePanel({ editor, onClose }: { editor: Editor; 
   const [applyFailed, setApplyFailed] = useState(false);
   const error = validateTableSource(text) ?? (applyFailed ? "Die Tabelle konnte nicht übernommen werden (Cursor nicht in der Tabelle)." : null);
   return (
-    <div className="border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-muted-bg,#ede8e1)]/30 px-3 py-2" data-testid="md-table-source-panel">
+    <div className="mde-source border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-muted-bg,#ede8e1)]/30 px-3 py-2" data-testid="md-table-source-panel">
       <textarea
         value={text}
         onChange={(e) => {

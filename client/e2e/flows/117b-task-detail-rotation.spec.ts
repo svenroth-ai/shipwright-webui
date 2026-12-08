@@ -90,6 +90,7 @@ test.describe("turning a tablet", { tag: ["@FR-01.38"] }, () => {
       await expect(page.getByTestId("pane-tab-terminal")).toHaveAttribute("aria-checked", "true");
     });
     await page.getByRole("button", { name: "Cancel" }).tap();
+    await page.getByTestId("md-editor-discard-confirm").tap(); // typed text: touch asks first
     await page.getByTestId("pane-tab-left").tap();
     await page.getByTestId("folder-tree-row-notes.md").tap();
     await expect(page.getByTestId("viewer-tab-notes.md").filter({ visible: true })).toBeVisible();

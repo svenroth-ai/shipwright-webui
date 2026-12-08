@@ -1,0 +1,22 @@
+{
+  "stage": "spec-compliance",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "PASS at 397286438. The discard question uses the shared sheet and shared dialog parts and opens on touch only; toolbar dividers at line ends are hidden; full-screen editor and keyboard placement unchanged; no new server route or API field. Real-iPhone keyboard check stays with the operator.",
+  "ac_verdicts": [
+    {
+      "ac": "item-1",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/md-editor-touch.css:807",
+      "reason": "Full-screen phone sheet, all formatting tools in a scrolling row, large buttons at the bottom.",
+      "weakens": false
+    },
+    {
+      "ac": "item-2",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/md-editor-touch.css:453",
+      "reason": "Dialog follows the visible viewport and keeps formatting row and Save on screen with the keyboard open.",
+      "weakens": false
+    }
+  ]
+}

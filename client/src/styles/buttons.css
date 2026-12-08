@@ -196,3 +196,5 @@
   font-size: 15px; font-weight: 600;
 }
 .btn-outline:focus-visible { outline: none; box-shadow: var(--focus); }
+/* a destructive choice, in the outlined shape */
+.btn-outline--danger { border-color: var(--err); background: var(--err-tint); color: var(--err); }
