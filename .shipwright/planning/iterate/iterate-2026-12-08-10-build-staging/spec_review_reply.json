@@ -1,6 +1,1 @@
-{"stage": "spec-compliance", "verdict": "PASS", "spec_citations": [],
- "summary": "Re-review after two small fixes: both stay inside the spec and the earlier verdict holds. Gates judge the staging folder, client/dist changes only after they pass, the start scripts report truthfully, and the file-by-file switch keeps a usable start page after every step.",
- "ac_verdicts": [
-  {"ac": "item-1", "verdict": "matches", "diff_location": "client/build/deliveryPlugin.mjs:141-155", "reason": "Gate failure throws before promotion; a failed switch is rolled back and reported truthfully.", "weakens": false},
-  {"ac": "item-2", "verdict": "matches", "diff_location": "client/build/promote.mjs:270-296", "reason": "Every file the start page names exists after each step; an old file that cannot be deleted stays with a warning and no marker.", "weakens": false}
- ]}
+{"stage":"spec-compliance","verdict":"PASS","spec_citations":[],"summary":"PASS at 89b84548c. Both unit criteria hold; the lock and cleanup changes add no divergence.","ac_verdicts":[{"ac":"item-1","verdict":"matches","diff_location":"client/build/deliveryPlugin.mjs:136-149","reason":"Gates judge the staging folder before anything touches client/dist; failures say whether the target changed.","weakens":false},{"ac":"item-2","verdict":"matches","diff_location":"client/build/promote.mjs:200-215","reason":"The swap runs under the folder lock in a safe order; with pruning on the folder holds exactly the new build.","weakens":false}]}

@@ -88,79 +88,29 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 2,
-      "findings": [
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/build/promote.mjs",
-          "line": 170,
-          "finding": "The could-not-be-restored message names the file but not the moved-aside copy.",
-          "suggestion": "Optional: include the aside path.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/build/promote.test.ts",
-          "line": 198,
-          "finding": "The positive-digit suffix rule of sweepStaging has no case of its own.",
-          "suggestion": "Add a leading-zero and a mixed suffix to the test.",
-          "source": "code-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T13:51:43.140435+00:00",
+      "completed_at": "2026-12-08T21:35:07.121475+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "943a93d96e2b5efd35dd9a6e7350eb1e73cc1b3e"
+      "reviewer_notes": "Re-review of 89b84548c: no open findings. All earlier findings (removeEmptyDirs retry, '..' check, exact-equality test, concurrent builds, stale lock) are closed."
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 3,
-      "findings": [
-        {
-          "severity": "medium",
-          "category": "hidden coupling & blast radius",
-          "file": "bootstrapper/scripts/build-package.mjs",
-          "line": null,
-          "finding": "Claim under doubt: keeping the old dist after a failed build is strictly safer — A failed build now leaves the previous dist with its valid marker, so local packaging would reuse the previous UI. CI builds from a clean checkout and is not affected.",
-          "suggestion": "Accept in writing: the marker vouches for the folder content, not for how recent it is.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "reversibility",
-          "file": "client/build/promote.mjs",
-          "line": null,
-          "finding": "Claim under doubt: an interrupted switch always leaves a usable served folder — A process killed between the two renames of the move-aside path leaves one fixed-name public file missing until the next build.",
-          "suggestion": "Rebut: narrow window, public images and manifest only, the next build heals it.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "reversibility",
-          "file": "client/build/promote.mjs",
-          "line": null,
-          "finding": "Claim under doubt: the failure message truthfully says whether dist was restored — If the rename back after a move-aside fails, the file is not listed and the message says not changed.",
-          "suggestion": "Mark the lost target and list it.",
-          "source": "doubt-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T13:49:39.575513+00:00",
+      "completed_at": "2026-12-08T21:35:07.394787+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "576501c177294e297857358652f8a16faead05be"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -230,27 +180,25 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T13:51:42.884396+00:00",
+      "completed_at": "2026-12-08T21:35:06.845295+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "943a93d96e2b5efd35dd9a6e7350eb1e73cc1b3e",
       "ac_verdicts": [
         {
           "ac": "item-1",
           "verdict": "matches",
-          "diff_location": "client/build/deliveryPlugin.mjs:141-155",
-          "reason": "Gate failure throws before promotion; a failed switch is rolled back and reported truthfully.",
+          "diff_location": "client/build/deliveryPlugin.mjs:136-149",
+          "reason": "Gates judge the staging folder before anything touches client/dist; failures say whether the target changed.",
           "weakens": false
         },
         {
           "ac": "item-2",
           "verdict": "matches",
-          "diff_location": "client/build/promote.mjs:270-296",
-          "reason": "Every file the start page names exists after each step; an old file that cannot be deleted stays with a warning and no marker.",
+          "diff_location": "client/build/promote.mjs:200-215",
+          "reason": "The swap runs under the folder lock in a safe order; with pruning on the folder holds exactly the new build.",
           "weakens": false
         }
       ]
