@@ -183,21 +183,20 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await expectLanesRemembered(page);
   });
 
-  test("an opened pipeline card scrolls in its lane and leaves the column its room", async ({ page }) => {
+  test("an opened card is shown whole, the board area scrolls and the column keeps its room", async ({ page }) => {
     await open(page);
     await page.getByTestId("campaign-strip-board-demo-toggle").click();
     await page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).click();
     expect((await page.getByTestId("phone-board-pane").boundingBox())!.height).toBeGreaterThan(150);
-    // the other lane keeps at least one whole strip
-    const strip = (await page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).boundingBox())!;
-    const lane = (await page.getByTestId("task-board-pipelines-lane").boundingBox())!;
-    expect(strip.y + strip.height).toBeLessThanOrEqual(lane.y + lane.height + 1);
+    // nothing in a lane is cut off
+    const cut = await page.evaluate(() =>
+      [...document.querySelectorAll(".board-lane-body, [data-testid=task-board-campaigns-scroll]")].map((el) => el.scrollHeight - el.clientHeight),
+    );
+    for (const hidden of cut) expect(hidden).toBeLessThanOrEqual(1);
+    const last = page.getByTestId("campaign-lane-card-board-demo").getByRole("button").last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.querySelector(".scene-fore")!.scrollTop)).toBe(0);
-    const spill = await page.evaluate(() => {
-      const el = document.querySelector(".scene-fore")!;
-      return el.scrollHeight - el.clientHeight;
-    });
-    expect(spill).toBeLessThanOrEqual(0);
   });
 
   test("a lane hidden in the filter stays hidden, and the filter button says so", async ({ page }) => {
@@ -273,9 +272,9 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await expect(off).toHaveCSS("color", "rgb(68, 64, 60)");
   });
 
-  test("an opened lane that is cut fades at its edge", async ({ page }) => {
+  test("a lane of closed strips that is cut fades at its edge", async ({ page }) => {
+    seedCampaigns(board!.project.path, Array.from({ length: 12 }, (_, i) => ({ slug: `many-${i}`, status: "active" as const, total: 2, done: 0 })));
     await open(page);
-    await page.getByTestId("campaign-strip-board-demo-toggle").click();
     const body = page.getByTestId("task-board-campaigns-lane").locator(".board-lane-body");
     await expect(body).toHaveAttribute("data-more", "true");
     expect(await body.evaluate((el) => getComputedStyle(el).maskImage)).toContain("linear-gradient");

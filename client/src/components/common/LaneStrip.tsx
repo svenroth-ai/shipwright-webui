@@ -1,10 +1,11 @@
 /*
  * LaneStrip — one pipeline or campaign as a single line (name, state, progress
  * with its bar, next step) that opens its full card on demand (FR-01.38). The whole line is
- * the button. Styles: styles/board.css.
+ * the button; opened, line and body are one card with a close button, and the
+ * body is scrolled into view. Styles: styles/board.css, styles/board-desk.css.
  */
-import { ChevronDown, ChevronRight } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 export type StripSegment = "done" | "running" | "ready" | "failed" | "todo";
 
@@ -29,17 +30,28 @@ export function LaneStrip({ name, state, progress, segments, next, testId, child
   const open = controlled.open ?? ownOpen;
   const bodyId = useId();
   const Chevron = open ? ChevronDown : ChevronRight;
+  const box = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLButtonElement>(null);
+  const reveal = useRef(false);
+  const toggle = (next: boolean) => {
+    reveal.current = next;
+    setOwnOpen(next);
+    controlled.onOpenChange?.(next);
+  };
+  // only after a tap: a strip restored as open must not move the page
+  useEffect(() => {
+    if (open && reveal.current) box.current?.scrollIntoView?.({ block: "nearest" });
+    reveal.current = false;
+  }, [open]);
   return (
-    <div className="lane-strip" data-testid={testId}>
+    <div className="lane-strip card" data-testid={testId} data-open={open} ref={box}>
       <button
+        ref={row}
         type="button"
         className="lane-strip-row card"
         aria-expanded={open}
         aria-controls={open ? bodyId : undefined}
-        onClick={() => {
-          setOwnOpen(!open);
-          controlled.onOpenChange?.(!open);
-        }}
+        onClick={() => toggle(!open)}
         data-testid={`${testId}-toggle`}
       >
         <Chevron size={16} aria-hidden="true" className="lane-strip-chevron" />
@@ -57,6 +69,18 @@ export function LaneStrip({ name, state, progress, segments, next, testId, child
       </button>
       {open && (
         <div id={bodyId} className="lane-strip-body">
+          <button
+            type="button"
+            className="lane-strip-close"
+            aria-label={`Close ${name}`}
+            data-testid={`${testId}-close`}
+            onClick={() => {
+              toggle(false);
+              row.current?.focus();
+            }}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
           {children}
         </div>
       )}

@@ -19,7 +19,7 @@
  * strings, DO-NOT guard #11).
  */
 
-import { Check, ChevronRight, Circle, Loader2, Play, XCircle, AlertTriangle } from "lucide-react";
+import { Check, Circle, Loader2, Play, XCircle, AlertTriangle } from "lucide-react";
 
 import type { Project } from "../../types";
 import {
@@ -102,7 +102,6 @@ export function SingleSessionRunCard({
     >
       {/* Header — run label + status badge + N/total phases. */}
       <div className="flex items-center gap-2">
-        <ChevronRight size={14} className="shrink-0 text-[var(--color-muted)]" aria-hidden="true" />
         <span className="truncate font-semibold text-[13px] text-[var(--color-text,#111827)]">
           {formatRunLabel(config.runId)}
         </span>

@@ -21,9 +21,22 @@ html[data-width="expanded"] .board-lane.page-container { max-width: 1312px; }
 html[data-width="expanded"][data-input="mouse"] .board-lane { padding-top: 12px; }
 html[data-width="expanded"][data-input="mouse"] .board-lane-head { min-height: 32px; }
 
+/* ── an opened strip shows its whole card: nothing in the lanes is capped or
+   cut, the area below the title bar scrolls and the columns keep their room ── */
+.board-scroll:has(.lane-strip[data-open="true"]) { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
+.board-scroll:has(.lane-strip[data-open="true"]) > * { flex-shrink: 0; }
+.board-scroll:has(.lane-strip[data-open="true"]) > :is(.board-rail, .phone-board, [data-testid="task-list-scroller"]) { flex: 1 0 min(420px, 70%); }
+.board-scroll:has(.lane-strip[data-open="true"]) [data-testid="task-board-campaigns-scroll"] { max-height: none; overflow: visible; }
+
+/* a wrapped header has nothing left to separate */
+.page-head[data-fit="4"] .board-head-divider { display: none; }
+
+/* tablet: narrower cells, so every column and the Launch button fit */
+html[data-width="medium"] [data-testid="task-list-table"] :is(th, td) { padding-inline: 8px; }
+
 /* ── list view: rows on a slightly darker ground than the column titles ───── */
 [data-testid="task-list-table"] thead th { background: var(--g50); }
-[data-testid="task-list-table"] tbody td { background: var(--g75); }
+[data-testid="task-list-table"] tbody td { background: var(--list-ground); }
 [data-testid="task-list-table"] tbody tr:is(:hover, :focus-visible) td { background: var(--g200); }
 /* muted grey is under 4.5:1 on that ground: quiet text takes the body ink, and
    the grey state pills need one step darker than the row to stay visible

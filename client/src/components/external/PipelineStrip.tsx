@@ -1,8 +1,11 @@
 /*
  * PipelineStrip — the project's pipeline run as one line (FR-01.38). Opening it
- * shows the full run card, which keeps every action.
+ * shows the full run card, which keeps every action. Whether it is open is
+ * remembered per run.
  */
 import type { ReactNode } from "react";
+
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 
 import { formatRunLabel, type RunConfigV2 } from "../../lib/run-config-v2";
 import { derivePhaseProgress } from "../../lib/pipelineProgress";
@@ -40,8 +43,11 @@ export function PipelineStrip({
   children: ReactNode;
 }) {
   const progress = derivePhaseProgress(config);
+  const [collapsed, setCollapsed] = useLocalStorage<boolean>(`webui:pipeline-card-collapsed:${config.runId}`, true);
   return (
     <LaneStrip
+      open={collapsed === false}
+      onOpenChange={(open) => setCollapsed(!open)}
       testId={`pipeline-strip-${config.runId}`}
       name={formatRunLabel(config.runId)}
       state={<RunStatusBadge status={config.status} />}

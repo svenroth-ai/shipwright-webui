@@ -110,8 +110,8 @@ export function CampaignLaneCard({
       data-testid={`campaign-lane-card-${campaign.slug}`}
     >
       {/* Header — slug, lifecycle, branch strategy, done/total, triage link. */}
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 truncate font-mono text-[13px] font-semibold text-[var(--color-text,#111827)]">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 truncate text-[13px] font-semibold text-[var(--color-text,#111827)]">
           {campaign.slug}
         </span>
         <LifecycleBadge slug={campaign.slug} status={lifecycle} />

@@ -20,7 +20,8 @@ export function campaignSegments(campaign: Campaign): StripSegment[] {
     if (s.status === "complete") return "done";
     if (s.status === "in_progress") return "running";
     if (s.status === "failed" || s.status === "escalated") return "failed";
-    return s.id === campaign.nextPending?.id ? "ready" : "todo";
+    // the next step is named in words; its mark stays neutral
+    return "todo";
   });
 }
 

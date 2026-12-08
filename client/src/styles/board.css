@@ -47,12 +47,19 @@ html[data-width="compact"] .board-lane-body > * { flex-shrink: 0; }
 html[data-width="compact"] .board-lane-body[data-more] { -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 40px), transparent); mask-image: linear-gradient(to bottom, black calc(100% - 40px), transparent); }
 html[data-width="compact"] .board-stone > .phone-board { min-height: 45%; }
 
-.lane-strip { display: flex; flex-direction: column; gap: 8px; }
+/* one card: the line and, once opened, its body */
+.lane-strip { display: flex; flex-direction: column; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); }
 .lane-strip-row {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px;
-  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
   color: var(--ink); font-size: 13px; text-align: left;
 }
+.lane-strip-body { position: relative; border-top: 1px solid var(--line); }
+.lane-strip-body > :not(.lane-strip-close) { border: 0; border-radius: 0; box-shadow: none; background: none; }
+/* the card's own header line leaves room for the close button */
+.lane-strip-body > :not(.lane-strip-close) > :first-child { padding-right: 44px; }
+.lane-strip-close { position: absolute; top: 4px; right: 4px; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; color: var(--muted); cursor: pointer; }
+.lane-strip-close:hover { background: var(--g100); color: var(--ink); }
+.board-lane-note { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
 .lane-strip-chevron { flex-shrink: 0; color: var(--muted); }
 .lane-strip-name { flex: 1 1 0; min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .lane-strip-state, .lane-strip-progress { flex-shrink: 0; }
@@ -138,10 +145,9 @@ html[data-input="touch"]:not([data-width="compact"]) :is([data-testid^="task-car
    dialogs offer */
 html[data-input="touch"] .board-lane-body :is(button:not(.lane-strip-row), a[href], summary, select) { min-width: 32px; min-height: 32px; }
 html[data-input="touch"] [data-testid="task-list-view"] thead button { min-height: 32px; }
-html[data-input="touch"] [data-testid="task-list-view"] :is([data-testid="terminal-launch-compact"], [data-testid^="task-list-menu-"]) {
+html[data-input="touch"] [data-testid="task-list-view"] [data-testid^="task-list-menu-"] {
   display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border-radius: 8px;
 }
-html[data-input="touch"] [data-testid="task-list-view"] [data-testid="terminal-launch-compact"] { background: var(--card); }
 /* 12px between them, or the two 44px hit areas overlap */
 html[data-input="touch"] [data-testid="task-list-view"] [data-testid^="task-list-menu-"] { margin-left: 8px; }
 html[data-input="touch"] :is([data-testid$="-modal-close"], [role="dialog"] [aria-label^="Remove tag "]) {

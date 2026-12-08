@@ -6,7 +6,7 @@
  *   1. Header: Run-<short> label + run-status pill + chips (security,
  *      splitMode, splits frozen)
  *   2. Diagnostics banner (when readers dropped phase_task rows)
- *   3. Body: collapsible phase_tasks list — phase[/splitId] · status pill
+ *   3. Body: phase_tasks list — phase[/splitId] · status pill
  *      · sessionUuid suffix · per-row Continue CTA on awaiting_launch
  *   4. Footer: state-conditional UX
  *      - failed         → red banner + recover snippets per failed task
@@ -21,7 +21,7 @@
 
 import { useMemo, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronDown, ChevronRight, AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 
 import type { Project } from "../../types";
 import {
@@ -56,7 +56,6 @@ export function MasterTaskCard({
   const navigate = useNavigate();
   const continuePipeline = useContinuePipeline();
   const { data: tasks = [] } = useExternalTasks();
-  const [expanded, setExpanded] = useState(config.status === "in_progress");
   const [pendingPhaseTaskId, setPendingPhaseTaskId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -153,15 +152,6 @@ export function MasterTaskCard({
     >
       {/* Header */}
       <div className="flex items-center gap-3 border-b border-[var(--color-border,#e0dbd4)] px-4 py-3">
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          aria-label={expanded ? "Collapse phase tasks" : "Expand phase tasks"}
-          data-testid={`master-task-card-toggle-${config.runId}`}
-          className="rounded-[6px] p-1 text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)] hover:text-[var(--color-text,#1a1a1a)]"
-        >
-          {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        </button>
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <span className="font-semibold text-[14px] text-[var(--color-text,#1a1a1a)]">
             {formatRunLabel(config.runId)}
@@ -268,7 +258,6 @@ export function MasterTaskCard({
         </div>
       )}
 
-      {expanded && (
         <ul
           data-testid={`master-card-children-${config.runId}`}
           className="divide-y divide-[var(--color-border,#e0dbd4)]"
@@ -350,7 +339,6 @@ export function MasterTaskCard({
               </li>
             )}
         </ul>
-      )}
 
       {/* State-conditional footer banners */}
       {config.status === "failed" && failedTasks.length > 0 && (

@@ -44,6 +44,7 @@ export function PipelineLaneCard({
     resolveRunMode(runConfig.config) === "single_session" &&
     !isTerminalRunStatus(runConfig.config.status);
   const gate = useDesignGate(project?.id, live && !hidden);
+  const atDesignGate = live && Boolean(gate.data?.active);
 
   // Missing / v1_legacy / invalid → no lane (legacy flat-task path unchanged);
   // no resolved project → nothing to launch against.
@@ -63,9 +64,15 @@ export function PipelineLaneCard({
     );
 
   return (
-    <BoardLane lane="pipelines" title="Pipelines" count={1} testId="task-board-pipelines-lane">
+    <BoardLane
+      lane="pipelines"
+      title="Pipelines"
+      count={1}
+      testId="task-board-pipelines-lane"
+      collapsedNote={atDesignGate ? "Review mockups" : undefined}
+    >
       {/* keyed: a new run starts as one line, not in the old run's open state */}
-      <PipelineStrip key={config.runId} config={config} atDesignGate={live && Boolean(gate.data?.active)}>
+      <PipelineStrip key={config.runId} config={config} atDesignGate={atDesignGate}>
         {card}
       </PipelineStrip>
     </BoardLane>

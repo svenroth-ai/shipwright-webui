@@ -54,7 +54,7 @@
 
 :root {
   /* warm-neutral "stone" gray ramp */
-  --g25: #FDFDFC; --g50: #FAFAF9; --g75: #F3F1EE; --g100: #F5F5F4; --g200: #E7E5E4; --g300: #D6D3D1;
+  --list-ground: #F3F1EE; --g25: #FDFDFC; --g50: #FAFAF9; --g100: #F5F5F4; --g200: #E7E5E4; --g300: #D6D3D1;
   --g400: #A8A29E; --g500: #79716B; --g700: #44403C; --g800: #292524; --g900: #1C1917;
   /* surfaces */
   --page: #FAFAF9; --card: #FFFFFF; --inset: #F5F5F4;

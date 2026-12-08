@@ -254,3 +254,34 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await expectQuietDialog(page, "new-task");
   });
 });
+
+for (const [name, viewport, touch] of [["390", PHONE, true], ["1180", TABLET_WIDE, true], ["1440", DESKTOP, false]] as const) {
+  test.describe(`an opened panel at ${name}`, { tag: ["@FR-01.38"] }, () => {
+    test.use({ viewport, hasTouch: touch, isMobile: touch });
+
+    test(`is one card with its actions in view and closes from its X (${name})`, async ({ page }) => {
+      seedCampaigns(board!.project.path, [{ slug: "desk-demo", status: "active", total: 5, done: 2 }]);
+      await open(page);
+      await page.getByTestId("campaign-strip-desk-demo-toggle").click();
+      const card = page.getByTestId("campaign-lane-card-desk-demo");
+      await expect(card).toHaveCSS("border-top-width", "0px");
+      const last = card.getByRole("button").last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport({ ratio: 1 });
+      await page.getByTestId("campaign-strip-desk-demo-close").click();
+      await expect(card).toHaveCount(0);
+    });
+  });
+}
+
+test.describe("board list on an upright tablet", { tag: ["@FR-01.38"] }, () => {
+  test.use({ viewport: TABLET, hasTouch: true, isMobile: true });
+
+  test("keeps the Commit column and the green Launch", async ({ page }) => {
+    await open(page, "/?view=list");
+    await expect(page.getByTestId("task-list-header-commit")).toBeVisible();
+    await expect(page.getByTestId("terminal-launch-solid-launch").first()).toHaveAttribute("data-color", "green");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await measure(page, "smallTargets(44)")).toEqual([]);
+  });
+});

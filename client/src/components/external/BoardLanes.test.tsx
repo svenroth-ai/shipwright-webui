@@ -80,7 +80,7 @@ describe("next step of a strip", () => {
   it("draws one segment per step of a campaign and of a pipeline", () => {
     const steps = ["complete", "in_progress", "failed", "pending", "pending"].map((status, i) => ({ id: `S${i}`, status }));
     expect(campaignSegments({ steps, nextPending: { id: "S3" } } as unknown as Campaign)).toEqual([
-      "done", "running", "failed", "ready", "todo",
+      "done", "running", "failed", "todo", "todo",
     ]);
     const config = {
       status: "in_progress",

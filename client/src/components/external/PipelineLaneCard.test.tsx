@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 
 import { PipelineLaneCard } from "./PipelineLaneCard";
@@ -50,6 +50,31 @@ function renderOpen(mode?: RunMode) {
 }
 
 describe("PipelineLaneCard — mode selection", () => {
+  beforeEach(() => localStorage.clear());
+
+  // @covers FR-01.38
+  it("remembers that a run was opened", () => {
+    const first = render(<PipelineLaneCard runConfig={okResponse("single_session")} project={PROJECT} />);
+    fireEvent.click(screen.getByTestId("pipeline-strip-run-a1b2c3d4-toggle"));
+    first.unmount();
+    render(<PipelineLaneCard runConfig={okResponse("single_session")} project={PROJECT} />);
+    expect(screen.getByTestId("stub-single-session")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("pipeline-strip-run-a1b2c3d4-close"));
+    expect(screen.queryByTestId("stub-single-session")).toBeNull();
+  });
+
+  // @covers FR-01.38
+  it("says on a collapsed lane heading that the mockups wait for review", () => {
+    gate.active = true;
+    render(<PipelineLaneCard runConfig={okResponse("single_session")} project={PROJECT} />);
+    const head = screen.getByTestId("task-board-pipelines-lane-collapse");
+    expect(head).not.toHaveTextContent("Review mockups");
+    fireEvent.click(head);
+    expect(head).toHaveTextContent("Review mockups");
+    fireEvent.click(head);
+    gate.active = false;
+  });
+
   // @covers FR-01.38
   it("shows the run as one line until the strip is opened", () => {
     render(<PipelineLaneCard runConfig={okResponse("single_session")} project={PROJECT} />);

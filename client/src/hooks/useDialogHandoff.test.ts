@@ -27,6 +27,17 @@ describe("useDialogHandoff", () => {
     expect(open).toHaveBeenCalledTimes(1);
   });
 
+  it("opens nothing once its menu is gone", () => {
+    vi.useFakeTimers();
+    const open = vi.fn();
+    const { result, unmount } = renderHook(() => useDialogHandoff());
+    result.current.later(open);
+    unmount();
+    vi.advanceTimersByTime(500);
+    expect(open).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
   it("still opens, once, when the menu never reports that it closed", () => {
     vi.useFakeTimers();
     const open = vi.fn();

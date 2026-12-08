@@ -73,12 +73,14 @@ test.describe("Campaign lane collapse + layout", () => {
     // steps now rendered (body visible)
     expect(await page.getByTestId(/^campaign-step-/).count()).toBeGreaterThan(0);
 
-    // 3) Layout fix: the lane is height-capped (<= ~45vh) and the kanban is
-    //    STILL within the viewport — not pushed off-screen.
-    const scrollBox = await page.getByTestId("task-board-campaigns-scroll").boundingBox();
-    expect(scrollBox!.height).toBeLessThanOrEqual(vh * 0.45);
+    // 3) Opened cards are shown whole; the area below the title bar scrolls and
+    //    the kanban keeps its room there instead of being squeezed away.
+    const scroller = page.getByTestId("task-board-campaigns-scroll");
+    expect(await scroller.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    await draft.scrollIntoViewIfNeeded();
     box = await draft.boundingBox();
     expect(box!.y).toBeLessThan(vh);
+    expect((await page.getByTestId("task-board-columns").boundingBox())!.height).toBeGreaterThan(300);
 
     // 4) Persistence: reload — the campaigns stay expanded (steps still shown).
     await page.reload();

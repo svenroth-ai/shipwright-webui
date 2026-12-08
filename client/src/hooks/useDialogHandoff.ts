@@ -10,7 +10,7 @@
  * A menu using it must not get an exit animation longer than FALLBACK_MS. Menu
  * entries that only navigate need none of this.
  */
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 /** If the menu never reports that it closed, the choice must not be lost. */
 const FALLBACK_MS = 500;
@@ -18,6 +18,8 @@ const FALLBACK_MS = 500;
 export function useDialogHandoff() {
   const pending = useRef<(() => void) | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  // a menu that is gone opens nothing later
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   const later = useCallback((open: () => void) => {
     pending.current = open;
     window.clearTimeout(timer.current);
