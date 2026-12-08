@@ -4,13 +4,13 @@
   "reviews": {
     "self": {
       "review_type": "self",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-08T12:35:27.984144+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "self-review",
       "parse_status": null,
       "raw_excerpt": null
     },
@@ -150,15 +150,64 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/common/DetailFrame.tsx",
+          "line": 50,
+          "finding": "Escape closes the side panel wherever focus is on the page.",
+          "suggestion": "Close only when focus is in the panel or on its row.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/pages/inbox/AssistantItems.tsx",
+          "line": 110,
+          "finding": "declineAs ternary in the mouse-only zone has an unreachable dialog branch.",
+          "suggestion": "Drop the ternary.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/styles/inbox-detail.css",
+          "line": 13,
+          "finding": "Layout styles are keyed to test ids.",
+          "suggestion": "Use semantic class names.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/components/assistant-items/DeclineReason.tsx",
+          "line": 113,
+          "finding": "Dialog frame class string with hex fallbacks is duplicated.",
+          "suggestion": "One shared class.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/styles/inbox-cards.css",
+          "line": 1,
+          "finding": "The phone ground colour is written out twice.",
+          "suggestion": "One custom property.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-08T12:37:31.116630+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "code-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ea5a052db5f1084d1a298f08bd73cece2989cfc8"
     },
     "doubt": {
       "review_type": "doubt",
