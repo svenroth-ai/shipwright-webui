@@ -236,19 +236,19 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
           <MarkdownEditorHeader path={source.title} busy={busy} />
 
           <div className="mde-notices">
-          <MarkdownEditorBanners
-            phase={phase}
-            warnings={warnings}
-            hasFrontmatter={hasFrontmatter}
-            errorMsg={errorMsg}
-            note={source.note}
-            conflictNote={source.conflictNote}
-            errorPrefix={source.errorPrefix}
-          />
-          {raw && phase === "conflict" && <DraftStashBar draft={fromSurfaceText(original.current, surface)} />}
-          {raw && stash !== null && (phase === "editing" || phase === "diff" || phase === "load_error") && (
-            <DraftStashBar draft={fromSurfaceText(original.current, stash)} onPutBack={phase === "load_error" ? undefined : putBack} />
-          )}
+            <MarkdownEditorBanners
+              phase={phase}
+              warnings={warnings}
+              hasFrontmatter={hasFrontmatter}
+              errorMsg={errorMsg}
+              note={source.note}
+              conflictNote={source.conflictNote}
+              errorPrefix={source.errorPrefix}
+            />
+            {raw && phase === "conflict" && <DraftStashBar draft={fromSurfaceText(original.current, surface)} />}
+            {raw && stash !== null && (phase === "editing" || phase === "diff" || phase === "load_error") && (
+              <DraftStashBar draft={fromSurfaceText(original.current, stash)} onPutBack={phase === "load_error" ? undefined : putBack} />
+            )}
           </div>
 
           {!raw && showEditor && <MarkdownEditorTools editor={editor} />}

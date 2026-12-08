@@ -65,6 +65,7 @@
   html[data-kbd-open] .mde-notices { max-height: 18%; }
 
   /* the text never shrinks to nothing, whatever the rows around it need */
+  /* `order` only: the DOM order stays (tools before text), so turning the device never remounts the editor */
   html .mde-body { order: 1; min-height: 96px; }
   html[data-kbd-open] .mde-tools { max-height: 40%; }
   html .mde-body [data-testid="md-editor-raw"] { min-height: 96px; }
