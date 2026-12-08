@@ -1,0 +1,71 @@
+{
+ "stage": "spec-compliance",
+ "verdict": "PASS",
+ "spec_citations": [],
+ "summary": "Round 2 PASS: the row card is a shared primitive in components/common.",
+ "ac_verdicts": [
+  {
+   "ac": "item-1",
+   "verdict": "matches",
+   "diff_location": "client/src/styles/row-card.css:72",
+   "reason": "Zone keeps its space and is hidden until hover or focus; height unchanged.",
+   "weakens": false
+  },
+  {
+   "ac": "item-2",
+   "verdict": "matches",
+   "diff_location": "client/src/components/common/RowCard.tsx:65",
+   "reason": "Menu and swipe get the same action list; a swipe only reveals.",
+   "weakens": false
+  },
+  {
+   "ac": "item-3",
+   "verdict": "matches",
+   "diff_location": "client/src/hooks/useDetailPanel.ts",
+   "reason": "Panel on expanded or medium landscape; Escape returns focus.",
+   "weakens": false
+  },
+  {
+   "ac": "item-4",
+   "verdict": "matches",
+   "diff_location": "client/src/components/assistant-items/DeclineReason.tsx",
+   "reason": "Typed text held in a draft keyed by item and revision.",
+   "weakens": false
+  },
+  {
+   "ac": "item-5",
+   "verdict": "matches",
+   "diff_location": "client/src/components/reminders/NewReminderDialog.tsx",
+   "reason": "FormDialog with sheetOnTouch, same fields.",
+   "weakens": false
+  },
+  {
+   "ac": "item-6",
+   "verdict": "matches",
+   "diff_location": "client/src/components/assistant-items/DeclineReason.tsx",
+   "reason": "Non-empty reason required; sends only on Decline.",
+   "weakens": false
+  },
+  {
+   "ac": "FR-01.71.AC53",
+   "verdict": "matches",
+   "diff_location": "client/src/components/common/RowCard.tsx:65",
+   "reason": "Drops 'visible without hovering on a phone', as the unit asks.",
+   "weakens": true
+  },
+  {
+   "ac": "FR-01.76.AC01",
+   "verdict": "matches",
+   "diff_location": "client/src/styles/inbox-reminders.css:11",
+   "reason": "Grey reminder chip, orange parked chip.",
+   "weakens": false
+  },
+  {
+   "ac": "FR-01.76.AC02",
+   "verdict": "matches",
+   "diff_location": "client/src/pages/inbox/ReminderRow.tsx:118",
+   "reason": "Hover or focus with a mouse, three dots or swipe on touch.",
+   "weakens": true
+  }
+ ]
+}

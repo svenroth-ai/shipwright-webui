@@ -174,28 +174,190 @@
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
+      "status": "completed",
+      "findings_count": 10,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "whole diff (unit deliverables)",
+          "line": null,
+          "finding": "The unit's own hard rule is that the brief section 9 visual review must return PASS and its report must be in the unit's screenshot folder before `status: \"complete\"`. The diff contains no visual-review report, no screenshot artifacts, and no `result.json` evidence. AC5 is unverifiable from this change.",
+          "suggestion": "Attach the section-9 review report (PASS) to the unit's screenshot folder and reference it in the PR; without it the unit cannot be marked complete per its own scope text.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/common/SwipeRow.tsx:82–89 (`onClickCapture`)",
+          "line": null,
+          "finding": "swipe.handlers.onClickCapture(e)` is invoked unconditionally in `onClickCapture`, even when `enabled` is false (every mouse row, on every click). If `useSwipe`'s `handlers` object does not always carry an `onClickCapture` member (it is conditionally spread onto the element only when enabled), this throws on every click of a mouse-rendered row; at minimum it calls into gesture code the row has declared disabled.",
+          "suggestion": "Guard the capture handler the same way the props are spread: only call `swipe.handlers.onClickCapture(e)` when `enabled`, or make `useSwipe` guarantee a no-op `onClickCapture` in its return contract.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/common/detailSelection.tsx:41–44 (auto-close effect)",
+          "line": null,
+          "finding": "The \"entry left the list closes its details\" effect has no dependency array, so it runs after every render of anything under `DetailProvider`. It currently works only because child effects (the detail's `register`) run before parent effects in the same commit. Any future detail that renders conditionally in a later commit than the `onSelect` that opened it (e.g. selection restored from a draft/state before the row data arrives, or a detail gated on a query) will be silently closed on the next render because `mounted.current === 0`.",
+          "suggestion": "Make the intent explicit: run the close check only when `selected` changes (deps `[selected]`), or have `register` itself close the selection if a detail never mounts within a tick.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/common/DetailFrame.tsx:47–63 (panel Escape effect)",
+          "line": null,
+          "finding": "The Escape listener effect depends on `[panel, returnFocus]` but captures `onClose` (with an eslint-disable). Every current caller passes an inline `() => setSelected(null)`, which is safe today, but this is a shared primitive: a caller whose `onClose` closes over changing props would get a stale closure invoked on Escape.",
+          "suggestion": "Add `onClose` to the effect deps (it is cheap to re-bind a window listener).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "client/src/components/common/SwipeRow.tsx:38–41 (`onSwipe`)",
+          "line": null,
+          "finding": "A slow drag that crosses the reveal width but ends without `onSwipe` firing (gesture below the velocity/distance threshold of `useSwipe`) leaves `dx` accumulated but `open === null`; `offset` then snaps back to `rest = 0` only if `dx` is reset on end. `onDrag: setDx` and no visible `onEnd`/reset path in this file means a partial drag can leave the row stuck mid-offset if `useSwipe` does not emit a final drag of 0 / an end event. The AC \"a full swipe released without a tap sends no request\" is met for the request part, but the visual snap-back depends on unseen gesture contract.",
+          "suggestion": "Verify `useSwipe` guarantees a final `onDrag(0)` (or expose an end callback) and add a test for a sub-threshold drag ending with the row back at rest.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/src/pages/inbox/InboxPage.devices.test.tsx (whole file)",
+          "line": null,
+          "finding": "The behavioral coverage is genuinely good (swipe-reveals-but-doesn't-send, dialog vs panel placement, focus return, draft survival). But three ACs have no automated check at all: hover/focus visibility with unchanged row height (AC1), panel-top == list-top within 1 px at 1180/1440 (AC3), and title contrast ≥ 4.5:1 (AC4). These are CSS outcomes asserted only by the (unseen) visual review.",
+          "suggestion": "Since jsdom can't measure pixels, at least add a static fence test (like the existing `on-photo-legibility.test.ts` pattern) asserting the exact title color/background tokens in `row-card.css` and the panel/list top-padding pair in `inbox-detail.css`, so a token edit cannot silently break AC3/AC4.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/src/components/assistant-items/AssistantItemActions.tsx (props) + unseen assistant-page caller",
+          "line": null,
+          "finding": "AssistantItemActions` now hides the decline error while the decline form is open only via the `ItemDecisionNotes`/`hideError` path, and the held/\"Check again\" copy moved into `ItemDecisionNotes`. Any caller not updated in this diff (the assistant page's \"Waiting for you\" is not shown being migrated) must still get the notes — it does, since `externalNoteId` is undefined there — but its `data-testid`s for error/held/note (`<base>-error`, `<base>-held`, `<base>-recheck`, `<base>-note`) are preserved only if that page's tests use the same base. Worth confirming the assistant-page tests still pass; nothing in the diff updates them.",
+          "suggestion": "Run the assistant-page and inbox fence suites; the testid contract is preserved, so failures would only surface stale expectations on DOM structure.  Security: no issues — all untrusted text renders through React as plain text, `CSS.escape` guards the testid selectors, no new sinks or secrets.  Overall assessment: the implementation is substantive and matches the brief's structure (row primitives, swipe/three-dot parity, panel vs sheet, drafts across device turns), and the device tests are real behavior tests. It should not merge as-is: the mandatory visual-review PASS artifact is absent, and the SwipeRow disabled-handler call and the detailSelection auto-close fragility should be fixed first.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/pages/inbox/InboxRowFrame.tsx",
+          "line": 45,
+          "finding": "Mouse users only get direct hover and focus actions above the row’s CSS width threshold. Below 54 rem, assistant rows show a three-dot button that requires another click to reach Approve, Discuss, and Decline. At compact widths the dots are visible at rest even with a mouse. The mouse test checks that the buttons exist in the DOM, so it passes when CSS hides them.",
+          "suggestion": "Keep the mouse action zone available at narrow widths, reserving its space before hover or focus. Add browser checks for visibility at rest, on hover, and on keyboard focus, and compare the row height across those states.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/common/detailSelection.tsx",
+          "line": 30,
+          "finding": "The close callback checks the selection captured when it was created. Start Done or Snooze in reminder A’s side panel, then open reminder B while the request is pending. When A succeeds, its saved callback still sees A as selected and closes B’s panel.",
+          "suggestion": "Clear the selection with a functional state update that checks whether the completing entry is still selected. Add a test that resolves A’s request after B opens.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/assistant-items/useItemDecision.ts",
+          "line": 105,
+          "finding": "Decline clears its draft and closes its reason form through a per-call mutation callback. If the device rotates during submission and remounts the details, the old mutation observer unsubscribes and that callback can be skipped. The open flag and submitted reason then remain in the draft store even after the server confirms the decline. The rotation test only covers typing before submission.",
+          "suggestion": "Clear the draft and open flag from the mutation-level success handler, which survives the form unmount. Add a test that submits, rotates while the request is pending, then resolves it.  Overall assessment: Ship-with-fixes. Workspace access was blocked, so the campaign brief and the required section 9 visual PASS report could not be verified from the supplied diff.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T12:34:17.159371+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: spec\n  Severity: high\n  File: whole diff (unit deliverables)\n  Finding: The unit's own hard rule is that the brief section 9 visual review must return PASS and its report must be in the unit's screenshot folder before `status: \"complete\"`. The diff contains no visual-review report, no screenshot artifacts, and no `result.json` evidence. AC5 is unverifiable from this change.\n  Suggestion: Attach the section-9 review report (PASS) to the unit's screenshot folder and reference it in the PR; without it the unit cannot be marked complete per its own scope text.\n\n- Category: bug\n  Severity: medium\n  File: client/src/components/common/SwipeRow.tsx:82–89 (`onClickCapture`)\n  Finding: `swipe.handlers.onClickCapture(e)` is invoked unconditionally in `onClickCapture`, even when `enabled` is false (every mouse row, on every click). If `useSwipe`'s `handlers` object does not always carry an `onClickCapture` member (it is conditionally spread onto the element only when enabled), this throws on every click of a mouse-rendered row; at minimum it calls into gesture code the row has declared disabled.\n  Suggestion: Guard the capture handler the same way the props are spread: only call `swipe.handlers.onClickCapture(e)` when `enabled`, or make `useSwipe` guarantee a no-op `onClickCapture` in its return contract.\n\n- Category: bug\n  Severity: medium\n  File: client/src/components/common/detailSelection.tsx:41–44 (auto-close effect)\n  Finding: The \"entry left the list closes its details\" effect has no dependency array, so it runs after *every* render of anything under `DetailProvider`. It currently works only because child effects (the detail's `register`) run before parent effects in the same commit. Any future detail that renders conditionally in a *later* commit than the `onSelect` that opened it (e.g. selection restored from a draft/state before the row data arrives, or a detail gated on a query) will be silently closed on the next render because  […truncated]\n\n[openai] - **Category:** spec  \n  **Severity:** medium  \n  **File:** `client/src/pages/inbox/InboxRowFrame.tsx:45`  \n  **Finding:** Mouse users only get direct hover and focus actions above the row’s CSS width threshold. Below 54 rem, assistant rows show a three-dot button that requires another click to reach Approve, Discuss, and Decline. At compact widths the dots are visible at rest even with a mouse. The mouse test checks that the buttons exist in the DOM, so it passes when CSS hides them.  \n  **Suggestion:** Keep the mouse action zone available at narrow widths, reserving its space before hover or focus. Add browser checks for visibility at rest, on hover, and on keyboard focus, and compare the row height across those states.\n\n- **Category:** bug  \n  **Severity:** medium  \n  **File:** `client/src/components/common/detailSelection.tsx:30`  \n  **Finding:** The close callback checks the selection captured when it was created. Start Done or Snooze in reminder A’s side panel, then open reminder B while the request is pending. When A succeeds, its saved callback still sees A as selected and closes B’s panel.  \n  **Suggestion:** Clear the selection with a functional state update that checks whether the completing entry is still selected. Add a test that resolves A’s request after B opens.\n\n- **Category:** bug  \n  **Severity:** medium  \n  **File:** `client/src/components/assistant-items/useItemDecision.ts:105`  \n  **Finding:** Decline clears its draft and closes its reason form through a per-call mutation callback. If the device rotates during submission and remounts the details, the old mutation observer unsubscribes and that callback can be skipped. The open flag and submitted reason then remain in the draft store even after the server confirms the decline. The rotation test only covers typing before submission.  \n  **Suggestion:** Clear the draft and open flag from the mutation-level success handler, which survives the form unmount. Add a test that submits, rota […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
     },
     "spec": {
       "review_type": "spec",
-      "status": "not_run",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T12:28:23.051924+00:00",
-      "disposition": "Stage-1 REJECTED: row action zone must be a reusable primitive in components/common (brief decision 6)",
-      "recorded_by": "none",
+      "completed_at": "2026-12-08T12:35:03.175168+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "reason_code": "stage-1-rejected"
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "272383f242acc768a5e96f036ef5311f79c3ba23",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/row-card.css:72",
+          "reason": "Zone keeps its space and is hidden until hover or focus; height unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/common/RowCard.tsx:65",
+          "reason": "Menu and swipe get the same action list; a swipe only reveals.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/hooks/useDetailPanel.ts",
+          "reason": "Panel on expanded or medium landscape; Escape returns focus.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/assistant-items/DeclineReason.tsx",
+          "reason": "Typed text held in a draft keyed by item and revision.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/components/reminders/NewReminderDialog.tsx",
+          "reason": "FormDialog with sheetOnTouch, same fields.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "client/src/components/assistant-items/DeclineReason.tsx",
+          "reason": "Non-empty reason required; sends only on Decline.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.71.AC53",
+          "verdict": "matches",
+          "diff_location": "client/src/components/common/RowCard.tsx:65",
+          "reason": "Drops 'visible without hovering on a phone', as the unit asks.",
+          "weakens": true
+        },
+        {
+          "ac": "FR-01.76.AC01",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/inbox-reminders.css:11",
+          "reason": "Grey reminder chip, orange parked chip.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.76.AC02",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/inbox/ReminderRow.tsx:118",
+          "reason": "Hover or focus with a mouse, three dots or swipe on touch.",
+          "weakens": true
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",

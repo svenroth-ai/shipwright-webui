@@ -183,6 +183,27 @@ describe("Inbox details", () => {
     expect(screen.queryByTestId("inbox-detail-panel")).toBeNull();
   });
 
+  it("a decline answered after the device was turned still clears the form", async () => {
+    let answer: () => void = () => {};
+    decline.mockImplementation(() => new Promise((resolve) => (answer = () => resolve(undefined as never))));
+    const view = renderInbox({ width: 820, touch: true });
+    fireEvent.click(await screen.findByTestId("inbox-assistant-item-title-item-1"));
+    const base = "inbox-assistant-item-detail-actions-item-1";
+    fireEvent.click(await screen.findByTestId(`${base}-decline`));
+    fireEvent.change(screen.getByTestId(`${base}-decline-reason`), { target: { value: "not this week" } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId(`${base}-decline-submit`));
+    });
+    restore?.();
+    restore = installViewport({ width: 1280, touch: true });
+    view.rerender(view.ui());
+    items.mockResolvedValue({ items: [] });
+    await act(async () => answer());
+    await waitFor(() => expect(screen.queryByTestId(`${base}-decline-reason`)).toBeNull());
+    // The same entry coming back starts empty and closed.
+    expect(decline).toHaveBeenCalledTimes(1);
+  });
+
   it("keep a half-typed decline reason when the device is turned", async () => {
     const view = renderInbox({ width: 820, touch: true });
     fireEvent.click(await screen.findByTestId("inbox-assistant-item-title-item-1"));
