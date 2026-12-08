@@ -21,7 +21,9 @@
  */
 
 import type { Project } from "../../types";
-import { resolveRunMode, type RunConfigResponse } from "../../lib/run-config-v2";
+import { useDesignGate } from "../../hooks/useDesignGate";
+import { useBoardLanePrefs } from "../../lib/boardLanePrefs";
+import { isTerminalRunStatus, resolveRunMode, type RunConfigResponse } from "../../lib/run-config-v2";
 import { BoardLane } from "./BoardLane";
 import { MasterTaskCard } from "./MasterTaskCard";
 import { PipelineStrip } from "./PipelineStrip";
@@ -34,6 +36,15 @@ export function PipelineLaneCard({
   runConfig: RunConfigResponse | undefined;
   project: Project | null;
 }) {
+  // The closed strip does not mount the run card, so the lane reads the design
+  // gate itself (same query as the card). A hidden lane does not poll.
+  const { hidden } = useBoardLanePrefs().pipelines;
+  const live =
+    runConfig?.status === "ok" &&
+    resolveRunMode(runConfig.config) === "single_session" &&
+    !isTerminalRunStatus(runConfig.config.status);
+  const gate = useDesignGate(project?.id, live && !hidden);
+
   // Missing / v1_legacy / invalid → no lane (legacy flat-task path unchanged);
   // no resolved project → nothing to launch against.
   if (!runConfig || runConfig.status !== "ok" || !project) return null;
@@ -54,7 +65,9 @@ export function PipelineLaneCard({
   return (
     <BoardLane lane="pipelines" title="Pipelines" count={1} testId="task-board-pipelines-lane">
       {/* keyed: a new run starts as one line, not in the old run's open state */}
-      <PipelineStrip key={config.runId} config={config}>{card}</PipelineStrip>
+      <PipelineStrip key={config.runId} config={config} atDesignGate={live && Boolean(gate.data?.active)}>
+        {card}
+      </PipelineStrip>
     </BoardLane>
   );
 }

@@ -11,6 +11,10 @@ vi.mock("./SingleSessionRunCard", () => ({
   SingleSessionRunCard: () => <div data-testid="stub-single-session" />,
   RunStatusBadge: () => <span />,
 }));
+const gate = vi.hoisted(() => ({ active: false }));
+vi.mock("../../hooks/useDesignGate", () => ({
+  useDesignGate: () => ({ data: { active: gate.active } }),
+}));
 vi.mock("./MasterTaskCard", () => ({
   MasterTaskCard: () => <div data-testid="stub-master-task" />,
 }));
@@ -51,6 +55,14 @@ describe("PipelineLaneCard — mode selection", () => {
     render(<PipelineLaneCard runConfig={okResponse("single_session")} project={PROJECT} />);
     expect(screen.getByTestId("pipeline-strip-run-a1b2c3d4-toggle")).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByTestId("stub-single-session")).toBeNull();
+  });
+
+  // @covers FR-01.38
+  it("says on the closed line that the mockups wait for review", () => {
+    gate.active = true;
+    render(<PipelineLaneCard runConfig={okResponse("single_session")} project={PROJECT} />);
+    expect(screen.getByTestId("pipeline-strip-run-a1b2c3d4-toggle")).toHaveTextContent("Review mockups");
+    gate.active = false;
   });
 
   // @covers FR-01.38

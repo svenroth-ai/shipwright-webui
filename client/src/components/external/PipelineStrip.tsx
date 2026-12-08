@@ -29,7 +29,16 @@ export function pipelineSegments(config: RunConfigV2): StripSegment[] {
   });
 }
 
-export function PipelineStrip({ config, children }: { config: RunConfigV2; children: ReactNode }) {
+export function PipelineStrip({
+  config,
+  atDesignGate = false,
+  children,
+}: {
+  config: RunConfigV2;
+  /** The run waits for the mockup review; the closed line has to say so. */
+  atDesignGate?: boolean;
+  children: ReactNode;
+}) {
   const progress = derivePhaseProgress(config);
   return (
     <LaneStrip
@@ -38,7 +47,7 @@ export function PipelineStrip({ config, children }: { config: RunConfigV2; child
       state={<RunStatusBadge status={config.status} />}
       progress={`${progress.donePhases} of ${progress.totalPhases}`}
       segments={pipelineSegments(config)}
-      next={pipelineNextStep(config)}
+      next={atDesignGate ? "Review mockups" : pipelineNextStep(config)}
     >
       {children}
     </LaneStrip>
