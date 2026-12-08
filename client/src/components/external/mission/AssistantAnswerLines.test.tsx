@@ -48,4 +48,18 @@ describe("AssistantAnswerLines", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(failed.container).toBeEmptyDOMElement();
   });
+
+  // @covers FR-01.38
+  it("asks nothing while the feed is hidden, and reads again once shown", async () => {
+    let reads = 0;
+    server.use(http.get("/api/external/tasks/:id/answers", () => {
+      reads += 1;
+      return HttpResponse.json({ answers: LINES });
+    }));
+    const { rerender } = render(<AssistantAnswerLines taskId="t-1" active={false} />);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(reads).toBe(0);
+    rerender(<AssistantAnswerLines taskId="t-1" />);
+    await waitFor(() => expect(screen.getAllByTestId("mission-feed-answer")).toHaveLength(3));
+  });
 });

@@ -107,6 +107,7 @@ export function FolderTreeRow({ row, selected, tabbable, loading, error, onActiv
         onPointerCancel={clearPress}
         onPointerLeave={clearPress}
         data-testid={`folder-tree-row-${row.path}`}
+        title={row.name}
         data-path={row.path}
         data-ignored={row.ignored || undefined}
         data-kind={row.kind}

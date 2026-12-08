@@ -8,6 +8,7 @@ import { useRef, type KeyboardEvent, type ReactNode } from "react";
 export interface Segment<T extends string> {
   value: T;
   label: ReactNode;
+  testId?: string;
 }
 
 interface Props<T extends string> {
@@ -17,9 +18,11 @@ interface Props<T extends string> {
   /** Accessible name of the group. */
   label: string;
   testId?: string;
+  /** "dark": the same control on the anthracite title bar. */
+  tone?: "dark";
 }
 
-export function SegmentedControl<T extends string>({ options, value, onChange, label, testId }: Props<T>) {
+export function SegmentedControl<T extends string>({ options, value, onChange, label, testId, tone }: Props<T>) {
   const ref = useRef<HTMLDivElement>(null);
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -33,7 +36,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
   };
 
   return (
-    <div ref={ref} role="radiogroup" aria-label={label} className="sw-seg" data-testid={testId} onKeyDown={onKeyDown}>
+    <div ref={ref} role="radiogroup" aria-label={label} className={tone ? "sw-seg sw-seg--dark" : "sw-seg"} data-testid={testId} onKeyDown={onKeyDown}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -42,6 +45,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
           aria-checked={o.value === value}
           tabIndex={o.value === value ? 0 : -1}
           className="sw-seg-item no-touch-halo"
+          data-testid={o.testId}
           onClick={() => onChange(o.value)}
         >
           {o.label}

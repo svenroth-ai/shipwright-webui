@@ -1,6 +1,7 @@
-/* Resizable three-pane layout shell. Compact mode keeps every pane mounted and
- * exposes the four direct work surfaces through PaneTabBar. */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+/* Resizable three-pane layout shell. Phone mode keeps every pane mounted and
+ * shows one at a time (the page's PhoneTaskTabs picks it); tablet mode uses the
+ * fixed column plan of useTaskDetailLayout and never writes the saved widths. */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Panel, PanelGroup, type ImperativePanelHandle } from "react-resizable-panels";
 
 import {
@@ -12,18 +13,15 @@ import {
   COLLAPSED_LEFT_PX,
 } from "../../hooks/useThreePaneLayout";
 import {
-  useIsCompactViewport,
-  useIsTabletViewport,
-} from "../../hooks/useIsCompactViewport";
-import { PaneTabBar, type PaneId, type RightSegment } from "./PaneTabBar";
-import { TerminalExpandButton } from "./TerminalExpandButton";
+  TABLET_LEFT_PX,
+  TABLET_RIGHT_PX,
+  tabletColumnPlan,
+  useTaskDetailLayout,
+} from "../../hooks/useTaskDetailLayout";
 import { PaneSplitter, SPLITTER_GUTTER_PX } from "./PaneSplitter";
 import { useSplitterKeydown } from "./useSplitterKeydown";
 import { FocusModeContext } from "./focus-mode-context";
-import {
-  compactPaneA11y,
-  useCompactPaneSelection,
-} from "./useCompactPaneSelection";
+import { compactPaneA11y, type PaneId } from "./compactPane";
 
 interface Props {
   left: ReactNode;
@@ -31,14 +29,13 @@ interface Props {
   right: ReactNode;
   /** Container px width; tests pass a deterministic value. */
   containerWidth?: number;
+  /** Phone: the one pane on screen. */
   activePane?: PaneId;
-  onActivePaneChange?: (pane: PaneId) => void;
   /** Bumped by the page whenever the user opens a file; summons the (otherwise
-   *  hidden) right card on the tablet band and on a collapsed desktop. */
+   *  hidden) right card on a tablet and on a collapsed desktop. */
   viewerRequestKey?: number;
-  /** Compact: which segment (Info / Viewer) the right pane shows; drives the tab bar. */
-  rightSegment?: RightSegment;
-  onRightSegmentChange?: (segment: RightSegment) => void;
+  /** False while the row is hidden (Mission / Info): it cannot be measured then. */
+  visible?: boolean;
 }
 
 export function TaskDetailThreePane({
@@ -46,34 +43,31 @@ export function TaskDetailThreePane({
   center,
   right,
   containerWidth,
-  activePane,
-  onActivePaneChange,
+  activePane: resolvedPane = "center",
   viewerRequestKey = 0,
-  rightSegment = "viewer",
-  onRightSegmentChange,
+  visible = true,
 }: Props) {
   const layout = useThreePaneLayout();
-  const compact = useIsCompactViewport();
-  // Tablet band: the Smart Viewer is hidden until asked for (transient — never
-  // written to the persisted `rightCollapsed` desktop preference).
-  const tablet = useIsTabletViewport() && !compact;
-  const [tabletViewerOpen, setTabletViewerOpen] = useState(false);
+  const { phone: compact, tablet } = useTaskDetailLayout();
+  // Tablet: the right card starts open; hiding it is transient and never written
+  // to the persisted `rightCollapsed` desktop preference.
+  const [tabletRightOpen, setTabletRightOpen] = useState(true);
   const lastViewerRequest = useRef(viewerRequestKey);
   useEffect(() => {
     if (viewerRequestKey === lastViewerRequest.current) return;
     lastViewerRequest.current = viewerRequestKey;
-    if (tablet) setTabletViewerOpen(true);
+    if (tablet) setTabletRightOpen(true);
     // Desktop: opening a file reveals a collapsed right card so the file is never invisible.
     else if (!compact && layout.rightCollapsed) layout.toggleRightCollapsed();
   }, [viewerRequestKey, tablet, compact, layout.rightCollapsed, layout.toggleRightCollapsed]);
-  const { resolvedPane, selectPane } =
-    useCompactPaneSelection({ activePane, onActivePaneChange });
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [measuredWidth, setMeasuredWidth] = useState<number>(
     containerWidth ?? 1280,
   );
 
-  useEffect(() => {
+  // Layout effect, re-run when the row is shown: the real width is known before
+  // the paint, so a tablet never flashes stale columns (or resizes the pty twice).
+  useLayoutEffect(() => {
     if (containerWidth !== undefined) {
       setMeasuredWidth(containerWidth);
       return;
@@ -92,22 +86,34 @@ export function TaskDetailThreePane({
     return () => {
       if (ro) ro.disconnect();
     };
-  }, [containerWidth]);
+  }, [containerWidth, visible]);
 
   // Translate px layout to panel percentages; focus mode hides both sides at 0.
   const maxed = layout.maximized;
-  // Panel percentages apply to the width LEFT OVER by the two gutter handles, so subtract them first.
-  const total = Math.max(measuredWidth, 600) - (compact || maxed ? 0 : 2 * SPLITTER_GUTTER_PX);
-  const effLeftCollapsed = maxed || layout.leftCollapsed;
-  const effRightCollapsed =
-    maxed || (tablet ? !tabletViewerOpen : layout.rightCollapsed);
-  const leftPx = maxed
+  const plan = tablet ? tabletColumnPlan(measuredWidth, SPLITTER_GUTTER_PX) : null;
+  const filesInRight = plan?.filesInRight ?? false;
+  // A new column plan (rotation, resize) starts with the right card open again.
+  const [choiceKey, setChoiceKey] = useState(filesInRight);
+  if (choiceKey !== filesInRight) {
+    setChoiceKey(filesInRight);
+    setTabletRightOpen(true);
+  }
+  // The tablet columns are fixed: a desktop "collapsed" choice does not apply.
+  const effLeftCollapsed = maxed || filesInRight || (!tablet && layout.leftCollapsed);
+  const effRightCollapsed = maxed || (tablet ? !tabletRightOpen : layout.rightCollapsed);
+  const hideLeftSplitter = compact || maxed || filesInRight;
+  const hideRightSplitter = compact || maxed || (tablet && !tabletRightOpen);
+  // Panel percentages apply to the width LEFT OVER by the visible gutter handles.
+  const gutters = (hideLeftSplitter ? 0 : 1) + (hideRightSplitter ? 0 : 1);
+  const total = Math.max(measuredWidth, 600) - gutters * SPLITTER_GUTTER_PX;
+  const noLeft = maxed || filesInRight;
+  const leftPx = noLeft
     ? 0
-    : layout.leftCollapsed
-      ? COLLAPSED_LEFT_PX
-      : layout.leftWidth;
-  const rightPx = effRightCollapsed ? 0 : layout.rightWidth;
-  const leftPct = maxed ? 0 : clampPct((leftPx / total) * 100, 3, 50);
+    : tablet
+      ? TABLET_LEFT_PX
+      : layout.leftCollapsed ? COLLAPSED_LEFT_PX : layout.leftWidth;
+  const rightPx = effRightCollapsed ? 0 : tablet ? TABLET_RIGHT_PX : layout.rightWidth;
+  const leftPct = noLeft ? 0 : clampPct((leftPx / total) * 100, 3, 50);
   const rightPct = clampPct((rightPx / total) * 100, 0, 50);
   const centerPct = Math.max(10, 100 - leftPct - rightPct);
 
@@ -161,7 +167,7 @@ export function TaskDetailThreePane({
 
   const handleLeftDrag = (sizePct: number) => {
     // Compact and maximize are transient; never persist their widths.
-    if (compact || layout.leftCollapsed || maxed) return;
+    if (compact || tablet || layout.leftCollapsed || maxed) return;
     layout.setLeftWidth((sizePct / 100) * total);
   };
   const handleRightDrag = (sizePct: number) => {
@@ -169,7 +175,10 @@ export function TaskDetailThreePane({
     layout.setRightWidth((sizePct / 100) * total);
   };
 
-  const toggleTabletViewer = useCallback(() => setTabletViewerOpen((v) => !v), []);
+  const toggleTabletViewer = useCallback(
+    () => setTabletRightOpen((open) => !open),
+    [],
+  );
   const { leftSplitterKeydown, rightSplitterKeydown } = useSplitterKeydown({
     layout,
     tablet,
@@ -183,9 +192,10 @@ export function TaskDetailThreePane({
       toggle: layout.toggleMaximized,
       viewer: {
         available: tablet && !maxed,
-        open: tabletViewerOpen,
-        toggle: () => setTabletViewerOpen((v) => !v),
+        open: tabletRightOpen,
+        toggle: toggleTabletViewer,
       },
+      filesInRight,
       // Desktop right-card collapse (the sidebar's own hide button + the head toggle to bring it back).
       sidebar: {
         available: !tablet && !compact && !maxed,
@@ -193,7 +203,7 @@ export function TaskDetailThreePane({
         toggle: layout.toggleRightCollapsed,
       },
     }),
-    [maxed, layout.toggleMaximized, layout.rightCollapsed, layout.toggleRightCollapsed, tablet, compact, tabletViewerOpen],
+    [maxed, layout.toggleMaximized, layout.rightCollapsed, layout.toggleRightCollapsed, tablet, compact, tabletRightOpen, toggleTabletViewer, filesInRight],
   );
 
   return (
@@ -209,25 +219,15 @@ export function TaskDetailThreePane({
       data-compact={compact || undefined}
       data-maximized={maxed || undefined}
     >
-      {compact && (
-        <PaneTabBar
-          active={resolvedPane}
-          segment={rightSegment}
-          onChange={selectPane}
-          onSegmentChange={onRightSegmentChange}
-        >
-          <TerminalExpandButton />
-        </PaneTabBar>
-      )}
       <PanelGroup
         direction="horizontal"
         className={compact ? "min-h-0 w-full flex-1" : "h-full w-full"}
       >
         <Panel
-          {...compactPaneA11y(compact, resolvedPane, "left", "workspace-tab-left")}
+          {...compactPaneA11y(compact, resolvedPane, "left")}
           ref={leftRef}
           defaultSize={sizes.left}
-          minSize={compact || maxed ? 0 : 3}
+          minSize={compact || noLeft ? 0 : 3}
           maxSize={compact ? 100 : 50}
           onResize={handleLeftDrag}
           data-testid="pane-left"
@@ -237,16 +237,19 @@ export function TaskDetailThreePane({
           {left}
         </Panel>
         <PaneSplitter
-          hidden={compact || maxed}
+          hidden={hideLeftSplitter}
+          fixed={tablet}
+          // Nothing to do here on a tablet (the right one still toggles with Enter).
+          outOfTabOrder={tablet}
           testId="splitter-left"
           ariaValueMin={LEFT_MIN}
           ariaValueMax={LEFT_MAX}
-          ariaValueNow={layout.leftWidth}
+          ariaValueNow={tablet ? TABLET_LEFT_PX : layout.leftWidth}
           ariaLabel="Resize folder tree pane"
           onKeyDown={leftSplitterKeydown}
         />
         <Panel
-          {...compactPaneA11y(compact, resolvedPane, "center", "workspace-tab-terminal")}
+          {...compactPaneA11y(compact, resolvedPane, "center")}
           ref={centerRef}
           defaultSize={sizes.center}
           minSize={compact ? 0 : 20}
@@ -256,7 +259,8 @@ export function TaskDetailThreePane({
           {center}
         </Panel>
         <PaneSplitter
-          hidden={compact || maxed}
+          hidden={hideRightSplitter}
+          fixed={tablet}
           testId="splitter-right"
           ariaValueMin={RIGHT_MIN}
           ariaValueMax={RIGHT_MAX}
@@ -265,7 +269,7 @@ export function TaskDetailThreePane({
           onKeyDown={rightSplitterKeydown}
         />
         <Panel
-          {...compactPaneA11y(compact, resolvedPane, "right", rightSegment === "info" ? "workspace-tab-info" : "workspace-tab-right")}
+          {...compactPaneA11y(compact, resolvedPane, "right")}
           ref={rightRef}
           defaultSize={sizes.right}
           minSize={0}
@@ -273,7 +277,8 @@ export function TaskDetailThreePane({
           onResize={handleRightDrag}
           data-testid="pane-right"
           data-collapsed={effRightCollapsed || undefined}
-          className="h-full min-h-0 overflow-hidden"
+          // A closed tablet card has no width; keep its controls out of reach too.
+          className={`h-full min-h-0 overflow-hidden${tablet && effRightCollapsed ? " invisible" : ""}`}
         >
           {right}
         </Panel>

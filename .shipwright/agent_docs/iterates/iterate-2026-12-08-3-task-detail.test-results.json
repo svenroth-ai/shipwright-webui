@@ -1,0 +1,104 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-08-3-task-detail",
+    "date": "2026-12-08",
+    "unit": {
+      "status": "passed",
+      "passed": 12421,
+      "skipped": 52,
+      "total": 12473
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 45,
+      "skipped": 1,
+      "total": 46
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/117-task-detail-app flows/114 flows/80-tablet-responsive flows/80b flows/V8- flows/V9- --reporter=list,json",
+      "exit_code": 0,
+      "tests_run": 45,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--3\\.shipwright\\runs\\iterate-2026-12-08-3-task-detail\\surface_verification.log",
+      "timestamp": "2026-12-08T04:15:38.714Z",
+      "attempts": 1
+    },
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "phone: four tabs switch without remounting the terminal, socket stays open",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-task-detail-app.spec.ts 'four tabs switch without remounting the terminal' PASSED",
+          "category": "integration"
+        },
+        {
+          "behavior": "phone: Mission has no sub-tabs and Info holds the lookups, 12px text and 44px targets",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-task-detail-app.spec.ts 'Mission is state, feed and agents' PASSED"
+        },
+        {
+          "behavior": "phone: a tapped file opens the viewer with a way back",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-task-detail-app.spec.ts 'a tapped file opens the viewer' PASSED"
+        },
+        {
+          "behavior": "phone: header menu is a bottom sheet",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-task-detail-app.spec.ts 'the header menu is a sheet' PASSED"
+        },
+        {
+          "behavior": "phone: ten terminal keys in two rows",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-task-detail-app.spec.ts 'the terminal keys sit in two rows' PASSED"
+        },
+        {
+          "behavior": "tablet 820x1180 and 1180x820: terminal at least 480px, side panel reachable",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-task-detail-app.spec.ts 'the terminal is at least 480px wide' PASSED (both sizes)",
+          "category": "integration"
+        },
+        {
+          "behavior": "no tab label clipped and no sideways scroll from 600 to 1440px",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-task-detail-app.spec.ts 'no tab label is clipped from 600 to 1440px' PASSED"
+        },
+        {
+          "behavior": "a Mission deep link opens Mission without changing the saved tab",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-task-detail-app.spec.ts 'a Ship's Log style link opens Mission' PASSED"
+        },
+        {
+          "behavior": "a Ship's Log entry links to the Mission deep link",
+          "disposition": "tested",
+          "evidence": "LogEntryList test PASSED in the client suite"
+        },
+        {
+          "behavior": "tablet column plan and phone tab state rules",
+          "disposition": "tested",
+          "evidence": "taskDetailPhone.test.tsx PASSED in the client suite"
+        },
+        {
+          "behavior": "iPad pinch zoom and on-screen keyboard with the tablet columns",
+          "disposition": "untestable",
+          "reason_code": "requires-physical-device",
+          "reason": "Safari visual viewport behaviour cannot be reproduced in headless Chromium"
+        }
+      ],
+      "counts": {
+        "testable": 10,
+        "tested": 10,
+        "untestable": 1,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 4,
+        "covered_acs": 4
+      }
+    }
+  }
+}

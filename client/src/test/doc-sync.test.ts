@@ -108,7 +108,15 @@ const REQUIRED_TOKENS = [
   'useDismissCampaign',
   // iterate-2026-06-14-tablet-responsive-view — tablet (≤1023px) responsive layout (FR-01.38)
   'useIsCompactViewport',
-  'PaneTabBar',
+  // iterate-2026-12-08-3-task-detail — Task Detail on phone and tablet (FR-01.38)
+  'useTaskDetailLayout',
+  'useTaskDetailTabs',
+  'PhoneTaskTabs',
+  'PhoneInfoHead',
+  'HeaderMenuSheet',
+  'headerMenuModel',
+  'TerminalNotices',
+  'SidebarSplitter',
   // iterate-2026-06-14-phone-responsive-view — phone (<768px) responsive layout (FR-01.39)
   'useIsPhoneViewport',
   'TerminalKeyBar',

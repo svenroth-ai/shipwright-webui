@@ -12,25 +12,19 @@ test.describe("Mobile work mode — Mission tabs", () => {
   });
 
   // @covers FR-01.66
-  test("Mission uses Overview, Activity and Info (documents open in the Viewer)", async ({
+  test("phone: Mission and Info are task tabs; a narrow tablet keeps Overview, Activity, Info", async ({
     page,
     request,
   }, testInfo) => {
+    // mobile-app unit 3: the phone lost the Mission sub-tabs.
     task = await seedTask(request, { title: "Inspect the mobile mission" });
     await page.goto(`/tasks/${task.taskId}`);
     await page.getByTestId("mission-tab-mission").click();
-
-    const tabs = page.getByTestId("mission-compact-tabs").getByRole("tab");
-    await expect(tabs).toHaveText(["Overview", "Activity", "Info"]);
-    await expect(page.getByTestId("mission-compact-tab-detail")).toHaveCount(0);
-    await expect(page.getByTestId("mission-panel-overview")).toBeVisible();
-    await expect(page.getByTestId("mission-panel-activity")).toBeHidden();
+    await expect(page.getByTestId("mission-compact-tabs")).toHaveCount(0);
+    await expect(page.getByTestId("mission-panel-activity")).toBeVisible();
+    await page.getByTestId("pane-tab-info").click();
 
     await page.getByTestId("record-node-req").click();
-    await expect(page.getByTestId("mission-compact-tab-info")).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
     await expect(page.getByTestId("artifact-panel")).toBeVisible();
     for (const action of ["artifact-close", "artifact-open-document"]) {
       const box = await page.getByTestId(action).boundingBox();
@@ -45,9 +39,11 @@ test.describe("Mobile work mode — Mission tabs", () => {
 
     await page.getByTestId("artifact-close").click();
     await expect(page.getByTestId("artifact-panel")).toHaveCount(0);
-    await expect(page.getByTestId("mission-compact-tab-info")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("pane-tab-info")).toHaveAttribute("aria-checked", "true");
 
-    await page.setViewportSize({ width: 820, height: 900 });
+    await page.setViewportSize({ width: 960, height: 700 }); // columns need a landscape tablet
+    await page.getByTestId("mission-tab-mission").click();
+    await expect(page.getByTestId("mission-compact-tabs").getByRole("tab")).toHaveText(["Overview", "Activity", "Info"]);
     const shiplog = page.getByTestId("mission-open-ships-log");
     await expect(shiplog).toHaveRole("link");
     await expect(shiplog).toHaveAttribute("href", "/projects");

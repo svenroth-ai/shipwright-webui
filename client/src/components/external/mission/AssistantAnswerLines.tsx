@@ -33,12 +33,13 @@ export async function fetchAssistantAnswerLines(taskId: string): Promise<Assista
   return Array.isArray(r.answers) ? r.answers : [];
 }
 
-export function useAssistantAnswerLines(taskId: string, pollMs = ANSWER_LINES_POLL_MS): AssistantAnswerLine[] {
+export function useAssistantAnswerLines(taskId: string, pollMs = ANSWER_LINES_POLL_MS, active = true): AssistantAnswerLine[] {
   const [lines, setLines] = useState<AssistantAnswerLine[]>([]);
+  useEffect(() => setLines([]), [taskId]); // a new task never shows the previous task's lines
   useEffect(() => {
+    if (!active) return;
     let alive = true;
-    let last = "[]";
-    setLines([]); // a new task never shows the previous task's lines
+    let last = "";
     const load = () =>
       fetchAssistantAnswerLines(taskId)
         .then((next) => {
@@ -55,7 +56,7 @@ export function useAssistantAnswerLines(taskId: string, pollMs = ANSWER_LINES_PO
       alive = false;
       clearInterval(timer);
     };
-  }, [taskId, pollMs]);
+  }, [taskId, pollMs, active]);
   return lines;
 }
 
@@ -69,8 +70,8 @@ function summaryOf(line: AssistantAnswerLine): string {
   return line.preview ? `“${line.preview}”` : "answered";
 }
 
-export function AssistantAnswerLines({ taskId }: { taskId: string }) {
-  const lines = useAssistantAnswerLines(taskId);
+export function AssistantAnswerLines({ taskId, active = true }: { taskId: string; active?: boolean }) {
+  const lines = useAssistantAnswerLines(taskId, ANSWER_LINES_POLL_MS, active);
   if (lines.length === 0) return null;
   return (
     <div className="mb-3 flex flex-col gap-1" data-testid="mission-feed-answers">

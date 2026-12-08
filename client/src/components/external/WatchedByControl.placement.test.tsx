@@ -1,6 +1,6 @@
 /*
- * Where "Watched by" is mounted (iterate-2026-12-07-org-ui-fixes): in the Mission tab row from 600px, below that in
- * the Info view, never in both.
+ * Where "Watched by" is mounted (iterate-2026-12-07-org-ui-fixes): in the Mission tab row in the column layouts,
+ * in the Info view in the phone layout, never in both.
  */
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -8,26 +8,31 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ExternalTask } from "../../lib/externalApi";
-import { MissionInfoPanel } from "./mission/MissionInfoPanel";
+import { PhoneInfoHead } from "./mission/PhoneInfoHead";
 import { MissionTabRow } from "./mission/MissionTabRow";
 
-const width = vi.fn(() => "expanded");
-vi.mock("../../hooks/useWidthClass", () => ({ useWidthClass: () => width() }));
+const phoneLayout = vi.fn(() => false);
+vi.mock("../../hooks/useTaskDetailLayout", () => ({ useTaskDetailLayout: () => ({ phone: phoneLayout(), tablet: false }) }));
+vi.mock("./mission/MissionLeftPanel", () => ({ MissionLeftPanel: () => null }));
+vi.mock("./mission/Instruments", () => ({ Instruments: () => null }));
+vi.mock("./ProjectChipMenu", () => ({ ProjectChipMenu: () => null }));
 vi.mock("../../hooks/useMissionContext", () => ({ useMissionContext: () => ({ data: undefined }) }));
-vi.mock("../../hooks/useSessionInfo", () => ({ useSessionInfo: () => ({ data: undefined, isError: false, isFetching: false, refetch: vi.fn() }) }));
-vi.mock("../../hooks/useProjects", () => ({ useProject: () => ({ data: undefined, isSuccess: false }) }));
 vi.mock("./WatchedByControl", () => ({
   WatchedByControl: ({ placement }: { placement: string }) => <span data-testid={`watch-in-${placement}`} />,
 }));
 
 const task = { taskId: "task-1", projectId: "p1", state: "idle" } as ExternalTask;
 
-function renderBoth(active = true) {
+// The page renders the tab row in the column layouts and the Info head in the phone layout.
+function renderBoth(view: "mission" | "info" = "info") {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
         <MissionTabRow value="files" onChange={vi.fn()} taskId={task.taskId} />
-        <MissionInfoPanel task={task} onOpenOutput={vi.fn()} active={active} />
+        {phoneLayout() && (
+          <PhoneInfoHead task={task} viewing={false} shown={view === "info"} onBack={vi.fn()}
+            rail={{ model: {} as never, activeNodeKey: null, onNodeClick: vi.fn(), artifacts: null, runLive: false }} />
+        )}
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -35,8 +40,8 @@ function renderBoth(active = true) {
 
 describe("Watched by placement", () => {
   // @covers FR-01.71
-  it.each(["medium", "expanded"])("%s width: in the tab row only", (w) => {
-    width.mockReturnValue(w);
+  it("column layouts: in the tab row only", () => {
+    phoneLayout.mockReturnValue(false);
     renderBoth();
     expect(screen.getByTestId("watch-in-row")).toBeInTheDocument();
     expect(screen.queryByTestId("watch-in-panel")).toBeNull();
@@ -44,16 +49,16 @@ describe("Watched by placement", () => {
 
   // @covers FR-01.71
   it("phone: in the Info view only, and only while that view is on screen", () => {
-    width.mockReturnValue("compact");
+    phoneLayout.mockReturnValue(true);
     renderBoth();
     expect(screen.getByTestId("watch-in-panel")).toBeInTheDocument();
     expect(screen.queryByTestId("watch-in-row")).toBeNull();
   });
 
   // @covers FR-01.71
-  it("phone: a hidden Info panel asks for nothing", () => {
-    width.mockReturnValue("compact");
-    renderBoth(false);
+  it("phone: a hidden Info view asks for nothing", () => {
+    phoneLayout.mockReturnValue(true);
+    renderBoth("mission");
     expect(screen.queryByTestId("watch-in-panel")).toBeNull();
   });
 });

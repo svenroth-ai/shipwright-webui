@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "- Category: bug\n- Severity: high\n- File: client/src/components/external/TaskDetailThreePane.tsx (line ~117, `rightPx = effRightCollapsed || overlayRight ? 0 : ...`)\n- Finding: When `overlayRight` is true, `rightPx` is forced to 0, which makes `rightPct = clampPct(0, 0, 50) = 0`. If the Panel's width is applied via inline style (as the percentage math suggests), the inline `width: 0%` will beat the `.task-right-overlay { width: 280px; }` class rule in task-detail.css, rendering the \"overlay\" card with zero width \u2014 i.e., the button opens a card that is invisible.\n- Suggestion: Either skip the inline width for the overlay case (apply widths only when `!overlayRight`), or add `!important` / an inline override so the CSS width actually takes effect. Add a test asserting the rendered overlay has non-zero width.\n\n- Category: test\n- Severity: medium\n- File: client/src/components/external/TaskDetailThreePane.tablet.test.tsx (line ~40)\n- Finding: The overlay behavior (`task-right-overlay` class, zero right width, absolute positioning, hidden splitter) has no test asserting any of it. The tablet test covers \"right card starts closed, openable by its button\" but nothing verifies the opened card overlays rather than resizes, or that the terminal keeps its width. The only new test changes are `@covers` comment tags, which pass regardless of implementation correctness.\n- Suggestion: Add assertions that, with `rightStartsOpen: false` and the card opened, the right pane gets `task-right-overlay` (or an equivalent observable), the right splitter is absent, and the center/terminal width is unchanged.\n\n- Category: edge-case\n- Severity: medium\n- File: client/src/styles/task-detail.css (`.term-keys { display: grid; ... }` now unconditional)\n- Finding: The 5-column grid for `.term-keys` was previously scoped to `html[data-width=\"compact\"]` and is now global. The comment says the bar renders on touch only, but nothing in the CSS enforces that \u2014 if the key bar ever renders on a non-touch surface (e.g., a small desktop window, per the new \"narrower mouse window gets the tablet look\" behavior stated in the file header), desktop gets the phone key grid uninvited. Similarly, the `@media (max-height: 500px)` flex-row fallback now applies everywhere.\n- Suggestion: Scope the rule to `html[data-input=\"touch\"]` (or the attribute that actually gates the bar's rendering) so the layout change is guaranteed to follow the component, not just the comment.\n\n- Category: edge-case\n- Severity: low\n- File: client/src/styles/task-detail.css (`.task-right-overlay { width: 280px; }` + `[data-testid=\"three-pane-root\"]:has(...)` relative)\n- Finding: The overlay is a fixed 280px on all tablet widths. Near the lower tablet bound (e.g., 664px per the test data), a 280px overlay covers ~42% of the terminal with no dismissal-by-tap-away affordance visible in this diff, and on a 600px floor (`Math.max(measuredWidth, 600)`) it covers nearly half the screen. There's also no `inset` collision handling with the left column (`filesInRight` should prevent overlap, but nothing guards a future plan where both panes compete).\n- Suggestion: Confirm there is a close affordance in the overlay card and consider clamping the overlay width (e.g., `min(280px, 45vw)`) for narrow tablets.\n\n- Category: edge-case\n- Severity: low\n- File: client/src/styles/task-detail.css (`bottom: 124px` / `bottom: 72px` magic numbers)\n- Finding: The toast/disclosure offsets are hardcoded to \"two rows = 111px + 8px padding\" and \"one row = 72px\". If the TerminalKeyBar's row height or padding changes by even a few pixels, notices silently drift onto the keys. The `:has(.term-keys)` guard means the rules also silently stop applying if the testid or nesting changes.\n- Suggestion: Prefer positioning the notices relative to the terminal viewport area via flex layout, or at least a CSS variable shared with the key bar so the numbers stay coupled.\n\nNo security issues: the change is pure layout/CSS with no input handling, auth, or untrusted data reaching sensitive sinks.\n\nOverall assessment: the overlay approach is reasonable but the width calculation strongly suggests the overlay card will render at 0 width, and the new behavior ships without any asserting tests. Ship-with-fixes.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "- Category: test\n- Severity: medium\n- File:line \u2014 `client/src/components/external/TaskDetailThreePane.tablet.test.tsx:38`\n- Finding: The change adds an FR-01.38 coverage tag but leaves the assertions unchanged. The 820px portrait test already passed when opening the right card took width away from the terminal. It would still pass if the overlay behavior were removed.\n- Suggestion: At 820px, open the right card and verify that the terminal retains its width and the right splitter stays hidden. Use a browser layout test to verify the width and keep the existing open-and-close assertions.\n\n**Overall assessment: ship-with-fixes.** Add a regression test for the overlay before shipping. The specification section is empty, so FR-01.38 acceptance criteria could not be verified from the supplied material.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-08-3-task-detail",
+    "at": "2026-12-08T04:52:13.209084+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

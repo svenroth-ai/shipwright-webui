@@ -63,6 +63,7 @@ function renderMenu(opts: RenderOpts = {}) {
           onRename={opts.onRename ?? (() => {})}
           onOpenProjectPicker={opts.onOpenProjectPicker ?? (() => {})}
           onDeleteClick={opts.onDeleteClick ?? (() => {})}
+          onDeleteAsk={() => {}}
           onToggleDebug={opts.onToggleDebug ?? (() => {})}
         />
       </QueryClientProvider>

@@ -17,7 +17,8 @@ export function useSplitterKeydown({ layout, tablet, toggleTabletViewer }: Args)
     () =>
       (e: KeyboardEvent) => {
         // Focus mode owns the widths transiently — never mutate/persist them.
-        if (layout.maximized) return;
+        // The tablet columns are fixed: same rule.
+        if (layout.maximized || tablet) return;
         if (layout.leftCollapsed) {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
@@ -36,7 +37,7 @@ export function useSplitterKeydown({ layout, tablet, toggleTabletViewer }: Args)
           layout.toggleLeftCollapsed();
         }
       },
-    [layout],
+    [layout, tablet],
   );
 
   const rightSplitterKeydown = useMemo(

@@ -21,7 +21,7 @@
  *   - `empty`     — no run AND no transcript; honest "waiting", never fabricated.
  */
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 
 import type { ExternalTask } from "../lib/externalApi";
 import type { RunDataJoin } from "../lib/runDataApi";
@@ -187,6 +187,8 @@ export interface MissionLiveOptions extends StageOptions {
   /** Resolved iterate identity; never substitute a task's pipeline run id. */
   runId?: string | null;
   context?: MissionContext | null;
+  /** False while Mission is hidden: no polling, no re-deriving; it catches up on show. */
+  active?: boolean;
 }
 
 export function useMissionLive(
@@ -195,18 +197,23 @@ export function useMissionLive(
   stageOptions?: MissionLiveOptions,
 ): MissionLiveModel {
   const missionState = useMissionState(task ?? null);
+  const active = stageOptions?.active ?? true;
   const runDetail = useRunDetail(
     task?.projectId ?? null,
     stageOptions?.scenario === "iterate" ? stageOptions.runId ?? null : task?.runId ?? null,
+    active,
   );
+  const seen = useRef(transcriptContent);
+  if (active) seen.current = transcriptContent;
+  const content = seen.current;
   const run = runDetail.data?.status === "ok" ? runDetail.data.run : null;
   const scenario = stageOptions?.scenario ?? null;
   const phase = stageOptions?.phase ?? null;
   // ONE parse per poll, two derivations from it (rule 4 / DO-NOT #1: still a
   // read-only observer of the JSONL, still no second poller).
   const events = useMemo(
-    () => (transcriptContent ? parseSessionJsonl(transcriptContent).events : []),
-    [transcriptContent],
+    () => (content ? parseSessionJsonl(content).events : []),
+    [content],
   );
   const transcript = useMemo(
     () => summarizeEvents(events, { scenario, phase }),
@@ -221,7 +228,7 @@ export function useMissionLive(
   // when the title is a `campaign: <slug>` breadcrumb — dormant otherwise (NOT a
   // second transcript poller; reuses the pre-existing campaigns endpoint).
   const slug = parseCampaignSlug(task?.title ?? null);
-  const campaignsQuery = useCampaigns(task?.projectId ?? null, { enabled: slug != null });
+  const campaignsQuery = useCampaigns(task?.projectId ?? null, { enabled: active && slug != null });
   const campaign = useMemo(
     () => deriveCampaignInfo(slug, campaignsQuery.data),
     [slug, campaignsQuery.data],

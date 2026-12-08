@@ -1,0 +1,1 @@
+- (2026-12-08) build — a pane row hidden by a tab measures 0 px; re-measure in a layout effect when it becomes visible, never keep the last width from a hidden state. [→ iterate-2026-12-08-3-task-detail]

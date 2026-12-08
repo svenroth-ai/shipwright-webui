@@ -65,11 +65,13 @@ export function useProjectRuns(projectId: string | null | undefined) {
 export function useRunDetail(
   projectId: string | null | undefined,
   runId: string | null | undefined,
+  /** False: a hidden surface stops polling and keeps what it last read. */
+  active = true,
 ) {
   return useQuery<RunDetailResponse>({
     queryKey: runDetailKey(projectId, runId),
     queryFn: () => getProjectRun(projectId!, runId!),
-    enabled: Boolean(projectId) && Boolean(runId),
+    enabled: active && Boolean(projectId) && Boolean(runId),
     refetchInterval: RUN_DATA_POLL_MS,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
