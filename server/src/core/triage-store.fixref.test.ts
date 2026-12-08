@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -14,8 +14,10 @@ import { resolveTriageCliScript } from "./triage-cli-runner.js";
 import { _clearCache_TEST_ONLY, readAllItems } from "./triage-store.js";
 
 const ID = "trg-f1f1f1f1";
-// Skipped where the plugin cache is not installed (CI); the parity fixtures cover that.
+// Needs an installed plugin cache that knows `resolve` (CI has none, an older
+// one lacks it); the parity fixtures cover the reader without it.
 const cli = resolveTriageCliScript();
+const canResolve = cli !== null && existsSync(path.join(path.dirname(cli), "..", "lib", "triage_resolve.py"));
 
 const append = JSON.stringify({
   event: "append", id: ID, ts: "2026-12-01T08:00:00Z", originalTs: "2026-12-01T08:00:00Z",
@@ -81,7 +83,7 @@ describe("triage-store: fixRef", () => {
   });
 
   // @covers FR-01.30
-  (cli ? it : it.skip)("reads a card the real Python `resolve` closed exactly as Python does", async () => {
+  (canResolve ? it : it.skip)("reads a card the real Python `resolve` closed exactly as Python does", async () => {
     const python = await resolvePython(defaultRun);
     const store = path.join(dir, ".shipwright", "triage.jsonl");
     mkdirSync(path.dirname(store));
