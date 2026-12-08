@@ -1,3 +1,4 @@
+import { openCampaign } from "../helpers/lane-strip";
 import { test, expect } from "@playwright/test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -60,7 +61,8 @@ test.describe("Campaigns board dismiss / restore (FR-01.33)", () => {
       await expect(page.getByTestId("task-board-page")).toBeVisible();
 
       const card = page.getByTestId(`campaign-lane-card-${SLUG}`);
-      await expect(card).toBeVisible({ timeout: 15000 });
+      await openCampaign(page, SLUG);
+      await expect(card).toBeVisible();
       await expect(page.getByTestId(`campaign-events-badge-${SLUG}`)).toBeVisible();
       const control = page.getByTestId(`campaign-dismiss-${SLUG}`);
       await expect(control).not.toHaveAttribute("data-dismissed", "true");

@@ -49,7 +49,6 @@ const report = (units: UnitReadiness[], over: Partial<ReadinessReport> = {}): Ca
 });
 
 function renderExpanded(campaign: Campaign = CAMPAIGN) {
-  localStorage.setItem(`webui:campaign-card-collapsed:${campaign.slug}`, "false");
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -193,19 +192,6 @@ describe("CampaignLaneCard — no scheduler verdict (degrades to today's behavio
     expect(screen.getByTestId("campaign-unit-deps-B")).toBeInTheDocument();
   });
 
-  it("does not fetch readiness for a collapsed or draft card", () => {
-    readinessMock.mockResolvedValue({ status: "no-loop" });
-    const qc = new QueryClient();
-    render(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter>
-          <CampaignLaneCard campaign={CAMPAIGN} project={PROJECT} />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-    expect(readinessMock).not.toHaveBeenCalled(); // collapsed by default
-  });
-
   it("does not fetch readiness for a draft campaign", () => {
     readinessMock.mockResolvedValue({ status: "no-loop" });
     renderExpanded({ ...CAMPAIGN, status: "draft" });
@@ -214,7 +200,6 @@ describe("CampaignLaneCard — no scheduler verdict (degrades to today's behavio
 
   it("a FAILED refetch keeps the last answer but says it may be out of date, and warns on launch", async () => {
     readinessMock.mockResolvedValueOnce(report([unit("A", "pending", true)])).mockRejectedValue(new Error("HTTP 500"));
-    localStorage.setItem(`webui:campaign-card-collapsed:${SLUG}`, "false");
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>

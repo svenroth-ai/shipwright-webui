@@ -48,6 +48,7 @@ import {
 } from "lucide-react";
 
 import type { ActionDefinition } from "../../lib/externalApi";
+import { useDialogHandoff } from "../../hooks/useDialogHandoff";
 import { useWidthClass } from "../../hooks/useWidthClass";
 import {
   CreateMenuSeparator,
@@ -123,6 +124,7 @@ export function CreateMenuSplitButton({
   isLoading = false,
 }: CreateMenuSplitButtonProps) {
   const [open, setOpen] = useState(false);
+  const handoff = useDialogHandoff();
   // Icon-only on phone (iterate-2026-09-09-phone-touch-targets-plus-cta):
   // the single-project-scope equivalent of ProjectCreatePhoneMenu's reversal —
   // "New — choose a project" and this primary half both used to carry a full
@@ -173,6 +175,7 @@ export function CreateMenuSplitButton({
           <DropdownMenu.Content
             align="end"
             sideOffset={6}
+            onCloseAutoFocus={handoff.onCloseAutoFocus}
             // Iterate 3.7e-b1: min + max pinned to 280 px so subtitles
             // wrap onto two lines instead of expanding the menu. Mockup
             // reference: 10-kanban-board.html new-dropdown (~280 px).
@@ -196,7 +199,7 @@ export function CreateMenuSplitButton({
                 <DropdownMenu.Item
                   key={a.id}
                   data-testid={`create-menu-item-${a.id}`}
-                  onSelect={() => onSelect(a)}
+                  onSelect={() => handoff.later(() => onSelect(a))}
                   className="flex cursor-pointer items-start gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] text-[var(--color-text)] outline-none focus:bg-[var(--color-muted-bg)] hover:bg-[var(--color-muted-bg)]"
                 >
                   <span

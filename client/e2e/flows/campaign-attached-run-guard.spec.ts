@@ -1,3 +1,4 @@
+import { openCampaign } from "../helpers/lane-strip";
 import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -105,8 +106,8 @@ test.describe("Campaign attached-run guard on the board", () => {
     await expect(page.getByTestId("task-board-page")).toBeVisible();
 
     const card = page.getByTestId(`campaign-lane-card-${SLUG}`);
-    await expect(card).toBeVisible({ timeout: 15000 });
-    await page.getByTestId(`campaign-toggle-${SLUG}`).click();
+    await openCampaign(page, SLUG);
+    await expect(card).toBeVisible();
 
     // Autonomous CTA: disabled + relabeled.
     const autoBtn = page.getByTestId(`campaign-autonomous-launch-${SLUG}`);

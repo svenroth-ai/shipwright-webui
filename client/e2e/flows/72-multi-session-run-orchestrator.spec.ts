@@ -16,6 +16,7 @@
  *   - useContinuePipeline orchestration branches (vitest)
  */
 
+import { openPipeline } from "../helpers/lane-strip";
 import { cleanupProject, seedProject, setActiveProject, type SeededProject } from "../helpers/fixtures";
 import { test, expect, type Route } from "@playwright/test";
 
@@ -125,6 +126,7 @@ test.describe("Flow 72 — multi-session run-orchestrator integration", () => {
     await expect(
       page.getByTestId("task-board-pipelines-lane"),
     ).toBeVisible();
+    await openPipeline(page, "run-a1b2c3d4");
     await expect(
       page.getByTestId("master-task-card-run-a1b2c3d4"),
     ).toBeVisible();

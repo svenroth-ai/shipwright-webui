@@ -1,7 +1,7 @@
 /*
  * LaneFilterMenu — hide the Pipelines or Campaigns lane from the board filter
- * (tablet; the phone has the same choice in its filter sheet). The dot on the
- * button says that something is hidden. FR-01.38.
+ * (tablet and desktop; the phone has the same choice in its filter sheet). The
+ * dot on the button says that something is hidden. FR-01.38.
  */
 import { Layers } from "lucide-react";
 

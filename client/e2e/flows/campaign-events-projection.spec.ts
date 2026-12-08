@@ -1,3 +1,4 @@
+import { openCampaign } from "../helpers/lane-strip";
 import { seedEventsJsonl } from "../helpers/campaign-fixture";
 import { cleanupProject, seedProject, setActiveProject, type SeededProject } from "../helpers/fixtures";
 import { test, expect } from "@playwright/test";
@@ -54,6 +55,7 @@ test.describe("Campaigns lane — events.jsonl projection (deployed clone)", () 
     const lane = page.getByTestId("task-board-campaigns-lane");
     await expect(lane).toBeVisible({ timeout: 15000 });
 
+    await openCampaign(page, SLUG);
     const card = page.getByTestId(`campaign-lane-card-${SLUG}`);
     await expect(card).toBeVisible();
     // Provenance badge — this campaign was reconstructed from the event log.
@@ -61,8 +63,7 @@ test.describe("Campaigns lane — events.jsonl projection (deployed clone)", () 
     // Both completed sub-iterates are projected → 2/2.
     await expect(page.getByTestId(`campaign-progress-${SLUG}`)).toHaveText("2/2");
 
-    // Expand the card and confirm both steps render complete.
-    await page.getByTestId(`campaign-toggle-${SLUG}`).click();
+    // Both steps render complete.
     await expect(page.getByTestId("campaign-step-C1")).toHaveAttribute(
       "data-step-status",
       "complete",

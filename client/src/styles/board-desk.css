@@ -1,0 +1,33 @@
+/* ============================================================================
+   TASK BOARD ON THE DESKTOP (FR-01.38): column group, lanes and list ground.
+   Phone and tablet rules live in board.css.
+   ============================================================================ */
+
+/* ── columns: 300 to 400px each, centred as a group, down to the bottom edge ──
+   The auto margins centre without clipping the first column when they do not
+   fit; below 300px each they share the width instead of scrolling sideways. */
+html[data-width="expanded"] .board-rail { justify-content: flex-start; align-items: stretch; }
+html[data-width="expanded"] .board-rail > [data-board-column] {
+  min-width: min(300px, calc((100% - 48px) / 3));
+  max-width: 400px;
+}
+html[data-width="expanded"] .board-rail > :first-child { margin-left: auto; }
+html[data-width="expanded"] .board-rail > :last-child { margin-right: auto; }
+html[data-width="expanded"][data-input="mouse"] .board-end-gap { padding-bottom: 24px; }
+
+/* ── lanes: the same outer edges as the column group (3×400 + 2×24 + 2×32) ── */
+html[data-width="expanded"] .board-lane.page-container { max-width: 1312px; }
+.board-lane-head, .lane-strip-row { cursor: pointer; }
+html[data-width="expanded"][data-input="mouse"] .board-lane { padding-top: 12px; }
+html[data-width="expanded"][data-input="mouse"] .board-lane-head { min-height: 32px; }
+
+/* ── list view: rows on a slightly darker ground than the column titles ───── */
+[data-testid="task-list-table"] thead th { background: var(--g50); }
+[data-testid="task-list-table"] tbody td { background: #F3F1EE; }
+[data-testid="task-list-table"] tbody tr:is(:hover, :focus-visible) td { background: var(--g200); }
+/* muted grey is under 4.5:1 on that ground: quiet text takes the body ink, and
+   the grey state pills need one step darker than the row to stay visible
+   (--g700, not --body: the scene turns --body white) */
+[data-testid="task-list-table"] tbody td:not(:first-child),
+[data-testid="task-list-table"] [data-testid^="task-list-title-"] { --color-muted: var(--g700); }
+[data-testid="task-list-table"] tbody td:not(:first-child) { --color-muted-bg: var(--g200); }

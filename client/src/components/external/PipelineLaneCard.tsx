@@ -14,14 +14,13 @@
  *     trg-0e8e7f90; the fact this affordance renders for a non-drivable
  *     run at all is triage trg-0f040744 finding 2, not fixed here).
  *
- * Phone and tablet (FR-01.38): the lane collapses, hides through the board
- * filter, and the run is a one-line strip that opens into the same card.
+ * FR-01.38: the lane collapses, hides through the board filter, and the run is
+ * a one-line strip that opens into the same card.
  *
  * WebUI is a READ-ONLY observer of run_config (CLAUDE.md rule 12).
  */
 
 import type { Project } from "../../types";
-import { useTouchLayout } from "../../hooks/useTouchLayout";
 import { resolveRunMode, type RunConfigResponse } from "../../lib/run-config-v2";
 import { BoardLane } from "./BoardLane";
 import { MasterTaskCard } from "./MasterTaskCard";
@@ -35,7 +34,6 @@ export function PipelineLaneCard({
   runConfig: RunConfigResponse | undefined;
   project: Project | null;
 }) {
-  const touchLayout = useTouchLayout();
   // Missing / v1_legacy / invalid → no lane (legacy flat-task path unchanged);
   // no resolved project → nothing to launch against.
   if (!runConfig || runConfig.status !== "ok" || !project) return null;
@@ -53,23 +51,9 @@ export function PipelineLaneCard({
       />
     );
 
-  if (touchLayout) {
-    return (
-      <BoardLane lane="pipelines" title="Pipelines" count={1} testId="task-board-pipelines-lane">
-        <PipelineStrip config={config}>{card}</PipelineStrip>
-      </BoardLane>
-    );
-  }
-
   return (
-    <div
-      className="page-container flex w-full flex-col gap-3 pt-6 pb-2"
-      data-testid="task-board-pipelines-lane"
-    >
-      <div className="text-[12px] font-bold uppercase tracking-wide text-[var(--color-muted,#6b7280)]">
-        Pipelines
-      </div>
-      {card}
-    </div>
+    <BoardLane lane="pipelines" title="Pipelines" count={1} testId="task-board-pipelines-lane">
+      <PipelineStrip config={config}>{card}</PipelineStrip>
+    </BoardLane>
   );
 }

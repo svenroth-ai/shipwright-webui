@@ -4,13 +4,13 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import type { Campaign } from "../../lib/campaignsApi";
 
 // Mock the data hook; keep the REAL selectors so this test covers the
-// visible/dismissed split + toggle. Stub the card to isolate lane logic.
+// visible/dismissed split + toggle. Stub the strip to isolate lane logic.
 let campaignsData: Campaign[] = [];
 vi.mock("../../hooks/useCampaigns", () => ({
   useCampaigns: () => ({ data: campaignsData }),
 }));
-vi.mock("./CampaignLaneCard", () => ({
-  CampaignLaneCard: ({ campaign }: { campaign: Campaign }) => (
+vi.mock("./CampaignStrip", () => ({
+  CampaignStrip: ({ campaign }: { campaign: Campaign }) => (
     <div data-testid={`card-${campaign.slug}`} data-dismissed={campaign.dismissed || undefined} />
   ),
 }));

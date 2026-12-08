@@ -29,6 +29,7 @@
  *     complements flow 98's static per-fixture snapshots.
  */
 
+import { openPipeline } from "../helpers/lane-strip";
 import { seedLocalStorage } from "../helpers/fixtures";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";
@@ -172,6 +173,7 @@ test.describe("Flow 99 — single-session cross-surface capstone (W4)", () => {
 
     // The W3 single-session card + its ONE Launch CTA render; the multi-session
     // MasterTaskCard must NOT (we are exercising the right surface).
+    await openPipeline(page, runId);
     await expect(page.getByTestId(`single-session-run-card-${runId}`)).toBeVisible();
     await expect(page.getByTestId(`master-task-card-${runId}`)).toHaveCount(0);
     const cta = page.getByTestId(`master-run-launch-${runId}`);
@@ -229,6 +231,7 @@ test.describe("Flow 99 — single-session cross-surface capstone (W4)", () => {
 
     // Seed — early frontier: 1/7 + Launch CTA.
     await openBoard(page, projectId);
+    await openPipeline(page, runId);
     await expect(page.getByTestId(`single-session-progress-${runId}`)).toHaveText("1/7");
     await expect(page.getByTestId(`master-run-launch-${runId}`)).toBeVisible();
 
@@ -240,6 +243,7 @@ test.describe("Flow 99 — single-session cross-surface capstone (W4)", () => {
     );
     await page.reload();
     await expect(page.getByTestId("task-board-page")).toBeVisible();
+    await openPipeline(page, runId);
     await expect(page.getByTestId(`single-session-progress-${runId}`)).toHaveText("4/7");
     await expect(page.getByTestId(`master-run-launch-${runId}`)).toBeVisible();
 
@@ -253,6 +257,7 @@ test.describe("Flow 99 — single-session cross-surface capstone (W4)", () => {
     // The card itself STILL renders at full bar — only the CTA is hidden for a
     // terminal run. (Asserting the card container guards against a regression
     // that removes the whole card on completion instead of just its CTA.)
+    await openPipeline(page, runId);
     await expect(page.getByTestId(`single-session-run-card-${runId}`)).toBeVisible();
     await expect(page.getByTestId(`single-session-progress-${runId}`)).toHaveText("7/7");
     await expect(page.getByTestId(`master-run-launch-${runId}`)).toHaveCount(0);

@@ -1,5 +1,5 @@
 /*
- * BoardLane — a phone/tablet lane above the board: a heading line that
+ * BoardLane — a lane above the board: a heading line that
  * collapses the whole lane, and its strips below (FR-01.38). Renders nothing
  * when the lane is hidden through the board filter.
  */

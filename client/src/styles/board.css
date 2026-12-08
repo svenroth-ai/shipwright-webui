@@ -1,7 +1,7 @@
 /* ============================================================================
-   TASK BOARD ON PHONE AND TABLET (FR-01.38). Nothing here may change the mouse
-   desktop: every rule keys on data-width / data-input or on a class that only
-   the touch layout renders.
+   TASK BOARD ON PHONE AND TABLET (FR-01.38), plus the lane strips every width
+   shares. Layout rules key on data-width / data-input; desktop-only rules live
+   in board-desk.css.
    ============================================================================ */
 
 /* ── bottom edge: a narrow gap; the safe area is already reserved once by the
@@ -141,7 +141,9 @@ html[data-input="touch"] [data-testid="task-list-view"] thead button { min-heigh
 html[data-input="touch"] [data-testid="task-list-view"] :is([data-testid="terminal-launch-compact"], [data-testid^="task-list-menu-"]) {
   display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border-radius: 8px;
 }
-html[data-input="touch"] [data-testid="task-list-view"] [data-testid="terminal-launch-compact"] { background: var(--g100); }
+html[data-input="touch"] [data-testid="task-list-view"] [data-testid="terminal-launch-compact"] { background: var(--card); }
+/* 12px between them, or the two 44px hit areas overlap */
+html[data-input="touch"] [data-testid="task-list-view"] [data-testid^="task-list-menu-"] { margin-left: 8px; }
 html[data-input="touch"] :is([data-testid$="-modal-close"], [role="dialog"] [aria-label^="Remove tag "]) {
   display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; min-width: 32px; min-height: 32px;
 }

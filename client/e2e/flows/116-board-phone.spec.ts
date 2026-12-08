@@ -477,7 +477,7 @@ test.describe("board in a narrow mouse window", { tag: ["@FR-01.38"] }, () => {
 test.describe("board on the desktop", { tag: ["@FR-01.38"] }, () => {
   test.use({ viewport: DESKTOP });
 
-  test("is unchanged: title-bar controls, full lane cards, no lane filter, no Undo", async ({ page }) => {
+  test("keeps the title-bar controls and offers no Undo", async ({ page }) => {
     const { taskId } = board!.task;
     await open(page);
     await expect(page.getByTestId("view-toggle-board")).toBeVisible();
@@ -486,14 +486,11 @@ test.describe("board on the desktop", { tag: ["@FR-01.38"] }, () => {
     await page.goto("/triage");
     await expect(page.locator(".page-head")).toHaveAttribute("data-fit", "0");
     await open(page);
-    await expect(page.getByTestId("campaign-lane-card-board-demo")).toBeVisible();
-    await expect(page.getByTestId("campaign-strip-board-demo")).toHaveCount(0);
-    await expect(page.getByTestId("board-lane-filter-trigger")).toHaveCount(0);
     await expect(page.getByTestId("phone-board-filter")).toHaveCount(0);
     const padding = await page
       .getByTestId("column-draft")
       .evaluate((el) => getComputedStyle(el.closest(".board-end-gap")!).paddingBottom);
-    expect(padding).toBe("32px");
+    expect(padding).toBe("24px");
     await page.getByTestId(`task-card-menu-${taskId}`).click();
     await page.getByTestId(`task-card-movecol-trigger-${taskId}`).click();
     await page.getByTestId(`task-card-movecol-in_progress-${taskId}`).press("Enter");

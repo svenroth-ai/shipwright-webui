@@ -31,6 +31,7 @@
 @import "./styles/select.css";         /* drop-down chevron on touch */
 @import "./styles/sheet.css";          /* bottom sheet / side panel, undo toast, segmented control */
 @import "./styles/board.css";          /* Task Board on phone and tablet (FR-01.38) */
+@import "./styles/board-desk.css";     /* Task Board on the desktop (FR-01.38) */
 @import "./styles/touch.css";          /* pointer: coarse - 16px fields, 44px hit areas (FR-01.38) */
 
 /* Markdown body — GitHub-style rendering conventions (iterate-20260423-chat-livetest-2

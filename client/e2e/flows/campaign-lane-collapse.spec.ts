@@ -1,3 +1,4 @@
+import { openCampaign } from "../helpers/lane-strip";
 import { seedCampaigns } from "../helpers/campaign-fixture";
 import { cleanupProject, seedProject, seedTask, setActiveProject, type SeededProject } from "../helpers/fixtures";
 import { test, expect } from "@playwright/test";
@@ -8,7 +9,7 @@ import { test, expect } from "@playwright/test";
  *
  * Isolated single-process stack seeded with ONE fixture project holding THREE
  * campaigns (each with many steps), so the lane is tall when expanded. Verifies:
- *  - cards are collapsed by default (no steps visible) and the kanban is visible
+ *  - each campaign is a one-line strip (no steps visible) and the kanban is visible
  *  - expanding all three keeps the kanban on-screen (lane is height-capped +
  *    scrolls) — the regression this iterate fixes
  *  - the expanded state persists across a reload
@@ -54,7 +55,7 @@ test.describe("Campaign lane collapse + layout", () => {
 
     // 1) Collapsed by default — no step rows rendered for any campaign.
     for (const slug of SLUGS) {
-      await expect(page.getByTestId(`campaign-toggle-${slug}`)).toBeVisible();
+      await expect(page.getByTestId(`campaign-strip-${slug}-toggle`)).toBeVisible();
     }
     expect(await page.getByTestId(/^campaign-step-/).count()).toBe(0);
 
@@ -66,7 +67,7 @@ test.describe("Campaign lane collapse + layout", () => {
 
     // 2) Expand all three campaigns.
     for (const slug of SLUGS) {
-      await page.getByTestId(`campaign-toggle-${slug}`).click();
+      await openCampaign(page, slug);
     }
     // steps now rendered (body visible)
     expect(await page.getByTestId(/^campaign-step-/).count()).toBeGreaterThan(0);

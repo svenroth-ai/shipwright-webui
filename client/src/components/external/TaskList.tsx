@@ -320,7 +320,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
           <PhaseCell task={task} />
         </td>
         <td
-          className="hidden whitespace-nowrap px-4 py-3 font-mono text-[12px] text-[var(--color-muted)] opacity-75 lg:table-cell"
+          className="hidden whitespace-nowrap px-4 py-3 font-mono text-[12px] text-[var(--color-muted)] lg:table-cell"
           data-testid={`task-list-cell-${task.taskId}-commit`}
         >
           {isDraft ? "—" : commitMarker}

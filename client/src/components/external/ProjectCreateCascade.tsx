@@ -27,6 +27,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ChevronDown, ChevronRight, Loader2, Plus } from "lucide-react";
 
 import { useProjectActions } from "../../hooks/useProjectActions";
+import { useDialogHandoff } from "../../hooks/useDialogHandoff";
 import { useIsPhoneViewport } from "../../hooks/useIsCompactViewport";
 import { getProjectColor } from "../../lib/projectColor";
 import { ProjectCreatePhoneMenu } from "./ProjectCreatePhoneMenu";
@@ -143,6 +144,7 @@ export function ProjectCreateMenu({
   isLoading = false,
 }: ProjectCascadeProps) {
   const isPhone = useIsPhoneViewport();
+  const handoff = useDialogHandoff();
   if (isPhone) {
     return (
       <ProjectCreatePhoneMenu
@@ -183,6 +185,7 @@ export function ProjectCreateMenu({
             align="end"
             sideOffset={6}
             data-testid="create-menu-cascade-content"
+            onCloseAutoFocus={handoff.onCloseAutoFocus}
             className={`${SURFACE_CLS} min-w-[240px]`}
           >
             {/* Guided wizard leads even in All-Projects mode (it needs no active
@@ -225,7 +228,7 @@ export function ProjectCreateMenu({
                             <DropdownMenu.Item
                               key={a.id}
                               data-testid={`create-menu-cascade-action-${p.id}-${a.id}`}
-                              onSelect={() => onSelect(a, p.id)}
+                              onSelect={() => handoff.later(() => onSelect(a, p.id))}
                               className="flex cursor-pointer flex-col rounded-[6px] px-2.5 py-2 text-[13px] text-[var(--color-text)] outline-none focus:bg-[var(--color-muted-bg)] hover:bg-[var(--color-muted-bg)]"
                             >
                               <span className="font-medium leading-tight">

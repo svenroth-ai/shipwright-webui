@@ -9,6 +9,7 @@
  * earlier.
  */
 
+import { openCampaign } from "../helpers/lane-strip";
 import { test, expect } from "@playwright/test";
 import {
   cleanupProject,
@@ -44,12 +45,12 @@ test.describe("A17: campaign launch states", () => {
     await page.goto("/");
 
     // The draft campaign is on the BOARD now (was Triage-only before A17).
+    await openCampaign(page, slug);
     const badge = page.getByTestId(`campaign-status-${slug}`);
     await expect(badge).toBeVisible({ timeout: 15_000 });
     await expect(badge).toHaveAttribute("data-status", "draft");
 
     // Start it from the board → the SAME useStartCampaign hook the triage modal uses.
-    await page.getByTestId(`campaign-toggle-${slug}`).click();
     await page.getByTestId(`campaign-start-${slug}`).click();
 
     // The badge flips to active (the 3s poll picks up the status.json write).
@@ -73,7 +74,7 @@ test.describe("A17: campaign launch states", () => {
     await setActiveProject(page, project.projectId);
     await page.goto("/");
 
-    await page.getByTestId(`campaign-toggle-${slug}`).click();
+    await openCampaign(page, slug);
     await page.getByTestId(`campaign-step-launch-${slug}`).click();
 
     // The dialog names the verbatim command (not a paraphrase).
@@ -112,7 +113,7 @@ test.describe("A17: campaign launch states", () => {
     );
 
     await page.goto("/");
-    await page.getByTestId(`campaign-toggle-${slug}`).click();
+    await openCampaign(page, slug);
     await page.getByTestId(`campaign-step-launch-${slug}`).click();
     await page.getByTestId(`campaign-step-confirm-${slug}`).click();
 

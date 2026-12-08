@@ -19,10 +19,14 @@ interface Props {
   next?: string;
   testId: string;
   children: ReactNode;
+  /** Set by a caller that remembers the open state; else the strip keeps it. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
-export function LaneStrip({ name, state, progress, segments, next, testId, children }: Props) {
-  const [open, setOpen] = useState(false);
+export function LaneStrip({ name, state, progress, segments, next, testId, children, ...controlled }: Props) {
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlled.open ?? ownOpen;
   const bodyId = useId();
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
@@ -32,7 +36,10 @@ export function LaneStrip({ name, state, progress, segments, next, testId, child
         className="lane-strip-row card"
         aria-expanded={open}
         aria-controls={open ? bodyId : undefined}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setOwnOpen(!open);
+          controlled.onOpenChange?.(!open);
+        }}
         data-testid={`${testId}-toggle`}
       >
         <Chevron size={16} aria-hidden="true" className="lane-strip-chevron" />

@@ -1,3 +1,4 @@
+import { openCampaign } from "../helpers/lane-strip";
 import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -102,8 +103,8 @@ test.describe("Campaign board live per-step in_progress overlay", () => {
     await expect(page.getByTestId("task-board-page")).toBeVisible();
 
     const card = page.getByTestId(`campaign-lane-card-${SLUG}`);
-    await expect(card).toBeVisible({ timeout: 15000 });
-    await page.getByTestId(`campaign-toggle-${SLUG}`).click();
+    await openCampaign(page, SLUG);
+    await expect(card).toBeVisible();
 
     // B1 — overlaid in_progress (the core assertion): attribute + spinner icon +
     // status label, despite status.json reporting it pending.

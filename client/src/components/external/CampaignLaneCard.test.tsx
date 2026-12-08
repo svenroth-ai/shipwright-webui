@@ -26,11 +26,6 @@ function renderCard(campaign: Campaign, project: Project | null = PROJECT) {
   );
 }
 
-/** Click the card header toggle to expand it. */
-function expand(slug: string) {
-  fireEvent.click(screen.getByTestId(`campaign-toggle-${slug}`));
-}
-
 const SLUG = "2026-06-02-hook";
 const BASE: Campaign = {
   slug: SLUG,
@@ -65,23 +60,10 @@ describe("CampaignLaneCard", () => {
     expect(card.className).not.toMatch(/\bshadow-/);
   });
 
-  // ---- collapse / expand (AC-1, AC-2, AC-6) ----
-
-  it("is collapsed by default: header (slug + done/total) shown, body hidden", () => {
-    renderCard(BASE);
-    expect(screen.getByText(SLUG)).toBeInTheDocument();
-    expect(screen.getByTestId(`campaign-progress-${SLUG}`)).toHaveTextContent("1/3");
-    // body hidden
-    expect(screen.queryByTestId("campaign-step-B0")).toBeNull();
-    expect(screen.queryByTestId(`campaign-step-launch-${SLUG}`)).toBeNull();
-    expect(screen.queryByTestId(`campaign-description-toggle-${SLUG}`)).toBeNull();
-  });
-
   // ---- tablet overflow hardening (iterate-2026-06-14-tablet-responsive-view AC-3) ----
 
   it("step rows let long titles truncate (min-w-0 + truncate) so the card can't overflow at tablet width", () => {
     renderCard(BASE);
-    expand(SLUG);
     const step = screen.getByTestId("campaign-step-B0");
     expect(step.className).toContain("min-w-0");
     const title = within(step).getByText("Alpha");
@@ -89,41 +71,9 @@ describe("CampaignLaneCard", () => {
     expect(title.className).toContain("min-w-0");
   });
 
-  it("expands on header click and collapses again (toggle)", () => {
-    renderCard(BASE);
-    expand(SLUG);
-    expect(screen.getByTestId("campaign-step-B0")).toBeInTheDocument();
-    expect(screen.getByTestId(`campaign-step-launch-${SLUG}`)).toBeInTheDocument();
-    // collapse again
-    fireEvent.click(screen.getByTestId(`campaign-toggle-${SLUG}`));
-    expect(screen.queryByTestId("campaign-step-B0")).toBeNull();
-  });
-
-  // ---- persistence (AC-3) ----
-
-  it("persists the expanded state to localStorage (per slug)", () => {
-    renderCard(BASE);
-    expand(SLUG);
-    expect(localStorage.getItem(`webui:campaign-card-collapsed:${SLUG}`)).toBe("false");
-  });
-
-  it("reads the persisted expanded state on mount (starts expanded)", () => {
-    localStorage.setItem(`webui:campaign-card-collapsed:${SLUG}`, "false");
-    renderCard(BASE);
-    expect(screen.getByTestId("campaign-step-B0")).toBeInTheDocument();
-  });
-
-  it("persistence is per-slug (one campaign expanded does not expand another)", () => {
-    localStorage.setItem(`webui:campaign-card-collapsed:${SLUG}`, "false");
-    renderCard({ ...BASE, slug: "other-slug" });
-    // 'other-slug' has no stored pref → stays collapsed
-    expect(screen.queryByTestId("campaign-step-B0")).toBeNull();
-  });
-
   // ---- description disclosure (AC-4) ----
 
   it("description is behind a disclosure, closed by default, opens on click + persists", () => {
-    localStorage.setItem(`webui:campaign-card-collapsed:${SLUG}`, "false"); // expanded
     renderCard(BASE);
     // closed by default → intent text not shown
     expect(screen.queryByText("Collapse hook fan-out")).toBeNull();
@@ -132,11 +82,10 @@ describe("CampaignLaneCard", () => {
     expect(localStorage.getItem(`webui:campaign-desc-open:${SLUG}`)).toBe("true");
   });
 
-  // ---- existing behaviors, now behind expand (AC parity) ----
+  // ---- card behaviors ----
 
-  it("renders done/total + the next-pending highlight + failed status when expanded", () => {
+  it("renders done/total + the next-pending highlight + failed status", () => {
     renderCard(BASE);
-    expand(SLUG);
     expect(screen.getByTestId("campaign-step-B0")).toHaveAttribute("data-step-status", "complete");
     expect(screen.getByTestId("campaign-step-B1")).toHaveAttribute("data-next", "true");
     expect(screen.getByTestId("campaign-step-B2")).not.toHaveAttribute("data-next");
@@ -145,7 +94,6 @@ describe("CampaignLaneCard", () => {
 
   it("renders complete / next / pending icon semantics per step", () => {
     renderCard(BASE);
-    expand(SLUG);
     expect(within(screen.getByTestId("campaign-step-B0")).getByLabelText("complete")).toBeInTheDocument();
     expect(within(screen.getByTestId("campaign-step-B1")).getByLabelText("next pending")).toBeInTheDocument();
     expect(within(screen.getByTestId("campaign-step-B2")).getByLabelText("pending")).toBeInTheDocument();
@@ -162,7 +110,6 @@ describe("CampaignLaneCard", () => {
         { id: "B2", slug: "gamma", title: "Gamma", status: "pending", specPath: ".s/B2-gamma.md", commit: null, branch: null, planFirst: false },
       ],
     });
-    expand(SLUG);
     const step = screen.getByTestId("campaign-step-B1");
     expect(step).toHaveAttribute("data-step-status", "in_progress");
     expect(within(step).getByLabelText("in progress")).toBeInTheDocument();
@@ -176,7 +123,6 @@ describe("CampaignLaneCard", () => {
 
   it("renders the Launch button labelled for the next-pending step (no Copy button)", () => {
     renderCard(BASE);
-    expand(SLUG);
     const btn = screen.getByTestId(`campaign-step-launch-${SLUG}`);
     expect(btn).toHaveTextContent("Launch (B1)");
     // the old copy affordance is gone
@@ -190,19 +136,16 @@ describe("CampaignLaneCard", () => {
       done: 3,
       nextPending: null,
     });
-    expand(SLUG);
     expect(screen.getByTestId(`campaign-step-launch-${SLUG}`)).toBeDisabled();
   });
 
   it("disables the Launch button when the next-pending spec file is missing", () => {
     renderCard({ ...BASE, nextPending: { id: "B1", specPath: null } });
-    expand(SLUG);
     expect(screen.getByTestId(`campaign-step-launch-${SLUG}`)).toBeDisabled();
   });
 
   it("disables the Launch button when no project is resolved", () => {
     renderCard(BASE, null);
-    expand(SLUG);
     expect(screen.getByTestId(`campaign-step-launch-${SLUG}`)).toBeDisabled();
   });
 
@@ -220,9 +163,8 @@ describe("CampaignLaneCard", () => {
     expect(screen.getByTestId(`campaign-status-${SLUG}`)).toHaveAttribute("data-status", "active");
   });
 
-  it("AC1: a draft campaign shows the Start CTA (not the launch buttons) when expanded", () => {
+  it("AC1: a draft campaign shows the Start CTA (not the launch buttons)", () => {
     renderCard({ ...BASE, status: "draft", steps: BASE.steps.map((s) => ({ ...s, status: "pending" as const })), done: 0, nextPending: { id: "B0", specPath: ".s/B0.md" } });
-    expand(SLUG);
     expect(screen.getByTestId(`campaign-status-${SLUG}`)).toHaveAttribute("data-status", "draft");
     expect(screen.getByTestId(`campaign-start-${SLUG}`)).toBeInTheDocument();
     // launch CTAs are NOT offered until the campaign is active
@@ -232,17 +174,14 @@ describe("CampaignLaneCard", () => {
 
   it("AC1: an active campaign shows the launch buttons, NOT the Start CTA", () => {
     renderCard({ ...BASE, status: "active" });
-    expand(SLUG);
     expect(screen.queryByTestId(`campaign-start-${SLUG}`)).toBeNull();
     expect(screen.getByTestId(`campaign-step-launch-${SLUG}`)).toBeInTheDocument();
   });
 
-  it("renders a triage cross-link only when expandsTriage is set (expanded)", () => {
+  it("renders a triage cross-link only when expandsTriage is set", () => {
     renderCard(BASE);
-    expand(SLUG);
     expect(screen.queryByTestId(`campaign-triage-link-${SLUG}`)).toBeNull();
-    // re-render with expandsTriage set, pre-expanded
-    localStorage.setItem(`webui:campaign-card-collapsed:${SLUG}`, "false");
+    // re-render with expandsTriage set
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
@@ -258,7 +197,6 @@ describe("CampaignLaneCard", () => {
 
   // @covers FR-01.03
   it("hides the triage cross-link in Standalone view", () => {
-    localStorage.setItem(`webui:campaign-card-collapsed:${SLUG}`, "false");
     setStandaloneViewEnabled(true);
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(

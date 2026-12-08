@@ -1,3 +1,4 @@
+import { openCampaign } from "../helpers/lane-strip";
 import { seedCampaigns } from "../helpers/campaign-fixture";
 import { cleanupProject, seedProject, setActiveProject, type SeededProject } from "../helpers/fixtures";
 import { test, expect } from "@playwright/test";
@@ -57,10 +58,10 @@ test.describe("Campaign single-step launch from the board", () => {
     const lane = page.getByTestId("task-board-campaigns-lane");
     await expect(lane).toBeVisible({ timeout: 15000 });
 
-    // Cards are collapsed by default — expand to reveal the launch row.
+    // Campaigns are one-line strips — open it to reveal the launch row.
     const card = page.getByTestId(`campaign-lane-card-${SLUG}`);
+    await openCampaign(page, SLUG);
     await expect(card).toBeVisible();
-    await page.getByTestId(`campaign-toggle-${SLUG}`).click();
 
     // The per-step action — labelled for the next-pending step, enabled
     // because B1 is pending with a resolved spec path + a resolved project.
