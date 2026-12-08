@@ -89,7 +89,7 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
       </div>
       <div className="org-card org-rows">
         <div className="org-row">
-          <span className="org-row-main">
+          <span className="org-row-main assistant-job-main">
             the skill{" "}
             <button
               type="button"

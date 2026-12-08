@@ -35,7 +35,7 @@ export default function LeadInventoryPage() {
   return (
     <div className="lead-inventory-page flex h-full flex-col bg-[var(--color-bg)]" data-testid="lead-inventory-page">
       <PageHead
-        title="Lead Inventory"
+        title="Last night"
         sub="What your assistants did overnight, on whose authority, and where they needed you."
         testId="lead-inventory-header"
         back={phone ? { to: "/org", label: "Back to Org" } : undefined}

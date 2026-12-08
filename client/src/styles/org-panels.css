@@ -64,3 +64,6 @@ html[data-input="touch"] :is(.org-card, .org-panel) .btn-primary { min-height: 4
 .form-sheet .org-restore-body { margin: 0; padding: 0 20px; font-size: 16px; line-height: 22px; }
 .form-sheet .org-restore-foot { margin: 0; padding: 12px 20px; }
 .form-sheet .org-restore-foot > button { flex: 1; }
+
+/* A segmented switch label is one word: it never breaks inside the word. */
+.org-card .sw-seg-item { white-space: nowrap; overflow-wrap: normal; }

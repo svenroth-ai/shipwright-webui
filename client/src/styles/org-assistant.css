@@ -20,4 +20,5 @@ html[data-width="compact"] .assistant-setting-value { max-width: 100%; }
 .assistant-skill-link { font-family: var(--font-mono, monospace); color: var(--accent); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; cursor: pointer; }
 html[data-input="touch"] .assistant-skill-link { min-height: 44px; min-width: 44px; }
 
-.assistant-line { padding: 12px 16px; overflow-wrap: anywhere; }
+.assistant-line { padding: 12px 16px; list-style: none; overflow-wrap: anywhere; }
+html[data-width="compact"] .assistant-job-main { flex-basis: 100%; }
