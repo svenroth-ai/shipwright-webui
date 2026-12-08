@@ -50,7 +50,7 @@
 
 import { useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronLeft, ChevronRight, Loader2, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Plus, Terminal } from "lucide-react";
 
 import {
   ProjectActionsLoader,
@@ -64,15 +64,18 @@ import {
   GuidedWizardSection,
   RegisterManuallyMenuItem,
 } from "./CreateMenuIntentItems";
+import { PHONE_ENTRY_CLS } from "./PhoneCreateLead";
 import type { Project } from "../../types";
 
 export function ProjectCreatePhoneMenu({
   projects,
   onSelect,
   isLoading = false,
+  withPlain = false,
 }: ProjectCascadeProps) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Project | null>(null);
+  const [plain, setPlain] = useState(false);
   // Enabled even at zero projects — the guided front door + register-manually
   // rows need no project (iterate-2026-07-23-intent-launcher-front-door).
   const disabled = isLoading;
@@ -84,7 +87,10 @@ export function ProjectCreatePhoneMenu({
           setOpen(o);
           // Reset the drill-down whenever the menu closes so it reopens at the
           // project list, not a stale action sublist.
-          if (!o) setPicked(null);
+          if (!o) {
+            setPicked(null);
+            setPlain(false);
+          }
         }}
       >
         <DropdownMenu.Trigger asChild>
@@ -115,7 +121,38 @@ export function ProjectCreatePhoneMenu({
             data-testid="create-menu-cascade-content"
             className={`${SURFACE_CLS} max-h-[70vh] w-[min(88vw,320px)] overflow-y-auto`}
           >
-            {picked === null ? (
+            {plain ? (
+              <>
+                <div className="mb-1 flex items-center gap-1.5 border-b border-[var(--color-border)] px-1 pb-2 pt-1">
+                  <DropdownMenu.Item
+                    data-testid="create-menu-phone-back"
+                    onSelect={(e) => {
+                      e.preventDefault();
+                      setPlain(false);
+                    }}
+                    aria-label="Back to project list"
+                    className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[var(--color-muted)] outline-none focus:bg-[var(--color-muted-bg)]"
+                  >
+                    <ChevronLeft size={16} aria-hidden="true" />
+                  </DropdownMenu.Item>
+                  <span className="truncate text-[13px] font-semibold text-[var(--color-text)]">Plain Claude in…</span>
+                </div>
+                {projects.map((p) => (
+                  <ProjectActionsLoader key={p.id} projectId={p.id} filter={(a) => a.id === "new-plain"} hideWhenEmpty>
+                    {(actions) => (
+                      <DropdownMenu.Item
+                        data-testid={`plain-cascade-project-${p.id}`}
+                        onSelect={() => onSelect(actions[0], p.id)}
+                        className={ROW_CLS}
+                      >
+                        <ProjectDot project={p} />
+                        <span className="flex-1 truncate">{p.name}</span>
+                      </DropdownMenu.Item>
+                    )}
+                  </ProjectActionsLoader>
+                ))}
+              </>
+            ) : picked === null ? (
               <>
                 <div
                   className="mb-1 border-b border-[var(--color-border)] px-2.5 pb-2 pt-1"
@@ -127,6 +164,23 @@ export function ProjectCreatePhoneMenu({
                 </div>
                 {/* Guided + register-manually frame the project drill-down
                     (iterate-2026-07-23-intent-launcher-front-door). */}
+                {withPlain && projects.length > 0 && (
+                  <>
+                    <DropdownMenu.Item
+                      data-testid="plain-cascade-trigger"
+                      onSelect={(e) => {
+                        e.preventDefault();
+                        setPlain(true);
+                      }}
+                      className={PHONE_ENTRY_CLS}
+                    >
+                      <Terminal size={20} aria-hidden="true" />
+                      <span className="flex-1">Plain Claude in…</span>
+                      <ChevronRight size={14} className="text-[var(--color-muted)]" aria-hidden="true" />
+                    </DropdownMenu.Item>
+                    <CreateMenuSeparator />
+                  </>
+                )}
                 <GuidedWizardSection />
                 {projects.length === 0 ? (
                   <div className="px-2.5 py-2 text-[13px] text-[var(--color-muted)]">

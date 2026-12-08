@@ -132,28 +132,27 @@ describe("CreateMenuSplitButton", () => {
       vi.restoreAllMocks();
     });
 
-    it("drops the visible label and carries an aria-label instead, on phone", () => {
+    it("is one named '+' that opens the menu, on phone", () => {
       mockPhone(true);
       render(<CreateMenuSplitButton actions={SAMPLE_ACTIONS} onSelect={() => {}} />);
-      const primary = screen.getByTestId("create-menu-primary");
-      expect(primary).toHaveClass("bps-main--icon-only");
-      expect(primary).toHaveTextContent("");
-      expect(primary).toHaveAccessibleName("New task");
-      expect(screen.getByTestId("create-menu-caret")).toHaveClass("bps-caret--touch");
+      expect(screen.queryByTestId("create-menu-primary")).toBeNull();
+      const plus = screen.getByTestId("create-menu-caret");
+      expect(plus).toHaveClass("btn-primary", "btn-primary--icon-only");
+      expect(plus).toHaveTextContent("");
+      expect(plus).toHaveAccessibleName("Create");
     });
 
     it("keeps the visible label as the accessible name off phone", () => {
       mockPhone(false);
       render(<CreateMenuSplitButton actions={SAMPLE_ACTIONS} onSelect={() => {}} />);
       const primary = screen.getByTestId("create-menu-primary");
-      expect(primary.className).not.toContain("bps-main--icon-only");
       expect(primary).toHaveAccessibleName("New task");
       // Always named: the title bar may hide the label when it runs out of room.
       expect(primary).toHaveAttribute("aria-label", "New task");
     });
 
     it("falls back to a real accessible name even when the action label is an empty string", () => {
-      mockPhone(true);
+      mockPhone(false);
       const blankLabelActions: ActionDefinition[] = [
         { ...SAMPLE_ACTIONS[0], label: "" },
       ];

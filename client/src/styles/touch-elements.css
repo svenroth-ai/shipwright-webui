@@ -1,0 +1,75 @@
+/* ============================================================================
+   SHARED ELEMENTS ON PHONE AND TABLET (FR-01.38): buttons, state labels, form
+   fields, form sheets and dialogs. Every rule keys on data-input="touch" (or
+   data-width="compact"), so a mouse keeps what it has.
+   ============================================================================ */
+
+/* ── buttons: 16px semibold ──────────────────────────────────────────────── */
+html[data-input="touch"] :is(.btn-primary, .btn-outline, .sw-btn, .org-btn, .mc-gate-btn),
+html[data-input="touch"] .btn-primary-split .bps-main { font-size: 16px; font-weight: 600; }
+/* a tapped button must not keep the pointer's hover colour */
+html[data-input="touch"] .btn-primary:hover { background: var(--btn-primary-bg); }
+html[data-input="touch"] .btn-primary-split .bps-main:hover,
+html[data-input="touch"] .btn-primary-split .bps-caret:hover { background: transparent; }
+/* the small action on a board card: 32px drawn (the halo makes it 44px), 13px */
+html[data-input="touch"] .task-card-actions [data-testid^="terminal-launch-solid-"] {
+  min-height: 32px; padding: 0 12px !important; font-size: 13px !important; font-weight: 600 !important;
+}
+/* an opened pipeline or campaign strip: real 44px controls, never overlapping halos */
+html[data-input="touch"] .board-lane-body .lane-strip :is(button, a[href], summary, select):not(.lane-strip-row),
+html[data-input="touch"] [data-testid^="campaign-step-launch-"] { min-width: 44px; min-height: 44px; }
+html[data-input="touch"] [data-testid^="campaign-step-launch-"] { display: inline-flex; align-items: center; justify-content: center; }
+
+/* ── task state: grey pill with a coloured dot ───────────────────────────── */
+html[data-input="touch"] .sw-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border: 0; border-radius: 999px;
+  background: var(--g100) !important; color: var(--body) !important; font-size: 13px; font-weight: 500; white-space: nowrap;
+}
+html[data-input="touch"] .sw-chip::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--dot-c, var(--muted)); }
+html[data-input="touch"] .sw-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── session state: the word in its colour, no dot and no fill ───────────── */
+html[data-input="touch"] .sw-session-state { padding: 0; background: none !important; color: var(--muted) !important; }
+html[data-input="touch"] .sw-session-state > [aria-hidden="true"] { display: none; }
+html[data-input="touch"] .sw-session-state:is([data-state="awaiting_external_start"], [data-state="idle"]) { color: var(--info) !important; }
+html[data-input="touch"] .sw-session-state[data-state="active"] { color: var(--color-warning-text) !important; }
+html[data-input="touch"] .sw-session-state[data-state="done"] { color: var(--ok) !important; }
+html[data-input="touch"] .sw-session-state:is([data-state="launch_failed"], [data-state="jsonl_missing"]) { color: var(--err) !important; }
+
+/* task detail header: idle and waiting for launch are blue, not grey or amber */
+html[data-input="touch"] [data-testid="task-state-badge"]:is([data-state="idle"], [data-state="awaiting_external_start"]) {
+  background: var(--info-tint); color: var(--info);
+}
+html[data-input="touch"] [data-testid="task-state-badge"]:is([data-state="idle"], [data-state="awaiting_external_start"]) > [data-testid="task-detail-state-dot"],
+html[data-input="touch"] [data-testid="task-detail-state-dot"]:is([data-state="idle"], [data-state="awaiting_external_start"]) { background: var(--info); }
+
+/* pipeline and campaign status: a normal-case pill */
+html[data-input="touch"] .sw-lane-pill { display: inline-block; border-radius: 999px; padding: 2px 8px; font-size: 13px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+html[data-input="touch"] .sw-lane-pill::first-letter { text-transform: uppercase; }
+
+/* ── fields and drop-downs: a clearly darker frame ───────────────────────── */
+html[data-input="touch"] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea):not(:focus, [aria-invalid="true"], .border-0, .border-none, .border-transparent, .xterm *, .page-head *) {
+  border-color: var(--g400) !important;
+}
+html[data-input="touch"] [data-testid$="-chips"]:not(:focus-within) { border-color: var(--g400); }
+
+/* ── form sheet and dialog: white, normal-case labels ────────────────────── */
+html[data-input="touch"] [role="dialog"] {
+  --surface-form: #fff; --surface-form-sunken: var(--g100); --surface-form-sunken-strong: var(--g200);
+  --surface-form-line: var(--g400); --surface-form-divider: var(--g300);
+}
+html[data-input="touch"] .sw-sheet:has(.form-sheet) { background: #fff; }
+html[data-input="touch"] .sw-field-label { font-size: 16px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--ink); }
+html[data-input="touch"] [data-testid="new-issue-footer-hint"] { visibility: hidden; }
+html[data-input="touch"] [role="dialog"] form > :last-child:has(> button) { background: #fff; }
+
+html[data-width="compact"] .sw-sheet-bar { padding-left: 20px; }
+html[data-width="compact"] .sw-sheet-title { font-size: 17px; }
+/* footer buttons share the width, 48px high */
+html[data-width="compact"] .sw-sheet .form-sheet > form > :last-child { padding-inline: 20px; }
+html[data-width="compact"] .sw-sheet .form-sheet > form > :last-child > button,
+html[data-width="compact"] .sw-dialog-actions > button { flex: 1 1 0; min-height: 48px; justify-content: center; padding-inline: 8px; white-space: nowrap; }
+html[data-width="compact"] [data-testid="new-issue-footer-hint"] { display: none; }
+html[data-input="touch"] .sw-dialog-actions > button { min-height: 44px; padding-inline: 16px; }
+/* the filter sheet's and an action sheet's own footer */
+html[data-width="compact"] :is(.filter-footer, .sw-sheet-cancel) > button { min-height: 48px; font-size: 16px; }

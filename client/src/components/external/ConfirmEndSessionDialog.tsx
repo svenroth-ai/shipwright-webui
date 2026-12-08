@@ -33,11 +33,11 @@ export function ConfirmEndSessionDialog({ title, onConfirm, onCancel }: Props) {
             <span className="font-medium">{title}</span> was started by an assistant and its terminal is still open.
             Moving it to Done ends that terminal and any session running in it.
           </Dialog.Description>
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="sw-dialog-actions mt-4 flex justify-end gap-2">
             <button
               type="button"
               onClick={onCancel}
-              className="border border-[var(--color-border)] bg-white px-3 py-1 text-sm text-[var(--color-text)] hover:bg-inset"
+              className="sw-btn border border-[var(--color-border)] bg-white px-3 py-1 text-sm text-[var(--color-text)] hover:bg-inset"
               style={{ borderRadius: "var(--radius-button)" }}
               data-testid="confirm-end-session-cancel"
             >
@@ -46,7 +46,7 @@ export function ConfirmEndSessionDialog({ title, onConfirm, onCancel }: Props) {
             <button
               type="button"
               onClick={onConfirm}
-              className="bg-err px-3 py-1 text-sm text-white hover:bg-[var(--err-solid)]"
+              className="sw-btn bg-err px-3 py-1 text-sm text-white hover:bg-[var(--err-solid)]"
               style={{ borderRadius: "var(--radius-button)" }}
               data-testid="confirm-end-session-confirm"
             >

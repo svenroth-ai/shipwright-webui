@@ -19,7 +19,7 @@
  */
 
 import { Search } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 
 import { useWidthClass } from '../../hooks/useWidthClass';
 import { HeaderSearchField, type HeaderSearchApi } from '../shell/HeaderSearch';
@@ -117,9 +117,10 @@ export function PageHead({
         ) : null}
         {(hasActions || search) && (
           <div className={`page-head-end flex shrink-0 items-center gap-3${actionsClassName ? ` ${actionsClassName}` : ''}`}>
-            {actions}
+            {!compact && <Fragment key="actions">{actions}</Fragment>}
             {search && (
               <button
+                key="search"
                 ref={toggleRef}
                 type="button"
                 className="page-head-search-toggle chrome-dark-controls"
@@ -138,6 +139,7 @@ export function PageHead({
                 <Search size={16} aria-hidden="true" />
               </button>
             )}
+            {compact && <Fragment key="actions">{actions}</Fragment>}
           </div>
         )}
       </div>

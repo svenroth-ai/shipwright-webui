@@ -49,7 +49,7 @@ export function LifecycleBadge({ slug, status }: { slug?: string; status: Campai
     <span
       data-testid={slug && `campaign-status-${slug}`}
       data-status={status}
-      className="shrink-0 rounded-[6px] px-1.5 py-[1px] text-[12px] font-semibold uppercase tracking-wide"
+      className="sw-lane-pill shrink-0 rounded-[6px] px-1.5 py-[1px] text-[12px] font-semibold uppercase tracking-wide"
       style={{ background: tone[status].bg, color: tone[status].fg }}
     >
       {status}

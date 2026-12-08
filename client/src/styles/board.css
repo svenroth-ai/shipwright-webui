@@ -142,12 +142,6 @@ html[data-input="touch"] [data-testid="task-list-view"] :is([data-testid="termin
   display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border-radius: 8px;
 }
 html[data-input="touch"] [data-testid="task-list-view"] [data-testid="terminal-launch-compact"] { background: var(--g100); }
-html[data-input="touch"] :is([data-testid$="-modal-close"], [role="dialog"] [aria-label^="Remove tag "]) {
-  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; min-width: 32px; min-height: 32px;
-}
-html[data-input="touch"] [role="dialog"] [data-testid^="autonomy-"] { min-height: 32px; }
-html[data-input="touch"] [data-testid="new-issue-phase-override"] { display: inline-flex; align-items: center; min-height: 32px; }
-html[data-input="touch"] :is(button[data-testid^="confirm-delete-"], button[data-testid^="confirm-end-session-"]) { min-height: 44px; padding-inline: 16px; }
 /* tablet: flatter cards, no hover lift (there is no hover) */
 html[data-input="touch"]:not([data-width="compact"]) .task-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .12); transform: none; }
 html[data-width="compact"] .task-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .1); transform: none; }

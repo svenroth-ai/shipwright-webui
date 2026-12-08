@@ -247,7 +247,7 @@ export function PromoteModal({
               <Dialog.Close asChild>
                 <button
                   type="button"
-                  className="h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] border-[1.5px] border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-muted-bg)] hover:border-[var(--color-accent)] transition-colors inline-flex items-center justify-center"
+                  className="sw-btn h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] border-[1.5px] border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-muted-bg)] hover:border-[var(--color-accent)] transition-colors inline-flex items-center justify-center"
                 >
                   Cancel
                 </button>
@@ -256,7 +256,7 @@ export function PromoteModal({
                 type="submit"
                 disabled={writeDisabled || promote.isPending}
                 title={writeDisabled ? writeDisabledReason : undefined}
-                className="h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5"
+                className="sw-btn h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5"
                 data-testid="promote-submit"
               >
                 {promote.isPending && (

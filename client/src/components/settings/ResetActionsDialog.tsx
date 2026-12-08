@@ -51,11 +51,11 @@ export function ResetActionsDialog({
             will fall back to the bundled default. The file on disk will be
             deleted.
           </Dialog.Description>
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="sw-dialog-actions mt-4 flex justify-end gap-2">
             <Dialog.Close asChild>
               <button
                 type="button"
-                className="inline-flex items-center bg-white px-3 py-1 text-sm text-[var(--color-text)] pointer-coarse:min-h-[44px] hover:bg-inset"
+                className="sw-btn inline-flex items-center bg-white px-3 py-1 text-sm text-[var(--color-text)] pointer-coarse:min-h-[44px] hover:bg-inset"
                 style={{
                   border: "1px solid var(--color-border)",
                   borderRadius: "var(--radius-button)",
@@ -68,7 +68,7 @@ export function ResetActionsDialog({
             <button
               type="button"
               onClick={onConfirm}
-              className="inline-flex items-center bg-err px-3 py-1 text-sm text-white pointer-coarse:min-h-[44px] hover:bg-[var(--err-solid)]"
+              className="sw-btn inline-flex items-center bg-err px-3 py-1 text-sm text-white pointer-coarse:min-h-[44px] hover:bg-[var(--err-solid)]"
               style={{ borderRadius: "var(--radius-button)" }}
               data-testid={`actions-config-reset-confirm-button-${testIdSuffix}`}
             >

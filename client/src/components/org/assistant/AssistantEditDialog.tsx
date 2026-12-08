@@ -134,7 +134,7 @@ export function EditDialogFrame({ title, testId, onClose, children, footer }: Ed
 export function SaveButtons({ onCancel, onSave, disabled, pending, label = "Save" }: { onCancel: () => void; onSave: () => void; disabled: boolean; pending: boolean; label?: string }) {
   return (
     <>
-      <button type="button" className="rounded-[var(--radius-button,8px)] border border-[var(--line)] px-3 py-1 text-[13px] pointer-coarse:min-h-[44px]" onClick={onCancel}>
+      <button type="button" className="sw-btn rounded-[var(--radius-button,8px)] border border-[var(--line)] px-3 py-1 text-[13px] pointer-coarse:min-h-[44px]" onClick={onCancel}>
         Cancel
       </button>
       <button
@@ -143,7 +143,7 @@ export function SaveButtons({ onCancel, onSave, disabled, pending, label = "Save
         disabled={disabled || pending}
         aria-busy={pending || undefined}
         onClick={onSave}
-        className="rounded-[var(--radius-button,8px)] bg-[var(--accent)] px-3 py-1 text-[13px] font-medium text-white disabled:opacity-50 pointer-coarse:min-h-[44px]"
+        className="sw-btn rounded-[var(--radius-button,8px)] bg-[var(--accent)] px-3 py-1 text-[13px] font-medium text-white disabled:opacity-50 pointer-coarse:min-h-[44px]"
       >
         {pending ? "Saving…" : label}
       </button>

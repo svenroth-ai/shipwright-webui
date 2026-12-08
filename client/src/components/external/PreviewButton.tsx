@@ -43,25 +43,42 @@ interface PreviewButtonProps {
   onOpenUrl?: (url: string) => void;
 }
 
+// Minimal fallback — real toast integration lands when the common toast
+// surface ships. Keeping this here prevents the button from vanishing
+// silently in the meantime.
+function alertToast(m: string, sev: "info" | "error") {
+  if (typeof window !== "undefined") {
+    if (sev === "error") console.error(m);
+    else console.log(m);
+    window.alert(m);
+  }
+}
+
+function openInNewTab(url: string) {
+  if (typeof window !== "undefined") window.open(url, "_blank", "noopener,noreferrer");
+}
+
+/** Start the dev server and open it; a failure is reported in plain words. */
+export async function runPreview(
+  projectId: string,
+  readyTimeoutSeconds?: number | null,
+  onToast: NonNullable<PreviewButtonProps["onToast"]> = alertToast,
+  onOpenUrl: NonNullable<PreviewButtonProps["onOpenUrl"]> = openInNewTab,
+): Promise<void> {
+  try {
+    const { url } = await startPreview(projectId);
+    onOpenUrl(url);
+  } catch (err) {
+    onToast(previewErrorToToast(err, { readyTimeoutSeconds }), "error");
+  }
+}
+
 export function PreviewButton({
   projectId,
   enabled,
   readyTimeoutSeconds,
-  onToast = (m, sev) => {
-    if (typeof window !== "undefined") {
-      // Minimal fallback — real toast integration lands when the common toast
-      // surface ships. Keeping this here prevents the button from vanishing
-      // silently in the meantime.
-      if (sev === "error") console.error(m);
-      else console.log(m);
-      window.alert(m);
-    }
-  },
-  onOpenUrl = (url) => {
-    if (typeof window !== "undefined") {
-      window.open(url, "_blank", "noopener,noreferrer");
-    }
-  },
+  onToast = alertToast,
+  onOpenUrl = openInNewTab,
 }: PreviewButtonProps) {
   const [loading, setLoading] = useState(false);
 
@@ -70,15 +87,8 @@ export function PreviewButton({
   const onClick = async () => {
     if (!projectId) return;
     setLoading(true);
-    try {
-      const { url } = await startPreview(projectId);
-      onOpenUrl(url);
-    } catch (err) {
-      const msg = previewErrorToToast(err, { readyTimeoutSeconds });
-      onToast(msg, "error");
-    } finally {
-      setLoading(false);
-    }
+    await runPreview(projectId, readyTimeoutSeconds, onToast, onOpenUrl);
+    setLoading(false);
   };
 
   return (

@@ -61,6 +61,8 @@ interface CreateMenuSplitButtonProps {
   onSelect: (action: ActionDefinition) => void;
   /** True while `useProjectActions` is loading. Disables the whole button. */
   isLoading?: boolean;
+  /** Phone: entries drawn at the top of the single "+" menu. */
+  compactLead?: React.ReactNode;
 }
 
 interface ActionVisual {
@@ -121,51 +123,47 @@ export function CreateMenuSplitButton({
   actions,
   onSelect,
   isLoading = false,
+  compactLead,
 }: CreateMenuSplitButtonProps) {
   const [open, setOpen] = useState(false);
-  // Icon-only on phone (iterate-2026-09-09-phone-touch-targets-plus-cta):
-  // the single-project-scope equivalent of ProjectCreatePhoneMenu's reversal —
-  // "New — choose a project" and this primary half both used to carry a full
-  // label; both now drop it on phone in favour of a square touch target, and
-  // both must move together (Sven flagged fixing one and not the other).
+  // Phone: ONE square "+" that opens the menu — the same shape as
+  // ProjectCreatePhoneMenu; both must move together.
   const iconOnly = useWidthClass() === "compact";
 
   const primary = actions[0];
-  const disabled = isLoading || !primary;
+  const disabled = isLoading || (!primary && !(iconOnly && compactLead));
   // `||`, not `??` — an empty-string label (malformed .shipwright-webui/
-  // actions.json) must not survive to become an empty, nameless aria-label
-  // on phone (iterate-2026-09-09-phone-touch-targets-plus-cta doubt-review).
+  // actions.json) must not survive as an empty button.
   const primaryLabel = primary?.label || "New";
 
   return (
     <div
-      className="btn-primary-split shadow-sm"
+      className={iconOnly ? "inline-flex" : "btn-primary-split shadow-sm"}
       data-testid="create-menu-split-button"
     >
-      <button
-        type="button"
-        onClick={() => primary && onSelect(primary)}
-        disabled={disabled}
-        data-testid="create-menu-primary"
-        // The visible label is the accessible name on desktop (native text
-        // content); icon-only on phone needs an explicit aria-label since
-        // that text disappears — same pattern as ResumeCTA's iconOnly branch.
-        aria-label={primaryLabel}
-        className={`bps-main${iconOnly ? " bps-main--icon-only" : ""}`}
-      >
-        {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
-        {!iconOnly && <span className="fit-label">{primaryLabel}</span>}
-      </button>
+      {!iconOnly && (
+        <button
+          type="button"
+          onClick={() => primary && onSelect(primary)}
+          disabled={disabled}
+          data-testid="create-menu-primary"
+          aria-label={primaryLabel}
+          className="bps-main"
+        >
+          {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
+          <span className="fit-label">{primaryLabel}</span>
+        </button>
+      )}
       <DropdownMenu.Root open={open} onOpenChange={setOpen}>
         <DropdownMenu.Trigger asChild>
           <button
             type="button"
             disabled={disabled}
             data-testid="create-menu-caret"
-            aria-label="More create options"
-            className={`bps-caret${iconOnly ? " bps-caret--touch" : ""}`}
+            aria-label={iconOnly ? "Create" : "More create options"}
+            className={iconOnly ? "btn-primary btn-primary--icon-only" : "bps-caret"}
           >
-            <ChevronDown size={12} />
+            {!iconOnly ? <ChevronDown size={12} /> : isLoading ? <Loader2 size={22} className="animate-spin" /> : <Plus size={22} />}
           </button>
         </DropdownMenu.Trigger>
 
@@ -173,10 +171,11 @@ export function CreateMenuSplitButton({
           <DropdownMenu.Content
             align="end"
             sideOffset={6}
+            collisionPadding={8}
             // Iterate 3.7e-b1: min + max pinned to 280 px so subtitles
             // wrap onto two lines instead of expanding the menu. Mockup
             // reference: 10-kanban-board.html new-dropdown (~280 px).
-            className="z-50 rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-card)]"
+            className="z-50 max-h-[var(--radix-dropdown-menu-content-available-height,70vh)] overflow-y-auto rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-card)]"
             style={{ minWidth: "280px", maxWidth: "280px" }}
             data-testid="create-menu-dropdown"
           >
@@ -184,6 +183,7 @@ export function CreateMenuSplitButton({
                 (iterate-2026-07-23-intent-launcher-front-door). It leads; the
                 direct pipeline/task/iterate actions follow; register-manually is
                 the escape hatch. */}
+            {iconOnly && compactLead}
             <GuidedWizardSection />
             {actions.map((a) => {
               const v = ACTION_VISUALS[a.id] ?? DEFAULT_VISUAL;

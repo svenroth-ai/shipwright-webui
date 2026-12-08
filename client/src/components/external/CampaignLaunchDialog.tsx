@@ -187,11 +187,11 @@ export function CampaignLaunchDialog(props: CampaignLaunchDialogProps) {
 
           <div className="flex items-center justify-end gap-2 border-t border-[var(--color-border,#e0dbd4)] bg-[var(--color-bg,#f5f0eb)] px-5 py-3">
             <Dialog.Close asChild>
-              <button type="button" data-testid={tid("cancel")} className="inline-flex items-center rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--color-border,#e0dbd4)] bg-[var(--color-muted-bg,#ede8e1)] px-4 py-1.5 text-[13px] font-medium text-[var(--color-text,#1a1a1a)] hover:bg-[var(--color-border,#e0dbd4)]">
+              <button type="button" data-testid={tid("cancel")} className="sw-btn inline-flex items-center rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--color-border,#e0dbd4)] bg-[var(--color-muted-bg,#ede8e1)] px-4 py-1.5 text-[13px] font-medium text-[var(--color-text,#1a1a1a)] hover:bg-[var(--color-border,#e0dbd4)]">
                 Cancel
               </button>
             </Dialog.Close>
-            <button type="button" onClick={onConfirm} disabled={submitting || confirmDisabled} data-testid={tid("confirm")} className="inline-flex items-center gap-1.5 rounded-[var(--radius-button,8px)] bg-[var(--color-primary,#6b5e56)] px-4 py-1.5 text-[13px] font-semibold text-white hover:bg-[var(--color-primary-hover,#5a4f48)] disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="button" onClick={onConfirm} disabled={submitting || confirmDisabled} data-testid={tid("confirm")} className="sw-btn inline-flex items-center gap-1.5 rounded-[var(--radius-button,8px)] bg-[var(--color-primary,#6b5e56)] px-4 py-1.5 text-[13px] font-semibold text-white hover:bg-[var(--color-primary-hover,#5a4f48)] disabled:cursor-not-allowed disabled:opacity-60">
               <Head size={14} />
               {submitting ? "Launching…" : confirmLabel}
             </button>

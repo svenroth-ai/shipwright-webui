@@ -160,7 +160,8 @@ test.describe("tablet", { tag: ["@FR-01.38"] }, () => {
         const nav = page.getByTestId("sidebar-inline");
         const width = async () => (await nav.boundingBox())!.width;
         await expect(page.getByTestId("tab-bar")).toHaveCount(0);
-        expect(await width()).toBeLessThan(80);
+        // unit 14: a touch rail names its entries, so it is 88px, not 60px
+        expect(await width()).toBeLessThan(96);
         await nav.getByRole("button", { name: /expand/i }).click();
         await expect.poll(width).toBeGreaterThan(180);
         await nav.getByRole("link", { name: "Projects" }).click();
@@ -199,7 +200,10 @@ test.describe("title bar", { tag: ["@FR-01.38"] }, () => {
         await expect(page.getByTestId(id)).toHaveCount(0);
         await expect(toggle).toBeFocused();
       }
-      expect(places[0]).toEqual(places[1]);
+      // unit 14: the phone board header is name, search, plus, so there the
+      // magnifier sits left of the board's plus instead of at the edge.
+      if (width < 600) expect(places[0]!.y).toBe(places[1]!.y);
+      else expect(places[0]).toEqual(places[1]);
     });
   }
 

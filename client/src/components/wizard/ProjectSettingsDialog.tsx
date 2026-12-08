@@ -256,7 +256,7 @@ export function ProjectSettingsDialog({
               type="button"
               onClick={() => onOpenChange(false)}
               data-testid="project-settings-cancel"
-              className="h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] border-[1.5px] border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-muted-bg)] hover:border-[var(--color-accent)] transition-colors"
+              className="sw-btn h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] border-[1.5px] border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-muted-bg)] hover:border-[var(--color-accent)] transition-colors"
             >
               Cancel
             </button>
@@ -265,7 +265,7 @@ export function ProjectSettingsDialog({
               onClick={handleSave}
               disabled={!canSubmit}
               data-testid="project-settings-save"
-              className="h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[var(--color-primary)]"
+              className="sw-btn h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[var(--color-primary)]"
             >
               {updateProject.isPending ? 'Saving...' : 'Save'}
             </button>

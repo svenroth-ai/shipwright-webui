@@ -5,12 +5,14 @@ import { NavLink } from 'react-router-dom';
 interface SidebarNavItemProps {
   icon: LucideIcon;
   label: string;
+  /** Name under the icon on a touch rail, when `label` is too long for it. */
+  short?: string;
   to: string;
   badge?: ReactNode;
   collapsed?: boolean;
 }
 
-export function SidebarNavItem({ icon: Icon, label, to, badge, collapsed }: SidebarNavItemProps) {
+export function SidebarNavItem({ icon: Icon, label, short, to, badge, collapsed }: SidebarNavItemProps) {
   return (
     <NavLink
       to={to}
@@ -22,7 +24,7 @@ export function SidebarNavItem({ icon: Icon, label, to, badge, collapsed }: Side
         // `.nav-item.active::before`. Colours come from tokens so the
         // no-hardcoded-colors guard stays green.
         // 14px/500 nav items (prototype .nav-item): text-sm + font-medium.
-        `relative flex items-center gap-[10px] py-[9px] pointer-coarse:min-h-[44px] ${collapsed ? 'justify-center px-0' : 'px-3'} rounded-lg text-sm font-medium transition-colors ${
+        `sw-rail-item relative flex items-center gap-[10px] py-[9px] pointer-coarse:min-h-[44px] ${collapsed ? 'justify-center px-0' : 'px-3'} rounded-lg text-sm font-medium transition-colors ${
           isActive
             ? "bg-[var(--nav-active-bg)] text-white [&_svg]:text-[var(--nav-active-rail)] before:absolute before:left-0 before:top-[6px] before:bottom-[6px] before:w-[3px] before:rounded-[0_3px_3px_0] before:bg-[var(--nav-active-rail)] before:content-['']"
             : 'text-white/[0.66] hover:bg-white/[0.06] hover:text-white'
@@ -33,7 +35,7 @@ export function SidebarNavItem({ icon: Icon, label, to, badge, collapsed }: Side
           overflowed past the rail edge and was clipped ("open items" count cut
           off). Overlay it on the icon's top-right instead so it stays inside
           the rail (iterate-2026-06-15 AC-6). Expanded / drawer keep it inline. */}
-      <span className="relative shrink-0">
+      <span className="sw-rail-icon relative shrink-0">
         <Icon size={18} />
         {collapsed && badge && (
           <span
@@ -47,6 +49,11 @@ export function SidebarNavItem({ icon: Icon, label, to, badge, collapsed }: Side
       <span className={collapsed ? 'sr-only' : 'font-medium flex-1'}>
         {label}
       </span>
+      {collapsed && (
+        <span className="sw-rail-label" aria-hidden="true">
+          {short ?? label}
+        </span>
+      )}
       {!collapsed && badge}
     </NavLink>
   );

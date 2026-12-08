@@ -1,0 +1,49 @@
+/* ============================================================================
+   APP CHROME ON PHONE AND TABLET (FR-01.38): back arrow, bottom bar, icon rail,
+   board header, view toggle. Every rule keys on data-input="touch" or
+   data-width="compact", so a mouse desktop keeps what it has.
+   ============================================================================ */
+
+/* ── back: a plain arrow, no tile ────────────────────────────────────────── */
+html[data-input="touch"] .page-head [data-testid="page-back"] { background: transparent; }
+html[data-input="touch"] .page-head [data-testid="page-back"]:active { background: rgba(255, 255, 255, .13); }
+html[data-input="touch"] .page-head [data-testid="page-back"] svg { width: 22px; height: 22px; }
+
+/* ── bottom bar: the current entry in the accent colour ──────────────────── */
+html[data-input="touch"] .tab-bar-item[aria-current="page"] { color: var(--nav-active-rail); }
+
+/* ── icon rail: a short name under every icon ────────────────────────────── */
+.sw-rail-label { display: none; }
+html[data-input="touch"] [data-testid="sidebar-inline"][data-railed="true"] { width: 88px; min-width: 88px; }
+html[data-input="touch"] [data-testid="sidebar-inline"][data-railed="true"] nav { padding-inline: 4px; }
+html[data-input="touch"] [data-railed="true"] .sw-rail-item { flex-direction: column; gap: 2px; padding-block: 6px; background: none; }
+html[data-input="touch"] [data-railed="true"] .sw-rail-item::before { display: none; }
+html[data-input="touch"] [data-railed="true"] .sw-rail-icon { display: flex; align-items: center; justify-content: center; width: 56px; height: 32px; border-radius: 999px; }
+html[data-input="touch"] [data-railed="true"] .sw-rail-item[aria-current="page"] { color: var(--nav-active-rail); }
+html[data-input="touch"] [data-railed="true"] .sw-rail-item[aria-current="page"] .sw-rail-icon { background: var(--nav-active-bg); }
+html[data-input="touch"] [data-railed="true"] .sw-rail-label { display: block; max-width: 100%; font-size: 13px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-input="touch"] [data-railed="true"] [data-testid="sidebar-nav-badge-overlay"] { right: 6px; top: -4px; }
+html[data-input="touch"] body:has([data-testid="sidebar-inline"][data-railed="true"]) .sw-toasts { left: calc(var(--safe-l) + 88px + 16px); max-width: min(420px, calc(100vw - 88px - 32px)); }
+
+/* ── phone header: title, search, plus ───────────────────────────────────── */
+html[data-width="compact"] .page-head .page-head-search-toggle:not([aria-pressed="true"]) { border-color: transparent; background: transparent; }
+html[data-width="compact"] .page-head .page-head-search-toggle svg { width: 22px; height: 22px; }
+/* the project switcher reads as the page title */
+html[data-width="compact"] .page-head [data-testid="project-filter-dropdown"] {
+  border-color: transparent; background: transparent; padding-inline: 0; gap: 6px;
+  font-size: 22px; font-weight: 600; color: #fff;
+}
+html[data-width="compact"] .page-head [data-testid="project-filter-dropdown"] > span[aria-hidden="true"] { display: none; }
+html[data-width="compact"] .page-head [data-testid="project-filter-dropdown"] > svg { width: 16px; height: 16px; }
+html[data-width="compact"] .page-head .btn-primary--icon-only { width: 44px; min-width: 44px; height: 44px; padding: 0; }
+html[data-width="compact"] .page-head .btn-primary--icon-only svg { width: 22px; height: 22px; }
+
+/* ── Board / List: the current view in white on a lighter pill ───────────── */
+html[data-input="touch"] .page-head [data-testid="view-toggle-root"] button { font-size: 14px; }
+html[data-input="touch"] .page-head [data-testid="view-toggle-root"] button[aria-selected="true"] { background: rgba(255, 255, 255, .18); color: #fff; font-weight: 600; }
+
+/* the chosen segment stays visible when the system forces its own colours */
+@media (forced-colors: active) {
+  html[data-input="touch"] .sw-seg-item[aria-checked="true"],
+  html[data-input="touch"] .sw-seg-item[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}

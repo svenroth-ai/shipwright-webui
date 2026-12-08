@@ -33,7 +33,7 @@ describe("FormDialog on a phone", () => {
     }
   });
 
-  it("is not closed by a drag on its head, and offers no grab handle", () => {
+  it("draws the grab handle but is not closed by a drag on its head", () => {
     width = "compact";
     onOpenChange.mockClear();
     render(form());
@@ -42,7 +42,8 @@ describe("FormDialog on a phone", () => {
     fireEvent.pointerMove(head, { clientY: 600, pointerId: 1 });
     fireEvent.pointerUp(head, { clientY: 600, pointerId: 1 });
     expect(onOpenChange).not.toHaveBeenCalled();
-    expect(document.querySelector(".sw-sheet-grab")).toBeNull();
+    // the handle is part of the sheet's look (FR-01.38); typed input must survive a drag
+    expect(document.querySelector(".sw-sheet-grab")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });

@@ -1,10 +1,10 @@
 /*
  * Delete-task confirmation modal.
  *
- * Plan calls for an inline confirm when the task is `active`, `idle`,
- * or `awaiting_external_start` (anything that might have a live CLI
- * process attached). For `draft` / `done` / `jsonl_missing` /
- * `launch_failed` the caller skips this dialog and deletes directly.
+ * Cards and the desktop header ask only when the task is `active`, `idle`
+ * or `awaiting_external_start` (it might have a live CLI process attached)
+ * and delete the others directly. The phone task menu asks for every state,
+ * so the text names a running CLI only when there may be one.
  *
  * Copy mirrors the plan exactly: webui stops tracking; the user's
  * terminal session is unaffected.
@@ -13,6 +13,9 @@
 import * as Dialog from "@radix-ui/react-dialog";
 
 import type { ExternalTask } from "../../lib/externalApi";
+
+/** States that may still have a live CLI process attached. */
+const MAY_BE_RUNNING = new Set<ExternalTask["state"]>(["active", "idle", "awaiting_external_start"]);
 
 interface Props {
   open: boolean;
@@ -40,16 +43,23 @@ export function ConfirmDeleteDialog({ open, onOpenChange, task, onConfirm }: Pro
             Delete task?
           </Dialog.Title>
           <Dialog.Description className="mt-2 text-sm text-[var(--color-text)]">
-            <span className="font-medium">{task.title}</span> is currently{" "}
-            <span className="font-mono text-xs">{task.state}</span>. The CLI may still be
-            running in your terminal — webui stops tracking it, the terminal session
-            continues. Files on disk are not deleted; only the webui registry entry.
+            <span className="font-medium">{task.title}</span>{" "}
+            {MAY_BE_RUNNING.has(task.state) ? (
+              <>
+                is currently <span className="font-mono text-xs">{task.state}</span>. The CLI may
+                still be running in your terminal — webui stops tracking it, the terminal session
+                continues.
+              </>
+            ) : (
+              "will be removed from the board."
+            )}{" "}
+            Files on disk are not deleted; only the webui registry entry.
           </Dialog.Description>
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="sw-dialog-actions mt-4 flex justify-end gap-2">
             <Dialog.Close asChild>
               <button
                 type="button"
-                className="bg-white px-3 py-1 text-sm text-[var(--color-text)] hover:bg-inset"
+                className="sw-btn bg-white px-3 py-1 text-sm text-[var(--color-text)] hover:bg-inset"
                 style={{
                   border: "1px solid var(--color-border)",
                   borderRadius: "var(--radius-button)",
@@ -62,7 +72,7 @@ export function ConfirmDeleteDialog({ open, onOpenChange, task, onConfirm }: Pro
             <button
               type="button"
               onClick={onConfirm}
-              className="bg-err px-3 py-1 text-sm text-white hover:bg-[var(--err-solid)]"
+              className="sw-btn bg-err px-3 py-1 text-sm text-white hover:bg-[var(--err-solid)]"
               style={{ borderRadius: "var(--radius-button)" }}
               data-testid="confirm-delete-confirm"
             >

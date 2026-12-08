@@ -91,6 +91,7 @@ export function StateBadge({ state, dotOnly = false }: StateBadgeProps) {
         ? "inline-flex shrink-0 items-center"
         : `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${badge.bg} ${badge.fg}`}
       data-testid="task-state-badge"
+      data-state={state}
       title={dotOnly ? badge.label : undefined}
     >
       <span

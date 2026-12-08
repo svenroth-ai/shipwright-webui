@@ -20,7 +20,8 @@ export function StatePill({ state }: { state: ExternalTaskState }) {
   const tone = statePillTone(state);
   return (
     <span
-      className="inline-flex items-center gap-1 text-[12px] font-medium"
+      className="sw-session-state inline-flex items-center gap-1 text-[12px] font-medium"
+      data-state={state}
       style={{ color: tone.fg }}
       title={`Session state: ${state}`}
       data-testid="session-state"
