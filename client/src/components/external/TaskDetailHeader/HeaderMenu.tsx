@@ -33,6 +33,9 @@ import {
 import { copyText } from "../../../lib/clipboard";
 import { ConfirmClearHistoryDialog } from "./ConfirmClearHistoryDialog";
 import { HeaderMenuItems } from "./HeaderMenuItems";
+import { HeaderMenuSheet } from "./HeaderMenuSheet";
+import { headerMenuEntries, type HeaderMenuItemsProps } from "./headerMenuModel";
+import { useWidthClass } from "../../../hooks/useWidthClass";
 import { useDoneGuard } from "../useDoneGuard";
 
 export interface HeaderMenuProps {
@@ -71,6 +74,9 @@ export function HeaderMenu({
   >(null);
   const menuNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [confirmClearHistoryOpen, setConfirmClearHistoryOpen] = useState(false);
+  // Phone: the menu is a bottom sheet instead of a dropdown.
+  const phone = useWidthClass() === "compact";
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const flashMenuNotice = useCallback((kind: "ok" | "err", text: string) => {
     setMenuNotice({ kind, text });
@@ -166,36 +172,48 @@ export function HeaderMenu({
     }
   }, [task.taskId, flashMenuNotice]);
 
+  const items: HeaderMenuItemsProps = {
+    task,
+    showDebug,
+    onRename,
+    onEditTask: onOpenEditTask,
+    onCopyUuid: () => void handleCopyUuid(),
+    onCopyResumeCommand: () => void handleCopyResumeCommand(),
+    onOpenProjectPicker,
+    onMoveToBacklog: handleMoveToBacklog,
+    onReopen: handleReopen,
+    onClose: handleClose,
+    onStopTerminal: () => void handleStopTerminal(),
+    onDeleteClick,
+    onOpenClearHistory: () => setConfirmClearHistoryOpen(true),
+    onToggleDebug,
+  };
+  const trigger = (
+    <button
+      type="button"
+      aria-label="More actions"
+      aria-haspopup={phone ? "dialog" : undefined}
+      onClick={phone ? () => setSheetOpen(true) : undefined}
+      className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#ffffff)] text-[var(--color-muted,#6b7280)] transition hover:bg-[var(--color-muted-bg,#ede8e1)] hover:text-[var(--color-text,#1a1a1a)] md:h-8 md:w-8"
+      data-testid="task-detail-menu-trigger"
+    >
+      <MoreVertical size={16} />
+    </button>
+  );
+
   return (
     <>
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger asChild>
-          <button
-            type="button"
-            aria-label="More actions"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#ffffff)] text-[var(--color-muted,#6b7280)] transition hover:bg-[var(--color-muted-bg,#ede8e1)] hover:text-[var(--color-text,#1a1a1a)] md:h-8 md:w-8"
-            data-testid="task-detail-menu-trigger"
-          >
-            <MoreVertical size={16} />
-          </button>
-        </DropdownMenu.Trigger>
-        <HeaderMenuItems
-          task={task}
-          showDebug={showDebug}
-          onRename={onRename}
-          onEditTask={onOpenEditTask}
-          onCopyUuid={() => void handleCopyUuid()}
-          onCopyResumeCommand={() => void handleCopyResumeCommand()}
-          onOpenProjectPicker={onOpenProjectPicker}
-          onMoveToBacklog={handleMoveToBacklog}
-          onReopen={handleReopen}
-          onClose={handleClose}
-          onStopTerminal={() => void handleStopTerminal()}
-          onDeleteClick={onDeleteClick}
-          onOpenClearHistory={() => setConfirmClearHistoryOpen(true)}
-          onToggleDebug={onToggleDebug}
-        />
-      </DropdownMenu.Root>
+      {phone ? (
+        <>
+          {trigger}
+          <HeaderMenuSheet open={sheetOpen} onOpenChange={setSheetOpen} entries={headerMenuEntries(items)} />
+        </>
+      ) : (
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+          <HeaderMenuItems {...items} />
+        </DropdownMenu.Root>
+      )}
 
       {menuNotice && (
         <span

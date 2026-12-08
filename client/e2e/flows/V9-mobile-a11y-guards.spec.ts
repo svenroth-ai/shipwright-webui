@@ -111,7 +111,6 @@ test.describe("V9 - mobile + accessibility (phone)", () => {
     await seedMission(request);
     await page.goto(`/tasks/${taskId}`, { waitUntil: "domcontentloaded", timeout: 20_000 });
     await page.getByTestId("mission-tab-mission").click();
-    await page.getByTestId("mission-compact-tab-activity").click();
     const feed = page.getByTestId("mission-activity-feed");
     await expect(feed).toBeVisible({ timeout: 15_000 });
     await expect(feed.locator("textarea, input")).toHaveCount(0);
@@ -133,12 +132,13 @@ test.describe("V9 - mobile + accessibility (phone)", () => {
     expect(b!.height).toBeGreaterThanOrEqual(44);
     expect(b!.width).toBeGreaterThan(row!.width * 0.8);
 
-    expect(await smallTargets(page, "[data-testid=mission-compact-tabs], [data-testid=mission-body] .mc-op")).toEqual([]);
+    expect(await smallTargets(page, "[data-testid=phone-task-tabs], [data-testid=mission-panel-activity] .mc-op")).toEqual([]);
 
     // Info panel (Info tab): the Agents pill (Environment card) carries the 3px teal focus ring.
-    await page.getByTestId("mission-compact-tab-info").click();
-    await expect(page.getByTestId("mission-side")).toBeVisible();
-    const chip = page.getByTestId("agents-bar-button");
+    await page.getByTestId("pane-tab-info").click();
+    const info = page.getByTestId("mission-panel-info");
+    await expect(info).toBeVisible();
+    const chip = info.getByTestId("agents-bar-button");
     await expect(chip).toBeVisible({ timeout: 20_000 });
     expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await chip.focus(); // focus() then Shift+Tab / Tab puts the browser in keyboard (:focus-visible) mode
@@ -146,9 +146,6 @@ test.describe("V9 - mobile + accessibility (phone)", () => {
     await page.keyboard.press("Tab");
     await expect(chip).toBeFocused();
     expect(await chip.evaluate((el) => getComputedStyle(el).boxShadow)).toMatch(/0px 0px 0px 3px/);
-
-    // The Info | Folders | Viewer switch is 44px.
-    expect(await smallTargets(page, "[data-testid=mission-side] .mc-side-head")).toEqual([]);
   });
 
   // @covers FR-01.66
@@ -157,8 +154,8 @@ test.describe("V9 - mobile + accessibility (phone)", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(`/tasks/${taskId}`, { waitUntil: "domcontentloaded", timeout: 20_000 });
     await page.getByTestId("mission-tab-mission").click();
-    await page.getByTestId("mission-compact-tab-info").click();
-    await page.getByTestId("agents-bar-button").click();
+    await page.getByTestId("pane-tab-info").click();
+    await page.getByTestId("mission-panel-info").getByTestId("agents-bar-button").click();
     const win = page.getByTestId("agents-window");
     await expect(win).toBeVisible();
     const vp = page.viewportSize()!;
@@ -192,10 +189,10 @@ test.describe("V9 - mobile + accessibility (phone)", () => {
     const task = await seedTask(request, { title: "V9 files", projectId: project.projectId });
     taskId = task.taskId;
     await page.goto(`/tasks/${taskId}`);
-    const bar = page.getByTestId("pane-tab-bar");
+    const bar = page.getByTestId("phone-task-tabs");
     await expect(bar).toBeVisible({ timeout: 35_000 });
-    await expect(bar.getByRole("tablist")).toBeVisible();
-    expect(await smallTargets(page, "[data-testid=pane-tab-bar]")).toEqual([]);
+    await expect(bar.getByRole("radiogroup")).toBeVisible();
+    expect(await smallTargets(page, "[data-testid=phone-task-tabs]")).toEqual([]);
     await page.getByTestId("pane-tab-left").click();
     const row = page.getByTestId("folder-tree-row-README.md");
     await expect(row).toBeVisible();

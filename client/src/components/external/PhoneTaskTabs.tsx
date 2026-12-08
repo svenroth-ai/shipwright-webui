@@ -1,0 +1,44 @@
+/*
+ * PhoneTaskTabs — Task Detail on a phone: Mission | Terminal | Files | Info on
+ * the shared SegmentedControl, plus the existing Expand-terminal control.
+ * Test ids keep the historical names so the terminal E2E corpus still finds them.
+ */
+import { useEffect } from "react";
+
+import { SegmentedControl, type Segment } from "../common/SegmentedControl";
+import { useMissionContext } from "../../hooks/useMissionContext";
+import type { PhoneTaskTab } from "../../hooks/useTaskDetailTabs";
+import { TerminalExpandButton } from "./TerminalExpandButton";
+
+const TABS: Segment<PhoneTaskTab>[] = [
+  { value: "mission", label: "Mission", testId: "mission-tab-mission" },
+  { value: "terminal", label: "Terminal", testId: "pane-tab-terminal" },
+  { value: "files", label: "Files", testId: "pane-tab-left" },
+  { value: "info", label: "Info", testId: "pane-tab-info" },
+];
+
+interface Props {
+  taskId: string;
+  value: PhoneTaskTab;
+  onChange: (tab: PhoneTaskTab) => void;
+}
+
+export function PhoneTaskTabs({ taskId, value, onChange }: Props) {
+  // Same rule as MissionTabRow: hide Mission only on an explicit "no".
+  const hideMission = useMissionContext(taskId).data?.missionTabVisible === false;
+  useEffect(() => {
+    if (hideMission && value === "mission") onChange("terminal");
+  }, [hideMission, value, onChange]);
+
+  return (
+    <div className="task-phone-tabs compact-tab-surface" data-testid="phone-task-tabs">
+      <SegmentedControl
+        options={hideMission ? TABS.filter((t) => t.value !== "mission") : TABS}
+        value={value}
+        onChange={onChange}
+        label="Task views"
+      />
+      <TerminalExpandButton />
+    </div>
+  );
+}

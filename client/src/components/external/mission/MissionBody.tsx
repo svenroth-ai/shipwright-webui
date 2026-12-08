@@ -12,8 +12,9 @@
  * of the Mission tab — a left-rail artifact, a Run-result button, an inline
  * narrative link, a sub-agent row — opens as a TAB of the info sidebar's Viewer
  * (the same strip that holds opened files). There is no separate "detail" card,
- * so no empty middle panel is left behind; the phone has Overview | Activity |
- * Info tabs and a link jumps to Info (Viewer).
+ * so no empty middle panel is left behind; a narrow tablet has Overview |
+ * Activity | Info tabs and a link jumps to Info (Viewer). A phone renders
+ * MissionPhoneBody (the page's Mission and Info tabs).
  *
  * ONE derivation for the whole cluster: `useMissionLive` composes the transcript
  * summary (fed the SAME `useTaskTranscript` poll from TaskDetailPage — no second
@@ -46,6 +47,8 @@ import { AgentsDock } from "./AgentsDock";
 import { useMissionAgents } from "../../../hooks/useMissionAgents";
 import { MissionInfoSidebar, type SidebarDocs } from "./MissionInfoSidebar";
 import { useIsCompactViewport } from "../../../hooks/useIsCompactViewport";
+import { TABLET_RIGHT_PX, missionSideFits, useTaskDetailLayout } from "../../../hooks/useTaskDetailLayout";
+import { MissionPhoneBody } from "./MissionPhoneBody";
 import {
   MissionCompactTabs,
   type MissionCompactPanel,
@@ -59,6 +62,10 @@ interface Props {
   /** "Open full document" routes to the existing Files & Terminal / SmartViewer
    *  surface (no second viewer). */
   onOpenDocument: () => void;
+  /** Phone: which of the page's two tabs is on screen. */
+  phoneView?: "mission" | "info";
+  /** Phone: something was opened that lives under Info. */
+  onPhoneInfo?: () => void;
 }
 
 /** The legacy `RecordNode` rail always renders these five; the context rail
@@ -66,8 +73,9 @@ interface Props {
  *  whichever rail is mounted (FR-01.68 AC5). */
 const LEGACY_RAIL_KEYS = ["req", "spec", "tests", "review", "commit"] as const;
 
-export function MissionBody({ task, transcriptContent, onOpenDocument }: Props) {
+export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView, onPhoneInfo }: Props) {
   const compact = useIsCompactViewport();
+  const tabletColumns = useTaskDetailLayout().tablet && !compact;
   // The document tab in front in the Viewer (drives the rail highlight); the sidebar owns the tabs.
   const [activeNode, setActiveNode] = useState<string | null>(null);
   const [docRequest, setDocRequest] = useState<SidebarDocs["request"]>(null);
@@ -106,7 +114,7 @@ export function MissionBody({ task, transcriptContent, onOpenDocument }: Props) 
   });
   const agents = useMissionAgents(task.taskId, task.state, model.feed.cards);
   // V6: a chat file chip opens the Viewer in the info sidebar (not behind the Agents window).
-  const showViewer = useCallback(() => { setCompactPanel("info"); agents.setOpen(false); }, [agents.setOpen]);
+  const showViewer = useCallback(() => { setCompactPanel("info"); onPhoneInfo?.(); agents.setOpen(false); }, [agents.setOpen, onPhoneInfo]);
   const { fileOpen, request: viewerRequest } = useMissionFileOpen(task, showViewer);
   // A work-completed run can truthfully be terminal before its commit/PR has
   // been recorded. The final feed card still opens that delivery detail (which
@@ -124,7 +132,8 @@ export function MissionBody({ task, transcriptContent, onOpenDocument }: Props) 
     setDocRequest((prev) => ({ key, label: detailLabel(detail), nonce: (prev?.nonce ?? 0) + 1 }));
     agents.setOpen(false);
     if (compact) setCompactPanel("info");
-  }, [agents.setOpen, compact]);
+    onPhoneInfo?.();
+  }, [agents.setOpen, compact, onPhoneInfo]);
 
   const docs = useMemo<SidebarDocs>(() => ({
     request: docRequest,
@@ -142,6 +151,29 @@ export function MissionBody({ task, transcriptContent, onOpenDocument }: Props) 
   // verdict header and its `mission-completed-stack` testid were removed on
   // purpose (iterate-2026-09-16); pinned in `MissionBody.context.test.tsx`.
   const isDesignGate = model.missionState === "designgate";
+  const feedShown = phoneView ? phoneView === "mission" : !compact || compactPanel === "activity";
+  // 36th-round external review catch (glm, medium), DECLINED: a COMPLETED run with a
+  // missing/empty transcript does NOT render an empty panel here.
+  // `reconcileArtifactCards` synthesizes the recorded gate verdict + artifact cards
+  // from MissionContext when the transcript contributes none, so the verdict the
+  // removed `OperationCard` used to carry still reaches the user. Pinned by two tests
+  // in `MissionBody.context.test.tsx` that both pass `transcriptContent=""`.
+  const middle = isDesignGate ? (
+    <OperationCard task={task} context={context} />
+  ) : (
+    <MissionActivityFeed feed={model.feed} onArtifactClick={openDoc} onSubrunnerClick={(id) => agents.openFor(id) || openDoc(`subrunner:${id}`)} canOpenAgent={agents.canOpen} commitArtifact={commitArtifact} task={task} visible={feedShown} />
+  );
+
+  if (phoneView) {
+    return (
+      <FileOpenContext.Provider value={fileOpen}>
+        <div className="flex min-h-0 flex-1 flex-col" data-testid="task-detail-mission">
+          <MissionPhoneBody view={phoneView} task={task} model={model} artifacts={artifacts} runLive={runLive} activeNode={activeNode} onNodeClick={openDoc} middle={middle} agents={agents} request={viewerRequest} docs={docs} />
+          <AgentsDock task={task} controller={agents} />
+        </div>
+      </FileOpenContext.Provider>
+    );
+  }
 
   return (
     // `flex flex-col` (not a bare block) is load-bearing: `.mc-body` is
@@ -162,7 +194,7 @@ export function MissionBody({ task, transcriptContent, onOpenDocument }: Props) 
           infoRef={infoTabRef}
         />
       )}
-      <div className="mc-body" data-testid="mission-body">
+      <div className="mc-body" data-testid="mission-body" data-columns={tabletColumns ? "tablet" : undefined}>
         <div
           id="mission-panel-overview"
           role={compact ? "tabpanel" : undefined}
@@ -187,19 +219,7 @@ export function MissionBody({ task, transcriptContent, onOpenDocument }: Props) 
           hidden={compact && compactPanel !== "activity"}
           data-testid="mission-panel-activity"
         >
-          {/* 36th-round external review catch (glm, medium), DECLINED: a
-              COMPLETED run with a missing/empty transcript does NOT render an
-              empty panel here. `reconcileArtifactCards` synthesizes the
-              recorded gate verdict + artifact cards from MissionContext when
-              the transcript contributes none, so the verdict the removed
-              `OperationCard` used to carry still reaches the user. Pinned by
-              two tests in `MissionBody.context.test.tsx` that both pass
-              `transcriptContent=""` for a terminal task. */}
-          {isDesignGate ? (
-            <OperationCard task={task} context={context} />
-          ) : (
-            <MissionActivityFeed feed={model.feed} onArtifactClick={openDoc} onSubrunnerClick={(id) => agents.openFor(id) || openDoc(`subrunner:${id}`)} canOpenAgent={agents.canOpen} commitArtifact={commitArtifact} task={task} visible={!compact || compactPanel === "activity"} />
-          )}
+          {middle}
         </div>
         <div
           id="mission-panel-info"
@@ -209,7 +229,7 @@ export function MissionBody({ task, transcriptContent, onOpenDocument }: Props) 
           hidden={compact && compactPanel !== "info"}
           data-testid="mission-panel-info"
         >
-          <MissionInfoSidebar key={task.taskId} task={task} compact={compact} visible={!compact || compactPanel === "info"} request={viewerRequest} agents={agents} docs={docs} />
+          <MissionInfoSidebar key={task.taskId} task={task} compact={compact} visible={!compact || compactPanel === "info"} request={viewerRequest} agents={agents} docs={docs} column={tabletColumns ? { width: TABLET_RIGHT_PX, startsOpen: missionSideFits(window.innerWidth) } : undefined} />
         </div>
       </div>
       <AgentsDock task={task} controller={agents} />

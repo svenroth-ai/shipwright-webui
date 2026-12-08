@@ -1,0 +1,210 @@
+/*
+ * Spec 117 — Task Detail on phone, tablet and desktop (FR-01.38, mobile-app
+ * unit 3, iterate-2026-12-08-3-task-detail).
+ *
+ * Phone: Mission | Terminal | Files | Info, the terminal socket survives every
+ * switch, the header menu is a sheet, the terminal keys sit in two rows, a
+ * tapped file opens the viewer.
+ * Tablet: the terminal is at least 480px wide.
+ * Any width 600-1440: no clipped tab label, no sideways scrolling.
+ * Ship's Log: an entry opens the task on Mission.
+ */
+import { test, expect, type Page } from "@playwright/test";
+import {
+  cleanupProject,
+  cleanupTaskCwd,
+  seedProject,
+  seedTask,
+  setActiveProject,
+  type SeededProject,
+  type SeededTask,
+} from "../helpers/fixtures";
+import { flushPageEvents, watchForErrors } from "../helpers/page-errors";
+import { measure } from "../helpers/touch-measure";
+
+let project: SeededProject | undefined;
+let task: SeededTask | undefined;
+
+test.beforeEach(async ({ page, request }) => {
+  project = await seedProject(request, { name: "117 task detail", adopted: true });
+  task = await seedTask(request, {
+    title: "117 task detail",
+    projectId: project.projectId,
+    cwd: project.path,
+    files: { "notes.md": "# Notes\n\nA file to open.\n" },
+  });
+  await setActiveProject(page, project.projectId);
+});
+test.afterEach(async ({ request }) => {
+  await cleanupTaskCwd(request, task);
+  await cleanupProject(request, project);
+  task = undefined;
+  project = undefined;
+});
+
+function terminalSockets(page: Page) {
+  const sockets: Array<{ closed: boolean }> = [];
+  page.on("websocket", (ws) => {
+    if (!ws.url().includes("/api/terminal/")) return;
+    const entry = { closed: false };
+    ws.on("close", () => (entry.closed = true));
+    sockets.push(entry);
+  });
+  return { sockets, open: () => sockets.filter((s) => !s.closed).length };
+}
+
+async function openTask(page: Page, query = ""): Promise<void> {
+  await page.goto(`/tasks/${task!.taskId}${query}`);
+  await expect(page.getByTestId("task-detail-page")).toBeVisible({ timeout: 30_000 });
+}
+
+const noSidewaysScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+/** Tab labels cut off by their own button (any tab row of the task page). */
+const clippedLabels = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-testid="task-detail-page"] :is([role="tab"], [role="radio"])')]
+      .filter((el) => el.checkVisibility({ visibilityProperty: true }) && (el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > window.innerWidth + 0.5))
+      .map((el) => el.textContent?.trim() ?? ""),
+  );
+
+test.describe("phone", { tag: ["@FR-01.38"] }, () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("four tabs switch without remounting the terminal", async ({ page }) => {
+    const errors = watchForErrors(page);
+    const ws = terminalSockets(page);
+    await openTask(page);
+    const tabs = page.getByTestId("phone-task-tabs").getByRole("radio");
+    await expect(tabs).toHaveText(["Mission", "Terminal", "Files", "Info"]);
+    await expect(page.getByTestId("pane-tab-terminal")).toHaveAttribute("aria-checked", "true");
+    await expect.poll(ws.open, { timeout: 30_000 }).toBe(1);
+    const count = ws.sockets.length;
+    await page.locator(".xterm").first().evaluate((el) => el.setAttribute("data-same-node", "1"));
+
+    for (const id of ["mission-tab-mission", "pane-tab-info", "pane-tab-left", "pane-tab-terminal"]) {
+      await page.getByTestId(id).tap();
+      await expect(page.getByTestId(id)).toHaveAttribute("aria-checked", "true");
+      expect(await noSidewaysScroll(page)).toBeLessThanOrEqual(0);
+      expect(await clippedLabels(page)).toEqual([]);
+    }
+    await expect(page.locator('.xterm[data-same-node="1"]')).toBeVisible();
+    expect(ws.sockets.length).toBe(count);
+    expect(ws.open()).toBe(1);
+    await flushPageEvents(page);
+    // A task without a transcript answers 404 on its own reads; only crashes count.
+    expect(errors.filter((e) => e.startsWith("pageerror"))).toEqual([]);
+  });
+
+  test("Mission is state, feed and agents with no sub-tabs; Info holds the lookups", async ({ page }) => {
+    await openTask(page);
+    await page.getByTestId("mission-tab-mission").tap();
+    await expect(page.getByTestId("mission-phone-state")).toBeVisible();
+    await expect(page.getByTestId("mission-compact-tabs")).toHaveCount(0);
+    expect(await measure(page, "smallText(12)")).toEqual([]);
+    expect(await measure(page, "smallTargets(44)")).toEqual([]);
+
+    await page.getByTestId("pane-tab-info").tap();
+    await expect(page.getByTestId("record-rail")).toBeVisible();
+    await expect(page.getByTestId("mission-open-ships-log")).toBeVisible();
+    await expect(page.getByText("Environment", { exact: true })).toBeVisible();
+    expect(await measure(page, "smallText(12)")).toEqual([]);
+    expect(await measure(page, "smallTargets(44)")).toEqual([]);
+  });
+
+  test("a tapped file opens the viewer, with a way back", async ({ page }) => {
+    await openTask(page);
+    await page.getByTestId("pane-tab-left").tap();
+    await page.getByTestId("folder-tree-row-notes.md").tap();
+    await expect(page.getByTestId("viewer-back")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
+    await page.getByTestId("viewer-back").tap();
+    await expect(page.getByTestId("folder-tree-row-notes.md")).toBeVisible();
+  });
+
+  test("the header menu is a sheet", async ({ page }) => {
+    await openTask(page);
+    await page.getByTestId("task-detail-menu-trigger").tap();
+    await expect(page.getByTestId("task-detail-menu")).toHaveClass(/sw-sheet--bottom/);
+    await expect(page.getByTestId("task-detail-menu-move-project")).toBeVisible();
+    expect(await measure(page, "smallTargets(44)")).toEqual([]);
+    await page.getByTestId("task-detail-menu-rename").tap();
+    await expect(page.getByTestId("task-detail-menu")).toHaveCount(0);
+    await expect(page.locator('[data-testid="task-detail-header"] input, .mc-top input')).toBeFocused();
+  });
+
+  test("the terminal keys sit in two rows with the same ten keys", async ({ page }) => {
+    await openTask(page);
+    const keys = page.locator(".term-keys button");
+    await expect(keys).toHaveCount(10);
+    const tops = await keys.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(2);
+    expect(await noSidewaysScroll(page)).toBeLessThanOrEqual(0);
+  });
+});
+
+for (const viewport of [
+  { width: 820, height: 1180 },
+  { width: 1180, height: 820 },
+]) {
+  test.describe(`tablet ${viewport.width}x${viewport.height}`, { tag: ["@FR-01.38"] }, () => {
+    test.use({ hasTouch: true, viewport });
+
+    test("the terminal is at least 480px wide and the side panel opens", async ({ page }) => {
+      await openTask(page);
+      await expect(page.locator(".xterm").first()).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("phone-task-tabs")).toHaveCount(0);
+      const width = () => page.getByTestId("pane-center").evaluate((el) => el.getBoundingClientRect().width);
+      await expect.poll(width).toBeGreaterThanOrEqual(480);
+      expect(await noSidewaysScroll(page)).toBeLessThanOrEqual(0);
+      expect(await measure(page, "smallText(12)")).toEqual([]);
+
+      if (viewport.width === 820) {
+        await expect(page.getByTestId("ft-side-seg-files")).toBeHidden();
+        await page.getByTestId("viewer-toggle").tap();
+        await page.getByTestId("ft-side-seg-files").tap();
+        await page.getByTestId("folder-tree-row-notes.md").tap();
+        await expect(page.getByTestId("ft-side-seg-viewer")).toHaveAttribute("aria-checked", "true");
+      } else {
+        await expect(page.getByTestId("ft-side-seg-info")).toBeVisible();
+        await expect(page.getByTestId("folder-tree-row-notes.md")).toBeVisible();
+      }
+    });
+  });
+}
+
+test.describe("desktop", { tag: ["@FR-01.38"] }, () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("keeps its two tabs, and file rows name the file on hover", async ({ page }) => {
+    await openTask(page);
+    await expect(page.getByTestId("mission-tab-files")).toBeVisible();
+    await expect(page.getByTestId("phone-task-tabs")).toHaveCount(0);
+    await expect(page.getByTestId("folder-tree-row-notes.md")).toHaveAttribute("title", "notes.md");
+    expect(await noSidewaysScroll(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("no tab label is clipped from 600 to 1440px", async ({ page }) => {
+    await openTask(page);
+    const offenders: string[] = [];
+    for (const width of [600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const tab of ["mission-tab-files", "mission-tab-mission"]) {
+        await page.getByTestId(tab).click();
+        const clipped = await clippedLabels(page);
+        const over = await noSidewaysScroll(page);
+        if (clipped.length || over > 0) offenders.push(`${width} ${tab}: ${clipped.join(",")} overflow ${over}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  test("a Ship's Log style link opens Mission without changing the saved tab", async ({ page }) => {
+    await openTask(page, "?pane=mission");
+    await expect(page.getByTestId("mission-tab-mission")).toHaveAttribute("aria-checked", "true");
+    await expect(page).toHaveURL(new RegExp(`/tasks/${task!.taskId}$`));
+    await openTask(page);
+    await expect(page.getByTestId("mission-tab-files")).toHaveAttribute("aria-checked", "true");
+  });
+});

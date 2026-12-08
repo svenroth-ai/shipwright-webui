@@ -1,0 +1,51 @@
+/* ============================================================================
+   TASK DETAIL on phone and tablet (FR-01.38, mobile-app unit 3). Desktop is
+   untouched: every rule keys on a phone class name, on data-width="compact" or
+   on the tablet column attribute.
+   ============================================================================ */
+
+/* ── phone: the four task tabs ─────────────────────────────────────────────── */
+.task-phone-tabs { display: flex; flex-shrink: 0; align-items: center; gap: 6px; padding: 6px 8px; }
+.task-phone-tabs > .sw-seg { flex: 1; min-width: 0; }
+.task-phone-tabs .sw-seg-item { padding: 0 4px; }
+
+/* ── phone: Mission = where it stands, feed, agents ────────────────────────── */
+.task-phone-mission { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 8px; padding: 0 8px 8px; }
+.task-phone-mission[hidden], .task-phone-info[hidden] { display: none; }
+.task-phone-mission > .record { width: 100%; flex-shrink: 0; max-height: 40%; padding: 10px 12px; }
+.task-phone-mission .ml-stage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.task-phone-mission .ml-step-none { grid-column: 1 / -1; }
+.task-phone-mission > .mc-op { flex: 1; min-height: 0; padding: 10px 12px; }
+.task-phone-agents { flex-shrink: 0; padding: 4px 14px; }
+
+/* ── phone: Info = everything to look up ───────────────────────────────────── */
+.task-phone-info { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 8px; padding: 0 8px 8px; overflow-y: auto; }
+.task-phone-info > * { flex-shrink: 0; }
+.task-phone-info > .record { width: 100%; overflow: visible; }
+.task-phone-info > .mc-side { min-width: 0; overflow: visible; }
+.task-phone-info > .mc-side .mc-side-body { flex: none; overflow: visible; padding-top: 14px; }
+.task-phone-info[data-viewing] { gap: 0; overflow: hidden; }
+.task-phone-info[data-viewing] > .mc-side { flex: 1; min-height: 0; overflow: hidden; }
+.task-phone-chips { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.task-phone-chips > button { min-height: 44px; }
+.task-phone-log {
+  display: inline-flex; min-height: 44px; align-items: center; gap: 6px; margin-left: auto; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--body);
+  font-size: 13px; font-weight: 600;
+}
+
+/* ── phone: back from an opened file or document ───────────────────────────── */
+.task-viewer-back {
+  display: flex; width: 100%; min-height: 44px; flex-shrink: 0; align-items: center; gap: 4px; padding: 0 10px;
+  border: 0; border-bottom: 1px solid var(--line); background: var(--card); color: var(--ink);
+  font-family: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.task-viewer-back:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ── phone: the terminal keys in two rows ──────────────────────────────────── */
+html[data-width="compact"] .term-keys {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible;
+}
+
+/* ── tablet: Mission's left column ─────────────────────────────────────────── */
+.mc-body[data-columns="tablet"] .record { width: 220px; }

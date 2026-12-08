@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { MissionInfoSidebar } from "./MissionInfoSidebar";
+import type { RightSegment } from "../compactPane";
 import type { ExternalTask } from "../../../lib/externalApi";
 import type { ViewerTarget } from "../../../lib/viewerTarget";
 
@@ -25,7 +26,7 @@ interface HarnessProps {
 const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 function Harness(props: HarnessProps) {
-  const [segment, setSegment] = useState<"info" | "viewer">("info");
+  const [segment, setSegment] = useState<RightSegment>("info");
   return (
     <QueryClientProvider client={qc}>
       <MissionInfoSidebar

@@ -14,7 +14,6 @@ import {
   isTerminalSocket,
 } from "../helpers/ws-capture";
 import {
-  expectLightActiveControl,
   expectMinTouchTargets,
   expectOneLineEllipsis,
   expectOnlyUsableResizesSince,
@@ -62,7 +61,7 @@ test.describe("Mobile work mode", () => {
     await page.goto(`/tasks/${task.taskId}`);
     await expect(page.getByTestId("task-detail-page")).toBeVisible();
     await expect(page.getByTestId("pane-tab-terminal")).toHaveAttribute(
-      "aria-selected",
+      "aria-checked",
       "true",
     );
     await expect.poll(() => page.evaluate(
@@ -73,7 +72,7 @@ test.describe("Mobile work mode", () => {
     await expect(page.getByTestId("task-detail-terminal")).toBeVisible();
     await page.setViewportSize(phoneViewport);
     await expect(page.getByTestId("pane-tab-terminal")).toHaveAttribute(
-      "aria-selected",
+      "aria-checked",
       "true",
     );
     const terminal = page.getByTestId("embedded-terminal");
@@ -105,7 +104,7 @@ test.describe("Mobile work mode", () => {
       if (viewport.width > 1024) {
         await expect(page.getByTestId("task-detail-center-header")).toBeVisible();
       } else {
-        await expect(page.getByTestId("pane-tab-bar")).toBeVisible();
+        await expect(page.getByTestId("phone-task-tabs")).toBeVisible();
       }
       await page.evaluate(() => window.dispatchEvent(new Event("resize")));
       const crossedResize = await awaitFrame(
@@ -126,25 +125,24 @@ test.describe("Mobile work mode", () => {
     }
     expect(terminalOpens().length).toBe(opensBefore);
 
-    const tabs = page.getByTestId("pane-tab-bar").getByRole("tab");
-    await expect(tabs).toHaveText(["Files", "Terminal", "Info", "Viewer"]);
+    const tabs = page.getByTestId("phone-task-tabs").getByRole("radio");
+    await expect(tabs).toHaveText(["Mission", "Terminal", "Files", "Info"]);
     await expect(page.getByTestId("pane-tab-center")).toHaveCount(0);
     await expect(page.getByTestId("task-detail-center-header")).toHaveCount(0);
     await expect(page.getByTestId("pane-tab-terminal")).toHaveAttribute(
-      "aria-selected",
+      "aria-checked",
       "true",
     );
-    await expectLightActiveControl(page.getByTestId("mission-tab-files"));
 
     await page.getByTestId("pane-tab-left").click();
     await expect(page.getByTestId("pane-left")).not.toHaveAttribute("inert");
     await page.getByTestId("folder-tree-row-README.md").focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByTestId("pane-tab-right")).toHaveAttribute(
-      "aria-selected",
+    await expect(page.getByTestId("pane-tab-left")).toHaveAttribute(
+      "aria-checked",
       "true",
     );
-    await expect(page.getByTestId("pane-tab-right")).toBeFocused();
+    await expect(page.getByTestId("viewer-back")).toBeFocused();
     await expect(page.getByTestId("smart-viewer-markdown")).toContainText(
       "Mobile work mode",
     );
@@ -152,7 +150,7 @@ test.describe("Mobile work mode", () => {
     // The task-level `t` shortcut drives the same controlled pane state.
     await page.keyboard.press("t");
     await expect(page.getByTestId("pane-tab-terminal")).toHaveAttribute(
-      "aria-selected",
+      "aria-checked",
       "true",
     );
     // iterate-2026-10-08-tablet-mobile-layout-polish: no "maximize terminal"
@@ -213,8 +211,8 @@ test.describe("Mobile work mode", () => {
     expect(Math.abs(keybarPadding.top - keybarPadding.bottom)).toBeLessThanOrEqual(0.5);
 
     // The four-way row keeps the same terminal DOM/socket and refits on reveal.
-    await page.getByTestId("pane-tab-right").click();
-    await expect(page.getByTestId("task-detail-viewer")).toBeVisible();
+    await page.getByTestId("pane-tab-info").click();
+    await expect(page.getByTestId("mission-panel-info")).toBeVisible();
     await page.setViewportSize({ width: 380, height: 800 });
     const restoredAt = Date.now();
     await page.getByTestId("pane-tab-terminal").click();

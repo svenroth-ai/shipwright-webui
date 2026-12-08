@@ -1,0 +1,1 @@
+Task page on a phone: one row of tabs (Mission, Terminal, Files, Info), the task menu slides up from the bottom and the terminal keys sit in two rows. On a tablet the terminal keeps at least 480 pixels, with the file list moving into the side panel when space is short.

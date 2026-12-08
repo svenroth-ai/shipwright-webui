@@ -21,6 +21,7 @@ import { useProjects } from "../../../hooks/useProjects";
 import { useDeleteExternalTask } from "../../../hooks/useExternalTasks";
 import { hasLaunchedBefore } from "../../../lib/taskLifecycle";
 import { useIsCompactViewport } from "../../../hooks/useIsCompactViewport";
+import { useWidthClass } from "../../../hooks/useWidthClass";
 import { useMissionState } from "../../../hooks/useMissionState";
 import { type EditableTaskTitleHandle } from "../EditableTaskTitle";
 import { ProjectChipMenu } from "../ProjectChipMenu";
@@ -68,6 +69,8 @@ export function MissionTopRow({ task, modelName }: Props) {
   // line) wrapped across several lines and ate most of the visible header
   // height before the terminal even started (Sven, 2026-09-06).
   const isCompact = useIsCompactViewport();
+  // Phone: "Expand terminal" lives beside the task tabs (PhoneTaskTabs).
+  const isPhone = useWidthClass() === "compact";
   // The cluster's shared mission-state derivation (A11) — drives the additive
   // design-gate pill; never re-derived (DO-NOT #16, no JSONL-mtime staleness).
   const missionState = useMissionState(task);
@@ -182,7 +185,7 @@ export function MissionTopRow({ task, modelName }: Props) {
               <TitleEdit ref={titleRef} task={task} />
             </div>
             <div className="flex shrink-0 items-center gap-1.5" data-testid="task-detail-actions">
-              <button
+              {!isPhone && <button
                 type="button"
                 onClick={toggleExpanded}
                 aria-pressed={expanded}
@@ -192,7 +195,7 @@ export function MissionTopRow({ task, modelName }: Props) {
                 className="mc-expand-term inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-[var(--color-muted,#6b7280)] transition hover:text-[var(--color-text,#1a1a1a)]"
               >
                 {expanded ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
-              </button>
+              </button>}
               {actionsCluster}
             </div>
           </div>
@@ -212,6 +215,8 @@ export function MissionTopRow({ task, modelName }: Props) {
                 unfolding on a full line below when opened. */}
             {task.description?.trim() ? <TaskDescriptionDisclosure task={task} inline /> : null}
           </div>
+          {/* "Move to project…" in the menu opens this (anchor only, no chip). */}
+          <ProjectChipMenu task={task} open={projectPickerOpen} onOpenChange={setProjectPickerOpen} />
         </>
       ) : (
         <>

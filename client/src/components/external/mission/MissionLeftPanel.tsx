@@ -145,6 +145,8 @@ interface Props {
    * renders as a plain "not written yet" entry instead of being hidden.
    */
   runLive?: boolean;
+  /** Phone: "state" is the stage block alone, "about" is everything else. */
+  part?: "state" | "about";
 }
 
 export function MissionLeftPanel({
@@ -153,6 +155,7 @@ export function MissionLeftPanel({
   onNodeClick,
   artifacts,
   runLive = false,
+  part,
 }: Props) {
   const { businessSummary, stage, stageActivity, stageComplete, nodes, campaign } = model;
   // A confirmed merge means the whole lifecycle finished — light every step,
@@ -164,23 +167,23 @@ export function MissionLeftPanel({
   return (
     <nav
       className="record mc-left"
-      aria-label="Mission summary and artifacts"
-      data-testid="record-rail"
+      aria-label={part === "state" ? "Where it stands" : "Mission summary and artifacts"}
+      data-testid={part === "state" ? "mission-phone-state" : "record-rail"}
     >
-      <section className="ml-block">
+      {part !== "state" && <section className="ml-block">
         <span className="eyebrow">What this is</span>
         <p className="ml-summary" data-testid="mission-summary">
           {businessSummary ?? "Waiting for the session to describe its work."}
         </p>
-      </section>
+      </section>}
 
-      <section className="ml-block">
+      {part !== "about" && <section className="ml-block">
         <span className="eyebrow">Where it stands</span>
         {campaign ? <CampaignProgress campaign={campaign} /> : null}
         <StageStepper stage={stage} complete={stepperComplete} activity={stageActivity} />
-      </section>
+      </section>}
 
-      <section className="ml-block ml-artifacts">
+      {part !== "state" && <section className="ml-block ml-artifacts">
         <span className="eyebrow">Artifacts</span>
         {artifacts
           ? artifacts.map((a) => (
@@ -201,7 +204,7 @@ export function MissionLeftPanel({
                 onClick={() => onNodeClick(node.key)}
               />
             ))}
-      </section>
+      </section>}
     </nav>
   );
 }

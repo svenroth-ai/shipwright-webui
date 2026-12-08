@@ -160,10 +160,11 @@ test.describe("Tablet / mobile polish", () => {
   });
 
   // @covers FR-01.38
-  test("tablet task detail: Smart Viewer hidden until summoned (toggle + opening a file)", async ({
+  test("tablet task detail: three columns, the side panel closes and comes back (toggle + opening a file)", async ({
     browser,
     request,
   }) => {
+    // mobile-app unit 3: with room for the terminal the panel now STARTS open.
     const ctx = await browser.newContext({ viewport: TABLET_LANDSCAPE, hasTouch: true });
     const page = await ctx.newPage();
     let last;
@@ -171,24 +172,14 @@ test.describe("Tablet / mobile polish", () => {
     await setActiveProject(page, project.projectId);
     await page.goto(`/tasks/${last.taskId}`);
     const right = page.getByTestId("pane-right");
-    await expect(right).toHaveAttribute("data-collapsed", "true");
-    const centerWidth = (await page.getByTestId("pane-center").boundingBox())!.width;
+    const width = async () => (await right.boundingBox())!.width;
+    await expect.poll(width, { timeout: 5000 }).toBeGreaterThan(250);
 
     const toggle = page.getByTestId("viewer-toggle");
-    await expect(toggle).toBeVisible();
     expect((await toggle.boundingBox())!.width).toBeGreaterThanOrEqual(44);
     await toggle.click();
-    await expect(right).not.toHaveAttribute("data-collapsed", "true");
-    // The panel resize lands one effect later than the attribute — poll the geometry.
-    await expect
-      .poll(async () => (await right.boundingBox())!.width, { timeout: 5000 })
-      .toBeGreaterThan(250);
-    expect((await page.getByTestId("pane-center").boundingBox())!.width).toBeLessThan(centerWidth);
-    await toggle.click();
     await expect(right).toHaveAttribute("data-collapsed", "true");
-    await expect
-      .poll(async () => (await right.boundingBox())!.width, { timeout: 5000 })
-      .toBeLessThan(5);
+    await expect.poll(width, { timeout: 5000 }).toBeLessThan(5);
 
     // Opening a file from the tree summons the viewer by itself.
     await page.getByTestId("folder-tree-row-README.md").click();

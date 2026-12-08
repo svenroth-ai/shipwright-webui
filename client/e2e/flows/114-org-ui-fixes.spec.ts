@@ -190,8 +190,8 @@ test.describe("Watched by on the task page", () => {
     const page = await context.newPage();
     const posted = await fakeWatch(page);
     await page.goto(`/tasks/${taskId}`);
-    await expect(page.getByTestId("mission-tabrow")).toBeVisible();
-    await expect(page.getByTestId("mission-tabrow").getByTestId("task-watch-chip")).toHaveCount(0);
+    await expect(page.getByTestId("phone-task-tabs")).toBeVisible();
+    await expect(page.getByTestId("phone-task-tabs").getByTestId("task-watch-chip")).toHaveCount(0);
     await page.getByTestId("pane-tab-info").tap();
     const chip = page.locator('[data-testid="task-watch-chip"]:visible');
     await expect(chip).toHaveText("Watched by nobody");
@@ -257,7 +257,7 @@ async function capture(browser: Browser, options: typeof PHONE | typeof DESKTOP,
     await shot(page, `${name}-${size}`);
     await context.close();
   }
-  const { context, page } = await fresh(`/tasks/${taskId}`, "mission-tabrow");
+  const { context, page } = await fresh(`/tasks/${taskId}`, size === "390" ? "phone-task-tabs" : "mission-tabrow");
   if (size === "390") await page.getByTestId("pane-tab-info").tap();
   const chip = page.locator('[data-testid="task-watch-chip"]:visible');
   await expect(chip).toBeVisible();

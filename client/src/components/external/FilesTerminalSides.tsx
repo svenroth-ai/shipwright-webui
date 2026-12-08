@@ -2,11 +2,14 @@
  * FilesTerminalSides — the left and right cards of the Files & Terminal row
  * (mission-desktop-style-v2 V8). Both REUSE the Mission tab's components: the
  * left card is the shared flat FolderTree (+ row context menu), the right card
- * is the shared MissionInfoSidebar with the segments Info | Viewer only. Their
+ * is the shared MissionInfoSidebar with the segments Info | Viewer. Their
  * heads are the shared 46px `.ft-head` band; the terminal in the middle is
- * composed by the page and untouched.
+ * composed by the page and untouched. A tablet without room for the file column
+ * shows the tree as a "Files" tab of the right card; a phone shows the right
+ * card as the file viewer, with a way back to the tree.
  */
 import { useEffect } from "react";
+import { ChevronLeft } from "lucide-react";
 import type { ExternalTask } from "../../lib/externalApi";
 import type { ViewerTarget } from "../../lib/viewerTarget";
 import { UNASSIGNED_PROJECT_ID } from "../../lib/projectIds";
@@ -16,17 +19,21 @@ import { useFocusMode } from "./focus-mode-context";
 import { useMissionAgents } from "../../hooks/useMissionAgents";
 import { AgentsDock } from "./mission/AgentsDock";
 import { MissionInfoSidebar } from "./mission/MissionInfoSidebar";
-import type { RightSegment } from "./PaneTabBar";
+import type { RightSegment } from "./compactPane";
 
-export function FilesCard({
-  task,
-  selectedPath,
-  onSelect,
-}: {
+interface FilesCardProps {
   task: ExternalTask;
   selectedPath: string | null;
   onSelect: (path: string) => void;
-}) {
+}
+
+export function FilesCard(props: FilesCardProps) {
+  // One tree on screen: the right card carries it while there is no file column.
+  const { filesInRight } = useFocusMode();
+  return filesInRight ? null : <FilesTree {...props} />;
+}
+
+function FilesTree({ task, selectedPath, onSelect }: FilesCardProps) {
   const unassigned = task.projectId === UNASSIGNED_PROJECT_ID;
   const project = useProject(unassigned ? "" : task.projectId).data;
   return (
@@ -51,10 +58,15 @@ interface ViewCardProps {
   onSegmentChange: (segment: RightSegment) => void;
   request: { target: ViewerTarget; nonce: number } | null;
   onActivePathChange: (path: string | null) => void;
+  selectedPath: string | null;
+  onSelect: (path: string) => void;
+  /** Phone: back from the viewer to the file list. */
+  onBack: () => void;
 }
 
-export function ViewCard({ task, compact, visible, segment, onSegmentChange, request, onActivePathChange }: ViewCardProps) {
-  const { viewer, sidebar } = useFocusMode();
+export function ViewCard({ task, compact, visible, segment, onSegmentChange, request, onActivePathChange, selectedPath, onSelect, onBack }: ViewCardProps) {
+  const { viewer, sidebar, filesInRight } = useFocusMode();
+  const files = filesInRight ? <FilesTree task={task} selectedPath={selectedPath} onSelect={onSelect} /> : undefined;
   // The Environment card's "Agents" pill (shared Info sidebar) needs its own controller here; no chat cards in this tab.
   const agents = useMissionAgents(visible ? task.taskId : null, task.state); // no scan for a tab nobody sees
   const closeAgents = agents.setOpen;
@@ -63,12 +75,18 @@ export function ViewCard({ task, compact, visible, segment, onSegmentChange, req
   const onCollapse = viewer.available ? viewer.toggle : sidebar.available ? sidebar.toggle : undefined;
   return (
     <aside className="ft-card ft-view flex h-full min-h-0 flex-col" data-testid="task-detail-viewer">
+      {compact && (
+        <button type="button" className="task-viewer-back" data-testid="viewer-back" onClick={onBack}>
+          <ChevronLeft size={18} aria-hidden="true" />
+          Files
+        </button>
+      )}
       <MissionInfoSidebar
         task={task}
         compact={compact}
         visible={visible}
         request={request}
-        embed={{ segment, onSegmentChange, headless: compact, onCollapse, onActivePathChange }}
+        embed={{ segment: compact ? "viewer" : segment, onSegmentChange, files, headless: compact, onCollapse, onActivePathChange }}
         agents={agents}
       />
       <AgentsDock task={task} controller={agents} />

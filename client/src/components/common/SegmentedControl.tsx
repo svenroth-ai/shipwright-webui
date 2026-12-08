@@ -8,6 +8,7 @@ import { useRef, type KeyboardEvent, type ReactNode } from "react";
 export interface Segment<T extends string> {
   value: T;
   label: ReactNode;
+  testId?: string;
 }
 
 interface Props<T extends string> {
@@ -42,6 +43,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
           aria-checked={o.value === value}
           tabIndex={o.value === value ? 0 : -1}
           className="sw-seg-item no-touch-halo"
+          data-testid={o.testId}
           onClick={() => onChange(o.value)}
         >
           {o.label}

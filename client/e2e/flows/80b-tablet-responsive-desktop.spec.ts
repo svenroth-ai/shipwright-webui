@@ -78,7 +78,7 @@ test.describe("Desktop non-regression (≥1024px)", () => {
     try {
       await page.goto(`/tasks/${taskId}`);
       await expect(page.getByTestId("task-detail-page")).toBeVisible();
-      await expect(page.getByTestId("pane-tab-bar")).toHaveCount(0);
+      await expect(page.getByTestId("phone-task-tabs")).toHaveCount(0);
       await expect(page.getByTestId("splitter-left")).toBeVisible();
       await expect(page.getByTestId("splitter-right")).toBeVisible();
     } finally {
@@ -155,7 +155,7 @@ test.describe("Breakpoint boundary — 1024px is desktop", () => {
       expect(box.height).toBeLessThan(SINGLE_LINE_HEIGHT_CEILING);
       await expect(display).toHaveAttribute("title", LONG_TITLE);
       // The desktop title branch renders here, not the tablet popover.
-      await expect(page.getByTestId("pane-tab-bar")).toHaveCount(0);
+      await expect(page.getByTestId("phone-task-tabs")).toHaveCount(0);
     } finally {
       await cleanupTask(request, taskId);
       await cleanupCwd(cwd);
