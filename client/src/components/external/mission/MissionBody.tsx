@@ -47,7 +47,7 @@ import { AgentsDock } from "./AgentsDock";
 import { useMissionAgents } from "../../../hooks/useMissionAgents";
 import { MissionInfoSidebar, type SidebarDocs } from "./MissionInfoSidebar";
 import { useIsCompactViewport } from "../../../hooks/useIsCompactViewport";
-import { TABLET_RIGHT_PX, missionSideFits, useTaskDetailLayout } from "../../../hooks/useTaskDetailLayout";
+import { TABLET_RIGHT_PX, useMissionSideFits, useTaskDetailLayout } from "../../../hooks/useTaskDetailLayout";
 import { MissionPhoneBody } from "./MissionPhoneBody";
 import {
   MissionCompactTabs,
@@ -76,6 +76,7 @@ const LEGACY_RAIL_KEYS = ["req", "spec", "tests", "review", "commit"] as const;
 export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView, onPhoneInfo }: Props) {
   const compact = useIsCompactViewport();
   const tabletColumns = useTaskDetailLayout().tablet && !compact;
+  const sideFits = useMissionSideFits();
   // The document tab in front in the Viewer (drives the rail highlight); the sidebar owns the tabs.
   const [activeNode, setActiveNode] = useState<string | null>(null);
   const [docRequest, setDocRequest] = useState<SidebarDocs["request"]>(null);
@@ -229,7 +230,7 @@ export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView
           hidden={compact && compactPanel !== "info"}
           data-testid="mission-panel-info"
         >
-          <MissionInfoSidebar key={task.taskId} task={task} compact={compact} visible={!compact || compactPanel === "info"} request={viewerRequest} agents={agents} docs={docs} column={tabletColumns ? { width: TABLET_RIGHT_PX, startsOpen: missionSideFits(window.innerWidth) } : undefined} />
+          <MissionInfoSidebar key={task.taskId} task={task} compact={compact} visible={!compact || compactPanel === "info"} request={viewerRequest} agents={agents} docs={docs} column={tabletColumns ? { width: TABLET_RIGHT_PX, startsOpen: sideFits } : undefined} />
         </div>
       </div>
       <AgentsDock task={task} controller={agents} />

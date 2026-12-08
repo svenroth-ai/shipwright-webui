@@ -93,6 +93,12 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
   const [focusKey, setFocusKey] = useState(0);
   const [liveW, setLiveW] = useState<number | null>(null);
   const [columnOpen, setColumnOpen] = useState<boolean | null>(null);
+  // Rotation changes the default; the choice made for the other one does not carry.
+  const [columnDefault, setColumnDefault] = useState(column?.startsOpen);
+  if (columnDefault !== column?.startsOpen) {
+    setColumnDefault(column?.startsOpen);
+    setColumnOpen(null);
+  }
   const collapsed = column ? !(columnOpen ?? column.startsOpen) : layout.collapsed;
   const setCollapsed = (next: boolean) => (column ? setColumnOpen(!next) : layout.setCollapsed(next));
 

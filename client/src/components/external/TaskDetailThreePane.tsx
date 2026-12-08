@@ -97,7 +97,8 @@ export function TaskDetailThreePane({
     setTabletRightChoice(null);
   }
   const tabletRightOpen = tabletRightChoice ?? plan?.rightStartsOpen ?? false;
-  const effLeftCollapsed = maxed || filesInRight || layout.leftCollapsed;
+  // The tablet columns are fixed: a desktop "collapsed" choice does not apply.
+  const effLeftCollapsed = maxed || filesInRight || (!tablet && layout.leftCollapsed);
   const effRightCollapsed = maxed || (tablet ? !tabletRightOpen : layout.rightCollapsed);
   const hideLeftSplitter = compact || maxed || filesInRight;
   const hideRightSplitter = compact || maxed || (tablet && !tabletRightOpen);
@@ -107,9 +108,9 @@ export function TaskDetailThreePane({
   const noLeft = maxed || filesInRight;
   const leftPx = noLeft
     ? 0
-    : layout.leftCollapsed
-      ? COLLAPSED_LEFT_PX
-      : tablet ? TABLET_LEFT_PX : layout.leftWidth;
+    : tablet
+      ? TABLET_LEFT_PX
+      : layout.leftCollapsed ? COLLAPSED_LEFT_PX : layout.leftWidth;
   const rightPx = effRightCollapsed ? 0 : tablet ? TABLET_RIGHT_PX : layout.rightWidth;
   const leftPct = noLeft ? 0 : clampPct((leftPx / total) * 100, 3, 50);
   const rightPct = clampPct((rightPx / total) * 100, 0, 50);
@@ -236,6 +237,7 @@ export function TaskDetailThreePane({
         </Panel>
         <PaneSplitter
           hidden={hideLeftSplitter}
+          fixed={tablet}
           testId="splitter-left"
           ariaValueMin={LEFT_MIN}
           ariaValueMax={LEFT_MAX}
@@ -255,6 +257,7 @@ export function TaskDetailThreePane({
         </Panel>
         <PaneSplitter
           hidden={hideRightSplitter}
+          fixed={tablet}
           testId="splitter-right"
           ariaValueMin={RIGHT_MIN}
           ariaValueMax={RIGHT_MAX}

@@ -97,6 +97,15 @@ describe("tablet columns", () => {
     expect(localStorage.getItem(STORAGE_KEYS.rightCollapsed)).toBe("false");
   });
 
+  it("ignores a desktop 'files collapsed' choice and cannot be dragged", () => {
+    localStorage.setItem(STORAGE_KEYS.leftCollapsed, "true");
+    restore = installViewport({ width: 1180, touch: true });
+    render(shell(1050));
+    expect(collapsed("pane-left")).toBe(false);
+    expect(screen.getByTestId("splitter-left")).toHaveAttribute("data-panel-resize-handle-enabled", "false");
+    expect(screen.getByTestId("splitter-right")).toHaveAttribute("data-panel-resize-handle-enabled", "false");
+  });
+
   it("desktop with a mouse: viewer stays open and there is no viewer button", () => {
     restore = installViewport({ width: 1440 });
     render(shell(1200));

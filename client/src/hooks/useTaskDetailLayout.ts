@@ -7,6 +7,8 @@
  *            for the terminal. Nothing here is persisted.
  *   desktop  mouse from 1024px up: today's three columns and saved widths.
  */
+import { useSyncExternalStore } from "react";
+
 import { useIsCompactViewport } from "./useIsCompactViewport";
 import { useInputMode, useWidthClass } from "./useWidthClass";
 
@@ -31,9 +33,21 @@ export function tabletColumnPlan(width: number, gutter: number): TabletColumnPla
   };
 }
 
-/** Mission's tablet columns: icon rail, page padding and gaps take 168px. */
+/** What the Mission tab spends beside its columns: icon rail, page padding, gaps. */
+const MISSION_CHROME_PX = 168;
+
 export function missionSideFits(viewportWidth: number): boolean {
-  return viewportWidth - 168 - TABLET_LEFT_PX - TABLET_RIGHT_PX >= TERMINAL_MIN_PX;
+  return viewportWidth - MISSION_CHROME_PX - TABLET_LEFT_PX - TABLET_RIGHT_PX >= TERMINAL_MIN_PX;
+}
+
+const subscribeResize = (onChange: () => void) => {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+};
+
+/** Re-evaluated on rotation and resize. */
+export function useMissionSideFits(): boolean {
+  return useSyncExternalStore(subscribeResize, () => missionSideFits(window.innerWidth), () => true);
 }
 
 export function useTaskDetailLayout(): { phone: boolean; tablet: boolean } {
