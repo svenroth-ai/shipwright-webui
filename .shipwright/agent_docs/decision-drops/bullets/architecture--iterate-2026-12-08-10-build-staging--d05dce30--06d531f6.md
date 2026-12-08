@@ -1,0 +1,1 @@
+- **iterate-2026-12-08-10-build-staging** (2026-12-08): Data-flow — client/dist is no longer a build target: vite writes to a per-process dist.staging-<pid>, the gates run there, and client/build/promote.mjs moves a passing build in file by file, start page last. → decision_log (ADR via Run-ID: iterate-2026-12-08-10-build-staging)

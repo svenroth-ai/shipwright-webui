@@ -1,0 +1,106 @@
+{
+  "run_id": "iterate-2026-12-08-10-build-staging",
+  "date": "2026-12-08T13:59:31.278292Z",
+  "event_at": "2026-12-08T13:55:13.706750+00:00",
+  "type": "bug",
+  "complexity": "medium",
+  "prior_source": "history",
+  "branch": "iterate/campaign-mobile-app--10",
+  "spec": ".shipwright/planning/iterate/campaigns/mobile-app/sub-iterates/10-build-staging.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-08-10-build-staging",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "a build that fails the budget gate leaves dist byte for byte unchanged and says so",
+        "disposition": "tested",
+        "evidence": "client/build/staging.test.ts 'a build that fails the budget leaves dist byte for byte as it was and says so' PASSED",
+        "category": "integration"
+      },
+      {
+        "behavior": "a build that does not compile leaves dist unchanged",
+        "disposition": "tested",
+        "evidence": "client/build/staging.test.ts 'a build that does not compile leaves dist as it was' PASSED",
+        "category": "integration"
+      },
+      {
+        "behavior": "a passing build leaves exactly the new files and no staging folder",
+        "disposition": "tested",
+        "evidence": "client/build/staging.test.ts 'a passing build fills dist with exactly the new files' PASSED; client/build/promote.test.ts 'leaves exactly the new files' PASSED",
+        "category": "integration"
+      },
+      {
+        "behavior": "files held open by a running server are replaced",
+        "disposition": "tested",
+        "evidence": "client/build/promote.test.ts 'replaces files that a running server holds open' PASSED (Windows)"
+      },
+      {
+        "behavior": "the start page is waited for while the server reads it",
+        "disposition": "tested",
+        "evidence": "client/build/promote.test.ts 'waits for the server to finish reading the start page' PASSED"
+      },
+      {
+        "behavior": "after every step the start page exists and its files exist",
+        "disposition": "tested",
+        "evidence": "client/build/promote.test.ts 'always has a start page whose files exist' and 'also when open files force the move-aside path' PASSED"
+      },
+      {
+        "behavior": "a failed switch is undone and reported; an unrestorable file is named",
+        "disposition": "tested",
+        "evidence": "client/build/promote.test.ts 'the served folder exactly as it was' cases, 'says so when it cannot put the old state back', 'names a file that was moved aside' PASSED"
+      },
+      {
+        "behavior": "an old file that cannot be removed is warned about and the marker withheld",
+        "disposition": "tested",
+        "evidence": "client/build/promote.test.ts 'an old file that cannot be removed' PASSED"
+      },
+      {
+        "behavior": "files outside the project or with pruning off are not deleted",
+        "disposition": "tested",
+        "evidence": "client/build/promote.test.ts 'prunes only where Vite would' and 'keeps files the build did not write' PASSED"
+      },
+      {
+        "behavior": "staging folders of finished builds are swept, others kept",
+        "disposition": "tested",
+        "evidence": "client/build/promote.test.ts 'removes the folders of finished builds' PASSED"
+      },
+      {
+        "behavior": "a failed client build message names the state of client/dist",
+        "disposition": "tested",
+        "evidence": "scripts/start-server-production.test.mjs and .sh.test.mjs 'a failed client build says what happened to client/dist' PASSED"
+      },
+      {
+        "behavior": "the PowerShell start script run to its failure branch",
+        "disposition": "untestable",
+        "reason_code": "requires-interactive-tty",
+        "reason": "script execution is disabled by the machine policy and the branch waits for Enter; covered structurally and by the parser"
+      }
+    ],
+    "counts": {
+      "testable": 11,
+      "tested": 11,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 2,
+      "covered_acs": 2
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/delivery-performance --reporter=list,json",
+    "exit_code": 0,
+    "tests_run": 45,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--10\\.shipwright\\runs\\iterate-2026-12-08-10-build-staging\\surface_verification.log",
+    "timestamp": "2026-12-08T13:57:48.599Z",
+    "attempts": 1
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": []
+}
