@@ -95,15 +95,15 @@ html[data-width="compact"][data-kbd-open] .sw-toasts { bottom: calc(var(--app-bo
 .sw-toast button:focus-visible { outline: 2px solid var(--nav-active-rail); outline-offset: -2px; }
 
 /* ── segmented control ───────────────────────────────────────────────────── */
-.sw-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--color-muted-bg); }
+.sw-seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--g200); }
 .sw-seg-item {
   display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 6px;
-  min-height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--color-muted);
+  min-height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--g700); /* not --body: it turns light on photo pages */
 }
-.sw-seg-item[aria-checked="true"] { background: var(--color-surface); color: var(--color-text); box-shadow: 0 1px 3px rgba(0, 0, 0, .16); }
+.sw-seg-item[aria-checked="true"] { background: var(--color-surface); color: var(--color-text); font-weight: 600; box-shadow: 0 1px 2px rgba(28, 25, 23, .1), 0 1px 4px rgba(28, 25, 23, .18); }
 .sw-seg-item:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 @media (pointer: coarse) {
-  .sw-seg-item { min-height: 44px; min-width: 44px; }
+  .sw-seg-item { min-height: 44px; min-width: 44px; font-size: 16px; line-height: 22px; }
 }
 
 /* command search inside a sheet: the field stays put while the list scrolls */

@@ -13,6 +13,8 @@ Run-ID: iterate-2026-12-08-9-settings-diag-more. Spec: ../iterate/2026-12-08-9-s
 
 - Re-review before merge: cards a wide screen showed stay mounted and hidden behind the phone list, so a rotation keeps typed input (fixed); the switch has forced-colours and disabled styles; the phone GPU help describes the switch instead of labelling it (fixed). Task states and Standalone view keep their own card style, because the shared one would change their desktop corner radius and shadow. The switch's off track stays: the prototype's is lighter.
 
+- Visual review of 74a8261e (FAIL): the shared segmented control has a visible track and a semibold active pill; drop-downs on touch carry one chevron style; tablet buttons are drawn at 44px (fixed). Left for a decision because they would give a shared element a second look: button label size (primary button), task state chips (shared badge).
+
 ## Self-Review
 All seven items pass: spec compliance, error handling, security basics (no new input path), test quality, performance, naming and structure, affected boundaries (the card address; no serialized format changed).
 

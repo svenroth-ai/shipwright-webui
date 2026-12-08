@@ -98,7 +98,7 @@ export default function DiagnosticsPage() {
                   label="Supported?"
                   value={
                     <span
-                      className="inline-flex items-center rounded-[999px] font-semibold"
+                      className="diag-chip inline-flex items-center rounded-[999px] font-semibold"
                       style={{
                         padding: "2px 10px",
                         fontSize: "12px",

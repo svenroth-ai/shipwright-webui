@@ -275,7 +275,7 @@ function StateBadge({
   const c = palette[state];
   return (
     <span
-      data-testid={testId}
+      data-testid={testId} className="actions-state" data-state={state}
       style={{
         fontSize: "12px",
         fontWeight: 700,

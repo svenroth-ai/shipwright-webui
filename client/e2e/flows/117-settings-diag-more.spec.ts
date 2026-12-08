@@ -209,6 +209,22 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
 test.describe("tablet", { tag: ["@FR-01.38"] }, () => {
   test.use({ hasTouch: true, isMobile: true, viewport: TABLET });
 
+  test("buttons are drawn at touch height, drop-downs have the chevron and the active segment stands out", async ({ page }) => {
+    await open(page, "/settings");
+    await page.getByTestId("task-state-add").click();
+    const drawn = [page.getByTestId("task-state-add"), page.getByTestId("stack-profiles-create-btn"), page.getByRole("button", { name: "Move up" }).first()];
+    for (const button of drawn) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const select = page.getByTestId("settings-terminal-appearance-select");
+    await expect(select).toHaveCSS("appearance", "none");
+    await expect(select).toHaveCSS("background-image", /svg/);
+    const group = page.getByRole("radiogroup", { name: "Runtime" });
+    await expect(group).toHaveCSS("background-color", "rgb(231, 229, 228)");
+    await expect(group.getByRole("radio", { checked: true })).toHaveCSS("font-weight", "600");
+    await expect(group.getByRole("radio", { checked: true })).toHaveCSS("font-size", "16px");
+    await expect(group.getByRole("radio", { checked: false })).toHaveCSS("color", "rgb(68, 64, 60)");
+    await expect(page.locator(".actions-state").first()).toHaveCSS("color", "rgb(68, 64, 60)");
+  });
+
   test("Settings shows every card on one page with touch sizes", async ({ page }) => {
     await open(page, "/settings");
     for (const [, , testId] of CARDS) await expect(page.getByTestId(testId)).toBeVisible();
