@@ -61,7 +61,8 @@ export function ShipsLogSpecsTabs({ requirements, iterateSpecs, onOpen, query = 
     } else if (column) {
       column.scrollTop = 0;
     }
-  }, [searching]);
+    // the counts: scroll again once a late document list has rendered
+  }, [searching, iterateSpecs.length]);
 
   const filteredIterate = useMemo(() => {
     const q = query.trim().toLowerCase();

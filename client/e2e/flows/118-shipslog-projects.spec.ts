@@ -73,8 +73,16 @@ test.afterEach(async ({ request }) => {
   await cleanupProject(request, project);
 });
 
-/** The isolated stack has no organisation: the sidebar's org-chart read is a 404. */
-const unexpected = (errors: string[]) => errors.filter((e) => !e.includes("status of 404"));
+/** Console errors and 404 answers, except the org chart a stack without an organisation answers 404. */
+function watch(page: Page): () => string[] {
+  const errors = watchForErrors(page);
+  const missing: string[] = [];
+  page.on("response", (r) => {
+    const path = new URL(r.url()).pathname;
+    if (r.status() === 404 && path !== "/api/org/org-chart") missing.push(`404 ${path}`);
+  });
+  return () => [...errors.filter((e) => !e.includes("status of 404")), ...missing];
+}
 
 async function openLog(page: Page): Promise<void> {
   await page.goto(`/projects/${project.projectId}/log`);
@@ -112,7 +120,7 @@ test.describe("desktop", { tag: ["@FR-01.38"] }, () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   test("columns align, the right column is 392px, details open in place, search filters", async ({ page }) => {
-    const errors = watchForErrors(page);
+    const problems = watch(page);
     await openLog(page);
     await expectAligned(page);
     const docs = await page.getByTestId("shipslog-docs-panel").boundingBox();
@@ -129,7 +137,7 @@ test.describe("desktop", { tag: ["@FR-01.38"] }, () => {
     await page.getByTestId("shipslog-iterate-search").fill("anchor");
     await expect(page.getByText("2026-07-01-anchor-chain.md")).toBeVisible();
     await expect(page.getByText("2026-07-02-sail-plan.md")).toHaveCount(0);
-    expect(unexpected(errors)).toEqual([]);
+    expect(problems()).toEqual([]);
   });
 });
 
@@ -180,8 +188,23 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
     await expect(page.getByTestId("create-menu-register-manually")).toBeVisible();
   });
 
+  test("Projects: a project without a grade offers Grade it, and + opens the wizard", async ({ page, request }) => {
+    const plain = await seedProject(request, { name: "Spec 118 ungraded" });
+    try {
+      await page.goto("/projects");
+      const gradeIt = page.getByTestId(`projects-gradeit-${plain.projectId}`);
+      await gradeIt.tap();
+      await expect(page).toHaveURL(/\/wizard\/grade/);
+      await page.goto("/projects");
+      await page.getByTestId("projects-create-button").tap();
+      await expect(page).toHaveURL(/\/wizard$/);
+    } finally {
+      await cleanupProject(request, plain);
+    }
+  });
+
   test("Projects: open, settings, remove and create are all reachable", async ({ page }) => {
-    const errors = watchForErrors(page);
+    const problems = watch(page);
     const id = project.projectId;
     await page.goto("/projects");
     const card = page.getByTestId(`projects-card-${id}`);
@@ -191,6 +214,13 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
     await card.scrollIntoViewIfNeeded();
     expect(await measure(page, "smallTargets(44)")).toEqual([]);
     expect(await measure(page, "smallText(12)")).toEqual([]);
+
+    // Density: the header toggle works by touch.
+    const density = page.getByTestId("density-toggle");
+    const before = await density.getAttribute("aria-pressed");
+    await density.tap();
+    await expect(density).not.toHaveAttribute("aria-pressed", before ?? "");
+    await density.tap();
 
     // Settings: a bottom sheet; what was typed survives turning the phone.
     await page.getByTestId(`projects-settings-${id}`).tap();
@@ -203,6 +233,9 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await measure(page, "smallFields(16)")).toEqual([]);
     await expect(page.getByTestId("project-settings-save")).toBeInViewport();
+    await expect(page.getByTestId(`actions-config-file-${id}`)).toBeAttached();
+    await page.getByTestId(`actions-config-reset-${id}`).scrollIntoViewIfNeeded();
+    expect(await measure(page, "smallTargets(44)")).toEqual([]);
     await page.getByTestId("project-settings-cancel").tap();
     await expect(sheet).toHaveCount(0);
 
@@ -211,12 +244,14 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
     const remove = page.getByTestId("project-remove-dialog");
     await expect(remove).toHaveAttribute("data-detent", "half");
     await expect(page.getByTestId("project-remove-confirm")).toBeInViewport();
+    // polled: the sheet is still sliding up when it first counts as visible
+    await expect.poll(() => measure(page, "smallTargets(44)")).toEqual([]);
     await page.getByTestId("project-remove-cancel").tap();
     await expect(remove).toHaveCount(0);
     await expect(card).toBeVisible();
 
     await page.getByTestId(`projects-open-${id}`).tap();
     await expect(page).toHaveURL(new RegExp(`/projects/${id}/log`));
-    expect(unexpected(errors)).toEqual([]);
+    expect(problems()).toEqual([]);
   });
 });

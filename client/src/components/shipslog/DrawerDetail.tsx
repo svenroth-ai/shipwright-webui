@@ -58,7 +58,7 @@ export function DrawerDetail({ projectId, data }: { projectId: string; data: Com
             aria-label={`Grade trend from ${trend[0]} to ${trend[trend.length - 1]}`}
           >
             {trend.map((v, i) => (
-              <i key={i} style={{ height: `${Math.min(100, Math.max(12, Math.round(((v - 40) / 60) * 100)))}%` }} />
+              <i key={i} style={{ height: `${Math.min(100, Math.max(6, v))}%` }} />
             ))}
           </span>
           <span className="sl-meta">

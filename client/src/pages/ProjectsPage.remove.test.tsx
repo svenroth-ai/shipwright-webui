@@ -93,14 +93,23 @@ describe('ProjectsPage — remove a project', () => {
   });
 
   // @covers FR-01.38
-  it('a dialog closed during a slow delete does not block the next removal', async () => {
+  it('a slow delete stays "Removing" when reopened and does not block another project', async () => {
     const deleted: string[] = [];
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => { release = resolve; });
+    const project = (id: string, name: string) => ({
+      id, name, path: `/tmp/${id}`, profile: 'custom', status: 'active',
+      lastActive: '2026-04-10T10:00:00Z', createdAt: '2026-04-01T00:00:00Z',
+    });
     server.use(
+      http.get('/api/projects', () => HttpResponse.json({ data: [project('proj-1', 'First'), project('proj-2', 'Second')] })),
       http.delete('/api/projects/:id', async ({ params }) => {
         deleted.push(String(params.id));
-        if (deleted.length === 1) await held;
+        if (params.id === 'proj-1') {
+          await held;
+          return HttpResponse.json({ error: 'disk busy' }, { status: 500 });
+        }
+        await new Promise<void>(() => {});
         return HttpResponse.json({ success: true });
       }),
     );
@@ -108,16 +117,20 @@ describe('ProjectsPage — remove a project', () => {
     await userEvent.click(await screen.findByTestId('projects-delete-proj-1'));
     await userEvent.click(await screen.findByTestId('project-remove-confirm'));
     await userEvent.click(screen.getByTestId('project-remove-cancel'));
-    // Reopened while the first delete is still on its way: no second send.
     await userEvent.click(screen.getByTestId('projects-delete-proj-1'));
+    expect(await screen.findByTestId('project-remove-confirm')).toBeDisabled();
+    await userEvent.click(screen.getByTestId('project-remove-cancel'));
+
+    await userEvent.click(screen.getByTestId('projects-delete-proj-2'));
     await userEvent.click(await screen.findByTestId('project-remove-confirm'));
-    expect(deleted).toEqual(['proj-1']);
+    expect(deleted).toEqual(['proj-1', 'proj-2']);
+
+    // The first one fails now: the open dialog of the second is left alone, and
+    // the failure is there when the first is opened again.
     release();
     await userEvent.click(screen.getByTestId('project-remove-cancel'));
-    await waitFor(async () => {
-      await userEvent.click(screen.getByTestId('projects-delete-proj-1'));
-      await userEvent.click(screen.getByTestId('project-remove-confirm'));
-      expect(deleted.length).toBeGreaterThan(1);
-    });
+    await userEvent.click(screen.getByTestId('projects-delete-proj-1'));
+    expect(await screen.findByTestId('project-remove-error')).toHaveTextContent('Remove failed');
+    expect(screen.getByTestId('project-remove-confirm')).toBeEnabled();
   });
 });

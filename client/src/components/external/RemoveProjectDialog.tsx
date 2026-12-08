@@ -4,7 +4,7 @@
  * says that the files on disk stay. A half-height bottom sheet on a phone, a
  * centred dialog elsewhere.
  */
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Trash2 } from "lucide-react";
 
@@ -23,37 +23,41 @@ export function RemoveProjectDialog({
   onClose: () => void;
 }) {
   const remove = useDeleteProject();
-  // The projects whose delete is on its way: one send each, also on a fast
-  // double tap or after closing and reopening the dialog during a slow request.
+  // Per project, so that a dialog closed during a slow delete and opened again
+  // still says "Removing…" (or why it failed). The ref blocks a second send on a
+  // double tap, before the state has rendered.
   const sending = useRef(new Set<string>());
+  const [status, setStatus] = useState<Record<string, { pending: boolean; error?: string }>>({});
   const shown = useRef<string | null>(null);
   shown.current = project?.id ?? null;
 
   if (!project) return null;
   const title = `Remove ${project.name}?`;
 
-  const close = () => {
-    remove.reset();
-    onClose();
-  };
-
   async function confirmRemove() {
     if (!project || sending.current.has(project.id)) return;
     const id = project.id;
     sending.current.add(id);
+    setStatus((all) => ({ ...all, [id]: { pending: true } }));
     try {
       await remove.mutateAsync(id);
       // Close only the dialog of this project; another one may be open by now.
-      if (shown.current === id) close();
-    } catch {
-      // shown in the dialog through remove.error
+      if (shown.current === id) onClose();
+      setStatus((all) => ({ ...all, [id]: { pending: false } }));
+    } catch (err) {
+      setStatus((all) => ({ ...all, [id]: { pending: false, error: err instanceof Error ? err.message : String(err) } }));
     } finally {
       sending.current.delete(id);
     }
   }
 
-  const failed = remove.isError && remove.variables === project.id;
-  const pending = remove.isPending && remove.variables === project.id;
+  const { pending = false, error } = status[project.id] ?? {};
+  // Closing forgets a failure; a running delete keeps its state.
+  const close = () => {
+    const id = project.id;
+    setStatus((all) => (all[id]?.pending ? all : { ...all, [id]: { pending: false } }));
+    onClose();
+  };
 
   return (
     <FormDialog
@@ -89,9 +93,9 @@ export function RemoveProjectDialog({
             </p>
           )}
           <p>Project files on disk (and Claude transcripts) are NOT deleted.</p>
-          {failed && (
+          {error && (
             <p role="alert" className="ps-error" data-testid="project-remove-error">
-              Remove failed: {remove.error instanceof Error ? remove.error.message : String(remove.error)}
+              Remove failed: {error}
             </p>
           )}
         </div>
