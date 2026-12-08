@@ -74,7 +74,8 @@ test.describe("Phone new-task modal touch safety (<768px, touch)", () => {
     });
     const { data: p } = (await created.json()) as { data: { id: string } };
     try {
-      await page.goto("/settings");
+      // A phone shows one Settings card per page (FR-01.38); the Upload control is on the actions card.
+      await page.goto("/settings/actions");
       await expect(page.getByTestId("settings-page")).toBeVisible();
       const uploadLabel = page.getByTestId(`actions-config-file-${p.id}`).locator("..");
       const uploadBox = (await uploadLabel.boundingBox())!;
