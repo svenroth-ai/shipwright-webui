@@ -1,6 +1,6 @@
 /*
  * FormDialog — a form dialog that is a full-height bottom sheet on a phone
- * (FR-01.38) and the centred dialog everywhere else.
+ * (FR-01.38), and also on a tablet with `sheetOnTouch`; else the centred dialog.
  *
  * `children` is the same form in both: its first child is the scrolling field
  * list, its last child the button bar. `header` is the desktop dialog's header
@@ -13,7 +13,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useState, type ReactNode } from "react";
 
-import { useWidthClass } from "../../hooks/useWidthClass";
+import { useInputMode, useWidthClass } from "../../hooks/useWidthClass";
 import { Sheet } from "./Sheet";
 
 interface Props {
@@ -27,6 +27,8 @@ interface Props {
   header: ReactNode;
   /** "form" = the grey-beige form ground, "plain" = white. */
   ground?: "form" | "plain";
+  /** Also use the sheet on a tablet (any touch device). */
+  sheetOnTouch?: boolean;
   children: ReactNode;
 }
 
@@ -39,9 +41,12 @@ export function FormDialog({
   className,
   header,
   ground = "form",
+  sheetOnTouch = false,
   children,
 }: Props) {
-  const compactNow = useWidthClass() === "compact";
+  const narrow = useWidthClass() === "compact";
+  const touch = useInputMode() === "touch";
+  const compactNow = narrow || (sheetOnTouch && touch);
   const [atOpen, setAtOpen] = useState({ open, compact: compactNow });
   if (atOpen.open !== open) setAtOpen({ open, compact: compactNow });
   if (open ? atOpen.compact : compactNow) {

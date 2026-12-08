@@ -1,0 +1,168 @@
+/*
+ * row-card.css — the list row on a dark group panel (FR-01.38): the Inbox row,
+ * its hover buttons, three-dot button, swipe buttons and the pill row above the
+ * list. Shared primitives (RowMoreMenu, SwipeRow, PillRow). Explicit colours
+ * only: the rows sit on solid dark panels, never on a token that flips under
+ * `.on-photo`. Plain CSS so the states cannot be reordered by the utility sorter.
+ */
+
+/* ── the row ─────────────────────────────────────────────────────────────── */
+.rowc { container: rowc / inline-size; position: relative; border-radius: 10px; color: rgba(255, 255, 255, .95); }
+.rowc-card {
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .055);
+  cursor: pointer;
+}
+.rowc:hover .rowc-card,
+.rowc:focus-within .rowc-card,
+.rowc[aria-current="true"] .rowc-card { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .2); }
+.rowc[aria-current="true"] .rowc-card { box-shadow: inset 4px 0 0 rgba(255, 255, 255, .92); }
+
+.rowc-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "main meta more" "foot foot foot";
+  align-items: center;
+  column-gap: 16px;
+  min-height: 60px;
+  padding: 10px 8px 10px 16px;
+}
+.rowc-main { grid-area: main; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rowc-meta { grid-area: meta; display: flex; align-items: center; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+.rowc-more { grid-area: more; display: flex; justify-content: flex-end; }
+.rowc-zone { grid-area: zone; display: none; align-items: center; justify-content: flex-end; gap: 8px; }
+.rowc-foot { grid-area: foot; min-width: 0; }
+.rowc-foot:empty { display: none; }
+
+.rowc-head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.rowc-head > .inbox-chip { margin-top: 1px; }
+.rowc-title { margin: 0; flex: 1 1 0; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
+.inbox-row-title { text-align: left; color: inherit; cursor: pointer; text-underline-offset: 3px; }
+.rowc:hover .inbox-row-title,
+.rowc:focus-within .inbox-row-title { text-decoration: underline; }
+.rowc-excerpt { margin: 0; font-size: 12px; line-height: 16px; color: rgba(255, 255, 255, .72); overflow-wrap: anywhere; }
+.rowc-who { font-weight: 600; color: rgba(255, 255, 255, .92); }
+.rowc-who:hover { text-decoration: underline; }
+.rowc-message { margin: 0; padding-left: 8px; border-left: 2px solid rgba(255, 255, 255, .25); font-size: 13px; white-space: pre-wrap; color: rgba(255, 255, 255, .9); overflow-wrap: anywhere; }
+.rowc-age { font-size: 12px; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, .62); }
+
+.row-more {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, .7);
+  cursor: pointer;
+}
+.row-more:hover { background: rgba(255, 255, 255, .13); color: #fff; }
+.row-more:focus-visible,
+.inbox-row-title:focus-visible,
+.rowc-who:focus-visible { outline: 2px solid rgba(255, 255, 255, .85); outline-offset: 2px; }
+/* A mouse sees the three dots only on the row it points at or tabbed into. */
+html:not([data-input="touch"]):not([data-width="compact"]) .row-more { visibility: hidden; }
+html:not([data-input="touch"]) .rowc:is(:hover, :focus-within) .row-more,
+html:not([data-input="touch"]) .row-more[aria-expanded="true"] { visibility: visible; }
+
+/* Wide row with a mouse: a fixed, otherwise empty button zone instead of the dots. */
+@container rowc (min-width: 48rem) {
+  .rowc[data-zone] .rowc-in { grid-template-columns: minmax(0, 1fr) 14rem 13rem; grid-template-areas: "main zone meta" "foot foot foot"; }
+  .rowc[data-zone] .rowc-zone { display: flex; visibility: hidden; }
+  .rowc[data-zone] .rowc-more { display: none; }
+  .rowc[data-zone]:is(:hover, :focus-within, :has([aria-expanded="true"])) .rowc-zone { visibility: visible; }
+}
+/* Three buttons need more room; until then the three dots stand in. */
+@container rowc (min-width: 48rem) and (max-width: 53.99rem) {
+  .rowc[data-zone]:is(.is-rem, .is-ax) .rowc-in { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "main meta more" "foot foot foot"; }
+  .rowc[data-zone]:is(.is-rem, .is-ax) .rowc-zone { display: none; }
+  .rowc[data-zone]:is(.is-rem, .is-ax) .rowc-more { display: flex; }
+}
+@container rowc (min-width: 54rem) {
+  .rowc[data-zone].is-rem .rowc-in { grid-template-columns: minmax(0, 1fr) 19rem 16.5rem; }
+  .rowc[data-zone].is-ax .rowc-in { grid-template-columns: minmax(0, 1fr) 23rem 8rem; }
+}
+@container rowc (max-width: 44rem) {
+  .rowc-in { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main more" "meta meta" "foot foot"; row-gap: 8px; }
+  .rowc-meta { justify-content: flex-start; flex-wrap: wrap; }
+}
+
+/* Buttons on the dark row: quiet fill, the main one light (the page keeps one accent button). */
+.inbox-row-btn {
+  display: inline-flex;
+  height: 32px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: rgba(255, 255, 255, .13);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.inbox-row-btn:hover { background: rgba(255, 255, 255, .22); }
+.inbox-row-btn.is-primary { background: rgba(255, 255, 255, .92); color: #1c1917; font-weight: 600; }
+.inbox-row-btn.is-primary:hover { background: #fff; }
+.inbox-row-btn:disabled { opacity: .55; cursor: not-allowed; }
+.inbox-row-btn:focus-visible { outline: 2px solid rgba(255, 255, 255, .85); outline-offset: 2px; }
+.rowc-zone .ax-actions-wrap, .rowc-zone .ax-acts { flex-wrap: nowrap; }
+
+/* ── phone and tablet ────────────────────────────────────────────────────── */
+html[data-input="touch"] .row-more { width: 44px; height: 44px; }
+html[data-input="touch"] .rowc-more { align-self: center; }
+html[data-input="touch"] .inbox-row-btn { min-height: 44px; }
+html[data-width="compact"] .rowc-in { grid-template-columns: minmax(0, 1fr) 44px; grid-template-areas: "main more" "meta more" "foot foot"; row-gap: 8px; padding: 12px 4px 12px 12px; }
+html[data-width="compact"] .rowc-head { flex-direction: column; gap: 6px; }
+html[data-width="compact"] .rowc-title { flex: none; font-weight: 600; font-size: 15px; }
+html[data-width="compact"] .rowc-meta { justify-content: flex-start; flex-wrap: wrap; }
+
+/* A finger needs 44px: the title's tap area reaches above and below its line. */
+html[data-input="touch"] .rowc-in { padding-block: 12px; }
+html[data-input="touch"] .inbox-row-title { position: relative; }
+html[data-input="touch"] .inbox-row-title::after { content: ""; position: absolute; inset: -13px 0; }
+html[data-input="touch"] .rowc-meta { position: relative; z-index: 1; }
+html[data-input="touch"][data-width="compact"] .rowc-in { row-gap: 12px; }
+
+/* ── swipe ───────────────────────────────────────────────────────────────── */
+.swipe-row { position: relative; border-radius: 10px; overflow: hidden; }
+.swipe-slide { position: relative; }
+.swipe-panel { position: absolute; top: 0; bottom: 0; display: flex; overflow: hidden; }
+.swipe-panel--leading { left: 0; justify-content: flex-start; }
+.swipe-panel--trailing { right: 0; justify-content: flex-end; }
+.swipe-act {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+  cursor: pointer;
+}
+.swipe-act--strong { background: #292524; }
+.swipe-act--warn { background: #b54708; }
+.swipe-act--dark { background: #23262c; }
+.swipe-act:disabled { color: rgba(255, 255, 255, .55); }
+
+/* ── the three-dot menu as a popover ─────────────────────────────────────── */
+.sw-sheet--popover .row-menu { min-width: 220px; }
+
+/* ── pill row ────────────────────────────────────────────────────────────── */
+.toggle-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.toggle-pill { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border-radius: 9999px; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.toggle-pill-count { font-weight: 700; }
+html[data-input="touch"] .toggle-pill { height: 44px; }
+html[data-width="compact"] .toggle-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+html[data-width="compact"] .toggle-pill > span { order: -1; }
+html[data-width="compact"] .toggle-pill-count { font-size: 12px; }

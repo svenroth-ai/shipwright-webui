@@ -14,36 +14,41 @@
  * row of the question it answers (`watcherPlacement.ts`, `WatcherInboxItem`),
  * with this file's row in its `pair` or `plain` form.
  *
- * Each item is a Triage-look row with the purple assistant pill, a title and a
- * sentence; its Approve, Decline and Discuss (`AssistantItemActions`, dark
- * tone) are always visible, also on a phone (`.inbox-row.is-ax`,
- * `styles/assistant-items.css`). The title opens the light detail sheet with
- * the same three actions. The Inbox never writes into a session: Discuss only
- * navigates to the session's terminal.
+ * Each item is an Inbox row with the purple assistant pill, a title and a
+ * sentence; its Approve, Decline and Discuss are the row's actions (hover with
+ * a mouse, three dots or swipe on a phone or tablet, FR-01.38). Decline always
+ * asks for a reason first. The title opens the details with the same three
+ * actions. The Inbox never writes into a session: Discuss only navigates to the
+ * session's terminal.
  *
  * Presence gating (WU B1): no state file (404 `leadwright_absent`) shows
  * nothing; a state file or items subtree that cannot be read is said as such
  * (broken is not absent). A request that never reached the server adds no
  * banner of its own.
  */
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, CornerDownRight } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, CornerDownRight, MessageSquare, X } from "lucide-react";
 
-import { AssistantItemActions } from "../../components/assistant-items/AssistantItemActions";
-import { itemChip, itemSentence, itemTitle, showsReason } from "../../components/assistant-items/assistantItemModel";
+import { AssistantItemActions, useDiscuss } from "../../components/assistant-items/AssistantItemActions";
+import { approveLabel, canApprove, canDecline, canDiscuss, hasActions, itemChip, itemSentence, itemTitle, showsReason } from "../../components/assistant-items/assistantItemModel";
+import { DeclineDialog } from "../../components/assistant-items/DeclineReason";
+import { ItemDecisionNotes } from "../../components/assistant-items/ItemDecisionNotes";
+import { useItemDecision } from "../../components/assistant-items/useItemDecision";
+import { useDetailHost } from "../../components/common/detailSelection";
+import type { RowAction } from "../../components/common/RowMoreMenu";
+import { useInputMode } from "../../hooks/useWidthClass";
 import { ConsentLine } from "../../components/assistant-items/ConsentLine";
 import { WatcherItemLines, watcherQuestionId } from "../../components/assistant-items/WatcherItemLines";
 import { ApiError } from "../../lib/externalApi";
 import { formatRelativeTime } from "../../lib/formatTime";
 import type { AssistantItemView } from "../../lib/itemsApi";
+import { useDraft } from "../../lib/useDraft";
 import { AssistantItemDialog } from "./AssistantItemDialog";
+import { InboxRowFrame } from "./InboxRowFrame";
 
 // The Inbox reads the shared hook through this module (its tests replace it here).
 export { useAssistantItems } from "../../components/assistant-items/useAssistantItems";
-
-/** Clicks on interactive bits must not open the sheet. */
-const NO_OPEN = "button,a,textarea,label,[data-no-open]";
 
 /**
  * Where a row stands: in the "Your assistants" group (`group`), right under the Inbox row of the question it answers
@@ -52,66 +57,114 @@ const NO_OPEN = "button,a,textarea,label,[data-no-open]";
  */
 export type AssistantRowPlacement = { kind: "group" } | { kind: "pair"; describedBy: string } | { kind: "plain" };
 
-export function AssistantItemRow({ item, onOpen, placement = { kind: "group" } }: { item: AssistantItemView; onOpen: () => void; placement?: AssistantRowPlacement }) {
+export function AssistantItemRow({ item, onOpen, selected = false, placement = { kind: "group" } }: { item: AssistantItemView; onOpen: () => void; selected?: boolean; placement?: AssistantRowPlacement }) {
   const key = item.itemId;
   const pair = placement.kind === "pair";
   const describedBy = pair ? placement.describedBy : (watcherQuestionId(item) ?? undefined);
+  const actionsBase = `inbox-assistant-item-actions-${key}`;
+  const decision = useItemDecision(item);
+  const discuss = useDiscuss(item);
+  const touch = useInputMode() === "touch";
+  const [declineOpen, setDeclineOpen] = useDraft(`decline-open:row:${key}`, false);
+  const noteId = useId();
+  const blocked = decision.pending || decision.held;
+  const actions: RowAction[] = hasActions(item)
+    ? [
+        { id: "approve", label: approveLabel(item), icon: <Check size={18} />, tone: "strong", disabled: blocked || !canApprove(item), onSelect: decision.approve },
+        {
+          id: "decline",
+          label: "Decline…",
+          icon: <X size={18} />,
+          disabled: blocked || !canDecline(item),
+          onSelect: () => {
+            decision.reset();
+            setDeclineOpen(true);
+          },
+        },
+        { id: "discuss", label: "Discuss", icon: <MessageSquare size={18} />, disabled: decision.pending || !canDiscuss(item), onSelect: discuss },
+      ]
+    : [];
+
   return (
-    <div
-      role="listitem"
-      className={`triage-row inbox-row is-ax${pair ? " ax-pair" : ""} relative block rounded-[10px] border border-white/[0.09] bg-white/[0.055] text-white/95 transition-colors hover:border-white/20 hover:bg-white/10 focus-within:border-white/20 focus-within:bg-white/10`}
-      data-testid={`inbox-assistant-item-${key}`}
-      data-kind={item.kind}
-      data-placement={placement.kind}
-      aria-describedby={describedBy}
-      onClick={(e) => {
-        if ((e.target as HTMLElement).closest(NO_OPEN)) return;
-        onOpen();
-      }}
-    >
-      <div className="triage-row-in">
-        <div className="triage-row-main flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-          {pair && (
-            <span className="ax-pair-hook" aria-hidden="true" data-testid={`inbox-assistant-item-hook-${key}`}>
-              <CornerDownRight size={16} />
-            </span>
-          )}
-          <span className="inbox-chip is-assistant">{itemChip(item)}</span>
-          <h3 className="m-0 min-w-0 flex-1 basis-full text-sm font-medium leading-snug [overflow-wrap:anywhere] md:basis-0">
-            <button type="button" onClick={onOpen} aria-describedby={describedBy} data-nav-item data-testid={`inbox-assistant-item-title-${key}`} className="inbox-row-title text-left hover:underline focus-visible:underline">
-              {itemTitle(item)}
-            </button>
-          </h3>
-          <p className="m-0 basis-full text-[13px] text-white/75 [overflow-wrap:anywhere]">
-            <Link to={`/org/assistants/${encodeURIComponent(item.assistantId)}`} className="font-semibold text-white underline" data-testid={`inbox-assistant-item-open-${key}`}>
-              {item.assistantName}
-            </Link>{" "}
-            {itemSentence(item, { above: pair })}
-            {showsReason(item) && item.watcher == null && <span> {item.reason?.slice(0, 300)}</span>}
-          </p>
-          <WatcherItemLines item={item} tone="dark" testIdBase={`inbox-assistant-item-${key}`} question={!pair} />
-          <ConsentLine item={item} tone="dark" testIdBase={`inbox-assistant-item-${key}`} />
-          {item.messageText !== null && (
-            <p className="m-0 basis-full whitespace-pre-wrap border-l-2 border-white/25 pl-2 text-[13px] text-white/90 [overflow-wrap:anywhere]" data-testid={`inbox-assistant-item-message-${key}`}>
-              {item.messageText}
+    <>
+      <InboxRowFrame
+        rowKey={key}
+        testId={`inbox-assistant-item-${key}`}
+        className={`is-ax${pair ? " ax-pair" : ""}`}
+        dataAttrs={{ "data-kind": item.kind, "data-placement": placement.kind }}
+        describedBy={describedBy}
+        selected={selected}
+        onOpen={onOpen}
+        menuLabel={`Actions for ${itemTitle(item)}`}
+        actions={actions}
+        leading={["approve"]}
+        zone={<AssistantItemActions item={item} tone="dark" testIdBase={actionsBase} decision={decision} declineAs={touch ? "dialog" : "popover"} noteId={noteId} />}
+        main={
+          <>
+            {pair && (
+              <span className="ax-pair-hook" aria-hidden="true" data-testid={`inbox-assistant-item-hook-${key}`}>
+                <CornerDownRight size={16} />
+              </span>
+            )}
+            <div className="rowc-head">
+              <span className="inbox-chip is-assistant">{itemChip(item)}</span>
+              <h3 className="rowc-title">
+                <button type="button" onClick={onOpen} aria-describedby={describedBy} data-nav-item data-testid={`inbox-assistant-item-title-${key}`} className="inbox-row-title">
+                  <span className="inbox-row-clamp">{itemTitle(item)}</span>
+                </button>
+              </h3>
+            </div>
+            <p className="rowc-excerpt">
+              <Link to={`/org/assistants/${encodeURIComponent(item.assistantId)}`} className="rowc-who" data-testid={`inbox-assistant-item-open-${key}`}>
+                {item.assistantName}
+              </Link>{" "}
+              {itemSentence(item, { above: pair })}
+              {showsReason(item) && item.watcher == null && <span> {item.reason?.slice(0, 300)}</span>}
             </p>
-          )}
-        </div>
-        <div className="triage-row-actions" data-no-open data-testid={`inbox-row-actions-${key}`}>
-          <AssistantItemActions item={item} tone="dark" testIdBase={`inbox-assistant-item-actions-${key}`} />
-        </div>
-        <div className="triage-row-meta">
-          <span className="inbox-row-due" title={item.at}>
+            <WatcherItemLines item={item} tone="dark" testIdBase={`inbox-assistant-item-${key}`} question={!pair} />
+            <ConsentLine item={item} tone="dark" testIdBase={`inbox-assistant-item-${key}`} />
+            {item.messageText !== null && (
+              <p className="rowc-message" data-testid={`inbox-assistant-item-message-${key}`}>
+                {item.messageText}
+              </p>
+            )}
+          </>
+        }
+        meta={
+          <span className="rowc-age" title={item.at}>
             {formatRelativeTime(item.at)}
           </span>
-        </div>
-      </div>
-    </div>
+        }
+        foot={hasActions(item) ? <ItemDecisionNotes item={item} decision={decision} tone="dark" testIdBase={actionsBase} noteId={noteId} hideError={declineOpen} /> : null}
+      />
+      <DeclineDialog item={item} decision={decision} testIdBase={`inbox-row-decline-${key}`} open={declineOpen} onOpenChange={setDeclineOpen} />
+    </>
   );
 }
 
-export function AssistantItems({ items, error }: { items: AssistantItemView[]; error: unknown }) {
-  const [openId, setOpenId] = useState<string | null>(null);
+/** Which assistant item has its details open; shared by this group and the watcher rows in the project groups. */
+export function useOpenAssistantItem(): { openId: string | null; setOpenId: (id: string | null) => void } {
+  const host = useDetailHost();
+  const [local, setLocal] = useState<string | null>(null);
+  if (!host) return { openId: local, setOpenId: setLocal };
+  return {
+    openId: host.selected?.startsWith("a:") ? host.selected.slice(2) : null,
+    setOpenId: (id) => (id === null ? host.close() : host.open(`a:${id}`)),
+  };
+}
+
+export function AssistantItems({
+  items,
+  error,
+  isCollapsed = false,
+  onToggle,
+}: {
+  items: AssistantItemView[];
+  error: unknown;
+  isCollapsed?: boolean;
+  onToggle?: () => void;
+}) {
+  const { openId, setOpenId } = useOpenAssistantItem();
   if (items.length === 0 && error === null) return null;
   const open = items.find((i) => i.itemId === openId);
   return (
@@ -130,17 +183,22 @@ export function AssistantItems({ items, error }: { items: AssistantItemView[]; e
         </div>
       )}
       {items.length > 0 && (
-        <section className="inbox-group is-ax-group mb-4" aria-labelledby="inbox-assistant-items-head" data-testid="inbox-assistant-items-group">
+        <section className="inbox-group is-ax-group" aria-labelledby="inbox-assistant-items-head" data-testid="inbox-assistant-items-group">
           <div className="inbox-group-bar" aria-hidden="true" />
-          <h2 className="inbox-group-head m-0 px-3" id="inbox-assistant-items-head">
-            <span className="min-w-0 truncate">Your assistants</span>
-            <span className="inbox-group-count">{items.length}</span>
+          <h2 className="inbox-group-head m-0" id="inbox-assistant-items-head">
+            <button type="button" className="inbox-group-toggle flex min-w-0 items-center gap-2 pl-2 text-left" aria-expanded={!isCollapsed} onClick={onToggle} data-testid="inbox-assistant-items-toggle">
+              {isCollapsed ? <ChevronRight size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
+              <span className="min-w-0 truncate">Your assistants</span>
+              <span className="inbox-group-count">{items.length}</span>
+            </button>
           </h2>
-          <div className="inbox-group-cards" role="list">
-            {items.map((item) => (
-              <AssistantItemRow key={item.itemId} item={item} onOpen={() => setOpenId(item.itemId)} />
-            ))}
-          </div>
+          {!isCollapsed && (
+            <div className="inbox-group-cards" role="list">
+              {items.map((item) => (
+                <AssistantItemRow key={item.itemId} item={item} selected={item.itemId === openId} onOpen={() => setOpenId(item.itemId)} />
+              ))}
+            </div>
+          )}
         </section>
       )}
       {/* A sibling of the rows: a portaled dialog bubbles React events up the tree, and a row's click would reopen it. */}

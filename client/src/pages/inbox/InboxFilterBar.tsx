@@ -6,6 +6,7 @@
  * offers a filter that would show an empty page. Colour is not the only signal:
  * the active chip is also announced by aria-pressed.
  */
+import { PillRow } from "../../components/common/PillRow";
 import type { InboxFilter } from "./inboxRowModel";
 
 const LABEL: Record<InboxFilter, string> = {
@@ -31,25 +32,22 @@ export function InboxFilterBar({
   const kinds = (["awaiting", "reminders", "parked", "notices"] as const).filter((k) => counts[k] > 0);
   const chips: InboxFilter[] = ["all", ...kinds];
   return (
-    <div className="inbox-filter-bar" role="group" aria-label="Filter the Inbox" data-testid="inbox-filter-bar">
-      {chips.map((f) => (
-        <button
-          key={f}
-          type="button"
-          className="inbox-filter-chip"
-          aria-pressed={active === f}
-          onClick={() => onChange(f === active ? "all" : f)}
-          data-testid={`inbox-filter-${f}`}
-        >
-          <b>{counts[f]}</b> {LABEL[f]}
-        </button>
-      ))}
+    <PillRow
+      pills={chips.map((id) => ({ id, label: LABEL[id], count: counts[id] }))}
+      active={active}
+      onPress={(f) => onChange(f === active ? "all" : f)}
+      label="Filter the Inbox"
+      testId="inbox-filter-bar"
+      pillTestId={(f) => `inbox-filter-${f}`}
+      className="inbox-filter-bar"
+      pillClassName="inbox-filter-chip"
+    >
       {damagedLines > 0 && (
         <span className="inbox-filter-warn" data-testid="inbox-filter-damaged">
           <span aria-hidden="true">{"⚠"}</span>
           {damagedLines} damaged reminder {damagedLines === 1 ? "line" : "lines"}
         </span>
       )}
-    </div>
+    </PillRow>
   );
 }

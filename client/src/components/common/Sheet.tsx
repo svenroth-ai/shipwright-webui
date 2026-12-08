@@ -48,7 +48,10 @@ interface Props {
 
 function popoverStyle(anchor: HTMLElement): CSSProperties {
   const r = anchor.getBoundingClientRect();
-  return { top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) };
+  const right = Math.max(8, window.innerWidth - r.right);
+  // Little room below the button (a row near the bottom of a list): open upwards.
+  const below = window.innerHeight - r.bottom;
+  return below < 240 && r.top > below ? { top: "auto", bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, right };
 }
 
 export function Sheet({

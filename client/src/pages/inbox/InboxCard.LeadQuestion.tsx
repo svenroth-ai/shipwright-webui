@@ -18,10 +18,11 @@
  *
  * It sits on the LIGHT dialog sheet, so it reads the global light tokens.
  */
-import { useRef, useState, type MouseEvent } from "react";
+import { useRef, type MouseEvent } from "react";
 
 import { DESCRIPTION_MAX_LENGTH } from "../../components/external/NewIssueModal/SimpleFields";
 import { useAnswerLeadQuestion, useDismissInboxItem } from "../../hooks/useExternalInbox";
+import { useDraft } from "../../lib/useDraft";
 import type { LeadQuestionInboxItem } from "../../lib/leadQuestionApi";
 import { LeadQuestionTerminalDiscussRow } from "./InboxCard.LeadQuestion.TerminalDiscuss";
 
@@ -37,7 +38,8 @@ export function LeadAnswerPanel({
   item: LeadQuestionInboxItem;
   itemKey: string;
 }) {
-  const [answerText, setAnswerText] = useState("");
+  // A draft: turning the device rebuilds the details, the typed answer stays.
+  const [answerText, setAnswerText] = useDraft(`lead:${itemKey}`, "");
   const answerMutation = useAnswerLeadQuestion();
   const dismissMutation = useDismissInboxItem();
   const answerRef = useRef<HTMLTextAreaElement | null>(null);
@@ -77,7 +79,7 @@ export function LeadAnswerPanel({
         placeholder="Type your answer…"
         rows={3}
         maxLength={ANSWER_MAX_LENGTH}
-        className="mt-3 w-full resize-y rounded-[8px] border border-[var(--color-border)] bg-white px-2.5 py-2 text-[13px] text-[var(--color-text)]"
+        className="mt-3 w-full resize-y rounded-[8px] border border-[var(--color-border)] bg-white px-2.5 py-2 text-[13px] text-[var(--color-text)] pointer-coarse:text-[16px]"
         style={{ fontFamily: "inherit" }}
       />
 

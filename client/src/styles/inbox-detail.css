@@ -1,0 +1,123 @@
+/*
+ * inbox-detail.css — the Inbox page body with its detail panel, and the content
+ * of an entry's details (FR-01.38): side panel on a desktop and a tablet held
+ * sideways, bottom sheet otherwise. A light surface in both, so explicit
+ * colours (never a token that flips under `.on-photo`).
+ */
+
+/* ── page body ───────────────────────────────────────────────────────────── */
+.inbox-column { display: flex; flex-direction: column; gap: 16px; }
+/* Phone and tablet held upright: the filters lead, the banners follow. */
+.inbox-column[data-stack] .inbox-filter-bar { order: -1; }
+/* Phone header: the title alone, and a square + button. */
+html[data-width="compact"] [data-testid="inbox-header-count"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html[data-width="compact"] [data-testid="inbox-new-reminder"] { width: 44px; min-width: 44px; height: 44px; padding: 0; justify-content: center; }
+.inbox-panel {
+  --detail-bg: #edeae7;
+  flex: 0 0 min(48%, 38rem);
+  min-width: 0;
+  margin: 16px 16px 16px 0;
+  overflow-y: auto;
+  border-radius: 16px;
+  background: var(--detail-bg);
+  box-shadow: 0 2px 8px rgb(0 0 0 / .3), 0 16px 40px -12px rgb(0 0 0 / .45);
+}
+@media (min-width: 768px) {
+  .inbox-panel { margin: 24px 24px 24px 0; }
+}
+.inbox-panel:empty { display: none; }
+.inbox-body:has(.inbox-panel:not(:empty)) .inbox-column { max-width: none; margin: 0; padding-right: 16px; }
+
+/* ── the details ─────────────────────────────────────────────────────────── */
+.detail-frame { display: flex; flex-direction: column; color: #1c1917; overflow-wrap: anywhere; }
+.detail-frame:focus { outline: none; }
+.detail-frame--panel { min-height: 100%; }
+.detail-frame--sheet { --detail-bg: #fff; flex: 1 0 auto; min-height: 100%; }
+.detail-frame > * { flex-shrink: 0; margin-inline: 24px; }
+html[data-width="compact"] .detail-frame > * { margin-inline: 16px; }
+
+.detail-frame.detail-frame > .detail-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 16px 12px 24px;
+  border-bottom: 1px solid #c3b8ae;
+  background: var(--detail-bg);
+}
+.detail-heading { margin: 0; font-size: 16px; font-weight: 600; }
+.detail-close { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: 8px; color: #44403c; cursor: pointer; }
+.detail-close:hover { background: #d9d3cc; color: #1c1917; }
+html[data-input="touch"] .detail-close { width: 44px; height: 44px; }
+
+.detail-hero { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 16px; row-gap: 4px; justify-items: start; margin-top: 20px; }
+.detail-icon { grid-row: span 2; display: flex; width: 48px; height: 48px; align-items: center; justify-content: center; border-radius: 16px; background: #e4dfda; color: #44403c; }
+.detail-frame--sheet .detail-icon { background: #f3f1ee; }
+.detail-hero .inbox-dchip { font-weight: 500; letter-spacing: 0; text-transform: none; }
+html[data-width="compact"] .detail-icon[data-icon="assistant"] { border: 1px solid var(--assistant-line); background: var(--assistant-tint); color: var(--assistant); }
+.detail-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
+
+.detail-section { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.detail-label { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: #57534e; }
+.detail-text { margin: 0; font-size: 16px; line-height: 24px; }
+html[data-width="compact"] .detail-text { font-size: 14px; line-height: 20px; }
+.detail-ask-next { margin-top: 16px; padding-top: 12px; border-top: 1px solid #c3b8ae; }
+.detail-muted { margin: 8px 0 0; font-size: 13px; line-height: 20px; color: #57534e; }
+.detail-frame > .detail-muted { margin-top: 16px; }
+.detail-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.detail-option { display: inline-flex; align-items: center; padding: 4px 12px; border: 1px solid #c3b8ae; border-radius: 10px; background: #fff; font-size: 13px; font-weight: 500; }
+.detail-mono { max-height: 40vh; margin: 0; padding: 10px; overflow: auto; white-space: pre-wrap; border: 1px solid #c3b8ae; border-radius: 8px; background: #fff; font-size: 12.5px; line-height: 1.6; }
+.detail-quote { margin: 0; padding-left: 12px; border-left: 2px solid #c3b8ae; white-space: pre-wrap; font-size: 14px; }
+.detail-frame > .detail-note { display: flex; gap: 8px; margin-top: 16px; margin-bottom: 0; padding: 12px; border-left: 4px solid #8e847e; border-radius: 8px; background: #e4dfda; font-size: 13px; line-height: 20px; color: #44403c; }
+.detail-frame--sheet > .detail-note,
+.detail-frame--sheet .detail-facts { background: #f3f1ee; }
+.detail-note > svg { flex: none; margin-top: 2px; }
+
+.detail-facts { margin-top: 16px; margin-bottom: 0; border-radius: 8px; background: #e4dfda; }
+.detail-fact { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 16px; align-items: baseline; padding: 12px 16px; font-size: 14px; }
+.detail-fact + .detail-fact { border-top: 1px solid rgb(0 0 0 / .1); }
+.detail-fact dt { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: #57534e; }
+.detail-fact dd { margin: 0; min-width: 0; }
+html[data-width="compact"] .detail-fact { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+
+.detail-snooze { margin-top: 16px; padding: 12px; border: 1px solid #c3b8ae; border-radius: 8px; background: #e4dfda; }
+.detail-error { margin: 12px 24px 0; font-size: 13px; color: #b42318; }
+.detail-frame > [data-testid^="inbox-lead-panel-"] { margin-top: 16px; }
+
+.detail-frame.detail-frame > .detail-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: auto 0 0;
+  padding: 12px 24px;
+  border-top: 1px solid #c3b8ae;
+  background: var(--detail-bg);
+}
+.detail-frame > :nth-last-child(2) { margin-bottom: 20px; }
+.detail-foot .ax-actions-wrap { width: 100%; }
+.detail-foot .ax-acts { display: flex; gap: 12px; }
+.detail-foot .ax-btn2,
+.detail-foot .btn-primary { min-height: 36px; padding-inline: 16px; }
+html[data-input="touch"] .detail-foot :is(.ax-btn2, .btn-primary) { min-height: 44px; }
+html[data-width="compact"] .detail-frame.detail-frame > .detail-foot { padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+html[data-width="compact"] .detail-foot > :is(button) { flex: 1 1 40%; min-height: 48px; justify-content: center; }
+html[data-width="compact"] .detail-foot .ax-acts { flex-wrap: wrap; }
+html[data-width="compact"] .detail-foot .ax-acts > button { flex: 1 1 40%; min-height: 48px; justify-content: center; }
+
+/* ── decline and snooze forms in a sheet or dialog ───────────────────────── */
+.decline-form { display: flex; flex-direction: column; }
+.decline-bar { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.decline-sheet .decline-fields { padding: 8px 20px 12px; }
+.decline-sheet .decline-bar { margin: 0; padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #c3b8ae; }
+.sw-sheet .decline-sheet { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.form-sheet > .decline-sheet > .decline-form { flex: 1; min-height: 0; }
+.form-sheet .decline-fields { flex: 1; overflow-y: auto; }
+.form-sheet > .snooze-sheet { padding: 0 20px 20px; }

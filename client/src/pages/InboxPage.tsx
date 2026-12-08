@@ -11,11 +11,11 @@
  *   - InboxResumeButton   — "Answer in the terminal" navigation CTA (A19:
  *                           replaced the clipboard-copy path — writes nothing).
  *
- * Compact-row contract (iterate-2026-11-22-w2-inbox-triage-look): one Triage-
- * style row per entry; its hover / focus action is "Answer in the terminal";
- * a click opens the full text in a light dialog (the task is one click further:
- * "Open task"). No `<textarea>` in a row. Group-by-project structure and the
- * `(N open)` count are preserved.
+ * Row contract (FR-01.38): one row per entry; its actions appear on hover or
+ * focus with a mouse, behind a three-dot button and a swipe on a phone or tablet.
+ * A click opens the details: a panel right of the list on a desktop and a tablet
+ * held sideways, a bottom sheet otherwise. No `<textarea>` in a row.
+ * Group-by-project structure and the `(N open)` count are preserved.
  *
  * Load-bearing testids:
  *   inbox-page, inbox-empty, inbox-session-<uuid>, inbox-item-<toolUseId>,
@@ -31,6 +31,11 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, Plus } from "lucide-react";
+import { DetailProvider } from "../components/common/detailSelection";
+import { useDetailPanel } from "../hooks/useDetailPanel";
+import { useForgetDraftsOnLeave } from "../lib/useDraft";
+import { useWidthClass } from "../hooks/useWidthClass";
 import { InboxFilterBar } from "./inbox/InboxFilterBar";
 import { InboxGroupList } from "./inbox/InboxGroupList";
 import { InboxEmptyState } from "./inbox/InboxEmptyState";
@@ -56,9 +61,13 @@ import { applyProjectOrder, moveProject } from "../lib/triageProjectOrder";
 /** One stable empty list, so the placement memos do not recompute on every render while nothing waits. */
 const NO_WATCHERS: AssistantItemView[] = [];
 
+/** Fold key of the "Your assistants" panel, kept with the project folds. */
+const ASSISTANTS_GROUP = "_assistants";
+
 const NOT_SET_UP = "Reminders aren't set up on this machine. They come with the Shipwright plugins.";
 
 export default function InboxPage() {
+  useForgetDraftsOnLeave();
   const { projectGroups: sessionGroups, openCount: sessionCount, isLoading: sessionsLoading, tasksLoading, tasksById } = useInboxData();
   const view = useInboxViewState();
   // Reminders + expired parked triage (campaign reminders-webui, W3): one shared read, merged into the project groups.
@@ -148,9 +157,13 @@ export default function InboxPage() {
     setHeld((h) => new Map([...h, ...stale.map((id) => [id, now] as const)]));
     void qc.invalidateQueries({ queryKey: itemKeys.list });
   }, [anchors, projectGroups, placeable, qc]);
-  // The sheet of a watcher's item lives here, keyed by item id, so a proposal that moves between pair and plain keeps it.
-  const [watcherOpenId, setWatcherOpenId] = useState<string | null>(null);
-  const openWatcher = watchers.find((w) => w.itemId === watcherOpenId);
+  // One open entry for the whole page. A watcher item's details live here, keyed by item id, so a proposal that moves
+  // between pair and plain keeps them.
+  const [selected, setSelected] = useState<string | null>(null);
+  const openWatcher = watchers.find((w) => `a:${w.itemId}` === selected);
+  const withPanel = useDetailPanel();
+  const [panel, setPanel] = useState<HTMLElement | null>(null);
+  const phone = useWidthClass() === "compact";
   const onReorderProject = (movedId: string, overId: string): void => {
     // Move inside the FULL saved order (also projects with no open item today) so they keep their slot.
     const visible = orderedGroups.map((g) => g.projectId);
@@ -186,8 +199,9 @@ export default function InboxPage() {
               aria-describedby={reminders.problems.notSetUp ? "inbox-new-reminder-off" : undefined}
               title={reminders.problems.notSetUp ? NOT_SET_UP : undefined}
               data-testid="inbox-new-reminder"
+              aria-label={phone ? "New reminder" : undefined}
             >
-              + New reminder
+              {phone ? <Plus size={20} aria-hidden="true" /> : "+ New reminder"}
             </button>
             {/* A sibling, not a child: the button keeps its name "+ New reminder"; this is its description. */}
             {reminders.problems.notSetUp && (
@@ -201,61 +215,68 @@ export default function InboxPage() {
 
       {/* Body — the SAME box as the Triage page (same scroller padding, same
           .page-container), so the content's left edge does not jump when the
-          operator switches between the two pages. The Inbox is simply narrower:
-          its cards use the full page width like the Triage lanes. */}
-      <div className="sb-on-dark flex-1 overflow-y-auto pt-4 pb-10 md:pt-6">
-        <div className="page-container density-surface">
-          {isLoading && (
-            // on-photo-legibility: rides bare on the photo → flipping `--muted`.
-            <div className="text-sm" style={{ color: "var(--muted)" }}>
-              Loading…
+          operator switches between the two pages. With a panel, open details
+          sit right of the list, level with its top. */}
+      <DetailProvider selected={selected} onSelect={setSelected} panel={withPanel ? panel : null}>
+        <div className="inbox-body flex min-h-0 flex-1">
+          <div className="inbox-scroll sb-on-dark min-w-0 flex-1 overflow-y-auto pt-4 pb-10 md:pt-6">
+            <div className="page-container density-surface inbox-column" data-testid="inbox-list-column" data-stack={withPanel ? undefined : ""}>
+              {isLoading && (
+                // on-photo-legibility: rides bare on the photo → flipping `--muted`.
+                <div className="text-sm" style={{ color: "var(--muted)" }}>
+                  Loading…
+                </div>
+              )}
+
+              {/* What is wrong with the reminder answer, never as "nothing due" (mockup page 06). */}
+              <ReminderBanners problems={reminders.problems} nameOf={nameOf} onRetry={reminders.refetch} />
+              <MailFailedBanner />
+              <FoldReminders reminders={folds.reminders} error={folds.error} />
+              {created && (
+                <div className="inbox-banner is-ok" role="status" data-testid="inbox-reminder-created">
+                  <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <div className="inbox-banner-body">
+                    <b>Reminder created for {created.due}.</b> It shows up in the Inbox on that day.
+                  </div>
+                  <button type="button" onClick={() => setCreated(null)} aria-label="Dismiss">
+                    OK
+                  </button>
+                </div>
+              )}
+
+              {/* Filter pills (above the banners on a phone), then one dark panel per group. */}
+              {hasGroups && (
+                <InboxFilterBar counts={counts} active={activeFilter} onChange={setFilter} damagedLines={reminders.problems.corruptLines} />
+              )}
+              <AssistantItems
+                items={otherItems}
+                error={assistantItems.error}
+                isCollapsed={view.collapsed.has(ASSISTANTS_GROUP)}
+                onToggle={() => view.toggleCollapsed(ASSISTANTS_GROUP)}
+              />
+
+              {!isLoading && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && otherItems.length === 0 && (
+                <InboxEmptyState />
+              )}
+
+              {orderedGroups.length > 0 && (
+                <InboxGroupList
+                  groups={orderedGroups}
+                  tasksById={tasksById}
+                  collapsed={view.collapsed}
+                  onToggle={view.toggleCollapsed}
+                  onReorderProject={onReorderProject}
+                  reminderUi={reminderUi}
+                  onOpenWatcher={(id) => setSelected(`a:${id}`)}
+                />
+              )}
+              {/* A sibling of the rows: a portal bubbles React events up the tree, and a row's click would reopen it. */}
+              {openWatcher !== undefined && <AssistantItemDialog item={openWatcher} onClose={() => setSelected(null)} />}
             </div>
-          )}
-
-          {/* What is wrong with the reminder answer, never as "nothing due" (mockup page 06). */}
-          <ReminderBanners problems={reminders.problems} nameOf={nameOf} onRetry={reminders.refetch} />
-          <MailFailedBanner />
-          <FoldReminders reminders={folds.reminders} error={folds.error} />
-          <AssistantItems items={otherItems} error={assistantItems.error} />
-          {created && (
-            <div className="inbox-banner is-ok" role="status" data-testid="inbox-reminder-created">
-              <div className="inbox-banner-body">
-                <b>Reminder created for {created.due}.</b> It shows up in the Inbox on that day.
-              </div>
-              <button type="button" onClick={() => setCreated(null)} aria-label="Dismiss">
-                OK
-              </button>
-            </div>
-          )}
-
-          {!isLoading && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && otherItems.length === 0 && (
-            <InboxEmptyState />
-          )}
-
-          {/* Filter chips, then one dark-glass card per project (inbox-cards.css). */}
-          {hasGroups && (
-            <InboxFilterBar
-              counts={counts}
-              active={activeFilter}
-              onChange={setFilter}
-              damagedLines={reminders.problems.corruptLines}
-            />
-          )}
-          {orderedGroups.length > 0 && (
-            <InboxGroupList
-              groups={orderedGroups}
-              tasksById={tasksById}
-              collapsed={view.collapsed}
-              onToggle={view.toggleCollapsed}
-              onReorderProject={onReorderProject}
-              reminderUi={reminderUi}
-              onOpenWatcher={setWatcherOpenId}
-            />
-          )}
-          {/* A sibling of the rows: a portaled dialog bubbles React events up the tree, and a row's click would reopen it. */}
-          {openWatcher !== undefined && <AssistantItemDialog item={openWatcher} onClose={() => setWatcherOpenId(null)} />}
+          </div>
+          {withPanel && <aside ref={setPanel} className="inbox-panel" data-testid="inbox-detail-panel" />}
         </div>
-      </div>
+      </DetailProvider>
       {newOpen && (
         <NewReminderDialog
           open={newOpen}

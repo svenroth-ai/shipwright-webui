@@ -7,7 +7,8 @@
  * (reminder_cli.py add, through the W1 route) stays the authority: its plain
  * refusal, e.g. "looks like it contains a secret", is shown as-is, the form
  * stays filled, and nothing retries around it. The WebUI never writes the
- * reminder file. Everything typed is sent as plain text.
+ * reminder file. Everything typed is sent as plain text. On a phone or tablet it
+ * is the shell's bottom sheet (FR-01.38).
  */
 import * as Dialog from "@radix-ui/react-dialog";
 import { Bell, X } from "lucide-react";
@@ -16,6 +17,7 @@ import { useState, type FormEvent } from "react";
 import { FieldLabel } from "../external/NewIssueModal/FieldLabel";
 import { MoreOptionsDisclosure } from "../external/NewIssueModal/MoreOptionsDisclosure";
 import { ProjectContextStrip } from "../external/ProjectContextStrip";
+import { FormDialog } from "../common/FormDialog";
 import { ModalScrollBody } from "../common/ModalScrollBody";
 import { useReminderAdd } from "../../hooks/useReminders";
 import type { ReminderAddBody } from "../../lib/remindersApi";
@@ -25,6 +27,7 @@ const INPUT =
   "w-full rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--surface-form-line,#847a75)] bg-white px-3 py-2 text-[13px] pointer-coarse:text-[16px] outline-none focus:border-[var(--color-primary,#6b5e56)]";
 const AREA = `${INPUT} min-h-[72px] resize-y`;
 const MAX_TEXT = 2000;
+const SUBTITLE = "Remind yourself of something on a day. It shows up in the Inbox that day, and by mail if you turned mail on.";
 
 function localToday(): string {
   const d = new Date();
@@ -86,14 +89,15 @@ export function NewReminderDialog({ open, onOpenChange, projects, scopedProject,
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby="new-reminder-sub"
-          className="kbd-dialog fixed left-1/2 top-[10%] z-50 flex max-h-[80dvh] w-[560px] max-w-[min(95vw,var(--safe-w))] -translate-x-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--surface-form,#edeae7)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
-          data-testid="new-reminder-dialog"
-        >
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      sheetOnTouch
+      testId="new-reminder-dialog"
+      title="New Reminder"
+      subtitle={SUBTITLE}
+      className="kbd-dialog fixed left-1/2 top-[10%] z-50 flex max-h-[80dvh] w-[560px] max-w-[min(95vw,var(--safe-w))] -translate-x-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--surface-form,#edeae7)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+      header={
           <div className="flex shrink-0 items-center gap-3 border-b border-[var(--surface-form-divider,#c3b8ae)] px-5 py-4">
             <div
               className="reminder-dialog-icon flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-[8px]"
@@ -105,9 +109,7 @@ export function NewReminderDialog({ open, onOpenChange, projects, scopedProject,
               <Dialog.Title className="text-[16px] font-bold tracking-tight text-[var(--color-text,#1a1a1a)]">
                 New Reminder
               </Dialog.Title>
-              <Dialog.Description id="new-reminder-sub" className="mt-0.5 text-[12px] leading-[1.4] text-[var(--body,#44403c)]">
-                Remind yourself of something on a day. It shows up in the Inbox that day, and by mail if you turned mail on.
-              </Dialog.Description>
+              <Dialog.Description className="mt-0.5 text-[12px] leading-[1.4] text-[var(--body,#44403c)]">{SUBTITLE}</Dialog.Description>
             </div>
             <Dialog.Close asChild>
               <button
@@ -119,7 +121,8 @@ export function NewReminderDialog({ open, onOpenChange, projects, scopedProject,
               </button>
             </Dialog.Close>
           </div>
-
+      }
+    >
           <form onSubmit={(e) => void submit(e)} className="flex min-h-0 flex-1 flex-col" data-testid="new-reminder-form">
             <div className="flex min-h-0 flex-1 flex-col">
               <ModalScrollBody className="max-h-full gap-4" data-testid="new-reminder-body">
@@ -237,8 +240,6 @@ export function NewReminderDialog({ open, onOpenChange, projects, scopedProject,
               </button>
             </div>
           </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    </FormDialog>
   );
 }

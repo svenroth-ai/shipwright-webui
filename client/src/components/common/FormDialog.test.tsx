@@ -8,7 +8,8 @@ import { describe, expect, it, vi } from "vitest";
 import { FormDialog } from "./FormDialog";
 
 let width = "compact";
-vi.mock("../../hooks/useWidthClass", () => ({ useWidthClass: () => width }));
+let input = "mouse";
+vi.mock("../../hooks/useWidthClass", () => ({ useWidthClass: () => width, useInputMode: () => input }));
 
 const onOpenChange = vi.fn();
 const form = () => (
@@ -45,5 +46,29 @@ describe("FormDialog on a phone", () => {
     expect(document.querySelector(".sw-sheet-grab")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+// @covers FR-01.38
+describe("FormDialog on a tablet", () => {
+  const shown = (sheetOnTouch: boolean) =>
+    render(
+      <FormDialog open onOpenChange={onOpenChange} testId="form" title="t" subtitle="s" className="desktop" header={null} sheetOnTouch={sheetOnTouch}>
+        <form />
+      </FormDialog>,
+    );
+
+  it("is the sheet on touch only when asked, and the dialog with a mouse", () => {
+    width = "medium";
+    input = "touch";
+    const asked = shown(true);
+    expect(screen.getByTestId("form").className).toContain("sw-sheet--bottom");
+    asked.unmount();
+    const unasked = shown(false);
+    expect(screen.getByTestId("form").className).toContain("desktop");
+    unasked.unmount();
+    input = "mouse";
+    shown(true);
+    expect(screen.getByTestId("form").className).toContain("desktop");
   });
 });

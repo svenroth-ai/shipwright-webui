@@ -1,0 +1,90 @@
+/*
+ * InboxRowFrame — the one Inbox row (FR-01.38), shared by session entries,
+ * reminders, parked triage and assistant items. With a mouse its buttons sit in
+ * a fixed zone that is empty until hover or keyboard focus (a narrow row shows a
+ * three-dot button instead), so the row never changes height. A phone or tablet
+ * has the three-dot button and a sideways swipe, both offering the same actions;
+ * a swipe never runs one. A click on the row opens the details.
+ * Styles: styles/row-card.css.
+ */
+import type { ReactNode } from "react";
+
+import { RowMoreMenu, type RowAction } from "../../components/common/RowMoreMenu";
+import { SwipeRow } from "../../components/common/SwipeRow";
+import { useInputMode, useWidthClass } from "../../hooks/useWidthClass";
+
+/** Clicks on interactive bits and on the selectable id must not open the details. */
+const NO_OPEN = "button,a,input,select,textarea,label,[data-no-open]";
+
+interface Props {
+  /** The entry's key: test ids `inbox-row-actions-<key>` and `inbox-row-<key>-more`. */
+  rowKey: string;
+  testId: string;
+  className?: string;
+  selected: boolean;
+  onOpen: () => void;
+  /** Accessible name of the three-dot button. */
+  menuLabel: string;
+  actions: readonly RowAction[];
+  /** The actions a swipe to the right shows; a swipe to the left shows the others. */
+  leading: readonly string[];
+  /** The mouse buttons. */
+  zone: ReactNode;
+  /** Chip, title and any text under them. */
+  main: ReactNode;
+  meta: ReactNode;
+  /** A line under the row that is always visible (errors, why a button is off). */
+  foot?: ReactNode;
+  describedBy?: string;
+  dataAttrs?: Record<`data-${string}`, string>;
+}
+
+export function InboxRowFrame({ rowKey, testId, className, selected, onOpen, menuLabel, actions, leading, zone, main, meta, foot, describedBy, dataAttrs }: Props) {
+  const mouse = useInputMode() === "mouse";
+  const phone = useWidthClass() === "compact";
+  const showZone = mouse && !phone && actions.length > 0;
+
+  return (
+    <div
+      role="listitem"
+      className={`rowc inbox-row${className ? ` ${className}` : ""}`}
+      data-testid={testId}
+      data-zone={showZone ? "true" : undefined}
+      aria-current={selected ? "true" : undefined}
+      aria-describedby={describedBy}
+      {...dataAttrs}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest(NO_OPEN)) return;
+        // Dragging across the row's text to select it must not open the details.
+        const sel = window.getSelection();
+        if (sel?.toString() && sel.anchorNode && e.currentTarget.contains(sel.anchorNode)) return;
+        onOpen();
+      }}
+    >
+      <SwipeRow
+        enabled={!mouse}
+        testIdBase={`inbox-row-${rowKey}`}
+        leading={actions.filter((a) => leading.includes(a.id))}
+        trailing={actions.filter((a) => !leading.includes(a.id))}
+      >
+        <div className="rowc-card">
+          <div className="rowc-in">
+            <div className="rowc-main">{main}</div>
+            {showZone && (
+              <div className="rowc-zone" data-no-open data-testid={`inbox-row-actions-${rowKey}`}>
+                {zone}
+              </div>
+            )}
+            <div className="rowc-meta">{meta}</div>
+            {actions.length > 0 && (
+              <div className="rowc-more" data-no-open>
+                <RowMoreMenu label={menuLabel} actions={actions} testIdBase={`inbox-row-${rowKey}`} />
+              </div>
+            )}
+            {foot && <div className="rowc-foot">{foot}</div>}
+          </div>
+        </div>
+      </SwipeRow>
+    </div>
+  );
+}

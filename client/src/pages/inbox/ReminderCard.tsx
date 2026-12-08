@@ -5,8 +5,9 @@
  * portaled dialog bubbles React events up the React tree and the row's click
  * would reopen it.
  */
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
+import { useDetailSelection } from "../../components/common/detailSelection";
 import { ReminderDetailDialog } from "./ReminderDetailDialog";
 import { ReminderRow } from "./ReminderRow";
 import { reminderRowModel, type ReminderEntry } from "./reminderModel";
@@ -21,11 +22,11 @@ export function ReminderCard({
   projectName: string;
   ui: ReminderUi | undefined;
 }) {
-  const [open, setOpen] = useState(false);
+  const { open, setOpen } = useDetailSelection(`r:${entry.key}`);
   const model = useMemo(() => reminderRowModel(entry), [entry]);
   return (
     <>
-      <ReminderRow entry={entry} model={model} ui={ui} onOpen={() => setOpen(true)} />
+      <ReminderRow entry={entry} model={model} ui={ui} selected={open} onOpen={() => setOpen(true)} />
       {open && (
         <ReminderDetailDialog
           open={open}

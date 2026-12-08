@@ -68,12 +68,17 @@ describe("on-photo legibility — AC1 flipping-token fence", () => {
     // `.inbox-card` scope only.
     // (iterate-2026-11-22-w2: the cards became compact Triage rows inside one
     // card per project; the filter chips are solid pills like the Triage summary.)
-    for (const rel of ["pages/inbox/InboxProjectSection.tsx", "pages/inbox/InboxRow.tsx"]) {
+    // (iterate-2026-12-08-5-inbox: the row's white tints moved from the component's utility classes to row-card.css.)
+    expect(read("pages/inbox/InboxProjectSection.tsx")).toMatch(/text-white\//);
+    for (const rel of ["pages/inbox/InboxProjectSection.tsx", "pages/inbox/InboxRow.tsx", "pages/inbox/InboxRowFrame.tsx"]) {
       const src = read(rel);
-      expect(src, rel).toMatch(/text-white\//);
       expect(src, rel).not.toMatch(/text-\[var\(--(color-text|color-muted|ink|muted|body)\)\]/);
       expect(src, rel).not.toMatch(/color: "var\(--(ink|muted|color-text|color-muted)\)"/);
     }
+    const row = strip(readFileSync(path.join(SRC, "styles/row-card.css"), "utf8"));
+    expect(row).toMatch(/\.rowc\s*\{[^}]*color:\s*rgba\(255, 255, 255/);
+    expect(row).not.toMatch(/var\(--(ink|muted|color-text|color-muted|body)\b/);
+    expect(row).not.toMatch(/text-shadow/);
     const css = strip(readFileSync(path.join(SRC, "styles/inbox-cards.css"), "utf8"));
     expect(css).toMatch(/\.inbox-card\s*\{[^}]*--triage-lane-solid/);
     expect(css).toMatch(/\.inbox-group\s*\{[^}]*--triage-lane-solid/);

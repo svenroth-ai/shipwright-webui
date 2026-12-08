@@ -1,24 +1,22 @@
 /*
- * InboxRow — one Inbox entry as a compact Triage-style row
- * (iterate-2026-11-22-w2-inbox-triage-look). Left: the coloured kind chip and the
- * first line of the text. Right: a fixed, otherwise EMPTY action zone (the
- * "Answer in the terminal" button appears in it on hover / keyboard focus, so
- * the title never reflows; on touch and narrow rows it sits under the title and
- * is always visible) and the meta cluster (copyable session id, age). The full
- * text lives in the detail dialog the row opens. Layout is triage-rows.css
- * (the same container-query row Triage uses); the chip colours are
- * inbox-cards.css. Dark glass: explicit white tints, never a flipping token.
+ * InboxRow — one session entry (a question or a notice) as an Inbox row
+ * (FR-01.38; compact rows iterate-2026-11-22-w2-inbox-triage-look). Chip and
+ * first line of the text; the copyable session id and the age. Actions: answer
+ * in the terminal and open the task. The full text lives in the details the row
+ * opens. The frame (hover zone, three dots, swipe) is InboxRowFrame.
  */
+import { ExternalLink, Terminal } from "lucide-react";
 import { useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { TriageIdCopy } from "../../components/triage/TriageIdCopy";
+import type { RowAction } from "../../components/common/RowMoreMenu";
 import { formatRelativeTime } from "../../lib/formatTime";
 import type { ExternalTask } from "../../lib/externalApi";
+import { buildTaskTerminalDeepLink } from "../../lib/taskDeepLink";
 import { InboxResumeButton } from "./InboxResumeButton";
+import { InboxRowFrame } from "./InboxRowFrame";
 import type { InboxRowModel } from "./inboxRowModel";
-
-/** Clicks on interactive bits and on the selectable id must not open the dialog. */
-const NO_OPEN = "button,a,input,select,textarea,label,[data-no-open]";
 
 interface Props {
   itemKey: string;
@@ -27,51 +25,59 @@ interface Props {
   sessionUuid: string;
   model: InboxRowModel;
   task: ExternalTask | undefined;
+  selected?: boolean;
   onOpen: () => void;
 }
 
-export function InboxRow({ itemKey, rowId, sessionUuid, model, task, onOpen }: Props) {
+export function InboxRow({ itemKey, rowId, sessionUuid, model, task, selected = false, onOpen }: Props) {
+  const navigate = useNavigate();
   const timeAgo = useMemo<string | null>(() => {
     const stamp = task?.launchedAt ?? task?.createdAt;
     return stamp ? formatRelativeTime(stamp) : null;
   }, [task?.launchedAt, task?.createdAt]);
 
+  const actions: RowAction[] = [];
+  if (task && model.answeredInTerminal) {
+    actions.push({ id: "answer", label: "Answer in the terminal", icon: <Terminal size={18} />, tone: "strong", onSelect: () => navigate(buildTaskTerminalDeepLink(task.taskId)) });
+  }
+  if (task) {
+    actions.push({ id: "open-task", label: "Open task", icon: <ExternalLink size={18} />, onSelect: () => navigate(`/tasks/${task.taskId}`) });
+  }
+
   return (
-    <div
-      role="listitem"
-      className="triage-row inbox-row relative block rounded-[10px] border border-white/[0.09] bg-white/[0.055] text-white/95 transition-colors hover:border-white/20 hover:bg-white/10 focus-within:border-white/20 focus-within:bg-white/10"
-      data-testid={`inbox-card-${itemKey}`}
-      onClick={(e) => {
-        if ((e.target as HTMLElement).closest(NO_OPEN)) return;
-        // Dragging across the row's text to select it must not open the dialog.
-        const sel = window.getSelection();
-        if (sel?.toString() && sel.anchorNode && e.currentTarget.contains(sel.anchorNode)) return;
-        onOpen();
-      }}
-    >
-      <div className="triage-row-in">
-        <div className="triage-row-main flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+    <InboxRowFrame
+      rowKey={itemKey}
+      testId={`inbox-card-${itemKey}`}
+      selected={selected}
+      onOpen={onOpen}
+      menuLabel={`Actions for ${model.title}`}
+      actions={actions}
+      leading={actions.slice(0, 1).map((a) => a.id)}
+      zone={
+        task && model.answeredInTerminal ? (
+          <InboxResumeButton task={task} idKey={itemKey} />
+        ) : (
+          task && (
+            <button type="button" className="inbox-row-btn is-primary" onClick={() => navigate(`/tasks/${task.taskId}`)} data-testid={`inbox-row-open-${itemKey}`}>
+              Open task
+            </button>
+          )
+        )
+      }
+      main={
+        <div className="rowc-head">
           <span className={`inbox-chip is-${model.chip.tone}`} data-testid={`inbox-chip-${itemKey}`}>
             {model.chip.label}
           </span>
-          <h3 id={rowId} className="m-0 min-w-0 flex-1 basis-full text-sm font-medium leading-snug [overflow-wrap:anywhere] md:basis-0">
-            <button
-              type="button"
-              onClick={onOpen}
-              data-nav-item
-              data-testid={`inbox-row-title-${itemKey}`}
-              className="inbox-row-title text-left hover:underline focus-visible:underline"
-            >
-              {model.title}
+          <h3 id={rowId} className="rowc-title">
+            <button type="button" onClick={onOpen} data-nav-item data-testid={`inbox-row-title-${itemKey}`} className="inbox-row-title">
+              <span className="inbox-row-clamp">{model.title}</span>
             </button>
           </h3>
         </div>
-
-        <div className="triage-row-actions" data-no-open data-testid={`inbox-row-actions-${itemKey}`}>
-          {task && model.answeredInTerminal && <InboxResumeButton task={task} idKey={itemKey} />}
-        </div>
-
-        <div className="triage-row-meta">
+      }
+      meta={
+        <>
           <TriageIdCopy
             id={sessionUuid}
             display={sessionUuid.slice(0, 8)}
@@ -80,12 +86,12 @@ export function InboxRow({ itemKey, rowId, sessionUuid, model, task, onOpen }: P
             label="Copy session id"
           />
           {timeAgo && (
-            <span className="min-w-[3.4rem] whitespace-nowrap text-right text-xs tabular-nums text-white/60" data-testid={`inbox-row-age-${itemKey}`}>
+            <span className="rowc-age" data-testid={`inbox-row-age-${itemKey}`}>
               {timeAgo}
             </span>
           )}
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    />
   );
 }

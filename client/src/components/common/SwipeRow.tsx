@@ -1,0 +1,100 @@
+/*
+ * SwipeRow — a list row that a sideways swipe moves to reveal buttons
+ * (FR-01.38), on top of the shared `useSwipe` gesture. A swipe NEVER runs an
+ * action: it only shows buttons, and each button needs its own tap. Swiping
+ * right shows `leading` at the left edge, swiping left shows `trailing` at the
+ * right edge. A tap on the moved row, or anywhere else, puts it back.
+ * Shared by the Inbox and Triage rows (styles/row-card.css).
+ */
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import type { RowAction } from "./RowMoreMenu";
+import { useSwipe } from "./useSwipe";
+
+/** Width of one revealed button. */
+export const SWIPE_BUTTON_PX = 84;
+
+type Side = "leading" | "trailing";
+
+interface Props {
+  leading?: readonly RowAction[];
+  trailing?: readonly RowAction[];
+  enabled: boolean;
+  testIdBase: string;
+  children: ReactNode;
+}
+
+export function SwipeRow({ leading = [], trailing = [], enabled, testIdBase, children }: Props) {
+  const [open, setOpen] = useState<Side | null>(null);
+  const [dx, setDx] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+
+  const width = (side: Side) => (side === "leading" ? leading : trailing).length * SWIPE_BUTTON_PX;
+  const rest = open === null ? 0 : open === "leading" ? width("leading") : -width("trailing");
+  // Follow the finger, but never past the buttons there are.
+  const offset = Math.max(-width("trailing"), Math.min(width("leading"), rest + dx));
+
+  const swipe = useSwipe({
+    enabled,
+    onDrag: setDx,
+    onSwipe: (direction) => {
+      if (open !== null && (open === "leading") === (direction === "left")) setOpen(null);
+      else if (direction === "right" && leading.length > 0) setOpen("leading");
+      else if (direction === "left" && trailing.length > 0) setOpen("trailing");
+    },
+  });
+
+  useEffect(() => {
+    if (open === null) return;
+    const away = (e: Event) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(null);
+    };
+    document.addEventListener("pointerdown", away, true);
+    return () => document.removeEventListener("pointerdown", away, true);
+  }, [open]);
+
+  const side: Side | null = offset > 0 ? "leading" : offset < 0 ? "trailing" : null;
+  const buttons = side === "leading" ? leading : side === "trailing" ? trailing : [];
+
+  return (
+    <div ref={root} className="swipe-row" data-swipe={open ?? undefined}>
+      {side !== null && (
+        <div className={`swipe-panel swipe-panel--${side}`} style={{ width: Math.abs(offset) }}>
+          {buttons.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              className={`swipe-act swipe-act--${a.tone ?? "dark"}`}
+              style={{ width: SWIPE_BUTTON_PX }}
+              disabled={a.disabled}
+              data-testid={`${testIdBase}-swipe-${a.id}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpen(null);
+                a.onSelect();
+              }}
+            >
+              <span aria-hidden="true">{a.icon}</span>
+              <span>{a.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div
+        {...(enabled ? swipe.handlers : {})}
+        className="swipe-slide"
+        style={{ ...(enabled ? swipe.style : {}), transform: offset === 0 ? undefined : `translateX(${offset}px)` }}
+        onClickCapture={(e) => {
+          swipe.handlers.onClickCapture(e);
+          if (open !== null && !e.isPropagationStopped()) {
+            e.preventDefault();
+            e.stopPropagation();
+            setOpen(null);
+          }
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}

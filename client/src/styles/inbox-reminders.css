@@ -1,102 +1,42 @@
 /*
  * inbox-reminders.css — reminders and parked triage entries in the Inbox
- * (campaign reminders-webui, W3; mockups pages 01, 02, 06). Colours follow the
- * approved contrast table: reminder = green (#A7F3E6 on #134E48, 7.5 : 1),
- * parked triage = grey (white on #57534E, 7.6 : 1), warning banner = white on
- * #6A3A0A (9.4 : 1), error banner = white on #7A1F17 (10.3 : 1). Explicit
- * colours only (never a token that flips under `.on-photo`): the rows and
- * banners sit on solid surfaces. Plain CSS so the states cannot be reordered
- * by the utility sorter.
+ * (campaign reminders-webui, W3; FR-01.38). Chips: reminder = grey, parked
+ * triage = orange (its revisit day has passed). Banners: dark with a coloured
+ * left edge on the photo, a light tint on a phone. Explicit colours only (never a
+ * token that flips under `.on-photo`). Plain CSS so the states cannot be
+ * reordered by the utility sorter.
  */
 
 /* Kind chips: dark row (.inbox-chip) and light dialog (.inbox-dchip) */
 .inbox-chip.is-reminder {
-  background: #134e48;
-  color: #a7f3e6;
-  border: 1px solid #35b8a4;
-}
-.inbox-chip.is-parked {
   background: #57534e;
   color: #fff;
   border: 1px solid #a8a29e;
 }
-.inbox-dchip.is-reminder {
-  background: #ecfdf8;
-  color: #0b5c50;
-  border: 1px solid #35b8a4;
+.inbox-chip.is-parked {
+  background: #6a3a0a;
+  color: #fde2b3;
+  border: 1px solid #f79009;
 }
-.inbox-dchip.is-parked {
+.inbox-dchip.is-reminder {
   background: #f5f5f4;
   color: #44403c;
   border: 1px solid #a8a29e;
 }
+.inbox-dchip.is-parked {
+  background: #fffaeb;
+  color: #93370d;
+  border: 1px solid #f79009;
+}
 
 /* The row's due text ("due today") sits left of the id in the meta cluster */
 .inbox-row-due {
-  min-width: 3.4rem;
   white-space: nowrap;
-  text-align: right;
   font-size: 0.75rem;
-  color: #e7e5e4;
+  color: rgba(255, 255, 255, .72);
 }
 
-/* A reminder row has up to three buttons: a wider, otherwise empty action zone */
-@media (hover: hover) {
-  @container triage-row (min-width: 54rem) {
-    .inbox-row.is-rem .triage-row-in {
-      grid-template-columns: minmax(0, 1fr) 18.5rem 16.5rem;
-    }
-  }
-  /* Between 48 and 54rem three buttons do not fit beside the title: keep them under it, visible. */
-  @container triage-row (min-width: 48rem) and (max-width: 53.99rem) {
-    .inbox-row.is-rem .triage-row-in {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas:
-        "main meta"
-        "actions actions";
-      min-height: 0;
-    }
-    .inbox-row.is-rem .triage-row-actions {
-      justify-content: flex-start;
-      visibility: visible;
-    }
-  }
-}
-
-/* Row action buttons: secondary on the dark row, primary stays the teal button */
-.inbox-row-btn {
-  display: inline-flex;
-  height: 2rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  border-radius: var(--radius-button);
-  border: 1.5px solid rgba(255, 255, 255, 0.4);
-  background: transparent;
-  padding: 0 0.875rem;
-  font-size: 13px;
-  font-weight: 600;
-  color: #fff;
-  cursor: pointer;
-}
-.inbox-row-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-}
-.inbox-row-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.inbox-row-btn:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.85);
-  outline-offset: 2px;
-}
-@media (pointer: coarse) {
-  .inbox-row-btn {
-    min-height: 44px;
-  }
-}
 .inbox-row-error {
-  grid-column: 1 / -1;
   margin: 0;
   font-size: 12px;
   color: #fecdca;
@@ -117,58 +57,91 @@
   font-weight: 500;
 }
 
-/* Banners above the cards (mockup page 06) */
-.inbox-banner {
+/* Banners above the panels */
+[data-testid="inbox-reminder-banners"],
+[data-testid="inbox-fold-reminders"],
+[data-testid="inbox-assistant-items"] {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 16px;
-  padding: 12px 16px;
-  border-radius: var(--radius-button);
-  border: 1px solid;
-  color: #fff;
+  flex-direction: column;
+  gap: 8px;
+}
+.inbox-banner {
+  --edge: #2e90fa;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-left: 4px solid var(--edge);
+  background: var(--triage-lane-solid);
+  color: rgba(255, 255, 255, 0.95);
   font-size: 13px;
   line-height: 1.5;
 }
-.inbox-banner.is-warn {
-  background: #6a3a0a;
-  border-color: #f79009;
+.inbox-banner > svg {
+  flex: none;
+  color: var(--edge);
 }
-.inbox-banner.is-error {
-  background: #7a1f17;
-  border-color: #f97066;
-}
+.inbox-banner.is-warn { --edge: #f79009; }
+.inbox-banner.is-error { --edge: #f97066; }
+.inbox-banner.is-ok { --edge: #17b26a; }
 .inbox-banner-body {
   min-width: 0;
   flex: 1;
   overflow-wrap: anywhere;
 }
-.inbox-banner button {
+.inbox-banner button,
+.inbox-banner-link {
+  display: inline-flex;
   flex: none;
-  border-radius: var(--radius-button);
-  border: 1.5px solid rgba(255, 255, 255, 0.7);
-  background: transparent;
-  padding: 4px 12px;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  min-width: 32px;
   font-weight: 600;
-  color: #fff;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
-.inbox-banner button:hover {
-  background: rgba(255, 255, 255, 0.14);
+html[data-input="touch"] .inbox-banner button,
+html[data-input="touch"] .inbox-banner-link,
+html[data-input="touch"] .inbox-banner-details > summary {
+  min-height: 44px;
+  min-width: 44px;
 }
+.inbox-banner-short { display: none; }
+html[data-width="compact"] .inbox-banner-full { display: none; }
+html[data-width="compact"] .inbox-banner-short { display: inline; }
+html[data-width="compact"] .inbox-banner {
+  --edge: #175cd3;
+  --tint: #eff8ff;
+  --line: #b2ddff;
+  border: 1px solid var(--line);
+  background: var(--tint);
+  color: #1c1917;
+  padding: 8px 12px;
+}
+html[data-width="compact"] .inbox-banner.is-error { --edge: #b42318; --tint: #fef3f2; --line: #fecdca; }
+html[data-width="compact"] .inbox-banner.is-warn { --edge: #b54708; --tint: #fffaeb; --line: #fedf89; }
+html[data-width="compact"] .inbox-banner.is-ok { --edge: #067647; --tint: #ecfdf3; --line: #abefc6; }
+html[data-width="compact"] .inbox-banner button,
+html[data-width="compact"] .inbox-banner-link { color: var(--edge); }
 /* The compact error banner keeps its long text (projects, tool detail) behind a closed toggle. */
 .inbox-banner-details {
   display: inline;
   margin-left: 6px;
 }
 .inbox-banner-details > summary {
-  display: inline;
+  display: inline-flex;
+  align-items: center;
   cursor: pointer;
   text-decoration: underline;
   opacity: 0.85;
 }
 .inbox-banner-details[open] > summary {
-  display: block;
+  display: flex;
   margin-top: 4px;
 }
 
@@ -182,10 +155,6 @@
   border: 1px solid var(--color-border);
   background: #fff;
   padding: 0.625rem;
-}
-.inbox-banner.is-ok {
-  background: #14532d;
-  border-color: #4ade80;
 }
 
 /* Dialog bits that need exact contrast-table colours (no arbitrary-hex utility classes) */
