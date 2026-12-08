@@ -1,0 +1,4 @@
+{"section":"iterate-2026-12-08-triage-fixref","review":[
+{"severity":"low","category":"correctness","file":"server/src/core/triage-status-overlay.ts","line":55,"finding":"Comment suggests full parity with Python's skip of unknown-status events; only the fixRef handling skips. The rest of the overlay still applies (pre-existing).","suggestion":"Say so in the comment, or return early in a separate change."},
+{"severity":"low","category":"readability","file":"client/src/lib/triageApi.ts","line":49,"finding":"Client mirror marks fixRef optional while the server type requires it.","suggestion":"Make it required or say why in the doc comment."}
+],"notes":"No blocking findings. Parity with upstream read_all_items checked."}
