@@ -36,7 +36,7 @@ export function BoardLane({ lane, title, count, testId, children, collapsedNote 
         <Chevron size={16} aria-hidden="true" />
         <span>{title}</span>
         <span className="board-lane-count">{count}</span>
-        {collapsed && collapsedNote && <span className="board-lane-note">{collapsedNote}</span>}
+        {collapsed && collapsedNote && <span className="board-lane-note pill">{collapsedNote}</span>}
       </button>
       {!collapsed && (
         <div className="board-lane-body" ref={ref} data-more={more || undefined}>

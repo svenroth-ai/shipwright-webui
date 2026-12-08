@@ -268,7 +268,9 @@ for (const [name, viewport, touch] of [["390", PHONE, true], ["1180", TABLET_WID
       const last = card.getByRole("button").last();
       await last.scrollIntoViewIfNeeded();
       await expect(last).toBeInViewport({ ratio: 1 });
-      await page.getByTestId("campaign-strip-desk-demo-close").click();
+      const close = page.getByTestId("campaign-strip-desk-demo-close");
+      expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(touch ? 44 : 32);
+      await close.click();
       await expect(card).toHaveCount(0);
     });
   });
