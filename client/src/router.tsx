@@ -32,6 +32,8 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <MainLayout />,
+    // A crash in the shell itself has no child boundary left to catch it.
+    errorElement: <RouteError />,
     children: withBoundary([
       // `handle.nav` co-locates the command-palette "Open" label with the route
       // itself (A21, FR-01.65) — lib/navDestinations.ts reads it, so a route
@@ -81,6 +83,8 @@ export const router = createBrowserRouter([
       // lead card on the Org page (no `handle.nav`, same reason as above).
       { path: 'org/assistants/:assistantId', element: <AssistantPage /> },
       { path: 'settings', element: <SettingsPage />, handle: { nav: { label: 'Settings', order: 4 } } },
+      // FR-01.38 — one Settings card on its own page (phone); wider screens show them all.
+      { path: 'settings/:section', element: <SettingsPage /> },
       { path: 'diagnostics', element: <DiagnosticsPage />, handle: { nav: { label: 'Diagnostics', order: 5 } } },
     ]),
   },

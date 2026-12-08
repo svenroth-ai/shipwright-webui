@@ -1,0 +1,88 @@
+{
+  "run_id": "iterate-2026-12-08-9-settings-diag-more",
+  "date": "2026-12-08T07:19:08.134135Z",
+  "event_at": "2026-12-08T07:18:46.998248+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "prior_source": "default",
+  "branch": "iterate/campaign-mobile-app--9",
+  "spec": ".shipwright/planning/iterate/2026-12-08-9-settings-diag-more.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-08-9-settings-diag-more",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC1 at 390 every settings control starts below its help text",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-settings-diag-more.spec.ts::on each card page: controls below their help PASSED"
+      },
+      {
+        "behavior": "AC2 no settings input below 16px on touch",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-settings-diag-more.spec.ts (phone and tablet field-size checks) PASSED"
+      },
+      {
+        "behavior": "AC3 every desktop settings card opens at 390 and is left with Back",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-settings-diag-more.spec.ts::every desktop settings card opens on its own page and Back returns to the list PASSED"
+      },
+      {
+        "behavior": "AC task states are rows in one card and the dot shows the chosen colour",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-settings-diag-more.spec.ts::a new task state keeps its row on screen and its dot follows the chosen colour PASSED"
+      },
+      {
+        "behavior": "AC Diagnostics and More fit the phone with 44px targets and 12px text",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-settings-diag-more.spec.ts::Diagnostics puts each value at the right edge / More names the versions PASSED"
+      },
+      {
+        "behavior": "AC the root route has an error element and unknown addresses say so",
+        "disposition": "tested",
+        "evidence": "client/src/router.test.tsx and client/src/components/common/RouteError.test.tsx PASSED"
+      },
+      {
+        "behavior": "on touch the on/off settings are switches and the default runtime is the shared segmented control",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-settings-diag-more.spec.ts::on/off settings are switches at the end of their row PASSED; client/src/pages/SettingsPage.phone.test.tsx PASSED"
+      },
+      {
+        "behavior": "desktop keeps every card on one page, also by a card address",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-settings-diag-more.spec.ts::Settings keeps every card on one page, also by a card address PASSED"
+      },
+      {
+        "behavior": "AC4 the visual review returns PASS",
+        "disposition": "tested",
+        "evidence": "visual-review.md in the unit screenshot folder: Verdict PASS, reviewed commit 9720befeaf754a2f973397bd65388b5d2dee3de8"
+      }
+    ],
+    "counts": {
+      "testable": 9,
+      "tested": 9,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 7,
+      "covered_acs": 7
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e -- 04-settings 113-mobile-shell 117-settings-diag-more reminder-mail 90-phone 90b- --reporter=line,json",
+    "exit_code": 0,
+    "tests_run": 53,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--9\\.shipwright\\runs\\iterate-2026-12-08-9-settings-diag-more\\surface_verification.log",
+    "timestamp": "2026-12-08T07:14:18.948Z",
+    "attempts": 1
+  },
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_shared_infra"
+  ]
+}

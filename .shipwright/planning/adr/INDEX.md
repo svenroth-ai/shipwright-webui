@@ -95,3 +95,4 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [Assistants start work sessions in projects (FR-01.82)](iterate-2026-12-07-assistant-work-start.md)
 - [The operator edits an assistant's SKILL.md (FR-01.81)](iterate-2026-12-07-skill-edit.md)
 - [Task Detail: one tree, three layouts](iterate-2026-12-08-3-task-detail-layouts.md)
+- [Phone Settings is a list of cards at their own addresses](iterate-2026-12-08-9-settings-diag-more-phone-settings-list.md)

@@ -22,7 +22,13 @@
  * iterate-20260430-actions-upload-ui (FR-01.27) — the static "Configure
  * actions" paragraph is replaced by <ActionsConfigCard />, which lists
  * every registered project with a state badge + file picker + reset.
+ *
+ * Phone (FR-01.38): `/settings` is a list of the cards and `/settings/<id>`
+ * shows one of them, with a back arrow. Wider screens show every card.
  */
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useParams } from "react-router-dom";
+
 import { useProjects } from "../hooks/useProjects";
 import { ActionsConfigCard } from "../components/settings/ActionsConfigCard";
 import { TerminalSettingsCard } from "../components/settings/TerminalSettingsCard";
@@ -31,12 +37,59 @@ import { ReminderMailCard } from "../components/settings/ReminderMailCard";
 import { CodexSettingsCard } from "../components/settings/CodexSettingsCard";
 import { StackProfilesCard } from "../components/settings/StackProfilesCard";
 import { TaskStatesCard } from "../components/settings/TaskStatesCard";
+import { SettingsPhoneList } from "../components/settings/SettingsPhoneList";
+import { visibleSettingsSections, type SettingsSectionId } from "../components/settings/settingsSections";
+import { useWidthClass } from "../hooks/useWidthClass";
 import { useStandaloneView } from "../lib/standaloneView";
 import { PageHead } from "../components/common/PageHead";
+import type { Project } from "../types";
+
+const CARDS: Record<SettingsSectionId, (projects: Project[]) => ReactNode> = {
+  // Reminder mail (W4): server-side, off by default; the password is write-only.
+  "reminder-mail": () => <ReminderMailCard />,
+  // GitHub #660 — user-maintained Task-state list (separate from the session state).
+  "task-states": () => <TaskStatesCard />,
+  // Terminal preferences (client-local).
+  terminal: () => <TerminalSettingsCard />,
+  // Standalone view — hide Triage + Ship's Log (per browser).
+  "standalone-view": () => <StandaloneViewCard />,
+  // Codex Light AC1/AC5 — global runtime default + stall timeout.
+  codex: () => <CodexSettingsCard />,
+  // Custom stack profiles (project / user / built-in) via the resolver.
+  "stack-profiles": (projects) => <StackProfilesCard projects={projects} />,
+  // FR-01.27 — per-project actions.json upload + reset.
+  actions: (projects) => <ActionsConfigCard projects={projects} />,
+};
 
 export default function SettingsPage() {
   const { data: projects = [] } = useProjects();
   const standaloneView = useStandaloneView();
+  const phone = useWidthClass() === "compact";
+  const { section } = useParams();
+  const sections = visibleSettingsSections(standaloneView);
+  // An unknown or hidden card id falls back to the phone's list.
+  const open = phone ? sections.find((s) => s.id === section) : undefined;
+  const list = phone && !open;
+  // Cards a wide screen showed at this address stay mounted, hidden, when the
+  // phone turns upright, so a rotation never drops typed input. Going to another
+  // address lets them go, like leaving a page.
+  const address = section ?? "";
+  const [wideAt, setWideAt] = useState<string | null>(null);
+  const keptAt = !phone ? address : wideAt === address ? wideAt : null;
+  if (keptAt !== wideAt) setWideAt(keptAt);
+  const mounted = keptAt !== null ? sections : open ? [open] : [];
+  // Each phone page starts at the top. Not a `key` on the body: that would remount
+  // the cards, and drop typed input, when a rotation changes the width class.
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (body.current) body.current.scrollTop = 0;
+  }, [section]);
+  const back = phone
+    ? open
+      ? { to: "/settings", label: "Back to Settings" }
+      : { to: "/more", label: "Back to More" }
+    : undefined;
+
   return (
     <div
       className="flex h-full flex-col"
@@ -46,8 +99,9 @@ export default function SettingsPage() {
       {/* A05: shared <PageHead> — 92px anthracite bar, uniform across pages. The
           sub-line (13px --muted) reads light on taupe via the .on-photo flip. */}
       <PageHead
-        title="Settings"
-        sub="Configure preferences in your own Claude client."
+        title={open ? open.label : "Settings"}
+        sub={phone ? undefined : "Configure preferences in your own Claude client."}
+        back={back}
         testId="settings-header"
       />
 
@@ -62,25 +116,21 @@ export default function SettingsPage() {
           inert here and only imply a flex context that does not exist.
           .page-container (inside) centers to 1280px and applies 24px horizontal
           padding; the vertical padding gives breathing room under the header. */}
-      <div className="flex-1 overflow-y-auto" data-testid="settings-scroll-body">
+      <div ref={body} className="flex-1 overflow-y-auto" data-testid="settings-scroll-body">
         <div
-          className="page-container flex flex-col gap-4"
+          className="page-container phone-gutter settings-cards flex flex-col gap-4"
           style={{ paddingTop: "24px", paddingBottom: "24px" }}
         >
-          {/* Reminder mail (W4): server-side, off by default; the password is write-only. */}
-          <ReminderMailCard />
-          {/* GitHub #660 — user-maintained Task-state list (separate from the session state). */}
-          <TaskStatesCard />
-          {/* Terminal preferences (client-local). */}
-          <TerminalSettingsCard />
-          {/* Standalone view — hide Triage + Ship's Log (per browser). */}
-          <StandaloneViewCard />
-          {/* Codex Light AC1/AC5 — global runtime default + stall timeout. */}
-          <CodexSettingsCard />
-          {/* Custom stack profiles (project / user / built-in) via the resolver. */}
-          {!standaloneView && <StackProfilesCard projects={projects} />}
-          {/* FR-01.27 — per-project actions.json upload + reset. */}
-          <ActionsConfigCard projects={projects} />
+          {list && <SettingsPhoneList projects={projects} standaloneView={standaloneView} />}
+          {mounted.map((s) => {
+            const shown = !phone || s.id === open?.id;
+            // `contents` keeps the card the flex child; `hidden` takes it out of view, focus and the a11y tree.
+            return (
+              <div key={s.id} className={shown ? "contents" : undefined} hidden={!shown}>
+                {CARDS[s.id](projects)}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

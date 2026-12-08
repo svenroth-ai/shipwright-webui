@@ -1,0 +1,281 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-08-9-settings-diag-more",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T06:08:28.139322+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "risk /",
+          "file": null,
+          "line": null,
+          "finding": "Verify the reorder only happens on media-query transitions, not per render; consider `matchMedia` + CSS class toggle so React never re-renders the tree on resize, and add a test for focus retention across a breakpoint change.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk /",
+          "file": null,
+          "line": null,
+          "finding": "Either scroll-to/anchor the named card on wide screens, or make the wide layout show only the named card when the URL names one, falling back to all cards on bare `/settings`. Keep the history model consistent across widths.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk /",
+          "file": null,
+          "line": null,
+          "finding": "State the mechanism explicitly and test reload-on-`/settings/x` → Back should go to `/settings`, not out of the app.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach /",
+          "file": null,
+          "line": null,
+          "finding": "Include desktop screenshots/baseline diffs for Settings and Diagnostics in review so \"hairline rows\" changes are seen, not just described.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case /",
+          "file": null,
+          "line": null,
+          "finding": "Add focus handling on the compact route transition, plus reduced-motion rendering (already a rule — assert it in the 390 Playwright spec).",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case /",
+          "file": null,
+          "line": null,
+          "finding": "Summaries should be best-effort: fail/slow queries render an empty summary, not a broken row.",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T06:07:24.153096+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] **Findings**\n\n- **Category: risk / Severity: high** — DOM reordering at compact width, even with stable keys, will lose input focus and text-selection state mid-interaction when the layout flips (e.g., rotation, window resize, or a controlled component whose value triggers a re-render at the breakpoint boundary). Keys prevent state loss on remount, but the moved element loses focus, and typing near the breakpoint can feel broken.\n  **Suggestion:** Verify the reorder only happens on media-query transitions, not per render; consider `matchMedia` + CSS class toggle so React never re-renders the tree on resize, and add a test for focus retention across a breakpoint change.\n\n- **Category: risk / Severity: medium** — The `settings/:section` route renders \"every card as before, whatever the address\" on wide screens. That means the URL promises one card but the screen shows all of them — stale/confusing history entries (Back from desktop Settings takes you to `/settings/mail` showing all cards, then another Back). Deep links also can't target a card on desktop.\n  **Suggestion:** Either scroll-to/anchor the named card on wide screens, or make the wide layout show only the named card when the URL names one, falling back to all cards on bare `/settings`. Keep the history model consistent across widths.\n\n- **Category: risk / Severity: medium** — \"Back arrow … history step when opened from its parent, otherwise replace\" requires detecting how the user arrived. The common heuristic (location.key !== 'default') is fragile with page reloads and direct navigations.\n  **Suggestion:** State the mechanism explicitly and test reload-on-`/settings/x` → Back should go to `/settings`, not out of the app.\n\n- **Category: approach / Severity: medium** — Step 4 makes task-state hairlines edge-to-edge \"at every width,\" and step 5 restyles Diagnostics desktop. The rules say desktop keeps today's arrangement; only what the scope names changes. The scope *does* name task states and Di […truncated]\n\n[openai] 1. **Approach · Medium**  \n   **Finding** — Switching between the Settings list, a single card, and the full desktop page can remount a form when the viewport crosses the breakpoint. Stable keys preserve identity only within the same parent. A phone rotation or window resize could discard unsaved input or interrupt an in-flight save.  \n   **Suggestion** — Use one DOM order wherever it fits the desktop layout and let CSS handle stacking. Keep the active card under the same React parent across layout changes where possible. Test resizing with a dirty field and a pending save.\n\n2. **Edge case · Medium**  \n   **Finding** — The Back rule needs a reliable way to distinguish navigation from the Settings list from a direct link or browser Forward. The plan also leaves unknown section IDs unresolved, which could strand a phone user on an empty detail screen.  \n   **Suggestion** — Record the parent when opening a card from the list and use that marker for the title-bar Back action. Replace with `/settings` for direct entries and unknown IDs. Test browser Back and Forward, and return focus to the originating row when it is available.\n\n3. **Approach · Medium**  \n   **Finding** — One-line Settings summaries add data dependencies that the redesign does not require. If a card currently fetches only when mounted, the compact list could start every card query on entry and need additional loading and error states.  \n   **Suggestion** — Reuse the existing list styles or row component and start with card names and icons. If summaries are retained, source them from data already available on entry and keep each row usable when its summary is unavailable.\n\n4. **Dependency · Medium**  \n   **Finding** — A root `errorElement` replaces the failed route element. The existing error screen could fail too if it relies on providers or layout mounted inside the shell.  \n   **Suggestion** — Verify that the error screen renders independently of the shell. Trigger a shell render failure i […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/styles/settings-pages.css",
+          "line": 104,
+          "finding": ".actions-state is not scoped to .settings-card and reaches the project settings dialog on touch.",
+          "suggestion": "Carried to campaign unit 12.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/styles/select.css",
+          "line": 5,
+          "finding": "select.sw-select matches nothing yet.",
+          "suggestion": "Accepted: later units use the shared class.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/styles/settings-pages.css",
+          "line": 161,
+          "finding": "Plain white captions over the photo rely on a text shadow.",
+          "suggestion": "Accepted: follows the prototype; visual review PASS.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T08:30:32.864036+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "forced colours",
+          "file": "client/src/styles/sheet.css",
+          "line": null,
+          "finding": "Claim under doubt: the selected segment is visible in forced colours — Only font weight separates it.",
+          "suggestion": "Carried to campaign unit 12.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "client/src/styles/settings-pages.css",
+          "line": null,
+          "finding": "Claim under doubt: every row keeps the 16px inset on a phone — The reminder-mail failure banner has inline padding and touches the card edges.",
+          "suggestion": "Carried to campaign unit 12.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "blast radius",
+          "file": "client/src/styles/settings-pages.css",
+          "line": null,
+          "finding": "Claim under doubt: touch rules stay inside Settings — .actions-state reaches the project dialog.",
+          "suggestion": "Carried to campaign unit 12.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T08:30:32.993403+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "test |",
+          "file": "client/e2e/flows/117-settings-diag-more.spec.ts — `helpAboveControl",
+          "line": null,
+          "finding": "A help whose `data-settings-help` key matches neither an element `id` nor a `data-testid` is silently skipped (`if (!control) continue;`), so a card whose help text was never actually wired to its control still passes. Several keys are unverifiable in this diff: `settings-codex-stall-timeout-input`, `stack-profiles-name`, `stack-profiles-project`, `actions-config-reset-${project.id}` — if any of those controls don't carry that exact id/testid, the corresponding control is never checked against the \"control below help\" acceptance criterion.",
+          "suggestion": "Fail the helper when a `data-settings-help` key resolves to no control (or at least log skipped keys and assert a per-card minimum pair count), and verify the ids exist for the keys added here.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "client/src/components/settings/CodexSettingsCardFields.tsx — `data-settings-help=\"settings-codex-integration-mode-select\"` on the limitation hint",
+          "line": null,
+          "finding": "Two elements (the mode help span and the limitation hint) share the same `data-settings-help` key. Harmless for the current check (both sit above the select on phone), but any consumer that assumes a 1:1 help→control mapping will misbehave, and on desktop the hint renders after the select while carrying a \"help\" marker.",
+          "suggestion": "Give the hint its own key or drop the attribute from the hint.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "client/src/styles/settings-pages.css — `.ts-list { margin: 0 -20px; }` / `.ts-foot { margin: -12px -20px 0; }",
+          "line": null,
+          "finding": "The hairline rows hardcode the card's 20px horizontal padding to bleed to the card edges. If TaskStatesCard's padding ever differs (it's set via inline style not shown in the diff), the rows will be inset/overflow the card. It works today but is a silent coupling.",
+          "suggestion": "Derive the negative margin from a shared token or the card's own padding.  Things checked and found sound: the `useProjectActions` refactor preserves key, staleTime, `enabled`, and the standalone `select` (no regression for existing callers); SettingsPage's existing test file was correctly updated to wrap in a router since `useParams` was added; RouteError's 404 branch correctly distinguishes unmatched addresses (reload can't help) from render/chunk errors; the rotation test's persistence claim is safe because the body is not remounted on width-class change; `versionLine` handles a null `claudeCli.parsed`; no security-sensitive changes. Test quality is high — the e2e spec measures real geometry rather than just asserting visibility, and error paths (unknown section, standalone-hidden card, unsupported CLI) are covered in both e2e and unit tests.  Overall: this is a well-executed, well-tested change; the only substantive item is hardening the help/control pairing check so a mis-wired key can't pass silently.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "line — `client/src/pages/SettingsPage.tsx",
+          "line": 116,
+          "finding": "Resizing `/settings` from tablet or desktop to phone replaces all mounted cards with the Settings list. An unsaved reminder-mail edit or task-state draft disappears when the user reopens the card or widens the viewport again. The rotation test starts on a card URL, where the open card stays mounted, so it misses this case.",
+          "suggestion": "Preserve card drafts across layout changes and add a rotation test that starts on `/settings` with an unsaved edit.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "line — `client/src/components/settings/TerminalSettingsCard.tsx",
+          "line": 77,
+          "finding": "Moving the GPU help outside the checkbox label removes its programmatic association with the checkbox. A screen reader user focusing the checkbox no longer hears that the change applies to the next terminal or that a URL override is active.",
+          "suggestion": "Give the help text an ID and reference it with `aria-describedby` on the checkbox.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "line — `client/e2e/flows/117-settings-diag-more.spec.ts",
+          "line": 49,
+          "finding": "The help-position check silently skips unresolved control references and only requires ten pairs across all seven cards. A missing or mistyped association can leave a control beside its help while the suite still passes. The Codextender-specific test also passes if its proxy-port help is never measured.",
+          "suggestion": "Assert the expected help-to-control pairs per card and fail when any expected pair cannot be measured.  Overall assessment — ship-with-fixes. The core layout and navigation are in place. Fix draft loss on resize and tighten the tests for the help-position acceptance criterion.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T06:09:14.975346+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Review of the diff against spec 117:\n\n**Spec compliance** — The scope is implemented: phone Settings list with one card per page and Back (SettingsPage.tsx, SettingsPhoneList, PageBack, `settings/:section` route), controls below help at 390px (per-field reordering + `data-settings-help` wiring + settings-pages.css), task states as hairline rows with the colour dot, Diagnostics/More phone layout, and the root `errorElement` with the existing RouteError component. Acceptance criteria are covered by the e2e spec (back navigation, 16px fields via `measure`, 44px targets, overflow, help-above-control). Desktop keeps the single-page arrangement, including for `/settings/:section` addresses.\n\n**Findings**\n\n- Category: test | Severity: medium\n  File: client/e2e/flows/117-settings-diag-more.spec.ts — `helpAboveControl`\n  Finding: A help whose `data-settings-help` key matches neither an element `id` nor a `data-testid` is silently skipped (`if (!control) continue;`), so a card whose help text was never actually wired to its control still passes. Several keys are unverifiable in this diff: `settings-codex-stall-timeout-input`, `stack-profiles-name`, `stack-profiles-project`, `actions-config-reset-${project.id}` — if any of those controls don't carry that exact id/testid, the corresponding control is never checked against the \"control below help\" acceptance criterion.\n  Suggestion: Fail the helper when a `data-settings-help` key resolves to no control (or at least log skipped keys and assert a per-card minimum pair count), and verify the ids exist for the keys added here.\n\n- Category: edge-case | Severity: low\n  File: client/src/components/settings/CodexSettingsCardFields.tsx — `data-settings-help=\"settings-codex-integration-mode-select\"` on the limitation hint\n  Finding: Two elements (the mode help span and the limitation hint) share the same `data-settings-help` key. Harmless for the current check (both sit above the select on phone), but any consumer that assume […truncated]\n\n[openai] - Category: regression  \n  Severity: medium  \n  File:line — `client/src/pages/SettingsPage.tsx:116`  \n  Finding: Resizing `/settings` from tablet or desktop to phone replaces all mounted cards with the Settings list. An unsaved reminder-mail edit or task-state draft disappears when the user reopens the card or widens the viewport again. The rotation test starts on a card URL, where the open card stays mounted, so it misses this case.  \n  Suggestion: Preserve card drafts across layout changes and add a rotation test that starts on `/settings` with an unsaved edit.\n\n- Category: regression  \n  Severity: low  \n  File:line — `client/src/components/settings/TerminalSettingsCard.tsx:77`  \n  Finding: Moving the GPU help outside the checkbox label removes its programmatic association with the checkbox. A screen reader user focusing the checkbox no longer hears that the change applies to the next terminal or that a URL override is active.  \n  Suggestion: Give the help text an ID and reference it with `aria-describedby` on the checkbox.\n\n- Category: test  \n  Severity: medium  \n  File:line — `client/e2e/flows/117-settings-diag-more.spec.ts:49`  \n  Finding: The help-position check silently skips unresolved control references and only requires ten pairs across all seven cards. A missing or mistyped association can leave a control beside its help while the suite still passes. The Codextender-specific test also passes if its proxy-port help is never measured.  \n  Suggestion: Assert the expected help-to-control pairs per card and fail when any expected pair cannot be measured.\n\nOverall assessment — ship-with-fixes. The core layout and navigation are in place. Fix draft loss on resize and tighten the tests for the help-position acceptance criterion.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T08:30:32.742994+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T06:07:24.006586+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T06:06:17.880834+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

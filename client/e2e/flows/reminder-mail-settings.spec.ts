@@ -154,7 +154,7 @@ test.describe("Settings - reminder mail", () => {
     await expect(banner).toContainText("at most 3 tries per item and day");
     await shot(page, "w4-inbox-mail-failed");
     await page.getByTestId("inbox-mail-failed-settings").click();
-    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page).toHaveURL(/\/settings\/reminder-mail$/);
     await expect(page.getByTestId("reminder-mail-last-error")).toContainText("connection refused by smtp.example.org:587");
     await shot(page, "w4-settings-error-shown");
   });

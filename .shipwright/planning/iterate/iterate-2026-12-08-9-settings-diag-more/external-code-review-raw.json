@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "Review of the diff against spec 117:\n\n**Spec compliance** \u2014 The scope is implemented: phone Settings list with one card per page and Back (SettingsPage.tsx, SettingsPhoneList, PageBack, `settings/:section` route), controls below help at 390px (per-field reordering + `data-settings-help` wiring + settings-pages.css), task states as hairline rows with the colour dot, Diagnostics/More phone layout, and the root `errorElement` with the existing RouteError component. Acceptance criteria are covered by the e2e spec (back navigation, 16px fields via `measure`, 44px targets, overflow, help-above-control). Desktop keeps the single-page arrangement, including for `/settings/:section` addresses.\n\n**Findings**\n\n- Category: test | Severity: medium\n  File: client/e2e/flows/117-settings-diag-more.spec.ts \u2014 `helpAboveControl`\n  Finding: A help whose `data-settings-help` key matches neither an element `id` nor a `data-testid` is silently skipped (`if (!control) continue;`), so a card whose help text was never actually wired to its control still passes. Several keys are unverifiable in this diff: `settings-codex-stall-timeout-input`, `stack-profiles-name`, `stack-profiles-project`, `actions-config-reset-${project.id}` \u2014 if any of those controls don't carry that exact id/testid, the corresponding control is never checked against the \"control below help\" acceptance criterion.\n  Suggestion: Fail the helper when a `data-settings-help` key resolves to no control (or at least log skipped keys and assert a per-card minimum pair count), and verify the ids exist for the keys added here.\n\n- Category: edge-case | Severity: low\n  File: client/src/components/settings/CodexSettingsCardFields.tsx \u2014 `data-settings-help=\"settings-codex-integration-mode-select\"` on the limitation hint\n  Finding: Two elements (the mode help span and the limitation hint) share the same `data-settings-help` key. Harmless for the current check (both sit above the select on phone), but any consumer that assumes a 1:1 help\u2192control mapping will misbehave, and on desktop the hint renders *after* the select while carrying a \"help\" marker.\n  Suggestion: Give the hint its own key or drop the attribute from the hint.\n\n- Category: edge-case | Severity: low\n  File: client/src/styles/settings-pages.css \u2014 `.ts-list { margin: 0 -20px; }` / `.ts-foot { margin: -12px -20px 0; }`\n  Finding: The hairline rows hardcode the card's 20px horizontal padding to bleed to the card edges. If TaskStatesCard's padding ever differs (it's set via inline style not shown in the diff), the rows will be inset/overflow the card. It works today but is a silent coupling.\n  Suggestion: Derive the negative margin from a shared token or the card's own padding.\n\n**Things checked and found sound**: the `useProjectActions` refactor preserves key, staleTime, `enabled`, and the standalone `select` (no regression for existing callers); SettingsPage's existing test file was correctly updated to wrap in a router since `useParams` was added; RouteError's 404 branch correctly distinguishes unmatched addresses (reload can't help) from render/chunk errors; the rotation test's persistence claim is safe because the body is not remounted on width-class change; `versionLine` handles a null `claudeCli.parsed`; no security-sensitive changes. Test quality is high \u2014 the e2e spec measures real geometry rather than just asserting visibility, and error paths (unknown section, standalone-hidden card, unsupported CLI) are covered in both e2e and unit tests.\n\nOverall: this is a well-executed, well-tested change; the only substantive item is hardening the help/control pairing check so a mis-wired key can't pass silently.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "- Category: regression  \n  Severity: medium  \n  File:line \u2014 `client/src/pages/SettingsPage.tsx:116`  \n  Finding: Resizing `/settings` from tablet or desktop to phone replaces all mounted cards with the Settings list. An unsaved reminder-mail edit or task-state draft disappears when the user reopens the card or widens the viewport again. The rotation test starts on a card URL, where the open card stays mounted, so it misses this case.  \n  Suggestion: Preserve card drafts across layout changes and add a rotation test that starts on `/settings` with an unsaved edit.\n\n- Category: regression  \n  Severity: low  \n  File:line \u2014 `client/src/components/settings/TerminalSettingsCard.tsx:77`  \n  Finding: Moving the GPU help outside the checkbox label removes its programmatic association with the checkbox. A screen reader user focusing the checkbox no longer hears that the change applies to the next terminal or that a URL override is active.  \n  Suggestion: Give the help text an ID and reference it with `aria-describedby` on the checkbox.\n\n- Category: test  \n  Severity: medium  \n  File:line \u2014 `client/e2e/flows/117-settings-diag-more.spec.ts:49`  \n  Finding: The help-position check silently skips unresolved control references and only requires ten pairs across all seven cards. A missing or mistyped association can leave a control beside its help while the suite still passes. The Codextender-specific test also passes if its proxy-port help is never measured.  \n  Suggestion: Assert the expected help-to-control pairs per card and fail when any expected pair cannot be measured.\n\nOverall assessment \u2014 ship-with-fixes. The core layout and navigation are in place. Fix draft loss on resize and tighten the tests for the help-position acceptance criterion.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-08-9-settings-diag-more",
+    "at": "2026-12-08T06:08:36.245057+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

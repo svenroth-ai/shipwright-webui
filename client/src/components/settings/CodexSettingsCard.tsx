@@ -33,6 +33,7 @@ import { useSettings, useSaveSettings } from "../../hooks/useSettings";
 import type { RuntimeValue } from "../external/RuntimeToggle";
 import type { GlobalSettings } from "../../types/settings";
 import { CodexSettingsCardFields } from "./CodexSettingsCardFields";
+import { settingsCardStyle } from "./settingsCardStyle";
 
 const MIN_STALL_TIMEOUT_MINUTES = 5;
 const DEFAULT_STALL_TIMEOUT_MINUTES = 15;
@@ -103,14 +104,8 @@ export function CodexSettingsCard() {
 
   return (
     <section
-      className="flex flex-col gap-2"
-      style={{
-        background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
-        borderRadius: "var(--radius-card)",
-        boxShadow: "var(--shadow-sm)",
-        padding: "20px",
-      }}
+      className="settings-card flex flex-col gap-2"
+      style={settingsCardStyle}
       data-testid="settings-codex"
     >
       <h2
@@ -120,21 +115,23 @@ export function CodexSettingsCard() {
         Codex
       </h2>
 
-      <CodexSettingsCardFields
-        runtime={runtime}
-        changeRuntime={changeRuntime}
-        availability={availability}
-        changeAvailability={changeAvailability}
-        integrationMode={integrationMode}
-        changeIntegrationMode={changeIntegrationMode}
-        port={port}
-        changePort={changePort}
-        defaultPort={DEFAULT_CODEXTENDER_PORT}
-        stallMinutes={stallMinutes}
-        changeStallMinutes={changeStallMinutes}
-        stallError={stallError}
-        minStallTimeoutMinutes={MIN_STALL_TIMEOUT_MINUTES}
-      />
+      <div className="settings-surface">
+        <CodexSettingsCardFields
+          runtime={runtime}
+          changeRuntime={changeRuntime}
+          availability={availability}
+          changeAvailability={changeAvailability}
+          integrationMode={integrationMode}
+          changeIntegrationMode={changeIntegrationMode}
+          port={port}
+          changePort={changePort}
+          defaultPort={DEFAULT_CODEXTENDER_PORT}
+          stallMinutes={stallMinutes}
+          changeStallMinutes={changeStallMinutes}
+          stallError={stallError}
+          minStallTimeoutMinutes={MIN_STALL_TIMEOUT_MINUTES}
+        />
+      </div>
     </section>
   );
 }
