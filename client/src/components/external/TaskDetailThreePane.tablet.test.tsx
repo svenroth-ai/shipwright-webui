@@ -35,6 +35,7 @@ const collapsed = (pane: string) => screen.getByTestId(pane).getAttribute("data-
 beforeEach(() => localStorage.clear());
 afterEach(() => restore());
 
+// @covers FR-01.38
 describe("tablet columns", () => {
   it("820 portrait: files move right and the right card starts closed, openable by its button", () => {
     restore = installViewport({ width: 820, touch: true });

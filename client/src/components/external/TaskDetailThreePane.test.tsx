@@ -24,6 +24,7 @@ function fireKey(el: Element, key: string) {
   });
 }
 
+// @covers FR-01.38
 describe("TaskDetailThreePane — structure + keyboard", () => {
   it("renders children in three slots with two splitters", () => {
     render(
@@ -133,6 +134,7 @@ describe("TaskDetailThreePane — structure + keyboard", () => {
   });
 });
 
+// @covers FR-01.38
 describe("TaskDetailThreePane — collapsed rendering", () => {
   it("collapsed-left sets data-collapsed on the left pane", () => {
     localStorage.setItem(STORAGE_KEYS.leftCollapsed, "true");
@@ -161,6 +163,7 @@ describe("TaskDetailThreePane — collapsed rendering", () => {
   });
 });
 
+// @covers FR-01.38
 describe("TaskDetailThreePane — phone", () => {
   let restore = () => {};
   afterEach(() => restore());

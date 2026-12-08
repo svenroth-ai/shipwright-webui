@@ -36,6 +36,7 @@ const LONG_TITLE =
 // line right at 44px; wrapped across even 2 lines it would clear ~70px.
 const SINGLE_LINE_HEIGHT_CEILING = 60;
 
+// @covers FR-01.38
 test.describe("Desktop non-regression (≥1024px)", () => {
   test.use({ viewport: DESKTOP });
 
@@ -116,6 +117,7 @@ test.describe("Desktop non-regression (≥1024px)", () => {
   });
 });
 
+// @covers FR-01.38
 test.describe("Breakpoint boundary — 1024px is desktop", () => {
   test.use({ viewport: LG_BOUNDARY });
 

@@ -51,6 +51,7 @@ async function pageOverflowPx(page: Page): Promise<number> {
   });
 }
 
+// @covers FR-01.38
 test.describe("Tablet responsive — compact (≤1023px)", () => {
   test.use({ viewport: TABLET });
 
@@ -258,6 +259,7 @@ test.describe("Tablet responsive — compact (≤1023px)", () => {
   });
 });
 
+// @covers FR-01.38
 test.describe("Terminal survives a breakpoint crossing (P1b — C1 guard)", () => {
   test.use({ viewport: TABLET });
 

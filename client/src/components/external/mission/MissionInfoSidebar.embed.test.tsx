@@ -61,7 +61,7 @@ beforeEach(() => {
   );
 });
 
-// @covers FR-01.66
+// @covers FR-01.66, FR-01.38
 describe("MissionInfoSidebar embedded in Files and Terminal (V8)", () => {
   it("offers exactly Info | Viewer in the shared .ft-head band (no Folders, no second tab row)", () => {
     render(<Harness />);
@@ -125,6 +125,7 @@ describe("MissionInfoSidebar embedded in Files and Terminal (V8)", () => {
   });
 });
 
+// @covers FR-01.38
 describe("tablet column", () => {
   const view = (startsOpen: boolean) => (
     <QueryClientProvider client={qc}>

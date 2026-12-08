@@ -102,6 +102,7 @@ beforeEach(() => {
   tasksMock.mockReturnValue({ data: [] });
 });
 
+// @covers FR-01.38
 describe("LogEntryList", () => {
   it("empty run set → honest empty state, ZERO rows", () => {
     runsMock.mockReturnValue({ data: okRuns([]) });

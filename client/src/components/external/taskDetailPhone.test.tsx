@@ -45,6 +45,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// @covers FR-01.38
 describe("useTaskDetailTabs", () => {
   it("starts on the terminal and derives each phone tab", () => {
     const { result } = renderHook(() => useTaskDetailTabs(true));
@@ -84,6 +85,7 @@ describe("useTaskDetailTabs", () => {
   });
 });
 
+// @covers FR-01.38
 describe("layout numbers and the Mission deep link", () => {
   it("keeps 480px for the terminal", () => {
     expect(tabletColumnPlan(664, 16)).toEqual({ filesInRight: true, rightStartsOpen: false });
@@ -101,6 +103,7 @@ describe("layout numbers and the Mission deep link", () => {
   });
 });
 
+// @covers FR-01.38
 describe("PhoneTaskTabs", () => {
   it("offers Mission, Terminal, Files, Info", () => {
     const onChange = vi.fn();
@@ -129,6 +132,7 @@ function menuProps(state: string): HeaderMenuItemsProps {
   };
 }
 
+// @covers FR-01.38
 describe("header menu", () => {
   it("gates entries by task state", () => {
     const ids = (s: string) => headerMenuEntries(menuProps(s)).map((e) => e.id);
@@ -154,6 +158,7 @@ describe("header menu", () => {
   });
 });
 
+// @covers FR-01.38
 describe("MissionPhoneBody", () => {
   const body = (view: "mission" | "info") => (
     <MemoryRouter>
@@ -193,6 +198,7 @@ describe("MissionPhoneBody", () => {
   });
 });
 
+// @covers FR-01.38
 describe("terminal notices", () => {
   function Notices() {
     const n = useTerminalNotices("t1");
