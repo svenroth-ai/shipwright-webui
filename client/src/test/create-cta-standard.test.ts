@@ -133,6 +133,7 @@ describe("create-CTA primary-button standard", () => {
   });
 
   // 36px for a mouse, 44px for a finger (guard #26, amended for FR-01.38).
+  // @covers FR-01.38
   it("holds both heights: 36px by default, 44px on a coarse pointer", () => {
     const css = readFileSync(path.join(SRC, "styles/buttons.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(css.match(/:root\s*\{[^}]*?--btn-h:\s*(\d+px)/)?.[1]).toBe("36px");
