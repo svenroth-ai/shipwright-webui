@@ -34,7 +34,7 @@ html[data-width="medium"][data-input="touch"] div.sl-page > * {
 .sl-title { display: inline-flex; max-width: 100%; align-items: center; gap: 12px; }
 .sl-title-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sl-title-pill {
-  flex-shrink: 0; padding: 2px 9px; border-radius: 999px; background: #fff; color: var(--ink-fixed);
+  flex-shrink: 0; padding: 2px 9px; border-radius: 999px; background: var(--card); color: var(--ink-fixed);
   font-size: 12px; font-weight: 600; line-height: 18px;
 }
 .sl-head-btn {
@@ -49,7 +49,7 @@ html[data-width="compact"] .sl-head-btn { width: 44px; height: 44px; padding: 0;
 
 /* ── start the next change ───────────────────────────────────────────────── */
 div.sl-page .sl-next { display: flex; flex-direction: column; gap: 8px; }
-div.sl-page .sl-lead { margin: 0; letter-spacing: .04em; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .65); }
+div.sl-page .sl-lead { margin: 0; letter-spacing: .04em; color: var(--card); text-shadow: 0 1px 3px rgba(0, 0, 0, .65); }
 html[data-width="compact"] div.sl-page .sl-lead { color: var(--muted); text-shadow: none; }
 div.sl-page .promptbox {
   gap: 12px; padding: 8px 8px 8px 16px; border: 1px solid var(--line); border-radius: 12px;

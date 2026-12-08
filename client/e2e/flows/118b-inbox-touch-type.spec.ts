@@ -68,6 +68,8 @@ test.describe("touch text sizes on a phone", { tag: ["@FR-01.38"] }, () => {
         return box.y >= 0 && box.y + box.height <= 485;
       }).toBe(true);
     }
+    // The Inbox's own fit rule decides this sheet: it never shrinks (a shared rule once overrode it).
+    await expect(page.getByTestId("inbox-row-decline-item-1-decline-panel").locator(".form-sheet")).toHaveCSS("flex-shrink", "0");
   });
 });
 

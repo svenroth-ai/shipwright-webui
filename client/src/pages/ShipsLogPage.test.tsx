@@ -157,8 +157,9 @@ describe("ShipsLogPage", () => {
   it("has a way back to Projects and a header search for the iterate specs", async () => {
     renderPage();
     expect(screen.getByRole("button", { name: "Back to Projects" })).toBeInTheDocument();
-    await userEvent.click(screen.getByTestId("shipslog-iterate-search-toggle"));
+    await userEvent.click(screen.getByRole("button", { name: "Search iterate specs" }));
     expect(screen.getByTestId("shipslog-iterate-search")).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "Search iterate specs" })).toBeInTheDocument();
   });
 
   // @covers FR-01.51 — the guided front door + register-manually escape hatch

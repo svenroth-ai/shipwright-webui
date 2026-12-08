@@ -80,6 +80,8 @@ html[data-input="touch"] .lc-name { font-size: 17px; }
 html[data-input="touch"] :is(.lc-path, .lc-stats, .lc-count) { font-size: 13px; }
 html[data-input="touch"] :is(.lc-proof, .lc-empty, .lc-open) { font-size: 16px; line-height: 22px; }
 html[data-input="touch"] .lc-gradeit { min-height: 44px; font-size: 16px; }
+/* a grade badge or "Grade it": every card's top row is as high as the button */
+html[data-input="touch"] .lc-top { min-height: 44px; }
 html[data-input="touch"] :is(.lc-open, .lc-icon-btn) { min-height: 44px; }
 html[data-input="touch"] .lc-icon-btn { width: 44px; height: 44px; }
 

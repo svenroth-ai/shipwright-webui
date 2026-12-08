@@ -4,9 +4,9 @@
  * says that the files on disk stay. A half-height bottom sheet on a phone, a
  * centred dialog elsewhere.
  */
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Trash2 } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 
 import { useDeleteProject } from "../../hooks/useDeleteProject";
 import { FormDialog } from "../common/FormDialog";
@@ -29,7 +29,10 @@ export function RemoveProjectDialog({
   const sending = useRef(new Set<string>());
   const [status, setStatus] = useState<Record<string, { pending: boolean; error?: string }>>({});
   const shown = useRef<string | null>(null);
-  shown.current = project?.id ?? null;
+  const shownId = project?.id ?? null;
+  useLayoutEffect(() => {
+    shown.current = shownId;
+  }, [shownId]);
 
   if (!project) return null;
   const title = `Remove ${project.name}?`;
@@ -75,6 +78,11 @@ export function RemoveProjectDialog({
       header={
         <div className="ps-head">
           <Dialog.Title className="ps-title">{title}</Dialog.Title>
+          <Dialog.Close asChild>
+            <button type="button" className="ps-close" aria-label="Close" data-testid="project-remove-close">
+              <X size={18} aria-hidden="true" />
+            </button>
+          </Dialog.Close>
         </div>
       }
     >
@@ -93,7 +101,7 @@ export function RemoveProjectDialog({
               board.
             </p>
           )}
-          <p>Project files on disk (and Claude transcripts) are NOT deleted.</p>
+          <p className="ps-muted">Project files on disk (and Claude transcripts) are NOT deleted.</p>
           {error && (
             <p role="alert" className="ps-error" data-testid="project-remove-error">
               Remove failed: {error}

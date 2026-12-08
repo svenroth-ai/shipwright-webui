@@ -14,6 +14,15 @@ Run: iterate-2026-12-08-8-shipslog-projects (campaign mobile-app, unit 8). FR-01
   pending and failed state is kept per project.
 - `FormDialog` takes `describedBy`: left out, Radix keeps linking the header's description; `null` means none.
 
+## Intended desktop changes
+
+Both follow the prototype and are changes a desktop user sees:
+
+- The Ship's Log title bar has a back arrow to Projects.
+- The project colour dot is gone from the Ship's Log title.
+
+"New" and "Plan it" are both primary (teal) on purpose: the prototype (`js/screens/log.js`) shows both as primary.
+
 ## Not built, and deviations from the prototype
 
 - A dimension shows OK / Warning / Failing, not a percentage: the value is a verdict, not a measurement.

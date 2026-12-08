@@ -165,10 +165,38 @@ describe("ScopedIteratePromptbox", () => {
 
   // @covers FR-01.38
   it("draws no focus ring for the focus given on load, only after the person left the box once", () => {
+    installViewport({ width: 1440, touch: false });
     renderBox();
     const box = screen.getByTestId("shipslog-promptbox");
     expect(box).toHaveAttribute("data-quiet");
     fireEvent.blur(screen.getByTestId("shipslog-promptbox-input"));
     expect(box).not.toHaveAttribute("data-quiet");
+  });
+
+  // @covers FR-01.38
+  it("on touch nothing is focused on load, so a tap shows the ring", () => {
+    installViewport({ width: 390, touch: true });
+    renderBox();
+    expect(screen.getByTestId("shipslog-promptbox")).not.toHaveAttribute("data-quiet");
+    expect(screen.getByTestId("shipslog-promptbox-input")).not.toHaveFocus();
+  });
+
+  // @covers FR-01.38
+  it("creates a new task when the launch says the first one is gone (404), and blocks Cancel meanwhile", async () => {
+    createTaskMock.mockResolvedValueOnce({ taskId: "gone" }).mockResolvedValueOnce({ taskId: "fresh" });
+    let fail: (e: unknown) => void = () => {};
+    launchMock
+      .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }))
+      .mockResolvedValue({ commands: {} });
+    renderBox();
+    await userEvent.type(screen.getByTestId("shipslog-promptbox-input"), "retry me{Enter}");
+    await userEvent.click(await screen.findByTestId("shipslog-plan-go"));
+    expect(screen.getByTestId("shipslog-plan-cancel")).toBeDisabled();
+    fail(Object.assign(new Error("task_not_found"), { status: 404 }));
+    expect(await screen.findByTestId("shipslog-plan-error")).toBeInTheDocument();
+    expect(screen.getByTestId("shipslog-plan-cancel")).toBeEnabled();
+    await userEvent.click(screen.getByTestId("shipslog-plan-go"));
+    expect(createTaskMock).toHaveBeenCalledTimes(2);
+    expect(launchMock.mock.calls[1][0]).toBe("fresh");
   });
 });

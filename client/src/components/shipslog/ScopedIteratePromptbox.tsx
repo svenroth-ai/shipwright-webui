@@ -51,12 +51,15 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
   const created = useRef<{ brief: string; taskId: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // The focus given on load draws no ring; any focus the person gives does.
-  const [quietFocus, setQuietFocus] = useState(true);
+  // The focus given on load draws no ring; any focus the person gives (also a
+  // tap, where nothing is focused on load) does.
+  const [quietFocus, setQuietFocus] = useState(false);
   // Auto-focus the input on load (§5.2) — with a mouse only: on touch it would
   // open the on-screen keyboard over the page (FR-01.38).
   useEffect(() => {
-    if (readInputMode() === "mouse") inputRef.current?.focus();
+    if (readInputMode() !== "mouse") return;
+    setQuietFocus(true);
+    inputRef.current?.focus();
   }, []);
 
   const iterateAction = actions?.actions.find((a) => a.id === "new-iterate");
@@ -93,6 +96,8 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
       void qc.invalidateQueries({ queryKey: ["external-tasks"] });
       navigate(`/tasks/${taskId}`);
     } catch (err) {
+      // The task is gone (404): a retry must create a new one, not launch this id again.
+      if ((err as { status?: unknown } | null)?.status === 404) created.current = null;
       setError(err instanceof Error ? err.message : "Launch failed");
       setLaunching(false);
       sending.current = false;
@@ -193,7 +198,7 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
           </div>
 
           <div className="sl-plan-foot">
-            <button type="button" data-testid="shipslog-plan-cancel" className="btn-outline" onClick={() => setPlanOpen(false)}>
+            <button type="button" data-testid="shipslog-plan-cancel" className="btn-outline" disabled={launching} onClick={() => setPlanOpen(false)}>
               Cancel
             </button>
             <button
