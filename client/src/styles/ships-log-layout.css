@@ -57,7 +57,7 @@ div.sl-page .promptbox {
 }
 div.sl-page .promptbox .pb-icon { color: var(--muted); }
 div.sl-page .promptbox input { height: var(--btn-h); text-overflow: ellipsis; }
-div.sl-page .promptbox:focus-within { box-shadow: var(--focus); }
+div.sl-page .promptbox:not([data-quiet]):focus-within { box-shadow: var(--focus); }
 html[data-width="compact"] div.sl-page .promptbox { flex-wrap: wrap; padding: 12px; }
 html[data-width="compact"] div.sl-page .promptbox input { flex: 1 1 calc(100% - 40px); }
 html[data-width="compact"] div.sl-page .sl-plan-btn { flex: 1 1 100%; }

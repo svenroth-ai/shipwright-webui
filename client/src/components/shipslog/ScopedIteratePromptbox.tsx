@@ -51,6 +51,8 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
   const created = useRef<{ brief: string; taskId: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // The focus given on load draws no ring; any focus the person gives does.
+  const [quietFocus, setQuietFocus] = useState(true);
   // Auto-focus the input on load (§5.2) — with a mouse only: on touch it would
   // open the on-screen keyboard over the page (FR-01.38).
   useEffect(() => {
@@ -99,7 +101,12 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
 
   return (
     <>
-      <div className="promptbox glass-card" data-testid="shipslog-promptbox">
+      <div
+        className="promptbox glass-card"
+        data-testid="shipslog-promptbox"
+        data-quiet={quietFocus || undefined}
+        onBlur={() => setQuietFocus(false)}
+      >
         <Sparkles className="pb-icon" size={20} aria-hidden="true" />
         <input
           ref={inputRef}

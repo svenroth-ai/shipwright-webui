@@ -5,7 +5,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -161,5 +161,14 @@ describe("ScopedIteratePromptbox", () => {
     expect(createTaskMock).toHaveBeenCalledTimes(1);
     expect(launchMock).toHaveBeenCalledTimes(2);
     expect(launchMock.mock.calls[1][0]).toBe("task-7");
+  });
+
+  // @covers FR-01.38
+  it("draws no focus ring for the focus given on load, only after the person left the box once", () => {
+    renderBox();
+    const box = screen.getByTestId("shipslog-promptbox");
+    expect(box).toHaveAttribute("data-quiet");
+    fireEvent.blur(screen.getByTestId("shipslog-promptbox-input"));
+    expect(box).not.toHaveAttribute("data-quiet");
   });
 });
