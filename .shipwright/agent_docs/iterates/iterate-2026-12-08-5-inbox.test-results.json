@@ -141,6 +141,16 @@
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--5\\.shipwright\\runs\\iterate-2026-12-08-5-inbox\\surface_verification.log",
       "timestamp": "2026-12-08T13:53:15.717Z",
       "attempts": 1
-    }
+    },
+    "declared_removals": [
+      {
+        "path": ".shipwright/planning/iterate/external_code_review_state.json",
+        "reason": "Single-run review marker that every iterate overwrites; the merge keeps this run's values, and the replaced run keeps its own copy in its run folder."
+      },
+      {
+        "path": ".shipwright/planning/iterate/external_review_state.json",
+        "reason": "Single-run review marker that every iterate overwrites; the merge keeps this run's values, and the replaced run keeps its own copy in its run folder."
+      }
+    ]
   }
 }

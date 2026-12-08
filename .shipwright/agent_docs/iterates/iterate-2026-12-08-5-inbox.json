@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-08-5-inbox",
-  "date": "2026-12-08T13:53:36.297554Z",
+  "date": "2026-12-08T13:55:31.954555Z",
   "event_at": "2026-12-08T12:57:53.365387+00:00",
   "type": "change",
   "complexity": "medium",
@@ -133,7 +133,16 @@
     "timestamp": "2026-12-08T13:53:15.717Z",
     "attempts": 1
   },
-  "declared_removals": [],
+  "declared_removals": [
+    {
+      "path": ".shipwright/planning/iterate/external_code_review_state.json",
+      "reason": "Single-run review marker that every iterate overwrites; the merge keeps this run's values, and the replaced run keeps its own copy in its run folder."
+    },
+    {
+      "path": ".shipwright/planning/iterate/external_review_state.json",
+      "reason": "Single-run review marker that every iterate overwrites; the merge keeps this run's values, and the replaced run keeps its own copy in its run folder."
+    }
+  ],
   "exemptions": {
     "count": 0,
     "items": []
