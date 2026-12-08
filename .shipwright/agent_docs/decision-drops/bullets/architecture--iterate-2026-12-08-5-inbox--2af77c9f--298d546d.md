@@ -1,0 +1,1 @@
+- **iterate-2026-12-08-5-inbox** (2026-12-08): Component — Shared list-row primitives in client/src/components/common (RowCard, RowMoreMenu, SwipeRow, PillRow, DetailFrame/detailSelection) and lib/useDraft; Inbox details are a side panel (expanded or landscape tablet) or a bottom sheet. → decision_log (ADR via Run-ID: iterate-2026-12-08-5-inbox)

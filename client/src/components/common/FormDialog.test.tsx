@@ -8,7 +8,8 @@ import { describe, expect, it, vi } from "vitest";
 import { FormDialog } from "./FormDialog";
 
 let width = "compact";
-vi.mock("../../hooks/useWidthClass", () => ({ useWidthClass: () => width }));
+let input = "mouse";
+vi.mock("../../hooks/useWidthClass", () => ({ useWidthClass: () => width, useInputMode: () => input }));
 
 const onOpenChange = vi.fn();
 const form = () => (
@@ -44,6 +45,36 @@ describe("FormDialog on a phone", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
     // the handle is part of the sheet's look (FR-01.38); typed input must survive a drag
     expect(document.querySelector(".sw-sheet-grab")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+// @covers FR-01.38
+describe("FormDialog on a tablet", () => {
+  it("is the centred dialog, also by touch", () => {
+    width = "medium";
+    input = "touch";
+    render(
+      <FormDialog open onOpenChange={onOpenChange} testId="form" title="t" subtitle="s" className="desktop" header={null}>
+        <form />
+      </FormDialog>,
+    );
+    expect(screen.getByTestId("form").className).toContain("desktop");
+  });
+});
+
+// @covers FR-01.38
+describe("FormDialog without its own header", () => {
+  it("shows the title, the subtitle and a close button on a tablet", () => {
+    width = "medium";
+    onOpenChange.mockClear();
+    render(
+      <FormDialog open onOpenChange={onOpenChange} testId="form" title="Decline" subtitle="Nothing is sent yet." className="desktop">
+        <form />
+      </FormDialog>,
+    );
+    expect(screen.getByRole("dialog", { name: "Decline" })).toHaveAccessibleDescription("Nothing is sent yet.");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });

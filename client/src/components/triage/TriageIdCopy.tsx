@@ -62,7 +62,7 @@ export function TriageIdCopy({ id, display, copyValue, testIdBase, title, label 
     <span className="inline-flex items-center gap-1" data-no-open>
       <code
         ref={codeRef}
-        className="cursor-text select-all rounded bg-white/10 px-1.5 py-px font-mono text-xs text-white/85"
+        className="id-chip cursor-text select-all rounded bg-white/10 px-1.5 py-px font-mono text-xs text-white/85"
         title={title}
         data-testid={`${base}-id`}
       >
