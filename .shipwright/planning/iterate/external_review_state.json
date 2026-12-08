@@ -1,7 +1,7 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-08T14:38:41.970927+00:00",
-  "provider": "openrouter",
+  "timestamp": "2026-12-08T21:12:54.062125+00:00",
+  "provider": "codex",
   "findings_count": 8,
   "self_review_fallback_ran": false,
   "reason": "only some provider legs could be itemized \u2014 the count (8) may understate what was found",

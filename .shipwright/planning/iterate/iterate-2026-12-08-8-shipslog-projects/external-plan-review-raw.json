@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "**Findings**\n\n- Category: edge-case | Severity: medium\n  Finding: The logbook uses \"fixed column widths\" in a single grid. At 390 px, seven fixed tracks plus gaps will almost certainly overflow the card even in two-line mode; the plan only specifies the two-line container-query switch at <720px, not how the track widths themselves scale below that.\n  Suggestion: Define the fixed tracks for the \u2265720 case and a second, narrower track set (or `minmax`/`fr` variants) for the two-line layout; verify no horizontal scroll at 390 in the Playwright pass, since the acceptance criterion (shared left edge per column) must hold at 390 too.\n\n- Category: risk | Severity: medium\n  Finding: New layout rules are scoped to a \"new page class\" so the shared assistant page is untouched \u2014 good \u2014 but the plan also replaces the inline search field, changes the grade card, and swaps `window.confirm` for the app dialog. The projects stylesheet/logic is shared; if the assistant page or any other page reuses the projects components (cards, remove flow, search field), those behavioral changes leak beyond this page.\n  Suggestion: Confirm by grep which components/pages import the modified pieces; if any other route uses them, gate the new behavior on the same new page class rather than changing the shared component unconditionally.\n\n- Category: edge-case | Severity: medium\n  Finding: \"Typed input survives rotating the phone\" is listed as a hard rule but the plan's tests cover rotation generically. The risky states are specific: text typed into the search field, the New-project sheet, and settings form fields during a rotation. If any of those components unmount on orientation change (e.g., the sheet closes, or a width-keyed remount fires), the state is lost.\n  Suggestion: Make sure input state lives in the parent/page (or a store), not inside components that remount on breakpoint change, and add an explicit rotation test per input surface, not just one.\n\n- Category: risk | Severity: medium\n  Finding: Double-send is \"guarded by a ref\" only for delete and launch. The new search, bottom-sheet New form, and settings dialog introduce more submissions (create project, save settings); a single shared in-flight guard (or disabling submit while pending) is cheaper and covers all of them than per-flow refs.\n  Suggestion: One `isSubmitting` guard reused across the form dialog; also disable the submit button while pending so the guard is visible to users.\n\n- Category: risk | Severity: low\n  Finding: Nested dialog stacking (compliance modal above sheets) is listed as a risk but has no mitigation in the plan. If the sheet/form-dialog component has a z-index or portal assumption, \"Full control record\" opened from inside a phone sheet may render under it.\n  Suggestion: Decide up front: either the compliance record renders as a stacked sheet/page push on phone, or the dialog component gets an explicit stacking layer parameter. Add one test for the modal-over-sheet case.\n\n- Category: approach | Severity: low\n  Finding: \"Trend only with two or more scored snapshots\" \u2014 the plan should state what renders with zero or one snapshot (empty/placeholder state), otherwise a layout gap appears in the collapsed/expanded grade card.\n  Suggestion: Specify the zero/one-snapshot rendering explicitly and test it.\n\n- Category: edge-case | Severity: low\n  Finding: Search replaces the inline field and filters \"the iterate specs\". If the previous inline search filtered different data (e.g., the logbook itself), silently narrowing the search scope is a behavior regression desktop users will notice \u2014 and \"the desktop does not change beyond what is asked\" cuts both ways.\n  Suggestion: Confirm the prototype shows the same search scope; if the old field searched something else, keep scope parity or get sign-off on the change.\n\n- Category: dependency | Severity: low\n  Finding: The 300-line file limit plus per-behavior component tests plus Playwright at three viewports plus regenerated visual baselines is a lot of surface; if the existing pages/styles are near the limit, the plan needs a named split point (e.g., grade card vs. logbook vs. layout as separate files) rather than discovering it mid-change.\n  Suggestion: Sketch the file breakdown in the plan so the limit doesn't force a rushed refactor during implementation.\n\n**Overall assessment**: The approach is sound and appropriately scoped, with good instincts on the container-query threshold, page-class scoping, and the table-vs-grid tradeoff. The main gaps are the sub-720 track widths at 390, verifying shared-component leakage from the behavioral swaps, and generalizing the double-send guard \u2014 all addressable without changing direction.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** dependency \u00b7 **Severity** medium  \n   **Finding** The specification names six logbook columns, while the plan renders seven cells per row. The extra cell could shift the shared grid tracks or create an implicit track.  \n   **Suggestion** Confirm the seventh cell\u2019s purpose against the signed-off prototype and define the cell-to-track mapping for both the one-line and two-line layouts. Measure column edges across rows with different optional cells populated.\n\n2. **Category** edge-case \u00b7 **Severity** high  \n   **Finding** The 720 px query determines when rows wrap, but the plan does not show how the fixed tracks fit inside the card at 390 px. Six populated cells, long titles, and unbroken commit IDs can still overflow or obscure content.  \n   **Suggestion** Specify which cells move to the second line, how the tracks fit the available width, and how long values truncate or wrap. At 390 px, test a fully populated row with long values and verify that the entire row remains tappable and opens the existing destination.\n\n3. **Category** risk \u00b7 **Severity** high  \n   **Finding** Reusing the responsive form dialog does not establish that an open form and its draft survive rotation. If rotation switches the sheet and dialog by remounting the form, typed input can disappear.  \n   **Suggestion** Keep the draft and active action in state owned above the responsive presentation. Test rotation that crosses the presentation breakpoint with unsaved input in both Settings and New.\n\n4. **Category** risk \u00b7 **Severity** medium  \n   **Finding** A ref guard can prevent rapid repeat submissions within one mounted dialog, while closing and reopening the dialog during an in-flight request can create a fresh guard. The plan also leaves the retry behavior unspecified.  \n   **Suggestion** Own the pending state at a level that survives dialog closure. Disable repeat submission for the same action while it is pending, clear the guard on failure, and exercise rapid taps, reopen during a slow request, and retry after failure.\n\n5. **Category** risk \u00b7 **Severity** medium  \n   **Finding** The test plan covers Remove and Settings, but the acceptance criterion applies to every desktop project action at 390 px. Regenerating visual baselines also leaves the required prototype review unaccounted for.  \n   **Suggestion** Check each existing desktop project action at 390 px, including the card\u2019s Open behavior and any nested controls, and verify that icon-only controls have accessible names and 44 px hit areas. Make comparison with the signed-off prototype an explicit pre-merge step, and check shared-style changes against the assistant page.\n\nThe client-only approach and reuse of the existing shell are sound. Before implementation proceeds, resolve the narrow grid mapping and define state ownership for rotation and pending submissions, then make the mobile action and prototype checks explicit.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-08-8-shipslog-projects",
+    "at": "2026-12-08T21:12:00.437764+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

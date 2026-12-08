@@ -1,0 +1,360 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-08-8-shipslog-projects",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T21:23:14.085660+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "The logbook uses \"fixed column widths\" in a single grid. At 390 px, seven fixed tracks plus gaps will almost certainly overflow the card even in two-line mode; the plan only specifies the two-line container-query switch at <720px, not how the track widths themselves scale below that.",
+          "suggestion": "Define the fixed tracks for the ≥720 case and a second, narrower track set (or `minmax`/`fr` variants) for the two-line layout; verify no horizontal scroll at 390 in the Playwright pass, since the acceptance criterion (shared left edge per column) must hold at 390 too.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "New layout rules are scoped to a \"new page class\" so the shared assistant page is untouched — good — but the plan also replaces the inline search field, changes the grade card, and swaps `window.confirm` for the app dialog. The projects stylesheet/logic is shared; if the assistant page or any other page reuses the projects components (cards, remove flow, search field), those behavioral changes leak beyond this page.",
+          "suggestion": "Confirm by grep which components/pages import the modified pieces; if any other route uses them, gate the new behavior on the same new page class rather than changing the shared component unconditionally.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "\"Typed input survives rotating the phone\" is listed as a hard rule but the plan's tests cover rotation generically. The risky states are specific: text typed into the search field, the New-project sheet, and settings form fields during a rotation. If any of those components unmount on orientation change (e.g., the sheet closes, or a width-keyed remount fires), the state is lost.",
+          "suggestion": "Make sure input state lives in the parent/page (or a store), not inside components that remount on breakpoint change, and add an explicit rotation test per input surface, not just one.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "Double-send is \"guarded by a ref\" only for delete and launch. The new search, bottom-sheet New form, and settings dialog introduce more submissions (create project, save settings); a single shared in-flight guard (or disabling submit while pending) is cheaper and covers all of them than per-flow refs.",
+          "suggestion": "One `isSubmitting` guard reused across the form dialog; also disable the submit button while pending so the guard is visible to users.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "Nested dialog stacking (compliance modal above sheets) is listed as a risk but has no mitigation in the plan. If the sheet/form-dialog component has a z-index or portal assumption, \"Full control record\" opened from inside a phone sheet may render under it.",
+          "suggestion": "Decide up front: either the compliance record renders as a stacked sheet/page push on phone, or the dialog component gets an explicit stacking layer parameter. Add one test for the modal-over-sheet case.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach |",
+          "file": null,
+          "line": null,
+          "finding": "\"Trend only with two or more scored snapshots\" — the plan should state what renders with zero or one snapshot (empty/placeholder state), otherwise a layout gap appears in the collapsed/expanded grade card.",
+          "suggestion": "Specify the zero/one-snapshot rendering explicitly and test it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "Search replaces the inline field and filters \"the iterate specs\". If the previous inline search filtered different data (e.g., the logbook itself), silently narrowing the search scope is a behavior regression desktop users will notice — and \"the desktop does not change beyond what is asked\" cuts both ways.",
+          "suggestion": "Confirm the prototype shows the same search scope; if the old field searched something else, keep scope parity or get sign-off on the change.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency |",
+          "file": null,
+          "line": null,
+          "finding": "The 300-line file limit plus per-behavior component tests plus Playwright at three viewports plus regenerated visual baselines is a lot of surface; if the existing pages/styles are near the limit, the plan needs a named split point (e.g., grade card vs. logbook vs. layout as separate files) rather than discovering it mid-change.",
+          "suggestion": "Sketch the file breakdown in the plan so the limit doesn't force a rushed refactor during implementation.  Overall assessment: The approach is sound and appropriately scoped, with good instincts on the container-query threshold, page-class scoping, and the table-vs-grid tradeoff. The main gaps are the sub-720 track widths at 390, verifying shared-component leakage from the behavioral swaps, and generalizing the double-send guard — all addressable without changing direction.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-08T21:12:54.050028+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] **Findings**\n\n- Category: edge-case | Severity: medium\n  Finding: The logbook uses \"fixed column widths\" in a single grid. At 390 px, seven fixed tracks plus gaps will almost certainly overflow the card even in two-line mode; the plan only specifies the two-line container-query switch at <720px, not how the track widths themselves scale below that.\n  Suggestion: Define the fixed tracks for the ≥720 case and a second, narrower track set (or `minmax`/`fr` variants) for the two-line layout; verify no horizontal scroll at 390 in the Playwright pass, since the acceptance criterion (shared left edge per column) must hold at 390 too.\n\n- Category: risk | Severity: medium\n  Finding: New layout rules are scoped to a \"new page class\" so the shared assistant page is untouched — good — but the plan also replaces the inline search field, changes the grade card, and swaps `window.confirm` for the app dialog. The projects stylesheet/logic is shared; if the assistant page or any other page reuses the projects components (cards, remove flow, search field), those behavioral changes leak beyond this page.\n  Suggestion: Confirm by grep which components/pages import the modified pieces; if any other route uses them, gate the new behavior on the same new page class rather than changing the shared component unconditionally.\n\n- Category: edge-case | Severity: medium\n  Finding: \"Typed input survives rotating the phone\" is listed as a hard rule but the plan's tests cover rotation generically. The risky states are specific: text typed into the search field, the New-project sheet, and settings form fields during a rotation. If any of those components unmount on orientation change (e.g., the sheet closes, or a width-keyed remount fires), the state is lost.\n  Suggestion: Make sure input state lives in the parent/page (or a store), not inside components that remount on breakpoint change, and add an explicit rotation test per input surface, not just one.\n\n- Category: risk | Severity: m […truncated]\n\n[openai] 1. **Category** dependency · **Severity** medium  \n   **Finding** The specification names six logbook columns, while the plan renders seven cells per row. The extra cell could shift the shared grid tracks or create an implicit track.  \n   **Suggestion** Confirm the seventh cell’s purpose against the signed-off prototype and define the cell-to-track mapping for both the one-line and two-line layouts. Measure column edges across rows with different optional cells populated.\n\n2. **Category** edge-case · **Severity** high  \n   **Finding** The 720 px query determines when rows wrap, but the plan does not show how the fixed tracks fit inside the card at 390 px. Six populated cells, long titles, and unbroken commit IDs can still overflow or obscure content.  \n   **Suggestion** Specify which cells move to the second line, how the tracks fit the available width, and how long values truncate or wrap. At 390 px, test a fully populated row with long values and verify that the entire row remains tappable and opens the existing destination.\n\n3. **Category** risk · **Severity** high  \n   **Finding** Reusing the responsive form dialog does not establish that an open form and its draft survive rotation. If rotation switches the sheet and dialog by remounting the form, typed input can disappear.  \n   **Suggestion** Keep the draft and active action in state owned above the responsive presentation. Test rotation that crosses the presentation breakpoint with unsaved input in both Settings and New.\n\n4. **Category** risk · **Severity** medium  \n   **Finding** A ref guard can prevent rapid repeat submissions within one mounted dialog, while closing and reopening the dialog during an in-flight request can create a fresh guard. The plan also leaves the retry behavior unspecified.  \n   **Suggestion** Own the pending state at a level that survives dialog closure. Disable repeat submission for the same action while it is pending, clear the guard on failure, and exercise rapid taps, […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/common/FormDialog.tsx",
+          "line": 64,
+          "finding": "Desktop dialog has no description or aria-describedby opt-out: the remove warning is not read out and Radix warns on open (remove dialog and plan card).",
+          "suggestion": "Optional description id on FormDialog, default aria-describedby undefined; tie the warning to the remove dialog.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/styles/ships-log-layout.css",
+          "line": 40,
+          "finding": "order:-1 on the search toggle makes Tab order differ from the screen.",
+          "suggestion": "Render the toggle first in the DOM through a PageHead option.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/settings/ActionsConfigRow.tsx",
+          "line": 185,
+          "finding": "sr-only input inside a non-relative label can scroll away on focus.",
+          "suggestion": "Add relative to the label.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/shipslog/DrawerDetail.tsx",
+          "line": 40,
+          "finding": "Unknown dimension shows an empty word in details but 'unknown' collapsed; redundant slice.",
+          "suggestion": "One word in DIMENSION_WORD.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/pages/ProjectsPage.tsx",
+          "line": 150,
+          "finding": "New wrapper without re-indented child.",
+          "suggestion": "Re-indent.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "client/src/components/shipslog/ShipsLogSpecsTabs.tsx",
+          "line": 50,
+          "finding": "A background refetch during a search scrolls the page again.",
+          "suggestion": "Scroll once per search.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T21:25:11.303472+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "66b2ad076af3856d74bcd25190c187ea5090d55e"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/components/common/FormDialog.tsx",
+          "line": null,
+          "finding": "Claim under doubt: describedBy on FormDialog is local to the remove dialog — An explicit undefined overrides Radix's automatic description link in four other dialogs.",
+          "suggestion": "Pass the attribute only when asked for; add a test.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/shipslog/ScopedIteratePromptbox.tsx",
+          "line": null,
+          "finding": "Claim under doubt: a retry never leaves a second card — Editing the brief after a failed launch creates a new task and leaves the old draft.",
+          "suggestion": "Accept: an edited brief is a new intent.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "client/src/components/common/FormDialog.tsx",
+          "line": null,
+          "finding": "Claim under doubt: the cascade warning reaches every user — The phone sheet ignores describedBy.",
+          "suggestion": "Pass it through to Sheet.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T21:29:36.826824+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "1c8ffd39dab3713ac0ccc7b229eaf22ffc99bad5"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "client/src/components/shipslog/ScopedIteratePromptbox.tsx (~line 70–95, the `go()` retry logic)",
+          "line": null,
+          "finding": "The retry cache is keyed on the exact brief text. If a launch fails and the user edits even one character of the brief before retrying, `created.current.brief !== text` and a second task is created while the first (created but never launched) task is orphaned on the board. Conversely, re-submitting the identical brief later in the same mount re-launches the cached taskId rather than starting a fresh iterate — the ref is never cleared after a terminal failure or success-within-mount.",
+          "suggestion": "Clear `created.current` when the brief changes (via the input's onChange) rather than comparing strings inside `go()`, so an edited brief always means a new task and the orphan is at least not silently reused.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/118-shipslog-projects.spec.ts (the `unexpected` filter, and the phone \"Projects\" test)",
+          "line": null,
+          "finding": "Two coverage gaps against the ACs. (1) `unexpected()` filters out any error containing \"status of 404\", which could mask a real 404 regression introduced by this change (e.g. a newly-added read). (2) \"Every project action of the desktop page is reachable at 390\" is only exercised for settings/remove/open/create — the \"Grade it\" button (ungraded project) and the DensityToggle in the header are never tapped at 390.",
+          "suggestion": "Scope the 404 filter to the org-chart request (by URL substring) and add taps for \"Grade it\" and the density toggle at 390.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/shipslog/ShipsLogSpecsTabs.tsx (scroll `useEffect`, ~line 44–55)",
+          "line": null,
+          "finding": "The auto-scroll to results only runs on the `searching` boolean transition. If the documents bundle (and thus the specs card) finishes loading after the user has already typed a query, `ref.current.closest(\".sheet\")` may not resolve or the layout has shifted, and the results are never brought into view on a phone. Also, refining the query while already searching doesn't re-adjust the scroll.",
+          "suggestion": "Add the docs query status (or `requirements/iterateSpecs.length`) to the effect's dependency array so the scroll re-runs once results actually render.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/shipslog/CaptainsDrawer.tsx / DrawerDetail.tsx (trend spark)",
+          "line": null,
+          "finding": "The spark bar height maps `(score - 40) / 60`, clamped at 12%–100%. Scores below 40 all render identically at 12%, so a project that improved from F(20) to B(81) looks like it improved from an arbitrary floor; the aria-label also only narrates first/last score, hiding that the mapping is non-linear below 40.",
+          "suggestion": "Either clamp against the real grade floor (0–100) or state the clamp in the aria-label; low visual stakes but it is a (mild) fabricated-looking encoding, which this codebase's provenance rules care about.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/src/styles/projects-gallery.css (`.log-gallery` grid change)",
+          "line": null,
+          "finding": "The desktop gallery switches from `repeat(auto-fill, minmax(330px, 1fr))` to a fixed 3-column grid. On very wide desktops (>~1300px container) the old layout produced 4+ columns; now it's capped at 3 with wider cards. The spec says \"the desktop does not change beyond what is asked\" — the Projects page is granted \"general improvements\", but this is a visible desktop layout change beyond the phone/tablet ask.",
+          "suggestion": "If the prototype's 3-column cap is the signed-off reference, keep it and note it; otherwise restore `auto-fill` for non-medium/compact widths.  Positives worth noting: the double-send guards (sending `ref` in both the promptbox and RemoveProjectDialog) are genuinely race-proof (ref, not state), the column-alignment e2e asserts both shared left edges and no cell overflow, and the remove-dialog tests cover the slow-request/cancel-then-reopen race. No security issues found; the removed `window.confirm` is replaced by an app dialog with equivalent task-cascade warnings.  Overall: ship-with-fixes — the work is sound and matches the spec's ACs; the promptbox retry/brief interaction and the e2e coverage gaps are worth addressing first.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-08T21:19:54.918947+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: edge-case\n  Severity: medium\n  File: client/src/components/shipslog/ScopedIteratePromptbox.tsx (~line 70–95, the `go()` retry logic)\n  Finding: The retry cache is keyed on the *exact* brief text. If a launch fails and the user edits even one character of the brief before retrying, `created.current.brief !== text` and a *second* task is created while the first (created but never launched) task is orphaned on the board. Conversely, re-submitting the identical brief later in the same mount re-launches the cached taskId rather than starting a fresh iterate — the ref is never cleared after a terminal failure or success-within-mount.\n  Suggestion: Clear `created.current` when the brief changes (via the input's onChange) rather than comparing strings inside `go()`, so an edited brief always means a new task and the orphan is at least not silently reused.\n\n- Category: test\n  Severity: low\n  File: client/e2e/flows/118-shipslog-projects.spec.ts (the `unexpected` filter, and the phone \"Projects\" test)\n  Finding: Two coverage gaps against the ACs. (1) `unexpected()` filters out *any* error containing \"status of 404\", which could mask a real 404 regression introduced by this change (e.g. a newly-added read). (2) \"Every project action of the desktop page is reachable at 390\" is only exercised for settings/remove/open/create — the \"Grade it\" button (ungraded project) and the DensityToggle in the header are never tapped at 390.\n  Suggestion: Scope the 404 filter to the org-chart request (by URL substring) and add taps for \"Grade it\" and the density toggle at 390.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/components/shipslog/ShipsLogSpecsTabs.tsx (scroll `useEffect`, ~line 44–55)\n  Finding: The auto-scroll to results only runs on the `searching` boolean transition. If the documents bundle (and thus the specs card) finishes loading *after* the user has already typed a query, `ref.current.closest(\".sheet\")` may not resolve or the l […truncated]\n\n[openai] - **Category** spec · **Severity** medium · `client/src/components/shipslog/ShipsLogHeadActions.tsx:109`  \n  **Finding** — On desktop, “Open board” changes from the established primary button to a secondary control. The diff also rewrites the existing test that identifies the primary styling as a signed-off desktop requirement. The supplied spec calls for a search icon in the title bar and limits other desktop changes.  \n  **Suggestion** — Keep the existing desktop button styling and scope the icon-only treatment to the phone layout.\n\n- **Category** bug · **Severity** medium · `client/src/components/external/RemoveProjectDialog.tsx:36`  \n  **Finding** — Closing the dialog during a delete resets the mutation observer while the request stays in flight. If the user reopens the same project, Remove appears enabled but silently ignores presses because the ID is still in `sending`. If the original request fails, the reopened dialog also misses the error because its pending and error states come from the reset observer.  \n  **Suggestion** — Keep pending and error state per project until the request settles, and use that same state to drive the button and error message when the dialog reopens.\n\n- **Category** test · **Severity** medium · `client/src/pages/ProjectsPage.remove.test.tsx:115`  \n  **Finding** — The slow-delete test claims to verify that the next removal works, but it reopens the same project and expects a second DELETE after the first succeeds. The mock returns success while leaving the project in the list, so the test depends on a state the real cascade flow should eliminate. It never verifies that a different project can be removed while the first request is pending.  \n  **Suggestion** — Seed two projects, hold the first DELETE, and confirm removal of the second project before releasing the first. Assert that each ID is sent once and that the first request’s completion leaves the second dialog alone.\n\n- **Category** test · **Severity** medium · `c […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T21:20:05.122647+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ccc4fb3e752edb6813bc0a67fe2c9e51327290f5",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/shipslog/CaptainsDrawer.tsx:827",
+          "reason": "Collapsed by default; the Why button toggles the details inside the card, which open the full control record.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/ships-log-logbook.css:3404",
+          "reason": "Same seven cells in every run row on one fixed-track grid; two lines below 720px.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/ShipsLogPage.tsx:2703",
+          "reason": "The header search switches to Iterate and filters the specs by name.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/projects-gallery.css:2905",
+          "reason": "One column on a phone, settings and remove as sheets, every action rendered at 44px.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/RemoveProjectDialog.tsx:529",
+          "reason": "An in-app dialog asks first, names the task count and says the files stay.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T21:15:32.406409+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T21:12:27.478511+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
