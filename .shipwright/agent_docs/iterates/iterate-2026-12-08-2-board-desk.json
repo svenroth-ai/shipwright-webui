@@ -1,7 +1,7 @@
 {
   "run_id": "iterate-2026-12-08-2-board-desk",
-  "date": "2026-12-08T13:40:32.562199Z",
-  "event_at": "2026-12-08T13:40:17.124096+00:00",
+  "date": "2026-12-08T21:02:05.868043Z",
+  "event_at": "2026-12-08T21:01:45.054806+00:00",
   "type": "change",
   "complexity": "medium",
   "branch": "iterate/campaign-mobile-app--2",
@@ -29,7 +29,7 @@
       {
         "behavior": "AC4 New Task and Plain Claude open at 390, 820 and 1440 without a picker opening by itself",
         "disposition": "tested",
-        "evidence": "client/e2e/flows/117-board-desk.spec.ts and useDialogHandoff.test.tsx PASSED"
+        "evidence": "client/e2e/flows/117-board-desk.spec.ts and useDialogHandoff.test.ts PASSED"
       },
       {
         "behavior": "a closed pipeline line says that mockups wait for review",
@@ -40,6 +40,21 @@
         "behavior": "an unreadable stored value leaves a campaign strip closed",
         "disposition": "tested",
         "evidence": "CampaignStrip.test.tsx PASSED"
+      },
+      {
+        "behavior": "an opened strip is one card shown whole with its actions, and closes from its X at 390, 1180 and 1440",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-board-desk.spec.ts PASSED"
+      },
+      {
+        "behavior": "the list keeps the Commit column at 820 and uses the card Launch button",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-board-desk.spec.ts and TaskList.test.tsx PASSED"
+      },
+      {
+        "behavior": "a collapsed Pipelines lane names a waiting design gate and an opened run stays open",
+        "disposition": "tested",
+        "evidence": "PipelineLaneCard.test.tsx PASSED"
       },
       {
         "behavior": "AC5 visual review of all changed screens passes",
@@ -55,8 +70,8 @@
       }
     ],
     "counts": {
-      "testable": 6,
-      "tested": 6,
+      "testable": 9,
+      "tested": 9,
       "untestable": 2,
       "untested_testable": 0
     },
@@ -69,9 +84,9 @@
     "surface": "web",
     "runner": "npm.cmd --prefix client run test:e2e:chromium -- 117-board 116- 116b 113- 115- 112- 72-multi 82-campaign 98-single 99-single 80b- flows/campaign- start-campaign 100-design --reporter=list,json",
     "exit_code": 0,
-    "tests_run": 113,
+    "tests_run": 118,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--2\\.shipwright\\runs\\iterate-2026-12-08-2-board-desk\\surface_verification.log",
-    "timestamp": "2026-12-08T13:39:51.919Z",
+    "timestamp": "2026-12-08T20:55:49.727Z",
     "attempts": 1
   },
   "exemptions": {
