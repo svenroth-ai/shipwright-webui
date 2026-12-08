@@ -8,12 +8,11 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ExternalTask } from "../../lib/externalApi";
-import { MissionPhoneBody } from "./mission/MissionPhoneBody";
+import { PhoneInfoHead } from "./mission/PhoneInfoHead";
 import { MissionTabRow } from "./mission/MissionTabRow";
 
 const phoneLayout = vi.fn(() => false);
 vi.mock("../../hooks/useTaskDetailLayout", () => ({ useTaskDetailLayout: () => ({ phone: phoneLayout(), tablet: false }) }));
-vi.mock("./mission/MissionInfoSidebar", () => ({ MissionInfoSidebar: () => null }));
 vi.mock("./mission/MissionLeftPanel", () => ({ MissionLeftPanel: () => null }));
 vi.mock("./mission/Instruments", () => ({ Instruments: () => null }));
 vi.mock("./ProjectChipMenu", () => ({ ProjectChipMenu: () => null }));
@@ -24,15 +23,15 @@ vi.mock("./WatchedByControl", () => ({
 
 const task = { taskId: "task-1", projectId: "p1", state: "idle" } as ExternalTask;
 
-// The page renders the tab row in the column layouts and the phone body in the phone layout.
+// The page renders the tab row in the column layouts and the Info head in the phone layout.
 function renderBoth(view: "mission" | "info" = "info") {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
         <MissionTabRow value="files" onChange={vi.fn()} taskId={task.taskId} />
         {phoneLayout() && (
-          <MissionPhoneBody view={view} task={task} model={{} as never} artifacts={null} runLive={false} activeNode={null}
-            onNodeClick={vi.fn()} middle={null} agents={{ agents: [] } as never} request={null} docs={{} as never} />
+          <PhoneInfoHead task={task} viewing={false} shown={view === "info"} onBack={vi.fn()}
+            rail={{ model: {} as never, activeNodeKey: null, onNodeClick: vi.fn(), artifacts: null, runLive: false }} />
         )}
       </MemoryRouter>
     </QueryClientProvider>,

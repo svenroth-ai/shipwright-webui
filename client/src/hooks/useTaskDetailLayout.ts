@@ -52,12 +52,20 @@ const viewportWidth = () => document.documentElement.clientWidth || window.inner
 // typing. Upright therefore holds until the width changes, as a rotation does.
 let uprightAtWidth: number | null = null;
 
+const viewportHeight = () => document.documentElement.clientHeight || window.innerHeight;
+
+/** Records the orientation; called on subscribe and on every resize only. */
+function latchUpright(): void {
+  const width = viewportWidth();
+  if (viewportHeight() > width) uprightAtWidth = width;
+  else if (uprightAtWidth !== width || readInputMode() !== "touch") uprightAtWidth = null;
+}
+
+/** The snapshot: reads, never writes. */
 function readSqueezed(): boolean {
   const width = viewportWidth();
-  const height = document.documentElement.clientHeight || window.innerHeight;
-  if (height > width) uprightAtWidth = width;
-  else if (uprightAtWidth !== width || readInputMode() !== "touch") uprightAtWidth = null;
-  return usesPhoneLayout(width, uprightAtWidth === width);
+  const upright = viewportHeight() > width || (uprightAtWidth === width && readInputMode() === "touch");
+  return usesPhoneLayout(width, upright);
 }
 
 /** What the Mission tab spends beside its columns: icon rail, page padding, gaps. */
@@ -72,6 +80,14 @@ const subscribeResize = (onChange: () => void) => {
   return () => window.removeEventListener("resize", onChange);
 };
 
+const subscribeSqueezed = (onChange: () => void) => {
+  latchUpright();
+  return subscribeResize(() => {
+    latchUpright();
+    onChange();
+  });
+};
+
 /** Re-evaluated on rotation and resize. */
 export function useMissionSideFits(): boolean {
   return useSyncExternalStore(subscribeResize, () => missionSideFits(viewportWidth()), () => true);
@@ -81,7 +97,7 @@ export function useTaskDetailLayout(): { phone: boolean; tablet: boolean } {
   const width = useWidthClass();
   const touch = useInputMode() === "touch";
   const narrow = useIsCompactViewport();
-  const squeezed = useSyncExternalStore(subscribeResize, readSqueezed, () => false);
+  const squeezed = useSyncExternalStore(subscribeSqueezed, readSqueezed, () => false);
   const columns = width !== "compact" && (touch || narrow);
   const phone = width === "compact" || (columns && squeezed);
   return { phone, tablet: columns && !phone };

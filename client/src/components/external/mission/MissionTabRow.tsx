@@ -38,6 +38,8 @@ const TABS: SegmentOption<MissionTab>[] = [
 interface Props {
   value: MissionTab;
   onChange: (value: MissionTab) => void;
+  /** The Mission tab is hidden while selected: show Files, saving nothing. */
+  onHidden?: () => void;
   /**
    * S1 (AC4) — used to ask the resolver whether this project should have a
    * Mission tab at all. A VALIDATED custom-actions project gets only Files &
@@ -48,7 +50,7 @@ interface Props {
   task?: ExternalTask;
 }
 
-export function MissionTabRow({ value, onChange, taskId, task }: Props) {
+export function MissionTabRow({ value, onChange, onHidden, taskId, task }: Props) {
   const context = useMissionContext(taskId);
   const standaloneView = useStandaloneView();
   // In the phone layout "Watched by" and the project are in the Info view.
@@ -62,8 +64,10 @@ export function MissionTabRow({ value, onChange, taskId, task }: Props) {
   // If the tab is hidden while it happens to be the active view, fall back to
   // Files & Terminal rather than rendering an empty pane.
   useEffect(() => {
-    if (hideMission && value === "mission") onChange("files");
-  }, [hideMission, value, onChange]);
+    if (!hideMission || value !== "mission") return;
+    if (onHidden) onHidden();
+    else onChange("files");
+  }, [hideMission, value, onChange, onHidden]);
 
   return (
     <div

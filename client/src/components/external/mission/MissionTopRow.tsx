@@ -63,8 +63,9 @@ export function MissionTopRow({ task, modelName }: Props) {
   const projectsQ = useProjects();
   const deleteMut = useDeleteExternalTask();
   const navigate = useNavigate();
-  // Phone and tablet: no breadcrumb and no meta line, the status sits on the
-  // title row, Grade · Tests · Serves under it (phone layout: in Info).
+  // Phone and tablet: no breadcrumb, the status sits on the title row, Grade ·
+  // Tests · Serves under it (phone layout: in Info). A tablet from 1024px keeps
+  // the meta line there too.
   const narrow = useIsCompactViewport();
   const { phone: phoneLayout, tablet } = useTaskDetailLayout();
   const isCompact = narrow || tablet || phoneLayout;
@@ -105,6 +106,8 @@ export function MissionTopRow({ task, modelName }: Props) {
   const lastEventAt = task.lastJsonlSeenMtimeMs
     ? new Date(task.lastJsonlSeenMtimeMs).toISOString()
     : undefined;
+
+  const descriptionToggle = task.description?.trim() ? <TaskDescriptionDisclosure task={task} inline /> : null;
 
   const handleRename = useCallback(() => titleRef.current?.startEdit(), []);
 
@@ -191,7 +194,9 @@ export function MissionTopRow({ task, modelName }: Props) {
               {!phoneLayout && (
                 <div className="task-head-sub mc-top-extra flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" data-testid="task-detail-sub-row">
                   <Instruments task={task} />
-                  {task.description?.trim() ? <TaskDescriptionDisclosure task={task} inline /> : null}
+                  {narrow ? descriptionToggle : (
+                    <MissionMetaLine task={task} startedAt={startedAt} lastEventAt={lastEventAt} modelName={modelName} trailing={descriptionToggle} />
+                  )}
                 </div>
               )}
             </div>
@@ -246,7 +251,7 @@ export function MissionTopRow({ task, modelName }: Props) {
               startedAt={startedAt}
               lastEventAt={lastEventAt}
               modelName={modelName}
-              trailing={task.description?.trim() ? <TaskDescriptionDisclosure task={task} inline /> : null}
+              trailing={descriptionToggle}
             />
           </div>
 

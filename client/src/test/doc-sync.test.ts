@@ -112,7 +112,7 @@ const REQUIRED_TOKENS = [
   'useTaskDetailLayout',
   'useTaskDetailTabs',
   'PhoneTaskTabs',
-  'MissionPhoneBody',
+  'PhoneInfoHead',
   'HeaderMenuSheet',
   'headerMenuModel',
   'TerminalNotices',

@@ -1,11 +1,12 @@
 /*
- * headerMenuModel — the ONE list of task-header actions, rendered as a dropdown
- * (HeaderMenuItems) and as a bottom sheet on a phone (HeaderMenuSheet).
+ * headerMenuModel — the ONE set of task-header actions, shown as a dropdown
+ * (HeaderMenuItems, the desktop's order, dividers, tones and icons) and as a
+ * bottom sheet in the phone layout (HeaderMenuSheet, the prototype's).
  * Test ids are load-bearing: Playwright specs target every one of them.
  */
 import {
-  ArrowLeft, Check, Clipboard, Folder, Info, Pencil, RefreshCw, SlidersHorizontal, Square,
-  Terminal, Trash2, Undo2, type LucideIcon,
+  ArrowLeft, Check, ChevronUp, Clipboard, Folder, Info, Pencil, RefreshCw, SlidersHorizontal, Square,
+  SquarePen, Terminal, Trash2, Undo2, X, type LucideIcon,
 } from "lucide-react";
 
 import type { ExternalTask } from "../../../lib/externalApi";
@@ -49,28 +50,50 @@ export interface HeaderMenuEntry {
 
 export function headerMenuEntries(p: HeaderMenuItemsProps): HeaderMenuEntry[] {
   const done = p.task.state === "done";
+  const running = isInProgressState(p.task.state);
   const entries: (HeaderMenuEntry | false)[] = [
     { id: "rename", label: "Rename", icon: Pencil, run: p.onRename },
-    { id: "edit-task", label: "Edit task", icon: SlidersHorizontal, run: p.onEditTask },
+    { id: "edit-task", label: "Edit task", icon: SquarePen, run: p.onEditTask },
     { id: "copy-uuid", label: "Copy session UUID", icon: Clipboard, run: p.onCopyUuid, when: "frame", copies: true },
     p.task.state !== "draft" && {
-      id: "copy-resume-command", label: "Copy Resume command", icon: Terminal, run: p.onCopyResumeCommand, when: "frame", copies: true,
+      id: "copy-resume-command", label: "Copy Resume command", icon: Clipboard, run: p.onCopyResumeCommand, when: "frame", copies: true,
     },
     { id: "move-project", label: "Move to project…", icon: Folder, run: p.onOpenProjectPicker, when: "delayed" },
-    isInProgressState(p.task.state) && { id: "backlog", label: "Move to Backlog", icon: ArrowLeft, run: p.onMoveToBacklog },
+    running && { id: "backlog", label: "Move to Backlog", icon: Undo2, run: p.onMoveToBacklog, separatorBefore: true },
     // done → draft (session preserved, so the header CTA becomes Resume).
-    done && { id: "reopen", label: "Re-open", icon: Undo2, run: p.onReopen },
-    { id: "close", label: "Close task", icon: Check, run: p.onClose, disabled: done },
-    { id: "stop-terminal", label: "Stop terminal session", icon: Square, run: p.onStopTerminal },
-    {
-      id: "clear-history", label: "Clear terminal history", icon: RefreshCw, run: p.onOpenClearHistory, when: "frame",
-      separatorBefore: true,
-    },
-    {
-      id: "toggle-debug", label: p.showDebug ? "Hide session details" : "Show session details", icon: Info,
-      run: p.onToggleDebug, keepOpen: true,
-    },
+    done && { id: "reopen", label: "Re-open", icon: Undo2, run: p.onReopen, separatorBefore: true },
+    { id: "close", label: "Close task", icon: X, run: p.onClose, disabled: done, separatorBefore: !running && !done },
+    { id: "stop-terminal", label: "Stop terminal session", icon: X, run: p.onStopTerminal },
     { id: "delete", label: "Delete task", icon: Trash2, run: p.onDeleteClick, danger: true },
+    { id: "clear-history", label: "Clear terminal history", icon: Trash2, run: p.onOpenClearHistory, when: "frame", danger: true },
+    {
+      id: "toggle-debug", label: p.showDebug ? "Hide session details" : "Show session details", icon: ChevronUp,
+      run: p.onToggleDebug, keepOpen: true, muted: true, separatorBefore: true,
+    },
   ];
   return entries.filter((e): e is HeaderMenuEntry => e !== false);
+}
+
+/** The prototype's sheet: its icons, one divider, Delete last and alone in red. */
+const SHEET_ICONS: Record<string, LucideIcon> = {
+  "edit-task": SlidersHorizontal,
+  "copy-resume-command": Terminal,
+  backlog: ArrowLeft,
+  close: Check,
+  "stop-terminal": Square,
+  "clear-history": RefreshCw,
+  "toggle-debug": Info,
+};
+const SHEET_LAST = ["clear-history", "toggle-debug", "delete"];
+
+export function headerSheetEntries(p: HeaderMenuItemsProps): HeaderMenuEntry[] {
+  const all = headerMenuEntries(p).map((e) => ({
+    ...e,
+    icon: SHEET_ICONS[e.id] ?? e.icon,
+    danger: e.id === "delete",
+    muted: false,
+    separatorBefore: e.id === "clear-history",
+  }));
+  const first = all.filter((e) => !SHEET_LAST.includes(e.id));
+  return [...first, ...SHEET_LAST.flatMap((id) => all.filter((e) => e.id === id))];
 }

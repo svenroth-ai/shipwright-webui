@@ -45,14 +45,19 @@ import type { EmbeddedTerminalHandle } from "../components/terminal/EmbeddedTerm
 import { PrivacyDisclosureFooter } from "../components/external/TerminalPrivacyFooter";
 import { MissionBody } from "../components/external/mission/MissionBody";
 import { MissionTabRow } from "../components/external/mission/MissionTabRow";
+import { EditorHost } from "../components/external/SmartViewer/EditorHost";
 
 export default function TaskDetailPage() {
   // Wrap the entire body in LaunchCoordinatorProvider so the auto-launch
   // pendingLaunch state is scoped to ONE page mount (ADR-068-A1 Decision
   // #17 — page-unmount cancels any in-flight pending launch).
+  const { taskId } = useParams<{ taskId: string }>();
   return (
     <LaunchCoordinatorProvider>
-      <TaskDetailPageBody />
+      {/* The editor outlives every layout switch of this page. */}
+      <EditorHost scope={taskId}>
+        <TaskDetailPageBody />
+      </EditorHost>
     </LaunchCoordinatorProvider>
   );
 }
@@ -66,12 +71,18 @@ function TaskDetailPageBody() {
   const [viewerRequest, setViewerRequest] = useState<{ target: ViewerTarget; nonce: number } | null>(null);
   const [rightSegment, setRightSegment] = useState<RightSegment>("info");
   const coord = useLaunchCoordinator();
-  const { phone } = useTaskDetailLayout();
+  const { phone, tablet } = useTaskDetailLayout();
   // Wide: Mission | Files & Terminal. Phone: Mission | Terminal | Files | Info.
   // Files & Terminal stays the mount-default (CI smoke gate, auto-launch).
   const tabs = useTaskDetailTabs(phone, taskId);
   const { missionTab, setMissionTab, showTerminal, showLinkedMission, setActivePane } = tabs;
   const terminalRef = useRef<EmbeddedTerminalHandle | null>(null);
+  // Phone and tablet: once shown, Mission stays mounted (hidden), so turning
+  // the device or switching tabs keeps its opened documents.
+  const missionShown = missionTab === "mission" || tabs.infoOpen;
+  const [missionKeptFor, setMissionKeptFor] = useState<string | null>(null);
+  if ((phone || tablet) && missionShown && taskId && missionKeptFor !== taskId) setMissionKeptFor(taskId);
+  const mountMission = missionShown || ((phone || tablet) && missionKeptFor === taskId);
   // Iterate v0.8.2 AC-7/8/9 — terminal ready-envelope metadata surfaced
   // by EmbeddedTerminal via onTerminalMeta. Drives the conditional
   // disclosure footer (AC-8) + retention copy interpolation (AC-9).
@@ -327,14 +338,14 @@ function TaskDetailPageBody() {
           button (A13, MissionTabRow). Files & Terminal stays the mount-default so
           the terminal / auto-launch / CI smoke gate stay byte-stable. */}
       {phone ? (
-        <PhoneTaskTabs taskId={task.taskId} value={tabs.phoneTab} onChange={tabs.selectPhoneTab} />
+        <PhoneTaskTabs taskId={task.taskId} value={tabs.phoneTab} onChange={tabs.selectPhoneTab} onHidden={tabs.fallBackToFiles} />
       ) : (
-        <MissionTabRow value={missionTab} onChange={setMissionTab} taskId={task.taskId} task={task} />
+        <MissionTabRow value={missionTab} onChange={setMissionTab} onHidden={tabs.fallBackToFiles} taskId={task.taskId} task={task} />
       )}
       {/* Mission tab — the three equal-height glass cards (A13, MissionBody).
-          Mount-only when selected (no persistent resource to preserve). On a
-          phone the same component also serves the Info tab. */}
-      {missionTab === "mission" || tabs.infoOpen ? (
+          With a mouse mounted only when selected. On a phone the same
+          component also serves the Info tab. */}
+      {mountMission ? (
         <MissionBody
           key={task.taskId}
           task={task}
@@ -342,6 +353,7 @@ function TaskDetailPageBody() {
           onOpenDocument={() => setMissionTab("files")}
           phoneView={phone ? (tabs.infoOpen ? "info" : "mission") : undefined}
           onPhoneInfo={phone ? tabs.openInfo : undefined}
+          shown={missionShown}
         />
       ) : null}
       {/* Files & Terminal — always mounted (hidden) so the terminal WS survives a

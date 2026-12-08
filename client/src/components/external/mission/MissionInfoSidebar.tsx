@@ -11,6 +11,9 @@
  * files as tabs above the viewer. The host owns width/collapse.
  *
  * `column` (tablet): a fixed width and a collapse state that is never persisted.
+ *
+ * `phone`: no head and no splitter, the segment owned by the host. Same tree as
+ * the sidebar, so turning the device keeps the open viewer.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -30,6 +33,7 @@ import { MissionInfoPanel } from "./MissionInfoPanel";
 import { MissionSegmented } from "./MissionSegmented";
 import { SidebarSplitter } from "./SidebarSplitter";
 import type { RightSegment } from "../compactPane";
+import { usePhoneSegmentCarry } from "../../../hooks/usePhoneSegmentCarry";
 
 /** Hosted: host-owned segment, head band, no own splitter. */
 export interface SidebarEmbed {
@@ -68,6 +72,7 @@ interface Props {
   agents?: MissionAgents;
   docs?: SidebarDocs;
   column?: { width: number; startsOpen: boolean };
+  phone?: Pick<SidebarEmbed, "segment" | "onSegmentChange">;
 }
 
 const OPTIONS = [
@@ -82,7 +87,7 @@ const EMBED_OPTIONS = OPTIONS.filter((o) => o.value !== "folders").map((o) => ({
 }));
 const EMBED_FILES_OPTIONS = [{ value: "folders" as const, label: "Files", testId: "ft-side-seg-files" }, ...EMBED_OPTIONS];
 
-export function MissionInfoSidebar({ task, compact, visible = true, request = null, embed, agents, docs, column }: Props) {
+export function MissionInfoSidebar({ task, compact, visible = true, request = null, embed, agents, docs, column, phone }: Props) {
   const layout = useMissionSidebar();
   const embedRef = useRef(embed);
   embedRef.current = embed;
@@ -102,8 +107,9 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
   const collapsed = column ? !(columnOpen ?? column.startsOpen) : layout.collapsed;
   const setCollapsed = (next: boolean) => (column ? setColumnOpen(!next) : layout.setCollapsed(next));
 
+  const host = embed ?? phone;
   const setSeg = (s: MissionSidebarSegment) => {
-    if (embed) embed.onSegmentChange(s === "folders" ? "files" : s);
+    if (host) host.onSegmentChange(s === "folders" ? "files" : s);
     else layout.setSegment(s);
   };
   const openTarget = (t: ViewerTarget) => {
@@ -114,7 +120,7 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
   // Bring the Viewer up for a file or document opened from outside.
   const revealRef = useRef(() => {});
   revealRef.current = () => {
-    if (embed) return embed.onSegmentChange("viewer");
+    if (host) return host.onSegmentChange("viewer");
     layout.setSegment("viewer");
     setCollapsed(false);
   };
@@ -144,6 +150,8 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
     embedRef.current?.onActivePathChange?.(target && !target.outside && !target.docLabel ? target.path : null);
   }, [target]);
 
+  usePhoneSegmentCarry(phone, { viewerOpen: layout.segment === "viewer" && target !== null, reveal: () => revealRef.current() });
+
   if (!embed && !compact && collapsed) {
     return (
       <button
@@ -159,11 +167,11 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
   }
 
   // An unassigned task has no project root to browse (no Folders), but session files still open.
-  const hasFiles = embed ? Boolean(embed.files) : !unassigned;
+  const hasFiles = embed ? Boolean(embed.files) : !phone && !unassigned;
   const options = embed
     ? hasFiles ? EMBED_FILES_OPTIONS : EMBED_OPTIONS
     : hasFiles ? OPTIONS : OPTIONS.filter((o) => o.value !== "folders");
-  const stored: MissionSidebarSegment = !embed ? layout.segment : embed.segment === "files" ? "folders" : embed.segment;
+  const stored: MissionSidebarSegment = !host ? layout.segment : host.segment === "files" ? "folders" : host.segment;
   const seg: MissionSidebarSegment = !hasFiles && stored === "folders" ? "info" : stored;
   const docLabels = Object.fromEntries(tabs.filter((t) => t.docLabel).map((t) => [t.path, t.docLabel as string]));
   const docNode = activeDoc !== null && target ? docs?.render(activeDoc, () => closeTab(target.path)) : null;
@@ -235,12 +243,12 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
         <SidebarSplitter width={layout.width} liveWidth={liveW} onLiveWidth={setLiveW} onCommit={layout.setWidth} />
       )}
       <aside
-        className="mc-side"
+        className={phone ? "mc-side mc-side-embed" : "mc-side"}
         style={compact ? undefined : { width: column?.width ?? liveW ?? layout.width }}
         aria-label="Session info"
-        data-testid="mission-side"
+        data-testid={phone ? "ft-side" : "mission-side"}
       >
-        <div className="ft-head mc-side-head" data-testid="mission-side-head">
+        {!phone && <div className="ft-head mc-side-head" data-testid="mission-side-head">
           {segmented}
           {!compact && (
             <button
@@ -253,9 +261,9 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
               <PanelRightClose size={16} aria-hidden="true" />
             </button>
           )}
-        </div>
-        <div className={seg === "viewer" ? "mc-side-flush" : "mc-side-body"} data-testid={`mission-side-body-${seg}`}>
-          {seg === "info" && <MissionInfoPanel task={task} onOpenOutput={openTarget} active={visible} agents={agents} />}
+        </div>}
+        <div className={seg === "viewer" ? "mc-side-flush" : "mc-side-body"} data-testid={`${phone ? "ft-side" : "mission-side"}-body-${seg}`}>
+          {seg === "info" && (visible || !phone) && <MissionInfoPanel task={task} onOpenOutput={openTarget} active={visible} agents={agents} />}
           {seg === "folders" && visible && (
             <FolderTree projectId={task.projectId} selectedPath={target?.outside ? null : (target?.path ?? null)} onSelect={(p) => openTarget({ path: p, outside: false })} projectRoot={projectRoot} label={project?.name ?? null} />
           )}

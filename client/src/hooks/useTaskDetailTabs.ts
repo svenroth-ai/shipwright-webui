@@ -33,6 +33,17 @@ export function useTaskDetailTabs(phone: boolean, taskId?: string) {
     setActivePane("center");
   }, [taskId]);
 
+  // Leaving the phone layout drops its Info choice; what Info showed lives in
+  // Mission on the wider layout. Adjusted during render: nothing unmounts.
+  const [wasPhone, setWasPhone] = useState(phone);
+  if (wasPhone !== phone) {
+    setWasPhone(phone);
+    if (!phone && infoSelected) {
+      setInfoSelected(false);
+      setLinked("mission");
+    }
+  }
+
   const missionTab = linked ?? stored;
   const infoOpen = phone && infoSelected;
 
@@ -48,6 +59,8 @@ export function useTaskDetailTabs(phone: boolean, taskId?: string) {
     setMissionTab("files");
     setActivePane("center");
   }, [setMissionTab]);
+  // The project has no Mission tab: show Files without touching the saved choice.
+  const fallBackToFiles = useCallback(() => setLinked("files"), []);
   const showLinkedMission = useCallback(() => {
     setInfoSelected(false);
     setLinked("mission");
@@ -84,6 +97,7 @@ export function useTaskDetailTabs(phone: boolean, taskId?: string) {
     selectPhoneTab,
     showTerminal,
     showLinkedMission,
+    fallBackToFiles,
     /** The Files & Terminal row is the view on screen. */
     workspaceShown: missionTab === "files" && !infoOpen,
   };

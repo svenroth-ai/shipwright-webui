@@ -178,6 +178,10 @@ test.describe("upright tablet", { tag: ["@FR-01.38"] }, () => {
     expect(await noSidewaysScroll(page)).toBeLessThanOrEqual(0);
     expect(await measure(page, "smallText(12)")).toEqual([]);
 
+    await page.getByTestId("task-detail-menu-trigger").tap();
+    await expect(page.getByTestId("task-detail-menu")).toHaveClass(/sw-sheet--bottom/);
+    await page.keyboard.press("Escape");
+
     // Turning the tablet switches to columns without a second terminal socket.
     const count = ws.sockets.length;
     await page.setViewportSize({ width: 1180, height: 820 });

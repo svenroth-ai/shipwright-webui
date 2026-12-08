@@ -67,8 +67,13 @@ Mission column choice may reset on a pinch zoom (needs a device check).
   readers). Grade, Tests and Serves sit under the title on a landscape tablet and
   in Info in the phone layout. The tablet header has no breadcrumb and no meta
   line; the project chip moved to the tab row.
-- The task menu follows the prototype's order and icons, with one divider and
-  Delete last, in the dropdown and in the sheet alike.
+- Only the sheet (phone and upright tablet) follows the prototype's order and
+  icons, with one divider and Delete last; the dropdown stays as it was.
+- The markdown editor is hosted by the page (`EditorHost`), and Mission renders
+  one tree for every layout and stays mounted on touch, so turning a tablet or
+  switching tabs loses no document and no unsaved text.
+- A tablet from 1024 px keeps the meta line under the title; the desktop keeps
+  its Info ground and files footer.
 - Light tab controls on touch and narrow windows have no accent underline and use
   the shared control's colours.
 - The two key rows apply to every touch screen; a screen up to 500 px high keeps

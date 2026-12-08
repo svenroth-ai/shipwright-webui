@@ -14,19 +14,11 @@ const visibleMock = vi.fn<() => boolean | undefined>(() => true);
 vi.mock("../../hooks/useMissionContext", () => ({
   useMissionContext: () => ({ data: { missionTabVisible: visibleMock() } }),
 }));
-vi.mock("./mission/MissionInfoSidebar", () => ({
-  MissionInfoSidebar: ({ embed, visible }: { embed: { segment: string; onSegmentChange: (s: "viewer") => void }; visible: boolean }) => (
-    <div data-testid="side-stub" data-segment={embed.segment} data-visible={String(visible)}>
-      <button type="button" onClick={() => embed.onSegmentChange("viewer")}>open</button>
-    </div>
-  ),
-}));
 vi.mock("./mission/MissionLeftPanel", () => ({
   MissionLeftPanel: ({ part, description }: { part: string; description?: string | null }) => (
     <div data-testid={`left-${part}`}>{description}</div>
   ),
 }));
-vi.mock("./mission/AgentsPill", () => ({ AgentsPill: () => <div data-testid="agents-pill" /> }));
 vi.mock("./mission/Instruments", () => ({ Instruments: () => <div data-testid="instruments-stub" /> }));
 vi.mock("./WatchedByControl", () => ({ WatchedByControl: () => <div data-testid="watch-stub" /> }));
 vi.mock("./ProjectChipMenu", () => ({ ProjectChipMenu: () => <button type="button">project</button> }));
@@ -36,8 +28,8 @@ import { missionSideFits, tabletColumnPlan, usesPhoneLayout } from "../../hooks/
 import { buildTaskMissionDeepLink, parseMissionIntent } from "../../lib/taskDeepLink";
 import { PhoneTaskTabs } from "./PhoneTaskTabs";
 import { HeaderMenuSheet } from "./TaskDetailHeader/HeaderMenuSheet";
-import { headerMenuEntries, type HeaderMenuItemsProps } from "./TaskDetailHeader/headerMenuModel";
-import { MissionPhoneBody } from "./mission/MissionPhoneBody";
+import { headerMenuEntries, headerSheetEntries, type HeaderMenuItemsProps } from "./TaskDetailHeader/headerMenuModel";
+import { PhoneInfoHead } from "./mission/PhoneInfoHead";
 import { useTerminalNotices } from "./TerminalNotices";
 
 beforeEach(() => {
@@ -119,7 +111,7 @@ describe("layout numbers and the Mission deep link", () => {
 describe("PhoneTaskTabs", () => {
   it("offers Mission, Terminal, Files, Info", () => {
     const onChange = vi.fn();
-    render(<PhoneTaskTabs taskId="t" value="terminal" onChange={onChange} />);
+    render(<PhoneTaskTabs taskId="t" value="terminal" onChange={onChange} onHidden={vi.fn()} />);
     expect(screen.getAllByRole("radio").map((t) => t.textContent)).toEqual(["Mission", "Terminal", "Files", "Info"]);
     fireEvent.click(screen.getByTestId("pane-tab-info"));
     expect(onChange).toHaveBeenCalledWith("info");
@@ -128,9 +120,11 @@ describe("PhoneTaskTabs", () => {
   it("drops Mission when the task has none and leaves it", () => {
     visibleMock.mockReturnValue(false);
     const onChange = vi.fn();
-    render(<PhoneTaskTabs taskId="t" value="mission" onChange={onChange} />);
+    const onHidden = vi.fn();
+    render(<PhoneTaskTabs taskId="t" value="mission" onChange={onChange} onHidden={onHidden} />);
     expect(screen.queryByTestId("mission-tab-mission")).toBeNull();
-    expect(onChange).toHaveBeenCalledWith("terminal");
+    expect(onHidden).toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled(); // nothing is saved
   });
 });
 
@@ -154,8 +148,22 @@ describe("header menu", () => {
     expect(headerMenuEntries(menuProps("done")).find((e) => e.id === "close")?.disabled).toBe(true);
   });
 
-  it("ends with the housekeeping group, Delete last", () => {
+  it("the dropdown keeps the desktop order, dividers and red tones", () => {
     const entries = headerMenuEntries(menuProps("active"));
+    expect(entries.map((e) => e.id)).toEqual([
+      "rename", "edit-task", "copy-uuid", "copy-resume-command", "move-project",
+      "backlog", "close", "stop-terminal", "delete", "clear-history", "toggle-debug",
+    ]);
+    expect(entries.filter((e) => e.separatorBefore).map((e) => e.id)).toEqual(["backlog", "toggle-debug"]);
+    expect(entries.filter((e) => e.danger).map((e) => e.id)).toEqual(["delete", "clear-history"]);
+    for (const state of ["draft", "done"]) {
+      expect(headerMenuEntries(menuProps(state)).filter((e) => e.separatorBefore)).toHaveLength(2);
+    }
+  });
+
+  it("the sheet ends with the housekeeping group, Delete last and alone in red", () => {
+    const entries = headerSheetEntries(menuProps("active"));
+    expect(entries.filter((e) => e.danger).map((e) => e.id)).toEqual(["delete"]);
     expect(entries.slice(-3).map((e) => e.id)).toEqual(["clear-history", "toggle-debug", "delete"]);
     expect(entries.filter((e) => e.separatorBefore).map((e) => e.id)).toEqual(["clear-history"]);
     render(<HeaderMenuSheet open onOpenChange={() => {}} entries={entries} />);
@@ -167,7 +175,7 @@ describe("header menu", () => {
     vi.stubGlobal("navigator", { clipboard: {} });
     const props = menuProps("active");
     const onOpenChange = vi.fn();
-    render(<HeaderMenuSheet open onOpenChange={onOpenChange} entries={headerMenuEntries(props)} />);
+    render(<HeaderMenuSheet open onOpenChange={onOpenChange} entries={headerSheetEntries(props)} />);
     fireEvent.click(screen.getByTestId("task-detail-menu-copy-uuid"));
     expect(props.onCopyUuid).toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("task-detail-menu-rename"));
@@ -179,52 +187,35 @@ describe("header menu", () => {
 });
 
 // @covers FR-01.38
-describe("MissionPhoneBody", () => {
-  const body = (view: "mission" | "info", description?: string) => (
+describe("PhoneInfoHead", () => {
+  const onBack = vi.fn();
+  const head = (viewing: boolean, shown: boolean, description?: string) => (
     <MemoryRouter>
-      <MissionPhoneBody
-        view={view}
+      <PhoneInfoHead
         task={{ taskId: "t", description } as unknown as ExternalTask}
-        model={{} as never}
-        artifacts={null}
-        runLive={false}
-        activeNode={null}
-        onNodeClick={() => {}}
-        middle={<div data-testid="feed" />}
-        agents={{ agents: [{}] } as never}
-        request={null}
-        docs={{} as never}
+        rail={{ model: {} as never, activeNodeKey: null, onNodeClick: () => {}, artifacts: null, runLive: false }}
+        viewing={viewing}
+        shown={shown}
+        onBack={onBack}
       />
     </MemoryRouter>
   );
 
-  it("Mission is state, feed, agents; Info holds the lookups; both stay mounted", () => {
-    const view = render(body("mission"));
-    const mission = screen.getByTestId("mission-panel-activity");
-    expect([...mission.querySelectorAll("[data-testid]")].map((e) => e.getAttribute("data-testid"))).toEqual(["left-state", "feed", "agents-pill"]);
-    expect(screen.getByTestId("side-stub")).toHaveAttribute("data-visible", "false");
-    view.rerender(body("info"));
-    expect(screen.getByTestId("mission-panel-activity")).not.toBeVisible();
-    expect(screen.getByTestId("left-about")).toBeInTheDocument();
-    expect(screen.getByTestId("mission-open-ships-log")).toHaveAttribute("href", "/projects");
-  });
-
-  it("Info carries the watcher, the instruments and the task's own brief", () => {
-    const view = render(body("mission", "  A brief  "));
+  it("carries the watcher, the instruments, the Ship's Log and the task's own brief", () => {
+    const view = render(head(false, false, "  A brief  "));
     expect(screen.queryByTestId("watch-stub")).toBeNull(); // hidden Info asks for nothing
-    view.rerender(body("info", "  A brief  "));
-    const info = screen.getByTestId("mission-panel-info");
-    expect(info).toContainElement(screen.getByTestId("watch-stub"));
-    expect(info).toContainElement(screen.getByTestId("instruments-stub"));
+    view.rerender(head(false, true, "  A brief  "));
+    expect(screen.getByTestId("watch-stub")).toBeInTheDocument();
+    expect(screen.getByTestId("instruments-stub")).toBeInTheDocument();
+    expect(screen.getByTestId("mission-open-ships-log")).toHaveAttribute("href", "/projects");
     expect(screen.getByTestId("left-about")).toHaveTextContent("A brief");
   });
 
-  it("an opened document has a way back to Info", () => {
-    render(body("info"));
-    fireEvent.click(screen.getByText("open"));
+  it("an opened document leaves only the way back", () => {
+    render(head(true, true));
     expect(screen.queryByTestId("left-about")).toBeNull();
     fireEvent.click(screen.getByTestId("info-viewer-back"));
-    expect(screen.getByTestId("side-stub")).toHaveAttribute("data-segment", "info");
+    expect(onBack).toHaveBeenCalled();
   });
 });
 

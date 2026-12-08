@@ -22,14 +22,16 @@ interface Props {
   taskId: string;
   value: PhoneTaskTab;
   onChange: (tab: PhoneTaskTab) => void;
+  /** The Mission tab is hidden while selected: show Files, saving nothing. */
+  onHidden: () => void;
 }
 
-export function PhoneTaskTabs({ taskId, value, onChange }: Props) {
+export function PhoneTaskTabs({ taskId, value, onChange, onHidden }: Props) {
   // Same rule as MissionTabRow: hide Mission only on an explicit "no".
   const hideMission = useMissionContext(taskId).data?.missionTabVisible === false;
   useEffect(() => {
-    if (hideMission && value === "mission") onChange("terminal");
-  }, [hideMission, value, onChange]);
+    if (hideMission && value === "mission") onHidden();
+  }, [hideMission, value, onHidden]);
 
   return (
     <div className="task-phone-tabs" data-testid="phone-task-tabs">

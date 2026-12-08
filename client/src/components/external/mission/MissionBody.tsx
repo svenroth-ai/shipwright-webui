@@ -13,8 +13,9 @@
  * narrative link, a sub-agent row — opens as a TAB of the info sidebar's Viewer
  * (the same strip that holds opened files). There is no separate "detail" card,
  * so no empty middle panel is left behind; a narrow tablet has Overview |
- * Activity | Info tabs and a link jumps to Info (Viewer). A phone renders
- * MissionPhoneBody (the page's Mission and Info tabs).
+ * Activity | Info tabs and a link jumps to Info (Viewer). The phone layout
+ * shows the SAME three panels as the page's Mission and Info tabs: one tree, so
+ * turning a tablet keeps the feed and the Viewer's documents.
  *
  * ONE derivation for the whole cluster: `useMissionLive` composes the transcript
  * summary (fed the SAME `useTaskTranscript` poll from TaskDetailPage — no second
@@ -24,7 +25,7 @@
  * observer throughout (rule 1 / DO-NOT #1).
  */
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FileOpenContext } from "../FileOpenContext";
 import { useMissionFileOpen } from "../../../hooks/useMissionFileOpen";
 
@@ -48,7 +49,9 @@ import { useMissionAgents } from "../../../hooks/useMissionAgents";
 import { MissionInfoSidebar, type SidebarDocs } from "./MissionInfoSidebar";
 import { useIsCompactViewport } from "../../../hooks/useIsCompactViewport";
 import { TABLET_RIGHT_PX, useMissionSideFits, useTaskDetailLayout } from "../../../hooks/useTaskDetailLayout";
-import { MissionPhoneBody } from "./MissionPhoneBody";
+import { PhoneInfoHead } from "./PhoneInfoHead";
+import { AgentsPill } from "./AgentsPill";
+import type { RightSegment } from "../compactPane";
 import {
   MissionCompactTabs,
   type MissionCompactPanel,
@@ -66,6 +69,8 @@ interface Props {
   phoneView?: "mission" | "info";
   /** Phone: something was opened that lives under Info. */
   onPhoneInfo?: () => void;
+  /** False while kept mounted behind another tab. */
+  shown?: boolean;
 }
 
 /** The legacy `RecordNode` rail always renders these five; the context rail
@@ -73,9 +78,12 @@ interface Props {
  *  whichever rail is mounted (FR-01.68 AC5). */
 const LEGACY_RAIL_KEYS = ["req", "spec", "tests", "review", "commit"] as const;
 
-export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView, onPhoneInfo }: Props) {
-  const compact = useIsCompactViewport();
-  const tabletColumns = useTaskDetailLayout().tablet && !compact;
+export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView, onPhoneInfo, shown = true }: Props) {
+  const phone = phoneView !== undefined;
+  const narrow = useIsCompactViewport();
+  const compact = narrow && !phone;
+  const [phoneSegment, setPhoneSegment] = useState<RightSegment>("info");
+  const tabletColumns = useTaskDetailLayout().tablet && !narrow;
   const sideFits = useMissionSideFits();
   // The document tab in front in the Viewer (drives the rail highlight); the sidebar owns the tabs.
   const [activeNode, setActiveNode] = useState<string | null>(null);
@@ -113,7 +121,9 @@ export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView
     runId: context?.scenario === "iterate" ? context.runId : undefined,
     context,
   });
-  const agents = useMissionAgents(task.taskId, task.state, model.feed.cards);
+  const agents = useMissionAgents(shown ? task.taskId : null, task.state, model.feed.cards);
+  const closeAgents = agents.setOpen;
+  useEffect(() => { if (!shown) closeAgents(false); }, [shown, closeAgents]);
   // V6: a chat file chip opens the Viewer in the info sidebar (not behind the Agents window).
   const showViewer = useCallback(() => { setCompactPanel("info"); onPhoneInfo?.(); agents.setOpen(false); }, [agents.setOpen, onPhoneInfo]);
   const { fileOpen, request: viewerRequest } = useMissionFileOpen(task, showViewer);
@@ -152,7 +162,15 @@ export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView
   // verdict header and its `mission-completed-stack` testid were removed on
   // purpose (iterate-2026-09-16); pinned in `MissionBody.context.test.tsx`.
   const isDesignGate = model.missionState === "designgate";
-  const feedShown = phoneView ? phoneView === "mission" : !compact || compactPanel === "activity";
+  const feedShown = shown && (phone ? phoneView === "mission" : !compact || compactPanel === "activity");
+  const infoShown = shown && (phone ? phoneView === "info" : !compact || compactPanel === "info");
+  const rail = { model, activeNodeKey: activeNode, onNodeClick: openDoc, artifacts, runLive };
+  const tabPanel = (panel: MissionCompactPanel) => ({
+    id: `mission-panel-${panel}`,
+    role: compact ? "tabpanel" : undefined,
+    "aria-labelledby": compact ? `mission-compact-tab-${panel}` : undefined,
+    hidden: compact && compactPanel !== panel,
+  });
   // 36th-round external review catch (glm, medium), DECLINED: a COMPLETED run with a
   // missing/empty transcript does NOT render an empty panel here.
   // `reconcileArtifactCards` synthesizes the recorded gate verdict + artifact cards
@@ -165,17 +183,6 @@ export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView
     <MissionActivityFeed feed={model.feed} onArtifactClick={openDoc} onSubrunnerClick={(id) => agents.openFor(id) || openDoc(`subrunner:${id}`)} canOpenAgent={agents.canOpen} commitArtifact={commitArtifact} task={task} visible={feedShown} />
   );
 
-  if (phoneView) {
-    return (
-      <FileOpenContext.Provider value={fileOpen}>
-        <div className="flex min-h-0 flex-1 flex-col" data-testid="task-detail-mission">
-          <MissionPhoneBody view={phoneView} task={task} model={model} artifacts={artifacts} runLive={runLive} activeNode={activeNode} onNodeClick={openDoc} middle={middle} agents={agents} request={viewerRequest} docs={docs} />
-          <AgentsDock task={task} controller={agents} />
-        </div>
-      </FileOpenContext.Provider>
-    );
-  }
-
   return (
     // `flex flex-col` (not a bare block) is load-bearing: `.mc-body` is
     // `flex:1; min-height:0`, which is INERT unless its parent is a flex
@@ -185,7 +192,7 @@ export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView
     // internally (iterate-2026-07-23-mission-viewer-scroll-popout; broken
     // since the three-card shell #271).
     <FileOpenContext.Provider value={fileOpen}>
-    <div className="flex min-h-0 flex-1 flex-col" data-testid="task-detail-mission">
+    <div className={shown ? "flex min-h-0 flex-1 flex-col" : "hidden"} data-testid="task-detail-mission">
       {compact && (
         <MissionCompactTabs
           active={compactPanel}
@@ -195,42 +202,39 @@ export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView
           infoRef={infoTabRef}
         />
       )}
-      <div className="mc-body" data-testid="mission-body" data-columns={tabletColumns ? "tablet" : undefined}>
-        <div
-          id="mission-panel-overview"
-          role={compact ? "tabpanel" : undefined}
-          aria-labelledby={compact ? "mission-compact-tab-overview" : undefined}
-          className="mission-panel"
-          hidden={compact && compactPanel !== "overview"}
-          data-testid="mission-panel-overview"
-        >
-          <MissionLeftPanel
-            model={model}
-            activeNodeKey={activeNode}
-            onNodeClick={openDoc}
-            artifacts={artifacts}
-            runLive={runLive}
-          />
+      <div className={phone ? "task-phone-body" : "mc-body"} data-testid={phone ? undefined : "mission-body"} data-columns={tabletColumns ? "tablet" : undefined}>
+        {/* Wide: no box of its own. Phone: the page's Mission tab. */}
+        <div className={phone ? "task-phone-mission" : "contents"} hidden={phone && phoneView !== "mission"} data-testid={phone ? "mission-panel-activity" : undefined}>
+          <div {...(phone ? {} : tabPanel("overview"))} className={phone ? "contents" : "mission-panel"} data-testid={phone ? undefined : "mission-panel-overview"}>
+            <MissionLeftPanel {...rail} part={phone ? "state" : undefined} />
+          </div>
+          <div {...(phone ? {} : tabPanel("activity"))} className={phone ? "contents" : "mission-panel"} data-testid={phone ? undefined : "mission-panel-activity"}>
+            {middle}
+          </div>
+          {phone && agents.agents.length > 0 && (
+            <div className="env-sec glass-card task-phone-agents">
+              <AgentsPill controller={agents} />
+            </div>
+          )}
         </div>
         <div
-          id="mission-panel-activity"
-          role={compact ? "tabpanel" : undefined}
-          aria-labelledby={compact ? "mission-compact-tab-activity" : undefined}
-          className="mission-panel"
-          hidden={compact && compactPanel !== "activity"}
-          data-testid="mission-panel-activity"
-        >
-          {middle}
-        </div>
-        <div
-          id="mission-panel-info"
-          role={compact ? "tabpanel" : undefined}
-          aria-labelledby={compact ? "mission-compact-tab-info" : undefined}
-          className="mission-panel"
-          hidden={compact && compactPanel !== "info"}
+          {...(phone ? { hidden: phoneView !== "info" } : tabPanel("info"))}
+          className={phone ? "task-phone-info" : "mission-panel"}
+          data-viewing={(phone && phoneSegment === "viewer") || undefined}
           data-testid="mission-panel-info"
         >
-          <MissionInfoSidebar key={task.taskId} task={task} compact={compact} visible={!compact || compactPanel === "info"} request={viewerRequest} agents={agents} docs={docs} column={tabletColumns ? { width: TABLET_RIGHT_PX, startsOpen: sideFits } : undefined} />
+          {phone && <PhoneInfoHead task={task} rail={rail} viewing={phoneSegment === "viewer"} shown={infoShown} onBack={() => setPhoneSegment("info")} />}
+          <MissionInfoSidebar
+            key={task.taskId}
+            task={task}
+            compact={phone || compact}
+            visible={infoShown}
+            request={viewerRequest}
+            agents={agents}
+            docs={docs}
+            phone={phone ? { segment: phoneSegment, onSegmentChange: setPhoneSegment } : undefined}
+            column={tabletColumns && !phone ? { width: TABLET_RIGHT_PX, startsOpen: sideFits } : undefined}
+          />
         </div>
       </div>
       <AgentsDock task={task} controller={agents} />

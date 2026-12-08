@@ -39,6 +39,8 @@ interface Props {
   initialDetent?: Detent;
   /** Wider screens: anchor a popover here instead of the right-hand panel. */
   anchorRef?: RefObject<HTMLElement | null>;
+  /** A bottom sheet at any width (a wide screen in the phone layout). */
+  bottom?: boolean;
   testId?: string;
   onOpenAutoFocus?: (e: Event) => void;
 }
@@ -56,10 +58,11 @@ export function Sheet({
   hideTitle = false,
   initialDetent = "half",
   anchorRef,
+  bottom = false,
   testId,
   onOpenAutoFocus,
 }: Props) {
-  const compact = useWidthClass() === "compact";
+  const compact = useWidthClass() === "compact" || bottom;
   const [detent, setDetent] = useState<Detent>(initialDetent);
   const [drag, setDrag] = useState<{ from: number; dy: number } | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);

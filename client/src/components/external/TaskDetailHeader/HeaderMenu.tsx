@@ -34,8 +34,8 @@ import { copyText } from "../../../lib/clipboard";
 import { ConfirmClearHistoryDialog } from "./ConfirmClearHistoryDialog";
 import { HeaderMenuItems } from "./HeaderMenuItems";
 import { HeaderMenuSheet } from "./HeaderMenuSheet";
-import { headerMenuEntries, type HeaderMenuItemsProps } from "./headerMenuModel";
-import { useWidthClass } from "../../../hooks/useWidthClass";
+import { headerSheetEntries, type HeaderMenuItemsProps } from "./headerMenuModel";
+import { useTaskDetailLayout } from "../../../hooks/useTaskDetailLayout";
 import { useDoneGuard } from "../useDoneGuard";
 
 export interface HeaderMenuProps {
@@ -74,8 +74,8 @@ export function HeaderMenu({
   >(null);
   const menuNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [confirmClearHistoryOpen, setConfirmClearHistoryOpen] = useState(false);
-  // Phone: the menu is a bottom sheet instead of a dropdown.
-  const phone = useWidthClass() === "compact";
+  // Phone layout (upright tablets too): a bottom sheet instead of a dropdown.
+  const { phone } = useTaskDetailLayout();
   const [sheetOpen, setSheetOpen] = useState(false);
   // Turning the device must not bring the sheet back later on its own.
   if (!phone && sheetOpen) setSheetOpen(false);
@@ -208,7 +208,7 @@ export function HeaderMenu({
       {phone ? (
         <>
           {trigger}
-          <HeaderMenuSheet open={sheetOpen} onOpenChange={setSheetOpen} entries={headerMenuEntries(items)} />
+          <HeaderMenuSheet open={sheetOpen} onOpenChange={setSheetOpen} entries={headerSheetEntries(items)} />
         </>
       ) : (
         <DropdownMenu.Root>

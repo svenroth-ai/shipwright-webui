@@ -63,7 +63,7 @@
 /* Desktop: the middle card keeps a usable width (A13 AC2). Documents no longer open a fourth card: they are
    tabs of the sidebar's Viewer, so the sidebar never has to yield; below 1200px the feed may shrink instead of overflowing the row. */
 @media (min-width: 1200px) {
-  .on-photo .mc-body > .mission-panel > .mc-op { min-width: 360px; }
+  .on-photo .mc-body .mission-panel > .mc-op { min-width: 360px; }
 }
 /* A Mission document hosted in the Viewer (MissionInfoSidebar `docs`): the artifact card fills the viewer pane
    instead of floating as a slide-over (no scrim, no fixed width, no second glass frame). */
