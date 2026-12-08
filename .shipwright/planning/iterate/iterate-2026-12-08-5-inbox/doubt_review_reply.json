@@ -1,0 +1,33 @@
+{
+ "stage": "doubt",
+ "doubts": [
+  {
+   "severity": "medium",
+   "lens": "concurrency",
+   "file": "client/src/components/common/DetailFrame.tsx",
+   "claim_under_doubt": "Deciding from details scrolled the list to the top.",
+   "what_would_resolve_it": "Focus the neighbour without scrolling (fixed)."
+  },
+  {
+   "severity": "low",
+   "lens": "concurrency",
+   "file": "client/src/components/assistant-items/useItemDecision.ts",
+   "claim_under_doubt": "A refusal arriving after a device turn was lost.",
+   "what_would_resolve_it": "Keep the failure per item (fixed)."
+  },
+  {
+   "severity": "low",
+   "lens": "state",
+   "file": "client/src/pages/inbox/ReminderDetailDialog.tsx",
+   "claim_under_doubt": "Snooze drafts stayed stale.",
+   "what_would_resolve_it": "Drop them with the details and the entry (fixed)."
+  },
+  {
+   "severity": "medium",
+   "lens": "state",
+   "file": "client/src/components/assistant-items/useItemDecision.ts",
+   "claim_under_doubt": "The stored failure lived for the whole session and showed twice.",
+   "what_would_resolve_it": "Bind to revision, clear on leave, show once (fixed)."
+  }
+ ]
+}

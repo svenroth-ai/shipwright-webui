@@ -134,7 +134,7 @@ export function AssistantItemRow({ item, onOpen, selected = false, placement = {
             {formatRelativeTime(item.at)}
           </span>
         }
-        foot={hasActions(item) ? <ItemDecisionNotes item={item} decision={decision} tone="dark" testIdBase={actionsBase} noteId={noteId} hideError={declineOpen} /> : null}
+        foot={hasActions(item) ? <ItemDecisionNotes item={item} decision={decision} tone="dark" testIdBase={actionsBase} noteId={noteId} hideError={declineOpen || selected} /> : null}
       />
       <DeclineDialog item={item} decision={decision} testIdBase={`inbox-row-decline-${key}`} open={declineOpen} onOpenChange={setDeclineOpen} />
     </>

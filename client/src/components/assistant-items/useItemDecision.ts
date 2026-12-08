@@ -24,7 +24,7 @@ import { mayHaveRun } from "./assistantItemModel";
 type Decision = { verb: "approve" } | { verb: "decline"; reason: string };
 
 /** Per query client (the one that holds the item list): item id -> when a decision on it may have run unseen. */
-type Failure = { error: Error; verb: Decision["verb"] };
+type Failure = { error: Error; verb: Decision["verb"]; rev: AssistantItemView["rev"] };
 type Holds = { since: Map<string, number>; failed: Map<string, Failure>; listeners: Set<() => void> };
 const holdsByClient = new WeakMap<QueryClient, Holds>();
 function holdsOf(qc: QueryClient): Holds {
@@ -48,6 +48,12 @@ function setFailed(h: Holds, itemId: string, failure: Failure | null): void {
   h.listeners.forEach((l) => l());
 }
 
+/** Leaving a page forgets the shown failures, as it did when each button set kept its own. */
+export function useForgetDecisionFailuresOnLeave(): void {
+  const qc = useQueryClient();
+  useEffect(() => () => holdsOf(qc).failed.clear(), [qc]);
+}
+
 export function useItemDecision(item: AssistantItemView) {
   const qc = useQueryClient();
   const holds = holdsOf(qc);
@@ -59,7 +65,9 @@ export function useItemDecision(item: AssistantItemView) {
     [holds],
   );
   const heldAt = useSyncExternalStore(subscribe, () => holds.since.get(item.itemId) ?? null);
-  const failure = useSyncExternalStore(subscribe, () => holds.failed.get(item.itemId) ?? null);
+  const stored = useSyncExternalStore(subscribe, () => holds.failed.get(item.itemId) ?? null);
+  // A failure belongs to the revision it was sent for: a newer one starts clean.
+  const failure = stored?.rev === item.rev ? stored : null;
   const listReadAt = useSyncExternalStore(
     useCallback((onChange: () => void) => qc.getQueryCache().subscribe(onChange), [qc]),
     () => qc.getQueryState(itemKeys.list)?.dataUpdatedAt ?? 0,
@@ -91,7 +99,7 @@ export function useItemDecision(item: AssistantItemView) {
       );
     },
     onError: (err, sent) => {
-      setFailed(holds, item.itemId, { error: err, verb: sent.verb });
+      setFailed(holds, item.itemId, { error: err, verb: sent.verb, rev: item.rev });
       if (mayHaveRun(err)) setHeld(holds, item.itemId, Date.now());
     },
     // Read the list (and the assistant's page: an approved output moves to "What it finished") again before the

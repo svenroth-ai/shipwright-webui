@@ -2,7 +2,7 @@
  "stage": "spec-compliance",
  "verdict": "PASS",
  "spec_citations": [],
- "summary": "Round 2 PASS: the row card is a shared primitive in components/common.",
+ "summary": "Rounds 2 and 3 PASS: shared row card; the later fix commit keeps every criterion.",
  "ac_verdicts": [
   {
    "ac": "item-1",

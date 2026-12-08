@@ -35,6 +35,7 @@ import { CheckCircle2, Plus } from "lucide-react";
 import { DetailProvider } from "../components/common/detailSelection";
 import { useDetailPanel } from "../hooks/useDetailPanel";
 import { useForgetDraftsOnLeave } from "../lib/useDraft";
+import { useForgetDecisionFailuresOnLeave } from "../components/assistant-items/useItemDecision";
 import { useWidthClass } from "../hooks/useWidthClass";
 import { InboxFilterBar } from "./inbox/InboxFilterBar";
 import { InboxGroupList } from "./inbox/InboxGroupList";
@@ -68,6 +69,7 @@ const NOT_SET_UP = "Reminders aren't set up on this machine. They come with the 
 
 export default function InboxPage() {
   useForgetDraftsOnLeave();
+  useForgetDecisionFailuresOnLeave();
   const { projectGroups: sessionGroups, openCount: sessionCount, isLoading: sessionsLoading, tasksLoading, tasksById } = useInboxData();
   const view = useInboxViewState();
   // Reminders + expired parked triage (campaign reminders-webui, W3): one shared read, merged into the project groups.

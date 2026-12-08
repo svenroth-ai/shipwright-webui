@@ -40,6 +40,30 @@
    "line": 1,
    "finding": "The phone ground colour is written out twice.",
    "suggestion": "One custom property."
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "client/src/components/assistant-items/useItemDecision.ts",
+   "line": 52,
+   "finding": "A shared failure shows on row and details and never ends.",
+   "suggestion": "Show once, bind to revision (fixed)."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/pages/inbox/ReminderDetailDialog.tsx",
+   "line": 70,
+   "finding": "Closing details drops the row's picked snooze day.",
+   "suggestion": "Forget only the open flag (fixed)."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/common/DetailFrame.tsx",
+   "line": 47,
+   "finding": "Focus fallback does not check that the neighbour is focusable.",
+   "suggestion": "Rejected: folded rows are not in the DOM."
   }
  ]
 }

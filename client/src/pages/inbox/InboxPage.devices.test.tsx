@@ -197,6 +197,8 @@ describe("Inbox details", () => {
     view.rerender(view.ui());
     await act(async () => refuse());
     await waitFor(() => expect(screen.getByTestId(`${base}-error`)).toBeTruthy());
+    // Once: the row behind the open details stays quiet.
+    expect(screen.queryByTestId("inbox-assistant-item-actions-item-1-error")).toBeNull();
   });
 
   it("a decline answered after the device was turned still clears the form", async () => {

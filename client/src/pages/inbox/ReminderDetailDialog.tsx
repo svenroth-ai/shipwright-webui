@@ -67,7 +67,7 @@ export function ReminderDetailDialog({ open, onOpenChange, entry, model, project
   const { item, key } = entry;
   const [snoozeOpen, setSnoozeOpen] = useDraft(`snooze-open:${key}`, false);
   // Another row, or the entry leaving the list, ends the details: Snooze opens closed next time.
-  useForgetDraftsWith([`snooze-open:${key}`, `snooze-day:${key}`]);
+  useForgetDraftsWith([`snooze-open:${key}`]);
   const busy = ui?.busyKeys.has(key) === true;
   const error = ui?.errors[key] ?? null;
   const parked = !model.canAct && model.filter === "parked";

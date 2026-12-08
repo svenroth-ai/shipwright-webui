@@ -151,7 +151,7 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 5,
+      "findings_count": 8,
       "findings": [
         {
           "severity": "low",
@@ -197,29 +197,96 @@
           "finding": "The phone ground colour is written out twice.",
           "suggestion": "One custom property.",
           "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/assistant-items/useItemDecision.ts",
+          "line": 52,
+          "finding": "A shared failure shows on row and details and never ends.",
+          "suggestion": "Show once, bind to revision (fixed).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/pages/inbox/ReminderDetailDialog.tsx",
+          "line": 70,
+          "finding": "Closing details drops the row's picked snooze day.",
+          "suggestion": "Forget only the open flag (fixed).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/common/DetailFrame.tsx",
+          "line": 47,
+          "finding": "Focus fallback does not check that the neighbour is focusable.",
+          "suggestion": "Rejected: folded rows are not in the DOM.",
+          "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T12:37:31.116630+00:00",
+      "completed_at": "2026-12-08T12:48:40.468435+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "ea5a052db5f1084d1a298f08bd73cece2989cfc8"
+      "reviewed_commit": "ff74d8d53351888bab46897c690f7493b0c14009"
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency",
+          "file": "client/src/components/common/DetailFrame.tsx",
+          "line": null,
+          "finding": "Deciding from details scrolled the list to the top.",
+          "suggestion": "Focus the neighbour without scrolling (fixed).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "client/src/components/assistant-items/useItemDecision.ts",
+          "line": null,
+          "finding": "A refusal arriving after a device turn was lost.",
+          "suggestion": "Keep the failure per item (fixed).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "state",
+          "file": "client/src/pages/inbox/ReminderDetailDialog.tsx",
+          "line": null,
+          "finding": "Snooze drafts stayed stale.",
+          "suggestion": "Drop them with the details and the entry (fixed).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "state",
+          "file": "client/src/components/assistant-items/useItemDecision.ts",
+          "line": null,
+          "finding": "The stored failure lived for the whole session and showed twice.",
+          "suggestion": "Bind to revision, clear on leave, show once (fixed).",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-08T12:48:40.683420+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "doubt-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ff74d8d53351888bab46897c690f7493b0c14009"
     },
     "external_code": {
       "review_type": "external_code",
@@ -334,14 +401,14 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T12:35:03.175168+00:00",
+      "completed_at": "2026-12-08T12:46:21.358249+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "272383f242acc768a5e96f036ef5311f79c3ba23",
+      "reviewed_commit": "ff74d8d53351888bab46897c690f7493b0c14009",
       "ac_verdicts": [
         {
           "ac": "item-1",
