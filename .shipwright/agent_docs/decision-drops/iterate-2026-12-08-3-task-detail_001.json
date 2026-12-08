@@ -5,7 +5,7 @@
   "title": "Task detail: one tree, three layouts",
   "context": "The task page on phone and tablet followed the desktop arrangement: nested tab rows and a terminal narrower than usable.",
   "decision": "Phone gets four tabs, tablet keeps three fixed columns planned from the measured width, desktop stays; all panes remain mounted.",
-  "consequences": "The terminal socket survives every switch; opening the right column on a portrait tablet narrows the terminal below 480 px.",
+  "consequences": "The terminal socket survives every switch; on a portrait tablet the opened right column lies over the terminal, which keeps its width.",
   "rationale": "Hiding instead of remounting keeps one terminal and one state model for every size.",
   "rejected": "A separate phone page (second terminal); the prototype's tabbed tablet layout (unit text keeps columns).",
   "commit": "",

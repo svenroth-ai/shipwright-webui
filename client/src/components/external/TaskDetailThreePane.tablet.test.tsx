@@ -47,6 +47,9 @@ describe("tablet columns", () => {
     fireEvent.click(screen.getByTestId("viewer-toggle"));
     expect(collapsed("pane-right")).toBe(false);
     expect(screen.getByTestId("viewer-toggle")).toHaveAttribute("aria-pressed", "true");
+    // Opened without room: the card lies over the terminal, with no splitter beside it.
+    expect(screen.getByTestId("pane-right").className).toContain("task-right-overlay");
+    expect(screen.getByTestId("splitter-right").className).toContain("hidden");
     fireEvent.click(screen.getByTestId("viewer-toggle"));
     expect(collapsed("pane-right")).toBe(true);
   });

@@ -33,8 +33,8 @@ reset on rotation were fixed. The saved tab redirect for a hidden Mission tab is
 existing behaviour; touch from 600 px counts as tablet by the campaign brief.
 
 External (both asked for a revision): a hidden terminal is covered by the existing
-re-measure guard; opening the right column at 820 px narrows the terminal below
-480 px, which the unit text allows ("can be opened").
+re-measure guard; the narrowing at 820 px was later removed (see the visual review
+changes below).
 
 ## Code review
 
@@ -44,7 +44,7 @@ accepted as low. External code review findings were all rejected with a reason:
 | Finding | Why rejected |
 |---|---|
 | Mission tab hidden for some tasks | existing rule |
-| Terminal under 480 px with the column open | intended |
+| Terminal under 480 px with the column open | later changed to an overlay |
 | "Watched by" missing on the phone | rendered in Info, spec 114 passes |
 | Terminal socket only tested with mocks | spec 117 uses the real socket |
 | Tablet drag not guarded | the handler does guard it |
@@ -55,6 +55,21 @@ accepted as low. External code review findings were all rejected with a reason:
 
 Open, both low: the right splitter announces the desktop width on a tablet; the
 Mission column choice may reset on a pinch zoom (needs a device check).
+
+## Changes from the visual review
+
+- The tablet right column, opened where there is no room beside the terminal,
+  lies over the terminal instead of narrowing it. This replaces the earlier
+  reading ("narrows the terminal below 480 px").
+- The two key rows apply to every touch screen; a screen up to 500 px high keeps
+  one scrolling row.
+- The phone task page has a plain ground instead of the photo.
+
+External code review of this delta (both: revise): overlay tests added in the
+unit and browser suites. Rejected: "overlay renders at zero width" (the library
+sizes by flex, the browser test measures 280 px); the key grid on a mouse (the
+bar renders on touch only); the fixed notice offsets (commented, covered by the
+browser test).
 
 ## Self-review
 

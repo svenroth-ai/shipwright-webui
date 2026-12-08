@@ -178,6 +178,11 @@ for (const viewport of [
         await page.getByTestId("viewer-toggle").tap();
         // The card lies over the terminal; the terminal keeps its width.
         await expect.poll(width).toBeGreaterThanOrEqual(480);
+        const card = (await page.getByTestId("pane-right").boundingBox())!;
+        const term = (await page.getByTestId("pane-center").boundingBox())!;
+        expect(Math.round(card.width)).toBe(280);
+        expect(card.x).toBeLessThan(term.x + term.width);
+        await expect(page.getByTestId("splitter-right")).toBeHidden();
         await page.getByTestId("ft-side-seg-files").tap();
         await page.getByTestId("folder-tree-row-notes.md").tap();
         await expect(page.getByTestId("ft-side-seg-viewer")).toHaveAttribute("aria-checked", "true");
