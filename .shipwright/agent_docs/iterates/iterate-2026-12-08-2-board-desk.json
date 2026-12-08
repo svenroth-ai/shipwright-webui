@@ -1,0 +1,82 @@
+{
+  "run_id": "iterate-2026-12-08-2-board-desk",
+  "date": "2026-12-08T13:29:45.759586Z",
+  "event_at": "2026-12-08T13:29:27.868292+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "branch": "iterate/campaign-mobile-app--2",
+  "spec": ".shipwright/planning/iterate/2026-12-08-2-board-desk.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-08-2-board-desk",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC1 at 1440 the three columns are 300 to 400 px wide and the group is centred within 2 px",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-board-desk.spec.ts PASSED"
+      },
+      {
+        "behavior": "AC2 a pipeline or campaign strip is one line until it is opened",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-board-desk.spec.ts, CampaignStrip.test.tsx and PipelineLaneCard.test.tsx PASSED"
+      },
+      {
+        "behavior": "AC3 at 1440 a lane collapses and hides through the board filter, the filter shows it, the choice survives a reload",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-board-desk.spec.ts PASSED"
+      },
+      {
+        "behavior": "AC4 New Task and Plain Claude open at 390, 820 and 1440 without a picker opening by itself",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-board-desk.spec.ts and useDialogHandoff.test.tsx PASSED"
+      },
+      {
+        "behavior": "a closed pipeline line says that mockups wait for review",
+        "disposition": "tested",
+        "evidence": "PipelineLaneCard.test.tsx PASSED"
+      },
+      {
+        "behavior": "an unreadable stored value leaves a campaign strip closed",
+        "disposition": "tested",
+        "evidence": "CampaignStrip.test.tsx PASSED"
+      },
+      {
+        "behavior": "AC5 visual review of all changed screens passes",
+        "disposition": "untestable",
+        "reason_code": "requires-manual-visual-judgment",
+        "reason": "run by the campaign coordinator after this unit hands back"
+      },
+      {
+        "behavior": "no picker opens by itself on a real iPad",
+        "disposition": "untestable",
+        "reason_code": "requires-physical-device",
+        "reason": "Chromium touch emulation only on this host"
+      }
+    ],
+    "counts": {
+      "testable": 6,
+      "tested": 6,
+      "untestable": 2,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 5,
+      "covered_acs": 5
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- 117-board 116- 116b 113- 115- 112- 72-multi 82-campaign 98-single 99-single 80b- flows/campaign- start-campaign 100-design --reporter=list,json",
+    "exit_code": 0,
+    "tests_run": 113,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--2\\.shipwright\\runs\\iterate-2026-12-08-2-board-desk\\surface_verification.log",
+    "timestamp": "2026-12-08T13:28:40.031Z",
+    "attempts": 1
+  },
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": []
+}
