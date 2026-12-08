@@ -146,6 +146,7 @@ describe("ShipsLogPage", () => {
   // @covers FR-01.59
   // The app design (FR-01.38) has ONE primary action in this title bar, "New";
   // "Open board" is the outlined secondary one.
+  // @covers FR-01.38
   it("'Open board' is the secondary button next to the primary New", () => {
     renderPage();
     expect(screen.getByTestId("ships-log-open-board")).not.toHaveClass("btn-primary");

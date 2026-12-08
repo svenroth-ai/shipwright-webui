@@ -42,6 +42,7 @@ test.describe("A16b — Ship's-Log Documents panel", () => {
     await cleanupProject(request, project);
   });
 
+  // @covers FR-01.38
   test("Specs tabs, Agent Docs and Compliance rows each open the real overlay; Edit reaches the TipTap editor with the uncommitted-changes notice", async ({ page }) => {
     await page.goto(`/projects/${project.projectId}/log`);
 

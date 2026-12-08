@@ -20,6 +20,7 @@ const ITERATE: ShipsLogDocRow[] = [
 ];
 
 describe("ShipsLogSpecsTabs", () => {
+  // @covers FR-01.38
   it("defaults to the Requirements tab", () => {
     render(<ShipsLogSpecsTabs requirements={REQUIREMENTS} iterateSpecs={ITERATE} onOpen={vi.fn()} />);
     expect(screen.getByTestId("shipslog-specs-tab-requirements")).toHaveAttribute("aria-checked", "true");
@@ -27,6 +28,7 @@ describe("ShipsLogSpecsTabs", () => {
     expect(screen.queryByText("2026-08-30-triage.md")).toBeNull();
   });
 
+  // @covers FR-01.38
   it("switching to Iterate shows the mini-spec rows", async () => {
     const user = userEvent.setup();
     render(<ShipsLogSpecsTabs requirements={REQUIREMENTS} iterateSpecs={ITERATE} onOpen={vi.fn()} />);
