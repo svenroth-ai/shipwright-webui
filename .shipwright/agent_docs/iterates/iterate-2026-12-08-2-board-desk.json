@@ -1,12 +1,12 @@
 {
   "run_id": "iterate-2026-12-08-2-board-desk",
-  "date": "2026-12-08T23:06:31.092715Z",
-  "event_at": "2026-12-08T23:05:26.235579+00:00",
+  "date": "2026-12-08T23:54:46.960112Z",
+  "event_at": "2026-12-08T23:54:08.605919+00:00",
   "type": "change",
   "complexity": "medium",
   "branch": "iterate/campaign-mobile-app--2",
   "spec": ".shipwright/planning/iterate/2026-12-08-2-board-desk.md",
-  "tests_passed": false,
+  "tests_passed": true,
   "adr": "iterate-2026-12-08-2-board-desk",
   "test_completeness": {
     "status": "complete",
@@ -72,6 +72,21 @@
         "evidence": "client/e2e/flows/117-board-desk.spec.ts, CampaignLaneCard.test.tsx and CampaignDagSteps.test.tsx PASSED"
       },
       {
+        "behavior": "a campaign step launches once from line, card and after a remount, and a failure is kept",
+        "disposition": "tested",
+        "evidence": "CampaignStripLaunchGuard.test.tsx PASSED"
+      },
+      {
+        "behavior": "a closed campaign line asks the scheduler once and then every five minutes, not on focus; an open dialog keeps its step",
+        "disposition": "tested",
+        "evidence": "CampaignStripLaunchGuard.test.tsx PASSED"
+      },
+      {
+        "behavior": "the campaign list keeps its 40vh cap beside an opened pipeline and loses it for an opened campaign",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-board-desk.spec.ts PASSED"
+      },
+      {
         "behavior": "AC5 visual review of all changed screens passes",
         "disposition": "untestable",
         "reason_code": "requires-manual-visual-judgment",
@@ -85,8 +100,8 @@
       }
     ],
     "counts": {
-      "testable": 12,
-      "tested": 12,
+      "testable": 15,
+      "tested": 15,
       "untestable": 2,
       "untested_testable": 0
     },
@@ -99,9 +114,9 @@
     "surface": "web",
     "runner": "npm.cmd --prefix client run test:e2e:chromium -- 117-board 116- 116b 113- 115- 112- 72-multi 82-campaign 98-single 99-single 80b- flows/campaign start-campaign 100-design --reporter=list,json",
     "exit_code": 0,
-    "tests_run": 122,
+    "tests_run": 123,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--2\\.shipwright\\runs\\iterate-2026-12-08-2-board-desk\\surface_verification.log",
-    "timestamp": "2026-12-08T23:04:34.765Z",
+    "timestamp": "2026-12-08T23:53:52.802Z",
     "attempts": 1
   },
   "exemptions": {

@@ -3,24 +3,21 @@
     "run_id": "iterate-2026-12-08-2-board-desk",
     "date": "2026-12-08",
     "unit": {
-      "status": "failed",
-      "passed": 12628,
-      "failed": 1,
-      "skipped": 52,
-      "total": 12681
+      "status": "passed",
+      "passed": 12647,
+      "skipped": 53,
+      "total": 12700
     },
     "e2e": {
       "status": "passed",
-      "passed": 122,
+      "passed": 123,
       "skipped": 2,
-      "total": 124
+      "total": 125
     },
     "smoke": {
       "status": "not_run"
     },
-    "degraded": [
-      "server src/routes/triage-cli-routes.test.ts interleaving test fails on main as well (new fixRef field of the installed triage tool, card filed); this branch changes no server file"
-    ],
+    "degraded": [],
     "test_completeness": {
       "status": "complete",
       "behaviors": [
@@ -85,6 +82,21 @@
           "evidence": "client/e2e/flows/117-board-desk.spec.ts, CampaignLaneCard.test.tsx and CampaignDagSteps.test.tsx PASSED"
         },
         {
+          "behavior": "a campaign step launches once from line, card and after a remount, and a failure is kept",
+          "disposition": "tested",
+          "evidence": "CampaignStripLaunchGuard.test.tsx PASSED"
+        },
+        {
+          "behavior": "a closed campaign line asks the scheduler once and then every five minutes, not on focus; an open dialog keeps its step",
+          "disposition": "tested",
+          "evidence": "CampaignStripLaunchGuard.test.tsx PASSED"
+        },
+        {
+          "behavior": "the campaign list keeps its 40vh cap beside an opened pipeline and loses it for an opened campaign",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-board-desk.spec.ts PASSED"
+        },
+        {
           "behavior": "AC5 visual review of all changed screens passes",
           "disposition": "untestable",
           "reason_code": "requires-manual-visual-judgment",
@@ -98,8 +110,8 @@
         }
       ],
       "counts": {
-        "testable": 12,
-        "tested": 12,
+        "testable": 15,
+        "tested": 15,
         "untestable": 2,
         "untested_testable": 0
       },
@@ -112,9 +124,9 @@
       "surface": "web",
       "runner": "npm.cmd --prefix client run test:e2e:chromium -- 117-board 116- 116b 113- 115- 112- 72-multi 82-campaign 98-single 99-single 80b- flows/campaign start-campaign 100-design --reporter=list,json",
       "exit_code": 0,
-      "tests_run": 122,
+      "tests_run": 123,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--2\\.shipwright\\runs\\iterate-2026-12-08-2-board-desk\\surface_verification.log",
-      "timestamp": "2026-12-08T23:04:34.765Z",
+      "timestamp": "2026-12-08T23:53:52.802Z",
       "attempts": 1
     },
     "declared_removals": [
@@ -126,7 +138,7 @@
   },
   "source_state": {
     "run_id": "iterate-2026-12-08-2-board-desk",
-    "commit": "ae88bd5c056a36a6c86535adab016d28cba7b421",
+    "commit": "138cafb115d71fd8d4220e89e0dbb5e7f35e8083",
     "dirty": false,
     "base": null,
     "release": null
