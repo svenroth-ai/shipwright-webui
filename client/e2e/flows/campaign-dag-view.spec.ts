@@ -30,6 +30,7 @@ function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-c", "user.email=e2e@example.com", "-c", "user.name=e2e", ...args], { cwd, encoding: "utf8" }).trim();
 }
 
+// @covers FR-01.33
 test.describe("Campaign dependency-graph view", () => {
   let projectDir = "";
   let projectId = "";

@@ -137,6 +137,7 @@ function launchDataFrame(cap: WsCapture, taskId: string, afterMs: number) {
   };
 }
 
+// @covers FR-01.38
 test.describe("Flow 99 — single-session cross-surface capstone (W4)", () => {
   test.setTimeout(120_000);
 

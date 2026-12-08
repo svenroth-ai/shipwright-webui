@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 
 const SLUG = "2026-06-09-live-progress-demo";
 
+// @covers FR-01.33
 test.describe("Campaign board live per-step in_progress overlay", () => {
   let projectDir = "";
   let projectId = "";

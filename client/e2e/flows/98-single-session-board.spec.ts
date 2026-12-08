@@ -106,6 +106,7 @@ async function openBoard(page: Page, projectId: string): Promise<void> {
   await expect(page.getByTestId("task-board-page")).toBeVisible();
 }
 
+// @covers FR-01.38
 test.describe("Flow 98 — single-session board representation (W3)", () => {
   const cleanups: Array<() => Promise<void>> = [];
   function track(fn: () => Promise<void>) {

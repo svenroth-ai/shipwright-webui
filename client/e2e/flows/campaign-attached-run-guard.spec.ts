@@ -25,6 +25,7 @@ import { tmpdir } from "node:os";
 
 const SLUG = "2026-06-08-attached-guard-demo";
 
+// @covers FR-01.33
 test.describe("Campaign attached-run guard on the board", () => {
   let projectDir = "";
   let projectId = "";

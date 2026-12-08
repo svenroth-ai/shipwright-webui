@@ -102,6 +102,7 @@ async function mockRunConfig(
   });
 }
 
+// @covers FR-01.38
 test.describe("Flow 72 — multi-session run-orchestrator integration", () => {
   test.beforeEach(async ({ page, request }) => {
     project = await seedProject(request, { name: "72-multi-session-run-orchestrator" });

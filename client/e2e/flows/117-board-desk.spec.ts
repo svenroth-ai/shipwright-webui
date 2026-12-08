@@ -194,7 +194,7 @@ for (const [name, viewport] of [["820", TABLET], ["1180", TABLET_WIDE]] as const
   test.describe(`board on a tablet at ${name}`, { tag: ["@FR-01.38"] }, () => {
     test.use({ hasTouch: true, isMobile: true, viewport });
 
-    test("the lane filter, lanes, list and dialog keep 44px targets", async ({ page }) => {
+    test(`the lane filter, lanes, list and dialog keep 44px targets (${name})`, async ({ page }) => {
       await open(page);
       expect(await measure(page, "smallTargets(44)")).toEqual([]);
       await page.getByTestId("board-lane-filter-trigger").click();
@@ -210,13 +210,13 @@ for (const [name, viewport] of [["820", TABLET], ["1180", TABLET_WIDE]] as const
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     });
 
-    test("New task and Plain Claude from the project menus stay quiet", async ({ page }) => {
+    test(`New task and Plain Claude from the project menus stay quiet (${name})`, async ({ page }) => {
       await allProjects(page);
       await open(page);
       await openFromCascade(page);
     });
 
-    test("turning the tablet keeps an opened strip and what was typed", async ({ page }) => {
+    test(`turning the tablet keeps an opened strip and what was typed (${name})`, async ({ page }) => {
       await open(page);
       await page.getByTestId("campaign-strip-desk-demo-toggle").click();
       await page.getByTestId("create-menu-primary").click();
@@ -232,7 +232,7 @@ for (const [name, viewport] of [["820", TABLET], ["1180", TABLET_WIDE]] as const
 test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
   test.use({ hasTouch: true, isMobile: true, viewport: PHONE });
 
-  test("New task and Plain Claude open without a picker opening by itself", async ({ page }) => {
+  test("New task and Plain Claude open on a phone without a picker opening by itself", async ({ page }) => {
     await open(page);
     await page.getByTestId("plain-claude-button").click();
     await expectQuietDialog(page, "new-plain");

@@ -17,6 +17,7 @@ import { test, expect } from "@playwright/test";
 
 const SLUGS = ["2026-06-03-aaa", "2026-06-03-bbb", "2026-06-03-ccc"];
 
+// @covers FR-01.33
 test.describe("Campaign lane collapse + layout", () => {
   // A00 — this spec assumed a project already existed on the machine.
   // Without one the board renders no create-menu, no columns, no chip.

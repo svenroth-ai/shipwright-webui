@@ -22,6 +22,7 @@ import { test, expect } from "@playwright/test";
  * a stale `active` (the 2026-06-05 bug: such a campaign rendered forever).
  */
 
+// @covers FR-01.33
 test.describe("Campaigns lane status filter", () => {
   // A00 — this spec assumed a project already existed on the machine.
   // Without one the board renders no create-menu, no columns, no chip.

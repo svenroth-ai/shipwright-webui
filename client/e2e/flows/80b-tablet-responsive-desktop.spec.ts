@@ -56,6 +56,7 @@ test.describe("Desktop non-regression (≥1024px)", () => {
     await expect(page.getByRole("button", { name: /expand sidebar/i })).toHaveCount(0);
   });
 
+  // @covers FR-01.38
   test("board columns stand centred as a group on desktop (FR-01.38)", async ({ page }) => {
     await page.goto("/");
     const cols = page.getByTestId("task-board-columns");
