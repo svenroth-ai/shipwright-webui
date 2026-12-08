@@ -21,7 +21,8 @@
 #
 # 1. INSTALL + BUILD FIRST, then swap. A failed install/build (or a window closed
 #    mid-build) leaves the currently running server UNTOUCHED. You can never end
-#    up with no server.
+#    up with no server. client/dist, which that server serves, only changes after
+#    the client build passed its gates (client/build/promote.mjs).
 #
 # 2. THIS SCRIPT NEVER KILLS THE SERVER ITSELF. When it runs inside the Command
 #    Center's embedded terminal — the normal case for a Claude session the WebUI
@@ -114,7 +115,7 @@ cd "$CLIENT" || fail_untouched "Cannot cd into $CLIENT."
 say "$C_CYAN" 'Installing client deps (npm install)...'
 npm install || fail_untouched 'CLIENT npm install FAILED.'
 say "$C_CYAN" 'Building client (npm run build)...'
-npm run build || fail_untouched 'CLIENT BUILD FAILED.'
+npm run build || fail_untouched 'CLIENT BUILD FAILED. client/dist is unchanged (it still serves the previous UI), unless a [delivery] line above says otherwise. server/dist was already rebuilt; it takes effect at the next server start.'
 
 cd "$SERVER" || fail_untouched "Cannot cd into $SERVER."
 

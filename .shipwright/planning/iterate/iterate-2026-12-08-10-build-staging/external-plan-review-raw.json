@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "1. **Category** risk \u00b7 **Severity** high  \n   **Finding** The plan allows the build to report success even if replacing or deleting files fails after the entry page switches. A stale file or a moved-aside dot file under `client/dist` violates the exact-file-set acceptance criterion.  \n   **Suggestion** Require successful replacement and cleanup of the served tree before reporting success. Distinguish a gate rejection, which leaves `client/dist` unchanged, from a promotion failure, which may require recovery. Verify the final file set and contents in the Windows test with the old server running.\n\n2. **Category** approach \u00b7 **Severity** high  \n   **Finding** Three atomic renames give `index.html` and its gzip and Brotli variants three separate switch points. During promotion, clients can receive different releases depending on `Accept-Encoding`. If the second or third rename fails, rollback can also encounter a locked file, so the script cannot assume the served tree was restored.  \n   **Suggestion** Check how the production server selects the entry page and its encodings. Use one publication point for all three representations, or make all entry-page requests use the single atomically replaced HTML file if the existing server and delivery requirements permit it. Test a failure after the first replacement and report \u201cunchanged\u201d only when the original state is known to hold.\n\n3. **Category** edge-case \u00b7 **Severity** medium  \n   **Finding** Parallel builds targeting the same output share `<outDir>.staging`. One build can empty or overwrite the other\u2019s staging directory between validation and promotion.  \n   **Suggestion** Serialize builds per resolved `outDir`, or give each invocation its own staging directory and serialize promotion. Add a test that overlaps two builds targeting the same output.\n\nStaging the Vite output before running the gates is a sound approach. Revise the promotion contract so concurrent builds cannot invalidate the gates and a successful build guarantees the complete new file set.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Findings\n\n**Category:** edge-case \u2014 **Severity:** medium\n**Finding:** Step 2b makes `index.html` (and its compressed variants) atomic, but step 2a adds hashed assets *before* the switch. If the process dies between a and b, `client/dist` contains new hashed assets plus an old `index.html`. Old start page + orphaned new assets is mostly harmless (old HTML references old hashed files, which still exist until step 2c), but the reverse ordering (delete-then-switch) is the dangerous one \u2014 verify step 2c's ordering guarantees old hashed files referenced by old `index.html` are never deleted before the new `index.html` lands. The plan implies b-before-c ordering; make that ordering an explicit invariant in the test suite.\n**Suggestion:** Assert in tests that at every observable intermediate state, the current `index.html` references only files that exist in `client/dist`.\n\n**Category:** edge-case \u2014 **Severity:** medium\n**Finding:** The \"move aside to a dot name then delete\" trick for locked non-start-page files leaves dot-named files (e.g., `.asset-abc.js`) in `client/dist` if the delete fails or the process dies. A user could request them if the server serves dot files, and the next build's cleanup may not know about them.\n**Suggestion:** Sweep for leftover `.<original-name>` files at the start of each promote, and confirm the production static server refuses dot-file requests (likely, but verify for this stack).\n\n**Category:** risk \u2014 **Severity:** medium\n**Finding:** Promote deletes files the new build no longer has, but the server (or a service worker \u2014 noted out of scope, but SW caching may still reference old hashed assets). If the service worker is out of scope yet already shipped, deleting old hashed files can 404 for clients holding an old SW cache until it updates.\n**Suggestion:** Confirm the existing SW update flow tolerates old-asset 404s, or keep the last N builds' hashed assets. If the SW was added in a later unit and this is its prerequisite, that's a missing dependency to call out.\n\n**Category:** risk \u2014 **Severity:** low\n**Finding:** Step 3 says \"after b, nothing fails the build\" \u2014 deletes/warnings-only is pragmatic, but a persistently locked file (e.g., antivirus scanning `client/dist`) means the served bundle can indefinitely mix old and new files with only a warning. On Windows, AV lock contention is common.\n**Suggestion:** At minimum, the warning should be loud and distinguishable (fail a follow-up verification pass on the next build), and the retry/backoff parameters should be generous enough for typical AV scans.\n\n**Category:** dependency \u2014 **Severity:** low\n**Finding:** Redirecting `outDir` to `.staging` via the delivery plugin affects every `vite build` caller, including the start script's production flow and possibly a deploy pipeline. Anything that reads `client/dist` immediately after a *successful* build now depends on promote having run \u2014 confirm promote is invoked in all paths (plugin hook? separate script the start scripts must call?), not just `vite build`.\n**Suggestion:** If promote isn't a `closeBundle`-style hook guaranteed by the plugin, document/enforce that callers run it; otherwise a passing build could leave only staging populated.\n\n**Category:** approach \u2014 **Severity:** low\n**Finding:** The step-by-step promote is more machinery than needed, but the folder-swap alternative was measured and correctly rejected (folder rename fails on Windows open handles; torn state on crash). The file-by-file approach with an atomic start-page switch is the right granularity; keep it \u2014 just guard against creeping further (e.g., no need for a manifest/journal system).\n**Suggestion:** None; the complexity here is earned by the Windows constraint and crash-safety requirement.\n\n## Overall assessment\n\nThe approach is sound and the Windows constraints are thoughtfully handled; the main gaps are crash-window invariants around the start-page switch, dot-file cleanup, and service-worker/old-asset 404 interaction. Address the ordering invariant and the SW question before merging; the rest are refinements.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-08-10-build-staging",
+    "at": "2026-12-08T13:36:33.882088+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "revise"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}
