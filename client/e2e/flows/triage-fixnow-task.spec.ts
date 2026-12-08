@@ -60,6 +60,9 @@ function seedTriage(projectPath: string, items: Record<string, unknown>[]): stri
 test.describe("Triage — Fix-now remembers its task, Dismiss asks for a reason", () => {
   let project: SeededProject;
   let triageFile = "";
+  // The row's hover buttons need a row of at least 68rem; narrower mouse rows
+  // have the three dots instead (FR-01.38).
+  test.use({ viewport: { width: 1500, height: 900 } });
 
   test.beforeEach(async ({ page, request }) => {
     project = await seedProject(request, { name: `triage-fixnow-task-${Date.now()}` });
@@ -153,17 +156,18 @@ test.describe("Triage — Fix-now remembers its task, Dismiss asks for a reason"
   });
 
   // @covers FR-01.30
-  test("phone width: the Dismiss popup stays inside the viewport", async ({ page }) => {
+  test("phone width: the Dismiss form stays inside the viewport", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto("/triage");
     await expect(page.getByTestId("triage-item-trg-f1000002")).toBeVisible({ timeout: 35_000 });
-    // Row actions appear on hover (iterate-2026-11-12-triage-lanes-rows).
-    await page.getByTestId("triage-item-trg-f1000002").hover();
-    await page.getByTestId("triage-card-dismiss-trg-f1000002").click();
-    const box = await page.getByTestId("triage-dismiss-popover-trg-f1000002").boundingBox();
-    expect(box).not.toBeNull();
+    // FR-01.38: a phone reaches Dismiss through the row's three dots.
+    await page.getByTestId("triage-row-trg-f1000002-more").click();
+    await page.getByRole("button", { name: "Dismiss…" }).click();
+    const form = page.getByTestId("triage-dismiss-dialog");
+    await expect(form).toBeVisible();
+    await expect(page.getByTestId("triage-dismiss-dialog-confirm")).toBeInViewport({ ratio: 1 });
+    const box = await form.boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(375 + 1);
-    expect(box!.y + box!.height).toBeLessThanOrEqual(667 + 1);
   });
 });

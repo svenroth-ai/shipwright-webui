@@ -15,7 +15,7 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import { snoozeMutationKey } from "./useSnoozePending";
+import { snoozeMutationKey, triageWriteKey } from "./useSnoozePending";
 import {
   amendTriageItem,
   dismissTriageItem,
@@ -151,6 +151,7 @@ export function useTriageCounts(opts: { enabled?: boolean } = {}) {
 export function usePromoteTriageItem(projectId: string) {
   const qc = useQueryClient();
   return useMutation<PromoteResult, Error, PromoteBody>({
+    mutationKey: triageWriteKey(projectId, "promote"),
     mutationFn: (body) => promoteTriageItem(projectId, body),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: itemsKey(projectId) });
@@ -163,6 +164,7 @@ export function usePromoteTriageItem(projectId: string) {
 export function useDismissTriageItem(projectId: string) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: triageWriteKey(projectId, "dismiss"),
     mutationFn: (body: StatusFlipBody) => dismissTriageItem(projectId, body),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: itemsKey(projectId) });
@@ -199,6 +201,7 @@ export function useTriageDisplayItem(projectId: string, item: TriageItem): Triag
 export function useAmendTriageItem(projectId: string) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: triageWriteKey(projectId, "amend"),
     mutationFn: (body: AmendBody) => amendTriageItem(projectId, body),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: itemsKey(projectId) });

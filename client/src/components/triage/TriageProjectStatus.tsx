@@ -14,7 +14,9 @@ import * as Popover from "@radix-ui/react-popover";
 import { TriangleAlert } from "lucide-react";
 
 import type { TriageProjectStatus as Status } from "../../hooks/useTriage";
+import { useWidthClass } from "../../hooks/useWidthClass";
 import { ListLoadErrorState } from "../common/ListLoadErrorState";
+import { Sheet } from "../common/Sheet";
 
 interface Props {
   statuses: readonly Status[];
@@ -39,6 +41,39 @@ function BehindAlert({ behind, nameOf, named }: { behind: readonly Status[]; nam
   };
   useEffect(() => () => clearTimeout(timer.current), []);
   const plural = behind.length > 1;
+  const phone = useWidthClass() === "compact";
+  const lines = (
+    <>
+      {behind.map((s) => (
+        <p key={s.projectId} className="m-0" data-testid={`triage-behind-${s.projectId}`}>
+          {named && <b className="font-semibold">{nameOf(s.projectId)}: </b>}
+          {s.behind} commit{s.behind === 1 ? "" : "s"} behind origin
+          {s.originAvailable ? "" : " — origin is unavailable, so already-dismissed items may still appear here"}
+        </p>
+      ))}
+    </>
+  );
+  const name = `${plural ? "Projects" : "A project"} behind origin`;
+  if (phone) {
+    return (
+      <>
+        <button type="button" data-testid="triage-behind-alert" aria-label={name} onClick={() => setOpen(true)} className="triage-behind triage-behind--phone">
+          <TriangleAlert size={14} aria-hidden="true" />
+          Behind origin
+        </button>
+        {open && (
+          <Sheet open onOpenChange={setOpen} title="Projects behind origin" testId="triage-behind-popover">
+            <div className="grid gap-2 px-5 pb-5 text-[15px]">
+              {lines}
+              <p className="m-0 text-[13px] text-[var(--color-muted)]">
+                Run <code className="font-mono">git pull</code> in the checkout to catch up.
+              </p>
+            </div>
+          </Sheet>
+        )}
+      </>
+    );
+  }
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
@@ -55,10 +90,10 @@ function BehindAlert({ behind, nameOf, named }: { behind: readonly Status[]; nam
           }}
           // With a mouse the hover already opened it: a click must not toggle it shut again (a click while closed, e.g. assistive tech, still opens).
           onClick={(e) => mouse.current && open && e.preventDefault()}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--warn-solid)]/45 bg-[color-mix(in_srgb,var(--warn-solid)_20%,var(--triage-lane-solid))] px-3 text-[13px] text-white/90 transition-colors hover:border-[var(--warn-solid)]/70"
+          className="triage-behind inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border pointer-coarse:h-11 pointer-coarse:text-base border-[var(--warn-solid)]/45 bg-[color-mix(in_srgb,var(--warn-solid)_20%,var(--triage-lane-solid))] px-3 text-[13px] text-white/90 transition-colors hover:border-[var(--warn-solid)]/70"
         >
           <TriangleAlert size={14} aria-hidden="true" className="shrink-0 text-[var(--warn-solid)]" />
-          {plural ? "Projects" : "A project"} behind origin
+          {name}
         </button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -73,13 +108,7 @@ function BehindAlert({ behind, nameOf, named }: { behind: readonly Status[]; nam
           data-testid="triage-behind-popover"
           className="z-[70] grid w-[min(340px,calc(100vw-16px))] gap-1.5 rounded-lg border border-[var(--warn-solid)]/45 bg-[var(--triage-lane-solid)] p-3 text-[13px] text-white/90 shadow-lg"
         >
-          {behind.map((s) => (
-            <p key={s.projectId} className="m-0" data-testid={`triage-behind-${s.projectId}`}>
-              {named && <b className="font-semibold text-white">{nameOf(s.projectId)}: </b>}
-              {s.behind} commit{s.behind === 1 ? "" : "s"} behind origin
-              {s.originAvailable ? "" : " — origin is unavailable, so already-dismissed items may still appear here"}
-            </p>
-          ))}
+          {lines}
           <p className="m-0 text-xs text-white/70">
             Run <code className="rounded bg-white/15 px-1 font-mono text-white">git pull</code> in the checkout to catch up.
           </p>

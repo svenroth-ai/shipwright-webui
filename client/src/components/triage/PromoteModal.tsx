@@ -25,10 +25,13 @@ import {
   type TriagePriority,
 } from "../../lib/triageApi";
 import { usePromoteTriageItem } from "../../hooks/useTriage";
+import { FormDialog } from "../common/FormDialog";
+import { useTriageWritePending } from "../../hooks/useSnoozePending";
 import { SeverityBadge, SourceBadge } from "./TriageBadgeUI";
 
 const PRIORITY_OPTIONS: TriagePriority[] = ["P0", "P1", "P2", "P3"];
 const COMPLEXITY_OPTIONS: TriageComplexityHint[] = ["small", "medium", "large"];
+const SUBTITLE = "Creates a backlog task that points back to this finding and marks the finding as promoted.";
 
 interface PromoteModalProps {
   open: boolean;
@@ -51,6 +54,7 @@ export function PromoteModal({
   onPromoted,
 }: PromoteModalProps) {
   const promote = usePromoteTriageItem(projectId);
+  const pending = useTriageWritePending(projectId, item.id);
 
   const [priority, setPriority] = useState<TriagePriority>(
     item.suggestedPriority,
@@ -83,7 +87,7 @@ export function PromoteModal({
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
-    if (writeDisabled) return;
+    if (writeDisabled || pending) return;
     const result = await promote.mutateAsync({
       triageId: item.id,
       priority,
@@ -107,167 +111,168 @@ export function PromoteModal({
     }
   };
 
-  return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-black/40 backdrop-blur-[4px] z-40" />
-        <Dialog.Content
-          className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[540px] max-w-[min(90vw,var(--safe-w))] bg-[var(--color-surface)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)]"
-          data-testid="triage-promote-modal"
+  const header = (
+    <div className="flex shrink-0 items-start justify-between px-6 pt-6 pb-4">
+      <div>
+        <Dialog.Title className="text-lg font-semibold">Promote to backlog</Dialog.Title>
+        <Dialog.Description className="text-sm text-[var(--color-muted)] mt-1">{SUBTITLE}</Dialog.Description>
+      </div>
+      <Dialog.Close asChild>
+        <button
+          type="button"
+          className="w-8 h-8 flex shrink-0 items-center justify-center rounded-md text-[var(--color-muted)] hover:bg-[var(--color-muted-bg)] hover:text-[var(--color-text)] transition-colors pointer-coarse:h-11 pointer-coarse:w-11"
+          aria-label="Close"
         >
-          <form onSubmit={onSubmit} className="p-6">
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <Dialog.Title className="text-lg font-semibold">
-                  Promote to backlog
-                </Dialog.Title>
-                <Dialog.Description className="text-sm text-[var(--color-muted)] mt-1">
-                  Creates an ExternalTask carrying a back-ref and flips the
-                  triage item to <code>promoted</code>.
-                </Dialog.Description>
-              </div>
-              <Dialog.Close asChild>
-                <button
-                  type="button"
-                  className="w-8 h-8 flex items-center justify-center rounded-md text-[var(--color-muted)] hover:bg-[var(--color-muted-bg)] hover:text-[var(--color-text)] transition-colors"
-                  aria-label="Close"
-                >
-                  <X size={18} />
-                </button>
-              </Dialog.Close>
-            </div>
+          <X size={18} />
+        </button>
+      </Dialog.Close>
+    </div>
+  );
 
-            <div className="border border-[var(--color-border)] rounded p-3 mb-4 space-y-2">
-              <div className="flex items-center gap-2 flex-wrap">
-                <SourceBadge source={item.source} />
-                <SeverityBadge severity={item.severity} />
-                <code className="text-[12px] text-[var(--color-muted)]">{item.id}</code>
-              </div>
-              <h3 className="text-sm font-medium text-[var(--color-text)]">
-                {item.title}
-              </h3>
-              {item.dedupKey && (
-                <p
-                  className="text-[12px] text-[var(--color-muted)] font-mono"
-                  data-testid="promote-dedupKey"
-                >
-                  dedup: {item.dedupKey}
-                </p>
-              )}
-              <p className="text-xs text-[var(--color-text)] whitespace-pre-wrap">
-                {item.detail}
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      testId="triage-promote-modal"
+      title="Promote to backlog"
+      subtitle={SUBTITLE}
+      ground="plain"
+      header={header}
+      className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 flex max-h-[90vh] w-[540px] max-w-[min(90vw,var(--safe-w))] flex-col overflow-hidden bg-[var(--color-surface)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] kbd-dialog"
+    >
+      <form onSubmit={onSubmit} className="flex min-h-0 flex-col">
+        <div className="triage-promote-fields min-h-0 overflow-y-auto px-6">
+          <div className="border border-[var(--color-border)] rounded p-3 mb-4 space-y-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <SourceBadge source={item.source} />
+              <SeverityBadge severity={item.severity} />
+              <code className="text-[12px] text-[var(--color-muted)]">{item.id}</code>
+            </div>
+            <h3 className="text-sm font-medium text-[var(--color-text)]">
+              {item.title}
+            </h3>
+            {item.dedupKey && (
+              <p
+                className="text-[12px] text-[var(--color-muted)] font-mono"
+                data-testid="promote-dedupKey"
+              >
+                dedup: {item.dedupKey}
               </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className="text-xs font-medium text-[var(--color-text)]">
-                  Priority *
-                </span>
-                <select
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value as TriagePriority)}
-                  className="mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded"
-                  data-testid="promote-priority"
-                >
-                  {PRIORITY_OPTIONS.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="text-xs font-medium text-[var(--color-text)]">
-                  Domain *
-                </span>
-                <input
-                  type="text"
-                  value={domain}
-                  onChange={(e) => setDomain(e.target.value)}
-                  className="mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded"
-                  placeholder="engineering"
-                  data-testid="promote-domain"
-                />
-              </label>
-              <label className="block">
-                <span className="text-xs font-medium text-[var(--color-text)]">
-                  Complexity hint
-                </span>
-                <select
-                  value={complexityHint}
-                  onChange={(e) =>
-                    setComplexityHint(e.target.value as TriageComplexityHint | "")
-                  }
-                  className="mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded"
-                  data-testid="promote-complexity"
-                >
-                  <option value="">— unspecified —</option>
-                  {COMPLEXITY_OPTIONS.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="text-xs font-medium text-[var(--color-text)]">Tags</span>
-                <input
-                  type="text"
-                  value={tagsRaw}
-                  onChange={(e) => setTagsRaw(e.target.value)}
-                  className="mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded"
-                  placeholder="auth, billing"
-                  data-testid="promote-tags"
-                />
-              </label>
-            </div>
-
-            <p className="text-[12px] text-[var(--color-muted)] mt-2">
-              Auto-tags <code>source:{item.source}</code>,{" "}
-              <code>severity:{item.severity}</code>,{" "}
-              <code>triage:{item.id}</code> are added automatically.
+            )}
+            <p className="text-xs text-[var(--color-text)] whitespace-pre-wrap">
+              {item.detail}
             </p>
+        </div>
 
-            {error && (
-              <div
-                className="mt-4 p-2 text-xs text-err bg-err-tint border border-[var(--err-line)] rounded"
-                data-testid="promote-error"
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className="text-xs font-medium text-[var(--color-text)]">
+                Priority *
+              </span>
+              <select
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as TriagePriority)}
+                className="mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded pointer-coarse:h-11 pointer-coarse:text-base"
+                data-testid="promote-priority"
               >
-                {error}
-              </div>
-            )}
-            {writeDisabled && (
-              <div className="mt-4 p-2 text-xs text-warn bg-warn-tint border border-[var(--warn-line)] rounded" data-testid="triage-promote-unavailable">
-                Promote is unavailable: {writeDisabledReason}
-              </div>
-            )}
+                {PRIORITY_OPTIONS.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-[var(--color-text)]">
+                Domain *
+              </span>
+              <input
+                type="text"
+                value={domain}
+                onChange={(e) => setDomain(e.target.value)}
+                className="mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded pointer-coarse:h-11 pointer-coarse:text-base"
+                placeholder="engineering"
+                data-testid="promote-domain"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-[var(--color-text)]">
+                Complexity hint
+              </span>
+              <select
+                value={complexityHint}
+                onChange={(e) =>
+                  setComplexityHint(e.target.value as TriageComplexityHint | "")
+                }
+                className="mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded pointer-coarse:h-11 pointer-coarse:text-base"
+                data-testid="promote-complexity"
+              >
+                <option value="">— unspecified —</option>
+                {COMPLEXITY_OPTIONS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-[var(--color-text)]">Tags</span>
+              <input
+                type="text"
+                value={tagsRaw}
+                onChange={(e) => setTagsRaw(e.target.value)}
+                className="mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded pointer-coarse:h-11 pointer-coarse:text-base"
+                placeholder="auth, billing"
+                data-testid="promote-tags"
+              />
+            </label>
+        </div>
 
-            <div className="flex justify-end gap-2.5 mt-5">
-              <Dialog.Close asChild>
-                <button
-                  type="button"
-                  className="h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] border-[1.5px] border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-muted-bg)] hover:border-[var(--color-accent)] transition-colors inline-flex items-center justify-center"
-                >
-                  Cancel
-                </button>
-              </Dialog.Close>
-              <button
-                type="submit"
-                disabled={writeDisabled || promote.isPending}
-                title={writeDisabled ? writeDisabledReason : undefined}
-                className="h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5"
-                data-testid="promote-submit"
-              >
-                {promote.isPending && (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                )}
-                Promote
-              </button>
+          <p className="text-[12px] text-[var(--color-muted)] mt-2">
+            Auto-tags <code>source:{item.source}</code>,{" "}
+            <code>severity:{item.severity}</code>,{" "}
+            <code>triage:{item.id}</code> are added automatically.
+          </p>
+
+          {error && (
+            <div
+              className="mt-4 p-2 text-xs text-err bg-err-tint border border-[var(--err-line)] rounded"
+              data-testid="promote-error"
+            >
+              {error}
             </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          )}
+          {writeDisabled && (
+            <div className="mt-4 p-2 text-xs text-warn bg-warn-tint border border-[var(--warn-line)] rounded" data-testid="triage-promote-unavailable">
+              Promote is unavailable: {writeDisabledReason}
+            </div>
+          )}
+
+        </div>
+
+          <div className="triage-dlg-foot triage-promote-foot flex shrink-0 justify-end gap-2.5 px-6 pb-6 pt-5">
+            <Dialog.Close asChild>
+              <button
+                type="button"
+                className="pointer-coarse:h-11 h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] border-[1.5px] border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-muted-bg)] hover:border-[var(--color-accent)] transition-colors inline-flex items-center justify-center"
+              >
+                Cancel
+              </button>
+            </Dialog.Close>
+            <button
+              type="submit"
+              disabled={writeDisabled || promote.isPending || pending}
+              title={writeDisabled ? writeDisabledReason : undefined}
+              className="pointer-coarse:h-11 h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5"
+              data-testid="promote-submit"
+            >
+              {promote.isPending && (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              )}
+              Promote
+            </button>
+          </div>
+      </form>
+    </FormDialog>
   );
 }

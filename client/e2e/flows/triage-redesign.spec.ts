@@ -126,8 +126,10 @@ test.describe("Triage page redesign", () => {
 
   // @covers FR-01.30
   test("quick edit changes the title and severity in place", async ({ page }) => {
+    await page.setViewportSize({ width: 1500, height: 900 }); // 68rem row for the hover buttons
     await page.goto("/triage");
     await expect(page.getByTestId("triage-item-trg-a1000002")).toBeVisible({ timeout: 35_000 });
+    await page.getByTestId("triage-item-trg-a1000002").hover(); // buttons show on hover
     await page.getByTestId("triage-quick-edit-trigger-trg-a1000002").click();
     await inViewport(page, "triage-quick-edit");
     await page.getByTestId("triage-quick-edit-title").fill("Renamed medium thing");
@@ -143,8 +145,10 @@ test.describe("Triage page redesign", () => {
 
   // @covers FR-01.30
   test("Snooze on the card parks the item (tomorrow preset)", async ({ page }) => {
+    await page.setViewportSize({ width: 1500, height: 900 }); // 68rem row for the hover buttons
     await page.goto("/triage");
     await expect(page.getByTestId("triage-item-trg-a1000003")).toBeVisible({ timeout: 35_000 });
+    await page.getByTestId("triage-item-trg-a1000003").hover(); // buttons show on hover
     await page.getByTestId("triage-snooze-menu-trg-a1000003").click();
     await inViewport(page, "triage-snooze-popover");
     await page.getByTestId("triage-snooze-tomorrow").click();
@@ -156,14 +160,16 @@ test.describe("Triage page redesign", () => {
 
   // @covers FR-01.30
   test("Fix now on the card opens the new-task dialog for the entry's own project", async ({ page }) => {
+    await page.setViewportSize({ width: 1500, height: 900 }); // 68rem row for the hover buttons
     await page.goto("/triage");
     await expect(page.getByTestId("triage-item-trg-a1000001")).toBeVisible({ timeout: 35_000 });
+    await page.getByTestId("triage-item-trg-a1000001").hover(); // buttons show on hover
     await page.getByTestId("triage-card-fix-now-trg-a1000001").click();
     await expect(page.getByRole("dialog")).toBeVisible({ timeout: 15_000 });
   });
 
   // @covers FR-01.30
-  test("phone: dialog edit form and Snooze menu stay inside the dialog / viewport", async ({ page }) => {
+  test("phone: the edit form and the Snooze choices stay inside the sheet / viewport", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await page.goto("/triage");
     await expect(page.getByTestId("triage-item-trg-a1000001")).toBeVisible({ timeout: 35_000 });
@@ -173,7 +179,9 @@ test.describe("Triage page redesign", () => {
     await expect(dialog).toBeVisible();
     const dialogBox = (await dialog.boundingBox())!;
 
-    // Edit form replaces the detail block and fits the dialog.
+    // Edit form replaces the detail block and fits the sheet. FR-01.38: a
+    // phone reaches Edit and Snooze through "More".
+    await page.getByTestId("triage-more").click();
     await page.getByTestId("triage-edit-toggle").click();
     const form = page.getByTestId("triage-amend-form");
     await expect(form).toBeVisible();
@@ -183,11 +191,10 @@ test.describe("Triage page redesign", () => {
     expect(formBox.x + formBox.width).toBeLessThanOrEqual(dialogBox.x + dialogBox.width + 1);
     await page.getByTestId("triage-amend-cancel").click();
 
-    // Snooze menu is portaled, so it sits within the viewport.
-    const snooze = dialog.getByTestId("triage-snooze-menu-trg-a1000001");
-    await snooze.scrollIntoViewIfNeeded();
-    await snooze.click();
-    await inViewport(page, "triage-snooze-popover");
-    await inViewport(page, "triage-snooze-date");
+    await page.getByTestId("triage-more").click();
+    await page.getByTestId("triage-snooze").click();
+    await expect(page.getByTestId("triage-snooze-tomorrow")).toBeInViewport({ ratio: 1 });
+    await page.getByTestId("triage-snooze-pick").click();
+    await expect(page.getByTestId("triage-snooze-date")).toBeInViewport({ ratio: 1 });
   });
 });

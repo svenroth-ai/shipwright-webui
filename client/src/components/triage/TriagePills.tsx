@@ -27,7 +27,7 @@ export function TriagePills({ item, projectId, projectLabel, hideSeverity = fals
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5" data-testid={`triage-pills-${item.id}`}>
       <SourceBadge source={item.source} />
       <TriageHelp help={sourceHelp(item.source, item.title, item.detail)} subject={`source-${item.source}`} />
-      {!hideSeverity && <SeverityBadge severity={item.severity} />}
+      {!hideSeverity && <SeverityBadge severity={item.severity} spelled />}
       {item.pendingDelivery && <PendingDeliveryBadge />}
       {item.revisitDue && <ReturnedBadge />}
       {projectLabel && (

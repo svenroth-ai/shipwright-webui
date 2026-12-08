@@ -1,5 +1,10 @@
+/*
+ * TriageDetailModal — one entry's details (FR-01.30, FR-01.38): beside the list
+ * or as a bottom sheet (DetailFrame, as in the Inbox). While a referenced file
+ * is open it is the wide dialog with the file as a second column. Held by the
+ * page, so what was typed survives turning the device.
+ */
 import { useEffect, useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
 
 import type { TriageItem } from "../../lib/triageApi";
 import {
@@ -9,12 +14,19 @@ import {
 } from "../../hooks/useTriage";
 import { useProjectActions } from "../../hooks/useProjectActions";
 import { useStartCampaign } from "../../hooks/useStartCampaign";
+import { useTriageWritePending } from "../../hooks/useSnoozePending";
+import { useForgetDraftsWith } from "../../lib/useDraft";
+import { DetailFrame } from "../common/DetailFrame";
+import { useDetailHost } from "../common/detailSelection";
+import { useTriageAction } from "./triageActionContext";
+import { amendDraftKeys } from "./TriageAmendForm";
 import { CampaignStartCta } from "./CampaignStartCta";
 import { PromoteModal } from "./PromoteModal";
 import { TriageDetailActions } from "./TriageDetailActions";
 import { TriageDetailHeader } from "./TriageDetailHeader";
 import { TriageDetailMeta } from "./TriageDetailMeta";
-import { TriageFilePanel } from "./TriageFilePanel";
+import { TriageDetailFileDialog } from "./TriageDetailFileDialog";
+import { DLG_FIELD } from "./triageDialogStyles";
 import { buildFixNowIntent, type FixNowIntent } from "./fixNowIntent";
 
 interface TriageDetailModalProps {
@@ -64,6 +76,12 @@ export function TriageDetailModal({
   const projectActions = useProjectActions(projectId);
   const drift = useTriageDrift(projectId);
   const displayItem = useTriageDisplayItem(projectId, item);
+  const openAction = useTriageAction();
+  const writing = useTriageWritePending(projectId, item.id);
+  const host = useDetailHost();
+  // Registered here, not only by the frame: the file view replaces the frame.
+  useEffect(() => host?.register(), [host?.register]); // eslint-disable-line react-hooks/exhaustive-deps
+  useForgetDraftsWith(amendDraftKeys(projectId, item.id));
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [promoteOpen, setPromoteOpen] = useState(false);
@@ -138,135 +156,132 @@ export function TriageDetailModal({
     onOpenChange(false);
   };
 
-  const onDismiss = async () => {
-    setError(null);
-    const result = await dismiss.mutateAsync({
-      triageId: item.id,
-      reason: reason.trim() || null,
-    });
-    if (!result.ok) {
-      setError(flipErrorMessage(result, "Dismiss"));
-      return;
-    }
-    onActionComplete?.("dismissed");
+  const done = (kind: "dismissed" | "snoozed" | "promoted") => {
+    onActionComplete?.(kind);
     onOpenChange(false);
   };
 
+  const onDismiss = async () => {
+    if (writing) return;
+    setError(null);
+    try {
+      const result = await dismiss.mutateAsync({ triageId: item.id, reason: reason.trim() || null });
+      if (!result.ok) {
+        setError(flipErrorMessage(result, "Dismiss"));
+        return;
+      }
+      done("dismissed");
+    } catch (err) {
+      setError(`Dismiss failed — could not reach the server. ${String(err).slice(0, 120)}`);
+    }
+  };
+
+  if (!open) return null;
+
+  const body = (
+    <>
+      <TriageDetailHeader item={displayItem} projectId={projectId} projectLabel={projectLabel} editMode={editMode} />
+
+      <TriageDetailMeta
+        projectId={projectId}
+        item={displayItem}
+        editMode={editMode}
+        onEditDone={() => setEditMode(false)}
+        writesRouteToOutbox={drift.data?.writesRouteToOutbox}
+        writeDisabled={writeDisabled}
+        writeDisabledReason={writeDisabledReason}
+        onOpenFile={setOpenFilePath}
+      />
+
+      {isCampaignItem && campaignSlug && (
+        <div>
+          <CampaignStartCta
+            slug={campaignSlug}
+            status={campaignStatus}
+            isStarting={startCampaignMut.isPending}
+            error={startError}
+            onStart={onStartCampaign}
+            onGoToBoard={onGoToBoard}
+          />
+        </div>
+      )}
+
+      {displayItem.status === "triage" && !editMode && (
+        <>
+          <div className="triage-detail-reason">
+            {writeDisabled && (
+              <div className="mb-3 p-2 text-xs text-warn bg-warn-tint border border-[var(--warn-line)] rounded" data-testid="triage-write-unavailable">
+                Triage actions are unavailable: {writeDisabledReason}
+              </div>
+            )}
+            <label className="block">
+              <span className="text-xs font-medium text-[var(--color-text)]">Reason (optional, applies to Dismiss / Snooze)</span>
+              <input
+                type="text"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                className={`mt-1 ${DLG_FIELD}`}
+                placeholder="out of scope this sprint"
+                data-testid="triage-action-reason"
+              />
+            </label>
+            {error && (
+              <div className="mt-3 p-2 text-xs text-err bg-err-tint border border-[var(--err-line)] rounded" role="alert" data-testid="triage-action-error">
+                {error}
+              </div>
+            )}
+            {fixNowFailure && (
+              <div className="mt-3 p-2 text-xs text-err bg-err-tint border border-[var(--err-line)] rounded" role="alert" data-testid="triage-fix-now-failure">
+                {fixNowFailure}
+              </div>
+            )}
+          </div>
+          <TriageDetailActions
+            projectId={projectId}
+            itemId={displayItem.id}
+            reason={reason}
+            fixNowSecondary={showCampaignCta}
+            fixNowLoading={projectActions.isLoading}
+            dismissing={dismiss.isPending || writing}
+            writeDisabled={writeDisabled}
+            writeDisabledReason={writeDisabledReason}
+            onFixNow={onFixNowClick}
+            onDismiss={onDismiss}
+            onPromote={() => setPromoteOpen(true)}
+            onEdit={() => setEditMode(true)}
+            onSnoozed={() => done("snoozed")}
+            onForm={(kind) =>
+              openAction({ kind, projectId, item: displayItem, reason, onDone: () => done(kind === "snooze" ? "snoozed" : "dismissed") })
+            }
+          />
+        </>
+      )}
+    </>
+  );
+
   return (
     <>
-      <Dialog.Root open={open} onOpenChange={onOpenChange}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 bg-black/40 backdrop-blur-[4px] z-40" />
-          <Dialog.Content
-            className={`fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 kbd-dialog z-50 flex overflow-hidden bg-[var(--surface-form,#edeae7)] rounded-[var(--radius-card)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))] ${
-              openFilePath ? "h-[85vh] w-[1440px] max-w-[min(95vw,var(--safe-w))]" : "max-h-[85vh] w-[640px] max-w-[min(90vw,var(--safe-w))]"
-            }`}
-            data-testid="triage-detail-modal"
-          >
-            <div
-              className={`w-full min-w-0 overflow-y-auto p-6 md:w-[640px] md:shrink-0 ${
-                openFilePath ? "hidden md:block" : ""
-              }`}
-            >
-              <TriageDetailHeader
-                item={displayItem}
-                projectId={projectId}
-                projectLabel={projectLabel}
-                editMode={editMode}
-              />
-
-              <TriageDetailMeta
-                projectId={projectId}
-                item={displayItem}
-                editMode={editMode}
-                onEditDone={() => setEditMode(false)}
-                writesRouteToOutbox={drift.data?.writesRouteToOutbox}
-                writeDisabled={writeDisabled}
-                writeDisabledReason={writeDisabledReason}
-                onOpenFile={setOpenFilePath}
-              />
-
-              {isCampaignItem && campaignSlug && (
-                <CampaignStartCta
-                  slug={campaignSlug}
-                  status={campaignStatus}
-                  isStarting={startCampaignMut.isPending}
-                  error={startError}
-                  onStart={onStartCampaign}
-                  onGoToBoard={onGoToBoard}
-                />
-              )}
-
-              {displayItem.status === "triage" && !editMode && (
-                <div className="mt-4 border-t border-[var(--surface-form-divider,#c3b8ae)] pt-4">
-                  {writeDisabled && (
-                    <div
-                      className="mb-3 p-2 text-xs text-warn bg-warn-tint border border-[var(--warn-line)] rounded"
-                      data-testid="triage-write-unavailable"
-                    >
-                      Triage actions are unavailable: {writeDisabledReason}
-                    </div>
-                  )}
-                  <label className="block">
-                    <span className="text-xs font-medium text-[var(--color-text)]">
-                      Reason (optional, applies to Dismiss / Snooze)
-                    </span>
-                    <input
-                      type="text"
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                      className="mt-1 w-full rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--surface-form-line,#8e847e)] bg-white px-2.5 py-1.5 text-sm text-[var(--color-text)]"
-                      placeholder="out of scope this sprint"
-                      data-testid="triage-action-reason"
-                    />
-                  </label>
-                  {error && (
-                    <div
-                      className="mt-3 p-2 text-xs text-err bg-err-tint border border-[var(--err-line)] rounded"
-                      data-testid="triage-action-error"
-                    >
-                      {error}
-                    </div>
-                  )}
-                  {fixNowFailure && (
-                    <div
-                      className="mt-3 p-2 text-xs text-err bg-err-tint border border-[var(--err-line)] rounded"
-                      data-testid="triage-fix-now-failure"
-                    >
-                      {fixNowFailure}
-                    </div>
-                  )}
-                  <TriageDetailActions
-                    projectId={projectId}
-                    itemId={displayItem.id}
-                    reason={reason}
-                    fixNowSecondary={showCampaignCta}
-                    fixNowLoading={projectActions.isLoading}
-                    dismissing={dismiss.isPending}
-                    writeDisabled={writeDisabled}
-                    writeDisabledReason={writeDisabledReason}
-                    onFixNow={onFixNowClick}
-                    onDismiss={onDismiss}
-                    onPromote={() => setPromoteOpen(true)}
-                    onEdit={() => setEditMode(true)}
-                    onSnoozed={() => {
-                      onActionComplete?.("snoozed");
-                      onOpenChange(false);
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-            {openFilePath && (
-              <TriageFilePanel
-                projectId={projectId}
-                path={openFilePath}
-                onClose={() => setOpenFilePath(null)}
-              />
-            )}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      {openFilePath ? (
+        <TriageDetailFileDialog
+          projectId={projectId}
+          path={openFilePath}
+          title={displayItem.title}
+          onOpenChange={onOpenChange}
+          onCloseFile={() => setOpenFilePath(null)}
+        >
+          {body}
+        </TriageDetailFileDialog>
+      ) : (
+        <DetailFrame
+          heading="Finding"
+          name={displayItem.title}
+          testId="triage-detail-modal"
+          returnFocus={`triage-item-${item.id}-title`}
+          onClose={() => onOpenChange(false)}
+        >
+          {body}
+        </DetailFrame>
+      )}
       <PromoteModal
         open={promoteOpen}
         onOpenChange={setPromoteOpen}
@@ -274,10 +289,7 @@ export function TriageDetailModal({
         item={displayItem}
         writeDisabled={writeDisabled}
         writeDisabledReason={writeDisabledReason}
-        onPromoted={() => {
-          onActionComplete?.("promoted");
-          onOpenChange(false);
-        }}
+        onPromoted={() => done("promoted")}
       />
     </>
   );

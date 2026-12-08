@@ -23,6 +23,8 @@ interface Props {
   onToggle: (key: string) => void;
   /** Label per project, shown on rows when not grouped by project. */
   projectLabel: (projectId: string) => string | undefined;
+  /** `entryKey` of the entry whose details are open. */
+  selectedKey?: string | null;
   onOpen: (e: TriageEntry) => void;
   onFixNow: (projectId: string, intent: FixNowIntent) => void;
   onNavigateToBoard: (projectId: string) => void;
@@ -36,6 +38,7 @@ export function TriageGroupList({
   collapsed,
   onToggle,
   projectLabel,
+  selectedKey,
   onOpen,
   onFixNow,
   onNavigateToBoard,
@@ -82,6 +85,7 @@ export function TriageGroupList({
                   : undefined
               }
               projectLabel={groupBy === "project" ? () => undefined : projectLabel}
+              selectedKey={selectedKey}
               onOpen={onOpen}
               onFixNow={onFixNow}
               onNavigateToBoard={onNavigateToBoard}

@@ -91,10 +91,13 @@ describe("on-photo legibility — AC1 flipping-token fence", () => {
     // lane (same recipe as the board columns), so they no longer ride bare on
     // the photo. White tints are stable under `.on-photo`; any theme token here
     // would either flip or stay dark on the dark glass.
+    // FR-01.38: the rows are the shared RowCard, whose colours are in CSS.
+    expect(read("components/triage/TriageLane.tsx")).toMatch(/text-white\//);
     for (const rel of ["components/triage/TriageLane.tsx", "components/triage/TriageItemRow.tsx"]) {
-      const src = read(rel);
-      expect(src, rel).toMatch(/text-white\//);
-      expect(src, rel).not.toMatch(/text-\[var\(--(color-text|color-muted|ink|muted|body)\)\]/);
+      expect(read(rel), rel).not.toMatch(/text-\[var\(--(color-text|color-muted|ink|muted|body)\)\]/);
+    }
+    for (const rel of ["styles/row-card.css", "styles/triage-rows.css"]) {
+      expect(read(rel), rel).not.toMatch(/color:\s*var\(--(color-text|color-muted|ink|muted|body)\)/);
     }
   });
 

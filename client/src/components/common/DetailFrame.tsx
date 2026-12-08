@@ -2,7 +2,8 @@
  * DetailFrame — the frame around one entry's details (FR-01.38): the side panel
  * when the page offers one (desktop, tablet held sideways), else the shell's
  * bottom sheet. Escape closes it and focus goes back to the row it came from
- * (`returnFocus` is that row's title). Styles: styles/inbox-detail.css.
+ * (`returnFocus` is that row's title). Shared by the Inbox and Triage (rows carry
+ * `.inbox-row-title`). Styles: styles/inbox-detail.css.
  */
 import { X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";

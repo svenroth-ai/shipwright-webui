@@ -116,7 +116,7 @@ describe("TriageDetailModal styling", () => {
   });
 
   // @covers FR-01.30
-  it("dialog surface matches the Project Creation wizard tokens", () => {
+  it("shows the entry in the shared details frame (FR-01.38)", () => {
     const Wrapper = makeWrapper();
     render(
       <Wrapper>
@@ -129,9 +129,7 @@ describe("TriageDetailModal styling", () => {
       </Wrapper>,
     );
     const content = screen.getByTestId("triage-detail-modal");
-    expect(content).toHaveClass("bg-[var(--surface-form,#edeae7)]");
-    expect(content).toHaveClass("rounded-[var(--radius-card)]");
-    expect(content).toHaveClass("shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]");
+    expect(content).toHaveClass("detail-frame");
   });
 });
 

@@ -18,6 +18,10 @@ export interface RowAction {
   disabled?: boolean;
   /** Swipe panel colour. */
   tone?: "dark" | "warn" | "strong";
+  /** Shorter label on the swipe button (the menu keeps `label`). */
+  swipeLabel?: string;
+  /** Red in the menu: the entry leaves the list. */
+  danger?: boolean;
 }
 
 interface Props {
@@ -75,7 +79,7 @@ export function RowMoreMenu({ label, actions, testIdBase }: Props) {
               <button
                 key={a.id}
                 type="button"
-                className="sw-action"
+                className={a.danger ? "sw-action sw-action--danger" : "sw-action"}
                 disabled={a.disabled}
                 onClick={run(a)}
                 data-testid={`${testIdBase}-menu-${a.id}`}

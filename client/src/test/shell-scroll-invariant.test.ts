@@ -149,7 +149,8 @@ describe('shell scroll invariant — the title bar reaches the right edge', () =
       const pagePath = join(PAGES_DIR, page);
       expect(existsSync(pagePath), `registry lists ${page} but it is not on disk`).toBe(true);
       expect(read(pagePath), `${page} is in the title-bar registry but does not render <PageHead`).toMatch(
-        /<PageHead/,
+        // TriagePageHead is the Triage page's own wrapper that renders <PageHead.
+        /<(Triage)?PageHead/,
       );
 
       for (const owner of owners) {

@@ -41,7 +41,10 @@ export function TriageGroupMenu({
           data-active={groupBy !== "project" || undefined}
           className={TOOLBAR_BUTTON}
         >
-          Group: {cap(groupBy)}
+          <span>
+            <span className="triage-pre">Group: </span>
+            {cap(groupBy)}
+          </span>
           <ChevronDown size={12} />
         </button>
       </DropdownMenu.Trigger>
@@ -76,7 +79,7 @@ export function TriageGroupMenu({
   );
 }
 
-function SortRow({
+export function SortRow({
   label,
   level,
   onChange,
@@ -126,7 +129,10 @@ export function TriageSortMenu({ view }: { view: TriageViewState }) {
     <Popover.Root>
       <Popover.Trigger asChild>
         <button type="button" data-testid="triage-sort-trigger" className={TOOLBAR_BUTTON}>
-          Sort: {cap(p.key)} {p.direction === "desc" ? "↓" : "↑"}
+          <span>
+            <span className="triage-pre">Sort: </span>
+            {cap(p.key)} {p.direction === "desc" ? "↓" : "↑"}
+          </span>
           <ChevronDown size={12} />
         </button>
       </Popover.Trigger>

@@ -1,8 +1,7 @@
 /*
  * Spec — triage-polish-r3 (iterate-2026-11-09-triage-polish-r3, FR-01.30).
  *
- * Real-browser proof of the round-3 polish: the card list uses several
- * columns on a wide window, the project dropdown shows no task counts, Reset
+ * Real-browser proof of the round-3 polish: items are one row each, the project dropdown shows no task counts, Reset
  * view is the first entry of the filter menu, and the detail dialog leads
  * with the explained findings, keeps the secondary fields collapsed and has
  * its Edit button in the action row at the bottom.
@@ -70,24 +69,20 @@ test.describe("Triage polish round 3", () => {
   });
 
   // @covers FR-01.30
-  test("cards sit in 1, 2 and 3 columns depending on the window width", async ({ page }) => {
+  test("items are rows in one column at every window width", async ({ page }) => {
     const ids = ["trg-b2000001", "trg-b2000002", "trg-b2000003"];
     const columns = async (): Promise<number> => {
       const xs = new Set<number>();
-      for (const id of ids) {
-        const box = await page.getByTestId(`triage-item-${id}`).boundingBox();
-        xs.add(Math.round(box!.x));
-      }
+      for (const id of ids) xs.add(Math.round((await page.getByTestId(`triage-item-${id}`).boundingBox())!.x));
       return xs.size;
     };
     await page.setViewportSize({ width: 1000, height: 900 });
     await page.goto("/triage");
     await expect(page.getByTestId(`triage-item-${ids[0]}`)).toBeVisible({ timeout: 35_000 });
-    expect(await columns(), "below 1100px").toBe(1);
-    await page.setViewportSize({ width: 1300, height: 900 });
-    await expect.poll(columns).toBe(2);
-    await page.setViewportSize({ width: 1800, height: 900 });
-    await expect.poll(columns).toBe(3);
+    for (const width of [1000, 1300, 1800]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(columns, { message: `${width}px` }).toBe(1);
+    }
   });
 
   // @covers FR-01.30
@@ -105,25 +100,21 @@ test.describe("Triage polish round 3", () => {
   });
 
   // @covers FR-01.30
-  test("cards are equal height, clearly spaced, and nothing spills out of a card", async ({ page }) => {
+  test("rows are equal height, separated, and nothing spills out of a row", async ({ page }) => {
     const ids = ["trg-b2000001", "trg-b2000002", "trg-b2000003"];
     await page.setViewportSize({ width: 1800, height: 900 });
     await page.goto("/triage");
     await expect(page.getByTestId(`triage-item-${ids[0]}`)).toBeVisible({ timeout: 35_000 });
     const boxes = [];
     for (const id of ids) boxes.push((await page.getByTestId(`triage-item-${id}`).boundingBox())!);
+    boxes.sort((x, y) => x.y - y.y);
     expect(new Set(boxes.map((b) => Math.round(b.height))).size, "equal heights").toBe(1);
-    expect(boxes[1].x - (boxes[0].x + boxes[0].width), "gap between cards").toBeGreaterThanOrEqual(10);
+    expect(boxes[1].y - (boxes[0].y + boxes[0].height), "gap between rows").toBeGreaterThanOrEqual(4);
     for (const id of ids) {
-      const card = page.getByTestId(`triage-item-${id}`);
-      const spills = await card.evaluate((el) =>
+      const spills = await page.getByTestId(`triage-item-${id}`).evaluate((el) =>
         [...el.querySelectorAll("*")].some((c) => c.getBoundingClientRect().right > el.getBoundingClientRect().right + 1),
       );
-      expect(spills, `${id}: content stays inside the card`).toBe(false);
-      const idColour = await card.locator("span.font-mono").first().evaluate((el) => getComputedStyle(el).color);
-      const [r, g, b] = idColour.match(/\d+/g)!.map(Number);
-      expect(Math.max(r, g, b), `${id}: id/timestamp text is dark, not on-photo white`).toBeLessThan(140);
-      await expect(card.getByTestId(`triage-quick-edit-trigger-${id}`)).not.toContainText(/suggested/i);
+      expect(spills, `${id}: content stays inside the row`).toBe(false);
     }
   });
 
@@ -152,9 +143,11 @@ test.describe("Triage polish round 3", () => {
   // @covers FR-01.30
   test("an unknown project source shows as written with the generic help", async ({ page }) => {
     await page.goto("/triage");
-    const card = page.getByTestId("triage-item-trg-b2000003");
-    await expect(card.getByTestId("triage-source-my-own-campaign")).toHaveText("my-own-campaign", { timeout: 35_000 });
-    await card.getByTestId("triage-help-source-my-own-campaign").click();
+    // Rows carry no source pill since the lanes (2026-11-12): it is in the details.
+    await page.getByTestId("triage-item-trg-b2000003-title").click({ timeout: 35_000 });
+    const modal = page.getByTestId("triage-detail-modal");
+    await expect(modal.getByTestId("triage-source-my-own-campaign")).toHaveText("my-own-campaign");
+    await modal.getByTestId("triage-help-source-my-own-campaign").click();
     await expect(page.getByTestId("triage-help-content")).toContainText("no built-in explanation");
   });
 });

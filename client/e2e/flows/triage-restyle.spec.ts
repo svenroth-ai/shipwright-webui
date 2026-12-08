@@ -95,18 +95,19 @@ async function mockTriage(page: Page) {
 // @covers FR-01.30
 test.describe('Triage restyle — white-surface cards + wizard-matched dialogs', () => {
   // @covers FR-01.30
-  test('cards render on the white --color-surface with a real shadow', async ({ page }, testInfo) => {
+  test('rows are tinted bars on the dark lane, not white cards', async ({ page }, testInfo) => {
     await mockTriage(page);
     await page.goto('/triage');
 
     const card = page.getByTestId('triage-item-trg-bbbb2222');
     await expect(card).toBeVisible();
 
-    const bg = await card.evaluate((el) => getComputedStyle(el).backgroundColor);
-    const shadow = await card.evaluate((el) => getComputedStyle(el).boxShadow);
-    // White surface — NOT the transparent / beige-page-bleed of the old card.
-    expect(bg).toBe('rgb(255, 255, 255)');
-    expect(shadow).not.toBe('none');
+    // Since the lanes (2026-11-12) the item is a bar on a solid dark lane; its
+    // title is light on that bar (FR-01.38: the shared row).
+    const bar = await card.locator('.rowc-card').evaluate((el) => getComputedStyle(el).backgroundColor);
+    const ink = await card.locator('.rowc-title').evaluate((el) => getComputedStyle(el).color);
+    expect(bar).toBe('rgba(255, 255, 255, 0.055)');
+    expect(Math.min(...ink.match(/\d+/g)!.slice(0, 3).map(Number))).toBeGreaterThan(200);
 
     await page.screenshot({
       path: testInfo.outputPath('triage-page.png'),
@@ -115,7 +116,7 @@ test.describe('Triage restyle — white-surface cards + wizard-matched dialogs',
   });
 
   // @covers FR-01.30
-  test('detail dialog matches the Project-wizard surface tokens', async ({ page }, testInfo) => {
+  test('details open in the shared panel surface beside the list', async ({ page }, testInfo) => {
     await mockTriage(page);
     await page.goto('/triage');
 
@@ -123,12 +124,10 @@ test.describe('Triage restyle — white-surface cards + wizard-matched dialogs',
     const modal = page.getByTestId('triage-detail-modal');
     await expect(modal).toBeVisible();
 
-    const bg = await modal.evaluate((el) => getComputedStyle(el).backgroundColor);
-    const shadow = await modal.evaluate((el) => getComputedStyle(el).boxShadow);
-    const radius = await modal.evaluate((el) => getComputedStyle(el).borderRadius);
-    expect(bg).toBe('rgb(255, 255, 255)');
-    expect(shadow).not.toBe('none');
-    expect(radius).toBe('12px'); // --radius-card
+    // FR-01.38: the same grey panel as the Inbox details.
+    const panel = page.locator('.inbox-panel');
+    expect(await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(237, 234, 231)');
+    expect(await panel.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('16px');
 
     await page.screenshot({ path: testInfo.outputPath('triage-detail-modal.png') });
   });

@@ -35,7 +35,7 @@ export interface TriageFilterMenuProps {
   parkedCount: number;
 }
 
-interface Section {
+export interface Section {
   group: FilterGroup;
   label: string;
   values: string[];
@@ -47,16 +47,20 @@ function cap(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export function TriageFilterMenu({ view, facets, parkedCount }: TriageFilterMenuProps) {
-  const f = view.filters;
-  const active = activeFilterCount(f);
-  const sections: Section[] = [
+export function filterSections(f: TriageViewState["filters"], facets: Facets): Section[] {
+  return [
     { group: "severities", label: "Severity", counts: facets.severities, format: cap, values: optionValues(facets.severities, f.severities, SEVERITY_VALUES) },
     { group: "sources", label: "Source", counts: facets.sources, format: sourceLabel, values: optionValues(facets.sources, f.sources) },
     { group: "priorities", label: "Priority", counts: facets.priorities, values: optionValues(facets.priorities, f.priorities, PRIORITY_VALUES) },
     { group: "domains", label: "Domain", counts: facets.domains, values: optionValues(facets.domains, f.domains) },
     { group: "complexities", label: "Complexity", counts: facets.complexities, format: cap, values: optionValues(facets.complexities, f.complexities, COMPLEXITY_FILTER_VALUES) },
   ];
+}
+
+export function TriageFilterMenu({ view, facets, parkedCount }: TriageFilterMenuProps) {
+  const f = view.filters;
+  const active = activeFilterCount(f);
+  const sections = filterSections(f, facets);
 
   return (
     <DropdownMenu.Root>
