@@ -67,6 +67,7 @@ import { useProjectActions } from "../hooks/useProjectActions";
 import { useRunConfig } from "../hooks/useRunConfig";
 import { TaskBoardBody } from "../components/external/TaskBoardBody";
 import { PhoneBoard } from "../components/external/PhoneBoard";
+import { TaskDialogHost } from "../components/external/TaskDialogHost";
 import { ViewToggle, type TaskBoardView } from "../components/external/ViewToggle";
 import { CreateControls } from "../components/external/CreateControls";
 import { ProjectFilterDropdown } from "../components/external/ProjectFilterDropdown";
@@ -376,11 +377,13 @@ export default function TaskBoardPage() {
             visible AND nothing is dismissed. */}
         <CampaignsLane projectId={resolvedProjectId} project={activeProjectMeta} />
 
-        {isPhone ? (
-          <PhoneBoard {...bodyProps} filters={filters} onViewChange={setView} />
-        ) : (
-          <TaskBoardBody {...bodyProps} />
-        )}
+        <TaskDialogHost tasks={tasks}>
+          {isPhone ? (
+            <PhoneBoard {...bodyProps} filters={filters} onViewChange={setView} />
+          ) : (
+            <TaskBoardBody {...bodyProps} />
+          )}
+        </TaskDialogHost>
       </div>
 
       <NewIssueModal

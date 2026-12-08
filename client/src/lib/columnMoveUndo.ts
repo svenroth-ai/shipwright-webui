@@ -7,7 +7,7 @@
  * changes a card's column calls `noteMove`, which also withdraws the toast of
  * the move it replaces.
  */
-import { dismissToast, showUndoToast } from "./undoToast";
+import { dismissToast, showNotice, showUndoToast } from "./undoToast";
 import type { BoardColumn } from "./boardColumnApi";
 
 const COLUMN_NAME: Record<BoardColumn, string> = {
@@ -45,7 +45,7 @@ export function offerMoveUndo(opts: {
   to: BoardColumn;
   /** Where the card is right now; `null` when it cannot be read. */
   currentColumn: () => Promise<BoardColumn | null>;
-  undo: () => void;
+  undo: () => unknown;
 }): void {
   const { taskId, move, to } = opts;
   const stale = () => generation.get(taskId) !== move;
@@ -54,14 +54,15 @@ export function offerMoveUndo(opts: {
   const toast = showUndoToast({
     message: `Moved “${clip(opts.title)}” to ${COLUMN_NAME[to]}`,
     onUndo: () => {
-      void opts.currentColumn().then(
-        (column) => {
-          if (stale() || column !== to) return;
-          noteMove(taskId);
-          opts.undo();
-        },
-        () => {},
-      );
+      const failed = () => void showNotice("Undo failed. The task was not moved back.");
+      void opts.currentColumn().then((column) => {
+        if (stale() || column !== to) {
+          showNotice("Not undone: the task has moved since.");
+          return;
+        }
+        noteMove(taskId);
+        return opts.undo();
+      }).catch(failed);
     },
   });
   toastOf.set(taskId, toast);

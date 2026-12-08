@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { BoardFilterSheet } from "./BoardFilterSheet";
 import { LaneFilterMenu } from "./LaneFilterMenu";
 import { PHONE_COLUMN_KEY, PhoneBoard } from "./PhoneBoard";
 import type { TaskBoardView } from "./ViewToggle";
@@ -93,6 +94,39 @@ describe("PhoneBoard", () => {
     expect(screen.getByTestId("filter-sheet-claimed")).not.toBeChecked();
   });
 
+  it("counts a hidden lane in the line, and its Clear brings the lane back", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByTestId("phone-board-filter"));
+    fireEvent.click(screen.getByTestId("filter-sheet-hide-campaigns"));
+    expect(screen.getByTestId("phone-board-active").textContent).toContain("1 filter active");
+    // nothing is narrowed: an empty column is not "no match"
+    expect(screen.queryByText("No tasks match")).toBeNull();
+    fireEvent.click(screen.getByTestId("phone-board-clear"));
+    expect(getLanePrefs().campaigns.hidden).toBe(false);
+    expect(screen.queryByTestId("phone-board-active")).toBeNull();
+    expect(screen.getByTestId("phone-board-filter").hasAttribute("data-active")).toBe(false);
+  });
+
+  it("takes each All count from the source the desktop bar uses", () => {
+    function Sheeted() {
+      const real = useBoardFilters(TASKS);
+      // a different number per source, so a mix-up shows
+      const filters = {
+        ...real,
+        statusCounts: { ...real.statusCounts, draft: 3, active: 4 },
+        taskStateCounts: new Map([["paused", 5]]),
+        leadTagTotal: 9,
+      };
+      return <BoardFilterSheet open onOpenChange={() => {}} filters={filters} view="board" onViewChange={() => {}} sort="updated-desc" onSortChange={() => {}} />;
+    }
+    render(<Sheeted />);
+    const count = (id: string) => screen.getByTestId(id).querySelector(".filter-count")!.textContent;
+    expect(count("filter-sheet-session-all")).toBe("7");
+    expect(count("filter-sheet-state-all")).toBe("5");
+    expect(count("filter-sheet-tag-all")).toBe("5");
+    expect(count("filter-sheet-lead-all")).toBe("9");
+  });
+
   it("names the active filters above the column and clears them there", () => {
     render(<Harness />);
     expect(screen.queryByTestId("phone-board-active")).toBeNull();
@@ -131,6 +165,9 @@ describe("LaneFilterMenu", () => {
     await user.click(screen.getByTestId("board-lane-filter-trigger"));
     await user.click(screen.getByTestId("board-lane-filter-item-pipelines"));
     expect(getLanePrefs().pipelines.hidden).toBe(true);
+    // the menu stays open: the second lane is its own choice
+    await user.click(screen.getByTestId("board-lane-filter-item-campaigns"));
+    expect([getLanePrefs().pipelines.hidden, getLanePrefs().campaigns.hidden]).toEqual([true, true]);
     if (!screen.queryByTestId("board-lane-filter-item-pipelines")) {
       await user.click(screen.getByTestId("board-lane-filter-trigger"));
     }

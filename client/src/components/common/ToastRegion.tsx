@@ -27,16 +27,18 @@ function Toast({ toast }: { toast: UndoToast }) {
       onBlur={() => setHeld(false)}
     >
       <span className="sw-toast-message">{toast.message}</span>
-      <button
-        type="button"
-        className="sw-toast-undo"
-        onClick={() => {
-          dismissToast(toast.id);
-          toast.onUndo();
-        }}
-      >
-        Undo
-      </button>
+      {toast.onUndo && (
+        <button
+          type="button"
+          className="sw-toast-undo"
+          onClick={() => {
+            dismissToast(toast.id);
+            toast.onUndo?.();
+          }}
+        >
+          Undo
+        </button>
+      )}
       <button type="button" className="sw-toast-close" aria-label="Dismiss" onClick={() => dismissToast(toast.id)}>
         <X size={16} aria-hidden="true" />
       </button>

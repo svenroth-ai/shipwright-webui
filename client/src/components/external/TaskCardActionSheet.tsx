@@ -73,7 +73,7 @@ export function TaskCardActionSheet(p: Props) {
           {view === "move" &&
             MOVE_COLUMNS.map(({ col, label }) => (
               <div key={col}>
-                {item(`task-card-movecol-${col}`, null, label, () => p.onMoveColumn?.(col), {
+                {item(`task-card-movecol-${col}`, null, col === "in_progress" ? "In progress" : label, () => p.onMoveColumn?.(col), {
                   disabled: col === p.currentColumn,
                   current: col === p.currentColumn,
                 })}

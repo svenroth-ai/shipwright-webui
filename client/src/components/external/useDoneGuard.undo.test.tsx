@@ -52,7 +52,7 @@ describe("useDoneGuard undo", () => {
     const g = guard();
     act(() => g.current.move(task("u1"), "in_progress"));
     await waitFor(() => expect(getToasts()).toHaveLength(1));
-    act(() => getToasts()[0]!.onUndo());
+    act(() => getToasts()[0]!.onUndo!());
     await waitFor(() => expect(setBoardColumn).toHaveBeenLastCalledWith("u1", "backlog"));
     expect(reopenTask).not.toHaveBeenCalled();
   });
@@ -88,7 +88,7 @@ describe("useDoneGuard undo", () => {
     const g = guard();
     act(() => g.current.move(task("u6", { state: "idle", boardColumn: "in_progress" }), "done"));
     await waitFor(() => expect(getToasts()).toHaveLength(1));
-    act(() => getToasts()[0]!.onUndo());
+    act(() => getToasts()[0]!.onUndo!());
     await act(async () => {});
     expect(setBoardColumn).toHaveBeenCalledTimes(1);
   });

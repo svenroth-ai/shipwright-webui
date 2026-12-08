@@ -89,6 +89,9 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     const pane = page.getByTestId("phone-board-pane");
     await expect(pane).toHaveAttribute("data-board-column", "backlog");
     await expect(pane.getByText("116-board task")).toBeVisible();
+    const seg = (await page.getByTestId("phone-board-columns").boundingBox())!;
+    const card = (await page.getByTestId(`task-card-${board!.task.taskId}`).boundingBox())!;
+    expect(Math.round(card.y - (seg.y + seg.height))).toBe(20);
     await swipe(page, "phone-board-pane", -200);
     await expect(pane).toHaveAttribute("data-board-column", "in_progress");
     await expect(column(page, /In progress/)).toHaveAttribute("aria-checked", "true");
@@ -113,6 +116,7 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await expect(page.getByTestId(`task-card-delete-${taskId}`)).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId("task-card-action-cancel")).toBeInViewport({ ratio: 1 });
     await page.getByTestId(`task-card-movecol-trigger-${taskId}`).click();
+    await expect(page.getByTestId(`task-card-movecol-in_progress-${taskId}`)).toHaveText("In progress");
     await page.getByTestId(`task-card-movecol-in_progress-${taskId}`).click();
     await expect(page.getByTestId("undo-toast")).toContainText("to In progress");
     await expect.poll(read).toBe(`${before}/in_progress`);
@@ -130,6 +134,9 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
       await expect(sheet.getByRole("group", { name }).or(sheet.getByRole("radiogroup", { name })).first()).toBeVisible();
     }
     await expect(sheet.getByTestId("filter-sheet-density")).toBeVisible();
+    for (const id of ["filter-sheet-view", "filter-sheet-density"]) {
+      await expect(sheet.getByTestId(id).getByRole("radio", { checked: true })).toHaveCSS("font-weight", "600");
+    }
     await expectTouchClean(page);
     // the shared switch: its knob rests inside the track
     const knob = await sheet.getByTestId("filter-sheet-hide-campaigns").evaluate((el) => getComputedStyle(el, "::before").transform);
@@ -153,7 +160,14 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
   test("lanes are one-line strips that collapse and stay collapsed", async ({ page }) => {
     await open(page);
     const strip = page.getByTestId("campaign-strip-board-demo-toggle");
-    await expect(strip).toContainText("1/3");
+    await expect(strip).toContainText("1 of 3");
+    // a segment per step, as a bar across the bottom of the line
+    const bar = strip.locator(".lane-strip-seg");
+    await expect(bar.locator("i")).toHaveCount(3);
+    await expect(bar.locator('i[data-s="done"]')).toHaveCount(1);
+    const [line, drawn] = [(await strip.boundingBox())!, (await bar.boundingBox())!];
+    expect(drawn.width).toBeGreaterThan(line.width - 30);
+    expect(line.y + line.height - (drawn.y + drawn.height)).toBeLessThanOrEqual(5);
     const edge = (await page.getByTestId("phone-board-columns").boundingBox())!.x;
     expect(Math.abs((await strip.boundingBox())!.x - edge)).toBeLessThanOrEqual(1);
     expect((await strip.boundingBox())!.height).toBeLessThanOrEqual(48);
@@ -197,6 +211,10 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await expect(page.getByTestId("task-board-campaigns-lane")).toHaveCount(0);
     await expect(page.getByTestId("phone-board-filter")).toHaveAttribute("data-active", "true");
     await expect(page.getByTestId("phone-board-filter")).toHaveAccessibleName(/campaigns hidden/);
+    await expect(page.getByTestId("phone-board-active")).toContainText("1 filter active");
+    await page.getByTestId("phone-board-clear").click();
+    await expect(page.getByTestId("task-board-campaigns-lane")).toBeVisible();
+    await expect(page.getByTestId("phone-board-filter")).not.toHaveAttribute("data-active");
   });
 
   test("the list view groups rows by column with the card's state and Launch button", async ({ page }) => {
@@ -295,6 +313,30 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     expect(await measure(page, "smallFields(16)")).toEqual([]);
   });
 
+  test("turning the phone keeps the Edit sheet and what was typed", async ({ page }) => {
+    const { taskId } = board!.task;
+    await open(page);
+    await page.getByTestId(`task-card-menu-${taskId}`).click();
+    await page.getByRole("button", { name: /Edit/ }).click();
+    const edit = page.getByTestId("edit-task-modal");
+    const title = edit.getByRole("textbox").first();
+    await title.fill("half typed before turning");
+    for (const size of [{ width: 844, height: 390 }, PHONE]) {
+      await page.setViewportSize(size);
+      await expect(page.locator("html")).toHaveAttribute("data-width", size.width < 600 ? "compact" : "medium");
+      await expect(edit).toHaveClass(/sw-sheet--bottom/);
+      await expect(title).toHaveValue("half typed before turning");
+      await expect(page.getByTestId("edit-task-save")).toBeInViewport();
+    }
+    // a drag down on the head leaves the form alone
+    const head = (await edit.getByTestId("sheet-drag-handle").boundingBox())!;
+    await page.mouse.move(head.x + 60, head.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(head.x + 60, head.y + 500, { steps: 8 });
+    await page.mouse.up();
+    await expect(title).toHaveValue("half typed before turning");
+  });
+
   test("Continue pipeline is a full-height sheet", async ({ page }) => {
     await open(page);
     await page.getByTestId("create-menu-caret").click();
@@ -388,6 +430,18 @@ test.describe("board on a tablet", { tag: ["@FR-01.38"] }, () => {
     await page.keyboard.press("Escape");
     await page.reload();
     await expect(page.getByTestId("task-board-campaigns-lane")).toBeVisible();
+    await expect(page.getByTestId("task-board-pipelines-lane")).toHaveCount(0);
+    const strip = page.getByTestId("campaign-strip-board-demo-toggle");
+    const [count, marks] = [
+      (await strip.locator(".lane-strip-progress").boundingBox())!,
+      (await strip.locator(".lane-strip-seg").boundingBox())!,
+    ];
+    expect(marks.width).toBe(40);
+    expect(marks.x).toBeGreaterThan(count.x + count.width);
+    // the lanes are independent choices
+    await page.getByTestId("board-lane-filter-trigger").click();
+    await page.getByTestId("board-lane-filter-item-campaigns").click();
+    await expect(page.getByTestId("task-board-campaigns-lane")).toHaveCount(0);
     await expect(page.getByTestId("task-board-pipelines-lane")).toHaveCount(0);
   });
 });

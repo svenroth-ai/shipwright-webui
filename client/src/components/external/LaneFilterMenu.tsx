@@ -5,7 +5,7 @@
  */
 import { Layers } from "lucide-react";
 
-import { BOARD_LANE_IDS, setLanePref, useBoardLanePrefs, type BoardLaneId } from "../../lib/boardLanePrefs";
+import { BOARD_LANE_IDS, setLanePref, showAllLanes, useBoardLanePrefs, type BoardLaneId } from "../../lib/boardLanePrefs";
 import { FacetFilterMenu } from "./FacetFilterMenu";
 
 export const HIDE_LANE_LABEL: Record<BoardLaneId, string> = {
@@ -28,7 +28,7 @@ export function LaneFilterMenu() {
         const id = v as BoardLaneId;
         setLanePref(id, { hidden: !prefs[id].hidden });
       }}
-      onReset={() => BOARD_LANE_IDS.forEach((id) => setLanePref(id, { hidden: false }))}
+      onReset={showAllLanes}
     />
   );
 }

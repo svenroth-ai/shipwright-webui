@@ -8,8 +8,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { BoardLane } from "./BoardLane";
 import { LifecycleBadge } from "./CampaignLaneCard";
-import { CampaignStrip, campaignNextStep } from "./CampaignStrip";
-import { PipelineStrip, pipelineNextStep } from "./PipelineStrip";
+import { CampaignStrip, campaignNextStep, campaignSegments } from "./CampaignStrip";
+import { PipelineStrip, pipelineNextStep, pipelineSegments } from "./PipelineStrip";
 import { RunStatusBadge } from "./SingleSessionRunCard";
 import { LaneStrip } from "../common/LaneStrip";
 import { BOARD_LANES_KEY, setLanePref } from "../../lib/boardLanePrefs";
@@ -67,7 +67,7 @@ describe("next step of a strip", () => {
   it("labels the state of a strip with the same badge as the card", () => {
     const stateOf = (strip: Parameters<typeof render>[0]) =>
       render(strip).container.querySelector(".lane-strip-state")!.innerHTML;
-    const campaign = { slug: "alpha", status: "active", done: 1, total: 3, nextPending: null } as unknown as Campaign;
+    const campaign = { slug: "alpha", status: "active", done: 1, total: 3, nextPending: null, steps: [] } as unknown as Campaign;
     expect(stateOf(<CampaignStrip campaign={campaign} />)).toBe(
       render(<LifecycleBadge status="active" />).container.innerHTML,
     );
@@ -75,6 +75,26 @@ describe("next step of a strip", () => {
     expect(stateOf(<PipelineStrip config={config}>card</PipelineStrip>)).toBe(
       render(<RunStatusBadge status="in_progress" />).container.innerHTML,
     );
+  });
+
+  it("draws one segment per step of a campaign and of a pipeline", () => {
+    const steps = ["complete", "in_progress", "failed", "pending", "pending"].map((status, i) => ({ id: `S${i}`, status }));
+    expect(campaignSegments({ steps, nextPending: { id: "S3" } } as unknown as Campaign)).toEqual([
+      "done", "running", "failed", "ready", "todo",
+    ]);
+    const config = {
+      status: "in_progress",
+      pipeline: ["project", "plan", "build"],
+      phase_tasks: [{ phase: "project", status: "done" }, { phase: "plan", status: "awaiting_launch" }],
+    } as unknown as RunConfigV2;
+    expect(pipelineSegments(config)).toEqual(["done", "ready", "todo"]);
+    const { container } = render(
+      <PipelineStrip config={{ ...config, runId: "run-x" } as RunConfigV2}>card</PipelineStrip>,
+    );
+    expect([...container.querySelectorAll(".lane-strip-seg i")].map((i) => i.getAttribute("data-s"))).toEqual([
+      "done", "ready", "todo",
+    ]);
+    expect(container.textContent).toContain("1 of 3");
   });
 
   it("names the running phase before the waiting one", () => {

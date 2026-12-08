@@ -51,6 +51,15 @@ describe("PhoneTaskList", () => {
     expect(navigate.mock.calls).toEqual([["/tasks/1"], ["/tasks/2"]]);
   });
 
+  it("nests no control inside another", () => {
+    const { container } = render(<PhoneTaskList tasks={TASKS} labels={LABELS} sort="title-asc" />);
+    expect(container.querySelectorAll('button button, [role="button"] button')).toHaveLength(0);
+    expect(container.querySelector('[role="button"]')).toBeNull();
+    navigate.mockClear();
+    fireEvent.click(screen.getByTestId("task-list-open-1"));
+    expect(navigate.mock.calls).toEqual([["/tasks/1"]]);
+  });
+
   it("orders the four ways the desktop headers can", () => {
     const newestFirst = [TASKS[1], TASKS[0]];
     const ids = (sort: Parameters<typeof orderPhoneList>[1]) => orderPhoneList(newestFirst, sort).map((t) => t.taskId);

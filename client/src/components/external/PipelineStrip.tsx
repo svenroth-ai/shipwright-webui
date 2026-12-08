@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 import { formatRunLabel, type RunConfigV2 } from "../../lib/run-config-v2";
 import { derivePhaseProgress } from "../../lib/pipelineProgress";
-import { LaneStrip } from "../common/LaneStrip";
+import { LaneStrip, type StripSegment } from "../common/LaneStrip";
 import { RunStatusBadge } from "./SingleSessionRunCard";
 
 /** The phase that is running, else the one waiting to be launched. */
@@ -17,6 +17,18 @@ export function pipelineNextStep(config: RunConfigV2): string {
   return waiting ? `Next: ${waiting.phase}` : "";
 }
 
+/** One segment per phase; "done" matches the count beside it. */
+export function pipelineSegments(config: RunConfigV2): StripSegment[] {
+  const { donePhases } = derivePhaseProgress(config);
+  return config.pipeline.map((phase, i) => {
+    if (i < donePhases) return "done";
+    const statuses = config.phase_tasks.filter((t) => t.phase === phase).map((t) => t.status);
+    if (statuses.includes("failed")) return "failed";
+    if (statuses.includes("in_progress")) return "running";
+    return statuses.includes("awaiting_launch") ? "ready" : "todo";
+  });
+}
+
 export function PipelineStrip({ config, children }: { config: RunConfigV2; children: ReactNode }) {
   const progress = derivePhaseProgress(config);
   return (
@@ -24,7 +36,8 @@ export function PipelineStrip({ config, children }: { config: RunConfigV2; child
       testId={`pipeline-strip-${config.runId}`}
       name={formatRunLabel(config.runId)}
       state={<RunStatusBadge status={config.status} />}
-      progress={`${progress.donePhases}/${progress.totalPhases}`}
+      progress={`${progress.donePhases} of ${progress.totalPhases}`}
+      segments={pipelineSegments(config)}
       next={pipelineNextStep(config)}
     >
       {children}

@@ -69,6 +69,10 @@ export function setLanePref(lane: BoardLaneId, patch: Partial<BoardLanePref>): v
   for (const l of listeners) l();
 }
 
+export function showAllLanes(): void {
+  for (const id of BOARD_LANE_IDS) if (getLanePrefs()[id].hidden) setLanePref(id, { hidden: false });
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   window.addEventListener("storage", listener);

@@ -6,7 +6,8 @@
  * list, its last child the button bar. `header` is the desktop dialog's header
  * (with its own Dialog.Title); the sheet brings its title and close button.
  * The form is chosen when the dialog opens: turning the phone while typing must
- * not rebuild the form under the person's fingers.
+ * not rebuild the form under the person's fingers. The sheet is pinned: it does
+ * not become a side panel, and a drag on its head does not throw the input away.
  * Styles: styles/board.css `.form-sheet`.
  */
 import * as Dialog from "@radix-ui/react-dialog";
@@ -45,7 +46,7 @@ export function FormDialog({
   if (atOpen.open !== open) setAtOpen({ open, compact: compactNow });
   if (open ? atOpen.compact : compactNow) {
     return (
-      <Sheet open={open} onOpenChange={onOpenChange} title={title} initialDetent="full" testId={testId}>
+      <Sheet open={open} onOpenChange={onOpenChange} title={title} initialDetent="full" pinned testId={testId}>
         <div className={`form-sheet form-sheet--${ground}`}>
           <p className="form-sheet-subtitle">{subtitle}</p>
           {children}

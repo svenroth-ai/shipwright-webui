@@ -23,6 +23,7 @@ import { noteMove, offerMoveUndo } from "../../lib/columnMoveUndo";
 import { getTask, type ExternalTask } from "../../lib/externalApi";
 import { doneAsksFirst, doneEndsTerminal } from "../../lib/workSession";
 import { ConfirmEndSessionDialog } from "./ConfirmEndSessionDialog";
+import { useTaskDialogs } from "./taskDialogContext";
 
 export function useDoneGuard(): {
   move: (task: ExternalTask, column: BoardColumn) => void;
@@ -32,10 +33,12 @@ export function useDoneGuard(): {
   const setColumn = useSetBoardColumn();
   const closeMut = useCloseExternalTask();
   const touchLayout = useTouchLayout();
+  const host = useTaskDialogs();
   const [asked, setAsked] = useState<{ title: string; run: () => void } | null>(null);
   const afterAsking = (task: ExternalTask, run: () => void) => {
-    if (doneAsksFirst(task)) setAsked({ title: task.title, run });
-    else run();
+    if (!doneAsksFirst(task)) run();
+    else if (host) host.confirmEndSession(task.title, run);
+    else setAsked({ title: task.title, run });
   };
 
   return {
@@ -67,7 +70,7 @@ export function useDoneGuard(): {
             // A card finished in the meantime would need a reopen to leave Done.
             currentColumn: () =>
               getTask(taskId).then((now) => (moveReopensTask(now.state, from) ? null : resolveBoardColumn(now))),
-            undo: () => setColumn.mutate({ taskId, column: from }),
+            undo: () => setColumn.mutateAsync({ taskId, column: from }),
           }),
         () => {},
       );

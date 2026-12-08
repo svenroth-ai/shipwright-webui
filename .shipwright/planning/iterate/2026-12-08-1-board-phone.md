@@ -18,13 +18,13 @@ The Task Board feels like an app on a phone and a tablet and stays as it is on a
 - [x] AC5 At 390 and 820 touch a collapsed lane takes one line and stays collapsed after a reload.
 - [x] AC6 A lane hidden in the board filter is not shown, the filter says so, and it survives a reload.
 - [x] AC7 At 390 and 820 touch at most 12 px plus the safe area remain below the columns; desktop unchanged.
-- [x] AC8 Visual review PASS (screenshots, brief section 9).
+- [ ] AC8 Visual review PASS (screenshots, brief section 9).
 
 **Pre-build AC record (Step 2a):** frozen in `iterate-2026-12-08-1-board-phone/ac-record.jsonl` (mode auto).
 
 ## Spec Impact
 - **Classification:** modify
-- **ADD:** FR-01.38 (Y)-(AF)
+- **ADD:** FR-01.38 (AD)-(AK)
 - **MODIFY:** FR-01.38 (G): the phone no longer uses the side-scrolling carousel
 - **REMOVE:** none
 
@@ -35,7 +35,6 @@ Task Detail, Inbox, Triage and Projects screens (later units); any server or API
 Reference: signed-off prototype (`Spec/prototype-app`, board screen).
 Not built, or different, with reason:
 - Long press opening the card menu: the card keeps its menu button; a long press is the drag gesture on tablets.
-- Compact list rows on the phone: the list view stays today's table.
 - A launch button in a lane strip: the dependency check runs only inside the opened card, so the strip names
   the next step and the opened card launches it.
 - Undo only on phone and tablet; none for a move that reopens or ends a session, nor for the menu's
@@ -62,6 +61,22 @@ spacing, card action sheet (task name, icons, sub-pages, Cancel), filter sheet
 dashed empty column, flat empty card, teal focus ring in dialogs, Undo toast
 right of the sidebar, fade on a cut lane. On/off rows use the shared switch,
 drop-downs in the form sheets the shared chevron style (both from unit 9).
+Lane strips carry a segment per step: a bar under the line on a phone, short
+marks after the count on a tablet.
+
+### Style changes that reach beyond the board
+
+- Focus ring in any dialog or sheet: accent colour on phone, tablet and touch.
+- Phone app bar of every page: rows align to the top (`align-content`), so a
+  one-row bar sits 1px higher (checked on Board, Inbox, Triage, Projects, More,
+  Settings, Diagnostics and Org; Task Detail has its own bar).
+- Every bottom sheet: title 16px on one line with an ellipsis; action rows 16px
+  on touch; toasts 16px on touch and right of an inline sidebar.
+- Every form sheet: cannot be dragged and has no grab handle; it stays a bottom
+  sheet when the phone is turned.
+- Every create button: 44px high on a coarse pointer (guard #26).
+- "Clear filters" on the phone also brings hidden lanes back, because a hidden
+  lane counts in the line beside it.
 
 Left as they differ, with the reason:
 

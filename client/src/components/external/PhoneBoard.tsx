@@ -11,7 +11,7 @@ import { useMemo, useState, type ComponentProps } from "react";
 
 import type { useBoardFilters } from "../../hooks/useBoardFilters";
 import { BOARD_COLUMNS, type BoardColumn } from "../../lib/boardColumnApi";
-import { BOARD_LANE_IDS, useBoardLanePrefs } from "../../lib/boardLanePrefs";
+import { BOARD_LANE_IDS, showAllLanes, useBoardLanePrefs } from "../../lib/boardLanePrefs";
 import { SegmentedControl } from "../common/SegmentedControl";
 import { useSwipe } from "../common/useSwipe";
 import { BoardFilterSheet } from "./BoardFilterSheet";
@@ -70,13 +70,20 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
     filters.statusFilter.size + filters.taskStateFilter.size + filters.tagFilter.size + filters.leadTagFilter.size +
     (filters.claimFilter ? 1 : 0);
   const search = filters.search.trim();
-  const active = [search ? `search “${search}”` : "", picked ? `${picked} ${picked === 1 ? "filter" : "filters"}` : ""]
-    .filter(Boolean)
-    .join(", ");
+  const narrowed = Boolean(search || picked);
+  // A hidden lane counts too: the button and the line below it always agree.
   const hidden = BOARD_LANE_IDS.filter((id) => lanes[id].hidden);
-  const note = [active ? "filters active" : "", hidden.length ? `${hidden.join(" and ")} hidden` : ""]
+  const total = picked + hidden.length;
+  const active = [search ? `search “${search}”` : "", total ? `${total} ${total === 1 ? "filter" : "filters"}` : ""]
     .filter(Boolean)
     .join(", ");
+  const note = [narrowed ? "filters active" : "", hidden.length ? `${hidden.join(" and ")} hidden` : ""]
+    .filter(Boolean)
+    .join(", ");
+  const clearAll = () => {
+    filters.clearAllFilters();
+    showAllLanes();
+  };
 
   return (
     <div className="phone-board">
@@ -115,7 +122,7 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
       {active && (
         <div className="phone-board-active" data-testid="phone-board-active">
           <span>{active} active</span>
-          <button type="button" onClick={filters.clearAllFilters} data-testid="phone-board-clear">
+          <button type="button" onClick={clearAll} data-testid="phone-board-clear">
             Clear filters
           </button>
         </div>
@@ -131,7 +138,7 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
           {...swipe.handlers}
         >
           {columns[column].length === 0 && (
-            <div className="phone-board-none">{active ? "No tasks match" : "Nothing here yet"}</div>
+            <div className="phone-board-none">{narrowed ? "No tasks match" : "Nothing here yet"}</div>
           )}
           {columns[column].map((t) => (
             <TaskCard key={t.taskId} task={t} />

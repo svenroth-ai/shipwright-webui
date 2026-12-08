@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 import type { useBoardFilters } from "../../hooks/useBoardFilters";
 import { useDensity, type DensityMode } from "../../hooks/useDensity";
 import { useOrgChartPresence } from "../../hooks/useOrgChartPresence";
-import { BOARD_LANE_IDS, setLanePref, useBoardLanePrefs } from "../../lib/boardLanePrefs";
+import { BOARD_LANE_IDS, setLanePref, showAllLanes, useBoardLanePrefs } from "../../lib/boardLanePrefs";
 import type { TagMode } from "../../lib/boardFilterModel";
 import type { ExternalTaskState } from "../../lib/externalApi";
 import { taskStateHex, type TaskStateColor } from "../../lib/taskStates";
@@ -74,12 +74,12 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewChange, sort, onSortChange }: Props) {
-  const { stateOptions, tagOptions } = useBoardFacets(f);
+  const { stateOptions, stateTotal, tagOptions } = useBoardFacets(f);
   const { density, setDensity } = useDensity();
   const lanes = useBoardLanePrefs();
   // Same gate as the title-bar buttons: no assistants, nothing to filter by.
   const assistants = useOrgChartPresence() !== "absent";
-  const total = f.leadTagTotal;
+  const sessionTotal = STATUS_FILTER_OPTIONS.reduce((n, o) => n + (f.statusCounts[o.value] ?? 0), 0);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Filters and view" initialDetent="full" testId="board-filter-sheet">
@@ -116,7 +116,7 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
       )}
 
       <Group title="Session state">
-        <Row testId="filter-sheet-session-all" checked={f.statusFilter.size === 0} label="All" count={total} onClick={f.clearStatusFilter} />
+        <Row testId="filter-sheet-session-all" checked={f.statusFilter.size === 0} label="All" count={sessionTotal} onClick={f.clearStatusFilter} />
         {STATUS_FILTER_OPTIONS.map((o) => (
           <Row
             key={o.value}
@@ -130,7 +130,7 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
       </Group>
 
       <Group title="Task state">
-        <Row testId="filter-sheet-state-all" checked={f.taskStateFilter.size === 0} label="All" count={total} onClick={f.clearTaskStateFilter} />
+        <Row testId="filter-sheet-state-all" checked={f.taskStateFilter.size === 0} label="All" count={stateTotal} onClick={f.clearTaskStateFilter} />
         {stateOptions.map((o) => (
           <Row
             key={o.value}
@@ -147,7 +147,7 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
       <Group title="Tags">
         {tagOptions.length === 0 && <p className="filter-empty">No tags yet — add some in a task's Edit dialog.</p>}
         {tagOptions.length > 0 && (
-          <Row testId="filter-sheet-tag-all" checked={f.tagFilter.size === 0} label="All" count={total} onClick={f.clearTagFilter} />
+          <Row testId="filter-sheet-tag-all" checked={f.tagFilter.size === 0} label="All" count={stateTotal} onClick={f.clearTagFilter} />
         )}
         {tagOptions.map((o) => (
           <Row
@@ -177,7 +177,7 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
 
       {assistants && (
         <Group title="Assistants">
-          <Row testId="filter-sheet-lead-all" checked={f.leadTagFilter.size === 0} label="All" count={total} onClick={f.clearLeadTagFilter} />
+          <Row testId="filter-sheet-lead-all" checked={f.leadTagFilter.size === 0} label="All" count={f.leadTagTotal} onClick={f.clearLeadTagFilter} />
           {LEAD_TAG_FILTER_OPTIONS.map((o) => (
             <Row
               key={o.value}
@@ -205,7 +205,15 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
       </Group>
 
       <div className="filter-footer">
-        <button type="button" className="btn-outline" onClick={f.clearAllFilters} data-testid="filter-sheet-clear">
+        <button
+          type="button"
+          className="btn-outline"
+          onClick={() => {
+            f.clearAllFilters();
+            showAllLanes();
+          }}
+          data-testid="filter-sheet-clear"
+        >
           Clear filters
         </button>
         <button type="button" className="btn-primary" onClick={() => onOpenChange(false)} data-testid="filter-sheet-done">

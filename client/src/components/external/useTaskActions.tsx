@@ -1,7 +1,8 @@
 /*
  * useTaskActions — what a task offers wherever it is drawn: its ⋯ menu, its one
  * primary button (Launch / Resume / open terminal) and the dialogs they open.
- * Shared by the board card and the phone list row (FR-01.38).
+ * Shared by the board card and the phone list row (FR-01.38). On the board the
+ * dialogs are held by the page (TaskDialogHost), not by the card.
  */
 import { useState, type ReactNode } from "react";
 
@@ -19,6 +20,7 @@ import { EditTaskModal } from "./EditTaskModal";
 import { OpenTerminalButton } from "./OpenTerminalButton";
 import { TaskCardMenu } from "./TaskCardMenu";
 import { TaskCardStateSubmenu } from "./TaskCardStateSubmenu";
+import { useTaskDialogs } from "./taskDialogContext";
 import { TerminalLaunchButton } from "./TerminalLaunchButton";
 import { useDoneGuard } from "./useDoneGuard";
 
@@ -26,6 +28,7 @@ const NONTERMINAL_STATES: ExternalTaskState[] = ["active", "idle", "awaiting_ext
 
 export function useTaskActions(task: ExternalTask): { menu: ReactNode; primary: ReactNode; dialogs: ReactNode } {
   const done = useDoneGuard();
+  const host = useTaskDialogs();
   const deleteMut = useDeleteExternalTask();
   const backlogMut = useMoveTaskToBacklog();
   const reopenMut = useReopenExternalTask();
@@ -43,8 +46,10 @@ export function useTaskActions(task: ExternalTask): { menu: ReactNode; primary: 
   const launchedBefore = hasLaunchedBefore(task);
 
   const onDelete = () => {
-    if (NONTERMINAL_STATES.includes(task.state)) setConfirmDelete(true);
-    else deleteMut.mutate(task.taskId);
+    const run = () => deleteMut.mutate(task.taskId);
+    if (!NONTERMINAL_STATES.includes(task.state)) run();
+    else if (host) host.confirmDelete(task, run);
+    else setConfirmDelete(true);
   };
 
   const menu = (
@@ -53,7 +58,7 @@ export function useTaskActions(task: ExternalTask): { menu: ReactNode; primary: 
       title={task.title}
       canMoveToBacklog={isInProgressState(task.state)}
       isDone={isDone}
-      onEdit={() => setEditOpen(true)}
+      onEdit={() => (host ? host.edit(task) : setEditOpen(true))}
       onBacklog={() => backlogMut.mutate(task.taskId)}
       onReopen={() => reopenMut.mutate(task.taskId)}
       onClose={() => done.close(task)}
@@ -76,7 +81,7 @@ export function useTaskActions(task: ExternalTask): { menu: ReactNode; primary: 
     </span>
   ) : null;
 
-  const dialogs = (
+  const dialogs = host ? null : (
     <>
       <ConfirmDeleteDialog
         open={confirmDelete}

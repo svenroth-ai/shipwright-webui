@@ -18,21 +18,36 @@ describe("offerMoveUndo", () => {
   it("says where the card went and undoes while it is still there", async () => {
     const undo = offer("a", noteMove("a"));
     expect(getToasts()[0]?.message).toBe("Moved “Write the report” to In progress");
-    getToasts()[0]!.onUndo();
+    getToasts()[0]!.onUndo!();
     await flush();
     expect(undo).toHaveBeenCalledTimes(1);
   });
 
   it("does nothing when the card is somewhere else by now", async () => {
     const undo = offer("b", noteMove("b"), "backlog");
-    getToasts()[0]!.onUndo();
+    getToasts()[0]!.onUndo!();
     await flush();
     expect(undo).not.toHaveBeenCalled();
+    expect(getToasts().at(-1)?.message).toBe("Not undone: the task has moved since.");
+    expect(getToasts().at(-1)?.onUndo).toBeUndefined();
+  });
+
+  it.each([
+    ["the card cannot be read", async () => Promise.reject(new Error("offline")), vi.fn()],
+    ["the move back is refused", async () => "in_progress" as const, vi.fn(() => Promise.reject(new Error("409")))],
+  ])("says that Undo failed when %s", async (_case, currentColumn, undo) => {
+    const move = noteMove("h");
+    offerMoveUndo({ taskId: "h", title: "x", move, to: "in_progress", currentColumn, undo });
+    const toast = getToasts()[0]!;
+    dismissToast(toast.id);
+    toast.onUndo!();
+    await flush();
+    expect(getToasts().map((t) => t.message)).toEqual(["Undo failed. The task was not moved back."]);
   });
 
   it("does nothing when the card cannot be read", async () => {
     const undo = offer("c", noteMove("c"), null);
-    getToasts()[0]!.onUndo();
+    getToasts()[0]!.onUndo!();
     await flush();
     expect(undo).not.toHaveBeenCalled();
   });
@@ -43,7 +58,7 @@ describe("offerMoveUndo", () => {
     noteMove("d");
     expect(getToasts()).toHaveLength(0);
     // even an already pressed Undo of the first move must not overwrite the newer column
-    first.onUndo();
+    first.onUndo!();
     await flush();
     expect(undo).not.toHaveBeenCalled();
   });

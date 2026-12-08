@@ -31,13 +31,14 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
 
   return (
     <li>
+      {/* The row takes a tap and the list keys; the one button inside it that opens
+          the task sits beside Launch and the menu, never around them. */}
       <div
-        role="button"
-        tabIndex={0}
+        tabIndex={-1}
         className="phone-list-row"
         onClick={open}
         onKeyDown={(ev) => {
-          // Enter on the row only, not on a button inside it.
+          // Enter on the row itself (list keys); the buttons handle their own.
           if (ev.target !== ev.currentTarget || (ev.key !== "Enter" && ev.key !== " ")) return;
           ev.preventDefault();
           open();
@@ -46,15 +47,17 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
         data-task-state={task.state}
         data-nav-item
       >
-        <Icon className={iconClass(task.state)} size={20} aria-hidden="true" />
-        <span className="phone-list-main">
-          <span className="phone-list-title" data-testid={`task-list-title-${task.taskId}`}>{task.title}</span>
-          <span className="phone-list-meta">
-            <StatePill state={task.state} />
-            <span className="phone-list-project">{project}</span>
-            {stamp ? <span>{ago(stamp)}</span> : null}
+        <button type="button" className="phone-list-open no-touch-halo" data-testid={`task-list-open-${task.taskId}`}>
+          <Icon className={iconClass(task.state)} size={20} aria-hidden="true" />
+          <span className="phone-list-main">
+            <span className="phone-list-title" data-testid={`task-list-title-${task.taskId}`}>{task.title}</span>
+            <span className="phone-list-meta">
+              <StatePill state={task.state} />
+              <span className="phone-list-project">{project}</span>
+              {stamp ? <span>{ago(stamp)}</span> : null}
+            </span>
           </span>
-        </span>
+        </button>
         {primary && (
           <span
             className="task-card-actions"
