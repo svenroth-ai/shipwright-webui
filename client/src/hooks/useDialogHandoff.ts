@@ -5,8 +5,8 @@
  * picker over the dialog by itself.
  *
  * Use: `later(open)` in the entry's onSelect, `onCloseAutoFocus` on the menu's
- * Content. The dialog opens once the focus is back on the menu button, so it
- * also returns there when the dialog closes.
+ * Content. This rests on Radix calling `onCloseAutoFocus` just before it focuses
+ * the button; e2e/flows/117-board-desk.spec.ts guards that order in a browser.
  */
 import { useCallback, useRef } from "react";
 

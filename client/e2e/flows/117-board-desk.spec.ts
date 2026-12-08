@@ -65,6 +65,9 @@ async function openFromCascade(page: Page): Promise<void> {
   await page.getByTestId(`create-menu-cascade-project-${projectId}`).press("Enter");
   await page.getByTestId(`create-menu-cascade-action-${projectId}-new-task`).press("Enter");
   await expectQuietDialog(page, "new-task");
+  // a space typed next reaches the form, not a menu behind it
+  await page.keyboard.press("Space");
+  await expect(page.locator('[role="menu"]')).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("new-issue-modal-new-task")).toHaveCount(0);
 }
