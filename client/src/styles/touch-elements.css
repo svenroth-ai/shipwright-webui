@@ -73,3 +73,11 @@ html[data-width="compact"] [data-testid="new-issue-footer-hint"] { display: none
 html[data-input="touch"] .sw-dialog-actions > button { min-height: 44px; padding-inline: 16px; }
 /* the filter sheet's and an action sheet's own footer */
 html[data-width="compact"] :is(.filter-footer, .sw-sheet-cancel) > button { min-height: 48px; font-size: 16px; }
+
+/* ── Inbox details and swipe buttons ─────────────────────────────────────── */
+html[data-input="touch"] .detail-foot button { font-size: 16px; font-weight: 600; }
+html[data-input="touch"] .inbox-dchip.is-awaiting { background: var(--info-tint); color: var(--info); border-color: var(--info-line); }
+/* large text: the buttons wrap inside the row instead of being cut off */
+html[data-input="touch"] .swipe-row { container-type: inline-size; }
+html[data-input="touch"] .swipe-acts { max-width: 100cqw; }
+html[data-input="touch"] .swipe-act { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }

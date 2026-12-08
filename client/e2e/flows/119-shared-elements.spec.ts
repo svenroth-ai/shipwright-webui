@@ -1,5 +1,5 @@
 /*
- * Spec 118 — the elements every screen shares, on phone and tablet (FR-01.38,
+ * Spec 119 — the elements every screen shares, on phone and tablet (FR-01.38,
  * iterate-2026-12-08-14-shared-elements): button labels, field frames, the back
  * arrow, the bottom bar, the icon rail and the phone board header. A mouse
  * desktop keeps its own look.
@@ -17,7 +17,7 @@ const BARE = "rgba(0, 0, 0, 0)";
 
 let board: BoardFixture | undefined;
 test.beforeEach(async ({ page, request }) => {
-  board = await seedBoard(page, request, "118-shared");
+  board = await seedBoard(page, request, "119-shared");
 });
 test.afterEach(async ({ request }) => {
   await cleanupBoard(request, board);
