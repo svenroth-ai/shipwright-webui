@@ -175,6 +175,25 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await expect(page.getByTestId("phone-board-filter")).toHaveAccessibleName(/campaigns hidden/);
   });
 
+  test("the list view gives each title the width of the screen", async ({ page, request }) => {
+    await request.patch(apiUrl(`/api/external/tasks/${board!.task.taskId}`), { data: { tags: ["alpha"] } });
+    await open(page);
+    await page.getByTestId("phone-board-filter").click();
+    await settled(page.getByTestId("board-filter-sheet"));
+    const tagMode = page.getByTestId("filter-sheet-tag-mode");
+    const wide = (await page.getByTestId("filter-sheet-view").boundingBox())!;
+    const inset = (await tagMode.boundingBox())!;
+    expect(Math.abs(inset.x - wide.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(inset.width - wide.width)).toBeLessThanOrEqual(2);
+    await page.getByTestId("filter-sheet-view").getByRole("radio", { name: "List" }).click();
+    await page.getByTestId("filter-sheet-done").click();
+    const { taskId } = board!.task;
+    expect((await page.getByTestId(`task-list-cell-${taskId}-title`).boundingBox())!.width).toBeGreaterThan(300);
+    const menu = (await page.getByTestId(`task-list-menu-${taskId}`).boundingBox())!;
+    expect(menu.x + menu.width).toBeLessThanOrEqual(PHONE.width);
+    await expectTouchClean(page);
+  });
+
   test("the column reaches down to the tab bar", async ({ page }) => {
     await open(page);
     const gap = await page.evaluate(() => {

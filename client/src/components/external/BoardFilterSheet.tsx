@@ -126,13 +126,15 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
           />
         ))}
         {tagOptions.length > 0 && (
-          <SegmentedControl<TagMode>
-            label="Tag match"
-            value={f.tagMode}
-            onChange={f.setTagMode}
-            testId="filter-sheet-tag-mode"
-            options={[{ value: "any", label: "Any of the selected" }, { value: "all", label: "All of the selected" }]}
-          />
+          <div className="filter-segment">
+            <SegmentedControl<TagMode>
+              label="Tag match"
+              value={f.tagMode}
+              onChange={f.setTagMode}
+              testId="filter-sheet-tag-mode"
+              options={[{ value: "any", label: "Any of the selected" }, { value: "all", label: "All of the selected" }]}
+            />
+          </div>
         )}
       </Group>
 
