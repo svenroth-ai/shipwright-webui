@@ -270,6 +270,12 @@ for (const [name, viewport, touch] of [["390", PHONE, true], ["1180", TABLET_WID
       await expect(last).toBeInViewport({ ratio: 1 });
       const close = page.getByTestId("campaign-strip-desk-demo-close");
       expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(touch ? 44 : 32);
+      await page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).click();
+      const next = page.getByTestId(/^master-card-continue-/);
+      await expect(next).toBeVisible();
+      expect(await next.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      if (touch) expect(await measure(page, "smallTargets(44)")).toEqual([]);
+      if (name === "1180") await expect(page.locator(".page-head .fit-label").first()).toBeVisible();
       await close.click();
       await expect(card).toHaveCount(0);
     });

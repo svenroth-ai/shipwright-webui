@@ -28,6 +28,9 @@ html[data-width="expanded"][data-input="mouse"] .board-lane-head { min-height: 3
 .board-scroll:has(.lane-strip[data-open="true"]) > :is(.board-rail, .phone-board, [data-testid="task-list-scroller"]) { flex: 1 0 min(420px, 70%); }
 .board-scroll:has(.lane-strip[data-open="true"]) [data-testid="task-board-campaigns-scroll"] { max-height: none; overflow: visible; }
 
+/* tablet held wide: an icon view switch, so New task keeps its label */
+html[data-width="medium"][data-input="touch"] [data-testid="task-board-page"] .page-head:not([data-fit="4"]) .view-toggle-label { display: none; }
+
 /* a wrapped header has nothing left to separate */
 .page-head[data-fit="4"] .board-head-divider { display: none; }
 

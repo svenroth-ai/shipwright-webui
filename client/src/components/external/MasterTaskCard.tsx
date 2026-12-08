@@ -320,7 +320,7 @@ export function MasterTaskCard({
                       void onContinue(pt.phaseTaskId);
                     }}
                     disabled={pendingPhaseTaskId === pt.phaseTaskId}
-                    className="rounded-[var(--radius-button,8px)] bg-[var(--color-success,#059669)] px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-ok disabled:cursor-not-allowed disabled:opacity-60"
+                    className="shrink-0 rounded-[var(--radius-button,8px)] bg-[var(--color-success,#059669)] px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-ok disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {pendingPhaseTaskId === pt.phaseTaskId ? "…" : "Continue"}
                   </button>
