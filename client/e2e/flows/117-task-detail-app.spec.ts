@@ -151,7 +151,7 @@ for (const viewport of [
   test.describe(`tablet ${viewport.width}x${viewport.height}`, { tag: ["@FR-01.38"] }, () => {
     test.use({ hasTouch: true, viewport });
 
-    test("the terminal is at least 480px wide and the side panel opens", async ({ page }) => {
+    test(`${viewport.width}px: the terminal is at least 480px wide and the side panel opens`, async ({ page }) => {
       await openTask(page);
       await expect(page.locator(".xterm").first()).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId("phone-task-tabs")).toHaveCount(0);
