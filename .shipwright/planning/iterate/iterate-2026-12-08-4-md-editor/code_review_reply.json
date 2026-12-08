@@ -1,9 +1,46 @@
 {
   "section": "4-md-editor",
   "review": [
-    {"severity": "low", "category": "correctness", "file": "client/src/styles/md-editor-touch.css", "line": 67, "finding": "On the phone the formatting row is placed below the text with CSS order, so tab and reading order differ from the screen.", "suggestion": "Document the trade-off; a per-layout DOM order would remount the editor."},
-    {"severity": "low", "category": "readability", "file": "client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx", "line": 238, "finding": "Children of the new notices wrapper were not indented.", "suggestion": "Indent them."},
-    {"severity": "low", "category": "performance", "file": "client/src/components/external/SmartViewer/usePhoneEditorLayout.ts", "line": 1, "finding": "getSnapshot creates a new MediaQueryList on every call.", "suggestion": "Optional: cache it."}
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "client/src/components/common/ConfirmDialog.tsx",
+      "line": 29,
+      "finding": "Sheet or dialog is chosen on every render; turning the device while the question is open swaps them.",
+      "suggestion": "Carried to unit 14."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "client/src/components/common/ConfirmDialog.tsx",
+      "line": 90,
+      "finding": "The question text is not linked as the dialog description.",
+      "suggestion": "Carried to unit 14."
+    },
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "client/src/components/external/SmartViewer/useLineEndDividers.ts",
+      "line": 14,
+      "finding": "Parameter name does not say it only re-runs the effect.",
+      "suggestion": "Accepted."
+    },
+    {
+      "severity": "low",
+      "category": "performance",
+      "file": "client/src/components/external/SmartViewer/usePhoneEditorLayout.ts",
+      "line": 9,
+      "finding": "A new MediaQueryList per snapshot call.",
+      "suggestion": "Accepted, optional."
+    },
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "client/src/styles/md-editor-touch.css",
+      "line": 21,
+      "finding": "Focus outline removed on all touch devices.",
+      "suggestion": "Rebutted: the caret marks focus, as on desktop."
+    }
   ],
-  "notes": "No lost text, focus, cascade or desktop defect found."
+  "notes": "No high or medium findings at 397286438."
 }

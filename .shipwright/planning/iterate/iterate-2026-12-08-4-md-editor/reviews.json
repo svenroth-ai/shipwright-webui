@@ -97,59 +97,94 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 3,
+      "findings_count": 5,
       "findings": [
         {
           "severity": "low",
           "category": "correctness",
-          "file": "client/src/styles/md-editor-touch.css",
-          "line": 67,
-          "finding": "On the phone the formatting row is placed below the text with CSS order, so tab and reading order differ from the screen.",
-          "suggestion": "Document the trade-off; a per-layout DOM order would remount the editor.",
+          "file": "client/src/components/common/ConfirmDialog.tsx",
+          "line": 29,
+          "finding": "Sheet or dialog is chosen on every render; turning the device while the question is open swaps them.",
+          "suggestion": "Carried to unit 14.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/common/ConfirmDialog.tsx",
+          "line": 90,
+          "finding": "The question text is not linked as the dialog description.",
+          "suggestion": "Carried to unit 14.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "readability",
-          "file": "client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx",
-          "line": 238,
-          "finding": "Children of the new notices wrapper were not indented.",
-          "suggestion": "Indent them.",
+          "file": "client/src/components/external/SmartViewer/useLineEndDividers.ts",
+          "line": 14,
+          "finding": "Parameter name does not say it only re-runs the effect.",
+          "suggestion": "Accepted.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "performance",
           "file": "client/src/components/external/SmartViewer/usePhoneEditorLayout.ts",
-          "line": 1,
-          "finding": "getSnapshot creates a new MediaQueryList on every call.",
-          "suggestion": "Optional: cache it.",
+          "line": 9,
+          "finding": "A new MediaQueryList per snapshot call.",
+          "suggestion": "Accepted, optional.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/styles/md-editor-touch.css",
+          "line": 21,
+          "finding": "Focus outline removed on all touch devices.",
+          "suggestion": "Rebutted: the caret marks focus, as on desktop.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T20:40:55.929522+00:00",
+      "completed_at": "2026-12-08T23:25:40.899449+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "499f0484b633813d057269187146e04ca9be727c",
-      "reviewer_notes": "No lost text, focus, cascade or desktop defect found."
+      "reviewer_notes": "No high or medium findings at 397286438."
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "not_applicable",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/common/ConfirmDialog.tsx",
+          "line": null,
+          "finding": "Claim under doubt: Turning the device while the question is open is harmless. — Sheet and dialog swap, focus jumps; sideways phone gets the dialog.",
+          "suggestion": "Rebutted: no text is lost and the choice is rare; fixing the choice at open is carried to unit 14.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "client/src/components/external/SmartViewer/useLineEndDividers.ts",
+          "line": null,
+          "finding": "Claim under doubt: Divider marks always match the wrap points. — A wrap point can move without the row resizing.",
+          "suggestion": "Accepted as cosmetic.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": "2026-12-08T20:40:56.147747+00:00",
-      "disposition": "closed by reason_code diff-below-threshold",
-      "recorded_by": "none",
+      "completed_at": "2026-12-08T23:25:41.110100+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "reason_code": "diff-below-threshold"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -237,28 +272,26 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T20:37:46.923984+00:00",
+      "completed_at": "2026-12-08T23:25:40.688505+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "68ce326be5993fcacf524157456479ee5e86d7bb",
       "ac_verdicts": [
         {
           "ac": "item-1",
           "verdict": "matches",
-          "diff_location": "client/src/styles/md-editor-touch.css",
-          "reason": "Full-screen dialog in the phone media query; formatting rows scroll sideways above the footer with two equal shared buttons.",
-          "weakens": null
+          "diff_location": "client/src/styles/md-editor-touch.css:807",
+          "reason": "Full-screen phone sheet, all formatting tools in a scrolling row, large buttons at the bottom.",
+          "weakens": false
         },
         {
           "ac": "item-2",
           "verdict": "matches",
-          "diff_location": "client/src/styles/md-editor-touch.css",
-          "reason": "With the keyboard flag set the dialog is pinned to the visible viewport; only the owner's device check can confirm the real device.",
-          "weakens": null
+          "diff_location": "client/src/styles/md-editor-touch.css:453",
+          "reason": "Dialog follows the visible viewport and keeps formatting row and Save on screen with the keyboard open.",
+          "weakens": false
         }
       ]
     },
