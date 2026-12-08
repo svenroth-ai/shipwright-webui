@@ -1,13 +1,13 @@
 {
   "run_id": "iterate-2026-12-08-4-md-editor",
-  "date": "2026-12-08T22:00:52.682083Z",
+  "date": "2026-12-08T22:30:30.134683Z",
   "event_at": "2026-12-08T21:00:12.168837+00:00",
   "type": "change",
   "complexity": "medium",
   "prior_source": "default",
   "branch": "iterate/campaign-mobile-app--4",
   "spec": ".shipwright/planning/iterate/campaigns/mobile-app/sub-iterates/4-md-editor.md",
-  "tests_passed": false,
+  "tests_passed": true,
   "adr": "iterate-2026-12-08-4-md-editor",
   "test_completeness": {
     "status": "complete",
@@ -112,9 +112,9 @@
     "surface": "web",
     "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/118 flows/markdown-editor flows/md-editor- flows/assistant-skill-md flows/117 flows/112 flows/A16b --reporter=list,json",
     "exit_code": 0,
-    "tests_run": 86,
+    "tests_run": 108,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--4\\.shipwright\\runs\\iterate-2026-12-08-4-md-editor\\surface_verification.log",
-    "timestamp": "2026-12-08T21:59:40.235Z",
+    "timestamp": "2026-12-08T22:29:49.655Z",
     "attempts": 1
   },
   "declared_removals": [],
