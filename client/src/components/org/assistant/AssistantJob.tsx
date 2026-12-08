@@ -42,7 +42,7 @@ function ControlHint({ id }: { id: string }) {
 
   if (control.isPending) {
     return (
-      <span role="status" className="inline-flex items-center gap-1.5 text-[12px] text-[var(--muted)]" data-testid="assistant-control-pending">
+      <span role="status" className="inline-flex items-center gap-1.5 org-meta" data-testid="assistant-control-pending">
         <Loader2 size={12} className="animate-spin" aria-hidden="true" /> Checking whether the skill is under control…
       </span>
     );
@@ -50,13 +50,13 @@ function ControlHint({ id }: { id: string }) {
   if (control.isError) {
     if (control.error instanceof ApiError && control.error.payload.reason === "skill-check-root-unset") {
       return (
-        <span className="text-[12px] text-[var(--muted)]" data-testid="assistant-control-unset">
+        <span className="org-meta" data-testid="assistant-control-unset">
           Control checks are not set up in Leadwright (its daemon config names no skill-check folder), so there is nothing to fix from here.
         </span>
       );
     }
     return (
-      <span className="text-[12px] text-[var(--muted)]" data-testid="assistant-control-error">
+      <span className="org-meta" data-testid="assistant-control-error">
         Couldn't check the skill: {cliErrorText(control.error)}
       </span>
     );
@@ -64,7 +64,7 @@ function ControlHint({ id }: { id: string }) {
   const status = control.data;
   if (!status.underControl) {
     return (
-      <span className="inline-flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--ink)]" data-testid="assistant-control-hint">
+      <span className="inline-flex flex-wrap items-center gap-2 " data-testid="assistant-control-hint">
         <AlertTriangle size={13} className="text-[var(--warn)]" aria-hidden="true" />
         Better put the skill under control
         <CheckTaskButton assistantId={id} control label="Fix" testId="assistant-control-fix" />
@@ -72,7 +72,7 @@ function ControlHint({ id }: { id: string }) {
     );
   }
   return (
-    <span className="text-[12px] text-[var(--muted)]" data-testid="assistant-control-ok">
+    <span className="org-meta" data-testid="assistant-control-ok">
       {status.changedSinceControl ? "Under control, but the skill changed since then." : "The skill is under control."}
     </span>
   );
@@ -83,25 +83,30 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
   const [editOpen, setEditOpen] = useState(false);
 
   return (
-    <section className="log-mast glass-card" aria-labelledby="assistant-job-h" data-testid="assistant-job">
-      <div className="lm-mid">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id="assistant-job-h" className="lm-eyebrow m-0">
-            Its job · the skill{" "}
+    <section className="org-panel" aria-labelledby="assistant-job-h" data-testid="assistant-job">
+      <div className="org-panel-h">
+        <h2 id="assistant-job-h">Its job</h2>
+      </div>
+      <div className="org-card org-rows">
+        <div className="org-row">
+          <span className="org-row-main">
+            the skill{" "}
             <button
               type="button"
               onClick={() => setSkillOpen(true)}
               title="Opens SKILL.md, read-only"
               data-testid="assistant-skill-link"
-              className="font-mono text-[13px] normal-case tracking-normal text-[var(--accent)] underline underline-offset-2 hover:opacity-80"
+              className="assistant-skill-link"
             >
               /{view.skill}
             </button>
-          </h2>
+          </span>
           <EditButton ariaLabel="Edit the skill" testId="assistant-skill-edit" onClick={() => setEditOpen(true)} />
           <AssistantSkillMd key={view.id} assistantId={view.id} skill={view.skill} />
         </div>
-        <ControlHint id={view.id} />
+        <div className="org-row">
+          <ControlHint id={view.id} />
+        </div>
       </div>
       {editOpen && <AssistantSkillEdit view={view} onClose={() => setEditOpen(false)} />}
       {skillOpen && (

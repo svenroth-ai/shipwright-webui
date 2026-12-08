@@ -1,7 +1,8 @@
 /*
  * SegmentedControl — grey track, white active segment, no accent bar
  * (FR-01.38, the shared control of the mobile-app campaign). A radio group:
- * one tab stop, arrow keys move the choice.
+ * one tab stop, arrow keys move the choice. `manual`: the arrow keys move only
+ * the focus and Enter or Space chooses (for a choice that writes at once).
  */
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
@@ -20,19 +21,23 @@ interface Props<T extends string> {
   testId?: string;
   /** "dark": the same control on the anthracite title bar. */
   tone?: "dark";
+  manual?: boolean;
+  disabled?: boolean;
 }
 
-export function SegmentedControl<T extends string>({ options, value, onChange, label, testId, tone }: Props<T>) {
+export function SegmentedControl<T extends string>({ options, value, onChange, label, testId, tone, manual, disabled }: Props<T>) {
   const ref = useRef<HTMLDivElement>(null);
 
   const onKeyDown = (e: KeyboardEvent) => {
     const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (!step || options.length === 0) return;
     e.preventDefault();
-    const current = options.findIndex((o) => o.value === value);
+    const radios = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? []);
+    const focused = manual ? radios.indexOf(document.activeElement as HTMLButtonElement) : -1;
+    const current = focused >= 0 ? focused : options.findIndex((o) => o.value === value);
     const next = (current + step + options.length) % options.length;
-    onChange(options[next].value);
-    ref.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
+    if (!manual) onChange(options[next].value);
+    radios[next]?.focus();
   };
 
   return (
@@ -46,6 +51,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
           tabIndex={o.value === value ? 0 : -1}
           className="sw-seg-item no-touch-halo"
           data-testid={o.testId}
+          disabled={disabled}
           onClick={() => onChange(o.value)}
         >
           {o.label}

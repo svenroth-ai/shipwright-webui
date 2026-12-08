@@ -1,221 +1,82 @@
 /*
- * org.css — Org page styling, ported from the approved mockup ("Org v0.2:
- * Chart + Tabs + Diff-Editor" section, artifact 8ffca3cd). Class names and
- * colors are kept verbatim from the mockup (the source of truth this
- * iterate builds against — see CLAUDE.md's card-block-order promise);
- * everything is scoped under `.org-page` to avoid colliding with any other
- * `.badge`/`.switch`-named class elsewhere in the app.
+ * org.css — the Org page (FR-01.71): chart, archived list, organization
+ * documents and the assistant cards, as in the signed-off mobile-app design
+ * (dark panels with light cards, org-panels.css). Everything is scoped under
+ * `.org-page` to avoid colliding with other `.badge` / `.switch` classes.
  */
 
-/* "Who steers whom" (assistant-sessions WU 14A, mockup 06-org): a tree from
-   reports_to / manages on --g100, the operator as a white node like the
-   assistants, inactive grey + dashed. Ported from the mockup's markers.css. */
-.org-page .org-chart-sheet { margin: 0 18px; border: 1px solid var(--g200); border-radius: 12px; background: var(--card, #fff); }
-.org-page .org-chart-h { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--g200); }
-.org-page .org-chart-h h2 { margin: 0; font-size: 14px; font-weight: 650; color: var(--g900); }
-.org-page .org-chart-h span { font-size: 12px; color: var(--g500); }
-.org-page .ax-tree { padding: 18px 16px 20px; overflow-x: auto; background: var(--g100); border-radius: 0 0 12px 12px; }
+/* ── org chart: a tree from reports_to under the operator, on the panel ──── */
+.org-page .ax-tree { padding: 8px 0 12px; overflow-x: auto; --ax-line: rgba(255, 255, 255, .55); }
 .org-page .ax-you {
-  display: flex; align-items: center; gap: 11px; max-width: 300px; margin: 0 auto; padding: 10px 15px;
-  border: 1px solid var(--g200); border-radius: 12px; background: #fff; color: var(--g900); box-shadow: 0 2px 8px #0000000d;
+  display: flex; align-items: center; gap: 12px; max-width: 320px; margin: 0 auto; padding: 12px 16px;
 }
 .org-page .ax-you-av {
-  display: flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%;
-  background: #e6f3f0; color: #0b5e53; font-size: 12.5px; font-weight: 800;
+  display: flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%;
+  background: #292524; color: #fff; font-size: 12px; font-weight: 700;
 }
-.org-page .ax-you b { display: block; font-size: 14px; }
-.org-page .ax-you-r { display: block; font-size: 12px; color: #57534e; }
+.org-page .ax-you b { display: block; }
+.org-page .ax-you-r { display: block; }
 .org-page .ax-tree ul { position: relative; display: flex; justify-content: center; margin: 0; padding: 20px 0 0; list-style: none; }
-/* A tree wider than the sheet grows to its content and scrolls; centred inside, it never clips on the left. */
+/* A tree wider than the panel grows to its content and scrolls; centred inside, it never clips on the left. */
 .org-page .ax-tree > .ax-lvl { width: max-content; min-width: 100%; }
-.org-page .ax-tree li { position: relative; display: flex; flex-direction: column; align-items: center; padding: 20px 6px 0; }
+.org-page .ax-tree li { position: relative; display: flex; flex-direction: column; align-items: center; padding: 20px 8px 0; }
 .org-page .ax-tree li::before, .org-page .ax-tree li::after {
-  content: ""; position: absolute; top: 0; right: 50%; width: 50%; height: 20px; border-top: 2px solid var(--g300);
+  content: ""; position: absolute; top: 0; right: 50%; width: 50%; height: 20px; border-top: 2px solid var(--ax-line);
 }
-.org-page .ax-tree li::after { right: auto; left: 50%; border-left: 2px solid var(--g300); }
+.org-page .ax-tree li::after { right: auto; left: 50%; border-left: 2px solid var(--ax-line); }
 .org-page .ax-tree li:only-child::before, .org-page .ax-tree li:only-child::after { display: none; }
 .org-page .ax-tree li:only-child { padding-top: 0; }
 .org-page .ax-tree li:first-child::before, .org-page .ax-tree li:last-child::after { border: 0 none; }
-.org-page .ax-tree li:last-child::before { border-right: 2px solid var(--g300); border-radius: 0 6px 0 0; }
-.org-page .ax-tree li:first-child::after { border-radius: 6px 0 0 0; }
-.org-page .ax-tree ul::before { content: ""; position: absolute; top: 0; left: 50%; width: 0; height: 20px; border-left: 2px solid var(--g300); }
-.org-page .ax-node {
-  display: flex; flex-direction: column; gap: 5px; width: 186px; padding: 10px 12px; border: 1px solid var(--g200);
-  border-radius: 12px; background: #fff; color: var(--g900); text-decoration: none; box-shadow: 0 2px 8px #0000000d;
-}
-.org-page .ax-node:hover, .org-page .ax-node:focus-visible { border-color: #0e7a6b; outline: none; box-shadow: 0 0 0 3px #0e7a6b2e; }
-.org-page .ax-node-h { display: flex; align-items: center; gap: 6px; font-size: 13.5px; }
-.org-page .ax-node-m { display: flex; flex-wrap: wrap; gap: 5px; }
-.org-page .ax-node-l { font-size: 12px; color: #57534e; }
+.org-page .ax-tree li:last-child::before { border-right: 2px solid var(--ax-line); border-radius: 0 4px 0 0; }
+.org-page .ax-tree li:first-child::after { border-radius: 4px 0 0 0; }
+.org-page .ax-tree ul::before { content: ""; position: absolute; top: 0; left: 50%; width: 0; height: 20px; border-left: 2px solid var(--ax-line); }
+.org-page .ax-node { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 192px; padding: 12px; text-decoration: none; }
+.org-page a.ax-node:hover { border-color: #1c1917; box-shadow: 0 0 0 2px #1c1917; }
+.org-page .ax-node:focus-visible { outline: 3px solid rgba(255, 255, 255, .85); outline-offset: 2px; }
+.org-page .ax-node-h { font-weight: 600; }
+.org-page .ax-node-m { display: flex; flex-wrap: wrap; gap: 8px; }
 .org-page .ax-node-l.is-warn { color: #93370d; }
-.org-page .ax-node.is-off { border-style: dashed; background: var(--g200); box-shadow: none; }
-.org-page .ax-node.is-off b { color: #57534e; }
-.org-page .org-chart-empty { margin: 14px 0 0; text-align: center; font-size: 13px; color: var(--g500); }
-@media (max-width: 640px) {
-  .org-page .ax-tree ul { display: block; margin-left: 12px; padding: 4px 0 0 12px; border-left: 2px solid var(--g300); }
-  .org-page .ax-tree ul::before, .org-page .ax-tree li::before, .org-page .ax-tree li::after { display: none; }
-  .org-page .ax-tree li { display: block; padding: 8px 0 0; }
-  .org-page .ax-node { width: auto; }
-}
+.org-page .ax-node.is-off { border-style: dashed; background: #e7e5e4; }
+.org-page .org-chart-empty { margin: 16px 0 0; text-align: center; color: rgba(255, 255, 255, .7); font-size: 14px; }
+html[data-width="compact"] .org-page .ax-tree { overflow-x: visible; }
+html[data-width="compact"] .org-page .ax-you { max-width: none; }
+html[data-width="compact"] .org-page .ax-tree ul { display: block; margin: 8px 0 0 16px; padding: 0 0 0 16px; border-left: 2px solid var(--ax-line); }
+html[data-width="compact"] .org-page .ax-tree > .ax-lvl { width: auto; min-width: 0; }
+html[data-width="compact"] .org-page :is(.ax-tree ul::before, .ax-tree li::before, .ax-tree li::after) { display: none; }
+html[data-width="compact"] .org-page .ax-tree li { display: block; padding: 8px 0 0; }
+html[data-width="compact"] .org-page .ax-tree > .ax-lvl > li:first-child { padding-top: 0; }
+html[data-width="compact"] .org-page .ax-node { width: 100%; }
+html[data-width="compact"] .org-page .org-chart-hint { display: none; }
 
-/* Archived assistants (WU 14A, AS-18): the link under the chart, the list, Restore. */
-.org-page .org-archived { padding: 6px 18px 14px; text-align: right; font-size: 13px; }
+/* ── archived assistants: a pill under the chart, then a panel of rows ───── */
+.org-page .org-archived { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; }
 .org-page .org-archived-link {
-  display: inline-flex; align-items: center; min-height: 28px; padding: 0; border: 0; background: none; cursor: pointer;
-  color: var(--g700); text-decoration: underline; text-underline-offset: 2px; font-size: 13px;
+  display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 16px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .2); border-radius: 999px; background: var(--triage-lane-solid); color: #fff;
+  font-size: 14px; box-shadow: 0 1px 2px rgb(0 0 0 / .25);
 }
-.org-page .org-archived-list { margin: 6px 0 0; padding: 0; list-style: none; text-align: left; }
-.org-page .org-archived-list li {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--g200);
-  border-radius: 10px; background: #fff; margin-top: 6px;
-}
-.org-page .org-archived-name { flex: 1; min-width: 0; font-weight: 600; color: var(--g900); }
-.org-page .org-archived-err { flex-basis: 100%; color: var(--color-error, #b42318); font-size: 12px; }
-.org-page .org-archived-note { margin: 0 0 6px; text-align: left; color: var(--g700); font-size: 12.5px; }
+html[data-width="compact"] .org-page .org-archived-link { border-color: #d6d3d1; background: #fff; color: #1c1917; box-shadow: none; }
+html[data-input="touch"] .org-page .org-archived-link { min-height: 44px; font-size: 16px; }
+.org-page .org-archived > .org-panel { width: 100%; }
+.org-page .org-archived-list { margin: 0; padding: 0; list-style: none; }
+.org-page .org-archived-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.org-page .org-archived-err { flex-basis: 100%; color: #b42318; font-size: 12px; }
 
-/* Stage / state pills and the plain buttons: unscoped because the restore
-   confirmation renders in a portal outside .org-page. */
+/* Stage / state pills: unscoped because the restore confirmation renders in a
+   portal outside .org-page. */
 .ax-stage, .ax-state {
   display: inline-flex; align-items: center; padding: 1px 8px; border: 1px solid; border-radius: 999px; font-size: 12px; font-weight: 600;
 }
-.ax-stage.is-acts { color: #0b5e53; background: #e6f3f0; border-color: #9fd3ca; }
+.ax-stage.is-acts { color: #067647; background: #ecfdf3; border-color: #abefc6; }
 .ax-stage.is-proposes { color: #4c2fb0; background: #efeafd; border-color: #c9b9f7; }
 .ax-stage.is-watches { color: #57534e; background: #f5f5f4; border-color: #d6d3d1; }
 .ax-state.is-warn { color: #93370d; background: #fffaeb; border-color: #fedf89; }
 .ax-state.is-ok { color: #067647; background: #ecfdf3; border-color: #abefc6; }
 .ax-state.is-idle { color: #57534e; background: #fff; border-color: #e7e5e4; }
-.org-btn {
-  display: inline-flex; align-items: center; min-height: 28px; padding: 3px 12px; border: 1px solid var(--g300); border-radius: 8px;
-  background: #fff; color: var(--g900); font-size: 12.5px; font-weight: 600; cursor: pointer;
-}
-.org-btn:hover:not(:disabled) { background: var(--g100); }
-.org-btn:disabled { opacity: .6; cursor: progress; }
-.org-btn.is-primary { border-color: #0e7a6b; background: #0e7a6b; color: #fff; }
-.org-btn.is-primary:hover:not(:disabled) { background: #0b5e53; }
-@media (pointer: coarse) { .org-btn, .org-page .org-archived-link { min-height: 44px; } }
 
-.org-page .rost { padding: 16px 18px 18px; background: #FAFAF9; }
-.org-page .rost h6 {
-  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
-  color: #79716B; margin: 0 0 10px;
-}
-.org-page .doctiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 8px; }
-.org-page .dtile {
-  background: #FFFFFF; border: 1px solid #E7E5E4; border-radius: 10px; padding: 9px 11px;
-  display: flex; flex-direction: column; gap: 3px; min-width: 0;
-}
-.org-page .dtile .dn {
-  font-size: 12.5px; font-weight: 600; color: #1C1917;
-  display: flex; align-items: center; gap: 6px; min-width: 0;
-}
-.org-page .dtile .dn span.t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.org-page .dtile .dm { font-size: 12px; color: #79716B; }
-.org-page .dtile .da {
-  margin-top: 5px; display: flex; align-items: center; gap: 6px;
-  font-size: 12px; font-weight: 600; color: #0E7A6B; background: none; border: none; padding: 0; cursor: pointer;
-}
-.org-page .dtile .da .pen { color: #A8A29E; font-weight: 500; }
-
-.org-page .rcard2 {
-  background: #FFFFFF; border: 1px solid #E7E5E4; border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,.05); margin-bottom: 12px; overflow: hidden;
-}
-.org-page .rcard2 .rh { display: flex; align-items: center; gap: 10px; padding: 12px 14px 0; flex-wrap: wrap; }
-.org-page .rcard2 .rh .id { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.org-page .rcard2 .rh .av2 {
-  width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
-  background: #E6F3F0; color: #0E7A6B; flex: 0 0 auto; font-size: 12px; font-weight: 700;
-}
-.org-page .rcard2 .rh .nm2 { font-size: 14.5px; font-weight: 650; color: #1C1917; line-height: 1.2; }
-.org-page .rcard2 .rh .ro2 { font-size: 12px; color: #79716B; }
-.org-page .rcard2 .rh .ctl { margin-left: auto; display: flex; align-items: center; gap: 7px; }
-
-.org-page .switch {
-  width: 34px; height: 19px; border-radius: 10px; background: #D6D3D1; position: relative; flex: 0 0 auto;
-  border: none; padding: 0; cursor: not-allowed;
-}
-.org-page .switch i {
-  position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%;
-  background: #fff; display: block; box-shadow: 0 1px 2px rgba(0,0,0,.2);
-}
-
-.org-page .rolebox {
-  margin: 10px 14px 0; padding: 9px 11px; background: #F5F5F4; border-radius: 9px;
-  font-size: 13px; line-height: 1.5; color: #44403C;
-}
-.org-page .rolebox b { color: #1C1917; }
-
-.org-page .nowline {
-  display: flex; align-items: center; gap: 8px; margin: 10px 14px 0; padding: 8px 11px;
-  border-radius: 9px; background: #EFF8FF; border: 1px solid #B2DDFF;
-  font-size: 12.5px; color: #175CD3;
-}
-.org-page .nowline.idle { background: #F5F5F4; border-color: #E7E5E4; color: #79716B; }
-.org-page .nowline.attn { background: #FFFAEB; border-color: #FEDF89; color: #B54708; }
-.org-page .nowline .pulse { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
-
-/* .register-finding — FR-04.41's beat-register health finding, shown on
- * the Now block. Palette matches `.nowline.attn` / `.thread-open` above. */
-.org-page .register-finding {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-  margin: 8px 14px 0; padding: 8px 11px; border-radius: 9px;
-  font-size: 12.5px; line-height: 1.5;
-}
-.org-page .register-finding.attn { background: #FFFAEB; border: 1px solid #FEDF89; color: #B54708; }
-.org-page .register-finding.muted { background: #F5F5F4; border: 1px solid #E7E5E4; color: #79716B; }
-.org-page .register-finding-release {
-  flex: 0 0 auto; padding: 4px 10px; border-radius: 7px; font-size: 12px; font-weight: 600;
-  background: #FFFFFF; color: #B54708; border: 1px solid #FEDF89; cursor: pointer;
-}
-.org-page .register-finding-release:disabled { opacity: .6; cursor: default; }
-.org-page .register-finding-error {
-  flex: 1 0 100%; font-size: 12px; color: #B42318;
-}
-
-.org-page .statrow {
-  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-  margin: 11px 14px 0; padding-top: 11px; border-top: 1px solid #F5F5F4;
-}
-.org-page .stat .k { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #A8A29E; }
-.org-page .stat .v { font-size: 13px; font-weight: 600; color: #1C1917; font-variant-numeric: tabular-nums; }
-.org-page .stat .v.hot { color: #B54708; }
-.org-page .stat .v.unmeasured { color: #A8A29E; font-weight: 500; font-variant-numeric: normal; }
-.org-page .stat .v.partial { color: #B54708; }
-.org-page .usagenote { margin: 6px 14px 0; font-size: 12px; color: #A8A29E; }
-
-.org-page .rcard2 .docs { padding: 12px 14px 14px; }
-
-.org-page .badge {
-  display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px;
-  font-size: 12px; font-weight: 600; background: #F5F5F4; color: #57534E; border: 1px solid #E7E5E4;
-}
-.org-page .badge.acc  { background: #E6F3F0; color: #0E7A6B; border-color: #9fd3ca; }
-.org-page .badge.warn { background: #FFFAEB; color: #B54708; border-color: #FEDF89; }
-
-/*
- * .thread* — the per-card conversation thread (FR-04.42, V4c). Not part of
- * the original mockup (artifact 8ffca3cd predates this run); tokens/colors
- * are picked to match the existing `.rolebox`/`.nowline` blocks above.
- */
-.org-page .thread-list { display: flex; flex-direction: column; gap: 10px; margin: 0 0 12px; }
-.org-page .thread {
-  background: #FFFFFF; border: 1px solid #E7E5E4; border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,.05); padding: 12px 14px;
-}
-.org-page .thread-title { font-size: 12.5px; font-weight: 650; color: #1C1917; margin-bottom: 8px; }
-.org-page .thread-rounds { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.org-page .thread-round { padding-top: 10px; border-top: 1px solid #F5F5F4; }
-.org-page .thread-round:first-child { padding-top: 0; border-top: none; }
-.org-page .thread-line { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.5; }
-.org-page .thread-line + .thread-line { margin-top: 4px; }
-.org-page .thread-label {
-  flex: 0 0 auto; width: 18px; height: 18px; border-radius: 5px; text-align: center;
-  font-size: 12px; font-weight: 700; line-height: 18px; background: #F5F5F4; color: #79716B;
-}
-.org-page .thread-a .thread-label { background: #E6F3F0; color: #0E7A6B; }
-.org-page .thread-text { color: #44403C; white-space: pre-wrap; word-break: break-word; }
-.org-page .thread-open {
-  margin-top: 4px; font-size: 12.5px; line-height: 1.5; font-weight: 600; color: #B54708;
-  background: #FFFAEB; border: 1px solid #FEDF89; border-radius: 7px; padding: 4px 9px;
-  display: inline-block;
-}
+/* ── organization documents: every tile is the button ────────────────────── */
+.org-page .doctiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 12px; }
+html[data-width="compact"] .org-page .doctiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.org-page .dtile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border-radius: 8px; text-align: left; cursor: pointer; }
+.org-page button.dtile:hover { background: #f5f5f4; }
+.org-page .dtile .dn { max-width: 100%; font-family: var(--font-mono, monospace); font-size: 13px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere; }

@@ -11,6 +11,9 @@
  *
  * ONE bounded scroller under the title bar (rule 27, the Diagnostics
  * pattern) — the shell never scrolls.
+ *
+ * Mobile app (FR-01.38): one Org panel per lead with hairline rows
+ * (org-panels.css); a phone has a back arrow to the Org page.
  */
 
 import { PageHead } from "../components/common/PageHead";
@@ -21,28 +24,33 @@ import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useLeadInventory } from "../hooks/useLeadInventory";
 import { useOrgThreads } from "../hooks/useOrgThreads";
+import { useWidthClass } from "../hooks/useWidthClass";
 import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import "../styles/leadInventory.css";
 
 export default function LeadInventoryPage() {
   const presence = useOrgChartPresence();
+  const phone = useWidthClass() === "compact";
 
   return (
     <div className="lead-inventory-page flex h-full flex-col bg-[var(--color-bg)]" data-testid="lead-inventory-page">
-      <PageHead title="Lead Inventory" testId="lead-inventory-header" />
-      <div className="flex-1 overflow-y-auto">
-        {presence === "loading" && (
-          <div className="page-container w-full" style={{ padding: "32px 0" }}>
-            <span style={{ color: "var(--color-muted)", fontSize: 13 }}>Loading…</span>
-          </div>
-        )}
-        {presence === "absent" && (
-          <div className="page-container w-full" style={{ padding: "32px 0" }}>
-            <LeadwrightNotSetUp testId="lead-inventory-not-installed" subject="their inventory" />
-          </div>
-        )}
-        {presence === "broken" && <LeadInventoryErrorState />}
-        {presence === "present" && <LeadInventoryContent />}
+      <PageHead
+        title="Lead Inventory"
+        sub="What your assistants did overnight, on whose authority, and where they needed you."
+        testId="lead-inventory-header"
+        back={phone ? { to: "/org", label: "Back to Org" } : undefined}
+      />
+      <div className="org-ground flex-1 overflow-y-auto">
+        <div className="page-container org-stack w-full">
+          {presence === "loading" && <p className="org-note">Loading…</p>}
+          {presence === "absent" && (
+            <div className="org-note">
+              <LeadwrightNotSetUp testId="lead-inventory-not-installed" subject="their inventory" />
+            </div>
+          )}
+          {presence === "broken" && <LeadInventoryErrorState />}
+          {presence === "present" && <LeadInventoryContent />}
+        </div>
       </div>
     </div>
   );
@@ -51,11 +59,9 @@ export default function LeadInventoryPage() {
 function LeadInventoryErrorState() {
   const { error } = useOrgChart();
   return (
-    <div className="page-container w-full" data-testid="lead-inventory-broken" role="alert" style={{ padding: "32px 0" }}>
-      <p style={{ fontSize: 13, color: "var(--color-error)" }}>
-        Couldn't load your organization: {error instanceof Error ? error.message : "unknown error"}
-      </p>
-    </div>
+    <p className="org-note" data-testid="lead-inventory-broken" role="alert">
+      Couldn't load your organization: {error instanceof Error ? error.message : "unknown error"}
+    </p>
   );
 }
 
@@ -65,55 +71,53 @@ function LeadInventoryContent() {
   const { data: threads, isLoading: threadsLoading, error: threadsError } = useOrgThreads();
 
   if (chartLoading || inventoryLoading || !chart) {
-    return (
-      <div className="page-container w-full" style={{ padding: "32px 0" }}>
-        <span style={{ color: "var(--color-muted)", fontSize: 13 }}>Loading…</span>
-      </div>
-    );
+    return <p className="org-note">Loading…</p>;
   }
   if (error || !inventory) {
     return (
-      <div className="page-container w-full" role="alert" style={{ padding: "32px 0" }}>
-        <span style={{ color: "var(--color-error)", fontSize: 13 }}>
-          Couldn't load lead activity: {error instanceof Error ? error.message : "unknown error"}
-        </span>
-      </div>
+      <p className="org-note" role="alert">
+        Couldn't load lead activity: {error instanceof Error ? error.message : "unknown error"}
+      </p>
     );
   }
 
   const leadIds = Object.keys(chart.leads);
   if (leadIds.length === 0) {
     return (
-      <div className="page-container w-full" data-testid="lead-inventory-no-leads" style={{ padding: "32px 0" }}>
-        <p style={{ fontSize: 13, color: "var(--color-muted)" }}>No AI leads are set up yet.</p>
-      </div>
+      <p className="org-note" data-testid="lead-inventory-no-leads">
+        No AI leads are set up yet.
+      </p>
     );
   }
 
   return (
-    <div className="page-container w-full" data-testid="lead-inventory-list" style={{ paddingBottom: "24px" }}>
+    <div className="flex flex-col gap-6" data-testid="lead-inventory-list">
       {leadIds.map((leadId) => {
         const chartLead = chart.leads[leadId];
         const entry = inventory[leadId];
         return (
-          <section
-            key={leadId}
-            data-testid={`lead-inventory-section-${leadId}`}
-            className="lead-inventory-section flex flex-col gap-3"
-          >
-            <header className="flex items-baseline gap-2">
-              <h2 className="text-[15px] font-semibold text-[var(--color-text)]">{chartLead.name}</h2>
-              <span className="text-[12px] text-[var(--color-muted)]">{chartLead.domain}</span>
+          <section key={leadId} data-testid={`lead-inventory-section-${leadId}`} className="lead-inventory-section org-panel">
+            <header className="org-panel-h">
+              <h2>{chartLead.name}</h2>
+              <span className="org-panel-sub">{chartLead.domain}</span>
             </header>
-            {entry ? (
-              <>
-                <AuthorityPanel authority={entry.authority} />
-                <BeatList beats={entry.beats} totalBeatsInRegister={entry.totalBeatsInRegister} register={entry.register} />
-              </>
-            ) : (
-              <p className="text-[13px] text-[var(--color-muted)]">No inventory data for this lead</p>
-            )}
-            <NeedsYou cards={threads?.[leadId]} isLoading={threadsLoading} error={threadsError} />
+            <div className="org-card org-rows">
+              {entry ? (
+                <>
+                  <div className="lead-inventory-row">
+                    <AuthorityPanel authority={entry.authority} />
+                  </div>
+                  <div className="lead-inventory-row">
+                    <BeatList beats={entry.beats} totalBeatsInRegister={entry.totalBeatsInRegister} register={entry.register} />
+                  </div>
+                </>
+              ) : (
+                <p className="lead-inventory-row org-muted m-0">No inventory data for this lead</p>
+              )}
+              <div className="lead-inventory-row">
+                <NeedsYou cards={threads?.[leadId]} isLoading={threadsLoading} error={threadsError} />
+              </div>
+            </div>
           </section>
         );
       })}

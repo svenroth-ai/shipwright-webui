@@ -1,5 +1,5 @@
 /*
- * OrgSharedDocs — the `.rost` shared-documents block (AC-1, between the
+ * OrgSharedDocs — the organization-documents panel (AC-1, between the
  * chart and the lead cards): GET/view-only tiles for `leadwright.json` (the
  * assistants view the server projects from it, assistant-sessions WU B1),
  * `conventions.md`, `principal.md`, `decision_log.md`. Editing any of the
@@ -69,40 +69,33 @@ export function OrgSharedDocs() {
   const proposedBtnRef = useRef<HTMLButtonElement>(null);
 
   return (
-    <div className="rost" data-testid="org-shared-docs">
-      <h6>Organization documents</h6>
+    <section className="org-panel" data-testid="org-shared-docs" aria-labelledby="org-docs-h">
+      <div className="org-panel-h">
+        <h2 id="org-docs-h">Organization documents</h2>
+      </div>
       <div className="doctiles">
         {TILES.map((tile) => (
-          <div className="dtile" key={tile.path}>
-            <span className="dn">
-              <span className="t">{tile.label}</span>
-            </span>
-            <span className="dm">{tile.meta}</span>
-            <button
-              type="button"
-              className="da"
-              data-testid={`org-shared-doc-view-${tile.path}`}
-              onClick={() => setOpenTile(tile)}
-            >
-              View
-            </button>
-          </div>
-        ))}
-        <div className="dtile">
-          <span className="dn">
-            <span className="t">decisions-proposed.md</span>
-          </span>
-          <span className="dm">Waiting decisions</span>
           <button
             type="button"
-            className="da"
-            ref={proposedBtnRef}
-            data-testid="org-shared-doc-view-decisions-proposed.md"
-            onClick={() => setDecisionsProposedOpen(true)}
+            key={tile.path}
+            className="dtile org-card"
+            data-testid={`org-shared-doc-view-${tile.path}`}
+            onClick={() => setOpenTile(tile)}
           >
-            View
+            <span className="dn">{tile.label}</span>
+            <span className="org-meta">{tile.meta}</span>
           </button>
-        </div>
+        ))}
+        <button
+          type="button"
+          className="dtile org-card"
+          ref={proposedBtnRef}
+          data-testid="org-shared-doc-view-decisions-proposed.md"
+          onClick={() => setDecisionsProposedOpen(true)}
+        >
+          <span className="dn">decisions-proposed.md</span>
+          <span className="org-meta">Waiting decisions</span>
+        </button>
       </div>
       {openTile && (
         <OrgDocViewerModal
@@ -123,6 +116,6 @@ export function OrgSharedDocs() {
           }}
         />
       )}
-    </div>
+    </section>
   );
 }

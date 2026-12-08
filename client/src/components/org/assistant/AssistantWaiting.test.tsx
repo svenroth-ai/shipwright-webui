@@ -72,13 +72,13 @@ describe("Waiting for you (WU 14D)", () => {
     items.mockResolvedValue({ items: [item(), item({ itemId: "item-2", assistantId: "writer", assistantName: "Content writer" })] });
     approve.mockResolvedValue({ id: "item-1", kind: "output_approval", state: "approved", result: "approved", outputStatus: "approved" });
     renderWith(<AssistantWaiting id="planner" />);
-    const entry = await screen.findByTestId("assistant-waiting-item-item-1");
+    const entry = await screen.findByTestId("inbox-assistant-item-item-1");
     expect(entry.textContent).toContain("Content plan");
-    expect(screen.queryByTestId("assistant-waiting-item-item-2")).toBeNull();
+    expect(screen.queryByTestId("inbox-assistant-item-item-2")).toBeNull();
     for (const verb of ["approve", "decline", "discuss"]) {
-      expect((within(entry).getByTestId(`assistant-waiting-actions-item-1-${verb}`) as HTMLButtonElement).disabled).toBe(false);
+      expect((within(entry).getByTestId(`inbox-assistant-item-actions-item-1-${verb}`) as HTMLButtonElement).disabled).toBe(false);
     }
-    fireEvent.click(within(entry).getByTestId("assistant-waiting-actions-item-1-approve"));
+    fireEvent.click(within(entry).getByTestId("inbox-assistant-item-actions-item-1-approve"));
     await waitFor(() => expect(approve).toHaveBeenCalledWith("item-1", 1));
   });
 

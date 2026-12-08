@@ -31,14 +31,14 @@ function directionText(message: AssistantMessageView, id: string): string {
 
 function MessageRow({ message, id }: { message: AssistantMessageView; id: string }) {
   return (
-    <div className="logentry ax-message" data-testid={`assistant-message-${message.id}`} data-state={message.state} data-direction={message.fromId === id ? "sent" : "received"}>
-      <span className="inbox-dchip is-assistant">{STATE_WORDS[message.state]}</span>
-      <span className="le-title [overflow-wrap:anywhere]">
+    <div className="org-row ax-message" data-testid={`assistant-message-${message.id}`} data-state={message.state} data-direction={message.fromId === id ? "sent" : "received"}>
+      <span className="org-tag">{STATE_WORDS[message.state]}</span>
+      <span className="org-row-main font-medium">
         Message {directionText(message, id)}
-        {message.about !== null && <span className="font-normal text-[var(--muted)]"> about {message.about}</span>}
-        <span className="block whitespace-pre-wrap text-[12.5px] font-normal text-[var(--muted)] line-clamp-3">{message.text}</span>
+        {message.about !== null && <span className="org-muted font-normal"> about {message.about}</span>}
+        <span className="org-meta block whitespace-pre-wrap font-normal line-clamp-3">{message.text}</span>
       </span>
-      <span className="text-[12px] text-[var(--muted)]" title={message.at}>
+      <span className="org-meta" title={message.at}>
         {formatRelativeTime(message.at)}
       </span>
     </div>
@@ -58,7 +58,7 @@ export function AssistantMessages({ id }: { id: string }) {
   if (messages.isPending) return null;
   if (messages.isError) {
     return (
-      <div className="px-4 pb-3 text-[12.5px] text-[var(--muted)]" role="status" data-testid="assistant-messages-error">
+      <div className="org-row org-muted" role="status" data-testid="assistant-messages-error">
         The messages between assistants could not be read right now.
       </div>
     );
@@ -66,12 +66,12 @@ export function AssistantMessages({ id }: { id: string }) {
   const { messages: list, total } = messages.data;
   if (list.length === 0) return null;
   return (
-    <div data-testid="assistant-messages">
+    <div className="org-rows" data-testid="assistant-messages">
       {list.map((message) => (
         <MessageRow key={message.id} message={message} id={id} />
       ))}
       {total > list.length && (
-        <div className="px-4 pb-3 text-[12px] text-[var(--muted)]" data-testid="assistant-messages-more">
+        <div className="org-row org-meta" data-testid="assistant-messages-more">
           Showing the newest {list.length} of {total} messages.
         </div>
       )}

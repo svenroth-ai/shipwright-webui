@@ -114,7 +114,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     expect(within(dialog).getByText(/too much video/)).toBeTruthy();
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("assistant-finished-dialog")).toBeNull());
-    expect(document.activeElement).toBe(within(section).getByTestId("assistant-finished-more"));
+    await waitFor(() => expect(document.activeElement).toBe(within(section).getByTestId("assistant-finished-more")));
   });
 
   // @covers FR-01.71
@@ -191,7 +191,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     expect((screen.getByTestId("assistant-skill-edit") as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByTestId("assistant-title").textContent).toBe("Content planner");
     expect(screen.getByText("Reports to you · steers Content writer and Content publisher")).toBeTruthy();
-    expect(screen.getByTestId("assistant-back").getAttribute("href")).toBe("/org");
+    expect(screen.getByTestId("assistant-back").getAttribute("aria-label")).toBe("Back to Org");
     // WU 14D filled the sheet (its items and actions: AssistantWaiting.test.tsx).
     expect(screen.getByTestId("assistant-waiting")).toBeTruthy();
     expect(screen.queryByTestId("assistant-waiting-placeholder")).toBeNull();

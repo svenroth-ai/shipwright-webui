@@ -25,13 +25,13 @@ export function AssistantWakeNow({ id }: { id: string }) {
   const open = openWakeTasksOf(tasks.data, id, Date.now());
   if (open.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1 px-4 pb-3" data-testid="assistant-wake-now">
+    <div className="org-rows" data-testid="assistant-wake-now">
       {open.map(({ task, status }) => (
-        <div key={task.taskId} className="flex items-center gap-2 text-[13px]" data-testid={`assistant-wake-${task.taskId}`} data-status={status}>
-          <span className={status === "stuck" ? "inbox-dchip is-warn" : "inbox-dchip is-assistant"}>{status === "stuck" ? "stuck" : "wake"}</span>
+        <div key={task.taskId} className="org-row" data-testid={`assistant-wake-${task.taskId}`} data-status={status}>
+          <span className={status === "stuck" ? "org-tag is-warn" : "org-tag"}>{status === "stuck" ? "stuck" : "wake"}</span>
           <span className="[overflow-wrap:anywhere]">{WORDS[status]}</span>
           {status === "running" && (
-            <Link className="underline" to={`/tasks/${task.taskId}`} data-testid={`assistant-wake-terminal-${task.taskId}`}>
+            <Link className="ax-btn2" to={`/tasks/${task.taskId}`} data-testid={`assistant-wake-terminal-${task.taskId}`}>
               open terminal
             </Link>
           )}

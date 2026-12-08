@@ -7,11 +7,13 @@
  * only cuts the first five.
  */
 
-import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { useState } from "react";
 
 import type { AssistantOutputView, AssistantPageView } from "../../../lib/assistantApi";
+import { DialogHeader } from "../../common/DialogHeader";
+import { FormDialog } from "../../common/FormDialog";
 import { ModalScrollBody } from "../../common/ModalScrollBody";
+import { useReturnFocus } from "../../common/useReturnFocus";
 import { Sheet, SheetNote } from "./assistantBits";
 
 export const FINISHED_ON_PAGE = 5;
@@ -26,12 +28,10 @@ function dateText(at: string): string {
 function OutputRow({ output }: { output: AssistantOutputView }) {
   const rejected = output.status === "rejected";
   return (
-    <div className="logentry" data-testid="assistant-finished-row" data-output-id={output.id}>
-      <span className="le-date">{dateText(output.at)}</span>
-      <span className="le-badge" data-intent={rejected ? undefined : "feature"}>
-        {output.status}
-      </span>
-      <span className="le-title" title={output.ref ?? undefined}>
+    <div className="org-row" data-testid="assistant-finished-row" data-output-id={output.id}>
+      <span className="org-meta">{dateText(output.at)}</span>
+      <span className={rejected ? "org-tag" : "org-tag is-ok"}>{output.status}</span>
+      <span className="org-row-main" title={output.ref ?? undefined}>
         {output.name}
         {output.ref !== null && ` · ${output.ref}`}
         {rejected && output.reason !== null && ` · ${output.reason}`}
@@ -40,58 +40,50 @@ function OutputRow({ output }: { output: AssistantOutputView }) {
   );
 }
 
-/** "More…" and its dialog: the button is the Radix trigger, so closing returns focus to it. */
-function FinishedMore({ view }: { view: AssistantPageView }) {
+/** Everything finished: a sheet from the bottom on a phone, the centred dialog wider. */
+function FinishedDialog({ view, onClose }: { view: AssistantPageView; onClose: () => void }) {
+  useReturnFocus();
+  const title = `Everything ${view.name} finished (${view.finishedTotal})`;
   return (
-    <Dialog.Root>
-      <div className="flex justify-end px-4 py-2.5">
-        <Dialog.Trigger asChild>
-          <button
-            type="button"
-            data-testid="assistant-finished-more"
-            className="rounded-[var(--radius-button,8px)] border border-[var(--line)] px-3 py-1 text-[12.5px] text-[var(--ink)] hover:bg-[var(--inset)] pointer-coarse:min-h-[44px]"
-          >
-            More…
-          </button>
-        </Dialog.Trigger>
+    <FormDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      testId="assistant-finished-dialog"
+      title={title}
+      subtitle="Newest first."
+      ground="plain"
+      className="fixed left-1/2 top-1/2 z-50 flex max-h-[85vh] w-[min(720px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+      header={<DialogHeader title={title} description="Newest first." />}
+    >
+      <div className="org-sheet-body flex min-h-0 flex-1 flex-col">
+        <ModalScrollBody className="max-h-full">
+          {view.finished.map((output) => (
+            <OutputRow key={output.id} output={output} />
+          ))}
+          {view.finishedTotal > view.finished.length && (
+            <p className="org-row org-meta m-0" data-testid="assistant-finished-capped">
+              Showing the newest {view.finished.length} of {view.finishedTotal}.
+            </p>
+          )}
+        </ModalScrollBody>
       </div>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          data-testid="assistant-finished-dialog"
-          className="ships-log fixed left-1/2 top-1/2 z-50 flex max-h-[85vh] w-[min(720px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
-          style={{ display: "flex", height: "auto" }}
-        >
-          <div className="flex items-center gap-2 border-b border-[var(--color-border,#e0dbd4)] px-4 py-3">
-            <Dialog.Title className="min-w-0 flex-1 text-[14px] font-semibold text-[var(--color-text,#1a1a1a)]">
-              Everything {view.name} finished ({view.finishedTotal})
-            </Dialog.Title>
-            <Dialog.Close asChild>
-              <button
-                type="button"
-                aria-label="Close"
-                className="rounded-[6px] p-1 text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)] pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]"
-              >
-                <X size={14} />
-              </button>
-            </Dialog.Close>
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col">
-            <ModalScrollBody className="max-h-full">
-              {view.finished.map((output) => (
-                <OutputRow key={output.id} output={output} />
-              ))}
-              {view.finishedTotal > view.finished.length && (
-                <p className="m-0 px-4 py-3 text-[12px] text-[var(--muted)]" data-testid="assistant-finished-capped">
-                  Showing the newest {view.finished.length} of {view.finishedTotal}.
-                </p>
-              )}
-            </ModalScrollBody>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    </FormDialog>
+  );
+}
+
+function FinishedMore({ view }: { view: AssistantPageView }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="org-row justify-end">
+      <button type="button" data-testid="assistant-finished-more" aria-haspopup="dialog" aria-expanded={open} className="ax-btn2" onClick={(e) => {
+        // Safari does not focus a clicked button; the dialog returns the focus to what had it.
+        e.currentTarget.focus();
+        setOpen(true);
+      }}>
+        More…
+      </button>
+      {open && <FinishedDialog view={view} onClose={() => setOpen(false)} />}
+    </div>
   );
 }
 

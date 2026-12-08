@@ -25,7 +25,7 @@ interface WizardStepProps {
 
 export function WizardStep({ step, testId, question, hint, children, onBack, onNext, nextLabel = "Next", nextDisabled, blocker }: WizardStepProps) {
   return (
-    <div className="wz-left wz-block" data-testid={testId}>
+    <div className="wz-left wz-block org-card" data-testid={testId}>
       <span className="sr-only">
         Step {step + 1} of {TOTAL_STEPS}
       </span>
