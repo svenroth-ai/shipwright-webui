@@ -96,7 +96,7 @@
     order: 3;
     flex-shrink: 0;
     gap: 12px;
-    padding: 12px 16px calc(12px + var(--safe-b));
+    padding: 12px 20px calc(12px + var(--safe-b)); /* as in the board filter sheet */
   }
   html[data-kbd-open] .mde-foot { padding-block: 8px; }
   /* two equal halves; the narrow padding keeps "Review changes" on one line */
