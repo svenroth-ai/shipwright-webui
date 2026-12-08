@@ -1,7 +1,6 @@
 /* ============================================================================
-   TASK DETAIL on phone and tablet (FR-01.38, mobile-app unit 3). Desktop is
-   untouched: every rule keys on a phone class name, on data-width="compact" or
-   on the tablet column attribute.
+   TASK DETAIL on phone and tablet (FR-01.38, mobile-app unit 3). Desktop (a
+   mouse from 1024px) is untouched; a narrower mouse window gets the tablet look.
    ============================================================================ */
 
 /* ── phone: the four task tabs ─────────────────────────────────────────────── */
@@ -50,13 +49,21 @@
 
 /* ── touch: the terminal keys in two rows (the bar renders on touch only) ──── */
 .term-keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible; }
+.term-keys > button { padding-inline: 4px; }
 /* Notices over the terminal sit above the two key rows, never on them. */
 [data-testid="task-detail-terminal"]:has(.term-keys) > :is(
   [data-testid="terminal-privacy-disclosure"], [data-testid="paste-image-error-toast"], [data-testid="gitignore-suggestion-toast"]
-) { bottom: 124px; }
+) { bottom: 124px; } /* two TerminalKeyBar rows (111px) + the terminal's 8px padding */
+/* A short screen (phone held sideways) keeps one scrolling row so the terminal keeps its lines. */
+@media (max-height: 500px) {
+  .term-keys { display: flex; overflow-x: auto; }
+  [data-testid="task-detail-terminal"]:has(.term-keys) > :is(
+    [data-testid="terminal-privacy-disclosure"], [data-testid="paste-image-error-toast"], [data-testid="gitignore-suggestion-toast"]
+  ) { bottom: 72px; }
+}
 
 /* ── tablet: Mission's left column ─────────────────────────────────────────── */
 .mc-body[data-columns="tablet"] .record { width: 220px; }
 /* The sub-tabs line up with the card below them. */
 [data-testid="task-detail-mission"] > .mc-tabs.compact-tab-surface { margin-inline: 8px; }
-html[data-input="touch"] .mc-side-embed .mc-side-body { padding-top: 10px; }
+html[data-input="touch"]:not([data-width="compact"]) .mc-side-embed .mc-side-body { padding-top: 10px; }
