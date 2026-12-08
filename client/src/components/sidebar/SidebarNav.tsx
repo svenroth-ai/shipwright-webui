@@ -105,6 +105,7 @@ export function SidebarNav({ inboxCount, inboxProblem = false, triageCount }: Si
   return (
     <aside
       data-testid="sidebar-inline"
+      data-railed={railed}
       className={`shell-focus ${
         railed ? 'w-[60px] min-w-[60px]' : 'w-[224px] min-w-[224px]'
       } h-full bg-[var(--color-sidebar-bg)] flex flex-col border-r border-white/[0.07] transition-[width] duration-200`}

@@ -183,3 +183,11 @@
   width: 44px;
   flex: 0 0 44px;
 }
+
+/* ── outlined secondary button ───────────────────────────────────────────── */
+.btn-outline {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px;
+  border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: var(--color-text);
+  font-size: 15px; font-weight: 600;
+}
+.btn-outline:focus-visible { outline: none; box-shadow: var(--focus); }

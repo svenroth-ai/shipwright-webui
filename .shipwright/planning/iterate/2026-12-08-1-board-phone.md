@@ -52,6 +52,29 @@ Not built, or different, with reason:
 - Accepted limit: the column route has no conditional write, so a change made in another window between
   Undo's fresh read and its write can be overwritten.
 
+### Element-by-element comparison with the prototype
+
+Brought in line: segmented control (active and inactive contrast), funnel filter
+button (filled while something is filtered or hidden), line naming the active
+filters, card status icon on the first line, larger card menu button, card
+spacing, card action sheet (task name, icons, sub-pages, Cancel), filter sheet
+("All" rows, checkbox and radio style, equal footer buttons), grouped list rows,
+dashed empty column, flat empty card, teal focus ring in dialogs, Undo toast
+right of the sidebar, fade on a cut lane.
+
+Left as they differ, with the reason:
+
+- Header and tab bar belong to the shell, which was accepted before this
+  campaign: project chip instead of a title, Plain Claude button, split create
+  button after the search button's place, all tab labels white.
+- Cards and rows keep the app's own project chip, state dot and phase badge.
+- List titles may take two lines (the prototype cuts them after one).
+- "Only claimed tasks" stays a checkbox (no shared switch exists).
+- Tablet keeps three columns and the desktop title bar and card menu
+  (desktop look with touch sizes); the prototype shows two columns and a peek.
+- Lanes follow the unit text (collapsible strips), not the prototype's one chip.
+- Not built because the app has no such value: session id on a backlog card.
+
 ## Affected Boundaries
 | Producer (writes) | Consumer (reads) | Format |
 |---|---|---|

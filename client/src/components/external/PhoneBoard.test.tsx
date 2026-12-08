@@ -16,6 +16,7 @@ import type { ExternalTask } from "../../lib/externalApi";
 
 vi.mock("./TaskCard", () => ({ TaskCard: ({ task }: { task: ExternalTask }) => <article>{task.title}</article> }));
 vi.mock("./TaskBoardBody", () => ({ TaskBoardBody: () => <div data-testid="desktop-body" /> }));
+vi.mock("./PhoneTaskList", () => ({ PhoneTaskList: ({ sort }: { sort: string }) => <div data-testid="phone-list">{sort}</div> }));
 vi.mock("../../hooks/useTaskStates", () => ({
   useTaskStates: () => ({ data: [{ id: "paused", label: "Paused", color: "amber" }] }),
 }));
@@ -90,6 +91,21 @@ describe("PhoneBoard", () => {
     expect(screen.getByTestId("filter-sheet-claimed").getAttribute("aria-checked")).toBe("false");
   });
 
+  it("names the active filters above the column and clears them there", () => {
+    render(<Harness />);
+    expect(screen.queryByTestId("phone-board-active")).toBeNull();
+    fireEvent.click(screen.getByTestId("phone-board-filter"));
+    fireEvent.click(screen.getByTestId("filter-sheet-tag-api"));
+    expect(screen.getByTestId("phone-board-active").textContent).toContain("1 filter active");
+    expect(screen.getByTestId("phone-board-filter").hasAttribute("data-active")).toBe(true);
+    // "All" resets its own group, like the desktop menus
+    fireEvent.click(screen.getByTestId("filter-sheet-tag-all"));
+    expect(screen.queryByTestId("phone-board-active")).toBeNull();
+    fireEvent.click(screen.getByTestId("filter-sheet-tag-api"));
+    fireEvent.click(screen.getByTestId("phone-board-clear"));
+    expect(screen.getByTestId("filter-sheet-tag-all").getAttribute("aria-checked")).toBe("true");
+  });
+
   it("offers task states, tags and the list view in the sheet", () => {
     render(<Harness />);
     fireEvent.click(screen.getByTestId("phone-board-filter"));
@@ -99,6 +115,9 @@ describe("PhoneBoard", () => {
     fireEvent.click(within(screen.getByTestId("filter-sheet-tag-mode")).getByRole("radio", { name: /All of/ }));
     fireEvent.click(within(screen.getByTestId("filter-sheet-view")).getByRole("radio", { name: "List" }));
     expect(screen.getByText("List view")).toBeTruthy();
+    expect(screen.getByTestId("phone-list").textContent).toBe("updated-desc");
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Title A to Z" }));
+    expect(screen.getByTestId("phone-list").textContent).toBe("title-asc");
   });
 });
 

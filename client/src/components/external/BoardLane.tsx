@@ -7,6 +7,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { setLanePref, useBoardLanePrefs, type BoardLaneId } from "../../lib/boardLanePrefs";
+import { useScrollHint } from "./useScrollHint";
 
 interface Props {
   lane: BoardLaneId;
@@ -18,6 +19,7 @@ interface Props {
 
 export function BoardLane({ lane, title, count, testId, children }: Props) {
   const { collapsed, hidden } = useBoardLanePrefs()[lane];
+  const { ref, more } = useScrollHint();
   if (hidden) return null;
   const Chevron = collapsed ? ChevronRight : ChevronDown;
   return (
@@ -33,7 +35,11 @@ export function BoardLane({ lane, title, count, testId, children }: Props) {
         <span>{title}</span>
         <span className="board-lane-count">{count}</span>
       </button>
-      {!collapsed && <div className="board-lane-body">{children}</div>}
+      {!collapsed && (
+        <div className="board-lane-body" ref={ref} data-more={more || undefined}>
+          {children}
+        </div>
+      )}
     </section>
   );
 }

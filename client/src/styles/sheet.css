@@ -55,7 +55,7 @@ html[data-kbd-open] .sw-sheet--bottom[data-detent="full"] { height: calc(var(--a
 .sw-sheet--bottom .sw-sheet-head { touch-action: none; min-height: 32px; }
 .sw-sheet-grab { width: 40px; height: 4px; margin: 8px auto 4px; border-radius: 999px; background: var(--color-border); }
 .sw-sheet-bar { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 8px 0 16px; }
-.sw-sheet-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
+.sw-sheet-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; }
 .sw-sheet-close {
   display: flex; align-items: center; justify-content: center;
   width: 44px; height: 44px; border-radius: 8px; color: var(--color-muted);
@@ -70,6 +70,19 @@ html[data-kbd-open] .sw-sheet--bottom[data-detent="full"] { height: calc(var(--a
   border-radius: 8px; font-size: 15px; font-weight: 500; text-align: left;
 }
 .sw-action--danger { color: var(--err); }
+.sw-action-icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 20px; color: var(--color-muted); }
+.sw-action--danger .sw-action-icon { color: inherit; }
+.sw-action-label { flex: 1; min-width: 0; }
+.sw-action-rule { height: 1px; margin: 4px 12px; background: var(--color-border); }
+.sw-sheet-cancel { display: flex; flex-direction: column; padding: 0 16px 12px; }
+@media (pointer: coarse) {
+  .sw-action { font-size: 16px; }
+}
+/* phone and tablet: the focus ring in a dialog or sheet is the accent, not the
+   browser's own (amber on a touch device) */
+html[data-width="compact"] [role="dialog"] :focus-visible,
+html[data-width="medium"] [role="dialog"] :focus-visible,
+html[data-input="touch"] [role="dialog"] :focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 .sw-action:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 
 /* ── undo toast ──────────────────────────────────────────────────────────── */
@@ -81,6 +94,9 @@ html[data-width="compact"] .sw-toasts {
   left: calc(var(--safe-l) + 12px); right: calc(var(--safe-r) + 12px); max-width: none;
   bottom: calc(var(--safe-b) + 12px);
 }
+/* right of the inline sidebar: its icon rail (60px) or its full width (224px) */
+body:has([data-testid="sidebar-inline"]) .sw-toasts { left: calc(var(--safe-l) + 60px + 16px); max-width: min(420px, calc(100vw - 60px - 32px)); }
+body:has([data-testid="sidebar-inline"][data-railed="false"]) .sw-toasts { left: calc(var(--safe-l) + 224px + 16px); max-width: min(420px, calc(100vw - 224px - 32px)); }
 /* clear of the tab bar (57px) only while it is on screen */
 html[data-width="compact"]:not([data-kbd-open]) body:has(.tab-bar) .sw-toasts { bottom: calc(var(--safe-b) + 68px); }
 html[data-width="compact"][data-kbd-open] .sw-toasts { bottom: calc(var(--app-bottom, 0px) + 12px); }
@@ -90,20 +106,23 @@ html[data-width="compact"][data-kbd-open] .sw-toasts { bottom: calc(var(--app-bo
   box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
 }
 .sw-toast-message { flex: 1; min-width: 0; }
+@media (pointer: coarse) {
+  .sw-toast { font-size: 16px; }
+}
 .sw-toast-undo { min-height: 44px; min-width: 44px; padding: 0 12px; font-weight: 600; text-decoration: underline; }
 .sw-toast-close { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: rgba(255, 255, 255, .72); }
 .sw-toast button:focus-visible { outline: 2px solid var(--nav-active-rail); outline-offset: -2px; }
 
 /* ── segmented control ───────────────────────────────────────────────────── */
-.sw-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--color-muted-bg); }
+.sw-seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--color-border); }
 .sw-seg-item {
   display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 6px;
-  min-height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--color-muted);
+  min-height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--body, var(--color-text));
 }
-.sw-seg-item[aria-checked="true"] { background: var(--color-surface); color: var(--color-text); box-shadow: 0 1px 3px rgba(0, 0, 0, .16); }
+.sw-seg-item[aria-checked="true"] { background: var(--color-surface); color: var(--color-text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .16); }
 .sw-seg-item:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 @media (pointer: coarse) {
-  .sw-seg-item { min-height: 44px; min-width: 44px; }
+  .sw-seg-item { min-height: 44px; min-width: 44px; font-size: 15px; }
 }
 
 /* command search inside a sheet: the field stays put while the list scrolls */

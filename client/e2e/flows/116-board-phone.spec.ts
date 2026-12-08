@@ -108,6 +108,11 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await open(page);
     const before = (await read()).split("/")[0];
     await page.getByTestId(`task-card-menu-${taskId}`).click();
+    // the whole menu fits on screen, Delete included
+    await settled(page.getByTestId("task-card-action-sheet"));
+    await expect(page.getByTestId(`task-card-delete-${taskId}`)).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("task-card-action-cancel")).toBeInViewport({ ratio: 1 });
+    await page.getByTestId(`task-card-movecol-trigger-${taskId}`).click();
     await page.getByTestId(`task-card-movecol-in_progress-${taskId}`).click();
     await expect(page.getByTestId("undo-toast")).toContainText("to In progress");
     await expect.poll(read).toBe(`${before}/in_progress`);
@@ -127,8 +132,12 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await expect(sheet.getByTestId("filter-sheet-density")).toBeVisible();
     await expectTouchClean(page);
     await sheet.getByTestId("filter-sheet-session-done").click();
+    // two buttons of equal width at the foot
+    const [clear, done] = await Promise.all(["filter-sheet-clear", "filter-sheet-done"].map((id) => sheet.getByTestId(id).boundingBox()));
+    expect(Math.abs(clear!.width - done!.width)).toBeLessThanOrEqual(1);
     await sheet.getByTestId("filter-sheet-done").click();
-    await expect(page.getByTestId("phone-board-filter-dot")).toBeVisible();
+    await expect(page.getByTestId("phone-board-filter")).toHaveAttribute("data-active", "true");
+    await expect(page.getByTestId("phone-board-active")).toContainText("1 filter active");
     await expect(page.getByText("116-board task")).toHaveCount(0);
     await page.getByTestId("phone-board-filter").click();
     await sheet.getByTestId("filter-sheet-clear").click();
@@ -183,27 +192,57 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await page.reload();
     await expect(page.getByTestId("task-board-pipelines-lane")).toBeVisible();
     await expect(page.getByTestId("task-board-campaigns-lane")).toHaveCount(0);
-    await expect(page.getByTestId("phone-board-filter-dot")).toBeVisible();
+    await expect(page.getByTestId("phone-board-filter")).toHaveAttribute("data-active", "true");
     await expect(page.getByTestId("phone-board-filter")).toHaveAccessibleName(/campaigns hidden/);
   });
 
-  test("the list view gives each title the width of the screen", async ({ page, request }) => {
-    await request.patch(apiUrl(`/api/external/tasks/${board!.task.taskId}`), { data: { tags: ["alpha"] } });
+  test("the list view groups rows by column with the card's state and Launch button", async ({ page }) => {
     await open(page);
     await page.getByTestId("phone-board-filter").click();
-    await settled(page.getByTestId("board-filter-sheet"));
-    const tagMode = page.getByTestId("filter-sheet-tag-mode");
-    const wide = (await page.getByTestId("filter-sheet-view").boundingBox())!;
-    const inset = (await tagMode.boundingBox())!;
-    expect(Math.abs(inset.x - wide.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(inset.width - wide.width)).toBeLessThanOrEqual(2);
     await page.getByTestId("filter-sheet-view").getByRole("radio", { name: "List" }).click();
+    await expect(page.getByTestId("filter-sheet-sort-updated-desc")).toHaveAttribute("aria-checked", "true");
     await page.getByTestId("filter-sheet-done").click();
     const { taskId } = board!.task;
-    expect((await page.getByTestId(`task-list-cell-${taskId}-title`).boundingBox())!.width).toBeGreaterThan(300);
-    const menu = (await page.getByTestId(`task-list-menu-${taskId}`).boundingBox())!;
+    await expect(page.getByRole("region", { name: "Backlog" })).toBeVisible();
+    const row = page.getByTestId(`task-list-row-${taskId}`);
+    await expect(row.getByTestId("session-state")).toHaveText("draft");
+    const launch = row.getByTestId(`task-list-launch-${taskId}`).getByRole("button");
+    await expect(launch).toContainText("Launch");
+    const menu = (await row.getByTestId(`task-card-menu-${taskId}`).boundingBox())!;
     expect(menu.x + menu.width).toBeLessThanOrEqual(PHONE.width);
+    expect((await row.getByTestId(`task-list-title-${taskId}`).boundingBox())!.width).toBeGreaterThan(130);
     await expectTouchClean(page);
+  });
+
+  test("the status icon sits on the title's first line and the switch shows which column is on", async ({ page, request }) => {
+    const { taskId } = board!.task;
+    await request.patch(apiUrl(`/api/external/tasks/${taskId}`), {
+      data: { title: "A title long enough to run over two whole lines of a phone card" },
+    });
+    await open(page);
+    const offset = await page.getByTestId(`task-card-${taskId}`).evaluate((card) => {
+      const title = card.querySelector(".task-card-title")!;
+      const icon = title.previousElementSibling!.getBoundingClientRect();
+      const line = parseFloat(getComputedStyle(title).lineHeight);
+      return Math.abs(icon.top + icon.height / 2 - (title.getBoundingClientRect().top + line / 2));
+    });
+    expect(offset).toBeLessThanOrEqual(2);
+    const on = column(page, /Backlog/);
+    const off = column(page, /Done/);
+    await expect(on).toHaveCSS("font-weight", "600");
+    await expect(on).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(off).toHaveCSS("font-weight", "500");
+    await expect(off).toHaveCSS("color", "rgb(68, 64, 60)");
+  });
+
+  test("an opened lane that is cut fades at its edge", async ({ page }) => {
+    await open(page);
+    await page.getByTestId("campaign-strip-board-demo-toggle").click();
+    const body = page.getByTestId("task-board-campaigns-lane").locator(".board-lane-body");
+    await expect(body).toHaveAttribute("data-more", "true");
+    expect(await body.evaluate((el) => getComputedStyle(el).maskImage)).toContain("linear-gradient");
+    await body.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(body).not.toHaveAttribute("data-more");
   });
 
   test("the column reaches down to the tab bar", async ({ page }) => {
@@ -316,6 +355,27 @@ test.describe("board on a tablet", { tag: ["@FR-01.38"] }, () => {
     expect(await text.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
     await expect(page.getByTestId("column-draft")).toBeVisible();
     await expect(page.getByTestId("column-done")).toBeInViewport();
+  });
+
+  test("the Undo toast starts right of the icon rail and the focus ring in a dialog is teal", async ({ page }) => {
+    const { taskId } = board!.task;
+    await open(page);
+    await page.getByTestId(`task-card-menu-${taskId}`).click();
+    await page.getByTestId(`task-card-movecol-trigger-${taskId}`).click();
+    await page.getByTestId(`task-card-movecol-in_progress-${taskId}`).press("Enter");
+    const toast = (await page.getByTestId("undo-toast").boundingBox())!;
+    const rail = (await page.getByTestId("sidebar-inline").boundingBox())!;
+    expect(toast.x).toBeGreaterThanOrEqual(rail.x + rail.width);
+    // the card's ⋯ stays dark on its white card
+    const dots = page.getByTestId(`task-card-menu-${taskId}`).locator("svg");
+    expect(await dots.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(121, 113, 107)");
+    await page.getByTestId(`task-card-menu-${taskId}`).click();
+    await page.getByRole("menuitem", { name: "Edit task" }).click();
+    const close = page.getByTestId("edit-task-modal").getByRole("button", { name: "Close" });
+    await close.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(close).toHaveCSS("outline-color", "rgb(14, 122, 107)");
   });
 
   test("a lane can be hidden from the title bar's lane filter", async ({ page }) => {

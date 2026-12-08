@@ -1,9 +1,10 @@
 /*
  * BoardFilterSheet — the phone form of the board's title-bar controls: view,
- * row density, every filter of the desktop bar, and hiding the lanes
- * (FR-01.38). Styles: styles/board.css.
+ * density, every filter of the desktop bar, and hiding the lanes (FR-01.38).
+ * Each filter group starts with "All", as the desktop menus do.
+ * Styles: styles/board.css.
  */
-import { Check } from "lucide-react";
+import { Check, LayoutGrid, List } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { useBoardFilters } from "../../hooks/useBoardFilters";
@@ -18,6 +19,7 @@ import { Sheet } from "../common/Sheet";
 import { STATUS_FILTER_OPTIONS } from "./BoardStatusFilter";
 import { HIDE_LANE_LABEL } from "./LaneFilterMenu";
 import { LEAD_TAG_FILTER_OPTIONS } from "./LeadTagFilter";
+import { PHONE_LIST_SORTS, type PhoneListSort } from "./phoneListSort";
 import { useBoardFacets } from "./useBoardFacets";
 import type { TaskBoardView } from "./ViewToggle";
 
@@ -27,19 +29,24 @@ interface Props {
   filters: ReturnType<typeof useBoardFilters>;
   view: TaskBoardView;
   onViewChange: (view: TaskBoardView) => void;
+  sort: PhoneListSort;
+  onSortChange: (sort: PhoneListSort) => void;
 }
 
-function Row({ testId, checked, label, count, color, onClick }: {
+function Row({ testId, checked, label, count, color, radio, onClick }: {
   testId: string;
   checked: boolean;
   label: string;
   count?: number;
   color?: TaskStateColor;
+  radio?: boolean;
   onClick: () => void;
 }) {
   return (
-    <button type="button" role="checkbox" aria-checked={checked} className="sw-action" onClick={onClick} data-testid={testId}>
-      <span className="filter-check" aria-hidden="true">{checked && <Check size={16} />}</span>
+    <button type="button" role={radio ? "radio" : "checkbox"} aria-checked={checked} className="sw-action" onClick={onClick} data-testid={testId}>
+      <span className={radio ? "filter-check filter-check--radio" : "filter-check"} aria-hidden="true">
+        {checked && <Check size={14} strokeWidth={3} />}
+      </span>
       {color && <span className="filter-dot" style={{ backgroundColor: taskStateHex(color) }} aria-hidden="true" />}
       <span className="filter-label">{label}</span>
       {count !== undefined && <span className="filter-count">{count}</span>}
@@ -50,33 +57,37 @@ function Row({ testId, checked, label, count, color, onClick }: {
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div role="group" aria-label={title} className="sw-actions">
-      <div className="sw-action-heading">{title}</div>
+      <div className="filter-eyebrow">{title}</div>
       {children}
     </div>
   );
 }
 
-export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewChange }: Props) {
+export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewChange, sort, onSortChange }: Props) {
   const { stateOptions, tagOptions } = useBoardFacets(f);
   const { density, setDensity } = useDensity();
   const lanes = useBoardLanePrefs();
   // Same gate as the title-bar buttons: no assistants, nothing to filter by.
   const assistants = useOrgChartPresence() !== "absent";
+  const total = f.leadTagTotal;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Filters and view" initialDetent="full" testId="board-filter-sheet">
       <div className="filter-segment">
-        <span className="sw-action-heading">View</span>
+        <span className="filter-title">View</span>
         <SegmentedControl<TaskBoardView>
           label="View"
           value={view}
           onChange={onViewChange}
           testId="filter-sheet-view"
-          options={[{ value: "board", label: "Board" }, { value: "list", label: "List" }]}
+          options={[
+            { value: "board", label: <><LayoutGrid size={16} aria-hidden="true" />Board</> },
+            { value: "list", label: <><List size={16} aria-hidden="true" />List</> },
+          ]}
         />
       </div>
       <div className="filter-segment">
-        <span className="sw-action-heading">Rows</span>
+        <span className="filter-title">Density</span>
         <SegmentedControl<DensityMode>
           label="Row density"
           value={density}
@@ -86,7 +97,16 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
         />
       </div>
 
+      {view === "list" && (
+        <Group title="Sort">
+          {PHONE_LIST_SORTS.map((o) => (
+            <Row key={o.value} radio testId={`filter-sheet-sort-${o.value}`} checked={sort === o.value} label={o.label} onClick={() => onSortChange(o.value)} />
+          ))}
+        </Group>
+      )}
+
       <Group title="Session state">
+        <Row testId="filter-sheet-session-all" checked={f.statusFilter.size === 0} label="All" count={total} onClick={f.clearStatusFilter} />
         {STATUS_FILTER_OPTIONS.map((o) => (
           <Row
             key={o.value}
@@ -100,6 +120,7 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
       </Group>
 
       <Group title="Task state">
+        <Row testId="filter-sheet-state-all" checked={f.taskStateFilter.size === 0} label="All" count={total} onClick={f.clearTaskStateFilter} />
         {stateOptions.map((o) => (
           <Row
             key={o.value}
@@ -115,6 +136,9 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
 
       <Group title="Tags">
         {tagOptions.length === 0 && <p className="filter-empty">No tags yet — add some in a task's Edit dialog.</p>}
+        {tagOptions.length > 0 && (
+          <Row testId="filter-sheet-tag-all" checked={f.tagFilter.size === 0} label="All" count={total} onClick={f.clearTagFilter} />
+        )}
         {tagOptions.map((o) => (
           <Row
             key={o.value}
@@ -126,20 +150,24 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
           />
         ))}
         {tagOptions.length > 0 && (
-          <div className="filter-segment">
-            <SegmentedControl<TagMode>
-              label="Tag match"
-              value={f.tagMode}
-              onChange={f.setTagMode}
-              testId="filter-sheet-tag-mode"
-              options={[{ value: "any", label: "Any of the selected" }, { value: "all", label: "All of the selected" }]}
-            />
+          <div role="radiogroup" aria-label="Tag match" className="filter-mode" data-testid="filter-sheet-tag-mode">
+            {(["any", "all"] as TagMode[]).map((mode) => (
+              <Row
+                key={mode}
+                radio
+                testId={`filter-sheet-tag-mode-${mode}`}
+                checked={f.tagMode === mode}
+                label={mode === "any" ? "Any of the selected" : "All of the selected"}
+                onClick={() => f.setTagMode(mode)}
+              />
+            ))}
           </div>
         )}
       </Group>
 
       {assistants && (
         <Group title="Assistants">
+          <Row testId="filter-sheet-lead-all" checked={f.leadTagFilter.size === 0} label="All" count={total} onClick={f.clearLeadTagFilter} />
           {LEAD_TAG_FILTER_OPTIONS.map((o) => (
             <Row
               key={o.value}
@@ -167,7 +195,7 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
       </Group>
 
       <div className="filter-footer">
-        <button type="button" className="filter-clear" onClick={f.clearAllFilters} data-testid="filter-sheet-clear">
+        <button type="button" className="btn-outline" onClick={f.clearAllFilters} data-testid="filter-sheet-clear">
           Clear filters
         </button>
         <button type="button" className="btn-primary" onClick={() => onOpenChange(false)} data-testid="filter-sheet-done">

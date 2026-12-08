@@ -1,11 +1,12 @@
 /*
  * PhoneBoard — the Task Board on a phone (FR-01.38): one column at a time
  * behind the shared segmented control, a sideways swipe between columns, and
- * the filters in a sheet. Loading, error, empty and list view are the same
- * bodies as on the desktop (TaskBoardBody). No drag and drop here: with one
- * column on screen there is nowhere to drop; a card moves through its menu.
+ * the filters in a sheet. Loading, error and empty are the same bodies as on
+ * the desktop (TaskBoardBody); the list view has its own phone rows. No drag
+ * and drop here: with one column on screen there is nowhere to drop; a card
+ * moves through its menu.
  */
-import { SlidersHorizontal } from "lucide-react";
+import { Filter } from "lucide-react";
 import { useMemo, useState, type ComponentProps } from "react";
 
 import type { useBoardFilters } from "../../hooks/useBoardFilters";
@@ -15,6 +16,8 @@ import { SegmentedControl } from "../common/SegmentedControl";
 import { useSwipe } from "../common/useSwipe";
 import { BoardFilterSheet } from "./BoardFilterSheet";
 import { groupByColumn } from "./boardGrouping";
+import type { PhoneListSort } from "./phoneListSort";
+import { PhoneTaskList } from "./PhoneTaskList";
 import { TaskBoardBody } from "./TaskBoardBody";
 import { TaskCard } from "./TaskCard";
 import type { TaskBoardView } from "./ViewToggle";
@@ -42,6 +45,7 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const columns = useMemo(() => groupByColumn(body.filteredTasks), [body.filteredTasks]);
   const lanes = useBoardLanePrefs();
+  const [sort, setSort] = useState<PhoneListSort>("updated-desc");
 
   const setColumn = (next: BoardColumn) => {
     setColumnState(next);
@@ -52,8 +56,8 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
     }
   };
 
-  const showColumn =
-    body.view === "board" && !body.isLoading && !body.tasksError && !body.noFilterMatches && body.projectFiltered.length > 0;
+  const ready = !body.isLoading && !body.tasksError && !body.noFilterMatches && body.projectFiltered.length > 0;
+  const showColumn = ready && body.view === "board";
 
   const swipe = useSwipe({
     onSwipe: (direction) => {
@@ -62,11 +66,15 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
     },
   });
 
-  const filtered =
-    filters.statusFilter.size + filters.taskStateFilter.size + filters.tagFilter.size + filters.leadTagFilter.size > 0 ||
-    filters.claimFilter;
+  const picked =
+    filters.statusFilter.size + filters.taskStateFilter.size + filters.tagFilter.size + filters.leadTagFilter.size +
+    (filters.claimFilter ? 1 : 0);
+  const search = filters.search.trim();
+  const active = [search ? `search “${search}”` : "", picked ? `${picked} ${picked === 1 ? "filter" : "filters"}` : ""]
+    .filter(Boolean)
+    .join(", ");
   const hidden = BOARD_LANE_IDS.filter((id) => lanes[id].hidden);
-  const note = [filtered ? "filters active" : "", hidden.length ? `${hidden.join(" and ")} hidden` : ""]
+  const note = [active ? "filters active" : "", hidden.length ? `${hidden.join(" and ")} hidden` : ""]
     .filter(Boolean)
     .join(", ");
 
@@ -100,10 +108,18 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
           onClick={() => setSheetOpen(true)}
           data-testid="phone-board-filter"
         >
-          <SlidersHorizontal size={18} aria-hidden="true" />
-          {note && <span className="phone-board-filter-dot" data-testid="phone-board-filter-dot" />}
+          <Filter size={20} aria-hidden="true" />
         </button>
       </div>
+
+      {active && (
+        <div className="phone-board-active" data-testid="phone-board-active">
+          <span>{active} active</span>
+          <button type="button" onClick={filters.clearAllFilters} data-testid="phone-board-clear">
+            Clear filters
+          </button>
+        </div>
+      )}
 
       {showColumn ? (
         <section
@@ -114,11 +130,15 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
           style={swipe.style}
           {...swipe.handlers}
         >
-          {columns[column].length === 0 && <div className="phone-board-none">Nothing here</div>}
+          {columns[column].length === 0 && (
+            <div className="phone-board-none">{active ? "No tasks match" : "Nothing here yet"}</div>
+          )}
           {columns[column].map((t) => (
             <TaskCard key={t.taskId} task={t} />
           ))}
         </section>
+      ) : ready ? (
+        <PhoneTaskList tasks={body.filteredTasks} labels={LABEL} sort={sort} />
       ) : (
         <TaskBoardBody {...body} />
       )}
@@ -129,6 +149,8 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
         filters={filters}
         view={body.view}
         onViewChange={onViewChange}
+        sort={sort}
+        onSortChange={setSort}
       />
     </div>
   );
