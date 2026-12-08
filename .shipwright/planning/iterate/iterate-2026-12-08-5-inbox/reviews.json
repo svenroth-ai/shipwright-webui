@@ -151,142 +151,49 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 8,
+      "findings_count": 1,
       "findings": [
         {
           "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/common/DetailFrame.tsx",
-          "line": 50,
-          "finding": "Escape closes the side panel wherever focus is on the page.",
-          "suggestion": "Close only when focus is in the panel or on its row.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/src/pages/inbox/AssistantItems.tsx",
-          "line": 110,
-          "finding": "declineAs ternary in the mouse-only zone has an unreachable dialog branch.",
-          "suggestion": "Drop the ternary.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
           "category": "architecture",
-          "file": "client/src/styles/inbox-detail.css",
-          "line": 13,
-          "finding": "Layout styles are keyed to test ids.",
-          "suggestion": "Use semantic class names.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "architecture",
-          "file": "client/src/components/assistant-items/DeclineReason.tsx",
-          "line": 113,
-          "finding": "Dialog frame class string with hex fallbacks is duplicated.",
-          "suggestion": "One shared class.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/src/styles/inbox-cards.css",
+          "file": "(whole diff)",
           "line": 1,
-          "finding": "The phone ground colour is written out twice.",
-          "suggestion": "One custom property.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "client/src/components/assistant-items/useItemDecision.ts",
-          "line": 52,
-          "finding": "A shared failure shows on row and details and never ends.",
-          "suggestion": "Show once, bind to revision (fixed).",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/pages/inbox/ReminderDetailDialog.tsx",
-          "line": 70,
-          "finding": "Closing details drops the row's picked snooze day.",
-          "suggestion": "Forget only the open flag (fixed).",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/common/DetailFrame.tsx",
-          "line": 47,
-          "finding": "Focus fallback does not check that the neighbour is focusable.",
-          "suggestion": "Rejected: folded rows are not in the DOM.",
+          "finding": "Extraction refactors share commits with the feature work.",
+          "suggestion": "Accepted: the unit lands as one squash commit.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T12:48:40.468435+00:00",
+      "completed_at": "2026-12-08T22:01:13.753765+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "ff74d8d53351888bab46897c690f7493b0c14009"
+      "reviewer_notes": "At 2df4a5cd1 all other findings are resolved."
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 4,
+      "findings_count": 1,
       "findings": [
         {
-          "severity": "medium",
-          "category": "concurrency",
-          "file": "client/src/components/common/DetailFrame.tsx",
-          "line": null,
-          "finding": "Deciding from details scrolled the list to the top.",
-          "suggestion": "Focus the neighbour without scrolling (fixed).",
-          "source": "doubt-reviewer"
-        },
-        {
           "severity": "low",
-          "category": "concurrency",
-          "file": "client/src/components/assistant-items/useItemDecision.ts",
+          "category": "boundary & contract",
+          "file": null,
           "line": null,
-          "finding": "A refusal arriving after a device turn was lost.",
-          "suggestion": "Keep the failure per item (fixed).",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "state",
-          "file": "client/src/pages/inbox/ReminderDetailDialog.tsx",
-          "line": null,
-          "finding": "Snooze drafts stayed stale.",
-          "suggestion": "Drop them with the details and the entry (fixed).",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "state",
-          "file": "client/src/components/assistant-items/useItemDecision.ts",
-          "line": null,
-          "finding": "The stored failure lived for the whole session and showed twice.",
-          "suggestion": "Bind to revision, clear on leave, show once (fixed).",
+          "finding": "Claim under doubt: every revealed swipe button is fully visible — With browser text scaling of about 140% the outermost left-swipe button can be clipped.",
+          "suggestion": "Accepted by the orchestrator: needs text scaling, never affects Approve, and the three-dot menu offers every action unclipped.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T12:48:40.683420+00:00",
+      "completed_at": "2026-12-08T22:01:13.978318+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "ff74d8d53351888bab46897c690f7493b0c14009"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -401,76 +308,74 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T12:46:21.358249+00:00",
+      "completed_at": "2026-12-08T22:01:13.561103+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "ff74d8d53351888bab46897c690f7493b0c14009",
       "ac_verdicts": [
         {
           "ac": "item-1",
           "verdict": "matches",
-          "diff_location": "client/src/styles/row-card.css:72",
-          "reason": "Zone keeps its space and is hidden until hover or focus; height unchanged.",
+          "diff_location": "client/src/styles/row-card.css",
+          "reason": "Mouse actions appear on hover or focus in their own track.",
           "weakens": false
         },
         {
           "ac": "item-2",
           "verdict": "matches",
-          "diff_location": "client/src/components/common/RowCard.tsx:65",
-          "reason": "Menu and swipe get the same action list; a swipe only reveals.",
+          "diff_location": "client/src/components/common/SwipeRow.tsx",
+          "reason": "Swipe and menu offer the same actions; each runs only on its own tap.",
           "weakens": false
         },
         {
           "ac": "item-3",
           "verdict": "matches",
-          "diff_location": "client/src/hooks/useDetailPanel.ts",
-          "reason": "Panel on expanded or medium landscape; Escape returns focus.",
+          "diff_location": "client/src/styles/inbox-detail.css",
+          "reason": "Panel right of the list on desktop and sideways tablet; Escape returns focus.",
           "weakens": false
         },
         {
           "ac": "item-4",
           "verdict": "matches",
-          "diff_location": "client/src/components/assistant-items/DeclineReason.tsx",
-          "reason": "Typed text held in a draft keyed by item and revision.",
+          "diff_location": "client/src/components/common/DetailFrame.tsx",
+          "reason": "Bottom sheet on phone and upright tablet; drafts kept.",
           "weakens": false
         },
         {
           "ac": "item-5",
           "verdict": "matches",
-          "diff_location": "client/src/components/reminders/NewReminderDialog.tsx",
-          "reason": "FormDialog with sheetOnTouch, same fields.",
+          "diff_location": "client/src/components/common/FormDialog.tsx",
+          "reason": "New reminder is a sheet on the phone only, as the operator decided.",
           "weakens": false
         },
         {
           "ac": "item-6",
           "verdict": "matches",
           "diff_location": "client/src/components/assistant-items/DeclineReason.tsx",
-          "reason": "Non-empty reason required; sends only on Decline.",
+          "reason": "Reason required; only the Decline button submits.",
           "weakens": false
         },
         {
           "ac": "FR-01.71.AC53",
           "verdict": "matches",
-          "diff_location": "client/src/components/common/RowCard.tsx:65",
-          "reason": "Drops 'visible without hovering on a phone', as the unit asks.",
+          "diff_location": "client/src/pages/inbox/AssistantItems.tsx",
+          "reason": "Actions on hover or focus, three dots or swipe.",
           "weakens": true
         },
         {
           "ac": "FR-01.76.AC01",
           "verdict": "matches",
-          "diff_location": "client/src/styles/inbox-reminders.css:11",
-          "reason": "Grey reminder chip, orange parked chip.",
+          "diff_location": "client/src/styles/inbox-reminders.css",
+          "reason": "Grey reminder chip and orange parked chip.",
           "weakens": false
         },
         {
           "ac": "FR-01.76.AC02",
           "verdict": "matches",
-          "diff_location": "client/src/pages/inbox/ReminderRow.tsx:118",
-          "reason": "Hover or focus with a mouse, three dots or swipe on touch.",
+          "diff_location": "client/src/pages/inbox/ReminderRow.tsx",
+          "reason": "Done, Snooze and Start task on hover, three dots or swipe.",
           "weakens": true
         }
       ]
