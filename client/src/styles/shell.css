@@ -11,13 +11,6 @@
   outline-offset: -2px;
 }
 
-/* the notch strip above a phone's title bar */
-.shell-safe-top {
-  flex-shrink: 0;
-  height: var(--safe-t);
-  background: var(--taupe);
-}
-
 /* ── tab bar ─────────────────────────────────────────────────────────────── */
 .tab-bar {
   display: flex;

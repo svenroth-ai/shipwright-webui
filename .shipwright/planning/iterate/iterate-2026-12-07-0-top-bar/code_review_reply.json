@@ -1,0 +1,21 @@
+{
+ "section": "iterate-2026-12-07-0-top-bar",
+ "review": [
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/styles/safe-area.css",
+   "line": 41,
+   "finding": "The title-bar colour is reached through two tokens (--color-sidebar-bg and --taupe); a unit test fences their equality.",
+   "suggestion": "Use one token for both rules, keep the fence."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/styles/safe-area.css",
+   "line": 39,
+   "finding": "The coarse-pointer branch also darkens the page background in normal touch browser tabs; the /preview Suspense fallback is briefly dark on touch.",
+   "suggestion": "Record as intended or narrow to standalone."
+  }
+ ]
+}

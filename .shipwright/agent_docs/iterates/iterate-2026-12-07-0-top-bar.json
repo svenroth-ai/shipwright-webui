@@ -1,0 +1,86 @@
+{
+  "run_id": "iterate-2026-12-07-0-top-bar",
+  "date": "2026-12-07T23:49:46.111958Z",
+  "event_at": "2026-12-07T23:23:32.055150+00:00",
+  "type": "bug",
+  "complexity": "medium",
+  "prior_source": "history",
+  "branch": "iterate/campaign-mobile-app--0",
+  "spec": ".shipwright/planning/iterate/iterate-2026-12-07-0-top-bar/spec-sanitized.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-07-0-top-bar",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "the start page declares the default status-bar style",
+        "disposition": "tested",
+        "evidence": "src/styles/top-bar.test.ts PASSED; e2e/flows/115-top-bar.spec.ts PASSED"
+      },
+      {
+        "behavior": "theme colour, manifest colours and the rail token equal the title bar colour",
+        "disposition": "tested",
+        "evidence": "src/styles/top-bar.test.ts PASSED"
+      },
+      {
+        "behavior": "with a top inset the strip has the title bar colour and title bar and rail start below it (390, 820, 1180 touch)",
+        "disposition": "tested",
+        "evidence": "115-top-bar.spec.ts reaches-the-top-edge PASSED"
+      },
+      {
+        "behavior": "on touch the page behind the app has the title bar colour",
+        "disposition": "tested",
+        "evidence": "115-top-bar.spec.ts page-behind-the-app PASSED"
+      },
+      {
+        "behavior": "desktop with a mouse is unchanged",
+        "disposition": "tested",
+        "evidence": "115-top-bar.spec.ts desktop PASSED"
+      },
+      {
+        "behavior": "terminal typing gives up the top inset on a phone only",
+        "disposition": "tested",
+        "evidence": "115-top-bar.spec.ts phone-only PASSED"
+      },
+      {
+        "behavior": "an installed window with a fine pointer gets the dark page (standalone media feature)",
+        "disposition": "untestable",
+        "reason_code": "requires-physical-device",
+        "reason": "Chromium does not emulate display-mode; the rule is fenced at the source"
+      },
+      {
+        "behavior": "the installed app on iPhone and iPad shows no white line and a readable clock and battery",
+        "disposition": "untestable",
+        "reason_code": "requires-physical-device",
+        "reason": "only iOS and iPadOS draw the status bar"
+      }
+    ],
+    "counts": {
+      "testable": 6,
+      "tested": 6,
+      "untestable": 2,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 2,
+      "covered_acs": 2
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- --reporter=line,json 115-top-bar 113-mobile-shell 112-touch-foundations title-bar-full-bleed",
+    "exit_code": 0,
+    "tests_run": 51,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--0\\.shipwright\\runs\\iterate-2026-12-07-0-top-bar\\surface_verification.log",
+    "timestamp": "2026-12-07T23:49:30.806Z",
+    "attempts": 1
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_shared_infra"
+  ]
+}

@@ -64,7 +64,6 @@ export function MainLayout() {
         data-density={density}
         className="flex-1 min-w-0 flex flex-col overflow-hidden bg-[var(--color-background)]"
       >
-        {isPhone && <div className="shell-safe-top" />}
         <DiagnosticsBanner />
         {/* Weather-Deck scene layer (A03, FR-01.48): one signature backdrop on
             every route. The photo plate is frozen; `.scene-fore` is the scroller
