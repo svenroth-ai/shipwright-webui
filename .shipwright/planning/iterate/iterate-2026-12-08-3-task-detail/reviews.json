@@ -185,7 +185,7 @@
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 6,
+      "findings_count": 11,
       "findings": [
         {
           "severity": "medium",
@@ -240,17 +240,62 @@
           "finding": "Claim under doubt: Only a rotation or resize resets the Mission column choice — A pinch zoom may change window.innerWidth in Safari (round 2, not verified on a device).",
           "suggestion": "Rebutted pending a device check; at most one transient open/closed choice is reset. Listed as an open item.",
           "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "follow-up delta",
+          "file": "client/src/styles/task-detail.css",
+          "line": null,
+          "finding": "Claim under doubt: No rule reaches a mouse user — Round 3, on the visual-review fixes.",
+          "suggestion": "Kept on purpose for a mouse window under 1024px (it gets the tablet look); header comment corrected.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "follow-up delta",
+          "file": "client/src/styles/task-detail.css",
+          "line": null,
+          "finding": "Claim under doubt: Two key rows leave a usable terminal with the keyboard open — Round 3, on the visual-review fixes.",
+          "suggestion": "Fixed: a screen up to 500px high keeps one scrolling row.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "follow-up delta",
+          "file": "client/src/styles/task-detail.css",
+          "line": null,
+          "finding": "Claim under doubt: The phone Info body has no extra padding — Round 3, on the visual-review fixes.",
+          "suggestion": "Fixed: the tablet padding excludes the phone.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "follow-up delta",
+          "file": "client/src/styles/task-detail.css",
+          "line": null,
+          "finding": "Claim under doubt: Notices always sit above the key bar — Round 3, on the visual-review fixes.",
+          "suggestion": "Commented at the value.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "follow-up delta",
+          "file": "client/src/styles/task-detail.css",
+          "line": null,
+          "finding": "Claim under doubt: Ten keys fit at every phone width — Round 3, on the visual-review fixes.",
+          "suggestion": "Fixed: smaller side padding on the keys.",
+          "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T04:06:51.085728+00:00",
+      "completed_at": "2026-12-08T04:40:58.646164+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "037001212e1e6bffe0775d4b223133cb70fd6ef0"
+      "reviewed_commit": "102c559736145ffc79429d75be854acad1691570"
     },
     "external_code": {
       "review_type": "external_code",

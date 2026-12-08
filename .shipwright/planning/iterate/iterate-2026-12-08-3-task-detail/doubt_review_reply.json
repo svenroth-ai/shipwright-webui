@@ -48,6 +48,46 @@
    "disproof_attempt": "A pinch zoom may change window.innerWidth in Safari (round 2, not verified on a device).",
    "file": "client/src/hooks/useTaskDetailLayout.ts",
    "what_would_resolve_it": "Rebutted pending a device check; at most one transient open/closed choice is reset. Listed as an open item."
+  },
+  {
+   "severity": "medium",
+   "lens": "follow-up delta",
+   "claim_under_doubt": "No rule reaches a mouse user",
+   "disproof_attempt": "Round 3, on the visual-review fixes.",
+   "file": "client/src/styles/task-detail.css",
+   "what_would_resolve_it": "Kept on purpose for a mouse window under 1024px (it gets the tablet look); header comment corrected."
+  },
+  {
+   "severity": "medium",
+   "lens": "follow-up delta",
+   "claim_under_doubt": "Two key rows leave a usable terminal with the keyboard open",
+   "disproof_attempt": "Round 3, on the visual-review fixes.",
+   "file": "client/src/styles/task-detail.css",
+   "what_would_resolve_it": "Fixed: a screen up to 500px high keeps one scrolling row."
+  },
+  {
+   "severity": "low",
+   "lens": "follow-up delta",
+   "claim_under_doubt": "The phone Info body has no extra padding",
+   "disproof_attempt": "Round 3, on the visual-review fixes.",
+   "file": "client/src/styles/task-detail.css",
+   "what_would_resolve_it": "Fixed: the tablet padding excludes the phone."
+  },
+  {
+   "severity": "low",
+   "lens": "follow-up delta",
+   "claim_under_doubt": "Notices always sit above the key bar",
+   "disproof_attempt": "Round 3, on the visual-review fixes.",
+   "file": "client/src/styles/task-detail.css",
+   "what_would_resolve_it": "Commented at the value."
+  },
+  {
+   "severity": "low",
+   "lens": "follow-up delta",
+   "claim_under_doubt": "Ten keys fit at every phone width",
+   "disproof_attempt": "Round 3, on the visual-review fixes.",
+   "file": "client/src/styles/task-detail.css",
+   "what_would_resolve_it": "Fixed: smaller side padding on the keys."
   }
  ]
 }
