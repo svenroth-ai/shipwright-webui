@@ -31,7 +31,7 @@ import { ApiError } from "../../../lib/externalApi";
 import { fromSurfaceText, toSurfaceText } from "../../../lib/rawTextFidelity";
 import { MermaidCodeBlockView } from "./MermaidCodeBlockView";
 import { MarkdownDiffView } from "./MarkdownDiffView";
-import { MarkdownEditorToolbar } from "./MarkdownEditorToolbar";
+import { MarkdownEditorTools } from "./MarkdownEditorTools";
 import { MarkdownEditorHeader } from "./MarkdownEditorHeader";
 import { MarkdownEditorBanners } from "./MarkdownEditorBanners";
 import { MarkdownEditorFooter } from "./MarkdownEditorFooter";
@@ -230,11 +230,12 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
           aria-describedby={undefined}
           onEscapeKeyDown={keepDraft}
           onInteractOutside={keepDraft}
-          className="fixed left-1/2 top-1/2 z-50 flex h-[90vh] w-[min(1100px,92vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+          className="mde-dialog fixed left-1/2 top-1/2 z-50 flex h-[90vh] w-[min(1100px,92vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
           data-testid="markdown-editor-modal"
         >
           <MarkdownEditorHeader path={source.title} busy={busy} />
 
+          <div className="mde-notices">
           <MarkdownEditorBanners
             phase={phase}
             warnings={warnings}
@@ -248,9 +249,10 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
           {raw && stash !== null && (phase === "editing" || phase === "diff" || phase === "load_error") && (
             <DraftStashBar draft={fromSurfaceText(original.current, stash)} onPutBack={phase === "load_error" ? undefined : putBack} />
           )}
+          </div>
 
-          {!raw && showEditor && <MarkdownEditorToolbar editor={editor} />}
-          <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          {!raw && showEditor && <MarkdownEditorTools editor={editor} />}
+          <div className="mde-body flex min-h-0 flex-1 flex-col md:flex-row">
             <div className="min-h-0 min-w-0 flex-1 overflow-auto p-4">
               <EditorLoadState phase={phase} errorMsg={errorMsg} />
               {phase === "diff" ? (
@@ -271,7 +273,7 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
             {aside}
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-[var(--color-border,#e0dbd4)] px-4 py-2.5">
+          <div className="mde-foot flex items-center justify-end gap-2 border-t border-[var(--color-border,#e0dbd4)] px-4 py-2.5">
             <MarkdownEditorFooter
               phase={phase}
               busy={busy}

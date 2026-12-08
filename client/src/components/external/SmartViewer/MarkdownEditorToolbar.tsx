@@ -122,7 +122,7 @@ export function MarkdownEditorToolbar({ editor }: { editor: Editor | null }) {
   return (
     <>
     <div
-      className="flex flex-wrap items-center gap-0.5 border-b border-[var(--color-border,#e0dbd4)] px-3 py-1.5"
+      className="mde-row flex flex-wrap items-center gap-0.5 border-b border-[var(--color-border,#e0dbd4)] px-3 py-1.5"
       data-testid="md-editor-toolbar"
       role="toolbar"
       aria-label="Formatierung"
