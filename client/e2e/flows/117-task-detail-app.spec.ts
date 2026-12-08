@@ -187,17 +187,19 @@ test.describe("desktop", { tag: ["@FR-01.38"] }, () => {
 
   test("no tab label is clipped from 600 to 1440px", async ({ page }) => {
     await openTask(page);
-    const offenders: string[] = [];
     for (const width of [600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const tab of ["mission-tab-files", "mission-tab-mission"]) {
         await page.getByTestId(tab).click();
-        const clipped = await clippedLabels(page);
-        const over = await noSidewaysScroll(page);
-        if (clipped.length || over > 0) offenders.push(`${width} ${tab}: ${clipped.join(",")} overflow ${over}`);
+        // The panel library applies a new column size a frame later: judge the settled layout.
+        await expect
+          .poll(async () => ({ clipped: await clippedLabels(page), overflow: Math.max(0, await noSidewaysScroll(page)) }), {
+            message: `${width} ${tab}`,
+            timeout: 5_000,
+          })
+          .toEqual({ clipped: [], overflow: 0 });
       }
     }
-    expect(offenders).toEqual([]);
   });
 
   test("a Ship's Log style link opens Mission without changing the saved tab", async ({ page }) => {
