@@ -34,6 +34,12 @@ html[data-input="touch"] .board-rail { align-items: stretch; }
 }
 .board-lane-count { font-weight: 600; letter-spacing: 0; }
 .board-lane-body { display: flex; flex-direction: column; }
+/* phone: an opened lane gives way and scrolls, so the column keeps its room */
+html[data-width="compact"] .board-lane { flex-shrink: 1; min-height: 48px; }
+html[data-width="compact"] .board-lane-head { flex-shrink: 0; }
+html[data-width="compact"] .board-lane-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+html[data-width="compact"] .board-lane-body > * { flex-shrink: 0; }
+html[data-width="compact"] .board-stone > .phone-board { min-height: 45%; }
 
 .lane-strip { display: flex; flex-direction: column; gap: 8px; }
 .lane-strip-row {

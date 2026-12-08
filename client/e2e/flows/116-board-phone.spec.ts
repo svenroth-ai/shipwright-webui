@@ -143,6 +143,19 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await expectLanesRemembered(page);
   });
 
+  test("an opened pipeline card scrolls in its lane and leaves the column its room", async ({ page }) => {
+    await open(page);
+    await page.getByTestId("campaign-strip-board-demo-toggle").click();
+    await page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).click();
+    expect((await page.getByTestId("phone-board-pane").boundingBox())!.height).toBeGreaterThan(150);
+    expect(await page.evaluate(() => document.querySelector(".scene-fore")!.scrollTop)).toBe(0);
+    const spill = await page.evaluate(() => {
+      const el = document.querySelector(".scene-fore")!;
+      return el.scrollHeight - el.clientHeight;
+    });
+    expect(spill).toBeLessThanOrEqual(0);
+  });
+
   test("a lane hidden in the filter stays hidden, and the filter button says so", async ({ page }) => {
     await open(page);
     await page.getByTestId("phone-board-filter").click();
@@ -238,6 +251,17 @@ test.describe("board on a tablet", { tag: ["@FR-01.38"] }, () => {
     await page.reload();
     await expect(page.getByTestId("task-board-campaigns-lane")).toBeVisible();
     await expect(page.getByTestId("task-board-pipelines-lane")).toHaveCount(0);
+  });
+});
+
+test.describe("board in a narrow mouse window", { tag: ["@FR-01.38"] }, () => {
+  test.use({ viewport: { width: 1024, height: 768 } });
+
+  test("gets the tablet board below 1200px, as the shell does", async ({ page }) => {
+    await open(page);
+    await expect(page.getByTestId("campaign-strip-board-demo")).toBeVisible();
+    await expect(page.getByTestId("board-lane-filter-trigger")).toBeVisible();
+    await expect(page.getByTestId("column-draft")).toBeVisible();
   });
 });
 

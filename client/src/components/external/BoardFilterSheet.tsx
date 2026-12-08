@@ -12,7 +12,6 @@ import { useOrgChartPresence } from "../../hooks/useOrgChartPresence";
 import { BOARD_LANE_IDS, setLanePref, useBoardLanePrefs } from "../../lib/boardLanePrefs";
 import type { TagMode } from "../../lib/boardFilterModel";
 import type { ExternalTaskState } from "../../lib/externalApi";
-import { LEAD_WAIT_TAG_PREFIX } from "../../lib/leadTags";
 import { taskStateHex, type TaskStateColor } from "../../lib/taskStates";
 import { SegmentedControl } from "../common/SegmentedControl";
 import { Sheet } from "../common/Sheet";
@@ -149,13 +148,6 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
               onClick={() => f.toggleLeadTag(o.value)}
             />
           ))}
-          {/* The desktop's one-click "waiting" button is the same filter as above. */}
-          <Row
-            testId="filter-sheet-waiting"
-            checked={f.leadTagFilter.has(LEAD_WAIT_TAG_PREFIX)}
-            label="Only tasks waiting on the PO"
-            onClick={() => f.toggleLeadTag(LEAD_WAIT_TAG_PREFIX)}
-          />
           <Row testId="filter-sheet-claimed" checked={f.claimFilter} label="Only claimed tasks" onClick={f.toggleClaim} />
         </Group>
       )}

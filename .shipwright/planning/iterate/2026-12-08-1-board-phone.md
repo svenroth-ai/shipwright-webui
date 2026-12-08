@@ -40,6 +40,8 @@ Not built, or different, with reason:
   the next step and the opened card launches it.
 - Undo only on phone and tablet; none for a move that reopens or ends a session, nor for the menu's
   "Move to backlog" and "Close" (they change the session state, which a column move cannot restore).
+- A mouse window of 600 to 1199 px gets the tablet board (lane strips, lane filter, Undo, narrow bottom
+  gap), because the shell already treats that width as a tablet; "desktop unchanged" holds from 1200 px.
 - No drag and drop on the phone: with one column on screen there is nowhere to drop.
 - A window between 600 and 767 px (not a phone) keeps the side-scrolling columns.
 - No Undo for a move whose way back would put the card into Done (Done has its own question).
