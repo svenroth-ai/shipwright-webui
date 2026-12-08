@@ -300,126 +300,72 @@
     "external_code": {
       "review_type": "external_code",
       "status": "completed",
-      "findings_count": 12,
+      "findings_count": 6,
       "findings": [
         {
-          "severity": "medium",
+          "severity": "high",
           "category": "bug",
-          "file": "client/src/components/external/TaskDetailThreePane.tsx (~line 168–175, `handleRightDrag`)",
+          "file": "client/src/components/external/TaskDetailThreePane.tsx (line ~117, `rightPx = effRightCollapsed || overlayRight ? 0 : ...`)",
           "line": null,
-          "finding": "handleLeftDrag` was updated to bail on tablet (`if (compact || tablet || ...) return;`), but `handleRightDrag` was not — it still only guards `compact || layout.rightCollapsed || maxed`. On a tablet with the right card open (e.g. 1180×820 touch), the right splitter is visible and draggable, and dragging it calls `layout.setRightWidth((sizePct/100)total)`, silently writing the persisted desktop width preference — exactly the invariant the change claims to protect (\"never written to the persisted desktop preference\"). It's also a no-op visually, since `rightPx` is fixed at `TABLET_RIGHT_PX` on tablet, so the drag feels broken while polluting desktop prefs.",
-          "suggestion": "Add `tablet` to the `handleRightDrag` guard (mirror `handleLeftDrag`), and extend the persistence test to also assert `STORAGE_KEYS.rightWidth` is untouched after a right-splitter drag.",
+          "finding": "When `overlayRight` is true, `rightPx` is forced to 0, which makes `rightPct = clampPct(0, 0, 50) = 0`. If the Panel's width is applied via inline style (as the percentage math suggests), the inline `width: 0%` will beat the `.task-right-overlay { width: 280px; }` class rule in task-detail.css, rendering the \"overlay\" card with zero width — i.e., the button opens a card that is invisible.",
+          "suggestion": "Either skip the inline width for the overlay case (apply widths only when `!overlayRight`), or add `!important` / an inline override so the CSS width actually takes effect. Add a test asserting the rendered overlay has non-zero width.",
           "source": "external-review"
         },
         {
           "severity": "medium",
           "category": "test",
-          "file": "client/src/components/external/TaskDetailThreePane.tablet.test.tsx (\"never writes the persisted desktop preference…\")",
+          "file": "client/src/components/external/TaskDetailThreePane.tablet.test.tsx (line ~40)",
           "line": null,
-          "finding": "The test fires keyboard events on both splitters and clicks the viewer toggle, but only asserts `leftWidth` and `rightCollapsed`. It does not assert `rightWidth`, and never performs a pointer drag — so the `handleRightDrag` persistence bug above would pass this test untouched. The keyboard case is also weak because `useSplitterKeydown` now early-returns on tablet (left side shown in the diff), so the assertions can pass vacuously.",
-          "suggestion": "Assert `rightWidth` is unchanged too, and add a drag simulation (pointerdown/move/up) on `splitter-right` at 1180 tablet.",
+          "finding": "The overlay behavior (`task-right-overlay` class, zero right width, absolute positioning, hidden splitter) has no test asserting any of it. The tablet test covers \"right card starts closed, openable by its button\" but nothing verifies the opened card overlays rather than resizes, or that the terminal keeps its width. The only new test changes are `@covers` comment tags, which pass regardless of implementation correctness.",
+          "suggestion": "Add assertions that, with `rightStartsOpen: false` and the card opened, the right pane gets `task-right-overlay` (or an equivalent observable), the right splitter is absent, and the center/terminal width is unchanged.",
           "source": "external-review"
         },
         {
           "severity": "medium",
-          "category": "regression",
-          "file": "client/src/components/external/compactPane.ts (`compactPaneA11y`) / TaskDetailThreePane.tsx Panel props",
+          "category": "edge-case",
+          "file": "client/src/styles/task-detail.css (`.term-keys { display: grid; ... }` now unconditional)",
           "line": null,
-          "finding": "The old `compactPaneA11y` gave inactive phone panes `role=\"tabpanel\"` + `aria-labelledby` pointing at the tab buttons (`workspace-tab-left` etc.), wiring the tablist to its panels. The new version drops both the `tabpanel` role and the labelling, and the tab bar itself is now a `SegmentedControl` (radios), so on a phone the panes are inert divs with no panel semantics and no name. The `workspace-tab-` element ids are also gone. Any consumer (a11y audit, or specs targeting those ids) relying on that wiring regresses.",
-          "suggestion": "Restore `role=\"tabpanel\"`/`aria-labelledby` on the phone panes (labelled by the SegmentedControl items, e.g. via `id` on each radio) or confirm no remaining consumer references `workspace-tab-`.",
-          "source": "external-review"
-        },
-        {
-          "severity": "low",
-          "category": "bug",
-          "file": "client/src/components/external/TaskDetailHeader/HeaderMenuSheet.tsx (`select`)",
-          "line": null,
-          "finding": "The `toggle-debug` entry is `keepOpen` in the dropdown (the menu stays open and the label flips), but the sheet path ignores `keepOpen` entirely: it closes the sheet and runs the action after 80 ms. On a phone, toggling session details always dismisses the menu. Not a crash, but the model's own `keepOpen` contract is silently unimplemented in one of its two renderers.",
-          "suggestion": "In the sheet's `select`, honor `entry.keepOpen` by running immediately without `onOpenChange(false)` (or drop `keepOpen` from the model if the sheet behavior is intended).",
+          "finding": "The 5-column grid for `.term-keys` was previously scoped to `html[data-width=\"compact\"]` and is now global. The comment says the bar renders on touch only, but nothing in the CSS enforces that — if the key bar ever renders on a non-touch surface (e.g., a small desktop window, per the new \"narrower mouse window gets the tablet look\" behavior stated in the file header), desktop gets the phone key grid uninvited. Similarly, the `@media (max-height: 500px)` flex-row fallback now applies everywhere.",
+          "suggestion": "Scope the rule to `html[data-input=\"touch\"]` (or the attribute that actually gates the bar's rendering) so the layout change is guaranteed to follow the component, not just the comment.",
           "source": "external-review"
         },
         {
           "severity": "low",
           "category": "edge-case",
-          "file": "client/src/pages/TaskDetailPage.tsx (`parseMissionIntent` effect)",
+          "file": "client/src/styles/task-detail.css (`.task-right-overlay { width: 280px; }` + `[data-testid=\"three-pane-root\"]:has(...)` relative)",
           "line": null,
-          "finding": "The Mission deep-link effect does `navigate(location.pathname, { replace: true })`, stripping the entire query string. If a link ever carries `?pane=mission` together with another meaningful param (e.g. `focus=terminal` or a future param), the Mission effect races the terminal-focus effect and destroys the other param. Today the params don't co-occur, but the effect also runs on every `location.search` change and re-navigates, so any external param mutation on this route is erased.",
-          "suggestion": "Remove only the `pane` param (clone the search params, delete `pane`, navigate with the remainder) instead of navigating to bare `pathname`.",
-          "source": "external-review"
-        },
-        {
-          "severity": "low",
-          "category": "spec",
-          "file": "client/src/components/external/PhoneTaskTabs.tsx / MissionPhoneBody.tsx",
-          "line": null,
-          "finding": "The spec's \"Watched by is a chip with a menu, in the tab row next to Shiplog and on the phone in Info\" is not visible in this diff — neither the tab row nor the phone Info chips include a Watched-by chip. The spec hedges (\"a separate fix iterate may already have done this — keep it\"), but nothing here keeps or adds it, so if that iterate is not already merged this AC is silently unmet.",
-          "suggestion": "Verify the Watched-by chip exists in the current tree; if not, this iterate is the last chance per spec and it's missing.",
+          "finding": "The overlay is a fixed 280px on all tablet widths. Near the lower tablet bound (e.g., 664px per the test data), a 280px overlay covers ~42% of the terminal with no dismissal-by-tap-away affordance visible in this diff, and on a 600px floor (`Math.max(measuredWidth, 600)`) it covers nearly half the screen. There's also no `inset` collision handling with the left column (`filesInRight` should prevent overlap, but nothing guards a future plan where both panes compete).",
+          "suggestion": "Confirm there is a close affordance in the overlay card and consider clamping the overlay width (e.g., `min(280px, 45vw)`) for narrow tablets.",
           "source": "external-review"
         },
         {
           "severity": "low",
           "category": "edge-case",
-          "file": "client/src/components/external/mission/MissionBody.tsx (`column={… startsOpen: missionSideFits(window.innerWidth)}`)",
+          "file": "client/src/styles/task-detail.css (`bottom: 124px` / `bottom: 72px` magic numbers)",
           "line": null,
-          "finding": "missionSideFits` is evaluated from `window.innerWidth` at render time, but the layout decisions elsewhere use the measured container width (`measuredWidth` in TaskDetailThreePane, and `useTaskDetailLayout`'s width class). On a narrow touch window just at a boundary (e.g. scrollbar or split-view making the container narrower than `innerWidth`), the Mission sidebar can be computed \"fits\" while the Files & Terminal plan says it doesn't (168 px chrome allowance is a magic constant distinct from the pane's own accounting), yielding inconsistent column plans between the two tabs at the same width. Also, `column.startsOpen` is never re-evaluated on resize (it's a prop captured at render — actually fine on re-render, but the 168 vs the three-pane's gutter math can disagree).",
-          "suggestion": "Derive the Mission column plan from the same measured container width used by `tabletColumnPlan`, ideally from one shared measurement, so both tabs agree at every width.",
-          "source": "external-review"
-        },
-        {
-          "severity": "low",
-          "category": "test",
-          "file": "client/src/components/external/taskDetailPhone.test.tsx (\"drops Mission when the task has none\")",
-          "line": null,
-          "finding": "The `useEffect` fallback in `PhoneTaskTabs` fires `onChange(\"terminal\")` while `value === \"mission\"`; the test asserts the call but not that the caller's state actually changes, and a broken implementation that called `onChange` on every render would still pass. Also, because the mock for `useMissionContext` returns a stable object per call and the effect depends on `onChange` identity, an unstable `onChange` from the page would cause an infinite loop that this test wouldn't catch (page uses a stable `useCallback`, so it's safe today, but the test wouldn't catch a regression).",
-          "suggestion": "Assert `onChange` is called at most once (e.g. `toHaveBeenCalledTimes(1)`) and that a subsequent render with the new value stops the effect.  Overall: the change is a coherent, well-tested implementation of the spec (deep link, phone tabs, tablet column plan, header sheet all land with real coverage), but the right-splitter persistence bug on tablet directly violates its own stated invariant and the a11y tabpanel wiring and Watched-by chip need confirmation. Ship-with-fixes.  SHIPWRIGHT_VERDICT: revise",
-          "source": "external-review"
-        },
-        {
-          "severity": "medium",
-          "category": "spec",
-          "file": "client/src/components/external/PhoneTaskTabs.tsx",
-          "line": 29,
-          "finding": "When `missionTabVisible` is false, the phone renders three tabs and redirects an explicit Ship’s Log Mission link to Terminal. That redirect also saves the Files & Terminal preference, so opening the link can change the default for later task visits. The new test explicitly expects Mission to disappear.",
-          "suggestion": "Keep Mission available on the phone and render an empty or unavailable state when the task has no Mission data. Test a Ship’s Log link through the task route and verify that it leaves the saved preference unchanged.",
-          "source": "external-review"
-        },
-        {
-          "severity": "medium",
-          "category": "spec",
-          "file": "client/src/components/external/TaskDetailThreePane.tsx",
-          "line": 110,
-          "finding": "Opening the right card at 820 px portrait breaks the 480 px terminal minimum. With the 664 px content width used by the tablet test, opening the 280 px card leaves 368 px after the 16 px splitter. The test checks that the card opens without measuring the resulting terminal width.",
-          "suggestion": "Overlay the right card when opening it inline would reduce the terminal below 480 px. Assert the rendered terminal width with the card both closed and open at the specified touch viewports.",
-          "source": "external-review"
-        },
-        {
-          "severity": "medium",
-          "category": "spec",
-          "file": "client/src/components/external/mission/MissionPhoneBody.tsx",
-          "line": 71,
-          "finding": "The new phone Info chip row renders the project chip and Shiplog link but omits the required “Watched by” chip and menu. The phone uses `PhoneTaskTabs` in place of `MissionTabRow`, so a chip already implemented in that row would not carry over to this layout.",
-          "suggestion": "Render the existing “Watched by” control in phone Info and verify that its menu opens there.",
+          "finding": "The toast/disclosure offsets are hardcoded to \"two rows = 111px + 8px padding\" and \"one row = 72px\". If the TerminalKeyBar's row height or padding changes by even a few pixels, notices silently drift onto the keys. The `:has(.term-keys)` guard means the rules also silently stop applying if the testid or nesting changes.",
+          "suggestion": "Prefer positioning the notices relative to the terminal viewport area via flex layout, or at least a CSS variable shared with the key bar so the numbers stay coupled.  No security issues: the change is pure layout/CSS with no input handling, auth, or untrusted data reaching sensitive sinks.  Overall assessment: the overlay approach is reasonable but the width calculation strongly suggests the overlay card will render at 0 width, and the new behavior ships without any asserting tests. Ship-with-fixes.  SHIPWRIGHT_VERDICT: revise",
           "source": "external-review"
         },
         {
           "severity": "medium",
           "category": "test",
-          "file": "client/src/components/external/TaskDetailThreePane.test.tsx",
-          "line": 174,
-          "finding": "The persistence test rerenders a placeholder button inside the pane shell. It would pass if the actual `TaskDetailPage` remounted `EmbeddedTerminal` or reconnected its WebSocket when switching to Mission or Info.",
-          "suggestion": "At 390 px touch, switch through all four tabs on the real task page and assert that the original terminal connection stays open without a second connection.  Overall assessment: ship-with-fixes. The supplied diff also leaves the 600–1440 px label sweep and the required section 9 visual PASS report unverified.  SHIPWRIGHT_VERDICT: revise",
+          "file": "line — `client/src/components/external/TaskDetailThreePane.tablet.test.tsx",
+          "line": 38,
+          "finding": "The change adds an FR-01.38 coverage tag but leaves the assertions unchanged. The 820px portrait test already passed when opening the right card took width away from the terminal. It would still pass if the overlay behavior were removed.",
+          "suggestion": "At 820px, open the right card and verify that the terminal retains its width and the right splitter stays hidden. Use a browser layout test to verify the width and keep the existing open-and-close assertions.  Overall assessment: ship-with-fixes. Add a regression test for the overlay before shipping. The specification section is empty, so FR-01.38 acceptance criteria could not be verified from the supplied material.  SHIPWRIGHT_VERDICT: revise",
           "source": "external-review"
         }
       ],
-      "provider": "openrouter",
-      "completed_at": "2026-12-08T03:51:50.459487+00:00",
+      "provider": null,
+      "completed_at": "2026-12-08T04:53:18.195428+00:00",
       "disposition": null,
       "recorded_by": "external-review-json",
       "parse_status": "structured",
-      "raw_excerpt": "[glm] ## Findings\n\n- Category: bug\n  Severity: medium\n  File: client/src/components/external/TaskDetailThreePane.tsx (~line 168–175, `handleRightDrag`)\n  Finding: `handleLeftDrag` was updated to bail on tablet (`if (compact || tablet || ...) return;`), but `handleRightDrag` was not — it still only guards `compact || layout.rightCollapsed || maxed`. On a tablet with the right card open (e.g. 1180×820 touch), the right splitter is visible and draggable, and dragging it calls `layout.setRightWidth((sizePct/100)*total)`, silently writing the persisted desktop width preference — exactly the invariant the change claims to protect (\"never written to the persisted desktop preference\"). It's also a no-op visually, since `rightPx` is fixed at `TABLET_RIGHT_PX` on tablet, so the drag feels broken while polluting desktop prefs.\n  Suggestion: Add `tablet` to the `handleRightDrag` guard (mirror `handleLeftDrag`), and extend the persistence test to also assert `STORAGE_KEYS.rightWidth` is untouched after a right-splitter drag.\n\n- Category: test\n  Severity: medium\n  File: client/src/components/external/TaskDetailThreePane.tablet.test.tsx (\"never writes the persisted desktop preference…\")\n  Finding: The test fires keyboard events on both splitters and clicks the viewer toggle, but only asserts `leftWidth` and `rightCollapsed`. It does not assert `rightWidth`, and never performs a pointer drag — so the `handleRightDrag` persistence bug above would pass this test untouched. The keyboard case is also weak because `useSplitterKeydown` now early-returns on tablet (left side shown in the diff), so the assertions can pass vacuously.\n  Suggestion: Assert `rightWidth` is unchanged too, and add a drag simulation (pointerdown/move/up) on `splitter-right` at 1180 tablet.\n\n- Category: regression\n  Severity: medium\n  File: client/src/components/external/compactPane.ts (`compactPaneA11y`) / TaskDetailThreePane.tsx Panel props\n  Finding: The old `compactPaneA11y` gave inactive phone panes `r […truncated]\n\n[openai] - Category: spec\n- Severity: medium\n- File: `client/src/components/external/PhoneTaskTabs.tsx:29`\n- Finding: When `missionTabVisible` is false, the phone renders three tabs and redirects an explicit Ship’s Log Mission link to Terminal. That redirect also saves the Files & Terminal preference, so opening the link can change the default for later task visits. The new test explicitly expects Mission to disappear.\n- Suggestion: Keep Mission available on the phone and render an empty or unavailable state when the task has no Mission data. Test a Ship’s Log link through the task route and verify that it leaves the saved preference unchanged.\n\n- Category: spec\n- Severity: medium\n- File: `client/src/components/external/TaskDetailThreePane.tsx:110`\n- Finding: Opening the right card at 820 px portrait breaks the 480 px terminal minimum. With the 664 px content width used by the tablet test, opening the 280 px card leaves 368 px after the 16 px splitter. The test checks that the card opens without measuring the resulting terminal width.\n- Suggestion: Overlay the right card when opening it inline would reduce the terminal below 480 px. Assert the rendered terminal width with the card both closed and open at the specified touch viewports.\n\n- Category: spec\n- Severity: medium\n- File: `client/src/components/external/mission/MissionPhoneBody.tsx:71`\n- Finding: The new phone Info chip row renders the project chip and Shiplog link but omits the required “Watched by” chip and menu. The phone uses `PhoneTaskTabs` in place of `MissionTabRow`, so a chip already implemented in that row would not carry over to this layout.\n- Suggestion: Render the existing “Watched by” control in phone Info and verify that its menu opens there.\n\n- Category: test\n- Severity: medium\n- File: `client/src/components/external/TaskDetailThreePane.test.tsx:174`\n- Finding: The persistence test rerenders a placeholder button inside the pane shell. It would pass if the actual `TaskDetailPage` remounted ` […truncated]",
+      "raw_excerpt": "[glm] - Category: bug\n- Severity: high\n- File: client/src/components/external/TaskDetailThreePane.tsx (line ~117, `rightPx = effRightCollapsed || overlayRight ? 0 : ...`)\n- Finding: When `overlayRight` is true, `rightPx` is forced to 0, which makes `rightPct = clampPct(0, 0, 50) = 0`. If the Panel's width is applied via inline style (as the percentage math suggests), the inline `width: 0%` will beat the `.task-right-overlay { width: 280px; }` class rule in task-detail.css, rendering the \"overlay\" card with zero width — i.e., the button opens a card that is invisible.\n- Suggestion: Either skip the inline width for the overlay case (apply widths only when `!overlayRight`), or add `!important` / an inline override so the CSS width actually takes effect. Add a test asserting the rendered overlay has non-zero width.\n\n- Category: test\n- Severity: medium\n- File: client/src/components/external/TaskDetailThreePane.tablet.test.tsx (line ~40)\n- Finding: The overlay behavior (`task-right-overlay` class, zero right width, absolute positioning, hidden splitter) has no test asserting any of it. The tablet test covers \"right card starts closed, openable by its button\" but nothing verifies the opened card overlays rather than resizes, or that the terminal keeps its width. The only new test changes are `@covers` comment tags, which pass regardless of implementation correctness.\n- Suggestion: Add assertions that, with `rightStartsOpen: false` and the card opened, the right pane gets `task-right-overlay` (or an equivalent observable), the right splitter is absent, and the center/terminal width is unchanged.\n\n- Category: edge-case\n- Severity: medium\n- File: client/src/styles/task-detail.css (`.term-keys { display: grid; ... }` now unconditional)\n- Finding: The 5-column grid for `.term-keys` was previously scoped to `html[data-width=\"compact\"]` and is now global. The comment says the bar renders on touch only, but nothing in the CSS enforces that — if the key bar ever renders on a […truncated]\n\n[openai] - Category: test\n- Severity: medium\n- File:line — `client/src/components/external/TaskDetailThreePane.tablet.test.tsx:38`\n- Finding: The change adds an FR-01.38 coverage tag but leaves the assertions unchanged. The 820px portrait test already passed when opening the right card took width away from the terminal. It would still pass if the overlay behavior were removed.\n- Suggestion: At 820px, open the right card and verify that the terminal retains its width and the right splitter stays hidden. Use a browser layout test to verify the width and keep the existing open-and-close assertions.\n\n**Overall assessment: ship-with-fixes.** Add a regression test for the overlay before shipping. The specification section is empty, so FR-01.38 acceptance criteria could not be verified from the supplied material.\n\nSHIPWRIGHT_VERDICT: revise",
       "verdicts": {
-        "openai": "revise",
-        "glm": "revise"
+        "glm": "revise",
+        "openai": "revise"
       }
     },
     "spec": {
