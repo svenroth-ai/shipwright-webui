@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "**Decision.** Yes, use option A because a temporary staging directory keeps failed builds out of the served app without adding release selection or retention.\n\n**Smallest change.** Build and run both gates in a temporary sibling of `client/dist`, then promote the checked directory by renaming it into place. Make the start scripts report that `client/dist` is unchanged when a gate fails.\n\n**Ongoing cost.** The existing build flow must own staging cleanup and keep directory promotion reliable on Windows and macOS.\n\n**What it forecloses.** `client/dist` becomes a replaceable build artifact, so future tooling cannot use it for persistent files.\n\nNo findings.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** Yes \u2014 a staging folder with a post-gate swap is the right standing mechanism, and it is small: one extra directory whose lifecycle the build plugin already owns.\n\n2. **The smallest thing that would do** \u2014 Option A: `vite build` writes to `client/dist-staging`, gates run, then the old `client/dist` is renamed aside and staging renamed into place (fall back to a file-move sweep where a rename swap is blocked on Windows). Drop E as a full alternative \u2014 fixing only the message leaves the real harm (unchecked UI served live) untouched.\n\n3. **What it costs to keep** \u2014 every future change to the build must know the served folder is never a build target directly; the swap step must keep working on both OSes, and a stale `dist-staging` or `dist-old` left by a crash is a small new thing to reason about. This is cheap: it lives entirely inside a build step that already has a plugin and tests.\n\n4. **What it forecloses** \u2014 none identified. Anything wanting to build in place again must deliberately remove this; that is a feature, not a cost.\n\n5. **Findings**\n\n- Category: simpler-alternative\n- Severity: low\n- Finding: Options B, C, and D are all larger standing obligations than the problem warrants \u2014 B adds an ordering contract someone must keep correct, C adds a copy-on-every-build cost and a restore path that itself can fail, D adds versioned directories and a \"newest\" pointer that the server and future tooling must forever honor. None buys anything over A.\n- Suggestion: Take A, and keep the aside-folder (the pre-swap `dist-old`) as a single fixed name that the next build overwrites, so at most one stale artifact ever exists and no cleanup job is needed.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-08-10-build-staging",
+    "at": "2026-12-08T13:36:53.039539+00:00"
+  },
+  "verdicts": {
+    "openai": "approve",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=approve"
+  }
+}

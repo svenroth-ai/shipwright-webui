@@ -1,0 +1,4 @@
+{"section": "iterate-2026-12-08-10-build-staging", "review": [
+ {"severity": "low", "category": "correctness", "file": "client/build/promote.mjs", "line": 170, "finding": "The could-not-be-restored message names the file but not the moved-aside copy.", "suggestion": "Optional: include the aside path."},
+ {"severity": "low", "category": "correctness", "file": "client/build/promote.test.ts", "line": 198, "finding": "The positive-digit suffix rule of sweepStaging has no case of its own.", "suggestion": "Add a leading-zero and a mixed suffix to the test."}
+]}

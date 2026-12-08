@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n- Category: edge-case\n  Severity: medium\n  File: client/build/promote.mjs (applyChanges / promoteDist header comment)\n  Finding: The \"failure is undone\" guarantee only covers thrown errors, not a hard process kill (console window closed mid-promote \u2014 exactly the scenario the start scripts call out). `planChanges` puts the marker removal first, so a hard kill partway through steps 1\u20133 leaves `client/dist` with the marker gone and a half-new file set; packaging will reject the folder and a subsequent build starts from a mixed state (though the served page stays coherent because the shell moves last).\n  Suggestion: This is arguably out of scope for FR-01.38, but consider writing a \"promote in progress\" marker (or moving the old marker to a `.old` name instead of deleting it) so a killed promote is detectable, and document the hard-kill window.\n\n- Category: bug\n  Severity: low\n  File: client/build/promote.mjs \u2014 planChanges, second loop\n  Finding: `rel.startsWith('index.html')` skips more than the shell files: any staged file literally named e.g. `index.html.txt` (or a public file whose name begins with `index.html`) is excluded from the stale-variant sweep, so an old `index.html.txt.br` in dist survives the promotion even with `prune` handled by the fold set (prune would still remove it, so effect is limited to `prune: false` callers).\n  Suggestion: Compare against the exact `SHELL` entries instead of the prefix.\n\n- Category: edge-case\n  Severity: low\n  File: client/build/promote.mjs \u2014 promoteDist prune loop\n  Finding: With `prune: true`, the old `.delivery.json` is deleted and only re-written at the very end, so between prune and the final `replaceFile` the served folder has no acceptance marker; a packaging step racing a build would reject a fully-good dist. Also, if `staged` lacks `MARKER` entirely (direct `promoteDist` callers), the old marker is removed in step 1 and never replaced.\n  Suggestion: Rename the old marker aside and restore/replace it at the end instead of deleting it first, or only delete it once the new one is ready.\n\n- Category: test\n  Severity: low\n  File: client/build/promote.test.ts \u2014 \"waits for the server to finish reading the start page\"\n  Finding: The retry cadence (50 + 100 ms = 150 ms) lands exactly on the fd-close time (150 ms); on a slow runner the third rename attempt can fire just before the close, making the test intermittently fail on the retry-exhausted path.\n  Suggestion: Close at a comfortably earlier offset (e.g. 100 ms) or use `fast`-style deterministic hooks instead of wall-clock timing.\n\n- Category: test\n  Severity: low\n  File: client/build/staging.test.ts \u2014 snapshot / readdir\n  Finding: `readdirSync(..., { recursive: true })` and `e.parentPath` require a recent Node (\u226520.12); on older LTS runtimes the whole staging suite throws rather than failing a test. If the repo pins Node, ignore.\n  Suggestion: Verify the repo's minimum Node version supports `parentPath`, or derive it from the entry path manually.\n\n## Assessment\n\nThe core mechanism is sound and well-designed: gates judge a staging folder, the promotion order (additions \u2192 replacements \u2192 shell \u2192 prune) keeps the start page servable at every step, the open-handle/aside-rename handling matches the Windows constraint, and the tests are genuinely behavioral (real `vite build` runs, injected EPERM failures, interruption-between-every-step sweeps, undo verification against full snapshots). The script messages are corrected truthfully and match the new behavior. Remaining findings are edge windows (hard kill mid-promote, transient marker absence) rather than violations of the stated acceptance criteria.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "- **Category** spec \u00b7 **Severity** high  \n  `client/build/promote.mjs:202`  \n  **Finding** \u2014 If Windows keeps an obsolete file locked past the retry window, promotion logs a warning and the build exits successfully. The served folder still contains an old file and has no `.delivery.json`, so the build fails the exact-files acceptance criterion and downstream packaging rejects it. The locked-file test explicitly expects this outcome.  \n  **Suggestion** \u2014 Make exact cleanup and marker publication conditions of build success. Use a Windows-compatible retirement strategy for open files, and report a promotion failure if cleanup or marker publication cannot finish.\n\n- **Category** spec \u00b7 **Severity** high  \n  `client/build/promote.mjs:80`  \n  **Finding** \u2014 The Windows move-aside fallback removes the live pathname before installing its replacement. If the old HTML references a fixed-name public file such as `/manifest.json`, a request between the two renames can return 404. The fallback test misses this because its simulated start page references only a hashed JavaScript file, while the file moved aside is the manifest.  \n  **Suggestion** \u2014 Keep start-page dependencies available at their live paths throughout promotion, for example by publishing changed dependencies under versioned URLs before switching the HTML. Add a test that forces the fallback on a file the start page actually references.\n\n- **Category** bug \u00b7 **Severity** medium  \n  `client/build/deliveryPlugin.mjs:68`  \n  **Finding** \u2014 Overlapping builds share the same staging directory. A second build can empty or rewrite it after the first build passes its gates but before promotion reads it. The first build can then publish files it never checked, including files from a build that subsequently fails its own gate.  \n  **Suggestion** \u2014 Give each build its own staging directory and serialize promotion per destination. Test overlapping builds with one failing a gate.\n\n- **Category** spec \u00b7 **Severity** medium  \n  `client/build/promote.mjs:200`  \n  **Finding** \u2014 A browser can receive the old HTML just before the switch and request its hashed entry script just after cleanup deletes it. The tests inspect the current HTML after each filesystem operation, so they miss a page load that spans the switch.  \n  **Suggestion** \u2014 Keep retiring assets reachable for page loads that already received the old HTML, for example through a server fallback outside the final `client/dist` tree. Test by fetching the old HTML, completing promotion, and then requesting its entry script.\n\n**Overall assessment \u2014 ship-with-fixes.** Staging protects the live client from a gate failure in a single build, but promotion can still report success with stale files or interrupt a page load.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-08-10-build-staging",
+    "at": "2026-12-08T13:43:12.591413+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

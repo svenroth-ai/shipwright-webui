@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Staging plus promote and the corrected start-script message; nothing beyond the unit spec except the guard that never prunes outside the project."},
+{"name":"Error Handling","verdict":"pass","note":"Every failure before the switch is undone and thrown; leftovers after it are warnings and withhold the packaging marker."},
+{"name":"Security Basics","verdict":"pass","note":"No user input; deletions are limited to files listed under the output folder, never the project folder or a parent."},
+{"name":"Test Quality","verdict":"pass","note":"Real vite builds, real open handles on Windows, invariant checked after every step, failure paths injected."},
+{"name":"Performance Basics","verdict":"pass","note":"One read per unchanged file; no server code changes."},
+{"name":"Naming & Structure","verdict":"pass","note":"promote.mjs is a separate module under 300 lines."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Producer vite build, consumers server static delivery and packaging marker check; probed with a running server and a clean reference build."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"No skips or retries added; no existing test removed or weakened."}
+]}
