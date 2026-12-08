@@ -16,7 +16,7 @@
    min-content, and a nowrap row (a long Outputs file name, a mono path) is exactly that - it widened the whole pane
    past its edge (clipped values, horizontal scrollbar). */
 .env-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; }
-.env-sec { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--sh-elev); padding: 12px 14px 8px; }
+.env-sec { min-width: 0; background: var(--card); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: var(--sh-elev); padding: 12px 14px 8px; }
 .env-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--body); }
 .env-h .env-count, .env-refresh { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .env-count { color: var(--muted); }
@@ -63,7 +63,7 @@
 /* Desktop: the middle card keeps a usable width (A13 AC2). Documents no longer open a fourth card: they are
    tabs of the sidebar's Viewer, so the sidebar never has to yield; below 1200px the feed may shrink instead of overflowing the row. */
 @media (min-width: 1200px) {
-  .on-photo .mc-body > .mission-panel > .mc-op { min-width: 360px; }
+  .on-photo .mc-body .mission-panel > .mc-op { min-width: 360px; }
 }
 /* A Mission document hosted in the Viewer (MissionInfoSidebar `docs`): the artifact card fills the viewer pane
    instead of floating as a slide-over (no scrim, no fixed width, no second glass frame). */

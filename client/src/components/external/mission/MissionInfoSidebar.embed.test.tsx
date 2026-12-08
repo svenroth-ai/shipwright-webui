@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { MissionInfoSidebar } from "./MissionInfoSidebar";
+import type { RightSegment } from "../compactPane";
 import type { ExternalTask } from "../../../lib/externalApi";
 import type { ViewerTarget } from "../../../lib/viewerTarget";
 
@@ -25,7 +26,7 @@ interface HarnessProps {
 const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 function Harness(props: HarnessProps) {
-  const [segment, setSegment] = useState<"info" | "viewer">("info");
+  const [segment, setSegment] = useState<RightSegment>("info");
   return (
     <QueryClientProvider client={qc}>
       <MissionInfoSidebar
@@ -60,7 +61,7 @@ beforeEach(() => {
   );
 });
 
-// @covers FR-01.66
+// @covers FR-01.66, FR-01.38
 describe("MissionInfoSidebar embedded in Files and Terminal (V8)", () => {
   it("offers exactly Info | Viewer in the shared .ft-head band (no Folders, no second tab row)", () => {
     render(<Harness />);
@@ -121,5 +122,25 @@ describe("MissionInfoSidebar embedded in Files and Terminal (V8)", () => {
     expect(screen.queryByTestId("task-detail-viewer-head")).toBeNull();
     rerender(<Harness visible={false} />);
     expect(screen.queryByTestId("ft-side-body-info")).toBeNull();
+  });
+});
+
+// @covers FR-01.38
+describe("tablet column", () => {
+  const view = (startsOpen: boolean) => (
+    <QueryClientProvider client={qc}>
+      <MissionInfoSidebar task={task} compact={false} column={{ width: 280, startsOpen }} />
+    </QueryClientProvider>
+  );
+
+  it("a rotation starts from the new default again, whatever was chosen before", () => {
+    const { rerender } = render(view(true));
+    fireEvent.click(screen.getByTestId("mission-side-collapse"));
+    expect(screen.getByTestId("mission-side-expand")).toBeTruthy();
+    rerender(view(false));
+    expect(screen.getByTestId("mission-side-expand")).toBeTruthy();
+    rerender(view(true));
+    expect(screen.queryByTestId("mission-side-expand")).toBeNull();
+    expect(screen.queryByTestId("mission-side-splitter")).toBeNull();
   });
 });

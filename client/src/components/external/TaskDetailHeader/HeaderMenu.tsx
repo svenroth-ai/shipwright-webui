@@ -33,6 +33,9 @@ import {
 import { copyText } from "../../../lib/clipboard";
 import { ConfirmClearHistoryDialog } from "./ConfirmClearHistoryDialog";
 import { HeaderMenuItems } from "./HeaderMenuItems";
+import { HeaderMenuSheet } from "./HeaderMenuSheet";
+import { headerSheetEntries, type HeaderMenuItemsProps } from "./headerMenuModel";
+import { useTaskDetailLayout } from "../../../hooks/useTaskDetailLayout";
 import { useDoneGuard } from "../useDoneGuard";
 
 export interface HeaderMenuProps {
@@ -48,6 +51,8 @@ export interface HeaderMenuProps {
    * lifecycle semantics (single isPending / error / cache subscription).
    */
   onDeleteClick: () => void;
+  /** Phone sheet: Delete sits right above Cancel, so it asks in every state. */
+  onDeleteAsk: () => void;
   onToggleDebug: () => void;
   showDebug: boolean;
 }
@@ -58,6 +63,7 @@ export function HeaderMenu({
   onRename,
   onOpenProjectPicker,
   onDeleteClick,
+  onDeleteAsk,
   onToggleDebug,
   showDebug,
 }: HeaderMenuProps) {
@@ -71,6 +77,11 @@ export function HeaderMenu({
   >(null);
   const menuNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [confirmClearHistoryOpen, setConfirmClearHistoryOpen] = useState(false);
+  // Phone layout (upright tablets too): a bottom sheet instead of a dropdown.
+  const { phone } = useTaskDetailLayout();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // Turning the device must not bring the sheet back later on its own.
+  if (!phone && sheetOpen) setSheetOpen(false);
 
   const flashMenuNotice = useCallback((kind: "ok" | "err", text: string) => {
     setMenuNotice({ kind, text });
@@ -166,36 +177,48 @@ export function HeaderMenu({
     }
   }, [task.taskId, flashMenuNotice]);
 
+  const items: HeaderMenuItemsProps = {
+    task,
+    showDebug,
+    onRename,
+    onEditTask: onOpenEditTask,
+    onCopyUuid: () => void handleCopyUuid(),
+    onCopyResumeCommand: () => void handleCopyResumeCommand(),
+    onOpenProjectPicker,
+    onMoveToBacklog: handleMoveToBacklog,
+    onReopen: handleReopen,
+    onClose: handleClose,
+    onStopTerminal: () => void handleStopTerminal(),
+    onDeleteClick,
+    onOpenClearHistory: () => setConfirmClearHistoryOpen(true),
+    onToggleDebug,
+  };
+  const trigger = (
+    <button
+      type="button"
+      aria-label="More actions"
+      aria-haspopup={phone ? "dialog" : undefined}
+      onClick={phone ? () => setSheetOpen(true) : undefined}
+      className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#ffffff)] text-[var(--color-muted,#6b7280)] transition hover:bg-[var(--color-muted-bg,#ede8e1)] hover:text-[var(--color-text,#1a1a1a)] md:h-8 md:w-8"
+      data-testid="task-detail-menu-trigger"
+    >
+      <MoreVertical size={16} />
+    </button>
+  );
+
   return (
     <>
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger asChild>
-          <button
-            type="button"
-            aria-label="More actions"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#ffffff)] text-[var(--color-muted,#6b7280)] transition hover:bg-[var(--color-muted-bg,#ede8e1)] hover:text-[var(--color-text,#1a1a1a)] md:h-8 md:w-8"
-            data-testid="task-detail-menu-trigger"
-          >
-            <MoreVertical size={16} />
-          </button>
-        </DropdownMenu.Trigger>
-        <HeaderMenuItems
-          task={task}
-          showDebug={showDebug}
-          onRename={onRename}
-          onEditTask={onOpenEditTask}
-          onCopyUuid={() => void handleCopyUuid()}
-          onCopyResumeCommand={() => void handleCopyResumeCommand()}
-          onOpenProjectPicker={onOpenProjectPicker}
-          onMoveToBacklog={handleMoveToBacklog}
-          onReopen={handleReopen}
-          onClose={handleClose}
-          onStopTerminal={() => void handleStopTerminal()}
-          onDeleteClick={onDeleteClick}
-          onOpenClearHistory={() => setConfirmClearHistoryOpen(true)}
-          onToggleDebug={onToggleDebug}
-        />
-      </DropdownMenu.Root>
+      {phone ? (
+        <>
+          {trigger}
+          <HeaderMenuSheet open={sheetOpen} onOpenChange={setSheetOpen} entries={headerSheetEntries({ ...items, onDeleteClick: onDeleteAsk })} title={task.title} />
+        </>
+      ) : (
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+          <HeaderMenuItems {...items} />
+        </DropdownMenu.Root>
+      )}
 
       {menuNotice && (
         <span

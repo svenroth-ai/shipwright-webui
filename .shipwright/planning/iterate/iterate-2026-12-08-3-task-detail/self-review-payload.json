@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Four phone tabs, tablet column rule, header sheet, two-row keys, Mission deep link; nothing beyond the unit spec."},
+{"name":"Error Handling","verdict":"pass","note":"Terminal paste and gitignore failures keep their messages after the move to TerminalNotices."},
+{"name":"Security Basics","verdict":"pass","note":"Client only; the new URL value is compared to a constant and never rendered."},
+{"name":"Test Quality","verdict":"pass","note":"Unit tests assert behaviour including failure paths; E2E measures real geometry and the terminal socket."},
+{"name":"Performance Basics","verdict":"pass","note":"No new queries or dependencies; the Mission query is the one the desktop tab row already uses."},
+{"name":"Naming & Structure","verdict":"pass","note":"New files stay under 300 lines; TaskDetailPage shrank from 538 lines."},
+{"name":"Affected Boundaries","verdict":"pass","note":"?pane=mission is built and parsed by lib/taskDeepLink.ts with a round-trip test; no stored format changes."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"No skips or retries added; specs for the replaced layout were rewritten, not deleted."}
+]}

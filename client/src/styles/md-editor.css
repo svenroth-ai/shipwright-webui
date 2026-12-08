@@ -67,3 +67,8 @@
   border-radius: 0 0 6px 6px;
   background: var(--color-surface, #ffffff);
 }
+
+/* Touch: the toolbar and table-bar buttons at finger size. */
+@media (pointer: coarse) {
+  :is([data-testid^="md-tb-"], [data-testid^="md-tt-"]) { min-width: 44px; min-height: 44px; justify-content: center; }
+}

@@ -30,6 +30,7 @@ import { fileUrl } from "../../../lib/externalApi";
 import { sessionFileUrl } from "../../../lib/sessionFileApi";
 import { DocumentMarkdown } from "./DocumentMarkdown";
 import { resolveDocPath } from "./useDocNavigation";
+import { useEditorHost } from "./EditorHost";
 
 const MarkdownEditorModal = lazy(() =>
   import("./MarkdownEditorModal").then((m) => ({ default: m.MarkdownEditorModal })),
@@ -69,6 +70,7 @@ export function MarkdownRenderer({
   onSaved,
 }: Props) {
   const [editorOpen, setEditorOpen] = useState(false);
+  const editorHost = useEditorHost();
   // Relative images resolve against THIS file's folder and load through the same file route as the
   // document itself — the browser would otherwise resolve them against the app URL (broken image).
   const resolveImageSrc = useMemo(() => {
@@ -91,11 +93,11 @@ export function MarkdownRenderer({
 
   return (
     <div className="relative flex h-full flex-col" data-testid="smart-viewer-markdown-wrap">
-      <div className="absolute right-3 top-2 z-10 flex items-center gap-1.5">
+      <div className="sv-actions absolute right-3 top-2 z-10 flex items-center gap-1.5">
         {canEdit && (
           <button
             type="button"
-            onClick={() => setEditorOpen(true)}
+            onClick={() => (editorHost ? editorHost.open(projectId!, path!) : setEditorOpen(true))}
             className={TOOLBAR_BTN}
             style={btnStyle}
             data-testid="smart-viewer-edit"

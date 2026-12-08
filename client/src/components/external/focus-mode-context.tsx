@@ -38,6 +38,8 @@ export interface FocusModeApi {
   toggle: () => void;
   viewer: ViewerToggleApi;
   sidebar: SidebarToggleApi;
+  /** Tablet without room for a file column: the files are a tab of the right card. */
+  filesInRight: boolean;
 }
 
 const NOOP: FocusModeApi = {
@@ -45,6 +47,7 @@ const NOOP: FocusModeApi = {
   toggle: () => {},
   viewer: { available: false, open: false, toggle: () => {} },
   sidebar: { available: false, collapsed: false, toggle: () => {} },
+  filesInRight: false,
 };
 
 export const FocusModeContext = createContext<FocusModeApi>(NOOP);

@@ -1,0 +1,1 @@
+Task page on a phone and an upright tablet: one dark row of tabs (Mission, Terminal, Files, Info), the status on the title row, and the task menu slides up from the bottom with Delete last. On a landscape tablet the terminal keeps at least 480 pixels. Turning a tablet keeps opened documents and unsaved editor text.

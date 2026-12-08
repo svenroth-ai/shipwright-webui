@@ -23,7 +23,8 @@ html[data-kbd-pan] .app-shell {
    sieht und auch was man schreibt"). Chrome returns the moment focus leaves. */
 @media (max-width: 1023px) {
   html[data-kbd-terminal] .mc-top,
-  html[data-kbd-terminal] .mc-tabrow {
+  html[data-kbd-terminal] .mc-tabrow,
+  html[data-kbd-terminal] .task-phone-tabs {
     display: none;
   }
   /* phone only: on a tablet the rail stays and must stay below the top inset */
@@ -52,17 +53,12 @@ html[data-kbd-open] .kbd-dialog {
   max-height: calc(var(--app-vh, 100dvh) - 16px) !important;
 }
 
-/* Compact "expand terminal" (header toggle in MissionTopRow): fold away the
-   chrome under the title bar. The title row + its toggle stay so it can be
-   undone; so does the Files & Terminal tab bar (it carries its own Expand). */
+/* Compact "expand terminal": fold away the chrome under the title bar. The
+   title row stays, and so does its toggle (tablet) or the phone task tabs
+   (they carry their own Expand), so it can always be undone. */
 @media (max-width: 1023px) {
   html[data-term-expanded] .mc-tabrow,
   html[data-term-expanded] .mc-top-extra {
-    display: none;
-  }
-  /* On the Files & Terminal tab the tab bar owns Expand (one control, same state);
-     the header toggle remains on the Mission tab only. */
-  [data-ft-active] .mc-expand-term {
     display: none;
   }
 }

@@ -254,16 +254,16 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
           </div>
         )}
       </div>
-      <label className="ft-foot" data-testid="folder-tree-show-ignored-label">
+      <label className="ft-foot sw-switch-row" data-testid="folder-tree-show-ignored-label">
         <input
           type="checkbox"
           checked={!hideIgnored}
           onChange={(e) => setHideIgnored(!e.target.checked)}
-          className="cursor-pointer"
+          className="sw-switch cursor-pointer"
           data-testid="folder-tree-show-ignored-toggle"
         />
         <span className="cursor-pointer">Show ignored entries</span>
-        <span className="ml-auto text-[12px] italic opacity-70" data-testid="folder-tree-saved-hint">
+        <span className="ft-foot-hint ml-auto text-[12px] italic opacity-70" data-testid="folder-tree-saved-hint">
           saved per project
         </span>
       </label>

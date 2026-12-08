@@ -23,6 +23,7 @@ import * as Popover from "@radix-ui/react-popover";
 
 import type { ExternalTask } from "../../lib/externalApi";
 import { useRenameTask } from "../../hooks/useExternalTasks";
+import { useInputMode } from "../../hooks/useWidthClass";
 import { useIsCompactViewport } from "../../hooks/useIsCompactViewport";
 
 interface Props {
@@ -37,7 +38,9 @@ export interface EditableTaskTitleHandle {
 export const EditableTaskTitle = forwardRef<EditableTaskTitleHandle, Props>(
   function EditableTaskTitle({ task }, ref) {
   const renameMut = useRenameTask();
-  const isCompact = useIsCompactViewport();
+  // Touch gets the same title as a narrow window: no pencil, tap for the full text.
+  const narrow = useIsCompactViewport();
+  const isCompact = useInputMode() === "touch" || narrow;
   const [editing, setEditing] = useState(false);
   const [phonePopoverOpen, setPhonePopoverOpen] = useState(false);
   const [draft, setDraft] = useState(task.title);

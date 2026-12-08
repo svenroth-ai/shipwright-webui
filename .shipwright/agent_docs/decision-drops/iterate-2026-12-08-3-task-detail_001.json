@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-08-3-task-detail",
+  "date": "2026-12-08",
+  "section": "Iterate — change: task detail on phone, tablet and desktop",
+  "title": "Task detail: one tree, three layouts",
+  "context": "The task page on phone and tablet followed the desktop arrangement: nested tab rows and a terminal narrower than usable.",
+  "decision": "Phone and upright tablet get four tabs, a landscape tablet keeps fixed columns planned from the measured width, desktop stays; all panes remain mounted.",
+  "consequences": "The terminal socket survives every switch; an upright tablet has no side column; the layout choice ignores a height change from the soft keyboard.",
+  "rationale": "Hiding instead of remounting keeps one terminal and one state model for every size.",
+  "rejected": "A separate phone page (second terminal); a collapsed or overlaid right column on an upright tablet (operator decision).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-08-3-task-detail-layouts.md"
+}

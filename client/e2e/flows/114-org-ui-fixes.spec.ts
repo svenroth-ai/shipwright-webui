@@ -190,8 +190,8 @@ test.describe("Watched by on the task page", () => {
     const page = await context.newPage();
     const posted = await fakeWatch(page);
     await page.goto(`/tasks/${taskId}`);
-    await expect(page.getByTestId("mission-tabrow")).toBeVisible();
-    await expect(page.getByTestId("mission-tabrow").getByTestId("task-watch-chip")).toHaveCount(0);
+    await expect(page.getByTestId("phone-task-tabs")).toBeVisible();
+    await expect(page.getByTestId("phone-task-tabs").getByTestId("task-watch-chip")).toHaveCount(0);
     await page.getByTestId("pane-tab-info").tap();
     const chip = page.locator('[data-testid="task-watch-chip"]:visible');
     await expect(chip).toHaveText("Watched by nobody");
@@ -206,9 +206,10 @@ test.describe("Watched by on the task page", () => {
   });
 
   // @covers FR-01.71
-  test("exactly one chip on each side of the 600px boundary, and a refused change is said", async ({ page }) => {
+  test("exactly one chip in the column and in the phone layout, and a refused change is said", async ({ page }) => {
     await fakeWatch(page, { refuse: true });
-    await page.setViewportSize({ width: 600, height: 900 });
+    // A narrow column layout is a landscape window; an upright one has the phone layout.
+    await page.setViewportSize({ width: 900, height: 700 });
     await page.goto(`/tasks/${taskId}`);
     const inRow = page.getByTestId("mission-tabrow").getByTestId("task-watch-chip");
     await expect(inRow).toBeVisible();
@@ -257,7 +258,7 @@ async function capture(browser: Browser, options: typeof PHONE | typeof DESKTOP,
     await shot(page, `${name}-${size}`);
     await context.close();
   }
-  const { context, page } = await fresh(`/tasks/${taskId}`, "mission-tabrow");
+  const { context, page } = await fresh(`/tasks/${taskId}`, size === "390" ? "phone-task-tabs" : "mission-tabrow");
   if (size === "390") await page.getByTestId("pane-tab-info").tap();
   const chip = page.locator('[data-testid="task-watch-chip"]:visible');
   await expect(chip).toBeVisible();

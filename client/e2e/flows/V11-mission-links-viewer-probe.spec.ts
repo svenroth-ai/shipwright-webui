@@ -178,9 +178,12 @@ test.describe("V11 - Mission links open in the Viewer, dead paths are not links"
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/tasks/${taskId}`);
     await page.getByTestId("mission-tab-mission").click();
-    await expect(page.getByTestId("mission-compact-tabs").getByRole("tab")).toHaveText(["Overview", "Activity", "Info"]);
+    // mobile-app unit 3: no Mission sub-tabs on a phone; Info is a task tab.
+    await expect(page.getByTestId("mission-compact-tabs")).toHaveCount(0);
+    // The artifact list is part of Info; the document opens over it.
+    await page.getByTestId("pane-tab-info").click();
     await page.getByTestId("artifact-link-spec").click();
-    await expect(page.getByTestId("mission-compact-tab-info")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("pane-tab-info")).toHaveAttribute("aria-checked", "true");
     await expect(page.getByTestId("mission-artifact-panel")).toBeVisible();
     await expect(page.getByTestId("mission-panel-detail")).toHaveCount(0);
   });

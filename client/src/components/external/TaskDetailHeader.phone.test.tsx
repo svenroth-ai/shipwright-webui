@@ -123,11 +123,14 @@ describe("TaskDetailHeader — compact (tablet + phone) header condense (AC-1)",
   });
 
   // @covers FR-01.38
-  it("puts the description toggle in the SAME status row as the state badge (phone)", () => {
+  it("the status sits on the title row; Grade / Tests / Serves and the description sit under it", () => {
     mockCompact(true);
     renderHeader(makeTask({ description: "A brief" }));
-    const row = screen.getByTestId("task-detail-mobile-status-row");
-    expect(row).toContainElement(screen.getByTestId("task-description-toggle"));
+    const title = screen.getByTestId("task-detail-title-row");
+    expect(title).toContainElement(screen.getByTestId("task-state-badge"));
+    const sub = screen.getByTestId("task-detail-sub-row");
+    expect(sub).toContainElement(screen.getByTestId("mission-instruments"));
+    expect(sub).toContainElement(screen.getByTestId("task-description-toggle"));
   });
 
   // @covers FR-01.38
