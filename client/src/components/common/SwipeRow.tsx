@@ -28,6 +28,8 @@ export function SwipeRow({ leading = [], trailing = [], enabled, testIdBase, chi
   const [open, setOpen] = useState<Side | null>(null);
   const [dx, setDx] = useState(0);
   const root = useRef<HTMLDivElement>(null);
+  // The actions as they were when the buttons came into view: what the person saw is what runs.
+  const seen = useRef<readonly RowAction[]>([]);
 
   const width = (side: Side) => (side === "leading" ? leading : trailing).length * SWIPE_BUTTON_PX;
   const rest = open === null ? 0 : open === "leading" ? width("leading") : -width("trailing");
@@ -36,7 +38,12 @@ export function SwipeRow({ leading = [], trailing = [], enabled, testIdBase, chi
 
   const swipe = useSwipe({
     enabled,
-    onDrag: setDx,
+    onDrag: (next) => {
+      // A button focused before the swipe must not keep its ring beside the new ones.
+      const focused = document.activeElement as HTMLElement | null;
+      if (next !== 0 && focused && root.current?.contains(focused)) focused.blur();
+      setDx(next);
+    },
     onSwipe: (direction) => {
       if (open !== null && (open === "leading") === (direction === "left")) setOpen(null);
       else if (direction === "right" && leading.length > 0) setOpen("leading");
@@ -55,6 +62,8 @@ export function SwipeRow({ leading = [], trailing = [], enabled, testIdBase, chi
 
   const side: Side | null = offset > 0 ? "leading" : offset < 0 ? "trailing" : null;
   const buttons = side === "leading" ? leading : side === "trailing" ? trailing : [];
+  if (side === null) seen.current = [];
+  else if (seen.current.length === 0) seen.current = [...leading, ...trailing];
 
   return (
     <div ref={root} className="swipe-row" data-swipe={open ?? undefined}>
@@ -71,7 +80,7 @@ export function SwipeRow({ leading = [], trailing = [], enabled, testIdBase, chi
               onClick={(e) => {
                 e.stopPropagation();
                 setOpen(null);
-                a.onSelect();
+                (seen.current.find((s) => s.id === a.id) ?? a).onSelect();
               }}
             >
               <span aria-hidden="true">{a.icon}</span>

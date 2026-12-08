@@ -2,17 +2,35 @@
  * useDraft — typed input that must survive a remount (FR-01.38). Turning a
  * tablet moves the Inbox details between a side panel and a bottom sheet, which
  * rebuilds the form; the text is kept here per QueryClient (one per app, one per
- * test). Setting the initial value drops the entry, so nothing piles up.
+ * test). Setting the initial value drops the entry, so nothing piles up. A draft
+ * can be dropped from outside (a send that finished after its form was rebuilt):
+ * every reader sees that. `initial` must be a primitive.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-const stores = new WeakMap<QueryClient, Map<string, unknown>>();
+type Store = { map: Map<string, unknown>; listeners: Set<() => void> };
+const stores = new WeakMap<QueryClient, Store>();
+
+function storeOf(client: QueryClient): Store {
+  let store = stores.get(client);
+  if (!store) {
+    store = { map: new Map(), listeners: new Set() };
+    stores.set(client, store);
+  }
+  return store;
+}
+
+/** Forgets one draft, also for the form that shows it now. */
+export function dropDraft(client: QueryClient, key: string): void {
+  const store = storeOf(client);
+  if (store.map.delete(key)) store.listeners.forEach((l) => l());
+}
 
 /** Leaving a page forgets its drafts: no dialog reopens by itself on the way back. */
 export function useForgetDraftsOnLeave(): void {
   const client = useQueryClient();
-  useEffect(() => () => void stores.get(client)?.clear(), [client]);
+  useEffect(() => () => stores.get(client)?.map.clear(), [client]);
 }
 
 /** Drops these drafts when the owner goes away (its details were closed or replaced). */
@@ -21,30 +39,29 @@ export function useForgetDraftsWith(keys: readonly string[]): void {
   const joined = JSON.stringify(keys);
   useEffect(
     () => () => {
-      for (const key of JSON.parse(joined) as string[]) stores.get(client)?.delete(key);
+      for (const key of JSON.parse(joined) as string[]) dropDraft(client, key);
     },
     [client, joined],
   );
 }
 
 export function useDraft<T>(key: string, initial: T): [T, (value: T) => void] {
-  const client = useQueryClient();
-  let store = stores.get(client);
-  if (!store) {
-    store = new Map();
-    stores.set(client, store);
-  }
-  const map = store;
-  const [state, setState] = useState(() => ({ key, value: map.has(key) ? (map.get(key) as T) : initial }));
-  // The same component can be reused for another entry: read that entry's draft.
-  if (state.key !== key) setState({ key, value: map.has(key) ? (map.get(key) as T) : initial });
-  const set = useCallback(
-    (value: T) => {
-      if (value === initial) map.delete(key);
-      else map.set(key, value);
-      setState({ key, value });
+  const store = storeOf(useQueryClient());
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      store.listeners.add(onChange);
+      return () => void store.listeners.delete(onChange);
     },
-    [map, key, initial],
+    [store],
   );
-  return [state.value, set];
+  const value = useSyncExternalStore(subscribe, () => (store.map.has(key) ? (store.map.get(key) as T) : initial));
+  const set = useCallback(
+    (next: T) => {
+      if (next === initial) store.map.delete(key);
+      else store.map.set(key, next);
+      store.listeners.forEach((l) => l());
+    },
+    [store, key, initial],
+  );
+  return [value, set];
 }

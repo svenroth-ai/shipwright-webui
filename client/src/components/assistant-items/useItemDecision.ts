@@ -21,10 +21,13 @@ import { assistantKeys } from "../../lib/assistantApi";
 import { approveItem, declineItem, itemKeys, type AssistantItemView, type AssistantItemsView } from "../../lib/itemsApi";
 import { mayHaveRun } from "./assistantItemModel";
 
-type Decision = { verb: "approve" } | { verb: "decline"; reason: string };
+/** `rev` is the revision the person saw when they chose, not the one the list holds by now. */
+type Rev = AssistantItemView["rev"];
+type Decision = { verb: "approve"; rev: Rev } | { verb: "decline"; rev: Rev; reason: string };
 
 /** Per query client (the one that holds the item list): item id -> when a decision on it may have run unseen. */
-type Failure = { error: Error; verb: Decision["verb"]; rev: AssistantItemView["rev"] };
+/** `rev` was sent; `shown` is the revision on screen when it failed (newer if the item changed under an open menu). */
+type Failure = { error: Error; verb: Decision["verb"]; rev: Rev; shown: Rev };
 type Holds = { since: Map<string, number>; failed: Map<string, Failure>; listeners: Set<() => void> };
 const holdsByClient = new WeakMap<QueryClient, Holds>();
 function holdsOf(qc: QueryClient): Holds {
@@ -66,8 +69,8 @@ export function useItemDecision(item: AssistantItemView) {
   );
   const heldAt = useSyncExternalStore(subscribe, () => holds.since.get(item.itemId) ?? null);
   const stored = useSyncExternalStore(subscribe, () => holds.failed.get(item.itemId) ?? null);
-  // A failure belongs to the revision it was sent for: a newer one starts clean.
-  const failure = stored?.rev === item.rev ? stored : null;
+  // A failure belongs to the revisions it happened between: a later one starts clean.
+  const failure = stored !== null && (stored.rev === item.rev || stored.shown === item.rev) ? stored : null;
   const listReadAt = useSyncExternalStore(
     useCallback((onChange: () => void) => qc.getQueryCache().subscribe(onChange), [qc]),
     () => qc.getQueryState(itemKeys.list)?.dataUpdatedAt ?? 0,
@@ -83,7 +86,7 @@ export function useItemDecision(item: AssistantItemView) {
   const decidingElsewhere = useIsMutating({ mutationKey }) > 0;
   const decide = useMutation({
     mutationKey,
-    mutationFn: (d: Decision) => (d.verb === "approve" ? approveItem(item.itemId, item.rev) : declineItem(item.itemId, item.rev, d.reason)),
+    mutationFn: (d: Decision) => (d.verb === "approve" ? approveItem(item.itemId, d.rev) : declineItem(item.itemId, d.rev, d.reason)),
     onMutate: () => {
       setHeld(holds, item.itemId, null);
       setFailed(holds, item.itemId, null);
@@ -99,7 +102,7 @@ export function useItemDecision(item: AssistantItemView) {
       );
     },
     onError: (err, sent) => {
-      setFailed(holds, item.itemId, { error: err, verb: sent.verb, rev: item.rev });
+      setFailed(holds, item.itemId, { error: err, verb: sent.verb, rev: sent.rev, shown: item.rev });
       if (mayHaveRun(err)) setHeld(holds, item.itemId, Date.now());
     },
     // Read the list (and the assistant's page: an approved output moves to "What it finished") again before the
@@ -122,10 +125,10 @@ export function useItemDecision(item: AssistantItemView) {
       setFailed(holds, item.itemId, null);
       decide.reset();
     },
-    approve: () => decide.mutate({ verb: "approve" }),
+    approve: (rev: Rev) => decide.mutate({ verb: "approve", rev }),
     // The promise, not a per-call callback: that one is dropped when turning the device rebuilds the form.
     // A failure is already shown from the mutation's state.
-    decline: (reason: string, onDone?: () => void) => void decide.mutateAsync({ verb: "decline", reason }).then(onDone, () => {}),
+    decline: (reason: string, rev: Rev, onDone?: () => void) => void decide.mutateAsync({ verb: "decline", rev, reason }).then(onDone, () => {}),
     recheck: () => void qc.invalidateQueries({ queryKey: itemKeys.list }),
   };
 }

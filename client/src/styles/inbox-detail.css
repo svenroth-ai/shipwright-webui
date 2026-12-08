@@ -23,7 +23,8 @@ html[data-width="compact"] [data-testid="inbox-new-reminder"] { width: 44px; min
   box-shadow: 0 2px 8px rgb(0 0 0 / .3), 0 16px 40px -12px rgb(0 0 0 / .45);
 }
 @media (min-width: 768px) {
-  .inbox-panel { margin: 24px 24px 24px 0; }
+  /* 32px right: the page gutter, so the panel ends where the header and list do. */
+  .inbox-panel { margin: 24px 32px 24px 0; }
 }
 .inbox-panel:empty { display: none; }
 .inbox-body:has(.inbox-panel:not(:empty)) .inbox-column { max-width: none; margin: 0; padding-right: 16px; }

@@ -29,14 +29,17 @@ interface Props {
 }
 
 export function RowMoreMenu({ label, actions, testIdBase }: Props) {
-  const [open, setOpen] = useState(false);
+  // The actions as they were when the menu opened: what the person saw is what runs.
+  const [seen, setSeen] = useState<readonly RowAction[] | null>(null);
+  const open = seen !== null;
+  const setOpen = (next: boolean) => setSeen(next ? actions : null);
   const anchor = useRef<HTMLButtonElement>(null);
   const phone = useWidthClass() === "compact";
 
   // Close first, act on the next tick: an action may open its own dialog.
   const run = (action: RowAction) => () => {
     setOpen(false);
-    setTimeout(action.onSelect, 0);
+    setTimeout((seen?.find((a) => a.id === action.id) ?? action).onSelect, 0);
   };
 
   return (

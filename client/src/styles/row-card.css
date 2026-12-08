@@ -14,8 +14,9 @@
   background: rgba(255, 255, 255, .055);
   cursor: pointer;
 }
-.rowc:hover .rowc-card,
-.rowc:focus-within .rowc-card,
+/* A finger leaves "hover" and focus behind: only a mouse gets the row highlight from them. */
+html:not([data-input="touch"]) .rowc:is(:hover, :focus-within) .rowc-card,
+.rowc:has(.row-more[aria-expanded="true"]) .rowc-card,
 .rowc[aria-current="true"] .rowc-card { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .2); }
 .rowc[aria-current="true"] .rowc-card { box-shadow: inset 4px 0 0 rgba(255, 255, 255, .92); }
 
@@ -39,8 +40,8 @@
 .rowc-head > .inbox-chip { margin-top: 1px; }
 .rowc-title { margin: 0; flex: 1 1 0; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
 .inbox-row-title { text-align: left; color: inherit; cursor: pointer; text-underline-offset: 3px; }
-.rowc:hover .inbox-row-title,
-.rowc:focus-within .inbox-row-title { text-decoration: underline; }
+html:not([data-input="touch"]) .rowc:is(:hover, :focus-within) .inbox-row-title,
+.rowc:has(.row-more[aria-expanded="true"]) .inbox-row-title { text-decoration: underline; }
 .rowc-excerpt { margin: 0; font-size: 12px; line-height: 16px; color: rgba(255, 255, 255, .72); overflow-wrap: anywhere; }
 .rowc-who { font-weight: 600; color: rgba(255, 255, 255, .92); }
 .rowc-who:hover { text-decoration: underline; }
@@ -57,7 +58,8 @@
   color: rgba(255, 255, 255, .7);
   cursor: pointer;
 }
-.row-more:hover { background: rgba(255, 255, 255, .13); color: #fff; }
+html:not([data-input="touch"]) .row-more:hover,
+.row-more[aria-expanded="true"] { background: rgba(255, 255, 255, .13); color: #fff; }
 .row-more:focus-visible,
 .inbox-row-title:focus-visible,
 .rowc-who:focus-visible { outline: 2px solid rgba(255, 255, 255, .85); outline-offset: 2px; }

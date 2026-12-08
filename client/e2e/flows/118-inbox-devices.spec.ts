@@ -6,7 +6,8 @@
  * row's height; details open in a panel level with the list; Escape closes it.
  * Touch: the three dots and the swipe offer the same actions and a swipe alone
  * sends nothing; Decline asks for the reason; typed text survives turning the
- * device. Every width: no sideways scroll, 12px text, 44px targets on touch.
+ * device. Every width: no sideways scroll, 12px text, 44px targets on touch. The
+ * three-dot menu leads with "Open details" and marks its row while it is open.
  *
  * The Inbox's sources are route-mocked so the content is controlled exactly.
  * Set INBOX_SHOTS to a folder to keep the screenshots.
@@ -56,6 +57,20 @@ async function touchSwipe(page: Page, target: Locator, dx: number): Promise<void
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await cdp.detach();
 }
+
+/** Whether a row's title is underlined and its three-dot button filled. */
+async function menuMarks(page: Page): Promise<{ underline: string; fill: string; ring: string }> {
+  return page.evaluate(() => {
+    const row = document.querySelector('[data-testid="inbox-assistant-item-item-1"]')!;
+    const more = getComputedStyle(row.querySelector(".row-more")!);
+    return {
+      underline: getComputedStyle(row.querySelector(".inbox-row-title")!).textDecorationLine,
+      fill: more.backgroundColor,
+      ring: more.outlineStyle,
+    };
+  });
+}
+const NO_MARKS = { underline: "none", fill: "rgba(0, 0, 0, 0)", ring: "none" };
 
 async function expectTouchClean(page: Page, where: string): Promise<void> {
   expect(await measure(page, "smallText(12)"), `${where}: text`).toEqual([]);
@@ -173,7 +188,12 @@ for (const size of [PHONE, TABLET, TABLET_WIDE]) {
       await page.getByTestId("inbox-row-item-1-more").click();
       const menu = page.getByTestId("inbox-row-item-1-menu");
       await settled(menu);
-      const inMenu = (await menu.locator(".sw-action-label").allInnerTexts()).sort();
+      const listed = await menu.locator(".sw-action-label").allInnerTexts();
+      expect(listed[0]).toBe("Open details");
+      const inMenu = listed.slice(1).sort();
+      const marked = await menuMarks(page);
+      expect(marked.underline, "title while the menu is open").toBe("underline");
+      expect(marked.fill, "three dots while the menu is open").not.toBe(NO_MARKS.fill);
       await expectTouchClean(page, "menu");
       await shot(page, `${size.width}-menu`);
       await page.keyboard.press("Escape");
@@ -183,6 +203,7 @@ for (const size of [PHONE, TABLET, TABLET_WIDE]) {
       const swiped: string[] = [];
       await touchSwipe(page, row, size.width * 0.6);
       swiped.push(...(await row.locator(".swipe-act").allInnerTexts()));
+      expect(await menuMarks(page), "nothing left on the row after a swipe").toEqual(NO_MARKS);
       await shot(page, `${size.width}-swipe-right`);
       await touchSwipe(page, row, -size.width * 0.6);
       await expect(row.locator(".swipe-act")).toHaveCount(0);
@@ -195,7 +216,12 @@ for (const size of [PHONE, TABLET, TABLET_WIDE]) {
       await page.getByTestId("inbox-row-item-1-swipe-decline").click();
       const reason = page.getByTestId("inbox-row-decline-item-1-decline-reason");
       await expect(reason).toHaveAttribute("maxlength", "2000");
-      await settled(page.getByTestId("inbox-row-decline-item-1-decline-panel"));
+      const panel = page.getByTestId("inbox-row-decline-item-1-decline-panel");
+      await settled(panel);
+      if (size === PHONE) {
+        await reason.blur();
+        expect((await panel.boundingBox())!.height, "as high as its content").toBeLessThan(size.height * 0.6);
+      }
       await expectTouchClean(page, "decline");
       await shot(page, `${size.width}-decline`);
       expect(sent).toEqual([]);
@@ -211,29 +237,48 @@ for (const size of [PHONE, TABLET, TABLET_WIDE]) {
         const p = (await page.getByTestId("inbox-detail-panel").boundingBox())!;
         const list = (await page.getByTestId("inbox-list-column").boundingBox())!;
         expect(Math.abs(p.y - list.y)).toBeLessThanOrEqual(1);
+        const header = (await page.getByTestId("inbox-new-reminder").boundingBox())!;
+        expect(p.x + p.width, "ends at the page gutter").toBeLessThanOrEqual(header.x + header.width + 1);
+        await expect(page.getByTestId("inbox-assistant-item-title-item-1")).toBeInViewport();
       } else {
         await expect(page.locator(".sw-sheet--bottom")).toBeVisible();
         await settled(page.locator(".sw-sheet--bottom"));
       }
-      await expectTouchClean(page, "detail");
       await shot(page, `${size.width}-detail`);
+      await expectTouchClean(page, "detail");
       await page.keyboard.press("Escape");
 
       await page.getByTestId("inbox-card-q-a").getByTestId("inbox-row-title-q-a").click();
       await expect(page.getByTestId("inbox-detail-q-a")).toBeVisible();
+      await expect(page.getByTestId("inbox-detail-q-a").getByText("Received")).toBeAttached();
       if (size !== TABLET_WIDE) await settled(page.locator(".sw-sheet--bottom"));
+      else await expect(page.getByTestId("inbox-row-title-q-a"), "the open row stays in view").toBeInViewport();
       await shot(page, `${size.width}-detail-question`);
       await page.keyboard.press("Escape");
 
       await page.getByTestId("inbox-new-reminder").click();
-      const form = page.locator(".sw-sheet--bottom");
+      // A tablet held sideways gets the centred dialog; phone and upright tablet the sheet.
+      const form = page.getByRole("dialog");
       await expect(form).toBeVisible();
+      await expect(page.locator(".sw-sheet--bottom")).toHaveCount(size === TABLET_WIDE ? 0 : 1);
       await settled(form);
       await expectTouchClean(page, "new reminder");
       await shot(page, `${size.width}-newreminder`);
     });
   });
 }
+
+test.describe("inbox on a phone held sideways", { tag: ["@FR-01.38"] }, () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+  test("opens details as a sheet, not beside the list", async ({ page }) => {
+    await mockInbox(page);
+    await open(page);
+    await page.getByTestId("inbox-assistant-item-title-item-1").click();
+    await expect(page.locator(".sw-sheet--bottom").getByTestId("inbox-assistant-item-detail-item-1")).toBeVisible();
+    await expect(page.getByTestId("inbox-detail-panel")).toHaveCount(0);
+  });
+});
 
 test.describe("inbox on a tablet that is turned", { tag: ["@FR-01.38"] }, () => {
   test.use({ viewport: TABLET, hasTouch: true, isMobile: true });

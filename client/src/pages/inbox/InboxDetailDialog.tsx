@@ -16,6 +16,7 @@ import { useNavigate } from "react-router-dom";
 import { DetailFrame } from "../../components/common/DetailFrame";
 import { MarkdownText } from "../../components/external/MarkdownText";
 import type { ExternalTask, InboxItem } from "../../lib/externalApi";
+import { formatRelativeTime } from "../../lib/formatTime";
 import type { LeadQuestionInboxItem } from "../../lib/leadQuestionApi";
 import { capitalised, DetailFact, DetailHero, type DetailIcon } from "./DetailParts";
 import { LeadAnswerPanel } from "./InboxCard.LeadQuestion";
@@ -38,6 +39,8 @@ export function InboxDetailDialog({ open, onOpenChange, item, itemKey, model, ta
   const contextLine = task?.title ?? item.taskTitle;
   const title = model.title || model.chip.label;
   const icon: DetailIcon = item.kind === "lead_question" ? "lead" : model.filter === "notices" ? "notice" : "ask";
+  // The same stamp as the row's age.
+  const received = task?.launchedAt ?? task?.createdAt;
   if (!open) return null;
 
   return (
@@ -90,6 +93,13 @@ export function InboxDetailDialog({ open, onOpenChange, item, itemKey, model, ta
         <DetailFact label="Session">
           <code title={`Session ${item.sessionUuid}`}>{item.sessionUuid.slice(0, 8)}</code>
         </DetailFact>
+        {received && (
+          <DetailFact label="Received">
+            <time dateTime={received} title={new Date(received).toLocaleString()}>
+              {formatRelativeTime(received)}
+            </time>
+          </DetailFact>
+        )}
       </dl>
 
       {item.kind === "lead_question" && <LeadAnswerPanel item={item as LeadQuestionInboxItem} itemKey={itemKey} />}

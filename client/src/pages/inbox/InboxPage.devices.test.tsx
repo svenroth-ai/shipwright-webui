@@ -101,8 +101,8 @@ describe("Inbox row actions", () => {
     fireEvent.click(await screen.findByTestId("inbox-row-item-1-more"));
     expect(screen.queryByTestId("inbox-row-actions-item-1")).toBeNull();
     const menu = screen.getByTestId("inbox-row-item-1-menu");
-    const labels = within(menu).getAllByRole("button").map((b) => b.textContent);
-    expect(labels).toEqual(expect.arrayContaining(["Approve output", "Decline…", "Discuss"]));
+    const labels = within(menu).getAllByRole("button").map((b) => b.textContent).filter(Boolean);
+    expect(labels.slice(0, 4)).toEqual(["Open details", "Approve output", "Decline…", "Discuss"]);
   });
 
   it("a full swipe either way sends nothing; only a tap on a revealed button does", async () => {

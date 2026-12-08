@@ -16,11 +16,14 @@ import { DetailFrame } from "../../components/common/DetailFrame";
 import { useInputMode } from "../../hooks/useWidthClass";
 import { formatRelativeTime } from "../../lib/formatTime";
 import type { AssistantItemView } from "../../lib/itemsApi";
+import { useForgetDraftsWith } from "../../lib/useDraft";
 import { capitalised, DetailFact, DetailHero } from "./DetailParts";
 
 export function AssistantItemDialog({ item, onClose }: { item: AssistantItemView; onClose: () => void }) {
   const key = item.itemId;
   const touch = useInputMode() === "touch";
+  // Closing the details ends their open decline form (turning the device does not close them).
+  useForgetDraftsWith([`decline-open:inbox-assistant-item-detail-actions-${key}`]);
   return (
     <DetailFrame
       heading={capitalised(itemChip(item).toLowerCase())}

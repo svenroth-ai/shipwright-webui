@@ -30,7 +30,16 @@ interface FormProps {
 
 export function DeclineReasonForm({ item, decision, testIdBase, onDone, cancel }: FormProps) {
   const reasonId = useId();
-  const [reason, setReason] = useDraft(`decline:${item.itemId}:${item.rev}`, "");
+  const [typed, setTyped] = useDraft(`decline:${item.itemId}`, "");
+  const [typedFor, setTypedFor] = useDraft(`decline-rev:${item.itemId}`, "");
+  // A reason written for an earlier revision is not sent for this one.
+  const current = typedFor === String(item.rev);
+  const reason = current ? typed : "";
+  const cleared = !current && typed !== "";
+  const setReason = (text: string) => {
+    setTyped(text);
+    setTypedFor(text === "" ? "" : String(item.rev));
+  };
   const trimmed = reason.trim();
   const blocked = decision.pending || decision.held;
   return (
@@ -39,7 +48,7 @@ export function DeclineReasonForm({ item, decision, testIdBase, onDone, cancel }
       onSubmit={(e) => {
         e.preventDefault();
         if (trimmed === "" || blocked) return;
-        decision.decline(trimmed, () => {
+        decision.decline(trimmed, item.rev, () => {
           setReason("");
           onDone();
         });
@@ -59,6 +68,11 @@ export function DeclineReasonForm({ item, decision, testIdBase, onDone, cancel }
           className="w-full rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-[13px] text-[var(--color-text)] pointer-coarse:text-[16px]"
           data-testid={`${testIdBase}-decline-reason`}
         />
+        {cleared && (
+          <p role="status" className="m-0 mt-1 text-[12px] text-[var(--color-text)]" data-testid={`${testIdBase}-decline-cleared`}>
+            This item changed, so your reason was cleared. Read it again before you decline.
+          </p>
+        )}
         {decision.error !== null && decision.verb === "decline" && (
           <p role="alert" className="m-0 mt-1 text-[12px] text-[var(--err)]" data-testid={`${testIdBase}-decline-error`}>
             {decisionErrorText(decision.error)}
@@ -98,6 +112,7 @@ export function DeclineDialog({
       open
       onOpenChange={onOpenChange}
       testId={`${testIdBase}-decline-panel`}
+      fit
       title="Decline"
       subtitle="Nothing is sent until you press Decline."
       className="kbd-dialog fixed left-1/2 top-1/2 z-50 flex max-h-[85vh] w-[480px] max-w-[min(95vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card)] bg-[var(--surface-form,#edeae7)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"

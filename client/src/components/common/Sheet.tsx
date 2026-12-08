@@ -43,6 +43,8 @@ interface Props {
   anchorRef?: RefObject<HTMLElement | null>;
   testId?: string;
   pinned?: boolean;
+  /** As high as its content, never switched to a detent (a short form). */
+  fit?: boolean;
   onOpenAutoFocus?: (e: Event) => void;
 }
 
@@ -64,6 +66,7 @@ export function Sheet({
   anchorRef,
   testId,
   pinned = false,
+  fit = false,
   onOpenAutoFocus,
 }: Props) {
   const narrow = useWidthClass() === "compact";
@@ -120,7 +123,7 @@ export function Sheet({
         <Dialog.Overlay className={`sw-sheet-scrim${variant === "popover" ? " sw-sheet-scrim--clear" : ""}`} />
         <Dialog.Content
           className={`sw-sheet sw-sheet--${variant}`}
-          data-detent={compact ? detent : undefined}
+          data-detent={compact ? (fit ? "fit" : detent) : undefined}
           data-testid={testId}
           aria-describedby={undefined}
           style={style}

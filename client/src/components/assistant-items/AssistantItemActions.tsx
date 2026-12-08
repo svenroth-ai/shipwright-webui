@@ -26,7 +26,7 @@
  * says that Approve only closes the entry and the answer goes in the terminal, and the Approve button points at it
  * with `aria-describedby`.
  */
-import { useId, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useId, useState, type KeyboardEvent, type MouseEvent } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Check, MessageSquare, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -70,9 +70,11 @@ interface Props {
   declineAs?: "popover" | "dialog";
   /** The row shows the notes itself (always visible); Approve points at this one. */
   noteId?: string;
+  /** Told while a decline form is open here: it shows the error, the row does not repeat it. */
+  onDeclineOpenChange?: (open: boolean) => void;
 }
 
-export function AssistantItemActions({ item, tone, testIdBase, decision, declineAs = "popover", noteId: externalNoteId }: Props) {
+export function AssistantItemActions({ item, tone, testIdBase, decision, declineAs = "popover", noteId: externalNoteId, onDeclineOpenChange }: Props) {
   const look = LOOK[tone];
   const own = useItemDecision(item);
   const d = decision ?? own;
@@ -87,6 +89,11 @@ export function AssistantItemActions({ item, tone, testIdBase, decision, decline
     if (asDialog) setDialogOpen(open);
     else setPopoverOpen(open);
   };
+  useEffect(() => {
+    if (!declineOpen) return;
+    onDeclineOpenChange?.(true);
+    return () => onDeclineOpenChange?.(false);
+  }, [declineOpen, onDeclineOpenChange]);
   const ownNoteId = useId();
   const noteId = externalNoteId ?? ownNoteId;
   const note = unavailableNote(item);
@@ -117,7 +124,7 @@ export function AssistantItemActions({ item, tone, testIdBase, decision, decline
           disabled={d.pending || d.held || !canApprove(item)}
           aria-describedby={note !== null ? noteId : undefined}
           aria-label={label === "Approve" ? undefined : `Approve: ${label}`}
-          onClick={d.approve}
+          onClick={() => d.approve(item.rev)}
           data-testid={`${testIdBase}-approve`}
         >
           <Check size={14} aria-hidden="true" />

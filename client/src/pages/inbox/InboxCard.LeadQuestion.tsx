@@ -19,10 +19,11 @@
  * It sits on the LIGHT dialog sheet, so it reads the global light tokens.
  */
 import { useRef, type MouseEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { DESCRIPTION_MAX_LENGTH } from "../../components/external/NewIssueModal/SimpleFields";
 import { useAnswerLeadQuestion, useDismissInboxItem } from "../../hooks/useExternalInbox";
-import { useDraft } from "../../lib/useDraft";
+import { dropDraft, useDraft } from "../../lib/useDraft";
 import type { LeadQuestionInboxItem } from "../../lib/leadQuestionApi";
 import { LeadQuestionTerminalDiscussRow } from "./InboxCard.LeadQuestion.TerminalDiscuss";
 
@@ -39,24 +40,26 @@ export function LeadAnswerPanel({
   itemKey: string;
 }) {
   // A draft: turning the device rebuilds the details, the typed answer stays.
-  const [answerText, setAnswerText] = useDraft(`lead:${itemKey}`, "");
-  const answerMutation = useAnswerLeadQuestion();
+  // Keyed by the question, not only the task: a new round starts empty.
+  const qc = useQueryClient();
+  const draftKey = `lead:${item.taskId}:${item.questionText}`;
+  const [answerText, setAnswerText] = useDraft(draftKey, "");
+  const answerMutation = useAnswerLeadQuestion(item.taskId);
+  const sending = answerMutation.sending;
   const dismissMutation = useDismissInboxItem();
   const answerRef = useRef<HTMLTextAreaElement | null>(null);
 
   const handleSend = (e: MouseEvent) => {
     e.stopPropagation();
-    if (!answerText.trim() || answerMutation.isPending) return;
-    answerMutation.mutate(
-      { taskId: item.taskId, answerText },
-      { onSuccess: () => setAnswerText("") },
-    );
+    if (!answerText.trim() || sending) return;
+    answerMutation.mutate({ answerText, draftKey });
   };
 
   const handleDismiss = (e: MouseEvent) => {
     e.stopPropagation();
     if (dismissMutation.isPending) return;
-    dismissMutation.mutate(itemKey);
+    // The promise, not a per-call callback: that one is lost when the form is rebuilt.
+    void dismissMutation.mutateAsync(itemKey).then(() => dropDraft(qc, draftKey), () => {});
   };
 
   return (
@@ -74,6 +77,7 @@ export function LeadAnswerPanel({
         ref={answerRef}
         data-testid={`inbox-lead-answer-input-${itemKey}`}
         value={answerText}
+        readOnly={sending}
         onChange={(e) => setAnswerText(e.target.value)}
         aria-label="Your answer to the lead"
         placeholder="Type your answer…"
@@ -107,10 +111,10 @@ export function LeadAnswerPanel({
           type="button"
           data-testid={`inbox-lead-answer-send-${itemKey}`}
           onClick={handleSend}
-          disabled={!answerText.trim() || answerMutation.isPending}
+          disabled={!answerText.trim() || sending}
           className="btn-primary"
         >
-          {answerMutation.isPending ? "Sending…" : "Send answer"}
+          {sending ? "Sending…" : "Send answer"}
         </button>
       </div>
     </div>

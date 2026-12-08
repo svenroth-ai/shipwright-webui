@@ -21,6 +21,7 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 
+import { useForgetDecisionFailuresOnLeave } from "../components/assistant-items/useItemDecision";
 import { PageHead } from "../components/common/PageHead";
 import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import { AssistantJob } from "../components/org/assistant/AssistantJob";
@@ -104,6 +105,8 @@ function AssistantContent({ page }: { page: UseQueryResult<AssistantPageView> })
 }
 
 export default function AssistantPage() {
+  // A failed decision shown here must not follow the person to the Inbox.
+  useForgetDecisionFailuresOnLeave();
   const { assistantId = "" } = useParams();
   const presence = useOrgChartPresence();
   const chart = useOrgChart();

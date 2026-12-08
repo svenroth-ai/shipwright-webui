@@ -1,13 +1,13 @@
 /*
  * Whether a list page shows an entry's details beside the list (FR-01.38): on a
- * desktop and on a tablet held sideways. A phone and a tablet held upright use a
- * bottom sheet.
+ * desktop and on a tablet held sideways. A phone (also held sideways: too low)
+ * and a tablet held upright use a bottom sheet.
  */
 import { useSyncExternalStore } from "react";
 
 import { useWidthClass } from "./useWidthClass";
 
-const QUERY = "(orientation: landscape)";
+const QUERY = "(orientation: landscape) and (min-height: 500px)";
 
 function subscribe(onChange: () => void): () => void {
   const mql = window.matchMedia?.(QUERY);

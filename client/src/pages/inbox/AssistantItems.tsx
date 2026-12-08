@@ -42,7 +42,7 @@ import { WatcherItemLines, watcherQuestionId } from "../../components/assistant-
 import { ApiError } from "../../lib/externalApi";
 import { formatRelativeTime } from "../../lib/formatTime";
 import type { AssistantItemView } from "../../lib/itemsApi";
-import { useDraft } from "../../lib/useDraft";
+import { useDraft, useForgetDraftsWith } from "../../lib/useDraft";
 import { AssistantItemDialog } from "./AssistantItemDialog";
 import { RowCard } from "../../components/common/RowCard";
 
@@ -64,11 +64,14 @@ export function AssistantItemRow({ item, onOpen, selected = false, placement = {
   const decision = useItemDecision(item);
   const discuss = useDiscuss(item);
   const [declineOpen, setDeclineOpen] = useDraft(`decline-open:row:${key}`, false);
+  // A filter that hides the row ends its open form: it must not pop up again later.
+  useForgetDraftsWith([`decline-open:row:${key}`]);
+  const [zoneDecline, setZoneDecline] = useState(false);
   const noteId = useId();
   const blocked = decision.pending || decision.held;
   const actions: RowAction[] = hasActions(item)
     ? [
-        { id: "approve", label: approveLabel(item), icon: <Check size={18} />, tone: "strong", disabled: blocked || !canApprove(item), onSelect: decision.approve },
+        { id: "approve", label: approveLabel(item), icon: <Check size={18} />, tone: "strong", disabled: blocked || !canApprove(item), onSelect: () => decision.approve(item.rev) },
         {
           id: "decline",
           label: "Decline…",
@@ -97,7 +100,7 @@ export function AssistantItemRow({ item, onOpen, selected = false, placement = {
         menuLabel={`Actions for ${itemTitle(item)}`}
         actions={actions}
         leading={["approve"]}
-        zone={<AssistantItemActions item={item} tone="dark" testIdBase={actionsBase} decision={decision} noteId={noteId} />}
+        zone={<AssistantItemActions item={item} tone="dark" testIdBase={actionsBase} decision={decision} noteId={noteId} onDeclineOpenChange={setZoneDecline} />}
         main={
           <>
             {pair && (
@@ -134,7 +137,7 @@ export function AssistantItemRow({ item, onOpen, selected = false, placement = {
             {formatRelativeTime(item.at)}
           </span>
         }
-        foot={hasActions(item) ? <ItemDecisionNotes item={item} decision={decision} tone="dark" testIdBase={actionsBase} noteId={noteId} hideError={declineOpen || selected} /> : null}
+        foot={hasActions(item) ? <ItemDecisionNotes item={item} decision={decision} tone="dark" testIdBase={actionsBase} noteId={noteId} hideError={declineOpen || zoneDecline || selected} /> : null}
       />
       <DeclineDialog item={item} decision={decision} testIdBase={`inbox-row-decline-${key}`} open={declineOpen} onOpenChange={setDeclineOpen} />
     </>

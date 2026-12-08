@@ -4,13 +4,16 @@
  * With a mouse its buttons sit in a fixed zone that is empty until hover or
  * keyboard focus (a narrow row shows a three-dot button instead), so the row
  * never changes height. A phone or tablet has the three-dot button and a
- * sideways swipe, both offering the same actions; a swipe never runs one. A
- * click on the row opens the details. Styles: styles/row-card.css.
+ * sideways swipe, both offering the same actions; a swipe never runs one. The
+ * three-dot menu leads with "Open details", as a click on the row does.
+ * Styles: styles/row-card.css.
  */
-import type { ReactNode } from "react";
+import { FileText } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { RowMoreMenu, type RowAction } from "./RowMoreMenu";
 import { SwipeRow } from "./SwipeRow";
+import { useDetailPanel } from "../../hooks/useDetailPanel";
 import { useInputMode, useWidthClass } from "../../hooks/useWidthClass";
 
 /** Clicks on interactive bits and on the selectable id must not open the details. */
@@ -44,9 +47,19 @@ export function RowCard({ idPrefix, rowKey, testId, className, selected, onOpen,
   const mouse = useInputMode() === "mouse";
   const phone = useWidthClass() === "compact";
   const showZone = mouse && !phone && actions.length > 0;
+  const menu: RowAction[] = [{ id: "details", label: "Open details", icon: <FileText size={18} />, onSelect: onOpen }, ...actions];
+  // Opening the panel narrows the list and re-wraps it: keep the open entry in view.
+  const row = useRef<HTMLDivElement>(null);
+  const beside = useDetailPanel();
+  useEffect(() => {
+    if (!selected || !beside) return;
+    const frame = requestAnimationFrame(() => row.current?.scrollIntoView?.({ block: "nearest" }));
+    return () => cancelAnimationFrame(frame);
+  }, [selected, beside]);
 
   return (
     <div
+      ref={row}
       role="listitem"
       className={`rowc${className ? ` ${className}` : ""}`}
       data-testid={testId}
@@ -77,11 +90,9 @@ export function RowCard({ idPrefix, rowKey, testId, className, selected, onOpen,
               </div>
             )}
             <div className="rowc-meta">{meta}</div>
-            {actions.length > 0 && (
-              <div className="rowc-more" data-no-open>
-                <RowMoreMenu label={menuLabel} actions={actions} testIdBase={`${idPrefix}-${rowKey}`} />
-              </div>
-            )}
+            <div className="rowc-more" data-no-open>
+              <RowMoreMenu label={menuLabel} actions={menu} testIdBase={`${idPrefix}-${rowKey}`} />
+            </div>
             {foot && <div className="rowc-foot">{foot}</div>}
           </div>
         </div>
