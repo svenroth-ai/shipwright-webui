@@ -52,6 +52,8 @@ export interface TriageItem {
   statusBy: string | null;
   statusReason: string | null;
   promotedTaskId: string | null;
+  /** The change that fixed the finding; set only on a card closed as fixed. */
+  fixRef: string | null;
   /**
    * FR-01.33 server-side enrichment (NOT a triage.py wire field): when a
    * campaign in this project has `expandsTriage == this item's id`, the GET
@@ -120,6 +122,8 @@ export interface TriageStatusEvent {
    * the monorepo wire format where the field simply doesn't exist there.
    */
   revisitAt?: string;
+  /** Present only on a `dismissed` event written by `triage_cli.py resolve`. */
+  fixRef?: string;
 }
 
 /**

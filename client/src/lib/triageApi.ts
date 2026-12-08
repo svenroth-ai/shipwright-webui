@@ -45,6 +45,9 @@ export interface TriageItem {
   statusBy: string | null;
   statusReason: string | null;
   promotedTaskId: string | null;
+  /** The change that fixed the finding; set only on a card closed as fixed.
+   *  Optional here because no client code reads it (the board lists no closed cards). */
+  fixRef?: string | null;
   /**
    * FR-01.33 server-side enrichment (see server/src/types/triage.ts). When a
    * campaign has `expandsTriage == this item's id`, its slug + lifecycle
