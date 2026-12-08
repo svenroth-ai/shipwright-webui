@@ -100,6 +100,7 @@ test.describe("Mobile visual fixes — Board toolbar", () => {
   // @covers FR-01.38
   // iterate-2026-12-08-1-board-phone: view, density and filters left the phone
   // title bar for the filter sheet, so the toggle assertions became "not there".
+  // @covers FR-01.38
   test("the phone title bar has no view toggle; the All-Projects '+ New' trigger is a square icon-only 44px button", async ({ page, request }) => {
     const project = await seedProject(request, { name: "a20-board-toolbar" });
     try {

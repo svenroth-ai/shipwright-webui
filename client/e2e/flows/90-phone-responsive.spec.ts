@@ -61,6 +61,7 @@ test.describe("Phone responsive (<768px, touch)", () => {
   // @covers FR-01.38
   // iterate-2026-12-08-1-board-phone: the title-bar filter menus moved into the
   // phone's filter sheet, so this asserts the sheet instead of the funnel menu.
+  // @covers FR-01.38
   test("project dropdown is the app bar's lead; the status filter lives in the filter sheet (AC-1/AC-2)", async ({ page, request }) => {
     const project = await seedProject(request, { name: "phone-filter" });
     let task: SeededTask | undefined;

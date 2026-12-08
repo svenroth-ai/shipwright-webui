@@ -56,6 +56,7 @@ async function orderedIds(
 }
 
 test.describe("Board + List default sort = Last Modified desc", () => {
+  // @covers FR-01.38
   test("newest-first in Backlog, same in List, stable across all devices", async ({
     page,
   }) => {

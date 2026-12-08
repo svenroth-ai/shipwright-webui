@@ -18,7 +18,7 @@ The Task Board feels like an app on a phone and a tablet and stays as it is on a
 - [x] AC5 At 390 and 820 touch a collapsed lane takes one line and stays collapsed after a reload.
 - [x] AC6 A lane hidden in the board filter is not shown, the filter says so, and it survives a reload.
 - [x] AC7 At 390 and 820 touch at most 12 px plus the safe area remain below the columns; desktop unchanged.
-- [ ] AC8 Visual review PASS (screenshots, brief section 9).
+- [x] AC8 Visual review PASS (screenshots, brief section 9).
 
 **Pre-build AC record (Step 2a):** frozen in `iterate-2026-12-08-1-board-phone/ac-record.jsonl` (mode auto).
 

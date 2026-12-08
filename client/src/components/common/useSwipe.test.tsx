@@ -1,4 +1,3 @@
-// @covers FR-01.38
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -28,6 +27,7 @@ function drag(dx: number, dy: number, pointerType = "touch") {
   pointer("pointerup", el, 200 + dx, 200 + dy, pointerType);
 }
 
+// @covers FR-01.38
 describe("swipe geometry", () => {
   it("locks the axis only after a clear movement", () => {
     expect(swipeAxis(4, 4)).toBeNull();
@@ -44,6 +44,7 @@ describe("swipe geometry", () => {
   });
 });
 
+// @covers FR-01.38
 describe("useSwipe", () => {
   it("reports a sideways touch swipe with its direction", () => {
     const onSwipe = vi.fn();

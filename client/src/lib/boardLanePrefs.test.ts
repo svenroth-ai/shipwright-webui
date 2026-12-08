@@ -1,10 +1,10 @@
-// @covers FR-01.38
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BOARD_LANES_KEY, getLanePrefs, parseLanePrefs, setLanePref } from "./boardLanePrefs";
 
 afterEach(() => localStorage.removeItem(BOARD_LANES_KEY));
 
+// @covers FR-01.38
 describe("board lane preferences", () => {
   it("shows both lanes open by default, also for unreadable storage", () => {
     for (const raw of [null, "", "nonsense", "null", "[]", '{"campaigns":"yes"}']) {

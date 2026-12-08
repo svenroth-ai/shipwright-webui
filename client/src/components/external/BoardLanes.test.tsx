@@ -26,6 +26,7 @@ function lane() {
   );
 }
 
+// @covers FR-01.38
 describe("BoardLane", () => {
   it("collapses to its heading and remembers it across a remount", () => {
     const first = lane();
@@ -52,6 +53,7 @@ describe("BoardLane", () => {
   });
 });
 
+// @covers FR-01.38
 describe("next step of a strip", () => {
   it("names the campaign's next unit, or the start of a draft", () => {
     const c = (over: Partial<Campaign>) =>

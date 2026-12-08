@@ -1,0 +1,1 @@
+- (2026-12-08) A phone lane above a flex:1 pane needs its own height budget and a whole-strip minimum, or opening one card squeezes the rest; only screenshots with a card opened showed it (iterate-2026-12-08-1-board-phone).

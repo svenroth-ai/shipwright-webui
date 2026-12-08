@@ -45,6 +45,7 @@ afterEach(() => {
 
 const guard = () => renderHook(() => useDoneGuard(), { wrapper }).result;
 
+// @covers FR-01.38
 describe("useDoneGuard undo", () => {
   it("offers Undo after the move succeeded and moves the card back", async () => {
     vi.mocked(getTask).mockResolvedValue(task("u1", { boardColumn: "in_progress" }));

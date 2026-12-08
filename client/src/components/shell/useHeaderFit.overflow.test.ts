@@ -1,4 +1,3 @@
-// @covers FR-01.38
 import { describe, expect, it } from "vitest";
 
 import { rowOverflows } from "./useHeaderFit";
@@ -16,6 +15,7 @@ function row(endRight: number, marginRight = 0): HTMLElement {
   return inner;
 }
 
+// @covers FR-01.38
 describe("header row overflow", () => {
   it("fits when the end cluster stops at the padding", () => {
     expect(rowOverflows(row(380))).toBe(false);

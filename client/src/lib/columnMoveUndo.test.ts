@@ -1,4 +1,3 @@
-// @covers FR-01.38
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { noteMove, offerMoveUndo } from "./columnMoveUndo";
@@ -14,6 +13,7 @@ function offer(taskId: string, move: number, at: "in_progress" | "backlog" | nul
   return undo;
 }
 
+// @covers FR-01.38
 describe("offerMoveUndo", () => {
   it("says where the card went and undoes while it is still there", async () => {
     const undo = offer("a", noteMove("a"));

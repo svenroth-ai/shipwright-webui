@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-08-1-board-phone",
+  "date": "2026-12-08",
+  "section": "Iterate — change: board on phone and tablet",
+  "title": "Board touch layout: one column on the phone, Undo instead of a question",
+  "context": "The board was a shrunk desktop on phones. No server or API change was allowed in this unit.",
+  "decision": "Below 1200px or on a coarse pointer the board uses a touch layout with strips and lane hiding; under 600px it shows one column with swipe. A successful pure column move offers Undo, which moves back after a fresh read.",
+  "consequences": "A mouse window of 600-1199px gets the tablet board. The column route has no conditional write, so another window's change between Undo's read and write can be overwritten. 44px button height on coarse pointers amends DO-NOT 26.",
+  "rationale": "Reuses the shell's width classes and the existing column route; both external architecture reviewers and the internal one approved.",
+  "rejected": "A conditional column write (needs a new API field); Undo for reopen or close moves (a column move cannot restore session state).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ""
+}
