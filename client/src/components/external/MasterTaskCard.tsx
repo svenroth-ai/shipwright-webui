@@ -305,7 +305,7 @@ export function MasterTaskCard({
                   ) : null}
                 </span>
                 <PhaseTaskBadge status={pt.status} />
-                <span className="ml-auto font-mono text-[12px] text-[var(--color-muted,#6b7280)]">
+                <span className="master-row-hash ml-auto font-mono text-[12px] text-[var(--color-muted,#6b7280)]">
                   {pt.sessionUuid.slice(-8)}
                 </span>
                 {pt.status === "awaiting_launch" && (
@@ -501,7 +501,7 @@ function PhaseTaskBadge({ status }: { status: PhaseTaskStatus }) {
   const palette = PHASE_TASK_STATUS_PALETTE[status];
   return (
     <span
-      className="rounded-[4px] px-1.5 py-0.5 text-[12px] font-medium uppercase tracking-wide"
+      className="shrink-0 whitespace-nowrap rounded-[4px] px-1.5 py-0.5 text-[12px] font-medium uppercase tracking-wide"
       style={{ background: palette.bg, color: palette.fg }}
     >
       {status.replace(/_/g, " ")}

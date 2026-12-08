@@ -47,38 +47,6 @@ html[data-width="compact"] .board-lane-body > * { flex-shrink: 0; }
 html[data-width="compact"] .board-lane-body[data-more] { -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 40px), transparent); mask-image: linear-gradient(to bottom, black calc(100% - 40px), transparent); }
 html[data-width="compact"] .board-stone > .phone-board { min-height: 45%; }
 
-/* one card: the line and, once opened, its body */
-.lane-strip { display: flex; flex-direction: column; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); }
-.lane-strip-row {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px;
-  color: var(--ink); font-size: 13px; text-align: left;
-}
-.lane-strip-body { position: relative; border-top: 1px solid var(--line); }
-.lane-strip-body > :not(.lane-strip-close) { border: 0; border-radius: 0; box-shadow: none; background: none; }
-/* the card's own header line leaves room for the close button */
-.lane-strip-body > :not(.lane-strip-close) > :first-child { padding-right: 44px; }
-.lane-strip-close { position: absolute; top: 8px; right: 4px; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; color: var(--muted); cursor: pointer; }
-.lane-strip-close:hover { background: var(--g100); color: var(--ink); }
-html[data-input="touch"] .lane-strip-close { top: 4px; width: 44px; height: 44px; }
-html[data-input="touch"] .lane-strip-body > :not(.lane-strip-close) > :first-child { padding-right: 52px; }
-.board-lane-note { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
-.lane-strip-chevron { flex-shrink: 0; color: var(--muted); }
-.lane-strip-name { flex: 1 1 0; min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.lane-strip-state, .lane-strip-progress { flex-shrink: 0; }
-.lane-strip-progress { font-variant-numeric: tabular-nums; color: var(--body); white-space: nowrap; }
-/* progress bar: step marks after the count; on a phone a bar under the line */
-.lane-strip-row { position: relative; }
-.lane-strip-seg { display: inline-flex; flex: 0 0 40px; gap: 4px; height: 4px; }
-.lane-strip-seg i { flex: 1; min-width: 0; border-radius: 999px; background: var(--g200); }
-.lane-strip-seg i[data-s="done"] { background: var(--ok-solid); }
-.lane-strip-seg i[data-s="running"] { background: var(--warn-solid); }
-.lane-strip-seg i[data-s="failed"] { background: var(--err-solid); }
-.lane-strip-seg i[data-s="ready"] { background: var(--color-primary); }
-html[data-width="compact"] .lane-strip-seg { position: absolute; left: 12px; right: 12px; bottom: 3px; height: 3px; }
-.lane-strip-next {
-  flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--muted); font-size: 12px;
-}
 /* ── phone: column switch + one column ───────────────────────────────────── */
 .phone-board { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .phone-board-bar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding: 8px 12px; }
@@ -145,7 +113,7 @@ html[data-input="touch"]:not([data-width="compact"]) :is([data-testid^="task-car
 html[data-input="touch"]:not([data-width="compact"]) :is([data-testid^="task-card-menu-"], [data-testid^="task-list-menu-"]):is(:active, [data-state="open"]) { background: var(--g100); }
 /* the same 32px for everything an opened lane card, the list table and the task
    dialogs offer */
-html[data-input="touch"] .board-lane-body :is(button:not(.lane-strip-row), a[href], summary, select) { min-width: 32px; min-height: 32px; }
+html[data-input="touch"] .board-lane-body :is(button:not(.lane-strip-toggle), a[href], summary, select) { min-width: 32px; min-height: 32px; }
 html[data-input="touch"] [data-testid="task-list-view"] thead button { min-height: 32px; }
 html[data-input="touch"] [data-testid="task-list-view"] [data-testid^="task-list-menu-"] {
   display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border-radius: 8px;

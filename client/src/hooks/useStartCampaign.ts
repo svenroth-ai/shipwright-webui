@@ -14,9 +14,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { startCampaign, type StartCampaignOutcome } from "../lib/campaignsApi";
 import { campaignsKey } from "./useCampaigns";
 
+export const startCampaignKey = (projectId: string) => ["start-campaign", projectId];
+
 export function useStartCampaign(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation<StartCampaignOutcome, Error, string>({
+    mutationKey: startCampaignKey(projectId),
     mutationFn: (slug: string) => startCampaign(projectId, slug),
     onSuccess: (result) => {
       // Only refresh the lane when the write actually landed — a 409/422/503

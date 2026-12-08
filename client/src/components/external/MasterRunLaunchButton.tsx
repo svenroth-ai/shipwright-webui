@@ -44,9 +44,12 @@ function errorMessage(result: Extract<LaunchMasterRunResult, { ok: false }>): st
 export function MasterRunLaunchButton({
   project,
   config,
+  strip = false,
 }: {
   project: Project | null | undefined;
   config: RunConfigV2;
+  /** The button on the closed pipeline line instead of the one in the card. */
+  strip?: boolean;
 }) {
   const navigate = useNavigate();
   const launchMasterRun = useLaunchMasterRun();
@@ -90,15 +93,15 @@ export function MasterRunLaunchButton({
     inFlight.current = false;
   };
 
-  return (
-    <div className="flex flex-wrap items-center gap-2 pt-1">
+  const prefix = strip ? "strip-" : "";
+  const button = (
       <button
         type="button"
         onClick={() => void onClick()}
         disabled={!canLaunch || submitting}
-        data-testid={`master-run-launch-${config.runId}`}
+        data-testid={`${prefix}master-run-launch-${config.runId}`}
         data-mode={established ? "resume" : "launch"}
-        className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--color-border)] px-2.5 py-1 text-[12px] font-medium text-[var(--color-text,#111827)] transition-colors enabled:hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-50"
+        className={strip ? "lane-strip-btn" + (established ? "" : " lane-strip-btn--primary") : "lane-body-btn"}
         title={
           !canLaunch
             ? "No project resolved — cannot launch the pipeline master."
@@ -110,14 +113,27 @@ export function MasterRunLaunchButton({
         <Play size={12} />
         {submitting ? "Launching…" : label}
       </button>
-      {error && (
-        <span
-          data-testid={`master-run-launch-error-${config.runId}`}
-          className="text-[12px] text-[var(--color-error,#dc2626)]"
-        >
-          {error}
-        </span>
-      )}
+  );
+  const failed = error && (
+    <span
+      data-testid={`${prefix}master-run-launch-error-${config.runId}`}
+      className={strip ? "lane-strip-error" : "text-[12px] text-[var(--color-error,#dc2626)]"}
+    >
+      {error}
+    </span>
+  );
+  if (strip) {
+    return (
+      <>
+        {button}
+        {failed}
+      </>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-1">
+      {button}
+      {failed}
     </div>
   );
 }

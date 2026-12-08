@@ -1,6 +1,7 @@
 /* ============================================================================
-   TASK BOARD (FR-01.38): column group and lanes on the desktop, and the list
-   ground at every width that draws the table. Other rules live in board.css.
+   TASK BOARD (FR-01.38): the desktop's column group and lane edges, plus what
+   holds at every width: the scroll area of an opened strip, header details and
+   the list table (with their tablet rules). Phone and tablet basics: board.css.
    ============================================================================ */
 
 /* ── columns: 300 to 400px each, centred as a group, down to the bottom edge ──
@@ -17,7 +18,7 @@ html[data-width="expanded"][data-input="mouse"] .board-end-gap { padding-bottom:
 
 /* ── lanes: the same outer edges as the column group (3×400 + 2×24 + 2×32) ── */
 html[data-width="expanded"] .board-lane.page-container { max-width: 1312px; }
-.board-lane-head, .lane-strip-row { cursor: pointer; }
+.board-lane-head { cursor: pointer; }
 html[data-width="expanded"][data-input="mouse"] .board-lane { padding-top: 12px; }
 html[data-width="expanded"][data-input="mouse"] .board-lane-head { min-height: 32px; }
 

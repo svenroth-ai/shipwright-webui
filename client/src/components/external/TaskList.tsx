@@ -53,7 +53,7 @@ import {
 } from "../../hooks/useExternalTasks";
 import { getPhaseStyle, derivePhaseFromTitle } from "../../lib/phaseStyle";
 import { LaunchOrOpenTerminal } from "./LaunchOrOpenTerminal";
-import { useTaskActions } from "./useTaskActions";
+import { taskPrimaryAction } from "./useTaskActions";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 import { useDoneGuard } from "./useDoneGuard";
 
@@ -242,7 +242,7 @@ function SortableTh({
 function TaskListRow({ task }: { task: ExternalTask }) {
   const navigate = useNavigate();
   const done = useDoneGuard();
-  const { primary } = useTaskActions(task);
+  const primary = taskPrimaryAction(task);
   const deleteMut = useDeleteExternalTask();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -291,7 +291,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
           data-testid={`task-list-cell-${task.taskId}-title`}
         >
           <div className="flex min-w-0 items-center gap-2">
-            <Icon className={iconClass(task.state)} size={14} />
+            <Icon className={"shrink-0 " + iconClass(task.state)} size={14} />
             <span
               className={
                 "truncate font-medium " +

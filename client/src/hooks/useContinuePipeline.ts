@@ -167,12 +167,23 @@ export async function continuePipeline(
   };
 }
 
+// One continuation per phase at a time: the closed line and the card may both be
+// pressed before the first answer arrives.
+const continuing = new Map<string, Promise<ContinuePipelineResult>>();
+
 /** React hook — preferred form. Imperative wrapper above is for tests. */
 export function useContinuePipeline() {
   const qc = useQueryClient();
-  return async function continuePipelineFromHook(
+  return function continuePipelineFromHook(
     args: ContinuePipelineArgs,
   ): Promise<ContinuePipelineResult> {
+    const key = `${args.project.id}:${args.phaseTaskId ?? ""}`;
+    const running = continuing.get(key) ?? run(args).finally(() => continuing.delete(key));
+    continuing.set(key, running);
+    return running;
+  };
+
+  async function run(args: ContinuePipelineArgs): Promise<ContinuePipelineResult> {
     const result = await continuePipeline(args, {
       fetchRunConfig: async (projectId) => {
         // Force a fresh read — the cached snapshot the menu was rendered

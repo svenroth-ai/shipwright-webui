@@ -113,7 +113,7 @@ test.describe("Campaign board live per-step in_progress overlay", () => {
     await expect(stepB1).toBeVisible();
     await expect(stepB1).toHaveAttribute("data-step-status", "in_progress");
     await expect(stepB1.getByLabel("in progress")).toBeVisible();
-    await expect(stepB1).toContainText("in_progress");
+    await expect(stepB1).toContainText("Running");
 
     // B0 stays complete (status.json authoritative, not overlaid).
     await expect(page.getByTestId("campaign-step-B0")).toHaveAttribute(

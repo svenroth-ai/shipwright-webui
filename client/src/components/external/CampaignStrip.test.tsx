@@ -4,6 +4,8 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import type { Campaign } from "../../lib/campaignsApi";
 import { CampaignStrip } from "./CampaignStrip";
 
+// the line's button has its own test (CampaignStripAction.test.tsx)
+vi.mock("./CampaignStripAction", () => ({ CampaignStripAction: () => null }));
 vi.mock("./CampaignLaneCard", () => ({
   CampaignLaneCard: () => <div data-testid="stub-card" />,
   LifecycleBadge: () => <span />,

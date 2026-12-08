@@ -75,7 +75,7 @@ Functional Requirements are **capability-level** and grouped by feature area (th
 
 | ID | Area | Capability | Name | Priority | Description | Basis | Layers |
 |----|------|------------|------|----------|-------------|--------|--------|
-| FR-01.33 | CMP | CAP-04 | Campaigns lane (view & launch) | Should | A read-only Campaigns lane above the board that lists your Shipwright iterate campaigns. Each card shows the campaign name, a one-line intent, a done/total progress bar, and its ordered steps (complete / next / pending), plus a one-click Copy-launch button for the next step. The lane refreshes every few seconds and hides itself when every campaign is finished or none exist.<br>**Updates:** Gained one-click copy-launch of the next campaign step (and the concept of autonomous campaign launching). When Codextender is enabled with both runtimes, the campaign launch dialogs let you choose Claude or Codex for the run; pure Codex is not offered for campaigns. | code | (inferred) |
+| FR-01.33 | CMP | CAP-04 | Campaigns lane (view & launch) | Should | A read-only Campaigns lane above the board that lists your Shipwright iterate campaigns. Each card shows the campaign name, a one-line intent, its progress (done of total), and its ordered steps (complete / next / pending), plus a one-click Copy-launch button for the next step. The lane refreshes every few seconds and hides itself when every campaign is finished or none exist.<br>**Updates:** Gained one-click copy-launch of the next campaign step (and the concept of autonomous campaign launching). When Codextender is enabled with both runtimes, the campaign launch dialogs let you choose Claude or Codex for the run; pure Codex is not offered for campaigns. | code | (inferred) |
 
 ### Area TRG — Triage
 
@@ -779,15 +779,19 @@ events 0881461 (VITE_HOST), 65049116 + 825cdcf (HONO_HOST), and 6827d97
   render — never a 500.
 - (E) **(iterate-2026-12-08-2-board-desk, MODIFY; was iterate-2026-06-03-campaign-lane-collapse)** Given the Campaigns lane,
   when it is shown, then each campaign is one line with its name, state, progress
-  and next step; opening the line shows the full campaign card, and which
-  campaigns are open is remembered after a reload.
+  and a button that launches the next step or starts the campaign; opening the
+  line shows the full campaign card with one row per step and its state, and which
+  campaigns are open is remembered after a reload. (The button and the step rows:
+  confirmed by the operator on 8 December 2026.)
 - (E) Given an expanded card, the campaign **Description (intent)** sits behind
   a disclosure that is **closed by default**, opens on click, and persists per
   slug (`webui:campaign-desc-open:<slug>`) — mirroring the TaskDetail
   description disclosure.
-- (E) Given multiple campaigns expanded, when the lane renders, then it is
-  height-capped (`max-h-[40vh]`) with internal scroll so the kanban board
-  stays within the viewport — it is never pushed off-screen.
+- (E) **(iterate-2026-12-08-2-board-desk, MODIFY, confirmed by the operator on
+  8 December 2026)** Given an opened campaign, when the lane is shown, then the
+  campaign is visible whole without a scroll box of its own and the board columns
+  move down and return when it is closed; while every campaign is closed a long
+  list stays at most two fifths of the window high and scrolls.
 - (E) **(iterate-2026-06-03-campaign-status-filter)** The endpoint surfaces a
   producer-owned campaign-level lifecycle `status` (`draft|active|complete`),
   read from `status.json` top-level `status` (winning) else the `campaign.md`

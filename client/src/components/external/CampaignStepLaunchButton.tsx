@@ -32,6 +32,8 @@ export function CampaignStepLaunchButton({
   stepId,
   compact = false,
   notice = null,
+  strip = false,
+  onDialogOpenChange,
 }: {
   campaign: Campaign;
   project: Project | null | undefined;
@@ -43,6 +45,9 @@ export function CampaignStepLaunchButton({
   /** Shown in the confirm dialog when the launch is not verified against the
    *  scheduler's dependency graph (fail-open must never be silent). */
   notice?: string | null;
+  /** The button on the closed campaign line ("Launch <step>"). */
+  strip?: boolean;
+  onDialogOpenChange?: (open: boolean) => void;
 }) {
   const navigate = useNavigate();
   const campaignRuntime = useCampaignRuntime();
@@ -90,6 +95,7 @@ export function CampaignStepLaunchButton({
 
   const onOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
+    onDialogOpenChange?.(nextOpen);
     // Opening fresh clears the last failure; closing KEEPS it so the card's
     // inline failure row persists (AC3 — never a failure that evaporates).
     if (nextOpen) {
@@ -105,10 +111,10 @@ export function CampaignStepLaunchButton({
     <>
       <button
         type="button"
-        onClick={() => launchable && setOpen(true)}
+        onClick={() => launchable && onOpenChange(true)}
         disabled={!launchable || submitting}
-        data-testid={stepId ? `campaign-step-launch-${slug}-${stepId}` : `campaign-step-launch-${slug}`}
-        className={(compact ? "px-2 py-0.5 text-[12px] " : "px-2.5 py-1 text-[12px] ") + "inline-flex shrink-0 items-center gap-1.5 rounded-[6px] border border-[var(--color-border)] font-medium text-[var(--color-text,#111827)] transition-colors enabled:hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-50"}
+        data-testid={(strip ? "strip-" : "") + (stepId ? `campaign-step-launch-${slug}-${stepId}` : `campaign-step-launch-${slug}`)}
+        className={strip ? "lane-strip-btn lane-strip-btn--primary" : compact ? "lane-body-btn lane-body-btn--row" : "lane-body-btn"}
         title={
           attached
             ? "A run is already attached to this campaign — launching again would spawn a second orchestrator."
@@ -118,7 +124,7 @@ export function CampaignStepLaunchButton({
         }
       >
         <Play size={12} />
-        {attached ? "Run attached" : compact ? "Launch" : next ? `Launch (${next.id})` : "Launch"}
+        {attached ? "Run attached" : compact || !next ? "Launch" : strip ? `Launch ${next.id}` : `Launch (${next.id})`}
       </button>
 
       <CampaignLaunchDialog
@@ -144,7 +150,7 @@ export function CampaignStepLaunchButton({
       {/* Persistent card failure row after the dialog is dismissed (AC3). */}
       {failure && !open && (
         <LaunchFailureNotice
-          testId={`campaign-step-failure-${slug}`}
+          testId={`${strip ? "strip-" : ""}campaign-step-failure-${slug}`}
           failure={failure}
           busy={submitting}
           actions={{

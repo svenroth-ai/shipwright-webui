@@ -15,6 +15,10 @@ const gate = vi.hoisted(() => ({ active: false }));
 vi.mock("../../hooks/useDesignGate", () => ({
   useDesignGate: () => ({ data: { active: gate.active } }),
 }));
+vi.mock("./PipelineStripAction", () => ({
+  PipelineStripAction: ({ atDesignGate }: { atDesignGate: boolean }) =>
+    atDesignGate ? <button type="button">Review mockups</button> : null,
+}));
 vi.mock("./MasterTaskCard", () => ({
   MasterTaskCard: () => <div data-testid="stub-master-task" />,
 }));
@@ -86,7 +90,7 @@ describe("PipelineLaneCard — mode selection", () => {
   it("says on the closed line that the mockups wait for review", () => {
     gate.active = true;
     render(<PipelineLaneCard runConfig={okResponse("single_session")} project={PROJECT} />);
-    expect(screen.getByTestId("pipeline-strip-run-a1b2c3d4-toggle")).toHaveTextContent("Review mockups");
+    expect(screen.getByTestId("pipeline-strip-run-a1b2c3d4")).toHaveTextContent("Review mockups");
     gate.active = false;
   });
 

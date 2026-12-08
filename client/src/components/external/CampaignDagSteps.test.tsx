@@ -178,15 +178,17 @@ describe("CampaignLaneCard — dependency graph", () => {
 // @covers FR-01.33
 describe("CampaignLaneCard — no scheduler verdict (degrades to today's behaviour)", () => {
   it.each<[string, CampaignReadiness, RegExp | null]>([
-    ["no loop running", { status: "no-loop" }, /You have two options: launch each step yourself, or start an autonomous run\./],
+    ["no loop running", { status: "no-loop" }, null],
     ["engine unavailable", { status: "engine-unavailable", reason: "uv isn't installed" }, /Readiness unavailable: uv isn't installed/],
     ["failed", { status: "failed", reason: "boom" }, /Readiness check failed: boom/],
     ["unsupported version", { status: "unsupported-version", version: "2.0" }, /newer readiness format \(2\.0\)/],
   ])("%s → banner, edges kept, card-level 'Launch next' stays, no per-unit Launch", async (_n, outcome, text) => {
     readinessMock.mockResolvedValue(outcome);
     renderExpanded();
-    const banner = await screen.findByTestId(`campaign-readiness-banner-${SLUG}`);
-    if (text) expect(banner).toHaveTextContent(text);
+    // with nothing running there is nothing to warn about, so no banner at all
+    if (text) expect(await screen.findByTestId(`campaign-readiness-banner-${SLUG}`)).toHaveTextContent(text);
+    else await waitFor(() => expect(readinessMock).toHaveBeenCalled());
+    if (!text) expect(screen.queryByTestId(`campaign-readiness-banner-${SLUG}`)).toBeNull();
     expect(screen.getByTestId(`campaign-step-launch-${SLUG}`)).toBeInTheDocument();
     expect(screen.queryByTestId(`campaign-step-launch-${SLUG}-A`)).toBeNull();
     expect(screen.getByTestId("campaign-unit-deps-B")).toBeInTheDocument();

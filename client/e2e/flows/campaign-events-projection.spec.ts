@@ -61,7 +61,7 @@ test.describe("Campaigns lane — events.jsonl projection (deployed clone)", () 
     // Provenance badge — this campaign was reconstructed from the event log.
     await expect(page.getByTestId(`campaign-events-badge-${SLUG}`)).toBeVisible();
     // Both completed sub-iterates are projected → 2/2.
-    await expect(page.getByTestId(`campaign-progress-${SLUG}`)).toHaveText("2/2");
+    await expect(page.getByTestId(`campaign-strip-${SLUG}-toggle`)).toContainText("2 of 2");
 
     // Both steps render complete.
     await expect(page.getByTestId("campaign-step-C1")).toHaveAttribute(

@@ -49,7 +49,7 @@ test.describe("Campaign single-step launch from the board", () => {
   });
 
   // @covers FR-01.33
-  test("expand → Launch (B1) → direct launch → navigates to a TaskDetail", async ({
+  test("expand → Launch on step B1 → direct launch → navigates to a TaskDetail", async ({
     page,
   }) => {
     await page.goto("/");
@@ -67,7 +67,8 @@ test.describe("Campaign single-step launch from the board", () => {
     // because B1 is pending with a resolved spec path + a resolved project.
     const launchBtn = page.getByTestId(`campaign-step-launch-${SLUG}`);
     await expect(launchBtn).toBeVisible();
-    await expect(launchBtn).toHaveText(/Launch \(B1\)/);
+    await expect(launchBtn).toHaveText("Launch");
+    await expect(page.getByTestId("campaign-step-B1").getByTestId(`campaign-step-launch-${SLUG}`)).toBeVisible();
     await expect(launchBtn).toBeEnabled();
 
     // Every campaign step is now confirmed before it creates a task.  The

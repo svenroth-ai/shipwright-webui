@@ -268,6 +268,14 @@ for (const [name, viewport, touch] of [["390", PHONE, true], ["1180", TABLET_WID
       const last = card.getByRole("button").last();
       await last.scrollIntoViewIfNeeded();
       await expect(last).toBeInViewport({ ratio: 1 });
+      expect(
+        await page.evaluate(() => {
+          const el = document.querySelector(".scene-fore")!;
+          return el.scrollHeight - el.clientHeight;
+        }),
+      ).toBeLessThanOrEqual(0);
+      // one bordered row per step
+      await expect(card.getByTestId(/^campaign-step-S/).first()).toHaveCSS("border-top-width", "1px");
       const close = page.getByTestId("campaign-strip-desk-demo-close");
       expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(touch ? 44 : 32);
       await page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).click();
@@ -278,6 +286,11 @@ for (const [name, viewport, touch] of [["390", PHONE, true], ["1180", TABLET_WID
       if (name === "1180") await expect(page.locator(".page-head .fit-label").first()).toBeVisible();
       await close.click();
       await expect(card).toHaveCount(0);
+      const spill = await page.evaluate(() => {
+        const el = document.querySelector(".scene-fore")!;
+        return el.scrollHeight - el.clientHeight;
+      });
+      expect(spill).toBeLessThanOrEqual(0);
     });
   });
 }
@@ -293,3 +306,29 @@ test.describe("board list on an upright tablet", { tag: ["@FR-01.38"] }, () => {
     expect(await measure(page, "smallTargets(44)")).toEqual([]);
   });
 });
+
+for (const [name, viewport, touch] of [["390", PHONE, true], ["1180", TABLET_WIDE, true], ["1440", DESKTOP, false]] as const) {
+  test.describe(`the closed campaign line at ${name}`, { tag: ["@FR-01.38"] }, () => {
+    test.use({ viewport, hasTouch: touch, isMobile: touch });
+
+    test(`carries the button that launches or starts, beside the toggle (${name})`, async ({ page }) => {
+      await open(page);
+      const strip = page.getByTestId("campaign-strip-desk-demo");
+      const button = strip.getByRole("button", { name: /^Launch / });
+      await expect(button).toBeVisible();
+      expect((await strip.boundingBox())!.height).toBeLessThanOrEqual(52);
+      if (touch) {
+        // 32px drawn, 44px to the finger
+        const box = (await button.boundingBox())!;
+        const hit = await page.evaluate(
+          ([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.getAttribute("data-testid"),
+          [box.x + box.width / 2, box.y - 5],
+        );
+        expect(hit).toContain("strip-campaign-step-launch-");
+      }
+      await button.click();
+      await expect(page.getByRole("dialog")).toContainText("/shipwright-iterate");
+      await expect(page.getByTestId("campaign-strip-desk-demo-toggle")).toHaveAttribute("aria-expanded", "false");
+    });
+  });
+}

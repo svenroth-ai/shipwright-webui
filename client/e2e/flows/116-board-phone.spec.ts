@@ -63,13 +63,6 @@ async function expectTouchClean(page: Page): Promise<void> {
 
 const column = (page: Page, name: RegExp) => page.getByTestId("phone-board-columns").getByRole("radio", { name });
 
-/** What a state label looks like: fill, text, outline, shape and type. */
-const look = (label: Locator) =>
-  label.evaluate((el) => {
-    const s = getComputedStyle(el);
-    return [s.backgroundColor, s.color, s.textTransform, s.borderTopWidth, s.borderRadius, s.fontWeight, s.fontSize].join("|");
-  });
-
 async function expectLanesRemembered(page: Page): Promise<void> {
   for (const lane of ["task-board-pipelines-lane", "task-board-campaigns-lane"]) {
     await page.getByTestId(`${lane}-collapse`).click();
@@ -171,15 +164,13 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     const edge = (await page.getByTestId("phone-board-columns").boundingBox())!.x;
     expect(Math.abs((await strip.boundingBox())!.x - edge)).toBeLessThanOrEqual(1);
     expect((await strip.boundingBox())!.height).toBeLessThanOrEqual(48);
-    await expect(page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`)).toContainText("Next: design");
+    await expect(page.getByTestId(`pipeline-strip-${RUN_ID}`).getByRole("button", { name: /Launch design/ })).toBeVisible();
     await expectTouchClean(page);
     await strip.click();
     await expect(page.getByTestId("campaign-lane-card-board-demo")).toBeVisible();
-    // the line labels its state exactly like the card does
-    expect(await look(strip.locator(".lane-strip-state > *"))).toBe(await look(page.getByTestId("campaign-status-board-demo")));
-    const run = page.getByTestId(`pipeline-strip-${RUN_ID}`);
-    await run.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).click();
-    expect(await look(run.locator(".lane-strip-state > *"))).toBe(await look(run.locator('.lane-strip-body [data-testid*="run-status-"]')));
+    // a phone line drops the state pill so the name and the button fit
+    await expect(page.getByTestId("campaign-strip-board-demo").locator(".lane-strip-state")).toBeHidden();
+    await page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).click();
     await expectLanesRemembered(page);
   });
 
@@ -197,6 +188,12 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await last.scrollIntoViewIfNeeded();
     await expect(last).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.querySelector(".scene-fore")!.scrollTop)).toBe(0);
+    // the shell below the title bar never grows past the window
+    const spill = await page.evaluate(() => {
+      const el = document.querySelector(".scene-fore")!;
+      return el.scrollHeight - el.clientHeight;
+    });
+    expect(spill).toBeLessThanOrEqual(0);
   });
 
   test("a lane hidden in the filter stays hidden, and the filter button says so", async ({ page }) => {

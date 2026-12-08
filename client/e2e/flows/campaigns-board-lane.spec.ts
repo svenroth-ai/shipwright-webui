@@ -61,7 +61,7 @@ test.describe("Campaigns lane on the Task Board", () => {
     // AC-4 — the card shows slug + done/total + the ordered steps.
     const card = page.getByTestId(`campaign-lane-card-${SLUG}`);
     await expect(card).toBeVisible();
-    await expect(page.getByTestId(`campaign-progress-${SLUG}`)).toHaveText("1/2");
+    await expect(page.getByTestId(`campaign-strip-${SLUG}-toggle`)).toContainText("1 of 2");
     await expect(page.getByTestId("campaign-step-B0")).toHaveAttribute(
       "data-step-status",
       "complete",
@@ -80,7 +80,8 @@ test.describe("Campaigns lane on the Task Board", () => {
     // /shipwright-iterate command. It no longer copies to the clipboard.
     const launch = page.getByTestId(`campaign-step-launch-${SLUG}`);
     await expect(launch).toBeEnabled();
-    await expect(launch).toHaveText(/Launch \(B1\)/);
+    await expect(launch).toHaveText("Launch");
+    await expect(page.getByTestId("campaign-step-B1").getByTestId(`campaign-step-launch-${SLUG}`)).toBeVisible();
     await launch.click();
     await expect(page.getByTestId(`campaign-step-dialog-${SLUG}`)).toBeVisible();
     await page.getByTestId(`campaign-step-confirm-${SLUG}`).click();

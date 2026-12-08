@@ -72,7 +72,13 @@ export function PipelineLaneCard({
       collapsedNote={atDesignGate ? "Review mockups" : undefined}
     >
       {/* keyed: a new run starts as one line, not in the old run's open state */}
-      <PipelineStrip key={config.runId} config={config} atDesignGate={atDesignGate}>
+      <PipelineStrip
+        key={config.runId}
+        config={config}
+        project={project}
+        ready={readyToLaunchTasks[0]}
+        atDesignGate={atDesignGate}
+      >
         {card}
       </PipelineStrip>
     </BoardLane>

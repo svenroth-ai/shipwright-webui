@@ -89,7 +89,7 @@ describe("CampaignLaneCard", () => {
     expect(screen.getByTestId("campaign-step-B0")).toHaveAttribute("data-step-status", "complete");
     expect(screen.getByTestId("campaign-step-B1")).toHaveAttribute("data-next", "true");
     expect(screen.getByTestId("campaign-step-B2")).not.toHaveAttribute("data-next");
-    expect(screen.getByTestId("campaign-step-B1")).toHaveTextContent("failed");
+    expect(screen.getByTestId("campaign-step-B1")).toHaveTextContent("Failed");
   });
 
   it("renders complete / next / pending icon semantics per step", () => {
@@ -114,7 +114,7 @@ describe("CampaignLaneCard", () => {
     expect(step).toHaveAttribute("data-step-status", "in_progress");
     expect(within(step).getByLabelText("in progress")).toBeInTheDocument();
     expect(within(step).queryByLabelText("next pending")).toBeNull();
-    expect(step).toHaveTextContent("in_progress");
+    expect(step).toHaveTextContent("Running");
     // a plain pending step keeps the pending icon — visually distinct.
     expect(within(screen.getByTestId("campaign-step-B2")).getByLabelText("pending")).toBeInTheDocument();
   });
@@ -124,7 +124,7 @@ describe("CampaignLaneCard", () => {
   it("renders the Launch button labelled for the next-pending step (no Copy button)", () => {
     renderCard(BASE);
     const btn = screen.getByTestId(`campaign-step-launch-${SLUG}`);
-    expect(btn).toHaveTextContent("Launch (B1)");
+    expect(btn).toHaveTextContent("Launch");
     // the old copy affordance is gone
     expect(screen.queryByTestId(`campaign-launch-${SLUG}`)).toBeNull();
   });
@@ -155,7 +155,7 @@ describe("CampaignLaneCard", () => {
     renderCard({ ...BASE, status: "active" });
     const badge = screen.getByTestId(`campaign-status-${SLUG}`);
     expect(badge).toHaveAttribute("data-status", "active");
-    expect(badge).toHaveTextContent("active");
+    expect(badge).toHaveTextContent("Active");
   });
 
   it("AC1: a legacy (null) campaign with work remaining reads 'active' via the heuristic", () => {
