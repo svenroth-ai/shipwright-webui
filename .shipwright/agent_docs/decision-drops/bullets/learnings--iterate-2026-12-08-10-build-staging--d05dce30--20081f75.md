@@ -1,0 +1,1 @@
+- (2026-12-08) Windows: Node cannot rename a folder with an open file inside, nor rename onto an open file (EPERM); it can rename an open file away or delete it. Swap served files one by one, never the folder.
