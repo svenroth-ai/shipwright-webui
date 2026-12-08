@@ -4,13 +4,13 @@
   "reviews": {
     "self": {
       "review_type": "self",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-08T06:08:28.139322+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "self-review",
       "parse_status": null,
       "raw_excerpt": null
     },
@@ -87,51 +87,230 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/settings/settingsCardStyle.ts",
+          "line": 2,
+          "finding": "Reducibility D (duplication), half-done extraction. `settingsCardStyle` is new but only ActionsConfigCard uses it. CodexSettingsCard, StackProfilesCard, StandaloneViewCard, TaskStatesCard, TerminalSettingsCard and ReminderMailCard (`cardStyle`) still inline the same background/border/radius/shadow/padding object. This leaves one shared constant plus six copies that can drift apart.",
+          "suggestion": "Use `settingsCardStyle` in all seven cards, or drop the helper. What to remove: the six inline style literals. Estimated LOC saved: about 30. Tests stay green because only an identical inline object is swapped and no assertion depends on it. Non-blocking (Goal B, touched units).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/settings/ActionsConfigCard.tsx",
+          "line": 38,
+          "finding": "The new `<div className=\"settings-surface\">` wrappers were added without re-indenting their children, so the JSX nesting reads wrong. The same happens in CodexSettingsCard.tsx:123, ReminderMailCard.tsx:105, StackProfilesCard.tsx:92, StandaloneViewCard.tsx:23/38 and TerminalSettingsCard.tsx:121 (the closing `</div></div>` pairs sit at sibling depth).",
+          "suggestion": "Run the formatter over the touched cards so the indentation matches the real nesting.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/styles/settings-pages.css",
+          "line": 14,
+          "finding": "Desktop is kept the same through compensating hacks: `html:not([data-width=\"compact\"]) .settings-intro--4 { margin-top: -8px !important }` / `--0 { -12px !important }` undo the gap the new wrapper introduces, and about 20 phone rules use `!important` to beat the cards' inline styles. The result is fragile: any change to a card's inline style or gap silently shifts the desktop layout, which the campaign brief says must stay as it is today.",
+          "suggestion": "Acceptable for this unit. Next time a card is touched, move its inline styles into `.settings-card`/`.settings-intro` class rules so the phone overrides no longer need `!important` and the negative-margin compensation can go. Alternatively, add a desktop visual baseline that pins the current spacing.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/settings/TerminalSettingsCard.tsx",
+          "line": 1256,
+          "finding": "The comment says the second `<label htmlFor>` makes the box 'keep this text as its description'. It does not: a second associated label adds its whole text to the checkbox's accessible name, not to its description. The behaviour matches the old code, where one outer label wrapped both, but the comment misstates the a11y contract.",
+          "suggestion": "Reword it to 'a second label: a click on the help still ticks the box; its text stays part of the box's name as before'. Or, if a description is really intended, make the help a non-label element referenced via `aria-describedby`.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/router.test.tsx",
+          "line": 2152,
+          "finding": "`vi.spyOn(console, 'error')` is restored by `vi.restoreAllMocks()` at the end of the test body. If an assertion before it fails, the spy leaks into later tests in the file and swallows their console errors.",
+          "suggestion": "Add `afterEach(() => vi.restoreAllMocks())` (as RouteError.test.tsx does) and remove the inline restore.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "client/src/components/settings/useSettingsSummaries.ts",
+          "line": 1431,
+          "finding": "The phone Settings list starts one `/actions` request per registered project (`useQueries`) only to build the 'Configure actions' summary line. This is bounded by the project count and shares cache keys and staleTime with the card, so the cost is acceptable, but it is an N-request fan-out on a list screen.",
+          "suggestion": "Accept for now. If the project count grows, have the server report the custom-or-bundled count in the projects list instead (out of scope here: no new API field).",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-08T06:30:00.705674+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "sub-iterate-runner",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "17fae02f48e2a3db4e26245eaec4280be4564357",
+      "reviewer_notes": "Architecture rules check: C:/01_Development/shipwright-webui/.worktrees/campaign-mobile-app--9/.shipwright/agent_docs/conventions.md has no `shipwright:architecture-rules` block (none declared), so no rule-based findings. Checked against CLAUDE.md rules instead. No cross-package imports, no new server route or API field, all touched files are under 300 lines (largest is ActionsConfigRow.tsx at 293), and no hand-rolled create CTA (`.btn-primary` reused). Correctness spot-checks passed: PageBack only steps back in history when `state.from` matches, otherwise it replaces the entry, so there is no Back loop. An unknown or hidden section falls back to the list. Cards are not remounted on rotation, so typed input survives (also covered by E2E). The root errorElement turns unknown addresses into 'page does not exist' with a link instead of Reload. Phone reordering uses DOM order, not CSS `order`, so reading order follows what is shown. No security concerns. No external LLM review […truncated]"
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "hidden coupling & blast radius",
+          "file": "client/e2e/flows/90b-phone-new-task-touch-safety.spec.ts",
+          "line": null,
+          "finding": "Claim under doubt: existing phone specs still hold now that /settings is a list on a phone — 90b-phone-new-task-touch-safety.spec.ts:70-81 runs in the mobile-chromium project (Pixel 5, 393px, so the width class is compact). It does page.goto('/settings') and then measures getByTestId(`actions-config-file-${p.id}`).locator('..').boundingBox(). At 393px SettingsPage now renders only SettingsPhoneList, so that element never exists, boundingBox() returns null and `uploadBox.height` throws. The diff does not touch this spec. Brief section 5 says a phone spec that tests a replaced layout is updated in the unit, with the reason given in the unit result.",
+          "suggestion": "Point the test at /settings/actions, record the reason in the unit result, and run it. Also re-run 90-phone-responsive, 112, 113 and 115, which all open /settings or /more on a phone.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering (layout switch while state is unsaved)",
+          "file": "client/src/pages/SettingsPage.tsx",
+          "line": null,
+          "finding": "Claim under doubt: turning the phone keeps what was typed (spec 117 checks only /settings/reminder-mail) — A phone in landscape (844px) is 'medium', so /settings shows every card. Say the user adds a task state or types a reminder-mail password there, then turns the phone to portrait (390px, compact). In SettingsPage.tsx `list ? <SettingsPhoneList/> : cards.map(...)` swaps the whole card array for the list, so TaskStatesCard and ReminderMailCard unmount and their unsaved local state (rows/dirty, form) is gone with no warning. The same silent loss happens in the normal phone flow: edit Task states on /settings/task-states, then tap the back arrow without pressing Save. A push/pop list invites 'edit, then go back', but these cards only keep changes after an explicit Save. Before this change neither path existed inside Settings.",
+          "suggestion": "Fix it in one of two ways: keep the cards mounted but hidden while the list shows, or warn before a card with unsaved changes unmounts (back arrow and width switch). Or write a rebuttal that accepts the loss and names it in the unit result. Add an E2E case: type at 844 on /settings, turn to 390, turn back.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "reversibility (hard visual gate) / boundary with brief decision 1",
+          "file": "client/src/pages/DiagnosticsPage.tsx, client/src/styles/settings-pages.css, client/src/components/settings/TaskStatesCard.tsx",
+          "line": null,
+          "finding": "Claim under doubt: desktop keeps today's look apart from changes the unit names, and the visual gate stays green — On desktop, Diagnostics gets a new structure: a header band with a bottom border, hairline dl rows with 10px/22px padding instead of 8px gaps, and the upgrade hint moved into a card note. Settings changes on desktop too: the Task states and Standalone view h2 go from text-base (16px) to 15px, Task states rows get a 48px minimum height with full-bleed hairlines, and the intro margins are re-tuned with !important. Both screens have committed baselines (client/e2e/visual/__screenshots__/settings.png and diagnostics.png, routes.ts status 'baselined'), and the diff updates neither. The hard 'Visual regression (gate)' will go red. Decision 1 allows only spacing, control sizes and readability changes on desktop; the Diagnostics restructure is at least arguable.",
+          "suggestion": "Regenerate the baselines through visual-baselines.yml. Check changed-baselines.txt: exactly settings.png and diagnostics.png should change, nothing else, and both should be on the unit's Baselines list. In the unit result, state why the desktop Diagnostics hairline rows count as spacing/readability rather than regrouping.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling (deep links into Settings)",
+          "file": "client/src/pages/inbox/MailFailedBanner.tsx",
+          "line": null,
+          "finding": "Claim under doubt: every entry point into Settings still lands where it should on a phone — MailFailedBanner.tsx:24 calls navigate('/settings'). On a phone that now opens the group list, not the Reminder mail card the banner is about. The list's back arrow has no state.from, so it replaces the entry with /more and the user cannot get back to the Inbox they came from. DiagnosticsBanner's Link to /diagnostics has the same back-goes-to-More effect.",
+          "suggestion": "navigate('/settings/reminder-mail'). That address works at every width, because wide screens show all cards. Or write a rebuttal that the extra tap is acceptable.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering (DOM reorder on width change)",
+          "file": "client/src/components/settings/ReminderMailFields.tsx",
+          "line": null,
+          "finding": "Claim under doubt: swapping control and help order by width class is harmless — In Field (ReminderMailFields), TerminalSettingsCard, CodexSettingsCardFields and ReminderMailCard, keyed arrays are reversed when the width class changes. React then moves an existing DOM node with insertBefore. If the moved node holds the focused input, the input loses focus, so turning the phone while typing closes the soft keyboard. The value survives (it is controlled), but spec 117 does not check focus.",
+          "suggestion": "Accept this with a rebuttal (rotating mid-typing is rare). If not, make sure the moved node is the help text, not the control, for example by keeping the control's position fixed in the array.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling (CSS leak)",
+          "file": "client/src/components/settings/ActionsConfigRow.tsx",
+          "line": null,
+          "finding": "Claim under doubt: phone rules stay inside Settings — ActionsConfigRow is also rendered by ProjectSettingsDialog.tsx:248 (hideProjectHeader). On every compact screen the rule `html[data-width=compact] .settings-upload-icon {display:inline}` now shows the new Upload icon in that dialog as well, and the new `flex-wrap` on the buttons row applies there at every width. It is cosmetic, but the change reaches outside the unit's screens.",
+          "suggestion": "Scope the icon rule under .settings-surface, or confirm in the unit result that the dialog change is intended.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-08T06:39:58.655980+00:00",
+      "disposition": "90b spec and mail banner target fixed; upload icon scoped to Settings; baselines regenerated via workflow; draft loss on leaving a card or turning to the phone list accepted (same as leaving the page); focus loss on rotation accepted",
+      "recorded_by": "sub-iterate-runner",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "e61f9964035da67ef5f219ee26faa3b11f17b313"
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "test |",
+          "file": "client/e2e/flows/117-settings-diag-more.spec.ts — `helpAboveControl",
+          "line": null,
+          "finding": "A help whose `data-settings-help` key matches neither an element `id` nor a `data-testid` is silently skipped (`if (!control) continue;`), so a card whose help text was never actually wired to its control still passes. Several keys are unverifiable in this diff: `settings-codex-stall-timeout-input`, `stack-profiles-name`, `stack-profiles-project`, `actions-config-reset-${project.id}` — if any of those controls don't carry that exact id/testid, the corresponding control is never checked against the \"control below help\" acceptance criterion.",
+          "suggestion": "Fail the helper when a `data-settings-help` key resolves to no control (or at least log skipped keys and assert a per-card minimum pair count), and verify the ids exist for the keys added here.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "client/src/components/settings/CodexSettingsCardFields.tsx — `data-settings-help=\"settings-codex-integration-mode-select\"` on the limitation hint",
+          "line": null,
+          "finding": "Two elements (the mode help span and the limitation hint) share the same `data-settings-help` key. Harmless for the current check (both sit above the select on phone), but any consumer that assumes a 1:1 help→control mapping will misbehave, and on desktop the hint renders after the select while carrying a \"help\" marker.",
+          "suggestion": "Give the hint its own key or drop the attribute from the hint.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "client/src/styles/settings-pages.css — `.ts-list { margin: 0 -20px; }` / `.ts-foot { margin: -12px -20px 0; }",
+          "line": null,
+          "finding": "The hairline rows hardcode the card's 20px horizontal padding to bleed to the card edges. If TaskStatesCard's padding ever differs (it's set via inline style not shown in the diff), the rows will be inset/overflow the card. It works today but is a silent coupling.",
+          "suggestion": "Derive the negative margin from a shared token or the card's own padding.  Things checked and found sound: the `useProjectActions` refactor preserves key, staleTime, `enabled`, and the standalone `select` (no regression for existing callers); SettingsPage's existing test file was correctly updated to wrap in a router since `useParams` was added; RouteError's 404 branch correctly distinguishes unmatched addresses (reload can't help) from render/chunk errors; the rotation test's persistence claim is safe because the body is not remounted on width-class change; `versionLine` handles a null `claudeCli.parsed`; no security-sensitive changes. Test quality is high — the e2e spec measures real geometry rather than just asserting visibility, and error paths (unknown section, standalone-hidden card, unsupported CLI) are covered in both e2e and unit tests.  Overall: this is a well-executed, well-tested change; the only substantive item is hardening the help/control pairing check so a mis-wired key can't pass silently.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "line — `client/src/pages/SettingsPage.tsx",
+          "line": 116,
+          "finding": "Resizing `/settings` from tablet or desktop to phone replaces all mounted cards with the Settings list. An unsaved reminder-mail edit or task-state draft disappears when the user reopens the card or widens the viewport again. The rotation test starts on a card URL, where the open card stays mounted, so it misses this case.",
+          "suggestion": "Preserve card drafts across layout changes and add a rotation test that starts on `/settings` with an unsaved edit.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "line — `client/src/components/settings/TerminalSettingsCard.tsx",
+          "line": 77,
+          "finding": "Moving the GPU help outside the checkbox label removes its programmatic association with the checkbox. A screen reader user focusing the checkbox no longer hears that the change applies to the next terminal or that a URL override is active.",
+          "suggestion": "Give the help text an ID and reference it with `aria-describedby` on the checkbox.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "line — `client/e2e/flows/117-settings-diag-more.spec.ts",
+          "line": 49,
+          "finding": "The help-position check silently skips unresolved control references and only requires ten pairs across all seven cards. A missing or mistyped association can leave a control beside its help while the suite still passes. The Codextender-specific test also passes if its proxy-port help is never measured.",
+          "suggestion": "Assert the expected help-to-control pairs per card and fail when any expected pair cannot be measured.  Overall assessment — ship-with-fixes. The core layout and navigation are in place. Fix draft loss on resize and tighten the tests for the help-position acceptance criterion.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T06:09:14.975346+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Review of the diff against spec 117:\n\n**Spec compliance** — The scope is implemented: phone Settings list with one card per page and Back (SettingsPage.tsx, SettingsPhoneList, PageBack, `settings/:section` route), controls below help at 390px (per-field reordering + `data-settings-help` wiring + settings-pages.css), task states as hairline rows with the colour dot, Diagnostics/More phone layout, and the root `errorElement` with the existing RouteError component. Acceptance criteria are covered by the e2e spec (back navigation, 16px fields via `measure`, 44px targets, overflow, help-above-control). Desktop keeps the single-page arrangement, including for `/settings/:section` addresses.\n\n**Findings**\n\n- Category: test | Severity: medium\n  File: client/e2e/flows/117-settings-diag-more.spec.ts — `helpAboveControl`\n  Finding: A help whose `data-settings-help` key matches neither an element `id` nor a `data-testid` is silently skipped (`if (!control) continue;`), so a card whose help text was never actually wired to its control still passes. Several keys are unverifiable in this diff: `settings-codex-stall-timeout-input`, `stack-profiles-name`, `stack-profiles-project`, `actions-config-reset-${project.id}` — if any of those controls don't carry that exact id/testid, the corresponding control is never checked against the \"control below help\" acceptance criterion.\n  Suggestion: Fail the helper when a `data-settings-help` key resolves to no control (or at least log skipped keys and assert a per-card minimum pair count), and verify the ids exist for the keys added here.\n\n- Category: edge-case | Severity: low\n  File: client/src/components/settings/CodexSettingsCardFields.tsx — `data-settings-help=\"settings-codex-integration-mode-select\"` on the limitation hint\n  Finding: Two elements (the mode help span and the limitation hint) share the same `data-settings-help` key. Harmless for the current check (both sit above the select on phone), but any consumer that assume […truncated]\n\n[openai] - Category: regression  \n  Severity: medium  \n  File:line — `client/src/pages/SettingsPage.tsx:116`  \n  Finding: Resizing `/settings` from tablet or desktop to phone replaces all mounted cards with the Settings list. An unsaved reminder-mail edit or task-state draft disappears when the user reopens the card or widens the viewport again. The rotation test starts on a card URL, where the open card stays mounted, so it misses this case.  \n  Suggestion: Preserve card drafts across layout changes and add a rotation test that starts on `/settings` with an unsaved edit.\n\n- Category: regression  \n  Severity: low  \n  File:line — `client/src/components/settings/TerminalSettingsCard.tsx:77`  \n  Finding: Moving the GPU help outside the checkbox label removes its programmatic association with the checkbox. A screen reader user focusing the checkbox no longer hears that the change applies to the next terminal or that a URL override is active.  \n  Suggestion: Give the help text an ID and reference it with `aria-describedby` on the checkbox.\n\n- Category: test  \n  Severity: medium  \n  File:line — `client/e2e/flows/117-settings-diag-more.spec.ts:49`  \n  Finding: The help-position check silently skips unresolved control references and only requires ten pairs across all seven cards. A missing or mistyped association can leave a control beside its help while the suite still passes. The Codextender-specific test also passes if its proxy-port help is never measured.  \n  Suggestion: Assert the expected help-to-control pairs per card and fail when any expected pair cannot be measured.\n\nOverall assessment — ship-with-fixes. The core layout and navigation are in place. Fix draft loss on resize and tighten the tests for the help-position acceptance criterion.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-08T06:28:19.503574+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "sub-iterate-runner",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "17fae02f48e2a3db4e26245eaec4280be4564357"
     },
     "plan_internal": {
       "review_type": "plan_internal",

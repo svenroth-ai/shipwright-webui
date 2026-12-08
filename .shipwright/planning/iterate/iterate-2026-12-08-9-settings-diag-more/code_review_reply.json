@@ -1,0 +1,54 @@
+{
+  "section": "iterate-2026-12-08-9-settings-diag-more",
+  "review": [
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "client/src/components/settings/settingsCardStyle.ts",
+      "line": 2,
+      "finding": "Reducibility D (duplication), half-done extraction. `settingsCardStyle` is new but only ActionsConfigCard uses it. CodexSettingsCard, StackProfilesCard, StandaloneViewCard, TaskStatesCard, TerminalSettingsCard and ReminderMailCard (`cardStyle`) still inline the same background/border/radius/shadow/padding object. This leaves one shared constant plus six copies that can drift apart.",
+      "suggestion": "Use `settingsCardStyle` in all seven cards, or drop the helper. What to remove: the six inline style literals. Estimated LOC saved: about 30. Tests stay green because only an identical inline object is swapped and no assertion depends on it. Non-blocking (Goal B, touched units)."
+    },
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "client/src/components/settings/ActionsConfigCard.tsx",
+      "line": 38,
+      "finding": "The new `<div className=\"settings-surface\">` wrappers were added without re-indenting their children, so the JSX nesting reads wrong. The same happens in CodexSettingsCard.tsx:123, ReminderMailCard.tsx:105, StackProfilesCard.tsx:92, StandaloneViewCard.tsx:23/38 and TerminalSettingsCard.tsx:121 (the closing `</div></div>` pairs sit at sibling depth).",
+      "suggestion": "Run the formatter over the touched cards so the indentation matches the real nesting."
+    },
+    {
+      "severity": "low",
+      "category": "architecture",
+      "file": "client/src/styles/settings-pages.css",
+      "line": 14,
+      "finding": "Desktop is kept the same through compensating hacks: `html:not([data-width=\"compact\"]) .settings-intro--4 { margin-top: -8px !important }` / `--0 { -12px !important }` undo the gap the new wrapper introduces, and about 20 phone rules use `!important` to beat the cards' inline styles. The result is fragile: any change to a card's inline style or gap silently shifts the desktop layout, which the campaign brief says must stay as it is today.",
+      "suggestion": "Acceptable for this unit. Next time a card is touched, move its inline styles into `.settings-card`/`.settings-intro` class rules so the phone overrides no longer need `!important` and the negative-margin compensation can go. Alternatively, add a desktop visual baseline that pins the current spacing."
+    },
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "client/src/components/settings/TerminalSettingsCard.tsx",
+      "line": 1256,
+      "finding": "The comment says the second `<label htmlFor>` makes the box 'keep this text as its description'. It does not: a second associated label adds its whole text to the checkbox's accessible name, not to its description. The behaviour matches the old code, where one outer label wrapped both, but the comment misstates the a11y contract.",
+      "suggestion": "Reword it to 'a second label: a click on the help still ticks the box; its text stays part of the box's name as before'. Or, if a description is really intended, make the help a non-label element referenced via `aria-describedby`."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "client/src/router.test.tsx",
+      "line": 2152,
+      "finding": "`vi.spyOn(console, 'error')` is restored by `vi.restoreAllMocks()` at the end of the test body. If an assertion before it fails, the spy leaks into later tests in the file and swallows their console errors.",
+      "suggestion": "Add `afterEach(() => vi.restoreAllMocks())` (as RouteError.test.tsx does) and remove the inline restore."
+    },
+    {
+      "severity": "low",
+      "category": "performance",
+      "file": "client/src/components/settings/useSettingsSummaries.ts",
+      "line": 1431,
+      "finding": "The phone Settings list starts one `/actions` request per registered project (`useQueries`) only to build the 'Configure actions' summary line. This is bounded by the project count and shares cache keys and staleTime with the card, so the cost is acceptable, but it is an N-request fan-out on a list screen.",
+      "suggestion": "Accept for now. If the project count grows, have the server report the custom-or-bundled count in the projects list instead (out of scope here: no new API field)."
+    }
+  ],
+  "notes": "Architecture rules check: C:/01_Development/shipwright-webui/.worktrees/campaign-mobile-app--9/.shipwright/agent_docs/conventions.md has no `shipwright:architecture-rules` block (none declared), so no rule-based findings. Checked against CLAUDE.md rules instead. No cross-package imports, no new server route or API field, all touched files are under 300 lines (largest is ActionsConfigRow.tsx at 293), and no hand-rolled create CTA (`.btn-primary` reused). Correctness spot-checks passed: PageBack only steps back in history when `state.from` matches, otherwise it replaces the entry, so there is no Back loop. An unknown or hidden section falls back to the list. Cards are not remounted on rotation, so typed input survives (also covered by E2E). The root errorElement turns unknown addresses into 'page does not exist' with a link instead of Reload. Phone reordering uses DOM order, not CSS `order`, so reading order follows what is shown. No security concerns. No external LLM review was run from this subagent. All findings are low and non-blocking."
+}

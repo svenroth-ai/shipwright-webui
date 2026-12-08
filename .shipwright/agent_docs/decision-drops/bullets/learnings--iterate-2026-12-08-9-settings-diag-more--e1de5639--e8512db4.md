@@ -1,0 +1,1 @@
+- (2026-12-08) build: a bare <h2> in a white card on the photo scene renders white on white (type-scale colours h2 with --ink, which .on-photo flips); set --color-text on the heading and look at a screenshot. [iterate-2026-12-08-9-settings-diag-more]

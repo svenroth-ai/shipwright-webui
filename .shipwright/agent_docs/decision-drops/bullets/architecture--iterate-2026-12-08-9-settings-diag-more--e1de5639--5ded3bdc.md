@@ -1,0 +1,1 @@
+- **iterate-2026-12-08-9-settings-diag-more** (2026-12-08): Component — phone Settings is a list at /settings with one card per page at /settings/:section; shared components/common NavList (More + Settings) and PageHead back arrow (PageBack); root route has an errorElement with a 404 branch. → decision_log (ADR via Run-ID: iterate-2026-12-08-9-settings-diag-more)
