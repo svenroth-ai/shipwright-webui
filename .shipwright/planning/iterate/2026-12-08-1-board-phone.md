@@ -55,4 +55,8 @@ Not built, or different, with reason:
 | Phone column switch | Phone board on next mount | sessionStorage string `webui.boardPhoneColumn` |
 
 ## Confidence Calibration
-Filled after the probes (see the run's decision record).
+- Boundaries: `localStorage` "webui.boardLanes" and `sessionStorage` "webui.boardPhoneColumn" (writer and reader are both this client).
+- Probe 1, storage holds a value and then refuses a write: **finding**, the old stored value won over the new choice. Fixed in `lib/boardLanePrefs.ts`; test extended.
+- Probe 2, unreadable or foreign values (null, empty, non-JSON, array, wrong types, unknown column name): no finding (unit test; `readColumn` accepts known columns only).
+- Probe 3, real round trip across a page reload in a real browser (E2E 116, collapse and hide): no finding.
+- Not probed: two tabs writing at once (last write wins, display preference only).

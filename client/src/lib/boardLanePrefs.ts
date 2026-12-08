@@ -42,10 +42,12 @@ let cache: { raw: string | null; prefs: BoardLanePrefs } | null = null;
 let fallback: string | null = null;
 
 function readRaw(): string | null {
+  // A refused write is newer than whatever storage still holds.
+  if (fallback !== null) return fallback;
   try {
-    return localStorage.getItem(BOARD_LANES_KEY) ?? fallback;
+    return localStorage.getItem(BOARD_LANES_KEY);
   } catch {
-    return fallback;
+    return null;
   }
 }
 
