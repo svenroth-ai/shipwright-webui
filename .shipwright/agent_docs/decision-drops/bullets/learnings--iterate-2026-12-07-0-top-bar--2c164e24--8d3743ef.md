@@ -1,0 +1,1 @@
+- (2026-12-07) build - Chromium does not emulate the display-mode media feature, so a standalone-only style can only be fenced at the source. [-> iterate-2026-12-07-0-top-bar]

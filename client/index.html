@@ -24,7 +24,15 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#292522" />
+    <!-- Top of the installed app: iOS / iPadOS paint the status bar of a
+         home-screen app in the page's own colour (styles/safe-area.css sets it).
+         "default" keeps the page below the bar. NOT "black-translucent": WebKit
+         calls it deprecated and iOS 27 blurs the top of the page under it
+         (bugs.webkit.org 317153, 324438). theme-color + manifest colours match
+         the title bar (--taupe). A changed value reaches an installed icon only
+         after it is removed and added again. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" content="#23262c" />
     <meta name="apple-mobile-web-app-title" content="Shipwright" />
     <title>Shipwright Command Center</title>
   </head>

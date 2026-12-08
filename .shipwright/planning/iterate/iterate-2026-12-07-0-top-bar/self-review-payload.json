@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Status-bar style declared, one title-bar colour everywhere, inset reserved at 390/820/1180; no service worker, install entry or splash."},
+{"name":"Error Handling","verdict":"pass","note":"No new runtime logic; the error screen outside the shell keeps a readable light ground (probed)."},
+{"name":"Security Basics","verdict":"pass","note":"Presentation only: meta tags, manifest colours, CSS."},
+{"name":"Test Quality","verdict":"pass","note":"Unit fences plus E2E with painted-pixel check; red before the fix, green after."},
+{"name":"Performance Basics","verdict":"pass","note":"First-load scripts 233908 bytes of 400000."},
+{"name":"Naming & Structure","verdict":"pass","note":"Rules live in the existing safe-area stylesheet; the phone-only strip element was removed."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Web manifest and head meta are read by the browser; built output and served manifest checked."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"No skip or focus markers in the changed tests."}
+]}

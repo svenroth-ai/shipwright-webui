@@ -1,0 +1,288 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-07-0-top-bar",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T23:07:43.516210+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The plan removes the phone's strip element and its JSX outright, which is a small refactor layered onto a bug fix. If the new `.app-shell` top padding misbehaves at some width, there's no fallback element left.",
+          "suggestion": "Keep the change minimal and verifiable: confirm the E2E emulated-inset run at 390/820/1180 explicitly asserts the reserved inset equals `env(safe-area-inset-top)` before deleting the strip. If the emulated test can't prove it at 390 (where the old strip existed), do the strip removal in this unit anyway but call it out in `result.json` so a regression is traceable.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "With `apple-mobile-web-app-status-bar-style = default`, the system draws the bar and the page sits below it — in that mode `env(safe-area-inset-top)` is commonly 0 in standalone. The whole fix then rests on the iOS-27-era behavior described in the research (bar auto-matching the page colour), which only a device proves, and if the inset is 0 the newly added shell padding silently contributes nothing while the strip is gone.",
+          "suggestion": "Have the device user check both: (a) no white line, and (b) content not jammed under the bar. Record both in the user-AC result, and note in `result.json` which parts are emulated-test-proven vs device-only, as the spec demands.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "The plan cites WebKit bugs 260508/316008 (status-bar settings read when the icon is added) but doesn't make reinstallation an explicit step of the test protocol. A tester who re-adds the icon only once, or tests against an icon added before the fix, will see the old behavior and the fix will look broken.",
+          "suggestion": "Make \"delete the home-screen icon, re-add it, then test\" an explicit, written step for both device checks.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "pointer: coarse` as the gate for the touch background/padding covers iPhones and iPads, but iPadOS 26's window controls (mentioned in the spec) appear in the top area on iPad regardless — the safe-area padding is correctly applied \"at every width,\" but the root colour swap is coarse-only. If any iPad input config reports `pointer: fine` (external keyboard/trackpad scenarios can vary), the dark root disappears while the padding stays, showing light overscroll rubber-banding above a dark header.",
+          "suggestion": "Gate on `(hover: none) and (pointer: coarse)` or add `(pointer: coarse), (hover: none)` — or simply verify on the device with a trackpad attached that the root colour still matches.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The error screen \"outside the shell keeps a light ground,\" but the body is now dark on touch — the error screen must set its own background explicitly or it will inherit dark on touch devices, changing its appearance there only.",
+          "suggestion": "Confirm the error-screen styles declare their own background, and add a unit fence for it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "theme_color`/`background_color` set to the dark title-bar colour affects the splash-ish install sheet and any future splash work (unit 11) — that's the intended direction, but note it so unit 11 isn't surprised.",
+          "suggestion": "One line in the unit result is enough.  No security concerns for this change. The research-first requirement is satisfied and the source citations are appropriate; scope creep (no service worker/install/splash) is correctly held at the boundary.  Overall assessment: The approach is sound and well-researched; the main gaps are procedural (explicit re-add-icon step, dual-purpose device check) rather than architectural. With those test-protocol tightenings it's ready.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-07T23:03:49.311471+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: risk — Severity: medium**\n  **Finding:** The plan removes the phone's strip element and its JSX outright, which is a small refactor layered onto a bug fix. If the new `.app-shell` top padding misbehaves at some width, there's no fallback element left.\n  **Suggestion:** Keep the change minimal and verifiable: confirm the E2E emulated-inset run at 390/820/1180 explicitly asserts the reserved inset equals `env(safe-area-inset-top)` before deleting the strip. If the emulated test can't prove it at 390 (where the old strip existed), do the strip removal in this unit anyway but call it out in `result.json` so a regression is traceable.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** With `apple-mobile-web-app-status-bar-style = default`, the system draws the bar and the page sits *below* it — in that mode `env(safe-area-inset-top)` is commonly **0** in standalone. The whole fix then rests on the iOS-27-era behavior described in the research (bar auto-matching the page colour), which only a device proves, and if the inset is 0 the newly added shell padding silently contributes nothing while the strip is gone.\n  **Suggestion:** Have the device user check both: (a) no white line, and (b) content not jammed under the bar. Record both in the user-AC result, and note in `result.json` which parts are emulated-test-proven vs device-only, as the spec demands.\n\n- **Category: dependency — Severity: medium**\n  **Finding:** The plan cites WebKit bugs 260508/316008 (status-bar settings read when the icon is added) but doesn't make reinstallation an explicit step of the test protocol. A tester who re-adds the icon only once, or tests against an icon added before the fix, will see the old behavior and the fix will look broken.\n  **Suggestion:** Make \"delete the home-screen icon, re-add it, then test\" an explicit, written step for both device checks.\n\n- **Category: edge-case — Severity: low**\n  **Finding:** `pointer: coarse` as the gate […truncated]\n\n[openai] 1. **Approach · Medium**  \n   **Finding.** WebKit describes the system bar as matching the webpage color when the legacy override is removed. The report does not establish that `body` supplies the color in this app or that an explicit `default` behaves identically to omission. Chromium’s simulated inset can pass while the native bar stays white.  \n   **Suggestion.** Treat the proposed cause as a hypothesis. On the affected OS builds, test the existing installation with the CSS change, then compare a fresh installation using `default` if needed. Record which state fixes the native bar and whether existing users need to reinstall. [WebKit status-bar report](https://bugs.webkit.org/show_bug.cgi?id=317153)\n\n2. **Risk · Medium**  \n   **Finding.** `pointer: coarse` describes the primary input, while the backdrop is needed in the installed app regardless of input. The rule also reaches regular touch browser tabs. Separately, changing the manifest’s `background_color` changes startup presentation without a demonstrated role in the fix.  \n   **Suggestion.** Use a CSS standalone display-mode rule for the root backdrop if it matches both installed Apple targets, and check the iPad with a trackpad attached. Keep the manifest colors out of the patch unless a device comparison shows they are needed.\n\n3. **Edge case · Medium**  \n   **Finding.** The 1180px Chromium case simulates a rectangular inset and cannot exercise iPadOS window controls. Moving the inset onto `.app-shell` also changes the wide layout and the terminal-typing state.  \n   **Suggestion.** Check the installed iPad app full-screen and in one resized window with the controls visible. Verify that the header and rail remain clear of the controls and that terminal typing does not expose a light strip or introduce overflow. [Apple iPad windowing guidance](https://support.apple.com/en-la/125309)\n\n4. **Dependency · Medium**  \n   **Finding.** The mini-plan omits the required section 9 review and its completion  […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/styles/safe-area.css",
+          "line": 39,
+          "finding": "The root route has no errorElement, so a crash of the main layout renders the default error screen on the now dark body on touch (unreadable). The gap existed before; this unit makes it worse on touch.",
+          "suggestion": "Add errorElement RouteError to the root route; the existing light-ground rule then covers it. Carried to a later campaign unit.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/styles/safe-area.css",
+          "line": 43,
+          "finding": "The stylesheet uses a test id as its styling hook.",
+          "suggestion": "Optional: give RouteError a semantic class.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/styles/safe-area.css",
+          "line": 39,
+          "finding": "display-mode standalone also matches an installed desktop window, where overscroll and pre-shell paint show the dark colour.",
+          "suggestion": "Accepted: narrowing would lose the trackpad iPad case.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-07T23:54:56.976233+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "No architecture-rules block declared. Composes with main; no leftover references; inset not counted twice; no reducibility findings."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T23:55:06.952674+00:00",
+      "disposition": "Stage 3 is conditional and did not trigger for this diff (CSS, manifest, test); Stage 2 passed at 3f-bis",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "diff-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "(diff overall — no `result.json`, no screenshot folder, no visual-review report)",
+          "line": null,
+          "finding": "The spec makes two acceptance criteria part of this unit's own work: the owner's device check recorded as a user AC, and the brief-section-9 visual review report in the unit's screenshot folder. Neither the review artefact nor the unit result appears in the diff, so those ACs cannot be verified here — and per the brief the unit may not be marked complete without the PASS.",
+          "suggestion": "Include the visual-review report / screenshot folder and the unit result in the change (or point to where they are stored) so the ACs are auditable.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "client/src/styles/shell.css:14-19 and client/src/layouts/MainLayout.tsx",
+          "line": 67,
+          "finding": ".shell-safe-top` was deleted from the stylesheet and its only visible usage removed from `MainLayout`, but the diff cannot show other references (other layouts, flightplan, terminal, or tests) that still render the class. Any remaining element would now be an unstyled zero-height div instead of a 47px taupe strip — silently wrong rather than loudly broken.",
+          "suggestion": "Grep the repo for `shell-safe-top` and remove any other render sites or tests that assert on it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/styles/safe-area.css:41-46 (`@media (pointer: coarse), (display-mode: standalone)`)",
+          "line": null,
+          "finding": "pointer: coarse` applies the dark `--taupe` html/body background to any touch device in a normal browser tab, including tablets in landscape where the layout is the desktop one (e.g. iPad at 1180/1376 px). The shell covers the viewport, but overscroll / rubber-band and any transient background flash behind route-error screens will be dark where the pre-change design was light — a visible behavioral change outside the \"installed app\" scope the unit names.",
+          "suggestion": "Confirm this is intended (dark overscroll on touch browsers); if not, gate the media query on `(display-mode: standalone)` plus coarse-pointer narrow widths, or keep the browser-tab body light.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/114-top-bar.spec.ts:100-106 (`topOf(page, \".page-head\")).toBe(0)`)",
+          "line": null,
+          "finding": "In the second test the inset is not emulated, so `--safe-t` is 0 and the assertion `topOf === 0` is tautological — it would pass with or without the safe-area change and proves nothing about the status-bar geometry. The meta-content assertion is the only real content of that test.",
+          "suggestion": "Either drop the geometry assertions there or emulate the inset and assert the header starts at `INSET`, as the first test already does.  The core implementation looks sound: `apple-mobile-web-app-status-bar-style: default` plus `theme-color`/manifest at `#23262c` matching `--taupe`, the shell `padding-top: var(--safe-t)`, and the keyboard-fit compensation for the removed strip are all consistent, and the pixel-strip e2e check is a genuinely behavioral assertion. The main gap is the missing on-device/visual-review evidence the spec explicitly requires before completion.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/public/manifest.json",
+          "line": 6,
+          "finding": "Changing `background_color` changes the generated Android launch splash, which the brief reserves for unit 11. Safari on iOS and iPadOS ignores this field, so the change does not fix the reported Apple status bar. [Chrome manifest documentation](https://web.dev/articles/add-manifest)",
+          "suggestion": "Restore the previous `background_color` and remove the unit-test assertion that requires it to match the title bar.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "client/src/styles/keyboard-fit.css",
+          "line": 30,
+          "finding": "Opening the terminal keyboard now clears the entire shell’s top inset at every width below 1024px. The previous rule hid a spacer rendered only on phones. At 820px with a nonzero top inset, the new rule also moves the tablet sidebar into the reserved top area.",
+          "suggestion": "Restrict the padding reset to the phone layout. Add an 820px test with a simulated top inset that focuses the terminal and checks that the sidebar stays below the inset.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/114-top-bar.spec.ts",
+          "line": 96,
+          "finding": "The background-color test exercises only the touch browser configuration. The source assertion checks that the `standalone` media query exists, so a cascade regression that leaves the installed app’s background light when the primary pointer is a trackpad could pass both tests.",
+          "suggestion": "Add a browser check with standalone display mode and a fine primary pointer. Assert the computed backgrounds of both `html` and `body`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "client/index.html",
+          "line": 34,
+          "finding": "The supplied review material contains no section 9 PASS report, so the required merge gate is unverified. The adopted spec records the owner’s device check, but the supplied material contains no result from either device. The Chromium assertions cover the page’s painted pixels and geometry. WebKit manages the native status bar separately. [WebKit status-bar behavior](https://bugs.webkit.org/show_bug.cgi?id=317153#c2)",
+          "suggestion": "Include the section 9 PASS report in the unit’s screenshot folder before merging. In the unit result, distinguish the browser findings from the owner’s findings after reinstalling and opening the app on each device.  Overall assessment: ship-with-fixes. Resolve the scope and tablet keyboard issues and verify the visual merge gate before shipping. Local command execution was blocked, so this assessment is based on the supplied diff and platform sources.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-07T23:10:46.908803+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: spec\n  - Severity: medium\n  - File: (diff overall — no `result.json`, no screenshot folder, no visual-review report)\n  - Finding: The spec makes two acceptance criteria part of this unit's own work: the owner's device check recorded as a user AC, and the brief-section-9 visual review report in the unit's screenshot folder. Neither the review artefact nor the unit result appears in the diff, so those ACs cannot be verified here — and per the brief the unit may not be marked complete without the PASS.\n  - Suggestion: Include the visual-review report / screenshot folder and the unit result in the change (or point to where they are stored) so the ACs are auditable.\n\n- Category: regression\n  - Severity: medium\n  - File: client/src/styles/shell.css:14-19 and client/src/layouts/MainLayout.tsx:67\n  - Finding: `.shell-safe-top` was deleted from the stylesheet and its only visible usage removed from `MainLayout`, but the diff cannot show other references (other layouts, flightplan, terminal, or tests) that still render the class. Any remaining element would now be an unstyled zero-height div instead of a 47px taupe strip — silently wrong rather than loudly broken.\n  - Suggestion: Grep the repo for `shell-safe-top` and remove any other render sites or tests that assert on it.\n\n- Category: edge-case\n  - Severity: low\n  - File: client/src/styles/safe-area.css:41-46 (`@media (pointer: coarse), (display-mode: standalone)`)\n  - Finding: `pointer: coarse` applies the dark `--taupe` html/body background to *any* touch device in a normal browser tab, including tablets in landscape where the layout is the desktop one (e.g. iPad at 1180/1376 px). The shell covers the viewport, but overscroll / rubber-band and any transient background flash behind route-error screens will be dark where the pre-change design was light — a visible behavioral change outside the \"installed app\" scope the unit names.\n  - Suggestion: Confirm this is intended (dark overscro […truncated]\n\n[openai] - **Category:** spec\n  **Severity:** medium\n  **File:line:** `client/public/manifest.json:6`\n  **Finding:** Changing `background_color` changes the generated Android launch splash, which the brief reserves for unit 11. Safari on iOS and iPadOS ignores this field, so the change does not fix the reported Apple status bar. [Chrome manifest documentation](https://web.dev/articles/add-manifest)\n  **Suggestion:** Restore the previous `background_color` and remove the unit-test assertion that requires it to match the title bar.\n\n- **Category:** regression\n  **Severity:** medium\n  **File:line:** `client/src/styles/keyboard-fit.css:30`\n  **Finding:** Opening the terminal keyboard now clears the entire shell’s top inset at every width below 1024px. The previous rule hid a spacer rendered only on phones. At 820px with a nonzero top inset, the new rule also moves the tablet sidebar into the reserved top area.\n  **Suggestion:** Restrict the padding reset to the phone layout. Add an 820px test with a simulated top inset that focuses the terminal and checks that the sidebar stays below the inset.\n\n- **Category:** test\n  **Severity:** medium\n  **File:line:** `client/e2e/flows/114-top-bar.spec.ts:96`\n  **Finding:** The background-color test exercises only the touch browser configuration. The source assertion checks that the `standalone` media query exists, so a cascade regression that leaves the installed app’s background light when the primary pointer is a trackpad could pass both tests.\n  **Suggestion:** Add a browser check with standalone display mode and a fine primary pointer. Assert the computed backgrounds of both `html` and `body`.\n\n- **Category:** spec\n  **Severity:** high\n  **File:line:** `client/index.html:34`\n  **Finding:** The supplied review material contains no section 9 PASS report, so the required merge gate is unverified. The adopted spec records the owner’s device check, but the supplied material contains no result from either device. The Chromium ass […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T23:54:56.839658+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/safe-area.css:19",
+          "reason": "The app shell reserves the top inset on the title bar colour; title bar and rail start below it; root and body take that colour on touch or standalone.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/index.html:34",
+          "reason": "Every setting iOS reads is changed; that the white line is gone is left to the owner's device check.",
+          "weakens": null
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T23:05:04.273111+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T23:03:49.029016+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

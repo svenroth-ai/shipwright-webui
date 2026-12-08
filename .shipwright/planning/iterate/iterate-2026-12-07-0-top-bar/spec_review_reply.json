@@ -1,0 +1,22 @@
+{
+ "stage": "spec-compliance",
+ "verdict": "PASS",
+ "spec_citations": [],
+ "summary": "Re-review after external review fixes: no divergence from the spec; nothing missing or outside scope. Device check and visual review cannot be proven in the diff.",
+ "ac_verdicts": [
+  {
+   "ac": "item-1",
+   "verdict": "matches",
+   "diff_location": "client/src/styles/safe-area.css:35",
+   "reason": "The shell keeps room for the top inset on the title-bar colour and the page behind it is the same colour on touch and installed; E2E 114 proves it at 390, 820 and 1180.",
+   "weakens": false
+  },
+  {
+   "ac": "item-2",
+   "verdict": "matches",
+   "diff_location": "client/index.html:162",
+   "reason": "Every setting the system reads is changed; whether the white line is gone can only be confirmed by the owner's device check.",
+   "weakens": false
+  }
+ ]
+}

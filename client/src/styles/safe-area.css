@@ -2,7 +2,7 @@
    SAFE AREAS (FR-01.38) — one place that reads env(safe-area-inset-*).
    Needs viewport-fit=cover (client/index.html). Everything is 0 on a device
    without a notch, so nothing here changes the desktop. Tests simulate a notch
-   by overriding --safe-l / --safe-r (env() cannot be forced).
+   by overriding --safe-t / --safe-l / --safe-r (env() cannot be forced).
    ============================================================================ */
 :root {
   --safe-t: env(safe-area-inset-top, 0px);
@@ -13,8 +13,10 @@
   --safe-w: calc(100vw - 2 * max(var(--safe-l), var(--safe-r)));
 }
 
-/* the shell (nav, title bars, page bodies) steps in from both sides */
+/* the shell (nav, title bars, page bodies) steps in from the top and both
+   sides; the strip left free has the title bar's colour (--color-sidebar-bg) */
 .app-shell {
+  padding-top: var(--safe-t);
   padding-left: var(--safe-l);
   padding-right: var(--safe-r);
   background: var(--color-sidebar-bg);
@@ -28,6 +30,18 @@
 }
 /* .flightplan.fp-sheet takes its insets in flightplan-mobile.css, which loads
    later and would reset them */
+
+/* An installed home-screen app on iOS / iPadOS paints its status bar in the
+   page's own colour: on touch the page behind the app is the title bar's, or a
+   white bar sits above it. `:root body` outranks index.css's `body` rule.
+   `standalone` covers a tablet whose main pointer is a trackpad; a desktop
+   window shows none of this colour, the shell covers it. */
+@media (pointer: coarse), (display-mode: standalone) {
+  :root,
+  :root body { background-color: var(--taupe); }
+  /* an error screen outside the shell keeps a light ground for its dark text */
+  body > #root > [data-testid="route-error"] { min-height: 100dvh; background: var(--color-background); }
+}
 
 /* centred overlays that carry their own width rule */
 .cmd-palette { width: min(640px, calc(var(--safe-w) - 32px)); }
