@@ -1,0 +1,422 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-08-3-task-detail",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T03:28:44.217775+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Hiding the terminal pane with `display: none` while keeping it mounted is the classic xterm.js failure mode: the canvas gets a 0×0 box, `fit()` reports garbage cols/rows, and the pty resizes to nothing. The plan names the risk but the mitigation isn't stated.",
+          "suggestion": "Hide via `visibility: hidden; position: absolute` (keeps layout metrics) or an off-screen wrapper, not `display: none`; add an E2E assertion that after a tab round-trip the terminal still renders output and cols/rows are unchanged.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "\"Phone = <600px, tablet = touch or <1024px\" means a touch-capable desktop monitor at, say, 1920px wide gets the tablet layout, and a 1023px non-touch window gets tablet even though the spec frames tablet as the touch form factor. The `or` makes `touch` a permanent override of width.",
+          "suggestion": "Confirm this is intended (prototype-driven?) — if the tablet arrangement is only meant for touch devices, gate on `pointer: coarse` rather than any touch capability, or on touch AND a width cap.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "\"Mission and Info are two views of one MissionBody instance\" — if switching views swaps mounted sub-sections inside that instance, the activity feed's websocket/scroll position and paginated state may reset on every tab switch, contradicting the \"not redesigned / not torn down\" spirit.",
+          "suggestion": "Keep both views mounted (CSS-hidden, same caveat as the terminal) or verify the feed component preserves its socket and scroll anchor across view switches.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "The `?pane=mission` deep link in Ship's Log is specified but the plan doesn't cover the receiving side: whatever parses `pane` today must recognize `mission` and on phone map it to the Mission tab, not a desktop pane name. If the existing parser only knows `terminal`, the link silently falls back to the default — acceptance criterion 4 would fail only at the E2E level.",
+          "suggestion": "Add a unit test for the deep-link parser covering `pane=mission` in each layout class, including \"not persisted\" behavior.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Tablet breakpoints are pure arithmetic at fixed widths (220/280/480), but the acceptance criteria are checked at fixed viewports (820, 1180). A scrollbar-gutter or zoom difference can flip 820px into the \"right card collapsed\" state, giving a terminal ≥480 but a broken right-column flow.",
+          "suggestion": "Base the column decisions on measured available width after scrollbar, not raw `window.innerWidth`; assert all three tablet states explicitly in the E2E spec, not just terminal width.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "The spec's acceptance item \"visual review of brief section 9 returned PASS, report in the screenshot folder\" has no step in the plan's Proof section.",
+          "suggestion": "Add the visual review + screenshot capture as an explicit plan step so the checklist can actually be ticked.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The spec calls out \"Watched by\" chip (kept if a prior fix iterate did it) — the plan is silent. If the prior iterate didn't land, the change ships missing a spec'd control.",
+          "suggestion": "Add a verify-or-implement step for the watched-by chip in the tab row and phone Info.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T03:28:27.715346+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: risk — Severity: high**\n  **Finding:** Hiding the terminal pane with `display: none` while keeping it mounted is the classic xterm.js failure mode: the canvas gets a 0×0 box, `fit()` reports garbage cols/rows, and the pty resizes to nothing. The plan names the risk but the mitigation isn't stated.\n  **Suggestion:** Hide via `visibility: hidden; position: absolute` (keeps layout metrics) or an off-screen wrapper, not `display: none`; add an E2E assertion that after a tab round-trip the terminal still renders output and cols/rows are unchanged.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** \"Phone = <600px, tablet = touch or <1024px\" means a touch-capable desktop monitor at, say, 1920px wide gets the tablet layout, and a 1023px non-touch window gets tablet even though the spec frames tablet as the touch form factor. The `or` makes `touch` a permanent override of width.\n  **Suggestion:** Confirm this is intended (prototype-driven?) — if the tablet arrangement is only meant for touch devices, gate on `pointer: coarse` rather than any touch capability, or on touch AND a width cap.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** \"Mission and Info are two views of one MissionBody instance\" — if switching views swaps mounted sub-sections inside that instance, the activity feed's websocket/scroll position and paginated state may reset on every tab switch, contradicting the \"not redesigned / not torn down\" spirit.\n  **Suggestion:** Keep both views mounted (CSS-hidden, same caveat as the terminal) or verify the feed component preserves its socket and scroll anchor across view switches.\n\n- **Category: dependency — Severity: medium**\n  **Finding:** The `?pane=mission` deep link in Ship's Log is specified but the plan doesn't cover the receiving side: whatever parses `pane` today must recognize `mission` *and* on phone map it to the Mission tab, not a desktop pane name. If the existing parser only knows `terminal` […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding** The tablet plan specifies when the right column starts closed, but opening it can shrink the terminal below 480 px again. The threshold also depends on the space available inside the task layout after gaps, padding, and dividers.  \n   **Suggestion** Base the thresholds on the task container’s usable width. When there is too little room for both panes, open the right card over the layout so the terminal keeps its width. Verify the terminal width with the card open and closed at 820×1180 and 1180×820.\n\n2. **Category** risk · **Severity** medium  \n   **Finding** Keeping the terminal mounted preserves its component instance, but CSS hiding can still trigger a fit or PTY resize with invalid dimensions. The plan identifies this risk without specifying how it will be handled or verified.  \n   **Suggestion** Confirm that the existing guard covers hidden containers. Fit the terminal when it becomes visible and has usable dimensions. At 390 px, verify that switching through all four tabs keeps the same WebSocket connection and never sends a zero-size PTY resize.\n\n3. **Category** dependency · **Severity** medium  \n   **Finding** Several required UI behaviors have no implementation or verification step. The plan does not cover opening the file viewer from a phone file tap, checking whether the “Watched by” chip already exists in both required locations, or applying the specified desktop Info borders, file-name hover, and feed styling.  \n   **Suggestion** Check what already exists, reuse the current viewer and watcher actions, and add the missing behaviors to the implementation and visual review.\n\n4. **Category** edge-case · **Severity** medium  \n   **Finding** The Mission deep link has no defined behavior when Ship’s Log opens a task that is already mounted. If the route parameter is read only on mount, that navigation can leave the user on the current tab.  \n   **Suggestion** Handle `pane=mission` on r […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/external/TaskDetailThreePane.tsx",
+          "line": 110,
+          "finding": "A saved desktop 'files collapsed' choice left an unopenable strip on a tablet (round 1).",
+          "suggestion": "Fixed in 314b12692.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/external/TaskDetailThreePane.tsx",
+          "line": 102,
+          "finding": "Tablet splitters could still be dragged (round 1).",
+          "suggestion": "Fixed in 314b12692.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/external/mission/MissionBody.tsx",
+          "line": 150,
+          "finding": "Mission tablet column default did not follow rotation (round 1).",
+          "suggestion": "Fixed in 314b12692.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/hooks/useTaskDetailLayout.ts",
+          "line": 34,
+          "finding": "Unnamed 168px literal (round 1).",
+          "suggestion": "Fixed: MISSION_CHROME_PX.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/external/TaskDetailHeader/headerMenuModel.ts",
+          "line": 72,
+          "finding": "Separator placed by index arithmetic (round 1).",
+          "suggestion": "Kept: one list, one separator, covered by the menu tests.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/external/TaskDetailThreePane.tsx",
+          "line": 238,
+          "finding": "The fixed left splitter stays in the tab order and reports the desktop width (round 2).",
+          "suggestion": "Fixed in 037001212.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/external/mission/MissionInfoSidebar.tsx",
+          "line": 97,
+          "finding": "No test covers the rotation reset (round 2).",
+          "suggestion": "Fixed in 037001212.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/external/TaskDetailThreePane.tablet.test.tsx",
+          "line": 71,
+          "finding": "A getBoundingClientRect spy is restored only after a passing assertion (round 3).",
+          "suggestion": "Accepted as is: test hygiene only, no behaviour.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T04:05:53.375813+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "037001212e1e6bffe0775d4b223133cb70fd6ef0"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/external/TaskDetailThreePane.tsx",
+          "line": null,
+          "finding": "Claim under doubt: A tablet never shows stale columns — A row hidden at mount or during a rotation kept a stale width until the ResizeObserver fired.",
+          "suggestion": "Fixed: the row is measured again in a layout effect when it is shown.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/external/TaskDetailHeader/HeaderMenu.tsx",
+          "line": null,
+          "finding": "Claim under doubt: The menu sheet opens only on a tap — Rotating with the sheet open and back reopened it.",
+          "suggestion": "Fixed: the sheet state resets off the phone.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/external/TaskDetailHeader/HeaderMenuSheet.tsx",
+          "line": null,
+          "finding": "Claim under doubt: The 80 ms deferred actions are safe — The timer is not cleared on unmount.",
+          "suggestion": "Rebutted: the action targets the task it was chosen for and React ignores a late state update.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "client/src/components/external/mission/MissionPhoneBody.tsx",
+          "line": null,
+          "finding": "Claim under doubt: Opened viewer tabs survive a tab switch — Only between Mission and Info.",
+          "suggestion": "Comment narrowed; only the terminal must survive every switch.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "client/src/components/external/TaskDetailThreePane.tsx",
+          "line": null,
+          "finding": "Claim under doubt: The fixed tablet splitters report the truth to assistive technology — The right splitter reports the saved desktop width as its value on a tablet (round 2).",
+          "suggestion": "Accepted for now: it stays focusable for Enter (open/close); only the announced number is off. Listed as an open item.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/hooks/useTaskDetailLayout.ts",
+          "line": null,
+          "finding": "Claim under doubt: Only a rotation or resize resets the Mission column choice — A pinch zoom may change window.innerWidth in Safari (round 2, not verified on a device).",
+          "suggestion": "Rebutted pending a device check; at most one transient open/closed choice is reset. Listed as an open item.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T04:06:51.085728+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "037001212e1e6bffe0775d4b223133cb70fd6ef0"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 12,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/external/TaskDetailThreePane.tsx (~line 168–175, `handleRightDrag`)",
+          "line": null,
+          "finding": "handleLeftDrag` was updated to bail on tablet (`if (compact || tablet || ...) return;`), but `handleRightDrag` was not — it still only guards `compact || layout.rightCollapsed || maxed`. On a tablet with the right card open (e.g. 1180×820 touch), the right splitter is visible and draggable, and dragging it calls `layout.setRightWidth((sizePct/100)total)`, silently writing the persisted desktop width preference — exactly the invariant the change claims to protect (\"never written to the persisted desktop preference\"). It's also a no-op visually, since `rightPx` is fixed at `TABLET_RIGHT_PX` on tablet, so the drag feels broken while polluting desktop prefs.",
+          "suggestion": "Add `tablet` to the `handleRightDrag` guard (mirror `handleLeftDrag`), and extend the persistence test to also assert `STORAGE_KEYS.rightWidth` is untouched after a right-splitter drag.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/src/components/external/TaskDetailThreePane.tablet.test.tsx (\"never writes the persisted desktop preference…\")",
+          "line": null,
+          "finding": "The test fires keyboard events on both splitters and clicks the viewer toggle, but only asserts `leftWidth` and `rightCollapsed`. It does not assert `rightWidth`, and never performs a pointer drag — so the `handleRightDrag` persistence bug above would pass this test untouched. The keyboard case is also weak because `useSplitterKeydown` now early-returns on tablet (left side shown in the diff), so the assertions can pass vacuously.",
+          "suggestion": "Assert `rightWidth` is unchanged too, and add a drag simulation (pointerdown/move/up) on `splitter-right` at 1180 tablet.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "client/src/components/external/compactPane.ts (`compactPaneA11y`) / TaskDetailThreePane.tsx Panel props",
+          "line": null,
+          "finding": "The old `compactPaneA11y` gave inactive phone panes `role=\"tabpanel\"` + `aria-labelledby` pointing at the tab buttons (`workspace-tab-left` etc.), wiring the tablist to its panels. The new version drops both the `tabpanel` role and the labelling, and the tab bar itself is now a `SegmentedControl` (radios), so on a phone the panes are inert divs with no panel semantics and no name. The `workspace-tab-` element ids are also gone. Any consumer (a11y audit, or specs targeting those ids) relying on that wiring regresses.",
+          "suggestion": "Restore `role=\"tabpanel\"`/`aria-labelledby` on the phone panes (labelled by the SegmentedControl items, e.g. via `id` on each radio) or confirm no remaining consumer references `workspace-tab-`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/external/TaskDetailHeader/HeaderMenuSheet.tsx (`select`)",
+          "line": null,
+          "finding": "The `toggle-debug` entry is `keepOpen` in the dropdown (the menu stays open and the label flips), but the sheet path ignores `keepOpen` entirely: it closes the sheet and runs the action after 80 ms. On a phone, toggling session details always dismisses the menu. Not a crash, but the model's own `keepOpen` contract is silently unimplemented in one of its two renderers.",
+          "suggestion": "In the sheet's `select`, honor `entry.keepOpen` by running immediately without `onOpenChange(false)` (or drop `keepOpen` from the model if the sheet behavior is intended).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/pages/TaskDetailPage.tsx (`parseMissionIntent` effect)",
+          "line": null,
+          "finding": "The Mission deep-link effect does `navigate(location.pathname, { replace: true })`, stripping the entire query string. If a link ever carries `?pane=mission` together with another meaningful param (e.g. `focus=terminal` or a future param), the Mission effect races the terminal-focus effect and destroys the other param. Today the params don't co-occur, but the effect also runs on every `location.search` change and re-navigates, so any external param mutation on this route is erased.",
+          "suggestion": "Remove only the `pane` param (clone the search params, delete `pane`, navigate with the remainder) instead of navigating to bare `pathname`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "client/src/components/external/PhoneTaskTabs.tsx / MissionPhoneBody.tsx",
+          "line": null,
+          "finding": "The spec's \"Watched by is a chip with a menu, in the tab row next to Shiplog and on the phone in Info\" is not visible in this diff — neither the tab row nor the phone Info chips include a Watched-by chip. The spec hedges (\"a separate fix iterate may already have done this — keep it\"), but nothing here keeps or adds it, so if that iterate is not already merged this AC is silently unmet.",
+          "suggestion": "Verify the Watched-by chip exists in the current tree; if not, this iterate is the last chance per spec and it's missing.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/external/mission/MissionBody.tsx (`column={… startsOpen: missionSideFits(window.innerWidth)}`)",
+          "line": null,
+          "finding": "missionSideFits` is evaluated from `window.innerWidth` at render time, but the layout decisions elsewhere use the measured container width (`measuredWidth` in TaskDetailThreePane, and `useTaskDetailLayout`'s width class). On a narrow touch window just at a boundary (e.g. scrollbar or split-view making the container narrower than `innerWidth`), the Mission sidebar can be computed \"fits\" while the Files & Terminal plan says it doesn't (168 px chrome allowance is a magic constant distinct from the pane's own accounting), yielding inconsistent column plans between the two tabs at the same width. Also, `column.startsOpen` is never re-evaluated on resize (it's a prop captured at render — actually fine on re-render, but the 168 vs the three-pane's gutter math can disagree).",
+          "suggestion": "Derive the Mission column plan from the same measured container width used by `tabletColumnPlan`, ideally from one shared measurement, so both tabs agree at every width.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/src/components/external/taskDetailPhone.test.tsx (\"drops Mission when the task has none\")",
+          "line": null,
+          "finding": "The `useEffect` fallback in `PhoneTaskTabs` fires `onChange(\"terminal\")` while `value === \"mission\"`; the test asserts the call but not that the caller's state actually changes, and a broken implementation that called `onChange` on every render would still pass. Also, because the mock for `useMissionContext` returns a stable object per call and the effect depends on `onChange` identity, an unstable `onChange` from the page would cause an infinite loop that this test wouldn't catch (page uses a stable `useCallback`, so it's safe today, but the test wouldn't catch a regression).",
+          "suggestion": "Assert `onChange` is called at most once (e.g. `toHaveBeenCalledTimes(1)`) and that a subsequent render with the new value stops the effect.  Overall: the change is a coherent, well-tested implementation of the spec (deep link, phone tabs, tablet column plan, header sheet all land with real coverage), but the right-splitter persistence bug on tablet directly violates its own stated invariant and the a11y tabpanel wiring and Watched-by chip need confirmation. Ship-with-fixes.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/external/PhoneTaskTabs.tsx",
+          "line": 29,
+          "finding": "When `missionTabVisible` is false, the phone renders three tabs and redirects an explicit Ship’s Log Mission link to Terminal. That redirect also saves the Files & Terminal preference, so opening the link can change the default for later task visits. The new test explicitly expects Mission to disappear.",
+          "suggestion": "Keep Mission available on the phone and render an empty or unavailable state when the task has no Mission data. Test a Ship’s Log link through the task route and verify that it leaves the saved preference unchanged.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/external/TaskDetailThreePane.tsx",
+          "line": 110,
+          "finding": "Opening the right card at 820 px portrait breaks the 480 px terminal minimum. With the 664 px content width used by the tablet test, opening the 280 px card leaves 368 px after the 16 px splitter. The test checks that the card opens without measuring the resulting terminal width.",
+          "suggestion": "Overlay the right card when opening it inline would reduce the terminal below 480 px. Assert the rendered terminal width with the card both closed and open at the specified touch viewports.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/external/mission/MissionPhoneBody.tsx",
+          "line": 71,
+          "finding": "The new phone Info chip row renders the project chip and Shiplog link but omits the required “Watched by” chip and menu. The phone uses `PhoneTaskTabs` in place of `MissionTabRow`, so a chip already implemented in that row would not carry over to this layout.",
+          "suggestion": "Render the existing “Watched by” control in phone Info and verify that its menu opens there.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/src/components/external/TaskDetailThreePane.test.tsx",
+          "line": 174,
+          "finding": "The persistence test rerenders a placeholder button inside the pane shell. It would pass if the actual `TaskDetailPage` remounted `EmbeddedTerminal` or reconnected its WebSocket when switching to Mission or Info.",
+          "suggestion": "At 390 px touch, switch through all four tabs on the real task page and assert that the original terminal connection stays open without a second connection.  Overall assessment: ship-with-fixes. The supplied diff also leaves the 600–1440 px label sweep and the required section 9 visual PASS report unverified.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T03:51:50.459487+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: bug\n  Severity: medium\n  File: client/src/components/external/TaskDetailThreePane.tsx (~line 168–175, `handleRightDrag`)\n  Finding: `handleLeftDrag` was updated to bail on tablet (`if (compact || tablet || ...) return;`), but `handleRightDrag` was not — it still only guards `compact || layout.rightCollapsed || maxed`. On a tablet with the right card open (e.g. 1180×820 touch), the right splitter is visible and draggable, and dragging it calls `layout.setRightWidth((sizePct/100)*total)`, silently writing the persisted desktop width preference — exactly the invariant the change claims to protect (\"never written to the persisted desktop preference\"). It's also a no-op visually, since `rightPx` is fixed at `TABLET_RIGHT_PX` on tablet, so the drag feels broken while polluting desktop prefs.\n  Suggestion: Add `tablet` to the `handleRightDrag` guard (mirror `handleLeftDrag`), and extend the persistence test to also assert `STORAGE_KEYS.rightWidth` is untouched after a right-splitter drag.\n\n- Category: test\n  Severity: medium\n  File: client/src/components/external/TaskDetailThreePane.tablet.test.tsx (\"never writes the persisted desktop preference…\")\n  Finding: The test fires keyboard events on both splitters and clicks the viewer toggle, but only asserts `leftWidth` and `rightCollapsed`. It does not assert `rightWidth`, and never performs a pointer drag — so the `handleRightDrag` persistence bug above would pass this test untouched. The keyboard case is also weak because `useSplitterKeydown` now early-returns on tablet (left side shown in the diff), so the assertions can pass vacuously.\n  Suggestion: Assert `rightWidth` is unchanged too, and add a drag simulation (pointerdown/move/up) on `splitter-right` at 1180 tablet.\n\n- Category: regression\n  Severity: medium\n  File: client/src/components/external/compactPane.ts (`compactPaneA11y`) / TaskDetailThreePane.tsx Panel props\n  Finding: The old `compactPaneA11y` gave inactive phone panes `r […truncated]\n\n[openai] - Category: spec\n- Severity: medium\n- File: `client/src/components/external/PhoneTaskTabs.tsx:29`\n- Finding: When `missionTabVisible` is false, the phone renders three tabs and redirects an explicit Ship’s Log Mission link to Terminal. That redirect also saves the Files & Terminal preference, so opening the link can change the default for later task visits. The new test explicitly expects Mission to disappear.\n- Suggestion: Keep Mission available on the phone and render an empty or unavailable state when the task has no Mission data. Test a Ship’s Log link through the task route and verify that it leaves the saved preference unchanged.\n\n- Category: spec\n- Severity: medium\n- File: `client/src/components/external/TaskDetailThreePane.tsx:110`\n- Finding: Opening the right card at 820 px portrait breaks the 480 px terminal minimum. With the 664 px content width used by the tablet test, opening the 280 px card leaves 368 px after the 16 px splitter. The test checks that the card opens without measuring the resulting terminal width.\n- Suggestion: Overlay the right card when opening it inline would reduce the terminal below 480 px. Assert the rendered terminal width with the card both closed and open at the specified touch viewports.\n\n- Category: spec\n- Severity: medium\n- File: `client/src/components/external/mission/MissionPhoneBody.tsx:71`\n- Finding: The new phone Info chip row renders the project chip and Shiplog link but omits the required “Watched by” chip and menu. The phone uses `PhoneTaskTabs` in place of `MissionTabRow`, so a chip already implemented in that row would not carry over to this layout.\n- Suggestion: Render the existing “Watched by” control in phone Info and verify that its menu opens there.\n\n- Category: test\n- Severity: medium\n- File: `client/src/components/external/TaskDetailThreePane.test.tsx:174`\n- Finding: The persistence test rerenders a placeholder button inside the pane shell. It would pass if the actual `TaskDetailPage` remounted ` […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T04:05:39.370163+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "037001212e1e6bffe0775d4b223133cb70fd6ef0"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T03:28:27.842034+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T03:28:27.955972+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

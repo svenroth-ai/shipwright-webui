@@ -1,0 +1,69 @@
+{
+ "section": "3-task-detail",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "client/src/components/external/TaskDetailThreePane.tsx",
+   "line": 110,
+   "finding": "A saved desktop 'files collapsed' choice left an unopenable strip on a tablet (round 1).",
+   "suggestion": "Fixed in 314b12692."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/external/TaskDetailThreePane.tsx",
+   "line": 102,
+   "finding": "Tablet splitters could still be dragged (round 1).",
+   "suggestion": "Fixed in 314b12692."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/external/mission/MissionBody.tsx",
+   "line": 150,
+   "finding": "Mission tablet column default did not follow rotation (round 1).",
+   "suggestion": "Fixed in 314b12692."
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/hooks/useTaskDetailLayout.ts",
+   "line": 34,
+   "finding": "Unnamed 168px literal (round 1).",
+   "suggestion": "Fixed: MISSION_CHROME_PX."
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/components/external/TaskDetailHeader/headerMenuModel.ts",
+   "line": 72,
+   "finding": "Separator placed by index arithmetic (round 1).",
+   "suggestion": "Kept: one list, one separator, covered by the menu tests."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/external/TaskDetailThreePane.tsx",
+   "line": 238,
+   "finding": "The fixed left splitter stays in the tab order and reports the desktop width (round 2).",
+   "suggestion": "Fixed in 037001212."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/external/mission/MissionInfoSidebar.tsx",
+   "line": 97,
+   "finding": "No test covers the rotation reset (round 2).",
+   "suggestion": "Fixed in 037001212."
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/components/external/TaskDetailThreePane.tablet.test.tsx",
+   "line": 71,
+   "finding": "A getBoundingClientRect spy is restored only after a passing assertion (round 3).",
+   "suggestion": "Accepted as is: test hygiene only, no behaviour."
+  }
+ ]
+}

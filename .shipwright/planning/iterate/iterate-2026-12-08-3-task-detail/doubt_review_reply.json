@@ -1,0 +1,53 @@
+{
+ "stage": "doubt",
+ "doubts": [
+  {
+   "severity": "medium",
+   "lens": "concurrency & ordering",
+   "claim_under_doubt": "A tablet never shows stale columns",
+   "disproof_attempt": "A row hidden at mount or during a rotation kept a stale width until the ResizeObserver fired.",
+   "file": "client/src/components/external/TaskDetailThreePane.tsx",
+   "what_would_resolve_it": "Fixed: the row is measured again in a layout effect when it is shown."
+  },
+  {
+   "severity": "low",
+   "lens": "concurrency & ordering",
+   "claim_under_doubt": "The menu sheet opens only on a tap",
+   "disproof_attempt": "Rotating with the sheet open and back reopened it.",
+   "file": "client/src/components/external/TaskDetailHeader/HeaderMenu.tsx",
+   "what_would_resolve_it": "Fixed: the sheet state resets off the phone."
+  },
+  {
+   "severity": "low",
+   "lens": "concurrency & ordering",
+   "claim_under_doubt": "The 80 ms deferred actions are safe",
+   "disproof_attempt": "The timer is not cleared on unmount.",
+   "file": "client/src/components/external/TaskDetailHeader/HeaderMenuSheet.tsx",
+   "what_would_resolve_it": "Rebutted: the action targets the task it was chosen for and React ignores a late state update."
+  },
+  {
+   "severity": "low",
+   "lens": "hidden coupling",
+   "claim_under_doubt": "Opened viewer tabs survive a tab switch",
+   "disproof_attempt": "Only between Mission and Info.",
+   "file": "client/src/components/external/mission/MissionPhoneBody.tsx",
+   "what_would_resolve_it": "Comment narrowed; only the terminal must survive every switch."
+  },
+  {
+   "severity": "low",
+   "lens": "boundary & contract",
+   "claim_under_doubt": "The fixed tablet splitters report the truth to assistive technology",
+   "disproof_attempt": "The right splitter reports the saved desktop width as its value on a tablet (round 2).",
+   "file": "client/src/components/external/TaskDetailThreePane.tsx",
+   "what_would_resolve_it": "Accepted for now: it stays focusable for Enter (open/close); only the announced number is off. Listed as an open item."
+  },
+  {
+   "severity": "low",
+   "lens": "concurrency & ordering",
+   "claim_under_doubt": "Only a rotation or resize resets the Mission column choice",
+   "disproof_attempt": "A pinch zoom may change window.innerWidth in Safari (round 2, not verified on a device).",
+   "file": "client/src/hooks/useTaskDetailLayout.ts",
+   "what_would_resolve_it": "Rebutted pending a device check; at most one transient open/closed choice is reset. Listed as an open item."
+  }
+ ]
+}

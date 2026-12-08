@@ -1,0 +1,1 @@
+{"stage":"spec-compliance","verdict":"PASS","spec_citations":[],"summary":"Round 2 over the review fixes: tablet columns fixed at 220/280 and not draggable, the row is measured again when shown, Mission's right column follows rotation, the phone sheet closes off the phone. AC-5 (visual review) excluded."}

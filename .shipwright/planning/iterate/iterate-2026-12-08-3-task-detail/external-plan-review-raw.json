@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n- **Category: risk \u2014 Severity: high**\n  **Finding:** Hiding the terminal pane with `display: none` while keeping it mounted is the classic xterm.js failure mode: the canvas gets a 0\u00d70 box, `fit()` reports garbage cols/rows, and the pty resizes to nothing. The plan names the risk but the mitigation isn't stated.\n  **Suggestion:** Hide via `visibility: hidden; position: absolute` (keeps layout metrics) or an off-screen wrapper, not `display: none`; add an E2E assertion that after a tab round-trip the terminal still renders output and cols/rows are unchanged.\n\n- **Category: edge-case \u2014 Severity: medium**\n  **Finding:** \"Phone = <600px, tablet = touch or <1024px\" means a touch-capable desktop monitor at, say, 1920px wide gets the tablet layout, and a 1023px non-touch window gets tablet even though the spec frames tablet as the touch form factor. The `or` makes `touch` a permanent override of width.\n  **Suggestion:** Confirm this is intended (prototype-driven?) \u2014 if the tablet arrangement is only meant for touch devices, gate on `pointer: coarse` rather than any touch capability, or on touch AND a width cap.\n\n- **Category: edge-case \u2014 Severity: medium**\n  **Finding:** \"Mission and Info are two views of one MissionBody instance\" \u2014 if switching views swaps mounted sub-sections inside that instance, the activity feed's websocket/scroll position and paginated state may reset on every tab switch, contradicting the \"not redesigned / not torn down\" spirit.\n  **Suggestion:** Keep both views mounted (CSS-hidden, same caveat as the terminal) or verify the feed component preserves its socket and scroll anchor across view switches.\n\n- **Category: dependency \u2014 Severity: medium**\n  **Finding:** The `?pane=mission` deep link in Ship's Log is specified but the plan doesn't cover the receiving side: whatever parses `pane` today must recognize `mission` *and* on phone map it to the Mission tab, not a desktop pane name. If the existing parser only knows `terminal`, the link silently falls back to the default \u2014 acceptance criterion 4 would fail only at the E2E level.\n  **Suggestion:** Add a unit test for the deep-link parser covering `pane=mission` in each layout class, including \"not persisted\" behavior.\n\n- **Category: edge-case \u2014 Severity: low**\n  **Finding:** Tablet breakpoints are pure arithmetic at fixed widths (220/280/480), but the acceptance criteria are checked at fixed viewports (820, 1180). A scrollbar-gutter or zoom difference can flip 820px into the \"right card collapsed\" state, giving a terminal \u2265480 but a broken right-column flow.\n  **Suggestion:** Base the column decisions on measured available width after scrollbar, not raw `window.innerWidth`; assert all three tablet states explicitly in the E2E spec, not just terminal width.\n\n- **Category: dependency \u2014 Severity: low**\n  **Finding:** The spec's acceptance item \"visual review of brief section 9 returned PASS, report in the screenshot folder\" has no step in the plan's Proof section.\n  **Suggestion:** Add the visual review + screenshot capture as an explicit plan step so the checklist can actually be ticked.\n\n- **Category: risk \u2014 Severity: low**\n  **Finding:** The spec calls out \"Watched by\" chip (kept if a prior fix iterate did it) \u2014 the plan is silent. If the prior iterate didn't land, the change ships missing a spec'd control.\n  **Suggestion:** Add a verify-or-implement step for the watched-by chip in the tab row and phone Info.\n\n## Overall assessment\n\nThe approach is sound \u2014 keeping the shell mounted to preserve the terminal socket is the right call, and the tablet column arithmetic matches the acceptance viewports. The plan needs to state its mitigation for hidden-terminal sizing explicitly, clarify the tablet `touch` gate, and add the two spec'd deliverables (visual review, watched-by chip) to its own checklist.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** edge-case \u00b7 **Severity** high  \n   **Finding** The tablet plan specifies when the right column starts closed, but opening it can shrink the terminal below 480 px again. The threshold also depends on the space available inside the task layout after gaps, padding, and dividers.  \n   **Suggestion** Base the thresholds on the task container\u2019s usable width. When there is too little room for both panes, open the right card over the layout so the terminal keeps its width. Verify the terminal width with the card open and closed at 820\u00d71180 and 1180\u00d7820.\n\n2. **Category** risk \u00b7 **Severity** medium  \n   **Finding** Keeping the terminal mounted preserves its component instance, but CSS hiding can still trigger a fit or PTY resize with invalid dimensions. The plan identifies this risk without specifying how it will be handled or verified.  \n   **Suggestion** Confirm that the existing guard covers hidden containers. Fit the terminal when it becomes visible and has usable dimensions. At 390 px, verify that switching through all four tabs keeps the same WebSocket connection and never sends a zero-size PTY resize.\n\n3. **Category** dependency \u00b7 **Severity** medium  \n   **Finding** Several required UI behaviors have no implementation or verification step. The plan does not cover opening the file viewer from a phone file tap, checking whether the \u201cWatched by\u201d chip already exists in both required locations, or applying the specified desktop Info borders, file-name hover, and feed styling.  \n   **Suggestion** Check what already exists, reuse the current viewer and watcher actions, and add the missing behaviors to the implementation and visual review.\n\n4. **Category** edge-case \u00b7 **Severity** medium  \n   **Finding** The Mission deep link has no defined behavior when Ship\u2019s Log opens a task that is already mounted. If the route parameter is read only on mount, that navigation can leave the user on the current tab.  \n   **Suggestion** Handle `pane=mission` on route changes as well as initial load through the existing pane-selection path. Test same-task navigation, then verify that an ordinary entry still uses its existing default and `pane=terminal` still works.\n\n5. **Category** approach \u00b7 **Severity** medium  \n   **Finding** The four proposed E2E viewport sizes leave most of the required 600\u20131440 px tab-label sweep untested. The proof also omits the section 9 PASS report.  \n   **Suggestion** Add a parameterized clipping and overflow check from 600 px in 100 px steps, plus 1440 px. Include the section 9 visual review against the specified baselines and save its report in the unit\u2019s screenshot folder.\n\nThe responsive approach is sound if the right card preserves terminal width when opened and the existing terminal guard covers hidden layouts. Resolve those behaviors and close the acceptance gaps before implementation. No change-specific security issue is evident in the proposed client-only change.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-08-3-task-detail",
+    "at": "2026-12-08T03:26:33.968799+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}
