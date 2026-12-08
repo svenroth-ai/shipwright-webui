@@ -1,0 +1,9 @@
+{
+  "section": "4-md-editor",
+  "review": [
+    {"severity": "low", "category": "correctness", "file": "client/src/styles/md-editor-touch.css", "line": 67, "finding": "On the phone the formatting row is placed below the text with CSS order, so tab and reading order differ from the screen.", "suggestion": "Document the trade-off; a per-layout DOM order would remount the editor."},
+    {"severity": "low", "category": "readability", "file": "client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx", "line": 238, "finding": "Children of the new notices wrapper were not indented.", "suggestion": "Indent them."},
+    {"severity": "low", "category": "performance", "file": "client/src/components/external/SmartViewer/usePhoneEditorLayout.ts", "line": 1, "finding": "getSnapshot creates a new MediaQueryList on every call.", "suggestion": "Optional: cache it."}
+  ],
+  "notes": "No lost text, focus, cascade or desktop defect found."
+}

@@ -1,0 +1,292 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-08-4-md-editor",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T20:29:35.692544+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "The plan keys the phone layout on `max-width: 599px`. A phone in landscape (e.g. 844x390) exceeds 599px, so it falls through to the tablet/dialog layout — likely fine, but also to `pointer: coarse` styling on a narrow-ish surface. The plan doesn't state which layout wins when the queries conflict (phone portrait vs. landscape).",
+          "suggestion": "State explicitly what landscape-phone should render (tablet dialog is probably acceptable), and confirm the CSS cascade order makes that deterministic.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "\"Toolbar above the keyboard\" on iOS relies on the existing soft-keyboard flags on the root element. If those flags are computed from `resize` events rather than `visualViewport`, iOS Safari's keyboard behavior (viewport shrinks, no resize in some cases) can leave the toolbar behind the keyboard — exactly the real-iPhone AC. The plan doesn't say which mechanism it trusts or what happens if the flag is absent (Android split keyboard, hardware keyboard).",
+          "suggestion": "Verify the soft-keyboard flag's implementation handles `visualViewport` on iOS and that the layout degrades gracefully when no keyboard is detected (toolbar anchored to the bottom of the sheet, not floating mid-screen).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "iPhone safe areas: a full-screen sheet with buttons near the bottom edge needs `env(safe-area-inset-bottom)` / top-notch padding, or Save sits under the home indicator. Not mentioned.",
+          "suggestion": "Include safe-area insets in the phone stylesheet; this is exactly what the real-device user AC will catch, so address it upfront.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "display: contents` on grouping wrappers is sound, but any CSS that targets those wrappers directly (borders, backgrounds, flex gaps) silently vanishes outside the phone layout if someone styles the wrapper instead of children. Fragile long-term but acceptable for this change.",
+          "suggestion": "Add a code comment on the wrappers noting why `display: contents` is there.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "The 390x500 viewport test stands in for the open keyboard, but a Playwright/browser viewport of 500px does not reproduce actual keyboard-driven viewport shrinkage. The automated spec may pass while the real device fails.",
+          "suggestion": "Fine as designed, but treat the real-iPhone user AC as the authoritative check — don't mark complete on the synthetic test alone (the plan already implies this; make it explicit in result.json gating).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach |",
+          "file": null,
+          "line": null,
+          "finding": "Preventing focus loss on toolbar press (point 4) is the right call — the standard `e.preventDefault()` on `pointerdown` for formatting buttons — but it also means `:focus-visible` styling won't apply on touch, and buttons must not rely on `mousedown`-triggered rich-text selection APIs (which need the selection to remain in the textarea).",
+          "suggestion": "Confirm the existing toolbar logic operates on the stored selection range, not on a DOM focus/selection event that won't fire when default is prevented.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security |",
+          "file": null,
+          "line": null,
+          "finding": "No new security surface: new CSS + class names + a filename in a title bar. Only note — confirm `<file name>` in the title is rendered as text, not HTML, if the existing component interpolates titles via `dangerouslySetInnerHTML` anywhere.",
+          "suggestion": "Quick check of the shared sheet title bar component.  No missing dependencies: the soft-keyboard flags already exist on the root element; the pop-out page mounting the hook itself (point 5) is correctly identified as required. No over-production — a CSS-only solution with an explicit, well-reasoned rejection of the remounting alternative is the lean choice here.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T20:24:30.769499+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n**Category: edge-case | Severity: medium**\n**Finding:** The plan keys the phone layout on `max-width: 599px`. A phone in landscape (e.g. 844x390) exceeds 599px, so it falls through to the tablet/dialog layout — likely fine, but also to `pointer: coarse` styling on a narrow-ish surface. The plan doesn't state which layout wins when the queries conflict (phone portrait vs. landscape).\n**Suggestion:** State explicitly what landscape-phone should render (tablet dialog is probably acceptable), and confirm the CSS cascade order makes that deterministic.\n\n**Category: edge-case | Severity: medium**\n**Finding:** \"Toolbar above the keyboard\" on iOS relies on the existing soft-keyboard flags on the root element. If those flags are computed from `resize` events rather than `visualViewport`, iOS Safari's keyboard behavior (viewport shrinks, no resize in some cases) can leave the toolbar behind the keyboard — exactly the real-iPhone AC. The plan doesn't say which mechanism it trusts or what happens if the flag is absent (Android split keyboard, hardware keyboard).\n**Suggestion:** Verify the soft-keyboard flag's implementation handles `visualViewport` on iOS and that the layout degrades gracefully when no keyboard is detected (toolbar anchored to the bottom of the sheet, not floating mid-screen).\n\n**Category: edge-case | Severity: medium**\n**Finding:** iPhone safe areas: a full-screen sheet with buttons near the bottom edge needs `env(safe-area-inset-bottom)` / top-notch padding, or Save sits under the home indicator. Not mentioned.\n**Suggestion:** Include safe-area insets in the phone stylesheet; this is exactly what the real-device user AC will catch, so address it upfront.\n\n**Category: risk | Severity: low**\n**Finding:** `display: contents` on grouping wrappers is sound, but any CSS that targets those wrappers directly (borders, backgrounds, flex gaps) silently vanishes outside the phone layout if someone styles the wrapper instead of children.  […truncated]\n\n[openai] 1. **Dependency · High**  \n   **Finding** — The plan relies on existing root keyboard flags without establishing that the editor can get the visible viewport height on iOS Safari. If those flags only indicate whether the keyboard is open, a full-screen sheet can still extend behind it. The 390×500 test reduces the layout viewport, so it can pass while the real keyboard obscures the toolbar or primary action.  \n   **Suggestion** — Verify what the shared keyboard hook exposes in both the app shell and pop-out. Use its viewport geometry to size and position the sheet if available. If the hook only exposes a flag, extend it to provide the needed `visualViewport` measurements. Add a browser check where the visible viewport shrinks independently of the layout viewport, and retain the real-iPhone user check.\n\n2. **Edge-case · Medium**  \n   **Finding** — Preventing toolbar buttons from taking focus can preserve the keyboard for direct formatting commands, but a blanket handler can interfere with controls that need focus, such as a menu or a link field if the editor has one. A focus-only test could pass even if a tap applies formatting at the wrong selection.  \n   **Suggestion** — Scope focus preservation to direct formatting commands. Test that a touch activation formats the selected text and keeps the editor focused. For controls that open an input or menu, verify their focus behavior and that the command still applies to the intended selection.\n\n3. **Risk · Medium**  \n   **Finding** — The test list covers viewport sizes but omits the cramped state created by the existing review-then-save flow. At 390×500, notices, a long filename, or a wrapped toolbar can consume enough space to push the final Save action below the visible area. The plan also omits the required visual-review gate.  \n   **Suggestion** — At 390×500, exercise both stages with notices present and verify that every formatting command is reachable and the primary action at each stage stays inside t […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/styles/md-editor-touch.css",
+          "line": 67,
+          "finding": "On the phone the formatting row is placed below the text with CSS order, so tab and reading order differ from the screen.",
+          "suggestion": "Document the trade-off; a per-layout DOM order would remount the editor.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx",
+          "line": 238,
+          "finding": "Children of the new notices wrapper were not indented.",
+          "suggestion": "Indent them.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "client/src/components/external/SmartViewer/usePhoneEditorLayout.ts",
+          "line": 1,
+          "finding": "getSnapshot creates a new MediaQueryList on every call.",
+          "suggestion": "Optional: cache it.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T20:40:55.929522+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "499f0484b633813d057269187146e04ca9be727c",
+      "reviewer_notes": "No lost text, focus, cascade or desktop defect found."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T20:40:56.147747+00:00",
+      "disposition": "closed by reason_code diff-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "diff-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "regression |",
+          "file": "client/src/components/external/SmartViewer/MarkdownEditorHeader.tsx` (lines adding `useWidthClass() === \"compact\"`) vs `client/src/styles/md-editor-touch.css` (media query `(pointer: coarse) and (max-height: 500px)`)",
+          "line": null,
+          "finding": "The CSS phone layout and the JS \"phone\" rendering use different predicates. CSS triggers the fullscreen sheet at `max-width: 599px` or `pointer: coarse and max-height: 500px`; the header's `phone` flag is width-only. On a phone held sideways (844×390 — a case the e2e spec explicitly covers), the dialog is a fullscreen phone sheet but the header renders the desktop variant: full file path, no `sw-sheet-title`, 14px close icon and non-touch-sized close button inside a phone sheet. The e2e landscape test never inspects the header, so this passes CI while being visually inconsistent on device.",
+          "suggestion": "Either drive the header variant off the same signal (e.g. a `useIsPhoneLayout` that mirrors the CSS query, or the existing width class plus a height check), or restrict the CSS second arm so header/dialog agree. Add a landscape assertion on the header in the 844×390 e2e block.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": "client/src/styles/md-editor-touch.css` (`@media (max-width: 599px) ...` block)",
+          "line": null,
+          "finding": "The phone layout (fullscreen sheet, reordered flex, hidden borders, masked scroll rows, `.mde-notices` as a scroll box) applies to any viewport ≤599px, including a mouse desktop with a narrow window. Inside that block, `.mde-btn` finger sizing, `.mde-close` 44px, and `data-kbd-open` rules live under the separate `pointer: coarse` query — so a 500px-wide desktop window gets a phone sheet with 12px, 28px-tall desktop buttons. The unit's own header comment says \"A desktop with a mouse matches nothing here,\" but the width arm does match.",
+          "suggestion": "Gate the phone block as `(pointer: coarse) and (max-width: 599px), (pointer: coarse) and (max-height: 500px)` — or drop the max-width arm's mouse coverage — so a non-touch narrow window keeps the desktop dialog.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "client/src/components/external/SmartViewer/MarkdownEditorPhone.test.tsx` (stylesheet width-consistency test)",
+          "line": null,
+          "finding": "The test only asserts that every `max-width:` in the stylesheet equals `MEDIUM_MIN_PX - 1`; it does not cover the height arm (`max-height: 500px`) or the `pointer: coarse` condition, so the JS (`useWidthClass`) and CSS can drift on exactly the landscape case that is already inconsistent (finding 1). The test would pass with the current mismatch.",
+          "suggestion": "Assert the full media condition strings, or skip the test's pretense of guaranteeing parity and note the height arm is intentionally JS-invisible.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "client/e2e/flows/118-md-editor-phone.spec.ts` (\"keyboard reported by the visual viewport\" tests, both phone and landscape)",
+          "line": null,
+          "finding": "The keyboard tests set `--app-vh`/`--app-top`/`data-kbd-open` directly on `documentElement`, bypassing `useKeyboardViewportFit`. That's fine for layout testing, but nothing verifies that `useKeyboardViewportFit` (now newly wired into `PreviewPage`) actually sets those variables on a real visualViewport event; a regression there would leave all these e2e tests green while the real iPhone fails. At minimum assert that the hook reacts once (e.g. stub `visualViewport` and check the attributes change), or note the owner-check dependency explicitly.",
+          "suggestion": "Add one test that dispatches a `visualViewport` resize/offset event and asserts `data-kbd-open` and `--app-vh` are set by the hook.  Non-findings I checked and consider fine: the `keepTextFocus` mousedown-preventDefault approach is the standard tiptap technique and the vitest coverage of it is genuine; the `MarkdownEditorTools` wrapper is `display: contents` outside the phone query so desktop DOM/layout is unchanged; the conflict-path 409 route reuse in the e2e test is scoped correctly; the CSS variable fallbacks (`--app-vh, 100dvh`) mean missing hook output degrades to fullscreen height rather than collapsing.  The acceptance criteria themselves are well covered: 390×844 fullscreen + all tools reachable, 390×500 toolbar/Save in viewport, landscape, tablet, desktop regression, and the SKILL.md path. The visual-review report and real-iPhone check are user/owner actions not verifiable from this diff, so I flag them only as \"must exist before `status: complete`\" — the code cannot be faulted for them.  Overall: the layout work is solid and well tested, but the JS/CSS predicate mismatch (landscape header, narrow mouse window) is a real on-device defect that the automated tests structurally cannot catch; fix those before merge.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/styles/md-editor-touch.css",
+          "line": 115,
+          "finding": "The rule that hides the title and notices with the keyboard open also matches a 390×500 portrait viewport. It checks height and pointer type without checking orientation. On a browser that shrinks the layout viewport and sets `data-kbd-open`, editor warnings and error notices disappear while the user is typing.",
+          "suggestion": "Scope the hiding rule to landscape and add a 390×500 portrait test with `data-kbd-open` set and a visible notice.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/118-md-editor-phone.spec.ts",
+          "line": 125,
+          "finding": "The visual viewport test writes `--app-vh`, `--app-top`, and `data-kbd-open` directly, then checks the toolbar and Review button. It would still pass if `/preview` stopped installing `useKeyboardViewportFit`, and it never checks Save under the simulated iOS viewport. The separate 390×500 Save test resizes the layout viewport, which exercises a different path.",
+          "suggestion": "Drive a visual viewport resize through the hook and assert that it sets the expected state. Enter Review and verify Save stays inside the simulated visible area while that area remains reduced.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/external/SmartViewer/MarkdownEditorToolbar.tsx",
+          "line": 127,
+          "finding": "The phone toolbar retains the German accessible name `Formatierung` despite the English-only requirement. The table toolbar and table source validation message also remain in German, so the mobile experience mixes languages for screen-reader users and users who enter invalid table source.",
+          "suggestion": "Translate the toolbar names and table source validation messages, and assert the English accessible names in the phone tests.  Overall assessment: ship-with-fixes. The supplied diff does not establish that the real-iPhone check was recorded as a user acceptance criterion or that the required section 9 PASS report is in the screenshot folder. Workspace commands were blocked, so I could not verify those artifacts or read the referenced brief and prototype notes.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T20:35:56.761989+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n**Category: regression | Severity: medium**\nFile: `client/src/components/external/SmartViewer/MarkdownEditorHeader.tsx` (lines adding `useWidthClass() === \"compact\"`) vs `client/src/styles/md-editor-touch.css` (media query `(pointer: coarse) and (max-height: 500px)`)\nFinding: The CSS phone layout and the JS \"phone\" rendering use different predicates. CSS triggers the fullscreen sheet at `max-width: 599px` **or** `pointer: coarse and max-height: 500px`; the header's `phone` flag is width-only. On a phone held sideways (844×390 — a case the e2e spec explicitly covers), the dialog is a fullscreen phone sheet but the header renders the desktop variant: full file path, no `sw-sheet-title`, 14px close icon and non-touch-sized close button inside a phone sheet. The e2e landscape test never inspects the header, so this passes CI while being visually inconsistent on device.\nSuggestion: Either drive the header variant off the same signal (e.g. a `useIsPhoneLayout` that mirrors the CSS query, or the existing width class plus a height check), or restrict the CSS second arm so header/dialog agree. Add a landscape assertion on the header in the 844×390 e2e block.\n\n**Category: edge-case | Severity: medium**\nFile: `client/src/styles/md-editor-touch.css` (`@media (max-width: 599px) ...` block)\nFinding: The phone layout (fullscreen sheet, reordered flex, hidden borders, masked scroll rows, `.mde-notices` as a scroll box) applies to **any** viewport ≤599px, including a mouse desktop with a narrow window. Inside that block, `.mde-btn` finger sizing, `.mde-close` 44px, and `data-kbd-open` rules live under the separate `pointer: coarse` query — so a 500px-wide desktop window gets a phone sheet with 12px, 28px-tall desktop buttons. The unit's own header comment says \"A desktop with a mouse matches nothing here,\" but the width arm does match.\nSuggestion: Gate the phone block as `(pointer: coarse) and (max-width: 599px), (pointer: coarse) and (max-height: 500px)` — […truncated]\n\n[openai] - **Category:** bug  \n  **Severity:** medium  \n  **File:** `client/src/styles/md-editor-touch.css:115`  \n  **Finding:** The rule that hides the title and notices with the keyboard open also matches a 390×500 portrait viewport. It checks height and pointer type without checking orientation. On a browser that shrinks the layout viewport and sets `data-kbd-open`, editor warnings and error notices disappear while the user is typing.  \n  **Suggestion:** Scope the hiding rule to landscape and add a 390×500 portrait test with `data-kbd-open` set and a visible notice.\n\n- **Category:** test  \n  **Severity:** medium  \n  **File:** `client/e2e/flows/118-md-editor-phone.spec.ts:125`  \n  **Finding:** The visual viewport test writes `--app-vh`, `--app-top`, and `data-kbd-open` directly, then checks the toolbar and Review button. It would still pass if `/preview` stopped installing `useKeyboardViewportFit`, and it never checks Save under the simulated iOS viewport. The separate 390×500 Save test resizes the layout viewport, which exercises a different path.  \n  **Suggestion:** Drive a visual viewport resize through the hook and assert that it sets the expected state. Enter Review and verify Save stays inside the simulated visible area while that area remains reduced.\n\n- **Category:** spec  \n  **Severity:** medium  \n  **File:** `client/src/components/external/SmartViewer/MarkdownEditorToolbar.tsx:127`  \n  **Finding:** The phone toolbar retains the German accessible name `Formatierung` despite the English-only requirement. The table toolbar and table source validation message also remain in German, so the mobile experience mixes languages for screen-reader users and users who enter invalid table source.  \n  **Suggestion:** Translate the toolbar names and table source validation messages, and assert the English accessible names in the phone tests.\n\n**Overall assessment: ship-with-fixes.** The supplied diff does not establish that the real-iPhone check was recorded as a us […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T20:37:46.923984+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "68ce326be5993fcacf524157456479ee5e86d7bb",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/md-editor-touch.css",
+          "reason": "Full-screen dialog in the phone media query; formatting rows scroll sideways above the footer with two equal shared buttons.",
+          "weakens": null
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/md-editor-touch.css",
+          "reason": "With the keyboard flag set the dialog is pinned to the visible viewport; only the owner's device check can confirm the real device.",
+          "weakens": null
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T20:29:07.943781+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T20:24:30.195436+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

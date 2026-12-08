@@ -1,0 +1,10 @@
+{
+  "stage": "spec-compliance",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "Round 2: the round-1 divergence is fixed (brief section 3 decision 10). On touch the footer uses the shared .btn-primary and .btn-outline classes; the editor stylesheet only sets layout on them, the same pattern as the board filter footer. The danger button is a shared modifier in buttons.css. With a mouse the buttons look as before. Acceptance criteria 1 and 2 are still covered; the real-iPhone check is a user check and the visual review is run by the orchestrator.",
+  "ac_verdicts": [
+    {"ac": "item-1", "verdict": "matches", "diff_location": "client/src/styles/md-editor-touch.css", "reason": "Full-screen dialog in the phone media query; formatting rows scroll sideways above the footer with two equal shared buttons."},
+    {"ac": "item-2", "verdict": "matches", "diff_location": "client/src/styles/md-editor-touch.css", "reason": "With the keyboard flag set the dialog is pinned to the visible viewport; only the owner's device check can confirm the real device."}
+  ]
+}
