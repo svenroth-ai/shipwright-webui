@@ -31,7 +31,7 @@ export function CampaignStrip({ campaign, project }: { campaign: Campaign; proje
   );
   return (
     <LaneStrip
-      open={!collapsed}
+      open={collapsed === false}
       onOpenChange={(open) => setCollapsed(!open)}
       testId={`campaign-strip-${campaign.slug}`}
       name={campaign.slug}

@@ -42,4 +42,10 @@ describe("CampaignStrip", () => {
     expect(toggle("a")).toHaveAttribute("aria-expanded", "true");
     expect(toggle("b")).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("stays one line when the stored value is not a real choice", () => {
+    localStorage.setItem("webui:campaign-card-collapsed:a", "null");
+    render(<CampaignStrip campaign={campaign("a")} />);
+    expect(toggle("a")).toHaveAttribute("aria-expanded", "false");
+  });
 });
