@@ -156,7 +156,7 @@ export function TaskStatesCard() {
             type="button"
             disabled={rows.length >= MAX_CUSTOM_TASK_STATES}
             onClick={() => edit([...rows, { id: `new-${crypto.randomUUID().slice(0, 8)}`, label: "", color: "slate" }])}
-            className="inline-flex items-center justify-center gap-1 rounded-[var(--radius-button,8px)] border border-[var(--color-border)] px-3 py-1 text-sm disabled:opacity-40"
+            className="sw-btn inline-flex items-center justify-center gap-1 rounded-[var(--radius-button,8px)] border border-[var(--color-border)] px-3 py-1 text-sm disabled:opacity-40"
             data-testid="task-state-add"
           >
             <Plus size={14} /> Add state

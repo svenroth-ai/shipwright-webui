@@ -7,6 +7,8 @@
 /* ── buttons: 16px semibold ──────────────────────────────────────────────── */
 html[data-input="touch"] :is(.btn-primary, .btn-outline, .sw-btn, .org-btn, .mc-gate-btn),
 html[data-input="touch"] .btn-primary-split .bps-main { font-size: 16px; font-weight: 600; }
+/* buttons that set their size in a style attribute */
+html[data-input="touch"] .sw-btn[style] { font-size: 16px !important; font-weight: 600 !important; }
 /* a tapped button must not keep the pointer's hover colour */
 html[data-input="touch"] .btn-primary:hover { background: var(--btn-primary-bg); }
 html[data-input="touch"] .btn-primary-split .bps-main:hover,

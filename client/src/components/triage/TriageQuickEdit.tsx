@@ -118,7 +118,7 @@ function Body({ projectId, item, onDone }: Props & { onDone: () => void }) {
           type="button"
           onClick={onDone}
           disabled={amend.isPending}
-          className="h-8 rounded-[var(--radius-button)] px-3 text-sm font-medium text-[var(--color-text)] hover:bg-[var(--color-muted-bg)]"
+          className="sw-btn h-8 rounded-[var(--radius-button)] px-3 text-sm font-medium text-[var(--color-text)] hover:bg-[var(--color-muted-bg)]"
         >
           Cancel
         </button>
@@ -128,7 +128,7 @@ function Body({ projectId, item, onDone }: Props & { onDone: () => void }) {
           disabled={writeDisabled || amend.isPending || !title.trim()}
           title={writeDisabled ? writeReason : undefined}
           data-testid="triage-quick-edit-save"
-          className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--color-primary)] px-3 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+          className="sw-btn inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--color-primary)] px-3 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
         >
           {amend.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           Save

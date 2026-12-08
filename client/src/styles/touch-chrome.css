@@ -5,9 +5,9 @@
    ============================================================================ */
 
 /* ── back: a plain arrow, no tile ────────────────────────────────────────── */
-html[data-input="touch"] .page-head [data-testid="page-back"] { background: transparent; }
-html[data-input="touch"] .page-head [data-testid="page-back"]:active { background: rgba(255, 255, 255, .13); }
-html[data-input="touch"] .page-head [data-testid="page-back"] svg { width: 22px; height: 22px; }
+html[data-input="touch"] .page-head :is([data-testid="page-back"], [data-testid="assistant-back"]) { background: transparent; }
+html[data-input="touch"] .page-head :is([data-testid="page-back"], [data-testid="assistant-back"]):active { background: rgba(255, 255, 255, .13); }
+html[data-input="touch"] .page-head :is([data-testid="page-back"], [data-testid="assistant-back"]) svg { width: 22px; height: 22px; }
 
 /* ── bottom bar: the current entry in the accent colour ──────────────────── */
 html[data-input="touch"] .tab-bar-item[aria-current="page"] { color: var(--nav-active-rail); }

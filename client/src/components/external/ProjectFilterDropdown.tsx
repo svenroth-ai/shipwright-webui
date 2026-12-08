@@ -119,7 +119,7 @@ export function ProjectFilterDropdown({
           type="button"
           data-testid="project-filter-dropdown"
           className={
-            "inline-flex h-8 items-center gap-2 rounded-[var(--radius-button)] pointer-coarse:h-[44px] " +
+            "sw-btn inline-flex h-8 items-center gap-2 rounded-[var(--radius-button)] pointer-coarse:h-[44px] " +
             // fluid (phone top bar): size to content, capped at 60vw + truncate
             // — narrower than the bar instead of full-width (phone-header-polish #3).
             (fluid ? "max-w-[60vw] min-w-0 " : "min-w-[220px] ") +

@@ -19,9 +19,9 @@ import type { useTriageCardActions } from "./useTriageCardActions";
 
 /* Dark-surface only (the Triage lanes): white text, never place these on a light surface. */
 const PRIMARY_BTN =
-  "inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--color-primary)] px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed";
+  "sw-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--color-primary)] px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed";
 const SECONDARY_BTN =
-  "inline-flex h-8 items-center justify-center gap-1 rounded-[var(--radius-button)] bg-white/[0.13] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-white/[0.24] disabled:opacity-50 disabled:cursor-not-allowed";
+  "sw-btn inline-flex h-8 items-center justify-center gap-1 rounded-[var(--radius-button)] bg-white/[0.13] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-white/[0.24] disabled:opacity-50 disabled:cursor-not-allowed";
 
 interface Props {
   projectId: string;

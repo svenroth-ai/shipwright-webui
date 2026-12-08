@@ -102,7 +102,7 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
           data-testid="shipslog-promptbox-plan"
           disabled={brief.trim().length === 0}
           onClick={openPlan}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-[999px] px-4 py-2 text-[13px] font-semibold text-white transition hover:brightness-95 disabled:opacity-40"
+          className="sw-btn inline-flex shrink-0 items-center gap-1.5 rounded-[999px] px-4 py-2 text-[13px] font-semibold text-white transition hover:brightness-95 disabled:opacity-40"
           style={{ background: "var(--color-primary)" }}
         >
           <Play size={14} /> Plan it
@@ -170,7 +170,7 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
                 data-testid="shipslog-plan-go"
                 disabled={!iterateAction || launching}
                 onClick={go}
-                className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-4 py-2 text-[13px] font-semibold text-white transition hover:brightness-95 disabled:opacity-40"
+                className="sw-btn inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-4 py-2 text-[13px] font-semibold text-white transition hover:brightness-95 disabled:opacity-40"
                 style={{ background: "var(--color-primary)" }}
               >
                 <Play size={15} /> {launching ? "Starting…" : "Go — start the iterate"}
@@ -179,7 +179,7 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
                 <button
                   type="button"
                   data-testid="shipslog-plan-cancel"
-                  className="rounded-[var(--radius-button)] border border-[var(--color-border)] px-4 py-2 text-[13px] font-semibold text-[var(--color-text)] hover:bg-[var(--color-muted-bg)]"
+                  className="sw-btn rounded-[var(--radius-button)] border border-[var(--color-border)] px-4 py-2 text-[13px] font-semibold text-[var(--color-text)] hover:bg-[var(--color-muted-bg)]"
                 >
                   Cancel
                 </button>

@@ -191,7 +191,7 @@ export function ActionsConfigRow({
             onClick={handleReset}
             data-testid={`actions-config-reset-${project.id}`}
             disabled={!canReset || reset.isPending}
-            className="inline-flex items-center pointer-coarse:min-h-[44px]"
+            className="sw-btn inline-flex items-center pointer-coarse:min-h-[44px]"
             title={
               canReset
                 ? "Remove .shipwright-webui/actions.json"

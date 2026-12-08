@@ -179,7 +179,7 @@ export function TriageAmendForm({
           type="button"
           onClick={onCancel}
           disabled={amend.isPending}
-          className="h-9 px-4 text-sm font-medium rounded-[var(--radius-button)] border-[1.5px] border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-muted-bg)] transition-colors disabled:opacity-50"
+          className="sw-btn h-9 px-4 text-sm font-medium rounded-[var(--radius-button)] border-[1.5px] border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-muted-bg)] transition-colors disabled:opacity-50"
           data-testid="triage-amend-cancel"
         >
           Cancel
@@ -189,7 +189,7 @@ export function TriageAmendForm({
           onClick={onSave}
           disabled={writeDisabled || amend.isPending || !title.trim()}
           title={writeDisabled ? writeDisabledReason : undefined}
-          className="h-9 px-4 text-sm font-medium rounded-[var(--radius-button)] bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+          className="sw-btn h-9 px-4 text-sm font-medium rounded-[var(--radius-button)] bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
           data-testid="triage-amend-save"
         >
           {amend.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
