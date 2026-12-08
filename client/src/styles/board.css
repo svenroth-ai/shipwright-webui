@@ -36,6 +36,10 @@ html[data-input="touch"] .board-rail { align-items: stretch; }
 .board-lane-body { display: flex; flex-direction: column; }
 /* phone: an opened lane gives way and scrolls, so the column keeps its room */
 html[data-width="compact"] .board-lane { flex-shrink: 1; min-height: 48px; }
+/* same side edge as the column switch and the cards */
+html[data-width="compact"] .board-lane.page-container { padding-inline: 12px; }
+/* an open lane never shrinks below its heading and one whole strip */
+html[data-width="compact"] .board-lane[data-collapsed="false"] { min-height: 92px; }
 html[data-width="compact"] .board-lane-head { flex-shrink: 0; }
 html[data-width="compact"] .board-lane-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 html[data-width="compact"] .board-lane-body > * { flex-shrink: 0; }

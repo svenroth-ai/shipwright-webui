@@ -135,6 +135,8 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await open(page);
     const strip = page.getByTestId("campaign-strip-board-demo-toggle");
     await expect(strip).toContainText("1/3");
+    const edge = (await page.getByTestId("phone-board-columns").boundingBox())!.x;
+    expect(Math.abs((await strip.boundingBox())!.x - edge)).toBeLessThanOrEqual(1);
     expect((await strip.boundingBox())!.height).toBeLessThanOrEqual(48);
     await expect(page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`)).toContainText("Next: design");
     await expectTouchClean(page);
@@ -148,6 +150,10 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await page.getByTestId("campaign-strip-board-demo-toggle").click();
     await page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).click();
     expect((await page.getByTestId("phone-board-pane").boundingBox())!.height).toBeGreaterThan(150);
+    // the other lane keeps at least one whole strip
+    const strip = (await page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).boundingBox())!;
+    const lane = (await page.getByTestId("task-board-pipelines-lane").boundingBox())!;
+    expect(strip.y + strip.height).toBeLessThanOrEqual(lane.y + lane.height + 1);
     expect(await page.evaluate(() => document.querySelector(".scene-fore")!.scrollTop)).toBe(0);
     const spill = await page.evaluate(() => {
       const el = document.querySelector(".scene-fore")!;
