@@ -4,15 +4,15 @@
     "date": "2026-12-08",
     "unit": {
       "status": "passed",
-      "passed": 12491,
+      "passed": 12545,
       "skipped": 52,
-      "total": 12543
+      "total": 12597
     },
     "e2e": {
       "status": "passed",
-      "passed": 58,
+      "passed": 92,
       "skipped": 2,
-      "total": 60
+      "total": 94
     },
     "smoke": {
       "status": "not_run"
@@ -42,7 +42,7 @@
           "evidence": "client/src/pages/inbox/InboxPage.devices.test.tsx 'keep a half-typed decline reason' PASSED"
         },
         {
-          "behavior": "New reminder opens as a sheet on touch",
+          "behavior": "New reminder opens as a sheet on a phone and an upright tablet",
           "disposition": "tested",
           "evidence": "client/src/components/common/FormDialog.test.tsx tablet sheetOnTouch PASSED"
         },
@@ -85,6 +85,41 @@
           "behavior": "After a decision focus moves to a row that is still there",
           "disposition": "tested",
           "evidence": "client/src/pages/inbox/InboxPage.devices.test.tsx 'focus moves to a row that is still there' PASSED"
+        },
+        {
+          "behavior": "Approve sends the revision the person saw when the menu or swipe opened",
+          "disposition": "tested",
+          "evidence": "client/src/pages/inbox/InboxPage.revisions.test.tsx PASSED"
+        },
+        {
+          "behavior": "A lead answer cannot be sent twice from a rebuilt form",
+          "disposition": "tested",
+          "evidence": "client/src/pages/inbox/InboxCard.LeadQuestion.test.tsx PASSED"
+        },
+        {
+          "behavior": "A lead answer draft belongs to one question and is cleared on send and dismiss",
+          "disposition": "tested",
+          "evidence": "client/src/pages/inbox/InboxCard.LeadQuestion.test.tsx PASSED"
+        },
+        {
+          "behavior": "The three-dot menu leads with Open details and marks its row while open",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-inbox-devices.spec.ts PASSED"
+        },
+        {
+          "behavior": "The phone decline sheet fits its content; New reminder is a dialog on a sideways tablet",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-inbox-devices.spec.ts PASSED"
+        },
+        {
+          "behavior": "A phone held sideways gets the sheet, not the side panel",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-inbox-devices.spec.ts PASSED"
+        },
+        {
+          "behavior": "Failed decline shown once; hidden row's form stays closed; cleared reason is announced",
+          "disposition": "tested",
+          "evidence": "client/src/pages/inbox/InboxPage.revisions.test.tsx PASSED"
         }
       ],
       "counts": {
@@ -100,11 +135,11 @@
     },
     "surface_verification": {
       "surface": "web",
-      "runner": "npm.cmd --prefix client run test:e2e -- e2e/flows/118-inbox-devices.spec.ts e2e/flows/inbox- e2e/flows/assistant- --reporter=line,json",
+      "runner": "npm.cmd --prefix client run test:e2e -- e2e/flows/118-inbox-devices.spec.ts e2e/flows/inbox- e2e/flows/assistant- e2e/flows/117 --reporter=line,json",
       "exit_code": 0,
-      "tests_run": 54,
+      "tests_run": 88,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--5\\.shipwright\\runs\\iterate-2026-12-08-5-inbox\\surface_verification.log",
-      "timestamp": "2026-12-08T13:02:19.968Z",
+      "timestamp": "2026-12-08T13:53:15.717Z",
       "attempts": 1
     }
   }
