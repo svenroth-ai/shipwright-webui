@@ -4,15 +4,15 @@
     "date": "2026-12-08",
     "unit": {
       "status": "passed",
-      "passed": 12545,
+      "passed": 12581,
       "skipped": 52,
-      "total": 12597
+      "total": 12633
     },
     "e2e": {
       "status": "passed",
-      "passed": 92,
+      "passed": 98,
       "skipped": 2,
-      "total": 94
+      "total": 100
     },
     "smoke": {
       "status": "not_run"
@@ -42,9 +42,9 @@
           "evidence": "client/src/pages/inbox/InboxPage.devices.test.tsx 'keep a half-typed decline reason' PASSED"
         },
         {
-          "behavior": "New reminder opens as a sheet on a phone and an upright tablet",
+          "behavior": "New reminder opens as a sheet on a phone only; every tablet gets the centred dialog",
           "disposition": "tested",
-          "evidence": "client/src/components/common/FormDialog.test.tsx tablet sheetOnTouch PASSED"
+          "evidence": "client/src/components/common/FormDialog.test.tsx PASSED"
         },
         {
           "behavior": "Decline asks for a reason with its limit and sends only on submit",
@@ -107,7 +107,7 @@
           "evidence": "client/e2e/flows/118-inbox-devices.spec.ts PASSED"
         },
         {
-          "behavior": "The phone decline sheet fits its content; New reminder is a dialog on a sideways tablet",
+          "behavior": "The phone decline sheet fits its content; New reminder is a dialog on a tablet",
           "disposition": "tested",
           "evidence": "client/e2e/flows/118-inbox-devices.spec.ts PASSED"
         },
@@ -120,11 +120,31 @@
           "behavior": "Failed decline shown once; hidden row's form stays closed; cleared reason is announced",
           "disposition": "tested",
           "evidence": "client/src/pages/inbox/InboxPage.revisions.test.tsx PASSED"
+        },
+        {
+          "behavior": "Touch text sizes follow the app scale; mouse sizes are unchanged",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118b-inbox-touch-type.spec.ts PASSED"
+        },
+        {
+          "behavior": "The tablet detail sheet has a grab handle; the decline sheet stays above a simulated keyboard",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118b-inbox-touch-type.spec.ts PASSED"
+        },
+        {
+          "behavior": "A decline form says so when the item changed after it was opened",
+          "disposition": "tested",
+          "evidence": "client/src/pages/inbox/InboxPage.revisions.test.tsx PASSED"
+        },
+        {
+          "behavior": "A row that moves between layouts keeps its open decline draft",
+          "disposition": "tested",
+          "evidence": "client/src/lib/useDraft.test.tsx PASSED"
         }
       ],
       "counts": {
-        "testable": 13,
-        "tested": 13,
+        "testable": 24,
+        "tested": 24,
         "untestable": 0,
         "untested_testable": 0
       },
@@ -135,11 +155,11 @@
     },
     "surface_verification": {
       "surface": "web",
-      "runner": "npm.cmd --prefix client run test:e2e -- e2e/flows/118-inbox-devices.spec.ts e2e/flows/inbox- e2e/flows/assistant- e2e/flows/117 --reporter=line,json",
+      "runner": "npm.cmd --prefix client run test:e2e -- e2e/flows/118 e2e/flows/inbox- e2e/flows/assistant- e2e/flows/117 --reporter=line,json",
       "exit_code": 0,
-      "tests_run": 88,
+      "tests_run": 93,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--5\\.shipwright\\runs\\iterate-2026-12-08-5-inbox\\surface_verification.log",
-      "timestamp": "2026-12-08T13:53:15.717Z",
+      "timestamp": "2026-12-08T20:26:24.926Z",
       "attempts": 1
     },
     "declared_removals": [
