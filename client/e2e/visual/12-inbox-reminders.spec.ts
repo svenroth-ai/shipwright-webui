@@ -1,6 +1,6 @@
 /*
  * Visual: Inbox with reminders (campaign reminders-webui, W3; FR-01.76). One
- * dark project card: a green REMINDER row, a grey PARKED TRIAGE row, the filter
+ * dark project card: a grey REMINDER row, an orange PARKED TRIAGE row, the filter
  * bar and the "+ New reminder" button. The reminder tool's answer is pinned (and
  * the page clock frozen) so the baseline never depends on the day it runs.
  */
