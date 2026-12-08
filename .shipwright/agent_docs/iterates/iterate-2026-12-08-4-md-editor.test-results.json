@@ -1,0 +1,137 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-08-4-md-editor",
+    "date": "2026-12-08",
+    "unit": {
+      "status": "passed",
+      "passed": 12626,
+      "skipped": 52,
+      "total": 12678
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 69,
+      "skipped": 1,
+      "total": 70
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/118-md-editor flows/118b-md-editor flows/markdown-editor flows/md-editor- flows/assistant-skill-md flows/117-task-detail flows/117b-task-detail flows/112 flows/A16b --reporter=list,json",
+      "exit_code": 0,
+      "tests_run": 70,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--4\\.shipwright\\runs\\iterate-2026-12-08-4-md-editor\\surface_verification.log",
+      "timestamp": "2026-12-08T22:48:38.855Z",
+      "attempts": 3
+    },
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "390x844 touch: full screen, every formatting function in one row above the buttons",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-md-editor-phone.spec.ts 'full screen; every formatting function in one row above the buttons' PASSED",
+          "category": "integration"
+        },
+        {
+          "behavior": "390x844: table row and source panel reachable",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-md-editor-phone.spec.ts 'in a table the table row and its source panel are reachable too' PASSED"
+        },
+        {
+          "behavior": "turning the phone keeps the typed text",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-md-editor-phone.spec.ts 'turning the phone keeps the typed text' PASSED"
+        },
+        {
+          "behavior": "a toolbar tap formats the selection and keeps the focus",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-md-editor-phone.spec.ts 'a toolbar tap formats the selection and keeps the focus in the text' PASSED"
+        },
+        {
+          "behavior": "keyboard reported by the visual viewport: toolbar and Save above it",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-md-editor-phone.spec.ts 'keyboard reported by the visual viewport' PASSED",
+          "category": "integration"
+        },
+        {
+          "behavior": "phone held sideways with keyboard: text, formatting row and button remain",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-md-editor-phone.spec.ts 'full screen; with the keyboard up' PASSED"
+        },
+        {
+          "behavior": "390x500: toolbar, review button and Save inside the viewport",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-md-editor-phone.spec.ts 'toolbar, the review button and Save are inside the visible viewport' PASSED"
+        },
+        {
+          "behavior": "tablets: desktop dialog with finger sizes, also with the keyboard",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-md-editor-phone.spec.ts '<width>px: the desktop dialog with finger sizes' (820x1180, 1180x820) PASSED"
+        },
+        {
+          "behavior": "desktop 1440 and a narrow mouse window keep the dialog",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-md-editor-phone.spec.ts 'the dialog keeps its arrangement and sizes', 'a narrow window with a mouse keeps the dialog' PASSED"
+        },
+        {
+          "behavior": "assistant SKILL.md editor on a phone",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-md-editor-phone.spec.ts 'full screen, learnings under the text' PASSED"
+        },
+        {
+          "behavior": "phone title bar and focus handling per input; stylesheet and hook use one condition",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/SmartViewer/MarkdownEditorPhone.test.tsx PASSED"
+        },
+        {
+          "behavior": "typing with the real soft keyboard of an Apple phone",
+          "disposition": "untestable",
+          "reason_code": "requires-physical-device",
+          "reason": "only a real device shows the system keyboard; recorded as the owner's check"
+        },
+        {
+          "behavior": "touch: Cancel, X, Escape and a tap outside ask before changed text is discarded; a mouse closes as before",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118b-md-editor-discard.spec.ts PASSED",
+          "category": "integration"
+        },
+        {
+          "behavior": "sideways phone with keyboard keeps the conflict message",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118b-md-editor-discard.spec.ts 'a conflict keeps its message while the keyboard is up' PASSED"
+        },
+        {
+          "behavior": "tablet text keeps 96px under notices and keyboard",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118b-md-editor-discard.spec.ts 'the text keeps its height' PASSED"
+        },
+        {
+          "behavior": "no formatting line starts with a divider; table label and learnings at one inset",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118b-md-editor-discard.spec.ts PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 15,
+        "tested": 15,
+        "untestable": 1,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 3,
+        "covered_acs": 3
+      }
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-08-4-md-editor",
+    "commit": "7e4712c64b862225bc59af7b60c444fa06272ca2",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}
