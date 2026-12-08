@@ -32,7 +32,7 @@ const SHELL = ['index.html.br', 'index.html.gz', 'index.html'];
 const SIBLING = /\.(br|gz)$/;
 const MARKER = '.delivery.json';
 /** The names `replaceFile` and the undo give their own short-lived copies. */
-const SIDE_FILE = /^\..+\.(old-\d+-\d+|restore-\d+)$/;
+const SIDE_FILE = /^\.(.+)\.(old-\d+-\d+|restore-\d+)$/;
 const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY', 'ENOTEMPTY']);
 const DELAYS = [50, 100, 200, 400, 800, 1600];
 // Windows and macOS disks ignore letter case: `Logo.png` and `logo.png` are one file there.
@@ -56,6 +56,12 @@ async function readOrNull(ops, file) {
     if (error.code === 'ENOENT') return null;
     throw error;
   }
+}
+
+/** A copy made here of a file this build writes, next to that file. */
+function isOwnCopy(rel, written) {
+  const match = SIDE_FILE.exec(path.posix.basename(rel));
+  return match !== null && written.has(fold(path.posix.join(path.posix.dirname(rel), match[1])));
 }
 
 async function relativeFiles(dir) {
@@ -196,8 +202,8 @@ async function tidyUp(ops, stagingDir, distDir, staged, { prune, delays, warn })
     const keep = new Set([...staged].map(fold));
     let leftover = false;
     for (const rel of await relativeFiles(distDir)) {
-      // Without pruning only our own copies go; everything else is not ours.
-      const gone = prune ? !keep.has(fold(rel)) || rel === MARKER : SIDE_FILE.test(path.posix.basename(rel));
+      // Without pruning only copies of this build's own files go; everything else is not ours.
+      const gone = prune ? !keep.has(fold(rel)) || rel === MARKER : isOwnCopy(rel, keep);
       if (!gone) continue;
       try {
         await retry(() => ops.rm(path.join(distDir, rel), { force: true }), delays);

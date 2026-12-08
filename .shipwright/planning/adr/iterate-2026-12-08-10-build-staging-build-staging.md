@@ -28,9 +28,10 @@ deleting it work.
   fixed-name public file missing until the next build.
 - A page load that spans the switch can miss an old chunk, as before.
 - The switch runs under a lock next to the served folder (`client/build/lock.mjs`,
-  one file per process, stale ones removed by PID). No new dependency. A build that
-  waits 120 s fails with the folder unchanged and names the lock file; that also is
-  the outcome if the PID of a killed build was reused by a running process.
+  one file per process). A file is stale when its process is gone or it was not
+  touched for 10 minutes (Windows reuses PIDs; a holder touches its file every
+  30 s). No new dependency. A build that waits 120 s fails with the folder
+  unchanged and says which file to delete if no other build is running.
 - If the undo of a failed switch fails too, the marker is not restored, and the new
   files stay while a start page naming them could not be taken back.
 
@@ -93,6 +94,13 @@ Ran: yes (opus-plan-reviewer, opus).
 | `..cache` read as outside the project | accepted-and-fixed |
 | End-to-end test did not assert exactly the new files | accepted-and-fixed |
 | Side files collect when pruning is off | accepted-and-fixed |
+
+## Review fix round 2
+
+| Finding | Disposition |
+|---|---|
+| A killed build's lock blocks later builds once its PID is reused | accepted-and-fixed (age rule plus heartbeat) |
+| Without pruning, side files were deleted at any depth | accepted-and-fixed (only copies of files this build writes) |
 
 ## Self-Review
 

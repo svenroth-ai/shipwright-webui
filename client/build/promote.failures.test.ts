@@ -8,6 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 // @ts-expect-error plain .mjs build helper without type declarations
 import { promoteDist } from './promote.mjs';
+// @ts-expect-error plain .mjs build helper without type declarations
+import { withFolderLock } from './lock.mjs';
 import { NEW, OLD, fast, opsWith, put, snapshot, startPageProblems, type Tree } from './promote.testkit';
 
 let base: string;
@@ -113,8 +115,13 @@ describe('promoteDist: tidying up', () => {
   });
 
   // @covers FR-01.38
-  it('removes its own old copies even where it does not prune', async () => {
+  it('removes its own old copies even where it does not prune, and only those', async () => {
+    const foreign = {
+      'other/.manifest.json.old-4711-1796000000000': 'not ours',
+      '.unrelated.old-4711-1796000000000': 'not ours',
+    };
     put(dist, {
+      ...foreign,
       '.manifest.json.old-4711-1796000000000': 'earlier copy',
       '.index.html.restore-4711': 'earlier copy',
       'notes.txt': 'mine',
@@ -122,7 +129,7 @@ describe('promoteDist: tidying up', () => {
     });
     await promoteDist(staging, dist, { ...fast, prune: false });
     const names = Object.keys(snapshot(dist));
-    expect(names.filter((n) => /\.(old|restore)-/.test(n))).toEqual([]);
+    expect(names.filter((n) => /\.(old|restore)-/.test(n)).sort()).toEqual(Object.keys(foreign).sort());
     expect(names).toEqual(expect.arrayContaining(['notes.txt', '.env', 'backdrops/gone.png']));
   });
 });
@@ -180,8 +187,35 @@ describe('promoteDist: two builds for one folder', () => {
     fs.writeFileSync(path.join(base, `dist.lock-${process.ppid}-1`), '');
     await expect(
       promoteDist(staging, dist, { ...fast, lock: { timeoutMs: 40, pauseMs: 5 } }),
-    ).rejects.toThrow(/another build is still switching .*was not changed/);
+    ).rejects.toThrow(/another build is still switching .*if no other build is running, delete .*dist\.lock-.*was not changed/);
     expect(snapshot(dist)).toEqual(OLD);
+  });
+
+  // @covers FR-01.38
+  it('is not held up by an old lock whose process id is in use again', async () => {
+    const left = path.join(base, `dist.lock-${process.ppid}-1`);
+    fs.writeFileSync(left, '');
+    const elevenMinutesAgo = new Date(Date.now() - 11 * 60_000);
+    fs.utimesSync(left, elevenMinutesAgo, elevenMinutesAgo);
+    await promoteDist(staging, dist, { ...fast, lock: { timeoutMs: 40, pauseMs: 5 } });
+    expect(snapshot(dist)).toEqual(NEW);
+    expect(lockFiles()).toEqual([]);
+  });
+
+  // @covers FR-01.38
+  it('keeps the file of a long switch fresh, so it never looks old', async () => {
+    let ageMs = Number.POSITIVE_INFINITY;
+    await withFolderLock(
+      dist,
+      async () => {
+        const mine = path.join(base, lockFiles()[0]!);
+        fs.utimesSync(mine, new Date(0), new Date(0));
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        ageMs = Date.now() - fs.statSync(mine).mtimeMs;
+      },
+      { beatMs: 10 },
+    );
+    expect(ageMs).toBeLessThan(60_000);
   });
 
   // @covers FR-01.38
