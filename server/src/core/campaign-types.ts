@@ -56,6 +56,9 @@ export interface CampaignStep {
    * column; empty for a campaign without a graph.
    */
   dependsOn: string[];
+  /** True when something proves the unit's PR merged (a `merged` status or a
+   *  completion event); a `complete` without it can still be an open PR. */
+  delivered?: boolean;
 }
 
 /**
@@ -122,6 +125,8 @@ export interface Campaign {
   attachedRun?: boolean;
   /** Reconstructed purely from tracked events.jsonl when the campaign dir is absent (a clone): completed subs only, total==done, specPath null. Set by `core/campaign-events.ts`. */
   derivedFromEvents?: boolean;
+  /** Events-only campaign without a new completion for `EVENTS_ONLY_QUIET_MS`. */
+  eventsQuiet?: boolean;
   /** True when an operator manually dismissed this campaign from the board (a webui-owned quittance, NOT a producer status). Set by `routes/campaigns.ts` from `core/dismissed-campaigns-store.ts`; optional for deploy-skew. */
   dismissed?: boolean;
 }

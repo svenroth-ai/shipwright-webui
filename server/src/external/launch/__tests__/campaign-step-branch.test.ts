@@ -168,6 +168,25 @@ describe("launch campaign-step branch — POST /launch { campaignStep }", () => 
     expect(json.error).toBe("campaign_run_already_attached");
   });
 
+  it("launches a unit of a campaign whose folder exists only in its worktree", async () => {
+    const slug = "worktree-only";
+    const rel = `.worktrees/campaign-${slug}/.shipwright/planning/iterate/campaigns/${slug}`;
+    const dir = path.join(projectRoot, rel);
+    mkdirSync(path.join(dir, "sub-iterates"), { recursive: true });
+    writeFileSync(path.join(dir, "campaign.md"), CAMPAIGN_MD, "utf-8");
+    writeFileSync(path.join(dir, "sub-iterates", "B0-phase-resolver.md"), "# B0\n", "utf-8");
+
+    const step = await launch({ campaignStep: { slug, stepId: "B0" }, dryRun: true });
+    expect(step.res.status).toBe(200);
+    expect((step.json.commands as { posix: string }).posix).toContain(
+      `'/shipwright-iterate "${rel}/sub-iterates/B0-phase-resolver.md"'`,
+    );
+
+    const auto = await launch({ campaignSlug: slug, dryRun: true });
+    expect(auto.res.status).toBe(200);
+    expect((auto.json.commands as { posix: string }).posix).toContain(`--campaign ${slug} --autonomous`);
+  });
+
   it("AC2: 400 invalid_campaign_slug for a shell-/path-hostile slug", async () => {
     const { res, json } = await launch({
       campaignStep: { slug: "../escape", stepId: "B0" },

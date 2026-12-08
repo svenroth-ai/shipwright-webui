@@ -115,7 +115,7 @@ describe("Python listing parity", () => {
         `${JSON.stringify({ id: "am1", type: "event_amended", amends: "id-iterate-x", fields: { commit: "abc1234" }, ts: "2026-11-01T11:00:00Z" })}\n`,
     });
     // Mission sees the attached commit (effective view); campaign status keeps the raw, empty one.
-    expect(readCampaignEvents(root).get("c1")?.get("S1")).toEqual({ commit: "" });
+    expect(readCampaignEvents(root).get("c1")?.get("S1")).toEqual({ commit: "", at: expect.any(Number) });
     expect(readRunData(root).runs.find((r) => r.runId === "iterate-x")?.commit).toBe("abc1234");
   });
 });
