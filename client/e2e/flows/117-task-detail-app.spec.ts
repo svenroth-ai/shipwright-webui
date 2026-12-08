@@ -73,6 +73,18 @@ const clippedLabels = (page: Page) =>
 test.describe("phone", { tag: ["@FR-01.38"] }, () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
+  test("Delete in the menu sheet asks first, also for a draft, and Cancel keeps the task", async ({ page, request }) => {
+    await openTask(page);
+    await expect(page.getByTestId("task-detail-state-dot")).toHaveAttribute("data-state", "draft");
+    await page.getByTestId("task-detail-menu-trigger").tap();
+    await page.getByTestId("task-detail-menu-delete").tap();
+    await expect(page.getByTestId("confirm-delete-dialog")).toBeVisible();
+    await page.getByTestId("confirm-delete-cancel").tap();
+    await expect(page.getByTestId("confirm-delete-dialog")).toHaveCount(0);
+    await expect(page.getByTestId("task-detail-page")).toBeVisible();
+    expect((await request.get(`/api/external/tasks/${task!.taskId}`)).status()).toBe(200);
+  });
+
   test("four tabs switch without remounting the terminal", async ({ page }) => {
     const errors = watchForErrors(page);
     const ws = terminalSockets(page);

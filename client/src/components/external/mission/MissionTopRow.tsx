@@ -150,6 +150,7 @@ export function MissionTopRow({ task, modelName }: Props) {
         onRename={handleRename}
         onOpenProjectPicker={() => setProjectPickerOpen(true)}
         onDeleteClick={handleDeleteClick}
+        onDeleteAsk={() => setConfirmDeleteOpen(true)}
         onToggleDebug={() => setShowDebug((v) => !v)}
         showDebug={showDebug}
       />

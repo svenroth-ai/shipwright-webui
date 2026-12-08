@@ -51,6 +51,8 @@ export interface HeaderMenuProps {
    * lifecycle semantics (single isPending / error / cache subscription).
    */
   onDeleteClick: () => void;
+  /** Phone sheet: Delete sits right above Cancel, so it asks in every state. */
+  onDeleteAsk: () => void;
   onToggleDebug: () => void;
   showDebug: boolean;
 }
@@ -61,6 +63,7 @@ export function HeaderMenu({
   onRename,
   onOpenProjectPicker,
   onDeleteClick,
+  onDeleteAsk,
   onToggleDebug,
   showDebug,
 }: HeaderMenuProps) {
@@ -208,7 +211,7 @@ export function HeaderMenu({
       {phone ? (
         <>
           {trigger}
-          <HeaderMenuSheet open={sheetOpen} onOpenChange={setSheetOpen} entries={headerSheetEntries(items)} title={task.title} />
+          <HeaderMenuSheet open={sheetOpen} onOpenChange={setSheetOpen} entries={headerSheetEntries({ ...items, onDeleteClick: onDeleteAsk })} title={task.title} />
         </>
       ) : (
         <DropdownMenu.Root>
