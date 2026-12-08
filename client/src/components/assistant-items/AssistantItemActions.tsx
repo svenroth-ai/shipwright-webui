@@ -36,7 +36,7 @@ import { buildTaskTerminalDeepLink } from "../../lib/taskDeepLink";
 import { useDraft } from "../../lib/useDraft";
 import { MENU_CONTENT } from "../triage/triageMenuStyles";
 import { approveLabel, canApprove, canDecline, canDiscuss, hasActions, unavailableNote } from "./assistantItemModel";
-import { DeclineDialog, DeclineReasonForm } from "./DeclineReason";
+import { DeclineDialog, DeclineReasonForm, useSeeDecline } from "./DeclineReason";
 import { ItemDecisionNotes } from "./ItemDecisionNotes";
 import { useItemDecision, type ItemDecision } from "./useItemDecision";
 
@@ -74,10 +74,18 @@ interface Props {
   onDeclineOpenChange?: (open: boolean) => void;
 }
 
-export function AssistantItemActions({ item, tone, testIdBase, decision, declineAs = "popover", noteId: externalNoteId, onDeclineOpenChange }: Props) {
+export function AssistantItemActions({ decision, ...props }: Props) {
+  return decision ? <ItemActions {...props} decision={decision} /> : <OwnDecision {...props} />;
+}
+
+/** Without a row's decision state the buttons keep their own. */
+function OwnDecision(props: Omit<Props, "decision">) {
+  return <ItemActions {...props} decision={useItemDecision(props.item)} />;
+}
+
+function ItemActions({ item, tone, testIdBase, decision: d, declineAs = "popover", noteId: externalNoteId, onDeclineOpenChange }: Props & { decision: ItemDecision }) {
   const look = LOOK[tone];
-  const own = useItemDecision(item);
-  const d = decision ?? own;
+  const seeDecline = useSeeDecline(item);
   const discuss = useDiscuss(item);
   const [popoverOpen, setPopoverOpen] = useState(false);
   // The dialog form stays open across a rebuild (turning the device).
@@ -85,7 +93,10 @@ export function AssistantItemActions({ item, tone, testIdBase, decision, decline
   const asDialog = declineAs === "dialog";
   const declineOpen = asDialog ? dialogOpen : popoverOpen;
   const setDeclineOpen = (open: boolean) => {
-    if (open) d.reset();
+    if (open) {
+      d.reset();
+      seeDecline();
+    }
     if (asDialog) setDialogOpen(open);
     else setPopoverOpen(open);
   };

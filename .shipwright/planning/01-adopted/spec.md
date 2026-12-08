@@ -1014,7 +1014,7 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) **(iterate-2026-12-08-5-inbox)** Given a phone or tablet, when a person presses the three-dot button of an Inbox entry or swipes the entry sideways, then both offer the same actions, the three-dot menu also offers to open the details, and nothing is sent until one of the buttons is tapped.
 - (E) **(iterate-2026-12-08-5-inbox)** Given a desktop or a tablet held sideways, when a person opens an Inbox entry, then its details appear as a panel to the right of the list that starts level with the top of the list, and the Escape key closes it and returns to the entry.
 - (E) **(iterate-2026-12-08-5-inbox)** Given a phone or a tablet held upright, when a person opens an Inbox entry, then its details slide up from the bottom, and text already typed there is still present after the device is turned.
-- (E) **(iterate-2026-12-08-5-inbox)** Given a phone or a tablet held upright, when a person starts a new reminder, then the form slides up from the bottom and keeps every field of the desktop form.
+- (E) **(iterate-2026-12-08-5-inbox)** Given a phone, when a person starts a new reminder, then the form slides up from the bottom and keeps every field of the desktop form.
 - (E) **(iterate-2026-12-08-5-inbox)** Given a phone or tablet, when a person declines an assistant entry, then a field asks for the reason and nothing is sent until the Decline button is pressed.
 
 ### FR-01.43 Compliance Grade surface (badge + detail modal)

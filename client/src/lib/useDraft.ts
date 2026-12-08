@@ -9,13 +9,13 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-type Store = { map: Map<string, unknown>; listeners: Set<() => void> };
+type Store = { map: Map<string, unknown>; owners: Map<string, number>; listeners: Set<() => void> };
 const stores = new WeakMap<QueryClient, Store>();
 
 function storeOf(client: QueryClient): Store {
   let store = stores.get(client);
   if (!store) {
-    store = { map: new Map(), listeners: new Set() };
+    store = { map: new Map(), owners: new Map(), listeners: new Set() };
     stores.set(client, store);
   }
   return store;
@@ -33,16 +33,25 @@ export function useForgetDraftsOnLeave(): void {
   useEffect(() => () => stores.get(client)?.map.clear(), [client]);
 }
 
-/** Drops these drafts when the owner goes away (its details were closed or replaced). */
+/**
+ * Drops these drafts when the owner goes away (its details were closed or
+ * replaced). An owner that only moves (a row that changes its place is rebuilt
+ * in the same update) takes them along: the drop waits and counts owners.
+ */
 export function useForgetDraftsWith(keys: readonly string[]): void {
   const client = useQueryClient();
   const joined = JSON.stringify(keys);
-  useEffect(
-    () => () => {
-      for (const key of JSON.parse(joined) as string[]) dropDraft(client, key);
-    },
-    [client, joined],
-  );
+  useEffect(() => {
+    const mine = JSON.parse(joined) as string[];
+    const { owners } = storeOf(client);
+    for (const key of mine) owners.set(key, (owners.get(key) ?? 0) + 1);
+    return () => {
+      for (const key of mine) owners.set(key, (owners.get(key) ?? 1) - 1);
+      queueMicrotask(() => {
+        for (const key of mine) if (!owners.get(key)) dropDraft(client, key);
+      });
+    };
+  }, [client, joined]);
 }
 
 export function useDraft<T>(key: string, initial: T): [T, (value: T) => void] {

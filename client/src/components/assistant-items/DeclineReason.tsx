@@ -28,6 +28,14 @@ interface FormProps {
   cancel: (button: ReactNode) => ReactNode;
 }
 
+const seenKey = (itemId: string) => `decline-seen:${itemId}`;
+
+/** Called where a decline form is opened, with the item as the person saw it. */
+export function useSeeDecline(item: AssistantItemView): () => void {
+  const [, setSeen] = useDraft(seenKey(item.itemId), "");
+  return () => setSeen(String(item.rev));
+}
+
 export function DeclineReasonForm({ item, decision, testIdBase, onDone, cancel }: FormProps) {
   const reasonId = useId();
   const [typed, setTyped] = useDraft(`decline:${item.itemId}`, "");
@@ -36,6 +44,9 @@ export function DeclineReasonForm({ item, decision, testIdBase, onDone, cancel }
   const current = typedFor === String(item.rev);
   const reason = current ? typed : "";
   const cleared = !current && typed !== "";
+  // Changed since the form was opened, also before anything was typed.
+  const [seen] = useDraft(seenKey(item.itemId), "");
+  const changed = seen !== "" && seen !== String(item.rev);
   const setReason = (text: string) => {
     setTyped(text);
     setTypedFor(text === "" ? "" : String(item.rev));
@@ -68,9 +79,9 @@ export function DeclineReasonForm({ item, decision, testIdBase, onDone, cancel }
           className="w-full rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-[13px] text-[var(--color-text)] pointer-coarse:text-[16px]"
           data-testid={`${testIdBase}-decline-reason`}
         />
-        {cleared && (
+        {(cleared || changed) && (
           <p role="status" className="m-0 mt-1 text-[12px] text-[var(--color-text)]" data-testid={`${testIdBase}-decline-cleared`}>
-            This item changed, so your reason was cleared. Read it again before you decline.
+            {cleared ? "This item changed, so your reason was cleared." : "This item changed since you opened this form."} Read it again before you decline.
           </p>
         )}
         {decision.error !== null && decision.verb === "decline" && (

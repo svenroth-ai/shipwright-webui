@@ -8,7 +8,6 @@ import { X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-import { useWidthClass } from "../../hooks/useWidthClass";
 import { useDetailHost } from "./detailSelection";
 import { Sheet } from "./Sheet";
 
@@ -52,8 +51,12 @@ function focusSurvivor(returnFocus: string, order: readonly string[]): void {
 export function DetailFrame({ heading, name, onClose, returnFocus, testId, describedBy, children }: Props) {
   const host = useDetailHost();
   const panel = host?.panel ?? null;
-  const phone = useWidthClass() === "compact";
   const body = useRef<HTMLDivElement>(null);
+  // The listener below outlives renders: it must call the current onClose.
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
 
   useEffect(() => host?.register(), [host?.register]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -68,12 +71,11 @@ export function DetailFrame({ heading, name, onClose, returnFocus, testId, descr
       // A popover or dialog on top handles its own Escape and marks the event.
       if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault();
-      onClose();
+      close.current();
       focusRow(returnFocus);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panel, returnFocus]);
 
   if (panel) {
@@ -121,7 +123,7 @@ export function DetailFrame({ heading, name, onClose, returnFocus, testId, descr
       title={heading}
       initialDetent="full"
       // A tablet held upright: the sheet component would make a side panel there.
-      pinned={!phone}
+      bottom
     >
       <div className="detail-frame detail-frame--sheet" data-testid={testId} aria-describedby={describedBy} onClick={(e) => e.stopPropagation()}>
         {children}

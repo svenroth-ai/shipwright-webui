@@ -1,7 +1,7 @@
 /*
  * FormDialog — a form dialog that is a full-height bottom sheet on a phone
- * (FR-01.38), and also on a tablet held upright with `sheetOnTouch`; else the
- * centred dialog. `fit` makes the sheet as high as a short form needs.
+ * (FR-01.38); else the centred dialog. `fit` makes the sheet as high as a short
+ * form needs.
  *
  * `children` is the same form in both: its first child is the scrolling field
  * list, its last child the button bar. `header` is the desktop dialog's header
@@ -14,8 +14,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useState, type ReactNode } from "react";
 
-import { useDetailPanel } from "../../hooks/useDetailPanel";
-import { useInputMode, useWidthClass } from "../../hooks/useWidthClass";
+import { useWidthClass } from "../../hooks/useWidthClass";
 import { Sheet } from "./Sheet";
 
 interface Props {
@@ -29,8 +28,6 @@ interface Props {
   header: ReactNode;
   /** "form" = the grey-beige form ground, "plain" = white. */
   ground?: "form" | "plain";
-  /** Also use the sheet on a touch tablet held upright. */
-  sheetOnTouch?: boolean;
   /** The sheet is as high as its content, not the full screen. */
   fit?: boolean;
   children: ReactNode;
@@ -45,14 +42,11 @@ export function FormDialog({
   className,
   header,
   ground = "form",
-  sheetOnTouch = false,
   fit = false,
   children,
 }: Props) {
   const narrow = useWidthClass() === "compact";
-  const touch = useInputMode() === "touch";
-  const sideways = useDetailPanel();
-  const compactNow = narrow || (sheetOnTouch && touch && !sideways);
+  const compactNow = narrow;
   const [atOpen, setAtOpen] = useState({ open, compact: compactNow });
   if (atOpen.open !== open) setAtOpen({ open, compact: compactNow });
   if (open ? atOpen.compact : compactNow) {

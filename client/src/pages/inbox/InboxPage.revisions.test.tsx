@@ -135,6 +135,24 @@ describe("Inbox decisions send what the person saw", () => {
     expect(screen.getByTestId(`${base}-decline-submit`)).toBeDisabled();
   });
 
+  it("a change before anything is typed is announced in the open decline form", async () => {
+    const view = renderInbox({ width: 390, touch: true });
+    swipe(await screen.findByTestId("inbox-assistant-item-title-item-1"), 340, 30);
+    fireEvent.click(screen.getByTestId("inbox-row-item-1-swipe-decline"));
+    const base = "inbox-row-decline-item-1";
+    expect(screen.queryByTestId(`${base}-decline-cleared`)).toBeNull();
+    await newRevision(view.client);
+    expect((await screen.findByTestId(`${base}-decline-cleared`)).textContent).toContain("since you opened");
+  });
+
+  it("a change between opening the menu and choosing Decline is announced too", async () => {
+    const view = renderInbox({ width: 390, touch: true });
+    fireEvent.click(await screen.findByTestId("inbox-row-item-1-more"));
+    await newRevision(view.client);
+    fireEvent.click(screen.getByTestId("inbox-row-item-1-menu-decline"));
+    expect(await screen.findByTestId("inbox-row-decline-item-1-decline-cleared")).toBeTruthy();
+  });
+
   it("a failed decline from the hover popover shows its error once", async () => {
     decline.mockRejectedValue(new Error("refused"));
     renderInbox();
@@ -184,13 +202,21 @@ describe("Inbox menu and details by device", () => {
   });
 
   it.each([
-    ["upright", { width: 820, height: 1180, touch: true }, true],
+    ["a phone", { width: 390, height: 844, touch: true }, true],
+    ["upright", { width: 820, height: 1180, touch: true }, false],
     ["sideways", { width: 1180, height: 820, touch: true }, false],
-  ])("New reminder on a tablet held %s is a sheet or a centred dialog", async (_name, viewport, sheet) => {
+  ])("New reminder (%s) is a sheet only on a phone", async (_name, viewport, sheet) => {
     renderInbox(viewport);
     fireEvent.click(await screen.findByTestId("inbox-new-reminder"));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.classList.contains("sw-sheet--bottom")).toBe(sheet);
+  });
+
+  it("the detail sheet of an upright tablet has the grab handle", async () => {
+    renderInbox({ width: 820, height: 1180, touch: true });
+    fireEvent.click(await screen.findByTestId("inbox-assistant-item-title-item-1"));
+    await screen.findByTestId("inbox-assistant-item-detail-item-1");
+    expect(document.querySelector(".sw-sheet--bottom .sw-sheet-grab")).not.toBeNull();
   });
 
   it("the decline sheet on a phone is as high as its content", async () => {

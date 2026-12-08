@@ -35,6 +35,7 @@
 @import "./styles/sheet.css";          /* bottom sheet / side panel, undo toast, segmented control */
 @import "./styles/board.css";          /* Task Board on phone and tablet (FR-01.38) */
 @import "./styles/touch.css";          /* pointer: coarse - 16px fields, 44px hit areas (FR-01.38) */
+@import "./styles/touch-type.css";     /* touch text sizes of the Inbox and Triage lists (FR-01.38) */
 
 /* Markdown body — GitHub-style rendering conventions (iterate-20260423-chat-livetest-2
  * AC-C). Adapted from github-markdown-light.css tokens, re-skinned onto

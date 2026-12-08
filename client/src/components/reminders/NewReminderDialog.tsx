@@ -92,7 +92,6 @@ export function NewReminderDialog({ open, onOpenChange, projects, scopedProject,
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      sheetOnTouch
       testId="new-reminder-dialog"
       title="New Reminder"
       subtitle={SUBTITLE}

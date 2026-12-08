@@ -51,24 +51,14 @@ describe("FormDialog on a phone", () => {
 
 // @covers FR-01.38
 describe("FormDialog on a tablet", () => {
-  const shown = (sheetOnTouch: boolean) =>
+  it("is the centred dialog, also by touch", () => {
+    width = "medium";
+    input = "touch";
     render(
-      <FormDialog open onOpenChange={onOpenChange} testId="form" title="t" subtitle="s" className="desktop" header={null} sheetOnTouch={sheetOnTouch}>
+      <FormDialog open onOpenChange={onOpenChange} testId="form" title="t" subtitle="s" className="desktop" header={null}>
         <form />
       </FormDialog>,
     );
-
-  it("is the sheet on touch only when asked, and the dialog with a mouse", () => {
-    width = "medium";
-    input = "touch";
-    const asked = shown(true);
-    expect(screen.getByTestId("form").className).toContain("sw-sheet--bottom");
-    asked.unmount();
-    const unasked = shown(false);
-    expect(screen.getByTestId("form").className).toContain("desktop");
-    unasked.unmount();
-    input = "mouse";
-    shown(true);
     expect(screen.getByTestId("form").className).toContain("desktop");
   });
 });

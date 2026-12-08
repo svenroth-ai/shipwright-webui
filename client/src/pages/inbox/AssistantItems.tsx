@@ -32,7 +32,7 @@ import { AlertTriangle, Check, ChevronDown, ChevronRight, CornerDownRight, Messa
 
 import { AssistantItemActions, useDiscuss } from "../../components/assistant-items/AssistantItemActions";
 import { approveLabel, canApprove, canDecline, canDiscuss, hasActions, itemChip, itemSentence, itemTitle, showsReason } from "../../components/assistant-items/assistantItemModel";
-import { DeclineDialog } from "../../components/assistant-items/DeclineReason";
+import { DeclineDialog, useSeeDecline } from "../../components/assistant-items/DeclineReason";
 import { ItemDecisionNotes } from "../../components/assistant-items/ItemDecisionNotes";
 import { useItemDecision } from "../../components/assistant-items/useItemDecision";
 import { useDetailHost } from "../../components/common/detailSelection";
@@ -67,6 +67,7 @@ export function AssistantItemRow({ item, onOpen, selected = false, placement = {
   // A filter that hides the row ends its open form: it must not pop up again later.
   useForgetDraftsWith([`decline-open:row:${key}`]);
   const [zoneDecline, setZoneDecline] = useState(false);
+  const seeDecline = useSeeDecline(item);
   const noteId = useId();
   const blocked = decision.pending || decision.held;
   const actions: RowAction[] = hasActions(item)
@@ -79,6 +80,7 @@ export function AssistantItemRow({ item, onOpen, selected = false, placement = {
           disabled: blocked || !canDecline(item),
           onSelect: () => {
             decision.reset();
+            seeDecline();
             setDeclineOpen(true);
           },
         },

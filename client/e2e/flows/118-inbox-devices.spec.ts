@@ -258,10 +258,10 @@ for (const size of [PHONE, TABLET, TABLET_WIDE]) {
       await page.keyboard.press("Escape");
 
       await page.getByTestId("inbox-new-reminder").click();
-      // A tablet held sideways gets the centred dialog; phone and upright tablet the sheet.
+      // Only the phone gets the sheet; every tablet the centred dialog.
       const form = page.getByRole("dialog");
       await expect(form).toBeVisible();
-      await expect(page.locator(".sw-sheet--bottom")).toHaveCount(size === TABLET_WIDE ? 0 : 1);
+      await expect(page.locator(".sw-sheet--bottom")).toHaveCount(size === PHONE ? 1 : 0);
       await settled(form);
       await expectTouchClean(page, "new reminder");
       await shot(page, `${size.width}-newreminder`);
