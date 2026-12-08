@@ -59,26 +59,27 @@ test.describe("Phone responsive (<768px, touch)", () => {
   }
 
   // @covers FR-01.38
-  test("project dropdown is the app bar's lead; status filter is an icon menu, no pills (AC-1/AC-2)", async ({ page, request }) => {
+  // iterate-2026-12-08-1-board-phone: the title-bar filter menus moved into the
+  // phone's filter sheet, so this asserts the sheet instead of the funnel menu.
+  // @covers FR-01.38
+  test("project dropdown is the app bar's lead; the status filter lives in the filter sheet (AC-1/AC-2)", async ({ page, request }) => {
     const project = await seedProject(request, { name: "phone-filter" });
     let task: SeededTask | undefined;
     try {
       task = await seedTask(request, { projectId: project.projectId, title: "phone-filter-task" });
       await page.goto("/");
-    // AC-1: one project dropdown, in the title bar itself (no second bar above it).
-    await expect(page.getByTestId("task-board-header").getByTestId("project-filter-dropdown")).toBeVisible();
-    await expect(page.getByTestId("project-filter-dropdown")).toHaveCount(1);
-    // AC-2: the pill row is gone; the filter is a funnel icon in the header.
-    await expect(page.getByTestId("board-filter-status")).toHaveCount(0);
-    const trigger = page.getByTestId("board-filter-menu-trigger");
-    await expect(trigger).toBeVisible();
-    // Opening it shows the menu; picking a status keeps it open (multi-select).
-    await trigger.click();
-    await expect(page.getByTestId("board-filter-menu")).toBeVisible();
-    await page.getByTestId("board-filter-menu-item-active").click();
-    await expect(page.getByTestId("board-filter-menu")).toBeVisible();
-    // The active-filter dot now marks the (closed or open) trigger.
-      await expect(page.getByTestId("board-filter-menu-dot")).toBeVisible();
+      // AC-1: one project dropdown, in the title bar itself (no second bar above it).
+      await expect(page.getByTestId("task-board-header").getByTestId("project-filter-dropdown")).toBeVisible();
+      await expect(page.getByTestId("project-filter-dropdown")).toHaveCount(1);
+      // AC-2: no pill row and no header funnel; the filter button opens the sheet.
+      await expect(page.getByTestId("board-filter-status")).toHaveCount(0);
+      await expect(page.getByTestId("board-filter-menu-trigger")).toHaveCount(0);
+      await page.getByTestId("phone-board-filter").click();
+      // Picking a status keeps the sheet open (multi-select).
+      await page.getByTestId("filter-sheet-session-active").click();
+      await expect(page.getByTestId("board-filter-sheet")).toBeVisible();
+      await page.getByTestId("filter-sheet-done").click();
+      await expect(page.getByTestId("phone-board-filter-dot")).toBeVisible();
     } finally {
       await cleanupTaskCwd(request, task);
       await cleanupProject(request, project);
@@ -148,7 +149,10 @@ test.describe("Phone responsive (<768px, touch)", () => {
     try {
       task = await seedTask(request, { projectId: project.projectId, title: "phone-list-task" });
       await page.goto("/");
-      await page.getByTestId("view-toggle-list").click();
+      // The view switch is in the filter sheet on a phone (iterate-2026-12-08-1-board-phone).
+      await page.getByTestId("phone-board-filter").click();
+      await page.getByTestId("filter-sheet-view").getByRole("radio", { name: "List" }).click();
+      await page.getByTestId("filter-sheet-done").click();
       await expect(page.getByTestId("task-list-header-state")).toBeVisible();
       await expect(page.getByTestId("task-list-header-phase")).toBeHidden();
       expect(await pageOverflowPx(page)).toBeLessThanOrEqual(1);

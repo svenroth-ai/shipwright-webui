@@ -20,7 +20,7 @@ interface TaskBoardEmptyStateProps {
 
 export function TaskBoardEmptyState({ onCreate, canCreate }: TaskBoardEmptyStateProps) {
   return (
-    <div className="page-container w-full pt-10 pb-8">
+    <div className="page-container board-end-gap w-full pt-10 pb-8">
       <div
         // On the photo backdrop: a dark glass panel + the flipped light tokens
         // of the .on-photo shell give the text a reading ground.

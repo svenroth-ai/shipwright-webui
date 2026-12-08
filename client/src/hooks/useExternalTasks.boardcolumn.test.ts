@@ -152,3 +152,24 @@ describe("useSetBoardColumn", () => {
     });
   });
 });
+
+// @covers FR-01.38
+describe("useSetBoardColumn rollback", () => {
+  it("rolls back only the failed card and never overwrites a newer column", async () => {
+    qc.setQueryData(LIST_NULL, [t("t1", "backlog"), t("t2", "backlog")]);
+    let fail!: (e: Error) => void;
+    mockedSet.mockImplementationOnce(() => new Promise<ExternalTask>((_r, reject) => { fail = reject; }));
+    mockedSet.mockImplementation(() => new Promise<ExternalTask>(() => {}));
+
+    const { result } = renderHook(() => useSetBoardColumn(), { wrapper });
+    act(() => result.current.mutate({ taskId: "t1", column: "in_progress" }));
+    await waitFor(() => expect(mockedSet).toHaveBeenCalledTimes(1));
+    act(() => result.current.mutate({ taskId: "t1", column: "done" }));
+    act(() => result.current.mutate({ taskId: "t2", column: "done" }));
+    await waitFor(() => expect(mockedSet).toHaveBeenCalledTimes(3));
+    await act(async () => fail(new Error("locked")));
+
+    const list = qc.getQueryData<ExternalTask[]>(LIST_NULL)!;
+    expect(list.map((x) => x.boardColumn)).toEqual(["done", "done"]);
+  });
+});

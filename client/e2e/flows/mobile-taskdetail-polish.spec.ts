@@ -87,7 +87,9 @@ test("keyboard-up: New Task dialog hugs the visible viewport bottom, scene paddi
   await page.getByTestId(`create-menu-cascade-action-${project.projectId}-new-task`).press("Enter");
   const dlg = page.getByTestId("new-issue-modal-new-task");
   await expect(dlg).toBeVisible();
-  await expect(dlg).toHaveClass(/kbd-dialog/);
+  // A phone gets the full-height sheet (iterate-2026-12-08-1-board-phone), wider
+  // windows the dialog; both must follow the keyboard.
+  await expect(dlg).toHaveClass(/kbd-dialog|sw-sheet--bottom/);
   // innerHeight, not viewportSize(): the mobile emulation's layout viewport differs.
   const vh = await page.evaluate(() => innerHeight);
   // Simulate the hook's output for a 300px keyboard. Re-applied inside the poll:

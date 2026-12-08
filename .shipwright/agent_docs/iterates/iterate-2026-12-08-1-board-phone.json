@@ -1,0 +1,88 @@
+{
+  "run_id": "iterate-2026-12-08-1-board-phone",
+  "date": "2026-12-08T01:45:25.289010Z",
+  "event_at": "2026-12-08T01:45:06.880872+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "branch": "iterate/campaign-mobile-app--1",
+  "spec": ".shipwright/planning/iterate/2026-12-08-1-board-phone.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-08-1-board-phone",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC1 a card moved from its menu on a phone offers Undo, which puts it back; session state unchanged",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/116-board-phone.spec.ts (Undo test) and useDoneGuard.undo.test.tsx PASSED"
+      },
+      {
+        "behavior": "AC2 a failed move offers nothing and a newer move is never overwritten",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/useDoneGuard.undo.test.tsx and src/lib/columnMoveUndo.test.ts PASSED"
+      },
+      {
+        "behavior": "AC3 a sideways swipe changes the column and the switch follows",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/116-board-phone.spec.ts (one column; switch and swipe) and src/components/common/useSwipe.test.tsx PASSED"
+      },
+      {
+        "behavior": "AC4 the phone filter sheet offers the desktop filters plus view and density",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/116-board-phone.spec.ts (filter sheet) and BoardLanes.test.tsx PASSED"
+      },
+      {
+        "behavior": "AC5 a collapsed lane takes one line and stays collapsed after a reload",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/116-board-phone.spec.ts (lanes strips, tablet lanes) PASSED"
+      },
+      {
+        "behavior": "AC6 a hidden lane is not shown, the filter says so, and it survives a reload",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/116-board-phone.spec.ts (lane hidden; tablet lane filter) and src/lib/boardLanePrefs.test.ts PASSED"
+      },
+      {
+        "behavior": "AC7 narrow bottom gap on phone and tablet; mouse desktop unchanged",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/116-board-phone.spec.ts (column reaches tab bar; tablet gap; desktop unchanged) PASSED"
+      },
+      {
+        "behavior": "AC8 visual review of all changed screens passes",
+        "disposition": "tested",
+        "evidence": "screenshots/board-phone/visual-review.md Verdict PASS at 1be8bef69"
+      },
+      {
+        "behavior": "real touch gestures, safe-area insets and soft keyboard over the form sheets on iPhone and iPad",
+        "disposition": "untestable",
+        "reason_code": "requires-physical-device",
+        "reason": "Chromium emulation only on this host; swipe driven by synthetic touch, safe area is zero in emulation"
+      }
+    ],
+    "counts": {
+      "testable": 8,
+      "tested": 8,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 8,
+      "covered_acs": 8
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- 116-board 113- 115- 112- 96-board 90-phone A20-mobile board-toolbar edit-task mobile-triage-form --reporter=list,json",
+    "exit_code": 0,
+    "tests_run": 65,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--1\\.shipwright\\runs\\iterate-2026-12-08-1-board-phone\\surface_verification.log",
+    "timestamp": "2026-12-08T01:44:41.927Z",
+    "attempts": 1
+  },
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_auth"
+  ]
+}

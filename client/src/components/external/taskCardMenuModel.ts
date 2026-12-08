@@ -5,6 +5,8 @@ import type { BoardColumn } from "../../lib/boardColumnApi";
 
 export interface TaskCardMenuProps {
   taskId: string;
+  /** Heads the phone's action sheet. */
+  title?: string;
   canMoveToBacklog: boolean;
   isDone: boolean;
   onEdit: () => void;

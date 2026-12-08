@@ -42,11 +42,11 @@ const RUN_STATUS_PALETTE: Record<RunStatus, { bg: string; fg: string }> = {
   needs_validation: { bg: "#fef3c7", fg: "#78350f" },
 };
 
-function RunStatusBadge({ status }: { status: RunStatus }) {
+export function RunStatusBadge({ status, testId }: { status: RunStatus; testId?: string }) {
   const palette = RUN_STATUS_PALETTE[status];
   return (
     <span
-      data-testid={`single-session-run-status-${status}`}
+      data-testid={testId}
       className="rounded-[4px] px-1.5 py-0.5 text-[12px] font-bold uppercase tracking-wide"
       style={{ background: palette.bg, color: palette.fg }}
     >
@@ -106,7 +106,7 @@ export function SingleSessionRunCard({
         <span className="truncate font-semibold text-[13px] text-[var(--color-text,#111827)]">
           {formatRunLabel(config.runId)}
         </span>
-        <RunStatusBadge status={config.status} />
+        <RunStatusBadge status={config.status} testId={`single-session-run-status-${config.status}`} />
         <span
           className="ml-auto shrink-0 text-[12px] font-semibold text-[var(--color-muted)]"
           data-testid={`single-session-progress-${config.runId}`}

@@ -1,0 +1,1 @@
+Task Board on a phone shows one column with a switch and swipe, collapsible and hideable lanes, a filter sheet, full-height task forms and an Undo after moving a card; tablets get flatter cards and collapsible lanes. The mouse desktop from 1200px is unchanged.

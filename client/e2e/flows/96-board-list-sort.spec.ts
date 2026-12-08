@@ -9,6 +9,8 @@
  *   - Board ↔ List: toggling to the List view keeps the SAME order.
  *   - AC-5: the order is identical at Desktop / Tablet / Phone widths (the
  *     sort lives in the data layer, before any responsive breakpoint).
+ *     A phone shows one column at a time and switches view in its filter sheet
+ *     (iterate-2026-12-08-1-board-phone).
  *
  * Targets the live/isolated stack via BASE_URL (F0.5). Cleans up after itself.
  */
@@ -54,6 +56,7 @@ async function orderedIds(
 }
 
 test.describe("Board + List default sort = Last Modified desc", () => {
+  // @covers FR-01.38
   test("newest-first in Backlog, same in List, stable across all devices", async ({
     page,
   }) => {
@@ -82,16 +85,23 @@ test.describe("Board + List default sort = Last Modified desc", () => {
         await expect(page.getByTestId(`task-card-${t3}`)).toBeVisible({
           timeout: 8_000,
         });
+        const phone = vp.name === "phone";
         const boardOrder = await orderedIds(
           page,
-          "column-draft",
-          "task-card-draggable-",
+          phone ? "phone-board-pane" : "column-draft",
+          phone ? "task-card-" : "task-card-draggable-",
           mine,
         );
         expect(boardOrder, `board order @${vp.name}`).toEqual(expectedDesc);
 
         // --- List view (same order, AC-5) ---
-        await page.getByTestId("view-toggle-list").click();
+        const showView = async (view: "board" | "list") => {
+          if (!phone) return page.getByTestId(`view-toggle-${view}`).click();
+          await page.getByTestId("phone-board-filter").click();
+          await page.getByTestId("filter-sheet-view").getByRole("radio", { name: view === "list" ? "List" : "Board" }).click();
+          await page.getByTestId("filter-sheet-done").click();
+        };
+        await showView("list");
         await expect(page.getByTestId("task-list-view")).toBeVisible();
         await expect(page.getByTestId(`task-list-row-${t3}`)).toBeVisible({
           timeout: 8_000,
@@ -126,8 +136,8 @@ test.describe("Board + List default sort = Last Modified desc", () => {
         }
 
         // Back to board for the next viewport iteration.
-        await page.getByTestId("view-toggle-board").click();
-        await expect(page.getByTestId("task-board-columns")).toBeVisible();
+        await showView("board");
+        await expect(page.getByTestId(phone ? "phone-board-pane" : "task-board-columns")).toBeVisible();
       }
     } finally {
       for (const id of mine) {
