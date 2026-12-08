@@ -819,5 +819,6 @@
 {"event":"amend","id":"trg-bd0b9f35","ts":"2026-12-07T21:47:10.785546Z","by":"cli","title":"[2.2 after mobile-app] Compliance: 2 open finding(s)"}
 {"event":"amend","id":"trg-bd4351cd","ts":"2026-12-07T21:47:11.106038Z","by":"cli","title":"[2.3 after mobile-app] Embedded terminal sessions survive a WebUI update (separate PTY host)"}
 {"event":"amend","id":"trg-58a3e32d","ts":"2026-12-07T21:47:11.418571Z","by":"cli","title":"[3.1 after 2.1] Backfill the missing AC tests for the WebUI"}
+{"event":"status","id":"trg-f4b818e7","ts":"2026-12-07T22:40:08.121743Z","newStatus":"dismissed","by":"githubImporter","reason":"githubResolved","promotedTaskId":null}
 {"event":"status","id":"trg-f4b818e7","ts":"2026-12-07T22:48:41.547144Z","newStatus":"dismissed","by":"operatorReview","reason":"Fixed by PR #701 (dompurify 3.5.1); code-scanning alerts 480 and 481 report fixed.","promotedTaskId":null}
 {"event":"status","id":"trg-bd0b9f35","ts":"2026-12-07T23:25:51.310977Z","newStatus":"dismissed","by":"complianceBacklog","reason":"complianceRefreshed","promotedTaskId":null}

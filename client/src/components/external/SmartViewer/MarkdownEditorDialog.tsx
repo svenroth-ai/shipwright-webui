@@ -23,10 +23,9 @@ import {
   serializeEditorMarkdown,
   detectLossyConstructs,
   splitMarkdownEnvelope,
-  composeMarkdownEnvelope,
   type MarkdownEnvelope,
 } from "../../../lib/markdownTiptap";
-import { restoreUntouchedTables } from "../../../lib/markdownTablePreserve";
+import { markdownSaveText } from "../../../lib/markdownSaveText";
 import { MarkdownConflictError } from "../../../lib/markdownFileApi";
 import { ApiError } from "../../../lib/externalApi";
 import { fromSurfaceText, toSurfaceText } from "../../../lib/rawTextFidelity";
@@ -64,8 +63,8 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
   const version = useRef<string>("");
   // The non-prose envelope the editor must NOT touch (markdownTiptap.ts).
   const envelopeRef = useRef<MarkdownEnvelope | null>(null);
-  // The editor's own serialization right after load — lets toDiff tell a table the
-  // user edited from one the editor merely re-formatted (markdownTablePreserve.ts).
+  // The editor's own serialization right after load — lets toDiff tell a block the
+  // user edited from one the editor merely re-formatted (markdownSaveText.ts).
   const baselineRef = useRef<string>("");
   // Monotonic load token — discards a stale/superseded async load result
   // (modal reopened for another path, closed mid-flight, or reload-on-conflict).
@@ -158,14 +157,10 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
     }
     if (!editor) return;
     const env = envelopeRef.current;
-    // Tables the user did not touch go back byte-for-byte; edited ones keep the
-    // original's column padding (no whole-table diff noise).
-    const serializedCore = env
-      ? restoreUntouchedTables(env.core, baselineRef.current, serializeEditorMarkdown(editor))
-      : serializeEditorMarkdown(editor);
-    // Re-attach the preserved envelope so the diff (and the eventual save)
-    // compares full file vs full file — not body vs whole-file.
-    setEdited(env ? composeMarkdownEnvelope(env, serializedCore) : serializedCore);
+    // The whole file, so the diff (and the save) compares file vs file. Blocks the
+    // user did not touch go back byte-for-byte.
+    const current = serializeEditorMarkdown(editor);
+    setEdited(env ? markdownSaveText(original.current, env, baselineRef.current, current) : current);
     setPhase("diff");
   }, [raw, surface, editor]);
 

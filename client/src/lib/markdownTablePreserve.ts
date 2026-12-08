@@ -86,7 +86,7 @@ function tableKey(lines: string[]): string {
 /** True when the author column-aligned the table: any body/header row has two or
  *  more spaces before a pipe, or the delimiter row has dash runs longer than the
  *  compact `---`. Ragged rows (one cell outgrew its column) still count. */
-function isPadded(lines: string[]): boolean {
+export function isPadded(lines: string[]): boolean {
   if (lines.length < 2) return false;
   return lines.some((l, i) => (i === 1 ? splitRow(l).some((c) => c.replace(/:/g, "").length > 3) : / {2,}\|/.test(l)));
 }

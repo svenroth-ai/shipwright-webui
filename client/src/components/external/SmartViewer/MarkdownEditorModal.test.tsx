@@ -5,8 +5,9 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
-import { render, screen, waitFor, cleanup } from "@testing-library/react";
+import { act, render, screen, waitFor, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { Editor } from "@tiptap/core";
 
 import { ApiError } from "../../../lib/externalApi";
 
@@ -43,6 +44,15 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
+/** Type at the end of the last text, through the live TipTap instance. */
+async function typeAtEnd(text: string) {
+  await waitFor(() => expect(screen.getByTestId("md-editor-review")).not.toBeDisabled());
+  const { editor } = screen.getByTestId("md-editor-surface") as unknown as { editor: Editor };
+  act(() => {
+    editor.chain().focus("end").insertContent(text).run();
+  });
+}
+
 describe("MarkdownEditorModal", () => {
   // @covers FR-01.35
   it("loads the file and reaches the editing state (no warn for clean prose)", async () => {
@@ -65,15 +75,12 @@ describe("MarkdownEditorModal", () => {
 
   // @covers FR-01.35
   it("Review → diff → Save writes with the captured fingerprint, fires onSaved + close", async () => {
-    // Non-canonical bullet markers (`*`) so the serializer legitimately rewrites
-    // the body (to `-`) — this enables Save (an unedited canonical file now
-    // round-trips byte-identically, so Save would be a disabled no-op).
     loadMock.mockResolvedValue({ text: "# Hi\n\n* a\n* b\n", fingerprint: "sha256:fp1" });
     saveMock.mockResolvedValue({ fingerprint: "sha256:new" });
     const user = userEvent.setup();
     const { onSaved, onOpenChange } = renderModal();
 
-    await waitFor(() => expect(screen.getByTestId("md-editor-review")).not.toBeDisabled());
+    await typeAtEnd(" more");
     await user.click(screen.getByTestId("md-editor-review"));
     expect(await screen.findByTestId("markdown-diff")).toBeTruthy();
     await user.click(screen.getByTestId("md-editor-save"));
@@ -82,24 +89,34 @@ describe("MarkdownEditorModal", () => {
     const [projectId, path, body, fp] = saveMock.mock.calls[0];
     expect(projectId).toBe("p1");
     expect(path).toBe("README.md");
-    // The saved body is the SERIALIZED editor document (review #8) — it must
-    // reflect the loaded content, not an empty/stale string.
-    expect(body).toContain("# Hi");
-    expect(body).toContain("- a"); // bullet marker normalized * -> -
+    // The saved body is the edited document (review #8), with the untouched
+    // lines as they were in the file (the `*` bullet stays).
+    expect(body).toBe("# Hi\n\n* a\n* b more\n");
     expect(fp).toBe("sha256:fp1");
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   // @covers FR-01.35
+  it("keeps Save disabled for a file nobody edited, whatever its markdown style", async () => {
+    const text = "# Hi\n\n* a_b [c]\n\n~~~mermaid\ngraph TD; A-->B\n~~~\n\n|x|y|\n|-|-|\n|1|2|\n\nwrapped\nline\n";
+    loadMock.mockResolvedValue({ text, fingerprint: "sha256:fp1" });
+    const user = userEvent.setup();
+    renderModal();
+
+    await waitFor(() => expect(screen.getByTestId("md-editor-review")).not.toBeDisabled());
+    await user.click(screen.getByTestId("md-editor-review"));
+    expect(await screen.findByTestId("md-editor-save")).toBeDisabled();
+  });
+
+  // @covers FR-01.35
   it("on a 409 conflict shows the conflict banner and KEEPS the editor (review #11)", async () => {
-    // Non-canonical bullets enable Save (see the Save test above).
     loadMock.mockResolvedValue({ text: "# Hi\n\n* a\n* b\n", fingerprint: "sha256:fp1" });
     saveMock.mockRejectedValue(new api.MarkdownConflictError("sha256:disk"));
     const user = userEvent.setup();
     const { onOpenChange } = renderModal();
 
-    await waitFor(() => expect(screen.getByTestId("md-editor-review")).not.toBeDisabled());
+    await typeAtEnd(" more");
     await user.click(screen.getByTestId("md-editor-review"));
     await user.click(await screen.findByTestId("md-editor-save"));
 

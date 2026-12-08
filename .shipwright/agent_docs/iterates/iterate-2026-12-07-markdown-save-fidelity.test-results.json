@@ -1,0 +1,88 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-07-markdown-save-fidelity",
+    "date": "2026-12-07",
+    "unit": {
+      "status": "passed",
+      "passed": 12389,
+      "skipped": 52,
+      "total": 12441
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 12,
+      "skipped": 0,
+      "total": 12
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC1 saving without an edit writes the file byte for byte",
+          "disposition": "tested",
+          "evidence": "client/src/lib/markdownSaveText.test.ts (nothing edited) and MarkdownEditorModal.test.tsx PASSED"
+        },
+        {
+          "behavior": "AC2 one edited paragraph changes only itself (LF, CRLF, mixed)",
+          "disposition": "tested",
+          "evidence": "client/src/lib/markdownSaveText.test.ts (one block edited) and client/e2e/flows/md-editor-untouched-blocks.spec.ts PASSED"
+        },
+        {
+          "behavior": "AC3 list item edit, add, remove and renumber keep the other items",
+          "disposition": "tested",
+          "evidence": "client/src/lib/markdownSaveText.test.ts (lists) PASSED"
+        },
+        {
+          "behavior": "AC4 the result reads back as the edited document, else the editor output",
+          "disposition": "tested",
+          "evidence": "client/src/lib/markdownSaveText.hidden.test.ts (matches the live document, lone CR) PASSED"
+        },
+        {
+          "behavior": "hidden content between blocks survives every delete and join",
+          "disposition": "tested",
+          "evidence": "client/src/lib/markdownSaveText.hidden.test.ts (every delete and join combination) PASSED"
+        },
+        {
+          "behavior": "look-alike blocks are not guessed at",
+          "disposition": "tested",
+          "evidence": "client/src/lib/markdownSaveText.hidden.test.ts (does not guess which look-alike survived) PASSED"
+        },
+        {
+          "behavior": "table rows and padding are kept",
+          "disposition": "tested",
+          "evidence": "client/src/lib/markdownSaveText.test.ts (compact, ragged and padded tables) and md-editor-table-editing.spec.ts PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 7,
+        "tested": 7,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 4,
+        "covered_acs": 4
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- md-editor-untouched-blocks markdown-editor.spec md-editor-table-editing md-editor-elements --reporter=list,json",
+      "exit_code": 0,
+      "tests_run": 12,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\markdown-save-fidelity\\.shipwright\\runs\\iterate-2026-12-07-markdown-save-fidelity\\surface_verification.log",
+      "timestamp": "2026-12-07T22:53:00.471Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-07-markdown-save-fidelity",
+    "commit": "981cc0b96bdca9985c0b3c8857fd2d13649a46ca",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
