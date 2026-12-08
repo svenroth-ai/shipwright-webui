@@ -50,6 +50,7 @@ test.describe("Mobile visual fixes — Task Detail header", () => {
     task = undefined;
   });
 
+  // @covers FR-01.38
   test("the status sits on the title row and does not overlap the actions", async ({ page, request }) => {
     task = await seedTask(request, { title: "A20 header overlap" });
     await page.goto(`/tasks/${task.taskId}`);
