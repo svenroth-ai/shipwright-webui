@@ -72,7 +72,7 @@ html[data-width="compact"] .sw-sheet .form-sheet > form > :last-child { padding-
 html[data-width="compact"] .sw-sheet .form-sheet > form > :last-child > button,
 html[data-width="compact"] .sw-dialog-actions > button { flex: 1 1 0; min-height: 48px; justify-content: center; padding-inline: 8px; white-space: nowrap; }
 html[data-width="compact"] [data-testid="new-issue-footer-hint"] { display: none; }
-html[data-input="touch"] .sw-dialog-actions > button { min-height: 44px; padding-inline: 16px; }
+html[data-input="touch"]:not([data-width="compact"]) .sw-dialog-actions > button { min-height: 44px; padding-inline: 16px; }
 /* the filter sheet's and an action sheet's own footer */
 html[data-width="compact"] :is(.filter-footer, .sw-sheet-cancel) > button { min-height: 48px; font-size: 16px; }
 

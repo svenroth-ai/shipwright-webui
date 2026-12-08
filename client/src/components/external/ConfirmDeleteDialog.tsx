@@ -17,6 +17,10 @@ import type { ExternalTask } from "../../lib/externalApi";
 /** States that may still have a live CLI process attached. */
 const MAY_BE_RUNNING = new Set<ExternalTask["state"]>(["active", "idle", "awaiting_external_start"]);
 
+/** The state alone is not enough: an assistant session or an open terminal outlives it. */
+const mayBeRunning = (t: ExternalTask): boolean =>
+  MAY_BE_RUNNING.has(t.state) || t.assistantWorkSession !== undefined || (t.liveSession === true && t.state !== "draft");
+
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -44,7 +48,7 @@ export function ConfirmDeleteDialog({ open, onOpenChange, task, onConfirm }: Pro
           </Dialog.Title>
           <Dialog.Description className="mt-2 text-sm text-[var(--color-text)]">
             <span className="font-medium">{task.title}</span>{" "}
-            {MAY_BE_RUNNING.has(task.state) ? (
+            {mayBeRunning(task) ? (
               <>
                 is currently <span className="font-mono text-xs">{task.state}</span>. The CLI may
                 still be running in your terminal — webui stops tracking it, the terminal session

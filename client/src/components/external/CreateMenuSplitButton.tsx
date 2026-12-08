@@ -171,11 +171,11 @@ export function CreateMenuSplitButton({
           <DropdownMenu.Content
             align="end"
             sideOffset={6}
-            collisionPadding={8}
+            collisionPadding={iconOnly ? 8 : undefined}
             // Iterate 3.7e-b1: min + max pinned to 280 px so subtitles
             // wrap onto two lines instead of expanding the menu. Mockup
             // reference: 10-kanban-board.html new-dropdown (~280 px).
-            className="z-50 max-h-[var(--radix-dropdown-menu-content-available-height,70vh)] overflow-y-auto rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-card)]"
+            className={`${iconOnly ? "max-h-[var(--radix-dropdown-menu-content-available-height,70vh)] overflow-y-auto " : ""}z-50 rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-card)]`}
             style={{ minWidth: "280px", maxWidth: "280px" }}
             data-testid="create-menu-dropdown"
           >

@@ -26,7 +26,7 @@
  *     per O11).
  */
 
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { Loader2 } from "lucide-react";
 
 import { startPreview, PreviewApiError, ApiError } from "../../lib/externalApi";
@@ -103,18 +103,13 @@ export function PreviewButton({
   onToast = alertToast,
   onOpenUrl = openInNewTab,
 }: PreviewButtonProps) {
-  const [loading, setLoading] = useState(false);
+  const loading = usePreviewStarting(projectId ?? "");
 
   if (!enabled) return null;
 
   const onClick = async () => {
     if (!projectId) return;
-    setLoading(true);
-    try {
-      await runPreview(projectId, readyTimeoutSeconds, onToast, onOpenUrl);
-    } finally {
-      setLoading(false);
-    }
+    await runPreview(projectId, readyTimeoutSeconds, onToast, onOpenUrl);
   };
 
   return (

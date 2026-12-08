@@ -48,4 +48,13 @@ describe("ConfirmDeleteDialog text", () => {
     show(state);
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain("may still be running");
   });
+
+  // @covers FR-01.38
+  it.each<[string, Partial<ExternalTask>]>([
+    ["a draft with an assistant session", { state: "draft", assistantWorkSession: "waiting_for_you" }],
+    ["a launch_failed task with an open terminal", { state: "launch_failed", liveSession: true }],
+  ])("warns for %s", (_label, over) => {
+    render(<ConfirmDeleteDialog open task={{ ...TASK, ...over }} onOpenChange={() => {}} onConfirm={() => {}} />);
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("may still be running");
+  });
 });
