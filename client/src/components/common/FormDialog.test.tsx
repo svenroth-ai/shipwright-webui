@@ -2,6 +2,7 @@
  * A form sheet keeps its shape and its input however the phone is turned, and a
  * drag on its head does not throw the input away.
  */
+import * as Dialog from "@radix-ui/react-dialog";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -45,5 +46,45 @@ describe("FormDialog on a phone", () => {
     expect(document.querySelector(".sw-sheet-grab")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+// @covers FR-01.38
+describe("FormDialog description", () => {
+  const dialog = (describedBy?: string | null) => (
+    <FormDialog
+      open
+      onOpenChange={onOpenChange}
+      testId="form"
+      title="Edit task"
+      subtitle="s"
+      className="desktop"
+      describedBy={describedBy}
+      header={
+        <>
+          <Dialog.Title>Edit task</Dialog.Title>
+          <Dialog.Description>What this does</Dialog.Description>
+        </>
+      }
+    >
+      <form>
+        <p id="warning">Tasks are removed too.</p>
+      </form>
+    </FormDialog>
+  );
+
+  it("keeps the header's description linked when no id is given", () => {
+    width = "expanded";
+    render(dialog());
+    expect(screen.getByTestId("form")).toHaveAccessibleDescription("What this does");
+  });
+
+  it("reads out the named element, on a phone sheet too", () => {
+    for (const next of ["expanded", "compact"]) {
+      width = next;
+      const view = render(dialog("warning"));
+      expect(screen.getByTestId("form")).toHaveAccessibleDescription("Tasks are removed too.");
+      view.unmount();
+    }
   });
 });

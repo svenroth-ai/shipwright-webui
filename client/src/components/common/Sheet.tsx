@@ -44,6 +44,8 @@ interface Props {
   /** A bottom sheet at any width (a wide screen in the phone layout). */
   bottom?: boolean;
   testId?: string;
+  /** Id of an element read out with the title. */
+  describedBy?: string;
   pinned?: boolean;
   onOpenAutoFocus?: (e: Event) => void;
 }
@@ -63,6 +65,7 @@ export function Sheet({
   anchorRef,
   bottom = false,
   testId,
+  describedBy,
   pinned = false,
   onOpenAutoFocus,
 }: Props) {
@@ -122,7 +125,7 @@ export function Sheet({
           className={`sw-sheet sw-sheet--${variant}`}
           data-detent={compact ? detent : undefined}
           data-testid={testId}
-          aria-describedby={undefined}
+          aria-describedby={describedBy}
           style={style}
           onOpenAutoFocus={(e) => {
             returnFocus.current = document.activeElement as HTMLElement | null;

@@ -129,6 +129,7 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
       </div>
 
       <FormDialog
+        describedBy={null}
         open={planOpen}
         onOpenChange={setPlanOpen}
         testId="shipslog-plan-card"

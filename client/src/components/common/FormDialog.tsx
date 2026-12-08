@@ -29,8 +29,11 @@ interface Props {
   ground?: "form" | "plain";
   /** Height of the phone sheet; "half" is as high as its content. */
   detent?: "half" | "full";
-  /** Id of an element in `children` that is read out with the desktop title. */
-  describedBy?: string;
+  /**
+   * Id of an element in `children` read out with the title; `null` = no
+   * description. Left out, Radix links the header's own Dialog.Description.
+   */
+  describedBy?: string | null;
   children: ReactNode;
 }
 
@@ -52,7 +55,7 @@ export function FormDialog({
   if (atOpen.open !== open) setAtOpen({ open, compact: compactNow });
   if (open ? atOpen.compact : compactNow) {
     return (
-      <Sheet open={open} onOpenChange={onOpenChange} title={title} initialDetent={detent} pinned testId={testId}>
+      <Sheet open={open} onOpenChange={onOpenChange} title={title} initialDetent={detent} pinned testId={testId} describedBy={describedBy ?? undefined}>
         <div className={`form-sheet form-sheet--${ground}${detent === "half" ? " form-sheet--half" : ""}`}>
           <p className="form-sheet-subtitle">{subtitle}</p>
           {children}
@@ -64,7 +67,12 @@ export function FormDialog({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
-        <Dialog.Content className={className} data-testid={testId} aria-describedby={describedBy}>
+        <Dialog.Content
+          className={className}
+          data-testid={testId}
+          // an explicit `undefined` would cut the link to the header's description
+          {...(describedBy === undefined ? {} : { "aria-describedby": describedBy ?? undefined })}
+        >
           {header}
           {children}
         </Dialog.Content>
