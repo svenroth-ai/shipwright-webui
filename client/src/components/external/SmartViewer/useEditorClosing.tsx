@@ -1,10 +1,11 @@
 /*
  * useEditorClosing — what happens to unsaved text when the editor dialog closes
  * or the page goes away. Closing on purpose discards the draft; the page going
- * away under the dialog does not (`keptDraft`). On touch, Cancel, X, Escape and
- * a tap outside ask before they discard changed text: there the buttons sit
- * right under the formatting row and are easy to hit (FR-01.38). With a mouse
- * they close as before.
+ * away under the dialog does not (`keptDraft`, raw mode). On touch, closing asks
+ * before it discards changed text: there the buttons sit right under the
+ * formatting row and are easy to hit (FR-01.38). Rich mode: Cancel, X, Escape
+ * and a tap outside ask. Raw mode: Cancel and X ask, while Escape and a tap
+ * outside are ignored as long as the text is changed (with a mouse too).
  */
 import { useEffect, useState } from "react";
 

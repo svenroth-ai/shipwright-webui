@@ -1,10 +1,18 @@
 /*
- * ConfirmDialog — a yes/no question over whatever is open: the look of the app's
- * confirm dialogs with the shared buttons, so both choices are finger-sized.
+ * ConfirmDialog — a yes/no question over whatever is open, laid out like the
+ * prototype's confirm: on a phone the shell's bottom sheet (grab handle, title
+ * bar with close), wider a centred dialog with the same title bar; both end in a
+ * divider and the two shared buttons. Closing it any way means "keep".
  * Render it inside the dialog it interrupts, so Radix stacks the two layers.
- * The safe choice has the focus and is what Escape does.
+ * Not FormDialog: its sheet is pinned (no grab handle, no swipe) and its header
+ * carries a subtitle and a line under the title.
+ * Styles: styles/sheet.css `.sw-confirm`.
  */
 import * as Dialog from "@radix-ui/react-dialog";
+import { X } from "lucide-react";
+
+import { useWidthClass } from "../../hooks/useWidthClass";
+import { Sheet } from "./Sheet";
 
 interface Props {
   open: boolean;
@@ -18,24 +26,40 @@ interface Props {
 }
 
 export function ConfirmDialog({ open, title, text, keepLabel, confirmLabel, onKeep, onConfirm, testId }: Props) {
+  const phone = useWidthClass() === "compact";
+  const onOpenChange = (next: boolean) => !next && onKeep();
+  const content = (
+    <>
+      <p className="sw-confirm-text">{text}</p>
+      <div className="sw-confirm-foot">
+        <button type="button" className="btn-outline" onClick={onKeep} data-testid={`${testId}-keep`}>
+          {keepLabel}
+        </button>
+        <button type="button" className="btn-outline btn-outline--danger" onClick={onConfirm} data-testid={`${testId}-confirm`}>
+          {confirmLabel}
+        </button>
+      </div>
+    </>
+  );
+  if (phone) {
+    return (
+      <Sheet open={open} onOpenChange={onOpenChange} title={title} testId={testId}>
+        <div className="sw-confirm">{content}</div>
+      </Sheet>
+    );
+  }
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => !o && onKeep()}>
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/30" />
-        <Dialog.Content
-          className="fixed left-1/2 top-1/2 z-[61] w-[440px] max-w-[min(92vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-card,12px)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-xl"
-          data-testid={testId}
-        >
-          <Dialog.Title className="m-0 text-base font-semibold text-[var(--color-text)]">{title}</Dialog.Title>
-          <Dialog.Description className="mt-2 text-sm text-[var(--color-text)]">{text}</Dialog.Description>
-          <div className="mt-4 flex gap-3">
-            <button type="button" className="btn-outline flex-1" onClick={onKeep} data-testid={`${testId}-keep`}>
-              {keepLabel}
-            </button>
-            <button type="button" className="btn-outline btn-outline--danger flex-1" onClick={onConfirm} data-testid={`${testId}-confirm`}>
-              {confirmLabel}
-            </button>
+        <Dialog.Overlay className="sw-sheet-scrim" />
+        <Dialog.Content className="sw-confirm sw-confirm--dialog" data-testid={testId} aria-describedby={undefined}>
+          <div className="sw-sheet-bar">
+            <Dialog.Title className="sw-sheet-title m-0">{title}</Dialog.Title>
+            <Dialog.Close className="sw-sheet-close" aria-label="Close">
+              <X size={18} aria-hidden="true" />
+            </Dialog.Close>
           </div>
+          {content}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

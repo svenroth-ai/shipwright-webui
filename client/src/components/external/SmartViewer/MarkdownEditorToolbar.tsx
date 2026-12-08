@@ -15,7 +15,9 @@
  * render cadence.
  */
 
+import { useRef } from "react";
 import { type Editor } from "@tiptap/react";
+import { useLineEndDividers } from "./useLineEndDividers";
 import { MarkdownEditorTableBar } from "./MarkdownEditorTableBar";
 import { useEditorTick } from "./useEditorTick";
 import {
@@ -117,11 +119,14 @@ const btnActiveCls = "bg-[var(--color-accent,#857568)]/15 text-[var(--color-text
  *  editor instance exists (the modal only mounts it in an editor-visible phase). */
 export function MarkdownEditorToolbar({ editor }: { editor: Editor | null }) {
   useEditorTick(editor);
+  const row = useRef<HTMLDivElement>(null);
+  useLineEndDividers(row, editor);
   if (!editor) return null;
 
   return (
     <>
     <div
+      ref={row}
       className="mde-row flex flex-wrap items-center gap-0.5 border-b border-[var(--color-border,#e0dbd4)] px-3 py-1.5"
       data-testid="md-editor-toolbar"
       role="toolbar"
@@ -148,8 +153,8 @@ export function MarkdownEditorToolbar({ editor }: { editor: Editor | null }) {
               </button>
             );
           })}
-          {/* the divider trails its group, so a wrapped line never starts with one */}
-          {gi < GROUPS.length - 1 && <span className="mx-1 h-5 w-px bg-[var(--color-border,#e0dbd4)]" aria-hidden="true" />}
+          {/* trails its group, so no line starts with one; hidden when it would end a line */}
+          {gi < GROUPS.length - 1 && <span data-divider className="mx-1 h-5 w-px bg-[var(--color-border,#e0dbd4)]" aria-hidden="true" />}
         </div>
       ))}
       </div>

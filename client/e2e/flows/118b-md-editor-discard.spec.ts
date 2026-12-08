@@ -69,6 +69,15 @@ test.describe("phone 390x844", () => {
       for (const id of ["md-editor-discard-keep", "md-editor-discard-confirm"]) {
         expect((await page.getByTestId(id).boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }
+      // a bottom sheet with its handle and close button
+      await expect // after the slide-up
+        .poll(async () => {
+          const sheet = (await question(page).boundingBox())!;
+          return Math.round(sheet.y + sheet.height);
+        })
+        .toBe(844);
+      await expect(question(page).locator(".sw-sheet-grab")).toBeVisible();
+      await expect(question(page).getByRole("button", { name: "Close" })).toBeVisible();
       await page.getByTestId("md-editor-discard-keep").tap();
       await expect(question(page)).toBeHidden();
       await expect(page.getByTestId("md-editor-surface")).toContainText("Added.");
@@ -123,19 +132,28 @@ for (const size of [{ width: 820, height: 1180 }, { width: 1180, height: 820 }])
     });
 
     // @covers FR-01.38
-    test(`${size.width}px: no formatting line starts with a divider, and a tap outside asks`, async ({ page }) => {
+    test(`${size.width}px: no formatting line starts or ends with a divider, and a tap outside asks`, async ({ page }) => {
       await openEditor(page);
-      const leading = await page.getByTestId("md-editor-toolbar").evaluate((row) => {
+      const lonely = await page.getByTestId("md-editor-toolbar").evaluate((row) => {
         const middle = (el: Element) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2;
         const buttons = [...row.querySelectorAll("button")];
-        return [...row.querySelectorAll("span[aria-hidden]")].filter(
-          (line) => !buttons.some((b) => Math.abs(middle(b) - middle(line)) < 8 && b.getBoundingClientRect().right <= line.getBoundingClientRect().left),
-        ).length;
+        return [...row.querySelectorAll<HTMLElement>("[data-divider]")].filter((line) => {
+          if (getComputedStyle(line).visibility === "hidden") return false;
+          const beside = buttons.filter((b) => Math.abs(middle(b) - middle(line)) < 8);
+          const x = line.getBoundingClientRect().left;
+          return !beside.some((b) => b.getBoundingClientRect().left < x) || !beside.some((b) => b.getBoundingClientRect().left > x);
+        }).length;
       });
-      expect(leading).toBe(0);
+      expect(lonely).toBe(0);
       await typeInText(page);
       await page.mouse.click(4, 4);
       await expect(question(page)).toBeVisible();
+      // the prototype's dialog: close in the title bar, buttons at their own width on the right
+      await expect(question(page).getByRole("button", { name: "Close" })).toBeVisible();
+      const card = (await question(page).boundingBox())!;
+      const confirm = (await page.getByTestId("md-editor-discard-confirm").boundingBox())!;
+      expect(confirm.width).toBeLessThan(card.width / 3);
+      expect(Math.round(card.x + card.width - confirm.x - confirm.width)).toBe(20);
     });
   });
 }

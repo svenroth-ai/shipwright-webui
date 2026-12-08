@@ -67,3 +67,13 @@ owner's check.
 - Not changed: the focus ring stays off in the document also with a hardware
   keyboard on a tablet. The caret marks the focus there, as on the desktop; the
   buttons around it keep their ring.
+
+## Fix round 2 (visual review)
+
+- The discard question follows the prototype's confirm: the shell's bottom sheet
+  on a phone, a centred dialog with the same title bar wider. FormDialog does not
+  fit: its sheet has no handle and its header carries a subtitle and a line.
+- A toolbar divider that would end a wrapped line is made invisible
+  (`useLineEndDividers`); one row looks as before.
+- Accepted as before this unit: rich mode has no prompt when the page unloads, a
+  task switch drops unsaved rich text, and so does the system back gesture.
