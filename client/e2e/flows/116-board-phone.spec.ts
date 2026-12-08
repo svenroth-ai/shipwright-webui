@@ -227,6 +227,12 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await expect(page.getByRole("region", { name: "Backlog" })).toBeVisible();
     const row = page.getByTestId(`task-list-row-${taskId}`);
     await expect(row.getByTestId("session-state")).toHaveText("draft");
+    // "project · state · time" on one line
+    const middles = await row.locator(".phone-list-meta > *").evaluateAll((parts) =>
+      parts.map((el) => Math.round(el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2)),
+    );
+    expect(middles).toHaveLength(5);
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(2);
     const launch = row.getByTestId(`task-list-launch-${taskId}`).getByRole("button");
     await expect(launch).toContainText("Launch");
     const menu = (await row.getByTestId(`task-card-menu-${taskId}`).boundingBox())!;

@@ -187,8 +187,10 @@ html[data-input="touch"]:not([data-width="compact"]) .task-card-title { display:
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
   font-size: 16px; font-weight: 500; line-height: 1.35;
 }
-.phone-list-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; font-size: 13px; color: var(--muted); }
-.phone-list-project { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-list-meta { display: flex; overflow: hidden; align-items: center; white-space: nowrap; column-gap: 6px; font-size: 13px; color: var(--muted); }
+/* one line: only the project name gives way */
+.phone-list-meta > * { flex-shrink: 0; }
+.phone-list-meta > .phone-list-project { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .phone-list-menu button { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 
 /* ── full-height form sheets (FormDialog) ────────────────────────────────── */
