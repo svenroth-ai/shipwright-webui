@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Phone list and card pages, control below help, task-state rows, Diagnostics and More phone layout, root error element; no server route or API field; desktop keeps one page of cards."},
+{"name":"Error Handling","verdict":"pass","note":"Unknown card id falls back to the list, unknown address says so on the root error screen, summaries are left out when their query has no data."},
+{"name":"Security Basics","verdict":"pass","note":"Client rendering only; no input reaches a new sink, no secrets; the password field stays write-only."},
+{"name":"Test Quality","verdict":"pass","note":"Unit tests for navigation, back behaviour, order and error element; Playwright at 390, 820 and 1440 measures geometry, sizes and overflow."},
+{"name":"Performance Basics","verdict":"pass","note":"Screens stay in lazy chunks; first-load scripts measured 234158 bytes against the 400000 budget; the phone list queries what the desktop page queries."},
+{"name":"Naming and Readability","verdict":"pass","note":"Section registry, summary hook and list component are separate small files; the stylesheet is one concern."},
+{"name":"Affected Boundaries","verdict":"n/a","note":"No serialized format changes."}
+]}

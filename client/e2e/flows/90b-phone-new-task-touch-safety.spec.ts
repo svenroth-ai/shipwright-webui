@@ -67,6 +67,7 @@ test.describe("Phone new-task modal touch safety (<768px, touch)", () => {
   // Tailwind — `pointer-coarse:min-h-[44px]` in the className still wins
   // (min-height isn't overridden by a fixed padding), which is what these
   // assert against the real box, not the source.
+  // @covers FR-01.38
   test("Settings' actions-config Upload control clears the 44px floor on a coarse pointer", async ({ page, request }) => {
     const projectCwd = await makeTaskCwd("phone-touch-settings-e2e-");
     const created = await request.post("/api/projects", {
@@ -74,7 +75,8 @@ test.describe("Phone new-task modal touch safety (<768px, touch)", () => {
     });
     const { data: p } = (await created.json()) as { data: { id: string } };
     try {
-      await page.goto("/settings");
+      // A phone shows one Settings card per page (FR-01.38); the Upload control is on the actions card.
+      await page.goto("/settings/actions");
       await expect(page.getByTestId("settings-page")).toBeVisible();
       const uploadLabel = page.getByTestId(`actions-config-file-${p.id}`).locator("..");
       const uploadBox = (await uploadLabel.boundingBox())!;

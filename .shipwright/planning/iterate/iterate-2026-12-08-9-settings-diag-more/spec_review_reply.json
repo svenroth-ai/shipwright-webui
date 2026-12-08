@@ -1,0 +1,6 @@
+{"stage": "spec-compliance", "verdict": "PASS", "spec_citations": [], "summary": "Re-review at head 74a8261eb: the unit still meets its spec; the delta keeps wide-screen cards mounted and hidden across a rotation, links the GPU help with aria-describedby, adds disabled and forced-colors switch styles and moves E2E helpers.", "ac_verdicts": [
+{"ac": "item-1", "verdict": "matches", "diff_location": "client/src/pages/SettingsPage.tsx:121", "reason": "The phone list and one card per page with Back are unchanged.", "weakens": false},
+{"ac": "item-2", "verdict": "matches", "diff_location": "client/src/components/settings/TerminalSettingsCard.tsx:86", "reason": "Help stays before the control.", "weakens": false},
+{"ac": "item-3", "verdict": "matches", "diff_location": "client/src/components/settings/TaskStatesCard.tsx:2838", "reason": "Hairline rows and chosen colour dot unchanged.", "weakens": false},
+{"ac": "item-4", "verdict": "matches", "diff_location": "client/src/pages/MorePage.tsx:3594", "reason": "Diagnostics and More unchanged.", "weakens": false},
+{"ac": "item-5", "verdict": "matches", "diff_location": "client/src/router.tsx:4043", "reason": "Root errorElement unchanged.", "weakens": false}]}

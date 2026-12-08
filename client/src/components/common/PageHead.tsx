@@ -24,6 +24,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useWidthClass } from '../../hooks/useWidthClass';
 import { HeaderSearchField, type HeaderSearchApi } from '../shell/HeaderSearch';
 import { useHeaderFit } from '../shell/useHeaderFit';
+import { PageBack, type PageBackTarget } from './PageBack';
 
 interface PageHeadProps {
   /** The page title (rendered as `.page-title`, 20/28/600). Omit when `left` is used. */
@@ -51,6 +52,8 @@ interface PageHeadProps {
   toolsClassName?: string;
   /** `end` keeps the tools right-aligned next to the actions. */
   toolsAlign?: 'start' | 'end';
+  /** Back arrow before the title (a pushed phone screen). */
+  back?: PageBackTarget;
   /** Opt into the header search. */
   search?: HeaderSearchApi;
   /** testid on the `<header>` element. */
@@ -74,6 +77,7 @@ export function PageHead({
   toolsClassName,
   toolsAlign = 'start',
   search,
+  back,
 }: PageHeadProps) {
   const ref = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -91,6 +95,7 @@ export function PageHead({
   return (
     <header ref={ref} className="page-head" data-testid={testId} data-search={searchOpen ? 'open' : undefined}>
       <div className={`inner${wide ? ' wide' : ''}`}>
+        {back && <PageBack {...back} />}
         {left !== undefined ? (
           <div className={`page-head-lead flex min-w-0 items-center gap-3${leftClassName ? ` ${leftClassName}` : ''}`}>
             {left}

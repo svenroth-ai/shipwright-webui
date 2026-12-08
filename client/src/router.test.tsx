@@ -1,6 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import { router } from './router';
+import { RouteError } from './components/common/RouteError';
 import { getNavDestinations } from './lib/navDestinations';
+
+afterEach(() => vi.restoreAllMocks());
 
 interface R {
   path?: string;
@@ -29,6 +35,25 @@ describe('router (lazy screens)', () => {
   it('every shell child carries an error element so the navigation survives a failed screen', () => {
     expect(root.children!.length).toBeGreaterThan(10);
     for (const child of root.children!) expect(child.errorElement, child.path ?? 'index').toBeTruthy();
+  });
+
+  // @covers FR-01.38
+  it('a crash in the shell itself lands on the app error screen', () => {
+    const errorElement = root.errorElement as ReactNode & { type: unknown };
+    expect(errorElement.type).toBe(RouteError);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const Crash = () => {
+      throw new Error('shell broke');
+    };
+    const memory = createMemoryRouter([{ path: '/', element: <Crash />, errorElement }]);
+    render(<RouterProvider router={memory} />);
+    expect(screen.getByTestId('route-error').textContent).toContain('This screen ran into an error.');
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+  });
+
+  // @covers FR-01.38
+  it('has a page of its own for one settings card', () => {
+    expect(root.children!.map((c) => c.path)).toContain('settings/:section');
   });
 
   // @covers FR-01.38

@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-08-9-settings-diag-more",
+  "date": "2026-12-08",
+  "section": "Iterate - change: phone layout for Settings, Diagnostics and More",
+  "title": "Phone Settings is a list with one card per address",
+  "context": "On a phone the Settings page was one long column and controls sat beside their help text. FR-01.38 asks for a phone layout without new server routes or fields.",
+  "decision": "On a phone /settings lists the cards and /settings/<id> shows one; wider screens show all cards. The list shares NavList with More, the back arrow is a PageHead prop, and the root route has an error element.",
+  "consequences": "Links meant for one card should use its address. Leaving a card without Save drops the input, as leaving the page does. The Diagnostics visual baseline changed.",
+  "rationale": "A real address per card gives browser Back and deep links without new state, and the same cards render at every width.",
+  "rejected": "An accordion on one page (keeps the long scroll); a sheet per card (no address, no browser Back); a second set of phone cards (two copies to keep equal).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-08-9-settings-diag-more-phone-settings-list.md"
+}
