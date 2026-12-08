@@ -16,7 +16,8 @@
 #
 # 1. INSTALL + BUILD FIRST, then swap. A failed install/build (or a window closed
 #    mid-build) leaves the currently running server UNTOUCHED. You can never end
-#    up with no server.
+#    up with no server. client/dist, which that server serves, only changes after
+#    the client build passed its gates (client/build/promote.mjs).
 #
 # 2. THIS SCRIPT NEVER KILLS THE SERVER ITSELF. When it runs inside the Command
 #    Center's embedded terminal — the normal case for a Claude session the WebUI
@@ -119,6 +120,8 @@ Write-Host 'Building client (npm run build)...' -ForegroundColor Cyan
 if ($LASTEXITCODE -ne 0) {
   Write-Host ''
   Write-Host 'CLIENT BUILD FAILED - the running server was NOT touched.' -ForegroundColor Red
+  Write-Host 'client/dist is unchanged (it still serves the previous UI), unless a [delivery] line above says otherwise.' -ForegroundColor Red
+  Write-Host 'server/dist was already rebuilt; it takes effect at the next server start.' -ForegroundColor Yellow
   Write-Host 'Fix the errors above, then run this script again.' -ForegroundColor Red
   Read-Host 'Press Enter to close'
   exit 1
