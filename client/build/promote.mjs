@@ -1,0 +1,215 @@
+/*
+ * Move a checked build from its staging folder into the served folder
+ * (iterate-2026-12-08-10-build-staging, FR-01.38).
+ *
+ * The folder itself is never renamed: on Windows a folder with an open file
+ * inside cannot be renamed (EPERM), and a two-step folder swap that dies in the
+ * middle leaves no client at all. Files move one by one, in an order that keeps
+ * the served folder usable after every single step:
+ *
+ *   1. add the files that are new (content-hashed assets): nothing refers to them yet;
+ *   2. replace the other changed files (public files with fixed names);
+ *   3. switch the start page (`index.html` and its compressed variants);
+ *   4. delete what the new build no longer has.
+ *
+ * A failure in 1 to 3 is undone and thrown: the served folder is as before. When
+ * it returns, every file of the new build is in place; only an old, no longer
+ * used file that could not be deleted is possible, and is reported as a warning.
+ * The marker `.delivery.json` (packaging accepts a folder by it) is removed first
+ * and written last, only when nothing was left over.
+ * One build per checkout at a time (as before: two builds also shared `dist`).
+ */
+import { promises as fsp } from 'node:fs';
+import path from 'node:path';
+import { listFiles } from './precompress.mjs';
+
+/** Compressed variants first: the server falls back br -> gzip -> plain. */
+const SHELL = ['index.html.br', 'index.html.gz', 'index.html'];
+const SIBLING = /\.(br|gz)$/;
+const MARKER = '.delivery.json';
+const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY', 'ENOTEMPTY']);
+const DELAYS = [50, 100, 200, 400, 800, 1600];
+// Windows and macOS disks ignore letter case: `Logo.png` and `logo.png` are one file there.
+const fold = process.platform === 'linux' ? (rel) => rel : (rel) => rel.toLowerCase();
+
+async function retry(action, delays) {
+  for (let i = 0; ; i += 1) {
+    try {
+      return await action();
+    } catch (error) {
+      if (!BUSY.has(error.code) || i >= delays.length) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delays[i]));
+    }
+  }
+}
+
+async function readOrNull(ops, file) {
+  try {
+    return await ops.readFile(file);
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+async function relativeFiles(dir) {
+  try {
+    return (await listFiles(dir)).map((f) => path.relative(dir, f).split(path.sep).join('/'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+/**
+ * Put `from` at `to`. A plain rename is atomic, but Windows refuses it while the
+ * target is open. For the start page that is the only way (`keepName`): the
+ * server reads it in one go, so retrying is enough and the name is never empty.
+ * Other files can stay open for the length of a slow download; moving the open
+ * file aside is allowed then. The aside name starts with a dot (never served)
+ * and the final cleanup deletes it.
+ */
+async function replaceFile(ops, from, to, delays, { keepName = false } = {}) {
+  try {
+    await retry(() => ops.rename(from, to), delays);
+    return;
+  } catch (error) {
+    if (keepName || !BUSY.has(error.code)) throw error;
+  }
+  const aside = path.join(path.dirname(to), `.${path.basename(to)}.old-${process.pid}-${Date.now()}`);
+  await retry(() => ops.rename(to, aside), delays);
+  try {
+    await retry(() => ops.rename(from, to), delays);
+  } catch (error) {
+    await retry(() => ops.rename(aside, to), delays);
+    throw error;
+  }
+  await ops.rm(aside, { force: true }).catch(() => {});
+}
+
+async function removeEmptyDirs(ops, dir, isRoot = true) {
+  for (const entry of await ops.readdir(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) await removeEmptyDirs(ops, path.join(dir, entry.name), false);
+  }
+  if (!isRoot && (await ops.readdir(dir)).length === 0) await ops.rmdir(dir);
+}
+
+/**
+ * The ordered list of changes for steps 1 to 3: `move` = take the staged file,
+ * otherwise remove a compressed variant the new build no longer writes (the
+ * server would keep sending the old bytes through it).
+ */
+async function planChanges(ops, stagingDir, distDir, staged) {
+  const live = new Map((await relativeFiles(distDir)).map((rel) => [fold(rel), rel]));
+  const additions = [];
+  const replacements = [];
+  for (const rel of staged) {
+    if (SHELL.includes(rel) || rel === MARKER) continue;
+    const before = live.has(fold(rel)) ? await readOrNull(ops, path.join(distDir, rel)) : null;
+    if (before && before.equals(await ops.readFile(path.join(stagingDir, rel)))) continue;
+    // A new variant of an existing file takes effect at once, so it counts as a change.
+    const isNew = !before && !live.has(fold(rel.replace(SIBLING, '')));
+    (isNew ? additions : replacements).push({ rel, move: true });
+  }
+  for (const rel of staged) {
+    if (rel.startsWith('index.html') || SIBLING.test(rel)) continue;
+    for (const variant of [`${rel}.br`, `${rel}.gz`]) {
+      if (!staged.has(variant) && live.has(fold(variant))) replacements.push({ rel: variant, move: false });
+    }
+  }
+  // Originals before their compressed variants.
+  replacements.sort((a, b) => SIBLING.test(a.rel) - SIBLING.test(b.rel));
+  const shell = SHELL.filter((rel) => staged.has(rel) || live.has(fold(rel))).map((rel) => ({
+    rel,
+    move: staged.has(rel),
+  }));
+  const marker = live.has(MARKER) ? [{ rel: MARKER, move: false }] : [];
+  return [...marker, ...additions, ...replacements, ...shell];
+}
+
+/** Apply steps 1 to 3; on failure put back what was there and throw. */
+async function applyChanges(ops, stagingDir, distDir, changes, delays) {
+  const done = [];
+  try {
+    for (const { rel, move } of changes) {
+      const to = path.join(distDir, rel);
+      const before = await readOrNull(ops, to);
+      if (move) {
+        await ops.mkdir(path.dirname(to), { recursive: true });
+        await replaceFile(ops, path.join(stagingDir, rel), to, delays, { keepName: SHELL.includes(rel) });
+      } else {
+        await retry(() => ops.rm(to, { force: true }), delays);
+      }
+      done.push({ rel, before });
+    }
+  } catch (error) {
+    const stuck = [];
+    for (const { rel, before } of done.reverse()) {
+      const to = path.join(distDir, rel);
+      try {
+        if (!before) {
+          await retry(() => ops.rm(to, { force: true }), delays);
+          continue;
+        }
+        const tmp = path.join(path.dirname(to), `.${path.basename(to)}.restore-${process.pid}`);
+        await ops.writeFile(tmp, before);
+        await replaceFile(ops, tmp, to, delays, { keepName: SHELL.includes(rel) });
+      } catch {
+        stuck.push(rel);
+      }
+    }
+    // The staged files were partly moved out: never leave that looking like a checked build.
+    await ops.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
+    const state = stuck.length
+      ? `${distDir} could NOT be restored completely (check ${stuck.join(', ')}); build again`
+      : `${distDir} was not changed`;
+    throw new Error(`could not switch to the new build (${error.message}); ${state}`, { cause: error });
+  }
+}
+
+/**
+ * @param {string} stagingDir finished and checked build
+ * @param {string} distDir the folder the server serves
+ * @param {{ prune?: boolean }} [options] `prune: false` keeps files the build did not write
+ * @returns {Promise<{ warnings: string[] }>}
+ */
+export async function promoteDist(
+  stagingDir,
+  distDir,
+  { prune = true, ops = fsp, delays = DELAYS, log = console.warn } = {},
+) {
+  const staged = new Set(await relativeFiles(stagingDir));
+  if (!staged.has('index.html')) {
+    throw new Error(`no index.html in ${stagingDir}; ${distDir} was not changed`);
+  }
+  await ops.mkdir(distDir, { recursive: true });
+  const changes = await planChanges(ops, stagingDir, distDir, staged);
+  await applyChanges(ops, stagingDir, distDir, changes, delays);
+
+  const warnings = [];
+  const warn = (message) => {
+    warnings.push(message);
+    log(`[delivery] WARNING: ${message}`);
+  };
+  try {
+    if (prune) {
+      const keep = new Set([...staged].map(fold));
+      for (const rel of await relativeFiles(distDir)) {
+        if (keep.has(fold(rel)) && rel !== MARKER) continue;
+        try {
+          await retry(() => ops.rm(path.join(distDir, rel), { force: true }), delays);
+        } catch (error) {
+          warn(`old file ${rel} is still in ${distDir} (${error.message}); the next build removes it`);
+        }
+      }
+      await removeEmptyDirs(ops, distDir);
+    }
+    if (staged.has(MARKER) && warnings.length === 0) {
+      await replaceFile(ops, path.join(stagingDir, MARKER), path.join(distDir, MARKER), delays);
+    }
+    await ops.rm(stagingDir, { recursive: true, force: true });
+  } catch (error) {
+    warn(`could not tidy up after the switch (${error.message})`);
+  }
+  return { warnings };
+}

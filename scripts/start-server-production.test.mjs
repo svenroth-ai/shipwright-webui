@@ -211,3 +211,10 @@ test('no stray hardcoded 3847 on a code line (only the $env:PORT default derivat
     `no 3847 literal may appear outside the $env:PORT default derivation; found: ${JSON.stringify(strays)}`,
   );
 });
+
+test('a failed client build says what happened to client/dist, the folder the running server serves', () => {
+  const message = codeLines.filter((l) => /CLIENT BUILD FAILED|client\/dist is unchanged|server\/dist was already rebuilt/.test(l)).join('\n');
+  assert.match(message, /client\/dist is unchanged/);
+  assert.match(message, /unless a \[delivery\] line above says otherwise/);
+  assert.match(message, /server\/dist was already rebuilt/);
+});

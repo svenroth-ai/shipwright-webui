@@ -5,11 +5,16 @@
  * (npm run build, the isolated E2E stack, CI, the bootstrapper). A throw in
  * `closeBundle` makes `vite build` exit non-zero. The marker is written only on
  * success; packaging refuses a dist without it.
+ *
+ * The bundle is written to `<outDir>.staging` and judged there; `outDir` (the
+ * folder the production server serves) only changes after every gate passed
+ * (iterate-2026-12-08-10-build-staging, see promote.mjs).
  */
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
 import { precompressDir } from './precompress.mjs';
 import { checkBudget, checkHashed, FIRST_LOAD_BUDGET_BYTES } from './bundle-budget.mjs';
+import { promoteDist } from './promote.mjs';
 
 export const MARKER_NAME = '.delivery.json';
 
@@ -34,27 +39,72 @@ export async function runDelivery(distDir, { budget = FIRST_LOAD_BUDGET_BYTES, l
   return marker;
 }
 
+/**
+ * Vite's own rule for deleting old files: only inside the project, unless asked
+ * for. Never in the project folder itself or a parent of it.
+ */
+export function mayPrune(root, target, emptyOutDir) {
+  const inside = (parent, child) => {
+    const rel = path.relative(parent, child);
+    return !rel.startsWith('..') && !path.isAbsolute(rel);
+  };
+  if (inside(target, root)) return false;
+  return emptyOutDir ?? inside(root, target);
+}
+
 export function deliveryPlugin(options = {}) {
   let outDir = 'dist';
+  let stagingDir = 'dist.staging';
   let root = process.cwd();
+  let emptyOutDir;
   let buildFailed = false;
   let emitted;
   return {
     name: 'shipwright-delivery',
     apply: 'build',
+    enforce: 'post',
+    config(userConfig) {
+      outDir = (userConfig.build?.outDir ?? 'dist').replace(/[\\/]+$/, '');
+      stagingDir = `${outDir}.staging`;
+      emptyOutDir = userConfig.build?.emptyOutDir;
+      // The staging folder is ours alone, so it is always emptied before a build.
+      return { build: { outDir: stagingDir, emptyOutDir: true } };
+    },
     configResolved(config) {
-      outDir = config.build.outDir;
       root = config.root;
     },
-    writeBundle(_options, bundle) {
-      emitted = new Set(Object.keys(bundle));
+    buildStart() {
+      buildFailed = false;
+      emitted = undefined;
     },
     buildEnd(error) {
       buildFailed = Boolean(error);
     },
+    // Runs only when every file was written; Vite calls closeBundle after a failed write too.
+    writeBundle: {
+      order: 'post',
+      sequential: true,
+      handler(_options, bundle) {
+        emitted = new Set(Object.keys(bundle));
+      },
+    },
     async closeBundle() {
-      if (buildFailed) return; // keep the real build error visible
-      await runDelivery(path.resolve(root, outDir), { ...options, emitted });
+      if (buildFailed || !emitted) return; // keep the real build error visible
+      const staging = path.resolve(root, stagingDir);
+      const target = path.resolve(root, outDir);
+      try {
+        await runDelivery(staging, { ...options, emitted });
+      } catch (error) {
+        error.message = `${error.message}\n[delivery] build gate failed: ${target} was not changed (the rejected build is in ${staging})`;
+        throw error;
+      }
+      try {
+        await promoteDist(staging, target, { prune: mayPrune(path.resolve(root), target, emptyOutDir) });
+      } catch (error) {
+        // The start scripts point at the `[delivery]` line for the state of the served folder.
+        error.message = `[delivery] ${error.message}`;
+        throw error;
+      }
     },
   };
 }
