@@ -26,6 +26,7 @@
 @import "./styles/safe-area.css";      /* side/top/bottom safe-area tokens + shell insets (FR-01.38) */
 @import "./styles/scrollbars.css";     /* thin translucent scrollbars (FR-01.38) */
 @import "./styles/shell.css";          /* phone tab bar, header fit, shell focus ring (FR-01.38) */
+@import "./styles/settings-pages.css"; /* Settings, Diagnostics and More, incl. their phone layout (FR-01.38) */
 @import "./styles/sheet.css";          /* bottom sheet / side panel, undo toast, segmented control */
 @import "./styles/touch.css";          /* pointer: coarse - 16px fields, 44px hit areas (FR-01.38) */
 

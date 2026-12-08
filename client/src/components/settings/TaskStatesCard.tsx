@@ -77,7 +77,7 @@ export function TaskStatesCard() {
     >
       <div>
         <h2 className="text-base font-semibold text-[var(--color-text)]">Task states</h2>
-        <p className="text-sm text-[var(--color-muted)]">
+        <p className="text-sm text-[var(--color-muted)]" data-settings-help="task-state-add">
           Your own words for where a task stands (e.g. Paused, Under review). Set per task in its
           Edit dialog or card menu and filter the board by them. Not to be confused with the
           <strong> session state</strong> (Active, Idle, …), which the app derives from Claude.
@@ -87,9 +87,9 @@ export function TaskStatesCard() {
       {isLoading && <p className="text-sm text-[var(--color-muted)]">Loading…</p>}
       {isError && <p className="text-sm text-[var(--color-danger,#b91c1c)]">Could not load the task states.</p>}
 
-      <ul className="flex flex-col gap-1.5" data-testid="task-states-list">
+      <ul className="ts-list" data-testid="task-states-list">
         {builtins.map((b) => (
-          <li key={b.id} className="flex items-center gap-2 opacity-70" data-testid={`task-state-builtin-${b.id}`}>
+          <li key={b.id} className="ts-row ts-row--fixed" data-testid={`task-state-builtin-${b.id}`}>
             <Lock size={13} aria-hidden className="text-[var(--color-muted)]" />
             <span className="rounded-full px-2 py-0.5 text-[12px] font-semibold" style={taskStateBadgeStyle(b.color)}>
               {b.label}
@@ -98,7 +98,7 @@ export function TaskStatesCard() {
           </li>
         ))}
         {rows.map((r, i) => (
-          <li key={r.id} className="flex flex-wrap items-center gap-2" data-testid={`task-state-row-${r.id}`}>
+          <li key={r.id} className="ts-row" data-testid={`task-state-row-${r.id}`}>
             <span
               className="h-3 w-3 shrink-0 rounded-full"
               style={{ backgroundColor: taskStateHex(r.color) }}
@@ -125,37 +125,39 @@ export function TaskStatesCard() {
                 </option>
               ))}
             </select>
-            <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="p-1 disabled:opacity-30 pointer-coarse:min-w-[44px]">
-              <ArrowUp size={14} />
-            </button>
-            <button
-              type="button"
-              aria-label="Move down"
-              disabled={i === rows.length - 1}
-              onClick={() => move(i, 1)}
-              className="p-1 disabled:opacity-30 pointer-coarse:min-w-[44px]"
-            >
-              <ArrowDown size={14} />
-            </button>
-            <button
-              type="button"
-              aria-label={`Delete ${r.label || "task state"}`}
-              onClick={() => edit(rows.filter((_, j) => j !== i))}
-              className="p-1 pointer-coarse:min-w-[44px] text-[var(--color-muted)] hover:text-[var(--color-danger,#b91c1c)]"
-              data-testid={`task-state-delete-${r.id}`}
-            >
-              <Trash2 size={14} />
-            </button>
+            <span className="ts-row-buttons">
+              <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="p-1 disabled:opacity-30 pointer-coarse:min-w-[44px]">
+                <ArrowUp size={14} />
+              </button>
+              <button
+                type="button"
+                aria-label="Move down"
+                disabled={i === rows.length - 1}
+                onClick={() => move(i, 1)}
+                className="p-1 disabled:opacity-30 pointer-coarse:min-w-[44px]"
+              >
+                <ArrowDown size={14} />
+              </button>
+              <button
+                type="button"
+                aria-label={`Delete ${r.label || "task state"}`}
+                onClick={() => edit(rows.filter((_, j) => j !== i))}
+                className="p-1 pointer-coarse:min-w-[44px] text-[var(--color-muted)] hover:text-[var(--color-danger,#b91c1c)]"
+                data-testid={`task-state-delete-${r.id}`}
+              >
+                <Trash2 size={14} />
+              </button>
+            </span>
           </li>
         ))}
       </ul>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="ts-foot">
         <button
           type="button"
           disabled={rows.length >= MAX_CUSTOM_TASK_STATES}
           onClick={() => edit([...rows, { id: `new-${crypto.randomUUID().slice(0, 8)}`, label: "", color: "slate" }])}
-          className="inline-flex items-center gap-1 rounded-[var(--radius-button,8px)] border border-[var(--color-border)] px-3 py-1 text-sm disabled:opacity-40"
+          className="inline-flex items-center justify-center gap-1 rounded-[var(--radius-button,8px)] border border-[var(--color-border)] px-3 py-1 text-sm disabled:opacity-40"
           data-testid="task-state-add"
         >
           <Plus size={14} /> Add state
@@ -176,12 +178,12 @@ export function TaskStatesCard() {
           {save.isPending ? "Saving…" : "Save"}
         </button>
         {invalid && dirty && (
-          <span className="text-xs text-[var(--color-danger,#b91c1c)]" data-testid="task-state-invalid">
+          <span className="ts-foot-note text-xs text-[var(--color-danger,#b91c1c)]" data-testid="task-state-invalid">
             Every state needs a unique name.
           </span>
         )}
-        {save.isError && <span className="text-xs text-[var(--color-danger,#b91c1c)]">{save.error.message}</span>}
-        {save.isSuccess && !dirty && <span className="text-xs text-[var(--color-muted)]">Saved.</span>}
+        {save.isError && <span className="ts-foot-note text-xs text-[var(--color-danger,#b91c1c)]">{save.error.message}</span>}
+        {save.isSuccess && !dirty && <span className="ts-foot-note text-xs text-[var(--color-muted)]">Saved.</span>}
       </div>
     </section>
   );

@@ -20,7 +20,7 @@ export function StandaloneViewCard() {
       data-testid="standalone-view-card"
     >
       <h2 className="text-base font-semibold text-[var(--color-text)]">Standalone view</h2>
-      <p className="text-sm text-[var(--color-muted)]">
+      <p className="text-sm text-[var(--color-muted)]" data-settings-help="standalone-view-toggle">
         Using the Command Center without Shipwright? Turn this on to hide the pages that only
         make sense for Shipwright projects.
       </p>

@@ -11,6 +11,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useStackProfiles } from "../../hooks/useStackProfiles";
+import { useWidthClass } from "../../hooks/useWidthClass";
 import {
   SOURCE_LABEL,
   createStackProfile,
@@ -34,6 +35,7 @@ export function StackProfilesCard({ projects }: { projects: Array<{ id: string; 
   const [scope, setScope] = useState<"user" | "project">("user");
   const [message, setMessage] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const phone = useWidthClass() === "compact";
 
   const outcome = query.data;
   const profiles: StackProfileEntry[] = outcome?.status === "ok" ? outcome.report.profiles : [];
@@ -68,6 +70,13 @@ export function StackProfilesCard({ projects }: { projects: Array<{ id: string; 
     border: "1px solid var(--color-border)", borderRadius: "var(--radius-input, 6px)",
   } as const;
 
+  // Phone: the naming rule stands above the fields it explains.
+  const nameHint = (
+    <span style={muted} data-settings-help="stack-profiles-name">
+      {NAME_HINT}
+    </span>
+  );
+
   return (
     <section
       className="flex flex-col gap-3"
@@ -80,7 +89,7 @@ export function StackProfilesCard({ projects }: { projects: Array<{ id: string; 
       <h2 className="font-semibold" style={{ fontSize: "15px", color: "var(--color-text)", margin: 0 }}>
         Stack profiles
       </h2>
-      <p style={{ ...muted, margin: 0 }}>
+      <p style={{ ...muted, margin: 0 }} data-settings-help="stack-profiles-project">
         A stack profile tells Shipwright how your app is built and run. Keep your own in{" "}
         <code>~/.shipwright/profiles/</code> (all projects) or <code>.shipwright/profiles/</code> in a project — they
         survive Shipwright updates.
@@ -122,7 +131,7 @@ export function StackProfilesCard({ projects }: { projects: Array<{ id: string; 
               {rows.map((p) => {
                 const result = checks[`${p.source}:${p.name}`];
                 return (
-                  <li key={`${p.source}:${p.name}`} data-testid={`stack-profile-${p.name}`} className="flex flex-wrap items-center gap-2" style={{ fontSize: "14px" }}>
+                  <li key={`${p.source}:${p.name}`} data-testid={`stack-profile-${p.name}`} className="settings-profile flex flex-wrap items-center gap-2" style={{ fontSize: "14px" }}>
                     <strong>{p.name}</strong>
                     {!p.valid ? <span data-testid={`stack-profile-invalid-${p.name}`} style={{ color: "var(--color-danger, #b3261e)" }}>⚠ Not usable: {p.error}</span> : <span style={muted}>{p.description ?? ""}</span>}
                     {result ? <span style={{ ...muted, color: result.state === "ok" ? "var(--color-success, #1a7f37)" : "var(--color-danger, #b3261e)" }}>{result.state === "ok" ? "✓ Valid" : `✗ ${result.error}`}</span> : null}
@@ -137,7 +146,8 @@ export function StackProfilesCard({ projects }: { projects: Array<{ id: string; 
 
       <div className="flex flex-col gap-2" style={{ borderTop: "1px solid var(--color-border)", paddingTop: "12px" }} data-testid="stack-profiles-create">
         <h3 className="font-medium" style={{ fontSize: "13px", margin: 0, color: "var(--color-text)" }}>Make your own from a built-in profile</h3>
-        <div className="flex flex-wrap items-end gap-2">
+        {phone ? nameHint : null}
+        <div className="settings-create flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1" style={muted}>Start from
             <select value={effectiveFrom} onChange={(e) => setFrom(e.target.value)} style={field} data-testid="stack-profiles-from">
               {bundled.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
@@ -154,7 +164,7 @@ export function StackProfilesCard({ projects }: { projects: Array<{ id: string; 
           </label>
           <button type="button" disabled={!canCreate} onClick={() => void create()} data-testid="stack-profiles-create-btn" style={{ ...field, opacity: canCreate ? 1 : 0.5 }}>Create</button>
         </div>
-        <span style={muted}>{NAME_HINT}</span>
+        {phone ? null : nameHint}
         {message ? <span role="status" data-testid="stack-profiles-message" style={{ ...muted, color: message.tone === "ok" ? "var(--color-success, #1a7f37)" : "var(--color-danger, #b3261e)" }}>{message.text}</span> : null}
       </div>
     </section>

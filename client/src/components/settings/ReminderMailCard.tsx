@@ -11,6 +11,7 @@
 import { useEffect, useState } from "react";
 
 import { useReminderMail, useSaveReminderMail, useSendReminderTestMail } from "../../hooks/useReminderMail";
+import { useWidthClass } from "../../hooks/useWidthClass";
 import { ReminderEngineStatus } from "./ReminderEngineStatus";
 import { ReminderMailFields, type MailForm } from "./ReminderMailFields";
 
@@ -23,6 +24,7 @@ export function ReminderMailCard() {
   const [form, setForm] = useState<MailForm | null>(null);
   const [clearPassword, setClearPassword] = useState(false);
   const [result, setResult] = useState<Result>(null);
+  const phone = useWidthClass() === "compact";
 
   // Seed once from the server; the WebUI address defaults to where this page was opened.
   useEffect(() => {
@@ -77,6 +79,22 @@ export function ReminderMailCard() {
   const passwordSet = data.passwordSet && !clearPassword;
   const err = data.settings.enabled ? data.status.error : null;
 
+  const saveButton = (
+    <button key="save" type="button" className="btn-primary" onClick={() => void onSave()} disabled={busy} data-testid="reminder-mail-save">
+      Save
+    </button>
+  );
+  const testButton = (
+    <button key="test" type="button" onClick={() => void onTest()} disabled={busy} data-testid="reminder-mail-test" style={testButtonStyle}>
+      Send test mail
+    </button>
+  );
+  const resultLine = (
+    <span key="result" role="status" data-testid="reminder-mail-result" data-settings-help="reminder-mail-save" style={{ fontSize: "13px", color: result?.tone === "error" ? "var(--color-danger, #b3261e)" : "var(--color-muted)", overflowWrap: "anywhere", minWidth: 0 }}>
+      {result?.text ?? 'Result shows here, e.g. "Test mail sent" or the exact failure.'}
+    </span>
+  );
+
   return (
     <section style={cardStyle} className="flex flex-col gap-3" data-testid="settings-reminder-mail">
       <div>
@@ -95,16 +113,9 @@ export function ReminderMailCard() {
           setClearPassword(true);
           setForm((f) => (f ? { ...f, password: "" } : f));
         }} />
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn-primary" onClick={() => void onSave()} disabled={busy} data-testid="reminder-mail-save">
-          Save
-        </button>
-        <button type="button" onClick={() => void onTest()} disabled={busy} data-testid="reminder-mail-test" style={testButtonStyle}>
-          Send test mail
-        </button>
-        <span role="status" data-testid="reminder-mail-result" style={{ fontSize: "13px", color: result?.tone === "error" ? "var(--color-danger, #b3261e)" : "var(--color-muted)", overflowWrap: "anywhere", minWidth: 0 }}>
-          {result?.text ?? 'Result shows here, e.g. "Test mail sent" or the exact failure.'}
-        </span>
+      <div className="settings-actions flex flex-wrap items-center gap-3">
+        {/* Phone: the result line explains the buttons, so it stands above them. */}
+        {phone ? [resultLine, testButton, saveButton] : [saveButton, testButton, resultLine]}
       </div>
     </section>
   );

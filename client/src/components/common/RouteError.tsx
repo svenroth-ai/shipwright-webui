@@ -4,7 +4,7 @@
  * so the navigation stays visible. The wording tells the two cases apart; the
  * error message sits in a collapsed <details> for whoever needs to report it.
  */
-import { useRouteError } from 'react-router-dom';
+import { isRouteErrorResponse, Link, useRouteError } from 'react-router-dom';
 import { isChunkLoadError } from '../../lib/lazyPage';
 
 function messageOf(error: unknown): string {
@@ -16,6 +16,8 @@ function messageOf(error: unknown): string {
 export function RouteError() {
   const error = useRouteError();
   const detail = messageOf(error);
+  // The root boundary also receives unknown addresses: reloading those cannot help.
+  const unknownAddress = isRouteErrorResponse(error) && error.status === 404;
   return (
     <div
       className="flex-1 min-h-0 flex flex-col items-center justify-center gap-4 p-6 text-center"
@@ -23,19 +25,27 @@ export function RouteError() {
       data-testid="route-error"
     >
       <p>
-        {isChunkLoadError(error)
-          ? 'This screen could not be loaded. Reload to try again.'
-          : 'This screen ran into an error. Reload to try again.'}
+        {unknownAddress
+          ? 'This page does not exist.'
+          : isChunkLoadError(error)
+            ? 'This screen could not be loaded. Reload to try again.'
+            : 'This screen ran into an error. Reload to try again.'}
       </p>
       {detail && (
         <details className="max-w-full text-sm text-[var(--muted)]" data-testid="route-error-detail">
-          <summary className="cursor-pointer">Details</summary>
+          <summary className="cursor-pointer pointer-coarse:min-h-11 pointer-coarse:py-3">Details</summary>
           <p className="mt-2 break-words">{detail}</p>
         </details>
       )}
-      <button type="button" className="btn-primary" onClick={() => window.location.reload()}>
-        Reload
-      </button>
+      {unknownAddress ? (
+        <Link to="/" className="btn-primary">
+          Open the Task Board
+        </Link>
+      ) : (
+        <button type="button" className="btn-primary" onClick={() => window.location.reload()}>
+          Reload
+        </button>
+      )}
     </div>
   );
 }

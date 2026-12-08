@@ -21,6 +21,7 @@ import {
   getAppearancePref,
   setAppearancePref,
 } from "../../lib/terminalPrefs";
+import { useWidthClass } from "../../hooks/useWidthClass";
 import type { AppearancePref } from "../../lib/terminalAppearance";
 import {
   isGpuAccelerationEnabled,
@@ -47,6 +48,7 @@ export function TerminalSettingsCard() {
     isGpuAccelerationEnabled(),
   );
   const [queryOverride] = useState<boolean>(() => isRendererOverriddenByQuery());
+  const phone = useWidthClass() === "compact";
 
   const changeAppearance = (next: AppearancePref): void => {
     // Persist + emit the same-tab change event so an already-open terminal
@@ -61,6 +63,40 @@ export function TerminalSettingsCard() {
     setGpuAccelerationEnabled(next);
     setGpuEnabledState(next);
   };
+
+  const gpuSwitch = (
+    <label
+      key="switch"
+      className="flex items-center gap-2 font-medium"
+      style={{ fontSize: "14px", color: "var(--color-text)" }}
+    >
+      <input
+        type="checkbox"
+        checked={gpuEnabled}
+        onChange={(e) => changeGpu(e.target.checked)}
+        data-testid="settings-terminal-gpu-checkbox"
+      />
+      Use GPU acceleration
+    </label>
+  );
+  const gpuHelp = (
+    <span key="help" style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-terminal-gpu-checkbox">
+      Off by default. GPU drawing is faster on very fast output, but its
+      glyph cache can corrupt — the cause of the terminal showing wrong or
+      smeared letters. Leave this off unless you specifically want the
+      speed. <strong>Applies the next time you open a terminal.</strong>
+      {queryOverride ? (
+        <>
+          {" "}
+          <strong data-testid="settings-terminal-gpu-override-note">
+            A <code>?terminalRenderer=</code> link is currently overriding
+            this setting — remove it from the address bar for this checkbox
+            to take effect.
+          </strong>
+        </>
+      ) : null}
+    </span>
+  );
 
   return (
     <section
@@ -92,7 +128,7 @@ export function TerminalSettingsCard() {
         >
           Appearance
         </span>
-        <span style={{ fontSize: "13px", color: "var(--color-muted)" }}>
+        <span style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-terminal-appearance-select">
           Terminal light/dark theme. <strong>Auto</strong> mirrors the theme
           you picked in Claude Code (<code>/theme</code>) — so a light Claude
           theme renders on a light terminal instead of black-on-black. Applies
@@ -122,40 +158,14 @@ export function TerminalSettingsCard() {
         </select>
       </label>
 
-      <label
+      <div
         className="flex flex-col gap-[6px]"
         style={{ marginTop: "12px" }}
         data-testid="settings-terminal-gpu"
       >
-        <span
-          className="flex items-center gap-2 font-medium"
-          style={{ fontSize: "14px", color: "var(--color-text)" }}
-        >
-          <input
-            type="checkbox"
-            checked={gpuEnabled}
-            onChange={(e) => changeGpu(e.target.checked)}
-            data-testid="settings-terminal-gpu-checkbox"
-          />
-          Use GPU acceleration
-        </span>
-        <span style={{ fontSize: "13px", color: "var(--color-muted)" }}>
-          Off by default. GPU drawing is faster on very fast output, but its
-          glyph cache can corrupt — the cause of the terminal showing wrong or
-          smeared letters. Leave this off unless you specifically want the
-          speed. <strong>Applies the next time you open a terminal.</strong>
-          {queryOverride ? (
-            <>
-              {" "}
-              <strong data-testid="settings-terminal-gpu-override-note">
-                A <code>?terminalRenderer=</code> link is currently overriding
-                this setting — remove it from the address bar for this checkbox
-                to take effect.
-              </strong>
-            </>
-          ) : null}
-        </span>
-      </label>
+        {/* Wide: tick box, then its help. Phone: help first, the tick box below. */}
+        {phone ? [gpuHelp, gpuSwitch] : [gpuSwitch, gpuHelp]}
+      </div>
     </section>
   );
 }

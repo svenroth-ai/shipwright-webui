@@ -2,20 +2,21 @@
  * Diagnostics — CLI version gate + launcher availability + session counts.
  * Backed by GET /api/diagnostics.
  *
- * iterate 3.7k (Sven UAT 2026-04-22): restyled to match Projects / Inbox /
- * Settings — full-bleed surface header strip + .page-container body +
- * warm-beige palette tokens. Previously used neutral-* / red-* / green-*
- * Tailwind defaults, which looked unstyled against the rest of the app.
+ * Three cards (Versions, Claude CLI, Sessions) with one name/value row per fact,
+ * rows separated by hairlines; on a phone the value moves to the right edge and
+ * the title bar gets a back arrow to More (styles/settings-pages.css).
  * Load-bearing testids preserved (`diagnostics-page`, `diagnostics-error`,
  * `cli-supported-badge`).
  */
 
 import type { ReactNode } from "react";
 import { useDiagnostics } from "../hooks/useDiagnostics";
+import { useWidthClass } from "../hooks/useWidthClass";
 import { PageHead } from "../components/common/PageHead";
 
 export default function DiagnosticsPage() {
   const { data, error, isLoading } = useDiagnostics();
+  const phone = useWidthClass() === "compact";
 
   return (
     <div
@@ -23,11 +24,15 @@ export default function DiagnosticsPage() {
       data-testid="diagnostics-page"
     >
       {/* A05: shared <PageHead> — 92px anthracite bar, uniform across pages. */}
-      <PageHead title="Diagnostics" testId="diagnostics-header" />
+      <PageHead
+        title="Diagnostics"
+        testId="diagnostics-header"
+        back={phone ? { to: "/more", label: "Back to More" } : undefined}
+      />
 
       <div className="flex-1 overflow-y-auto">
         <div
-          className="page-container w-full"
+          className="page-container phone-gutter w-full"
           style={{ paddingTop: "24px", paddingBottom: "24px" }}
         >
           {isLoading ? (
@@ -61,7 +66,18 @@ export default function DiagnosticsPage() {
                 />
               </Section>
 
-              <Section title="Claude CLI">
+              <Section
+                title="Claude CLI"
+                note={
+                  data.claudeCli.supported ? null : (
+                    <div className="diag-note" data-testid="cli-upgrade-hint">
+                      Install / upgrade the Claude CLI:{" "}
+                      <code>claude install latest</code>. Version ≥{" "}
+                      <code>{data.claudeCli.minSupported}</code> is required.
+                    </div>
+                  )
+                }
+              >
                 <KV
                   label="Detected"
                   value={data.claudeCli.raw || "(not found on PATH)"}
@@ -99,22 +115,6 @@ export default function DiagnosticsPage() {
                     </span>
                   }
                 />
-                {!data.claudeCli.supported && (
-                  <div
-                    className="rounded-[var(--radius-button)] text-[12px]"
-                    style={{
-                      marginTop: "8px",
-                      padding: "10px 14px",
-                      background: "var(--color-warning-bg)",
-                      color: "var(--color-warning-text)",
-                      border: "1px solid var(--color-warning)",
-                    }}
-                  >
-                    Install / upgrade the Claude CLI:{" "}
-                    <code>claude install latest</code>. Version ≥{" "}
-                    <code>{data.claudeCli.minSupported}</code> is required.
-                  </div>
-                )}
               </Section>
 
               <Section title="Sessions">
@@ -131,48 +131,21 @@ export default function DiagnosticsPage() {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
   return (
-    <section
-      className="rounded-[var(--radius-card)]"
-      style={{
-        background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
-        padding: "18px 22px",
-      }}
-    >
-      <h2
-        className="font-semibold uppercase tracking-[0.06em]"
-        style={{
-          fontSize: "12px",
-          color: "var(--color-muted)",
-          marginBottom: "12px",
-        }}
-      >
-        {title}
-      </h2>
-      <div className="flex flex-col" style={{ gap: "8px" }}>
-        {children}
-      </div>
+    <section className="diag-card">
+      <h2 className="diag-title">{title}</h2>
+      <dl className="diag-rows">{children}</dl>
+      {note}
     </section>
   );
 }
 
 function KV({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex items-baseline" style={{ gap: "12px" }}>
-      <span
-        className="shrink-0 text-[12px]"
-        style={{ width: "170px", color: "var(--color-muted)" }}
-      >
-        {label}
-      </span>
-      <span
-        className="text-[13px]"
-        style={{ color: "var(--color-text)" }}
-      >
-        {value}
-      </span>
+    <div className="diag-row">
+      <dt>{label}</dt>
+      <dd>{value}</dd>
     </div>
   );
 }

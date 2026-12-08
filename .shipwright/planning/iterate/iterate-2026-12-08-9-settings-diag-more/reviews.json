@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-08-9-settings-diag-more",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "risk /",
+          "file": null,
+          "line": null,
+          "finding": "Verify the reorder only happens on media-query transitions, not per render; consider `matchMedia` + CSS class toggle so React never re-renders the tree on resize, and add a test for focus retention across a breakpoint change.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk /",
+          "file": null,
+          "line": null,
+          "finding": "Either scroll-to/anchor the named card on wide screens, or make the wide layout show only the named card when the URL names one, falling back to all cards on bare `/settings`. Keep the history model consistent across widths.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk /",
+          "file": null,
+          "line": null,
+          "finding": "State the mechanism explicitly and test reload-on-`/settings/x` → Back should go to `/settings`, not out of the app.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach /",
+          "file": null,
+          "line": null,
+          "finding": "Include desktop screenshots/baseline diffs for Settings and Diagnostics in review so \"hairline rows\" changes are seen, not just described.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case /",
+          "file": null,
+          "line": null,
+          "finding": "Add focus handling on the compact route transition, plus reduced-motion rendering (already a rule — assert it in the 390 Playwright spec).",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case /",
+          "file": null,
+          "line": null,
+          "finding": "Summaries should be best-effort: fail/slow queries render an empty summary, not a broken row.",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T06:07:24.153096+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] **Findings**\n\n- **Category: risk / Severity: high** — DOM reordering at compact width, even with stable keys, will lose input focus and text-selection state mid-interaction when the layout flips (e.g., rotation, window resize, or a controlled component whose value triggers a re-render at the breakpoint boundary). Keys prevent state loss on remount, but the moved element loses focus, and typing near the breakpoint can feel broken.\n  **Suggestion:** Verify the reorder only happens on media-query transitions, not per render; consider `matchMedia` + CSS class toggle so React never re-renders the tree on resize, and add a test for focus retention across a breakpoint change.\n\n- **Category: risk / Severity: medium** — The `settings/:section` route renders \"every card as before, whatever the address\" on wide screens. That means the URL promises one card but the screen shows all of them — stale/confusing history entries (Back from desktop Settings takes you to `/settings/mail` showing all cards, then another Back). Deep links also can't target a card on desktop.\n  **Suggestion:** Either scroll-to/anchor the named card on wide screens, or make the wide layout show only the named card when the URL names one, falling back to all cards on bare `/settings`. Keep the history model consistent across widths.\n\n- **Category: risk / Severity: medium** — \"Back arrow … history step when opened from its parent, otherwise replace\" requires detecting how the user arrived. The common heuristic (location.key !== 'default') is fragile with page reloads and direct navigations.\n  **Suggestion:** State the mechanism explicitly and test reload-on-`/settings/x` → Back should go to `/settings`, not out of the app.\n\n- **Category: approach / Severity: medium** — Step 4 makes task-state hairlines edge-to-edge \"at every width,\" and step 5 restyles Diagnostics desktop. The rules say desktop keeps today's arrangement; only what the scope names changes. The scope *does* name task states and Di […truncated]\n\n[openai] 1. **Approach · Medium**  \n   **Finding** — Switching between the Settings list, a single card, and the full desktop page can remount a form when the viewport crosses the breakpoint. Stable keys preserve identity only within the same parent. A phone rotation or window resize could discard unsaved input or interrupt an in-flight save.  \n   **Suggestion** — Use one DOM order wherever it fits the desktop layout and let CSS handle stacking. Keep the active card under the same React parent across layout changes where possible. Test resizing with a dirty field and a pending save.\n\n2. **Edge case · Medium**  \n   **Finding** — The Back rule needs a reliable way to distinguish navigation from the Settings list from a direct link or browser Forward. The plan also leaves unknown section IDs unresolved, which could strand a phone user on an empty detail screen.  \n   **Suggestion** — Record the parent when opening a card from the list and use that marker for the title-bar Back action. Replace with `/settings` for direct entries and unknown IDs. Test browser Back and Forward, and return focus to the originating row when it is available.\n\n3. **Approach · Medium**  \n   **Finding** — One-line Settings summaries add data dependencies that the redesign does not require. If a card currently fetches only when mounted, the compact list could start every card query on entry and need additional loading and error states.  \n   **Suggestion** — Reuse the existing list styles or row component and start with card names and icons. If summaries are retained, source them from data already available on entry and keep each row usable when its summary is unavailable.\n\n4. **Dependency · Medium**  \n   **Finding** — A root `errorElement` replaces the failed route element. The existing error screen could fail too if it relies on providers or layout mounted inside the shell.  \n   **Suggestion** — Verify that the error screen renders independently of the shell. Trigger a shell render failure i […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T06:07:24.006586+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T06:06:17.880834+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

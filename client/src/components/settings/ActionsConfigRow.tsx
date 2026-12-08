@@ -124,11 +124,11 @@ export function ActionsConfigRow({
         background: "var(--inset)",
       }}
     >
-      <div className="flex items-center justify-between" style={{ gap: "12px" }}>
+      <div className={`flex items-center justify-between${hideProjectHeader ? "" : " settings-action-row"}`} style={{ gap: "12px" }}>
         {hideProjectHeader ? (
           <StateBadge testId={`actions-config-state-${project.id}`} state={sourceState} />
         ) : (
-          <div className="flex flex-col" style={{ minWidth: 0, flex: 1 }}>
+          <div className="flex flex-col" style={{ minWidth: 0, flex: 1 }} data-settings-help={`actions-config-reset-${project.id}`}>
             <div className="flex items-center" style={{ gap: "8px" }}>
               <span
                 className="font-semibold"
@@ -155,7 +155,7 @@ export function ActionsConfigRow({
           </div>
         )}
 
-        <div className="flex items-center" style={{ gap: "8px" }}>
+        <div className="flex flex-wrap items-center" style={{ gap: "8px" }}>
           <label
             // pointer-coarse:min-h-[44px] — touch-target floor (iterate-2026-
             // 09-09-phone-touch-targets-plus-cta audit; the inline `style`

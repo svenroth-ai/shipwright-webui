@@ -6,6 +6,7 @@
  */
 import { RuntimeToggle, type RuntimeValue } from "../external/RuntimeToggle";
 import type { GlobalSettings } from "../../types/settings";
+import { useWidthClass } from "../../hooks/useWidthClass";
 
 type IntegrationMode = NonNullable<GlobalSettings["codexIntegrationMode"]>;
 type Availability = NonNullable<GlobalSettings["codexAvailability"]>;
@@ -55,6 +56,39 @@ export function CodexSettingsCardFields({
   stallError: string | null;
   minStallTimeoutMinutes: number;
 }) {
+  const phone = useWidthClass() === "compact";
+  const modeSelect = (
+    <select
+      key="select"
+      value={integrationMode}
+      onChange={(e) => changeIntegrationMode(e.target.value as IntegrationMode)}
+      data-testid="settings-codex-integration-mode-select"
+      style={selectStyle}
+    >
+      <option value="light">Codex Light</option>
+      <option value="codextender">Codextender</option>
+    </select>
+  );
+  // iterate-2026-09-26-runtime-badge-and-leads-gate: moved here from every
+  // individual task's Runtime field — this is a global posture of the "Codex
+  // Light" mechanism, worth stating once where the mechanism is chosen, not
+  // repeated on every task. Shown whenever Codex Light is active and Codex is
+  // reachable at all (Claude-only makes the limitation moot).
+  const limitationHint =
+    integrationMode === "light" ? (
+      <p
+        key="hint"
+        className="mt-1 text-[13px] text-[var(--color-muted)]"
+        data-testid="settings-codex-light-limitation-hint"
+        data-settings-help="settings-codex-integration-mode-select"
+      >
+        Codex Light doesn't support campaign or multi-phase pipeline
+        launches yet. Use{" "}
+        {availability === "codex_only" ? "Codex" : "Claude or Codex"} over
+        Codextender for those.
+      </p>
+    ) : null;
+
   return (
     <>
       <div
@@ -65,7 +99,7 @@ export function CodexSettingsCardFields({
         <span className="font-medium" style={{ fontSize: "14px", color: "var(--color-text)" }}>
           Which runtimes can a task use
         </span>
-        <span style={{ fontSize: "13px", color: "var(--color-muted)" }}>
+        <span style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-codex-availability-select">
           "Both" shows a Claude/Codex choice on every task. "Claude only"
           hides Codex everywhere. "Codex only" forces every new task onto
           Codex — useful when Claude's quota is exhausted and you don't want
@@ -113,39 +147,15 @@ export function CodexSettingsCardFields({
           <span className="font-medium" style={{ fontSize: "14px", color: "var(--color-text)" }}>
             How a Codex task actually runs
           </span>
-          <span style={{ fontSize: "13px", color: "var(--color-muted)" }}>
+          <span style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-codex-integration-mode-select">
             "Codex Light" runs the real Codex CLI in its own terminal.
             "Codextender" instead runs a normal Claude session pointed at your
             Codex-plan subscription through a local proxy you start yourself —
             same Claude/Codex UX either way, just a different setup happens in
             the background.
           </span>
-          <select
-            value={integrationMode}
-            onChange={(e) => changeIntegrationMode(e.target.value as IntegrationMode)}
-            data-testid="settings-codex-integration-mode-select"
-            style={selectStyle}
-          >
-            <option value="light">Codex Light</option>
-            <option value="codextender">Codextender</option>
-          </select>
-          {/* iterate-2026-09-26-runtime-badge-and-leads-gate: moved here from
-              every individual task's Runtime field — this is a global posture
-              of the "Codex Light" mechanism, worth stating once where the
-              mechanism is chosen, not repeated on every task. Shown whenever
-              Codex Light is active and Codex is reachable at all (Claude-only
-              makes the limitation moot). */}
-          {integrationMode === "light" && (
-            <p
-              className="mt-1 text-[13px] text-[var(--color-muted)]"
-              data-testid="settings-codex-light-limitation-hint"
-            >
-              Codex Light doesn't support campaign or multi-phase pipeline
-              launches yet. Use{" "}
-              {availability === "codex_only" ? "Codex" : "Claude or Codex"} over
-              Codextender for those.
-            </p>
-          )}
+          {/* Phone: the limitation explains the choice, so it stands above it. */}
+          {phone ? [limitationHint, modeSelect] : [modeSelect, limitationHint]}
         </div>
 
         {integrationMode === "codextender" && (
@@ -157,7 +167,7 @@ export function CodexSettingsCardFields({
             <span className="font-medium" style={{ fontSize: "14px", color: "var(--color-text)" }}>
               Codextender proxy port
             </span>
-            <span style={{ fontSize: "13px", color: "var(--color-muted)" }}>
+            <span style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-codextender-port-input">
               The port your local Codextender proxy is listening on
               (`codextender --port {defaultPort}`).
             </span>
@@ -180,7 +190,7 @@ export function CodexSettingsCardFields({
           <span className="font-medium" style={{ fontSize: "14px", color: "var(--color-text)" }}>
             Codex stall timeout (minutes)
           </span>
-          <span style={{ fontSize: "13px", color: "var(--color-muted)" }}>
+          <span style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-codex-stall-timeout-input">
             How long a Codex task's terminal can go silent before Shipwright
             checks in and, if the work genuinely isn't done, sends a nudge.
             Minimum {minStallTimeoutMinutes} minutes.

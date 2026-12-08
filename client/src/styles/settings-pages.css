@@ -1,0 +1,120 @@
+/* ============================================================================
+   SETTINGS, DIAGNOSTICS, MORE (FR-01.38, campaign mobile-app unit 9).
+   Phone rules key on html[data-width="compact"] (set by MainLayout).
+   ============================================================================ */
+
+/* the page gutter shrinks on a phone */
+html[data-width="compact"] .phone-gutter { padding-left: 16px; padding-right: 16px; }
+
+/* ── Task states: light rows with hairlines inside the card (20px padding) ── */
+.ts-list { display: flex; flex-direction: column; margin: 0 -20px; }
+.ts-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 20px;
+  border-top: 1px solid var(--color-border);
+}
+.ts-row--fixed { color: var(--color-muted); }
+.ts-row-buttons { display: flex; align-items: center; gap: 8px; }
+.ts-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: -12px -20px 0;
+  padding: 12px 20px 0;
+  border-top: 1px solid var(--color-border);
+}
+html[data-width="compact"] .ts-row input { flex: 1 1 calc(100% - 20px); width: auto; min-width: 0; }
+html[data-width="compact"] .ts-row select { flex: 1 1 0; }
+html[data-width="compact"] .ts-row-buttons { margin-left: auto; gap: 4px; }
+html[data-width="compact"] .ts-foot { flex-direction: column; align-items: stretch; }
+html[data-width="compact"] .ts-foot > button { width: 100%; min-height: 48px; }
+html[data-width="compact"] .ts-foot-note { order: -1; }
+
+/* ── Settings on a phone: controls below their text, never beside it ──────── */
+html[data-width="compact"] .settings-password { flex-direction: column; align-items: stretch; }
+html[data-width="compact"] .settings-password > input { flex: none; max-width: none !important; }
+html[data-width="compact"] .settings-password > button { align-self: flex-start; }
+html[data-width="compact"] .settings-actions { flex-direction: column; align-items: stretch; }
+html[data-width="compact"] .settings-actions > button { width: 100%; height: 48px !important; }
+html[data-width="compact"] .settings-profile { flex-direction: column; align-items: stretch; gap: 4px; }
+html[data-width="compact"] .settings-profile + .settings-profile { padding-top: 8px; border-top: 1px solid var(--color-border); }
+html[data-width="compact"] .settings-profile > button { align-self: flex-start; margin-left: 0 !important; }
+html[data-width="compact"] .settings-create { flex-direction: column; align-items: stretch; }
+html[data-width="compact"] .settings-action-row { flex-direction: column; align-items: stretch; }
+
+/* ── Diagnostics: one card per topic, one hairline row per fact ──────────── */
+.diag-card {
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+.diag-title {
+  margin: 0;
+  padding: 12px 22px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.diag-rows { margin: 0; }
+.diag-row { display: flex; align-items: baseline; gap: 12px; padding: 10px 22px; }
+.diag-row + .diag-row { border-top: 1px solid var(--color-border); }
+.diag-row dt { flex: none; width: 170px; font-size: 12px; color: var(--color-muted); }
+.diag-row dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 13px; color: var(--color-text); }
+.diag-note {
+  margin: 0 16px 16px;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--color-warning-text);
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-button);
+}
+html[data-width="compact"] .diag-title { padding: 12px 16px; }
+html[data-width="compact"] .diag-row { justify-content: space-between; align-items: center; min-height: 48px; padding: 10px 16px; }
+html[data-width="compact"] .diag-row dt { width: auto; flex: 0 1 auto; font-size: 14px; }
+html[data-width="compact"] .diag-row dd { text-align: right; font-size: 14px; font-weight: 500; }
+html[data-width="compact"] .diag-note { margin-top: 12px; font-size: 13px; }
+
+/* ── More: brand band and group captions on the photo ────────────────────── */
+.more-column { display: flex; flex-direction: column; gap: 8px; max-width: 720px; }
+.more-band {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 112px;
+  padding: 16px;
+  background: var(--taupe);
+  border: 1px solid var(--taupe-line);
+  border-radius: var(--radius-card, 12px);
+}
+.more-brand { font-size: 17px; font-weight: 600; color: #fff; }
+.more-versions { font-size: 12px; color: rgba(255, 255, 255, .78); overflow-wrap: anywhere; }
+.more-group {
+  margin: 8px 0 0;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .86);
+}
+.more-warn {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
