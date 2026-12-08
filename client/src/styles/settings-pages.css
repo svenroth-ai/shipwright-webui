@@ -16,6 +16,7 @@ html[data-width="compact"] .phone-gutter { padding-left: 16px; padding-right: 16
 }
 html[data-width="compact"] .settings-seg > .sw-seg { max-width: none; }
 html[data-width="compact"] .settings-action-row :is(label, button) { font-size: 14px !important; }
+/* negative margins undo the gap of the card's inline flex column; they go when those styles move to classes */
 html:not([data-width="compact"]) .settings-intro--4 { margin-top: -8px !important; }
 html:not([data-width="compact"]) .settings-intro--0 { margin-top: -12px !important; }
 

@@ -36,4 +36,15 @@
   input.sw-switch[type="checkbox"]:checked { background: var(--color-text); }
   input.sw-switch[type="checkbox"]:checked::before { transform: translateX(20px); }
   input.sw-switch[type="checkbox"]:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  input.sw-switch[type="checkbox"]:disabled { opacity: .45; cursor: default; }
+}
+
+/* forced colours drop backgrounds and shadows: draw track and knob in system colours */
+@media (pointer: coarse) and (forced-colors: active) {
+  input.sw-switch[type="checkbox"] { background: Canvas; border: 1px solid CanvasText; }
+  input.sw-switch[type="checkbox"]::before { top: 1px; left: 1px; background: CanvasText; }
+  input.sw-switch[type="checkbox"]:checked { background: Highlight; border-color: Highlight; }
+  input.sw-switch[type="checkbox"]:checked::before { background: HighlightText; }
+  input.sw-switch[type="checkbox"]:disabled { border-color: GrayText; }
+  input.sw-switch[type="checkbox"]:disabled::before { background: GrayText; }
 }

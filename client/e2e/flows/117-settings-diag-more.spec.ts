@@ -5,9 +5,10 @@
  * arrow; every control sits below its help text; 16px fields; Diagnostics and
  * More fit the width. Tablet and desktop keep every card on one page.
  */
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { cleanupBoard, seedBoard, type BoardFixture } from "../helpers/board-fixture";
 import { measure } from "../helpers/touch-measure";
+import { endsAboveTabBar, helpAboveControl, open, overflow, touchRules } from "../helpers/settings-measure";
 
 const PHONE = { width: 390, height: 844 };
 const TABLET = { width: 820, height: 1180 };
@@ -31,72 +32,6 @@ test.afterEach(async ({ request }) => {
   await cleanupBoard(request, board);
   board = undefined;
 });
-
-async function open(page: Page, url: string): Promise<void> {
-  await page.goto(url);
-  await expect(page.getByTestId("main-scroll-container")).toBeVisible();
-  await page.waitForLoadState("networkidle").catch(() => {});
-}
-
-/** Names every help text whose control does not start below it, and how many pairs were seen. */
-function helpAboveControl(page: Page): Promise<{ pairs: number; offenders: string[] }> {
-  return page.evaluate(() => {
-    const offenders: string[] = [];
-    let pairs = 0;
-    for (const help of document.querySelectorAll<HTMLElement>("[data-settings-help]")) {
-      const key = help.dataset.settingsHelp!;
-      const control = document.getElementById(key) ?? document.querySelector(`[data-testid="${key}"]`);
-      if (!control) {
-        offenders.push(`${key}: no control with this id or test id`);
-        continue;
-      }
-      pairs++;
-      const gap = control.getBoundingClientRect().top - help.getBoundingClientRect().bottom;
-      if (gap < -0.5) offenders.push(`${key}: starts ${Math.round(-gap)}px above the end of its help`);
-    }
-    return { pairs, offenders };
-  });
-}
-
-function overflow(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const out: string[] = [];
-    if (document.documentElement.scrollWidth > innerWidth) out.push("page scrolls sideways");
-    const root = document.querySelector('[data-testid="main-scroll-container"]')!;
-    for (const el of root.querySelectorAll<HTMLElement>("*")) {
-      const s = getComputedStyle(el);
-      if (/(auto|scroll)/.test(s.overflowY) && el.scrollWidth > el.clientWidth + 1) {
-        out.push(`${el.dataset.testid ?? el.className} scrolls sideways`);
-      }
-      const r = el.getBoundingClientRect();
-      if (r.width > 1 && r.right > innerWidth + 0.5) out.push(`${el.dataset.testid ?? el.tagName} ends at ${r.right}`);
-    }
-    return out;
-  });
-}
-
-async function touchRules(page: Page): Promise<void> {
-  expect(await measure(page, "smallText(12)")).toEqual([]);
-  expect(await measure(page, "smallFields(16)")).toEqual([]);
-  expect(await measure(page, "smallTargets(44)")).toEqual([]);
-}
-
-/** The end of the page's scroller can be brought above the tab bar. */
-async function endsAboveTabBar(page: Page): Promise<void> {
-  const bottoms = await page.evaluate(() => {
-    const barTop = document.querySelector('[data-testid="tab-bar"]')!.getBoundingClientRect().top;
-    const shell = document.querySelector('[data-testid="main-scroll-container"]')!;
-    return [...shell.querySelectorAll<HTMLElement>("*")]
-      .filter((el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.tagName !== "TEXTAREA")
-      .map((s) => {
-        s.scrollTop = s.scrollHeight;
-        const last = [...s.children].filter((c) => c.getBoundingClientRect().height > 0).pop();
-        return (last?.getBoundingClientRect().bottom ?? 0) - barTop;
-      });
-  });
-  expect(bottoms.length).toBeGreaterThan(0);
-  for (const past of bottoms) expect(past).toBeLessThanOrEqual(0.5);
-}
 
 test.describe("phone", { tag: ["@FR-01.38"] }, () => {
   test.use({ hasTouch: true, isMobile: true, viewport: PHONE });
@@ -145,8 +80,46 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
     await expect(page.getByTestId("standalone-view-card")).toBeVisible();
     await expect(page.locator("#reminder-mail-recipient")).toHaveValue("typed@example.test");
     await page.setViewportSize(PHONE);
-    await expect(page.getByTestId("standalone-view-card")).toHaveCount(0);
+    await expect(page.getByTestId("standalone-view-card")).toBeHidden();
     await expect(page.locator("#reminder-mail-recipient")).toHaveValue("typed@example.test");
+  });
+
+  test("typing on a landscape phone survives turning to the upright list and back", async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await open(page, "/settings");
+    await page.locator("#reminder-mail-recipient").fill("typed@example.test");
+    await page.getByTestId("task-state-add").click();
+    await page.locator('[data-testid^="task-state-label-new-"]').fill("Waiting on client");
+    await page.setViewportSize(PHONE);
+    await expect(page.getByRole("list", { name: "Settings groups" })).toBeVisible();
+    for (const [, , testId] of CARDS) await expect(page.getByTestId(testId)).toBeHidden();
+    await expect(page.getByRole("textbox")).toHaveCount(0);
+    expect(await overflow(page)).toEqual([]);
+    await touchRules(page);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(page.locator("#reminder-mail-recipient")).toHaveValue("typed@example.test");
+    await expect(page.locator('[data-testid^="task-state-label-new-"]')).toHaveValue("Waiting on client");
+  });
+
+  test("touching the GPU help does not flip the setting, and the help describes the switch", async ({ page }) => {
+    await open(page, "/settings/terminal");
+    const box = page.getByTestId("settings-terminal-gpu-checkbox");
+    await page.locator('[data-settings-help="settings-terminal-gpu-checkbox"]').tap();
+    await expect(box).not.toBeChecked();
+    await expect(box).toHaveAccessibleName("Use GPU acceleration");
+    await expect(box).toHaveAccessibleDescription(/Off by default/);
+  });
+
+  test("in forced colours the switch keeps a drawn track and knob", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await open(page, "/settings/terminal");
+    const look = await page.getByTestId("settings-terminal-gpu-checkbox").evaluate((el) => ({
+      border: getComputedStyle(el).borderTopWidth,
+      track: getComputedStyle(el).backgroundColor,
+      knob: getComputedStyle(el, "::before").backgroundColor,
+    }));
+    expect(look.border).toBe("1px");
+    expect(look.knob).not.toBe(look.track);
   });
 
   test("a long unbroken value on Diagnostics wraps instead of widening the screen", async ({ page }) => {

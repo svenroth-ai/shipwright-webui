@@ -26,7 +26,7 @@
  * Phone (FR-01.38): `/settings` is a list of the cards and `/settings/<id>`
  * shows one of them, with a back arrow. Wider screens show every card.
  */
-import { Fragment, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 
 import { useProjects } from "../hooks/useProjects";
@@ -70,6 +70,14 @@ export default function SettingsPage() {
   // An unknown or hidden card id falls back to the phone's list.
   const open = phone ? sections.find((s) => s.id === section) : undefined;
   const list = phone && !open;
+  // Cards a wide screen showed at this address stay mounted, hidden, when the
+  // phone turns upright, so a rotation never drops typed input. Going to another
+  // address lets them go, like leaving a page.
+  const address = section ?? "";
+  const [wideAt, setWideAt] = useState<string | null>(null);
+  const keptAt = !phone ? address : wideAt === address ? wideAt : null;
+  if (keptAt !== wideAt) setWideAt(keptAt);
+  const mounted = keptAt !== null ? sections : open ? [open] : [];
   // Each phone page starts at the top. Not a `key` on the body: that would remount
   // the cards, and drop typed input, when a rotation changes the width class.
   const body = useRef<HTMLDivElement>(null);
@@ -113,11 +121,16 @@ export default function SettingsPage() {
           className="page-container phone-gutter settings-cards flex flex-col gap-4"
           style={{ paddingTop: "24px", paddingBottom: "24px" }}
         >
-          {list ? (
-            <SettingsPhoneList projects={projects} standaloneView={standaloneView} />
-          ) : (
-            (open ? [open] : sections).map((s) => <Fragment key={s.id}>{CARDS[s.id](projects)}</Fragment>)
-          )}
+          {list && <SettingsPhoneList projects={projects} standaloneView={standaloneView} />}
+          {mounted.map((s) => {
+            const shown = !phone || s.id === open?.id;
+            // `contents` keeps the card the flex child; `hidden` takes it out of view, focus and the a11y tree.
+            return (
+              <div key={s.id} className={shown ? "contents" : undefined} hidden={!shown}>
+                {CARDS[s.id](projects)}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

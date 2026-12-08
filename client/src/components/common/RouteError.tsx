@@ -1,8 +1,10 @@
 /*
  * RouteError — what a screen shows when its code could not be loaded or it
- * threw while rendering (FR-01.38). Rendered by react-router inside the shell,
- * so the navigation stays visible. The wording tells the two cases apart; the
- * error message sits in a collapsed <details> for whoever needs to report it.
+ * threw while rendering (FR-01.38). It has two placements: on a page route it
+ * sits inside the shell, so the navigation stays visible; on the root route it
+ * replaces the whole shell (a crash of the shell itself, or an unknown address).
+ * The wording tells the cases apart; the error message sits in a collapsed
+ * <details> for whoever needs to report it.
  */
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router-dom';
 import { isChunkLoadError } from '../../lib/lazyPage';

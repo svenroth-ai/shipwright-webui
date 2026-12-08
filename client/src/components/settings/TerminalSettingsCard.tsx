@@ -71,6 +71,7 @@ export function TerminalSettingsCard() {
       id="settings-terminal-gpu-box"
       type="checkbox"
       className="sw-switch"
+      aria-describedby={phone ? "settings-terminal-gpu-help" : undefined}
       checked={gpuEnabled}
       onChange={(e) => changeGpu(e.target.checked)}
       data-testid="settings-terminal-gpu-checkbox"
@@ -82,9 +83,17 @@ export function TerminalSettingsCard() {
       Use GPU acceleration
     </label>
   );
+  // Wide: a second label, so a click on the help ticks the box. Phone: a plain
+  // description, so touching the text to scroll never flips the setting.
+  const HelpTag = phone ? "span" : "label";
   const gpuHelp = (
-    // A second label: a click on the help still ticks the box, and its text stays part of the box's name.
-    <label key="help" htmlFor="settings-terminal-gpu-box" style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-terminal-gpu-checkbox">
+    <HelpTag
+      key="help"
+      id="settings-terminal-gpu-help"
+      htmlFor={phone ? undefined : "settings-terminal-gpu-box"}
+      style={{ fontSize: "13px", color: "var(--color-muted)" }}
+      data-settings-help="settings-terminal-gpu-checkbox"
+    >
       Off by default. GPU drawing is faster on very fast output, but its
       glyph cache can corrupt — the cause of the terminal showing wrong or
       smeared letters. Leave this off unless you specifically want the
@@ -99,7 +108,7 @@ export function TerminalSettingsCard() {
           </strong>
         </>
       ) : null}
-    </label>
+    </HelpTag>
   );
 
   return (
