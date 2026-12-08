@@ -135,6 +135,7 @@ test.describe("Mobile visual fixes — Board toolbar", () => {
 
   // iterate-2026-12-08-14-shared-elements: a phone has ONE "+" for a single
   // project too; the labelled half and the caret are gone.
+  // @covers FR-01.38
   test("the single-project '+' is a square icon-only 44px button with an accessible name", async ({ page, request }) => {
     const project = await seedProject(request, { name: "a20-split-icon-only", adopted: true });
     try {
@@ -157,6 +158,7 @@ test.describe("Mobile visual fixes — Board toolbar", () => {
 
   // iterate-2026-12-08-14-shared-elements: plain Claude moved from the phone
   // title bar into the "+" menu; its entry keeps the 44px floor.
+  // @covers FR-01.38
   test("Plain Claude's entry in the phone '+' menu clears the 44px floor", async ({ page, request }) => {
     const project = await seedProject(request, { name: "a20-plain-claude-touch", adopted: true });
     try {

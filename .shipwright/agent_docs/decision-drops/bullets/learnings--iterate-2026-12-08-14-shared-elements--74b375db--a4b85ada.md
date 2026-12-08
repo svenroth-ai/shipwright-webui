@@ -1,0 +1,1 @@
+- (2026-12-09) build — An app-wide label size cannot be checked by grepping classes: probe computed font-size of every boxed button per route, and watch equal-specificity touch vs compact rules where source order wins. [-> iterate-2026-12-08-14-shared-elements]

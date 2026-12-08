@@ -1,0 +1,113 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-08-14-shared-elements",
+    "date": "2026-12-09",
+    "unit": {
+      "status": "passed",
+      "passed": 12636,
+      "skipped": 52,
+      "total": 12688
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 152,
+      "skipped": 0,
+      "total": 152
+    },
+    "design_fidelity": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Touch button labels 16px semi-bold; mouse unchanged",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-shared-elements.spec.ts PASSED"
+        },
+        {
+          "behavior": "State label is a grey pill with a coloured dot on touch",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-shared-elements.spec.ts PASSED"
+        },
+        {
+          "behavior": "Form fields get a darker border on touch; error frames stay",
+          "disposition": "tested",
+          "evidence": "client/src/styles/touch-scope.test.ts PASSED; client/e2e/flows/119-shared-elements.spec.ts PASSED"
+        },
+        {
+          "behavior": "Back arrow without tile and accent on the active bottom-bar entry",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-shared-elements.spec.ts PASSED"
+        },
+        {
+          "behavior": "Tablet rail shows labelled entries",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-shared-elements.spec.ts PASSED"
+        },
+        {
+          "behavior": "Phone header: title, search and one plus holding plain Claude and preview",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/CreateControls.phone.test.tsx PASSED; client/e2e/flows/119-shared-elements.spec.ts PASSED"
+        },
+        {
+          "behavior": "All-projects plus offers plain Claude",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/CreateControls.phone.test.tsx PASSED"
+        },
+        {
+          "behavior": "Preview cannot be started twice while starting",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/CreateControls.phone.test.tsx PASSED"
+        },
+        {
+          "behavior": "Delete wording warns only when a session may run",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/ConfirmDeleteDialog.test.tsx PASSED"
+        },
+        {
+          "behavior": "Touch sheets never style a mouse desktop",
+          "disposition": "tested",
+          "evidence": "client/src/styles/touch-scope.test.ts PASSED; client/e2e/flows/119-shared-elements.spec.ts PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 10,
+        "tested": 10,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 6,
+        "covered_acs": 6
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e -- e2e/flows/119-shared e2e/flows/113-mobile e2e/flows/90-phone e2e/flows/90b- e2e/flows/A20- e2e/flows/tablet-mobile-polish e2e/flows/118- e2e/flows/118b- e2e/flows/116- e2e/flows/116b- e2e/flows/117- e2e/flows/117b- e2e/flows/41-delete e2e/flows/90-all-projects e2e/flows/inbox-triage-look e2e/flows/mobile-triage-spacing --reporter=line,json",
+      "exit_code": 0,
+      "tests_run": 152,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--14\\.shipwright\\runs\\iterate-2026-12-08-14-shared-elements\\surface_verification.log",
+      "timestamp": "2026-12-08T23:33:26.774Z",
+      "attempts": 1
+    }
+  }
+}
