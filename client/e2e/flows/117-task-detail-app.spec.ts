@@ -2,10 +2,11 @@
  * Spec 117 — Task Detail on phone, tablet and desktop (FR-01.38, mobile-app
  * unit 3, iterate-2026-12-08-3-task-detail).
  *
- * Phone: Mission | Terminal | Files | Info, the terminal socket survives every
- * switch, the header menu is a sheet, the terminal keys sit in two rows, a
- * tapped file opens the viewer.
- * Tablet: the terminal is at least 480px wide.
+ * Phone: Mission | Terminal | Files | Info in the dark title bar, the status on
+ * the title row, the terminal socket survives every switch, the header menu is a
+ * sheet, the terminal keys sit in two rows, a tapped file opens the viewer.
+ * Upright tablet: the same layout at full width. Landscape tablet: columns with
+ * the terminal at least 480px wide, Grade / Tests / Serves under the title.
  * Any width 600-1440: no clipped tab label, no sideways scrolling.
  * Ship's Log: an entry opens the task on Mission.
  */
@@ -107,10 +108,24 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
 
     await page.getByTestId("pane-tab-info").tap();
     await expect(page.getByTestId("record-rail")).toBeVisible();
+    await expect(page.getByTestId("mission-panel-info").getByTestId("mission-instruments")).toBeVisible();
     await expect(page.getByTestId("mission-open-ships-log")).toBeVisible();
     await expect(page.getByText("Environment", { exact: true })).toBeVisible();
     expect(await measure(page, "smallText(12)")).toEqual([]);
     expect(await measure(page, "smallTargets(44)")).toEqual([]);
+  });
+
+  test("one dark title bar: status on the title row, tabs directly under it", async ({ page }) => {
+    await openTask(page);
+    const title = (await page.getByTestId("task-detail-title-row").boundingBox())!;
+    const badge = (await page.getByTestId("task-state-badge").boundingBox())!;
+    expect(badge.y).toBeGreaterThanOrEqual(title.y - 1);
+    expect(badge.y + badge.height).toBeLessThanOrEqual(title.y + title.height + 1);
+    const header = (await page.getByTestId("task-detail-header").boundingBox())!;
+    const tabs = (await page.getByTestId("phone-task-tabs").boundingBox())!;
+    expect(Math.abs(tabs.y - (header.y + header.height))).toBeLessThanOrEqual(1);
+    const ground = (id: string) => page.getByTestId(id).evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(await ground("phone-task-tabs")).toBe(await ground("task-detail-header"));
   });
 
   test("a tapped file opens the viewer, with a way back", async ({ page }) => {
@@ -128,6 +143,7 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
     await page.getByTestId("task-detail-menu-trigger").tap();
     await expect(page.getByTestId("task-detail-menu")).toHaveClass(/sw-sheet--bottom/);
     await expect(page.getByTestId("task-detail-menu-move-project")).toBeVisible();
+    await expect(page.getByTestId("task-detail-menu").locator(".sw-actions > button").last()).toHaveText("Delete task");
     expect(await measure(page, "smallTargets(44)")).toEqual([]);
     await page.getByTestId("task-detail-menu-rename").tap();
     await expect(page.getByTestId("task-detail-menu")).toHaveCount(0);
@@ -144,21 +160,52 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
   });
 });
 
+test.describe("upright tablet", { tag: ["@FR-01.38"] }, () => {
+  test.use({ hasTouch: true, viewport: { width: 820, height: 1180 } });
+
+  test("820px gets the four tabs at full width, the icon rail and no side column", async ({ page }) => {
+    const ws = terminalSockets(page);
+    await openTask(page);
+    await expect(page.getByTestId("phone-task-tabs").getByRole("radio")).toHaveText(["Mission", "Terminal", "Files", "Info"]);
+    await expect(page.getByTestId("mission-tabrow")).toHaveCount(0);
+    await expect(page.locator(".xterm").first()).toBeVisible({ timeout: 30_000 });
+    await expect.poll(ws.open, { timeout: 30_000 }).toBe(1);
+    const main = await page.getByTestId("task-detail-page").evaluate((el) => el.getBoundingClientRect().width);
+    expect(main).toBeLessThan(820); // the icon rail stays
+    const width = () => page.getByTestId("pane-center").evaluate((el) => el.getBoundingClientRect().width);
+    await expect.poll(width).toBeGreaterThanOrEqual(main - 2);
+    await expect(page.getByTestId("viewer-toggle")).toHaveCount(0);
+    expect(await noSidewaysScroll(page)).toBeLessThanOrEqual(0);
+    expect(await measure(page, "smallText(12)")).toEqual([]);
+
+    // Turning the tablet switches to columns without a second terminal socket.
+    const count = ws.sockets.length;
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await expect(page.getByTestId("mission-tabrow")).toBeVisible();
+    await expect.poll(width).toBeGreaterThanOrEqual(480);
+    expect(ws.sockets.length).toBe(count);
+  });
+});
+
 for (const viewport of [
-  { width: 820, height: 1180 },
+  { width: 1024, height: 768 },
   { width: 1180, height: 820 },
 ]) {
   test.describe(`tablet ${viewport.width}x${viewport.height}`, { tag: ["@FR-01.38"] }, () => {
     test.use({ hasTouch: true, viewport });
 
-    test(`${viewport.width}px: the terminal is at least 480px wide and the side panel opens`, async ({ page }) => {
+    test(`${viewport.width}px: the terminal is at least 480px wide and the side panel is open`, async ({ page }) => {
       await openTask(page);
       await expect(page.locator(".xterm").first()).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId("phone-task-tabs")).toHaveCount(0);
       const width = () => page.getByTestId("pane-center").evaluate((el) => el.getBoundingClientRect().width);
       await expect.poll(width).toBeGreaterThanOrEqual(480);
+      await expect(page.getByTestId("ft-side-seg-info")).toBeVisible();
       expect(await noSidewaysScroll(page)).toBeLessThanOrEqual(0);
       expect(await measure(page, "smallText(12)")).toEqual([]);
+      const title = (await page.getByTestId("task-detail-title-row").boundingBox())!;
+      const chips = (await page.getByTestId("mission-instruments").boundingBox())!;
+      expect(chips.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
       // The scrollback notice shows once the task has stored output: print first, then reattach.
       const printed = () => page.locator(".xterm-rows").first().innerText().then((text) => text.trim().length);
       await expect.poll(printed, { timeout: 30_000 }).toBeGreaterThan(0);
@@ -172,26 +219,6 @@ for (const viewport of [
       const keysTop = (await page.getByTestId("terminal-key-bar").boundingBox())!.y;
       const box = (await notice.boundingBox())!;
       expect(box.y + box.height).toBeLessThanOrEqual(keysTop);
-
-      if (viewport.width === 820) {
-        await expect(page.getByTestId("ft-side-seg-files")).toBeHidden();
-        await page.getByTestId("viewer-toggle").tap();
-        // The card lies over the terminal; the terminal keeps its width.
-        await expect.poll(width).toBeGreaterThanOrEqual(480);
-        const card = (await page.getByTestId("pane-right").boundingBox())!;
-        const term = (await page.getByTestId("pane-center").boundingBox())!;
-        expect(Math.round(card.width)).toBe(280);
-        expect(card.x).toBeLessThan(term.x + term.width);
-        await expect(page.getByTestId("splitter-right")).toBeHidden();
-        const rightmost = await keys.evaluateAll((els) => Math.max(...els.map((el) => el.getBoundingClientRect().right)));
-        expect(rightmost).toBeLessThanOrEqual(card.x);
-        await page.getByTestId("ft-side-seg-files").tap();
-        await page.getByTestId("folder-tree-row-notes.md").tap();
-        await expect(page.getByTestId("ft-side-seg-viewer")).toHaveAttribute("aria-checked", "true");
-      } else {
-        await expect(page.getByTestId("ft-side-seg-info")).toBeVisible();
-        await expect(page.getByTestId("folder-tree-row-notes.md")).toBeVisible();
-      }
     });
   });
 }
@@ -211,7 +238,10 @@ test.describe("desktop", { tag: ["@FR-01.38"] }, () => {
     await openTask(page);
     for (const width of [600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      for (const tab of ["mission-tab-files", "mission-tab-mission"]) {
+      // An upright narrow window has the four task tabs instead of the two.
+      const upright = width < 900;
+      await expect(page.getByTestId("phone-task-tabs")).toHaveCount(upright ? 1 : 0);
+      for (const tab of [upright ? "pane-tab-terminal" : "mission-tab-files", "mission-tab-mission"]) {
         await page.getByTestId(tab).click();
         // The panel library applies a new column size a frame later: judge the settled layout.
         await expect

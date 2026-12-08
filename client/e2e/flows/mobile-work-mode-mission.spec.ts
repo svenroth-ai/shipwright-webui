@@ -41,7 +41,7 @@ test.describe("Mobile work mode — Mission tabs", () => {
     await expect(page.getByTestId("artifact-panel")).toHaveCount(0);
     await expect(page.getByTestId("pane-tab-info")).toHaveAttribute("aria-checked", "true");
 
-    await page.setViewportSize({ width: 820, height: 900 });
+    await page.setViewportSize({ width: 960, height: 700 }); // columns need a landscape tablet
     await page.getByTestId("mission-tab-mission").click();
     await expect(page.getByTestId("mission-compact-tabs").getByRole("tab")).toHaveText(["Overview", "Activity", "Info"]);
     const shiplog = page.getByTestId("mission-open-ships-log");

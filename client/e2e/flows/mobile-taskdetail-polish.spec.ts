@@ -34,20 +34,12 @@ test.afterEach(async ({ request }) => {
 });
 
 // @covers FR-01.38
-test("description toggle sits on the SAME row as the status pill", async ({ page }) => {
+test("the description is in Info, not in the title bar", async ({ page }) => {
   await page.goto(`/tasks/${task.taskId}`);
-  const row = page.getByTestId("task-detail-mobile-status-row");
-  await expect(row).toBeVisible({ timeout: 35_000 });
-  const toggle = page.getByTestId("task-description-toggle");
-  const t = await toggle.boundingBox();
-  const r = await row.boundingBox();
-  expect(t && r).toBeTruthy();
-  // One line: the toggle is inside the row box and the row is a single line tall.
-  expect(t!.y).toBeGreaterThanOrEqual(r!.y - 1);
-  expect(t!.y + t!.height).toBeLessThanOrEqual(r!.y + r!.height + 1);
-  expect(r!.height).toBeLessThan(60);
-  await toggle.click();
-  await expect(page.getByTestId("task-description-body")).toBeVisible();
+  await expect(page.getByTestId("phone-task-tabs")).toBeVisible({ timeout: 35_000 });
+  await expect(page.getByTestId("task-description-toggle")).toHaveCount(0);
+  await page.getByTestId("pane-tab-info").click();
+  await expect(page.getByTestId("mission-task-brief")).toHaveText("Brief for the polish spec");
 });
 
 // @covers FR-01.38

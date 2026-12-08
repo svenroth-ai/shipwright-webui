@@ -3,7 +3,10 @@
  * (HeaderMenuItems) and as a bottom sheet on a phone (HeaderMenuSheet).
  * Test ids are load-bearing: Playwright specs target every one of them.
  */
-import { ChevronUp, Clipboard, Folder, Pencil, SquarePen, Trash2, Undo2, X, type LucideIcon } from "lucide-react";
+import {
+  ArrowLeft, Check, Clipboard, Folder, Info, Pencil, RefreshCw, SlidersHorizontal, Square,
+  Terminal, Trash2, Undo2, type LucideIcon,
+} from "lucide-react";
 
 import type { ExternalTask } from "../../../lib/externalApi";
 import { isInProgressState } from "../../../lib/taskLifecycle";
@@ -48,27 +51,26 @@ export function headerMenuEntries(p: HeaderMenuItemsProps): HeaderMenuEntry[] {
   const done = p.task.state === "done";
   const entries: (HeaderMenuEntry | false)[] = [
     { id: "rename", label: "Rename", icon: Pencil, run: p.onRename },
-    { id: "edit-task", label: "Edit task", icon: SquarePen, run: p.onEditTask },
+    { id: "edit-task", label: "Edit task", icon: SlidersHorizontal, run: p.onEditTask },
     { id: "copy-uuid", label: "Copy session UUID", icon: Clipboard, run: p.onCopyUuid, when: "frame", copies: true },
     p.task.state !== "draft" && {
-      id: "copy-resume-command", label: "Copy Resume command", icon: Clipboard, run: p.onCopyResumeCommand, when: "frame", copies: true,
+      id: "copy-resume-command", label: "Copy Resume command", icon: Terminal, run: p.onCopyResumeCommand, when: "frame", copies: true,
     },
     { id: "move-project", label: "Move to project…", icon: Folder, run: p.onOpenProjectPicker, when: "delayed" },
-    isInProgressState(p.task.state) && { id: "backlog", label: "Move to Backlog", icon: Undo2, run: p.onMoveToBacklog },
+    isInProgressState(p.task.state) && { id: "backlog", label: "Move to Backlog", icon: ArrowLeft, run: p.onMoveToBacklog },
     // done → draft (session preserved, so the header CTA becomes Resume).
     done && { id: "reopen", label: "Re-open", icon: Undo2, run: p.onReopen },
-    { id: "close", label: "Close task", icon: X, run: p.onClose, disabled: done },
-    { id: "stop-terminal", label: "Stop terminal session", icon: X, run: p.onStopTerminal },
-    { id: "delete", label: "Delete task", icon: Trash2, run: p.onDeleteClick, danger: true },
-    { id: "clear-history", label: "Clear terminal history", icon: Trash2, run: p.onOpenClearHistory, when: "frame", danger: true },
+    { id: "close", label: "Close task", icon: Check, run: p.onClose, disabled: done },
+    { id: "stop-terminal", label: "Stop terminal session", icon: Square, run: p.onStopTerminal },
     {
-      id: "toggle-debug", label: p.showDebug ? "Hide session details" : "Show session details", icon: ChevronUp,
-      run: p.onToggleDebug, keepOpen: true, muted: true, separatorBefore: true,
+      id: "clear-history", label: "Clear terminal history", icon: RefreshCw, run: p.onOpenClearHistory, when: "frame",
+      separatorBefore: true,
     },
+    {
+      id: "toggle-debug", label: p.showDebug ? "Hide session details" : "Show session details", icon: Info,
+      run: p.onToggleDebug, keepOpen: true,
+    },
+    { id: "delete", label: "Delete task", icon: Trash2, run: p.onDeleteClick, danger: true },
   ];
-  const list = entries.filter((e): e is HeaderMenuEntry => e !== false);
-  // The block after "Move to project" is separated once, whatever its first entry is.
-  const move = list.findIndex((e) => e.id === "move-project");
-  list[move + 1].separatorBefore = true;
-  return list;
+  return entries.filter((e): e is HeaderMenuEntry => e !== false);
 }

@@ -188,7 +188,7 @@ test.describe("Tablet / mobile polish", () => {
   });
 
   // @covers FR-01.38
-  test("phone task detail: no maximize icon, description is a plain unfold, tree rows are touch-sized", async ({
+  test("phone task detail: no maximize icon, description is in Info, tree rows are touch-sized", async ({
     browser,
     request,
   }) => {
@@ -206,16 +206,8 @@ test.describe("Tablet / mobile polish", () => {
 
     await expect(page.getByTestId("terminal-maximize")).toHaveCount(0);
 
-    const toggle = page.getByTestId("task-description-toggle");
-    await expect(toggle).toBeVisible();
-    const style = await toggle.evaluate((el) => {
-      const s = getComputedStyle(el);
-      return { radius: s.borderTopLeftRadius, border: s.borderTopWidth };
-    });
-    expect(style.border, "no pill outline").toBe("0px");
-    expect(style.radius, "no pill shape").toBe("0px");
-    await toggle.click();
-    await expect(page.getByTestId("task-description-body")).toContainText("The brief");
+    await page.getByTestId("pane-tab-info").click();
+    await expect(page.getByTestId("mission-task-brief")).toContainText("The brief");
 
     await page.getByTestId("pane-tab-left").click();
     const row = page.getByTestId("folder-tree-row-README.md");

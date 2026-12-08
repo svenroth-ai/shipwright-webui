@@ -147,6 +147,8 @@ interface Props {
   runLive?: boolean;
   /** Phone: "state" is the stage block alone, "about" is everything else. */
   part?: "state" | "about";
+  /** Phone: the task's own brief, which the title bar has no room for. */
+  description?: string | null;
 }
 
 export function MissionLeftPanel({
@@ -156,6 +158,7 @@ export function MissionLeftPanel({
   artifacts,
   runLive = false,
   part,
+  description,
 }: Props) {
   const { businessSummary, stage, stageActivity, stageComplete, nodes, campaign } = model;
   // A confirmed merge means the whole lifecycle finished — light every step,
@@ -175,6 +178,7 @@ export function MissionLeftPanel({
         <p className="ml-summary" data-testid="mission-summary">
           {businessSummary ?? "Waiting for the session to describe its work."}
         </p>
+        {description && <p className="ml-brief" data-testid="mission-task-brief">{description}</p>}
       </section>}
 
       {part !== "about" && <section className="ml-block">

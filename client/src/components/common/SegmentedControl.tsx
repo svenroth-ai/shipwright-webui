@@ -18,9 +18,11 @@ interface Props<T extends string> {
   /** Accessible name of the group. */
   label: string;
   testId?: string;
+  /** "dark": the same control on the anthracite title bar. */
+  tone?: "dark";
 }
 
-export function SegmentedControl<T extends string>({ options, value, onChange, label, testId }: Props<T>) {
+export function SegmentedControl<T extends string>({ options, value, onChange, label, testId, tone }: Props<T>) {
   const ref = useRef<HTMLDivElement>(null);
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -34,7 +36,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
   };
 
   return (
-    <div ref={ref} role="radiogroup" aria-label={label} className="sw-seg" data-testid={testId} onKeyDown={onKeyDown}>
+    <div ref={ref} role="radiogroup" aria-label={label} className={tone ? "sw-seg sw-seg--dark" : "sw-seg"} data-testid={testId} onKeyDown={onKeyDown}>
       {options.map((o) => (
         <button
           key={o.value}

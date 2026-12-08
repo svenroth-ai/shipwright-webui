@@ -7,9 +7,9 @@
  *   - Sidebar rails across the whole compact band, not just phones (AC-2).
  *   - Board columns become a flush, internally-scrollable swipe carousel at
  *     tablet (justify-start) at ≥1024px (P3).
- *   - Task detail shows the tablet columns (mobile-app unit 3 replaced the
- *     compact tab bar from 600px up), and the
- *     embedded terminal survives a live breakpoint crossing (P1b).
+ *   - Task detail shows the tablet columns in landscape (an upright tablet has
+ *     the four task tabs, spec 117), and the embedded terminal survives a live
+ *     breakpoint crossing (P1b).
  *
  * iterate-2026-09-06-tablet-ipad-ux-pass added the tablet-width task-title
  * truncation case below (AC-2/AC-4): a long title single-line-truncates
@@ -31,6 +31,7 @@ import { cleanupBoard, seedBoard, type BoardFixture } from "../helpers/board-fix
 
 const TABLET = { width: 820, height: 1180 }; // iPad portrait — compact band
 const DESKTOP = { width: 1280, height: 800 }; // full desktop
+const LANDSCAPE = { width: 960, height: 700 }; // compact band with columns
 
 // Long enough that, unbounded, it would wrap across many lines at every
 // viewport tested below (mirrors the AC-4b live-browser finding: 5 full
@@ -102,6 +103,7 @@ test.describe("Tablet responsive — compact (≤1023px)", () => {
     const cwd = await makeTaskCwd();
     const taskId = await createTask(request, cwd, "tablet-detail-smoke");
     try {
+      await page.setViewportSize(LANDSCAPE);
       await page.goto(`/tasks/${taskId}`);
       await expect(page.getByTestId("task-detail-page")).toBeVisible();
       await expect(page.getByTestId("viewer-toggle")).toBeVisible();
@@ -128,6 +130,7 @@ test.describe("Tablet responsive — compact (≤1023px)", () => {
     const cwd = await makeTaskCwd();
     const taskId = await createTask(request, cwd, "tablet-width-guard");
     try {
+      await page.setViewportSize(LANDSCAPE);
       await page.goto(`/tasks/${taskId}`);
       await expect(page.getByTestId("viewer-toggle")).toBeVisible();
       const readWidths = () =>

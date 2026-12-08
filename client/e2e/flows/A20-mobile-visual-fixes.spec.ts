@@ -50,15 +50,15 @@ test.describe("Mobile visual fixes — Task Detail header", () => {
     task = undefined;
   });
 
-  test("back-arrow, title row and actions cluster don't overlap the status-pills row", async ({ page, request }) => {
+  test("the status sits on the title row and does not overlap the actions", async ({ page, request }) => {
     task = await seedTask(request, { title: "A20 header overlap" });
     await page.goto(`/tasks/${task.taskId}`);
     await expect(page.getByTestId("task-detail-header")).toBeVisible();
 
-    const topRowBottom = (await page.getByTestId("task-detail-actions").boundingBox())!.y
-      + (await page.getByTestId("task-detail-actions").boundingBox())!.height;
-    const statusRowTop = (await page.getByTestId("task-detail-mobile-status-row").boundingBox())!.y;
-    expect(statusRowTop, "status row must start at/after the actions row ends").toBeGreaterThanOrEqual(topRowBottom - 1);
+    await expect(page.getByTestId("task-detail-title-row").getByTestId("task-state-badge")).toBeVisible();
+    const badge = (await page.getByTestId("task-state-badge").boundingBox())!;
+    const actions = (await page.getByTestId("task-detail-actions").boundingBox())!;
+    expect(badge.x + badge.width, "status must end before the actions start").toBeLessThanOrEqual(actions.x + 1);
 
     // Back-arrow is a real 44px touch target (regression: an earlier pass of
     // this restructure shrank it to 40px — h-10 w-10 — caught in self-review).

@@ -49,14 +49,14 @@ export function TaskDetailThreePane({
 }: Props) {
   const layout = useThreePaneLayout();
   const { phone: compact, tablet } = useTaskDetailLayout();
-  // Tablet: the right card follows the column plan until the user asks (transient,
-  // never written to the persisted `rightCollapsed` desktop preference).
-  const [tabletRightChoice, setTabletRightChoice] = useState<boolean | null>(null);
+  // Tablet: the right card starts open; hiding it is transient and never written
+  // to the persisted `rightCollapsed` desktop preference.
+  const [tabletRightOpen, setTabletRightOpen] = useState(true);
   const lastViewerRequest = useRef(viewerRequestKey);
   useEffect(() => {
     if (viewerRequestKey === lastViewerRequest.current) return;
     lastViewerRequest.current = viewerRequestKey;
-    if (tablet) setTabletRightChoice(true);
+    if (tablet) setTabletRightOpen(true);
     // Desktop: opening a file reveals a collapsed right card so the file is never invisible.
     else if (!compact && layout.rightCollapsed) layout.toggleRightCollapsed();
   }, [viewerRequestKey, tablet, compact, layout.rightCollapsed, layout.toggleRightCollapsed]);
@@ -92,21 +92,17 @@ export function TaskDetailThreePane({
   const maxed = layout.maximized;
   const plan = tablet ? tabletColumnPlan(measuredWidth, SPLITTER_GUTTER_PX) : null;
   const filesInRight = plan?.filesInRight ?? false;
-  // A new column plan (rotation, resize) starts from its own default again.
-  const planKey = plan ? `${plan.filesInRight}:${plan.rightStartsOpen}` : "";
-  const [choiceKey, setChoiceKey] = useState(planKey);
-  if (choiceKey !== planKey) {
-    setChoiceKey(planKey);
-    setTabletRightChoice(null);
+  // A new column plan (rotation, resize) starts with the right card open again.
+  const [choiceKey, setChoiceKey] = useState(filesInRight);
+  if (choiceKey !== filesInRight) {
+    setChoiceKey(filesInRight);
+    setTabletRightOpen(true);
   }
-  const tabletRightOpen = tabletRightChoice ?? plan?.rightStartsOpen ?? false;
   // The tablet columns are fixed: a desktop "collapsed" choice does not apply.
   const effLeftCollapsed = maxed || filesInRight || (!tablet && layout.leftCollapsed);
   const effRightCollapsed = maxed || (tablet ? !tabletRightOpen : layout.rightCollapsed);
   const hideLeftSplitter = compact || maxed || filesInRight;
-  // No room beside the terminal: the opened card lies over it and the terminal keeps its width.
-  const overlayRight = !!plan && !plan.rightStartsOpen && !effRightCollapsed;
-  const hideRightSplitter = compact || maxed || overlayRight || (tablet && !tabletRightOpen);
+  const hideRightSplitter = compact || maxed || (tablet && !tabletRightOpen);
   // Panel percentages apply to the width LEFT OVER by the visible gutter handles.
   const gutters = (hideLeftSplitter ? 0 : 1) + (hideRightSplitter ? 0 : 1);
   const total = Math.max(measuredWidth, 600) - gutters * SPLITTER_GUTTER_PX;
@@ -116,7 +112,7 @@ export function TaskDetailThreePane({
     : tablet
       ? TABLET_LEFT_PX
       : layout.leftCollapsed ? COLLAPSED_LEFT_PX : layout.leftWidth;
-  const rightPx = effRightCollapsed || overlayRight ? 0 : tablet ? TABLET_RIGHT_PX : layout.rightWidth;
+  const rightPx = effRightCollapsed ? 0 : tablet ? TABLET_RIGHT_PX : layout.rightWidth;
   const leftPct = noLeft ? 0 : clampPct((leftPx / total) * 100, 3, 50);
   const rightPct = clampPct((rightPx / total) * 100, 0, 50);
   const centerPct = Math.max(10, 100 - leftPct - rightPct);
@@ -180,8 +176,8 @@ export function TaskDetailThreePane({
   };
 
   const toggleTabletViewer = useCallback(
-    () => setTabletRightChoice(!tabletRightOpen),
-    [tabletRightOpen],
+    () => setTabletRightOpen((open) => !open),
+    [],
   );
   const { leftSplitterKeydown, rightSplitterKeydown } = useSplitterKeydown({
     layout,
@@ -282,7 +278,7 @@ export function TaskDetailThreePane({
           data-testid="pane-right"
           data-collapsed={effRightCollapsed || undefined}
           // A closed tablet card has no width; keep its controls out of reach too.
-          className={`h-full min-h-0 overflow-hidden${tablet && effRightCollapsed ? " invisible" : ""}${overlayRight ? " task-right-overlay" : ""}`}
+          className={`h-full min-h-0 overflow-hidden${tablet && effRightCollapsed ? " invisible" : ""}`}
         >
           {right}
         </Panel>

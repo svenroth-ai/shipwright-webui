@@ -3,6 +3,8 @@
  * entries and test ids as the dropdown, in the shell's bottom sheet with the
  * action rows the task-card sheet uses.
  */
+import { Fragment } from "react";
+
 import { Sheet } from "../../common/Sheet";
 import type { HeaderMenuEntry } from "./headerMenuModel";
 
@@ -32,8 +34,9 @@ export function HeaderMenuSheet({ open, onOpenChange, entries }: Props) {
     <Sheet open={open} onOpenChange={onOpenChange} title="Task actions" testId="task-detail-menu">
       <div className="sw-actions">
         {entries.map((entry) => (
+          <Fragment key={entry.id}>
+          {entry.separatorBefore && <hr className="task-menu-sep" />}
           <button
-            key={entry.id}
             type="button"
             className={`sw-action${entry.danger ? " sw-action--danger" : ""}`}
             disabled={entry.disabled}
@@ -43,6 +46,7 @@ export function HeaderMenuSheet({ open, onOpenChange, entries }: Props) {
             <entry.icon size={18} aria-hidden="true" />
             {entry.label}
           </button>
+          </Fragment>
         ))}
       </div>
     </Sheet>

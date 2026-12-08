@@ -1,6 +1,7 @@
 /*
- * PhoneTaskTabs — Task Detail on a phone: Mission | Terminal | Files | Info on
- * the shared SegmentedControl, plus the existing Expand-terminal control.
+ * PhoneTaskTabs — Task Detail in the phone layout: Mission | Terminal | Files |
+ * Info on the shared SegmentedControl (dark, part of the title bar), plus the
+ * existing Expand-terminal control.
  * Test ids keep the historical names so the terminal E2E corpus still finds them.
  */
 import { useEffect } from "react";
@@ -31,12 +32,13 @@ export function PhoneTaskTabs({ taskId, value, onChange }: Props) {
   }, [hideMission, value, onChange]);
 
   return (
-    <div className="task-phone-tabs compact-tab-surface" data-testid="phone-task-tabs">
+    <div className="task-phone-tabs" data-testid="phone-task-tabs">
       <SegmentedControl
         options={hideMission ? TABS.filter((t) => t.value !== "mission") : TABS}
         value={value}
         onChange={onChange}
         label="Task views"
+        tone="dark"
       />
       <TerminalExpandButton />
     </div>

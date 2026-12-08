@@ -22,13 +22,17 @@ vi.mock("./mission/MissionInfoSidebar", () => ({
   ),
 }));
 vi.mock("./mission/MissionLeftPanel", () => ({
-  MissionLeftPanel: ({ part }: { part: string }) => <div data-testid={`left-${part}`} />,
+  MissionLeftPanel: ({ part, description }: { part: string; description?: string | null }) => (
+    <div data-testid={`left-${part}`}>{description}</div>
+  ),
 }));
 vi.mock("./mission/AgentsPill", () => ({ AgentsPill: () => <div data-testid="agents-pill" /> }));
+vi.mock("./mission/Instruments", () => ({ Instruments: () => <div data-testid="instruments-stub" /> }));
+vi.mock("./WatchedByControl", () => ({ WatchedByControl: () => <div data-testid="watch-stub" /> }));
 vi.mock("./ProjectChipMenu", () => ({ ProjectChipMenu: () => <button type="button">project</button> }));
 
 import { useTaskDetailTabs } from "../../hooks/useTaskDetailTabs";
-import { missionSideFits, tabletColumnPlan } from "../../hooks/useTaskDetailLayout";
+import { missionSideFits, tabletColumnPlan, usesPhoneLayout } from "../../hooks/useTaskDetailLayout";
 import { buildTaskMissionDeepLink, parseMissionIntent } from "../../lib/taskDeepLink";
 import { PhoneTaskTabs } from "./PhoneTaskTabs";
 import { HeaderMenuSheet } from "./TaskDetailHeader/HeaderMenuSheet";
@@ -88,11 +92,19 @@ describe("useTaskDetailTabs", () => {
 // @covers FR-01.38
 describe("layout numbers and the Mission deep link", () => {
   it("keeps 480px for the terminal", () => {
-    expect(tabletColumnPlan(664, 16)).toEqual({ filesInRight: true, rightStartsOpen: false });
-    expect(tabletColumnPlan(900, 16)).toEqual({ filesInRight: true, rightStartsOpen: true });
-    expect(tabletColumnPlan(1012, 16)).toEqual({ filesInRight: false, rightStartsOpen: true });
+    expect(tabletColumnPlan(900, 16)).toEqual({ filesInRight: true });
+    expect(tabletColumnPlan(1012, 16)).toEqual({ filesInRight: false });
     expect(missionSideFits(1024)).toBe(false);
     expect(missionSideFits(1180)).toBe(true);
+  });
+
+  it("an upright tablet gets the phone layout, a landscape one keeps columns", () => {
+    for (const width of [768, 820, 834, 1024]) expect(usesPhoneLayout(width, true)).toBe(true);
+    for (const width of [900, 1024, 1180]) expect(usesPhoneLayout(width, false)).toBe(false);
+    // Too narrow even for two columns (a phone held sideways).
+    expect(usesPhoneLayout(844, false)).toBe(true);
+    // Upright but wide enough for three columns.
+    expect(usesPhoneLayout(1200, true)).toBe(false);
   });
 
   it("round-trips ?pane=mission", () => {
@@ -142,6 +154,14 @@ describe("header menu", () => {
     expect(headerMenuEntries(menuProps("done")).find((e) => e.id === "close")?.disabled).toBe(true);
   });
 
+  it("ends with the housekeeping group, Delete last", () => {
+    const entries = headerMenuEntries(menuProps("active"));
+    expect(entries.slice(-3).map((e) => e.id)).toEqual(["clear-history", "toggle-debug", "delete"]);
+    expect(entries.filter((e) => e.separatorBefore).map((e) => e.id)).toEqual(["clear-history"]);
+    render(<HeaderMenuSheet open onOpenChange={() => {}} entries={entries} />);
+    expect(document.querySelectorAll(".task-menu-sep")).toHaveLength(1);
+  });
+
   it("sheet: closes first, then acts; a copy runs inside the tap", () => {
     vi.useFakeTimers();
     vi.stubGlobal("navigator", { clipboard: {} });
@@ -160,11 +180,11 @@ describe("header menu", () => {
 
 // @covers FR-01.38
 describe("MissionPhoneBody", () => {
-  const body = (view: "mission" | "info") => (
+  const body = (view: "mission" | "info", description?: string) => (
     <MemoryRouter>
       <MissionPhoneBody
         view={view}
-        task={{ taskId: "t" } as unknown as ExternalTask}
+        task={{ taskId: "t", description } as unknown as ExternalTask}
         model={{} as never}
         artifacts={null}
         runLive={false}
@@ -187,6 +207,16 @@ describe("MissionPhoneBody", () => {
     expect(screen.getByTestId("mission-panel-activity")).not.toBeVisible();
     expect(screen.getByTestId("left-about")).toBeInTheDocument();
     expect(screen.getByTestId("mission-open-ships-log")).toHaveAttribute("href", "/projects");
+  });
+
+  it("Info carries the watcher, the instruments and the task's own brief", () => {
+    const view = render(body("mission", "  A brief  "));
+    expect(screen.queryByTestId("watch-stub")).toBeNull(); // hidden Info asks for nothing
+    view.rerender(body("info", "  A brief  "));
+    const info = screen.getByTestId("mission-panel-info");
+    expect(info).toContainElement(screen.getByTestId("watch-stub"));
+    expect(info).toContainElement(screen.getByTestId("instruments-stub"));
+    expect(screen.getByTestId("left-about")).toHaveTextContent("A brief");
   });
 
   it("an opened document has a way back to Info", () => {

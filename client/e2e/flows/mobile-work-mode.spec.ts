@@ -180,19 +180,8 @@ test.describe("Mobile work mode", () => {
     await page.keyboard.press("Escape");
     await expect(title).toBeFocused();
 
-    const descriptionToggle = page.getByTestId("task-description-toggle");
-    await descriptionToggle.click();
-    await expect(page.getByTestId("task-description-body")).toContainText(DESCRIPTION);
-    const descriptionBox = await page.getByTestId("task-description-body").boundingBox();
-    expect(descriptionBox?.x).toBeGreaterThanOrEqual(0);
-    expect((descriptionBox?.x ?? 0) + (descriptionBox?.width ?? 0))
-      .toBeLessThanOrEqual(page.viewportSize()!.width);
-    // Unfolds in place, so the header grows by the (capped) body height.
-    expect(await headerHeight()).toBeGreaterThan(headerHeightBefore);
-    // The brief unfolds IN PLACE (no pill/popover): the same toggle folds it.
-    await expect(descriptionToggle).toHaveAttribute("aria-expanded", "true");
-    await descriptionToggle.click();
-    await expect(page.getByTestId("task-description-body")).toHaveCount(0);
+    // The phone title bar has no description; it is in Info (checked below).
+    await expect(page.getByTestId("task-description-toggle")).toHaveCount(0);
     // A task is a pushed screen: no tab bar, the header starts inside the viewport.
     await expect(page.getByTestId("tab-bar")).toHaveCount(0);
     const taskHeaderBox = await page.getByTestId("task-detail-header").boundingBox();
@@ -213,6 +202,7 @@ test.describe("Mobile work mode", () => {
     // The four-way row keeps the same terminal DOM/socket and refits on reveal.
     await page.getByTestId("pane-tab-info").click();
     await expect(page.getByTestId("mission-panel-info")).toBeVisible();
+    await expect(page.getByTestId("mission-task-brief")).toContainText(DESCRIPTION);
     await page.setViewportSize({ width: 380, height: 800 });
     const restoredAt = Date.now();
     await page.getByTestId("pane-tab-terminal").click();

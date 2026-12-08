@@ -17,8 +17,6 @@ import type { ViewerTarget } from "../../../lib/viewerTarget";
 import type { MissionAgents } from "../../../hooks/useMissionAgents";
 import { AgentsPill } from "./AgentsPill";
 import { MissionInfoOutputs } from "./MissionInfoOutputs";
-import { useWidthClass } from "../../../hooks/useWidthClass";
-import { WatchedByControl } from "../WatchedByControl";
 
 interface Props {
   task: ExternalTask;
@@ -40,8 +38,6 @@ function Row({ k, children, testId, big, title }: { k: string; children: React.R
 
 export function MissionInfoPanel({ task, onOpenOutput, active = true, agents }: Props) {
   const q = useSessionInfo(active ? task.taskId : null, task.state);
-  // Phone only: wider screens carry "Watched by" in the tab row (MissionTabRow, same 600px class).
-  const phone = useWidthClass() === "compact";
   // The Viewer/FolderTree resolve paths from the PROJECT root, which is not
   // always task.cwd (iterate worktrees, subfolder tasks) — relativize against it.
   const unassigned = task.projectId === UNASSIGNED_PROJECT_ID;
@@ -68,7 +64,6 @@ export function MissionInfoPanel({ task, onOpenOutput, active = true, agents }: 
 
   return (
     <div className="env-panel" data-testid="mission-info-panel">
-      {phone && active ? <WatchedByControl key={task.taskId} taskId={task.taskId} placement="panel" /> : null}
       {failed ? (
         <p className="env-empty" role="status" data-testid="env-error">
           Session info could not be refreshed{info ? " (showing the last known values)" : ""}. Use Refresh to try again.

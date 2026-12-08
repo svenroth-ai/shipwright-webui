@@ -4,8 +4,8 @@
  *
  *   Mission  where it stands, then the activity feed (or the design gate), then
  *            the agents.
- *   Info     everything to look up: project, Ship's Log, what this is,
- *            artifacts, environment, context, outputs. A file or document
+ *   Info     everything to look up: project, watcher, Grade · Tests · Serves,
+ *            Ship's Log, what this is, artifacts, environment, context, outputs. A file or document
  *            opens over it, with a way back.
  *
  * Both stay mounted, so opened viewer tabs survive switching between the two.
@@ -21,6 +21,8 @@ import type { ArtifactDescriptor } from "../../../lib/missionContextApi";
 import type { ViewerTarget } from "../../../lib/viewerTarget";
 import { useStandaloneView } from "../../../lib/standaloneView";
 import { ProjectChipMenu } from "../ProjectChipMenu";
+import { WatchedByControl } from "../WatchedByControl";
+import { Instruments } from "./Instruments";
 import type { RightSegment } from "../compactPane";
 import { AgentsPill } from "./AgentsPill";
 import { MissionInfoSidebar, type SidebarDocs } from "./MissionInfoSidebar";
@@ -69,6 +71,10 @@ export function MissionPhoneBody({ view, task, model, artifacts, runLive, active
           <>
             <div className="task-phone-chips compact-tab-surface">
               <ProjectChipMenu task={task} />
+              {view === "info" && <WatchedByControl key={task.taskId} taskId={task.taskId} placement="panel" />}
+            </div>
+            <div className="task-phone-instruments compact-tab-surface">
+              <Instruments task={task} />
               {!standalone && (
                 <Link to={SHIPS_LOG_ROUTE} className="task-phone-log" data-testid="mission-open-ships-log">
                   <BookOpen size={14} aria-hidden="true" />
@@ -76,7 +82,7 @@ export function MissionPhoneBody({ view, task, model, artifacts, runLive, active
                 </Link>
               )}
             </div>
-            <MissionLeftPanel {...rail} part="about" />
+            <MissionLeftPanel {...rail} part="about" description={task.description?.trim() || null} />
           </>
         )}
         <MissionInfoSidebar

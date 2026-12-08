@@ -206,9 +206,10 @@ test.describe("Watched by on the task page", () => {
   });
 
   // @covers FR-01.71
-  test("exactly one chip on each side of the 600px boundary, and a refused change is said", async ({ page }) => {
+  test("exactly one chip in the column and in the phone layout, and a refused change is said", async ({ page }) => {
     await fakeWatch(page, { refuse: true });
-    await page.setViewportSize({ width: 600, height: 900 });
+    // A narrow column layout is a landscape window; an upright one has the phone layout.
+    await page.setViewportSize({ width: 900, height: 700 });
     await page.goto(`/tasks/${taskId}`);
     const inRow = page.getByTestId("mission-tabrow").getByTestId("task-watch-chip");
     await expect(inRow).toBeVisible();

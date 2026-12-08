@@ -9,17 +9,21 @@ Run-ID: iterate-2026-12-08-3-task-detail. Requirement: FR-01.38.
   Info flag), so every "show the terminal" path keeps working.
 - All panes stay mounted. A tab switch only changes what is visible, so the
   terminal socket is never closed by it.
-- Tablet keeps three columns with fixed widths (220 and 280 px). The column plan
-  is computed from the measured width of the pane row: files move into the right
-  column when the middle would be under 480 px, and the right column starts
-  closed when that is still not enough.
+- A landscape tablet keeps columns with fixed widths (220 and 280 px): files move
+  into the right column when the middle would be under 480 px.
+- An upright tablet, and any tablet too narrow for two columns, uses the phone
+  layout (operator decision of 8 December 2026). The choice is made from the
+  layout viewport; upright holds while only the height shrinks, so the soft
+  keyboard does not flip it.
 - A Ship's Log link carries `pane=mission`. It shows Mission without changing the
   saved tab.
 
 ## Rejected
 
 - A separate phone page component: it would mount a second terminal.
-- Reusing the prototype's tabbed tablet layout: the unit text keeps three columns.
+- Reusing the prototype's tabbed tablet layout: the operator chose the phone layout.
+- A collapsed or overlaid right column on an upright tablet: built first,
+  rejected by the operator.
 
 ## Architecture review
 
@@ -56,20 +60,24 @@ accepted as low. External code review findings were all rejected with a reason:
 Open, both low: the right splitter announces the desktop width on a tablet; the
 Mission column choice may reset on a pinch zoom (needs a device check).
 
-## Changes from the visual review
+## Changes from the visual reviews and the operator decisions
 
-- The tablet right column, opened where there is no room beside the terminal,
-  lies over the terminal instead of narrowing it. This replaces the earlier
-  reading ("narrows the terminal below 480 px").
+- The tabs are the shared segmented control in a dark tone, part of the title bar.
+- The status sits on the title row (a dot on a phone, the word kept for screen
+  readers). Grade, Tests and Serves sit under the title on a landscape tablet and
+  in Info in the phone layout. The tablet header has no breadcrumb and no meta
+  line; the project chip moved to the tab row.
+- The task menu follows the prototype's order and icons, with one divider and
+  Delete last, in the dropdown and in the sheet alike.
+- Light tab controls on touch and narrow windows have no accent underline and use
+  the shared control's colours.
 - The two key rows apply to every touch screen; a screen up to 500 px high keeps
-  one scrolling row.
-- The phone task page has a plain ground instead of the photo.
+  one scrolling row. The phone task page has a plain ground instead of the photo.
 
-External code review of this delta (both: revise): overlay tests added in the
-unit and browser suites. Rejected: "overlay renders at zero width" (the library
-sizes by flex, the browser test measures 280 px); the key grid on a mouse (the
-bar renders on touch only); the fixed notice offsets (commented, covered by the
-browser test).
+Not followed, listed for the operator: the terminal key border stays white (an
+earlier legibility decision), the prototype's connection line above the terminal
+does not exist in the app, and chips, sheet title and state labels keep the looks
+they have elsewhere.
 
 ## Self-review
 

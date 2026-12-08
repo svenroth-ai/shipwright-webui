@@ -20,7 +20,9 @@ import { BookOpen } from "lucide-react";
 import { MissionSegmented, type SegmentOption } from "./MissionSegmented";
 import { useMissionContext } from "../../../hooks/useMissionContext";
 import { useStandaloneView } from "../../../lib/standaloneView";
-import { useWidthClass } from "../../../hooks/useWidthClass";
+import { useTaskDetailLayout } from "../../../hooks/useTaskDetailLayout";
+import type { ExternalTask } from "../../../lib/externalApi";
+import { ProjectChipMenu } from "../ProjectChipMenu";
 import { WatchedByControl } from "../WatchedByControl";
 
 export type MissionTab = "mission" | "files";
@@ -42,13 +44,15 @@ interface Props {
    * Terminal. Optional so existing callers/tests render unchanged.
    */
   taskId?: string | null;
+  /** Tablet: the header has no breadcrumb, so the project chip sits here. */
+  task?: ExternalTask;
 }
 
-export function MissionTabRow({ value, onChange, taskId }: Props) {
+export function MissionTabRow({ value, onChange, taskId, task }: Props) {
   const context = useMissionContext(taskId);
   const standaloneView = useStandaloneView();
-  // On a phone "Watched by" is in the Info view (MissionInfoPanel) — same 600px class there.
-  const phone = useWidthClass() === "compact";
+  // In the phone layout "Watched by" and the project are in the Info view.
+  const { phone, tablet } = useTaskDetailLayout();
 
   // Hide ONLY on an explicit `false` from the resolver: while the query is
   // loading, or if it fails, the tab stays — hiding a useful tab on an unknown
@@ -73,6 +77,7 @@ export function MissionTabRow({ value, onChange, taskId }: Props) {
         ariaLabel="Task detail view"
       />
       <span className="grow" aria-hidden="true" />
+      {task && tablet ? <ProjectChipMenu task={task} /> : null}
       {taskId && !phone ? <WatchedByControl key={taskId} taskId={taskId} placement="row" /> : null}
       {!standaloneView && (
       <Link

@@ -91,7 +91,7 @@ export function MarkdownRenderer({
 
   return (
     <div className="relative flex h-full flex-col" data-testid="smart-viewer-markdown-wrap">
-      <div className="absolute right-3 top-2 z-10 flex items-center gap-1.5">
+      <div className="sv-actions absolute right-3 top-2 z-10 flex items-center gap-1.5">
         {canEdit && (
           <button
             type="button"

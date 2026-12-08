@@ -318,6 +318,7 @@ function TaskDetailPageBody() {
     <div
       className="flex h-full min-h-0 flex-col"
       data-testid="task-detail-page"
+      data-layout={phone ? "phone" : undefined}
       style={{ background: "var(--color-bg, #f5f0eb)" }}
     >
       <TaskDetailHeader task={task} modelName={transcript.modelName} />
@@ -328,7 +329,7 @@ function TaskDetailPageBody() {
       {phone ? (
         <PhoneTaskTabs taskId={task.taskId} value={tabs.phoneTab} onChange={tabs.selectPhoneTab} />
       ) : (
-        <MissionTabRow value={missionTab} onChange={setMissionTab} taskId={task.taskId} />
+        <MissionTabRow value={missionTab} onChange={setMissionTab} taskId={task.taskId} task={task} />
       )}
       {/* Mission tab — the three equal-height glass cards (A13, MissionBody).
           Mount-only when selected (no persistent resource to preserve). On a
@@ -345,7 +346,7 @@ function TaskDetailPageBody() {
       ) : null}
       {/* Files & Terminal — always mounted (hidden) so the terminal WS survives a
           tab flip. Inset to line up with the tab control + Mission body (2026-07-17). */}
-      <div className={tabs.workspaceShown ? "min-h-0 flex-1 px-0 pt-1 pb-0 md:px-4 md:pt-3 md:pb-4 lg:px-8 lg:pt-4 lg:pb-[22px]" : "hidden"}>
+      <div className={!tabs.workspaceShown ? "hidden" : phone ? "min-h-0 flex-1" : "min-h-0 flex-1 px-0 pt-1 pb-0 md:px-4 md:pt-3 md:pb-4 lg:px-8 lg:pt-4 lg:pb-[22px]"}>
         <TaskDetailThreePane
           activePane={tabs.activePane}
           viewerRequestKey={viewerRequest?.nonce ?? 0}
