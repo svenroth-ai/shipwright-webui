@@ -144,6 +144,7 @@ describe('shell scroll invariant — the title bar reaches the right edge', () =
     }
   });
 
+  // @covers FR-01.38
   it('every route that renders a title bar bounds its own vertical scroll', () => {
     for (const [page, owners] of Object.entries(TITLE_BAR_ROUTES)) {
       const pagePath = join(PAGES_DIR, page);
