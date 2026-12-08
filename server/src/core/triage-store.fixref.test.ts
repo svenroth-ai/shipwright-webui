@@ -32,6 +32,7 @@ function status(minute: number, newStatus: string, extra: Record<string, unknown
   });
 }
 
+// @covers FR-01.30
 describe("triage-store: fixRef", () => {
   let dir: string;
   let file: string;
@@ -83,7 +84,6 @@ describe("triage-store: fixRef", () => {
     expect(fixRefAfter(fixed, status(2, "archived"))).toBe("PR #12");
   });
 
-  // @covers FR-01.30
   resolveIt("reads a card the real Python `resolve` closed exactly as Python does", async () => {
     const python = await resolvePython(defaultRun);
     const store = path.join(dir, ".shipwright", "triage.jsonl");

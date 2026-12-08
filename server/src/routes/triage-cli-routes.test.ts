@@ -20,6 +20,7 @@ function seed(h: Harness, id = "trg-aaaa1111"): void {
   _clearCache_TEST_ONLY();
 }
 
+// @covers FR-01.30
 describe("triage routes — Python CLI writer", () => {
   let h: Harness;
 
@@ -164,7 +165,6 @@ describe("triage routes — Python CLI writer", () => {
     }
   });
 
-  // @covers FR-01.30
   cachedCliIt("interleaves a Python producer and UI transition: exactly one CLI CAS succeeds", async () => {
     seed(h, "trg-cccc3333");
     const python = await resolvePython(defaultRun);
