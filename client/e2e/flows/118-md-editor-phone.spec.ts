@@ -203,7 +203,7 @@ for (const size of [{ width: 820, height: 1180 }, { width: 1180, height: 820 }])
     test.use({ viewport: size, hasTouch: true, isMobile: true });
 
     // @covers FR-01.38
-    test("the desktop dialog with finger sizes, also with the keyboard open", async ({ page }) => {
+    test(`${size.width}px: the desktop dialog with finger sizes, also with the keyboard open`, async ({ page }) => {
       await openEditor(page);
       const dialog = await box(page.getByTestId("markdown-editor-modal"));
       expect(dialog.width).toBeLessThan(size.width);

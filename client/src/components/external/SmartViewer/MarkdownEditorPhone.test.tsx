@@ -54,6 +54,7 @@ afterEach(() => {
 });
 
 describe("editor title bar", () => {
+  // @covers FR-01.38
   it("is the shared sheet bar with 'Edit <file name>' on a phone", () => {
     restore = installViewport({ width: 390, touch: true });
     header();
@@ -63,6 +64,7 @@ describe("editor title bar", () => {
     expect(screen.getByTestId("markdown-editor-close").className).toContain("sw-sheet-close");
   });
 
+  // @covers FR-01.38
   it.each([1440, 500])("keeps the file path with a mouse at %i px", (width) => {
     restore = installViewport({ width });
     header();
@@ -78,12 +80,14 @@ describe("formatting row focus", () => {
     return screen.getByTestId("md-tb-bold");
   };
 
+  // @covers FR-01.38
   it("does not take the focus from the text on touch", () => {
     restore = installViewport({ width: 390, touch: true });
     // fireEvent returns false when the default (moving the focus) was prevented
     expect(fireEvent.mouseDown(mount())).toBe(false);
   });
 
+  // @covers FR-01.38
   it("behaves as before with a mouse", () => {
     restore = installViewport({ width: 1440 });
     expect(fireEvent.mouseDown(mount())).toBe(true);
@@ -91,6 +95,7 @@ describe("formatting row focus", () => {
 });
 
 // The stylesheet and the title bar must switch on the same condition.
+// @covers FR-01.38
 it("the stylesheet's phone condition is the one the title bar uses", () => {
   const css = readFileSync(resolve(process.cwd(), "src/styles/md-editor-touch.css"), "utf8");
   expect(css).toContain(`@media ${PHONE_EDITOR_QUERY} {`);
