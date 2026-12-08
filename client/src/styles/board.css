@@ -131,15 +131,17 @@ html[data-width="compact"] .task-card-tag { background: none; padding: 0; border
 html[data-width="compact"] .task-card-actions button,
 html[data-input="touch"] .task-card-actions button { min-height: 32px; }
 html[data-input="touch"] [data-testid^="task-card-menu-"] { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 32px; height: 32px; }
-/* tablet: the ⋯ shows its button area */
-html[data-input="touch"]:not([data-width="compact"]) .task-card [data-testid^="task-card-menu-"] { background: var(--g100); border-radius: 8px; }
+/* tablet: bare dots at rest, the button area only while pressed or its menu is open */
+html[data-input="touch"]:not([data-width="compact"]) :is([data-testid^="task-card-menu-"], [data-testid^="task-list-menu-"]) { border-radius: 8px; }
+html[data-input="touch"]:not([data-width="compact"]) :is([data-testid^="task-card-menu-"], [data-testid^="task-list-menu-"]):is(:active, [data-state="open"]) { background: var(--g100); }
 /* the same 32px for everything an opened lane card, the list table and the task
    dialogs offer */
 html[data-input="touch"] .board-lane-body :is(button:not(.lane-strip-row), a[href], summary, select) { min-width: 32px; min-height: 32px; }
 html[data-input="touch"] [data-testid="task-list-view"] thead button { min-height: 32px; }
 html[data-input="touch"] [data-testid="task-list-view"] :is([data-testid="terminal-launch-compact"], [data-testid^="task-list-menu-"]) {
-  display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border-radius: 8px; background: var(--g100);
+  display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border-radius: 8px;
 }
+html[data-input="touch"] [data-testid="task-list-view"] [data-testid="terminal-launch-compact"] { background: var(--g100); }
 html[data-input="touch"] :is([data-testid$="-modal-close"], [role="dialog"] [aria-label^="Remove tag "]) {
   display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; min-width: 32px; min-height: 32px;
 }

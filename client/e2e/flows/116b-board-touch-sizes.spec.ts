@@ -12,6 +12,8 @@ import { apiUrl } from "../helpers/env";
 import { PIPELINE_RUN_ID as RUN_ID, seedPipeline } from "../helpers/pipeline-fixture";
 
 const TABLET = { width: 820, height: 1180 };
+const BARE = "rgba(0, 0, 0, 0)";
+const FILLED = "rgb(245, 245, 244)";
 
 let board: BoardFixture | undefined;
 test.beforeEach(async ({ page, request }) => {
@@ -51,7 +53,7 @@ test.describe("touch sizes on a tablet", { tag: ["@FR-01.38"] }, () => {
     const card = page.getByTestId(`task-card-${taskId}`);
     const menu = card.getByTestId(`task-card-menu-${taskId}`);
     expect((await menu.boundingBox())!).toMatchObject({ width: 32, height: 32 });
-    await expect(menu).toHaveCSS("background-color", "rgb(245, 245, 244)");
+    await expect(menu).toHaveCSS("background-color", BARE);
     const launch = card.getByTestId(`task-card-actions-${taskId}`).getByRole("button");
     expect((await launch.boundingBox())!.height).toBe(32);
     // the tap area reaches 44px: 5px above the drawn button still hits it
@@ -64,6 +66,20 @@ test.describe("touch sizes on a tablet", { tag: ["@FR-01.38"] }, () => {
       expect(hit).toBe(true);
     }
     expect(await smallControls(page, PAGE)).toEqual([]);
+  });
+
+  test("the menu button is filled only while its menu is open, on cards and list rows", async ({ page }) => {
+    const { taskId } = board!.task;
+    await open(page);
+    for (const [view, id] of [["board", `task-card-menu-${taskId}`], ["list", `task-list-menu-${taskId}`]] as const) {
+      await page.getByTestId(`view-toggle-${view}`).click();
+      const menu = page.getByTestId(id);
+      await expect(menu).toHaveCSS("background-color", BARE);
+      await menu.click();
+      await expect(menu).toHaveCSS("background-color", FILLED);
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCSS("background-color", BARE);
+    }
   });
 
   test("opened lane cards, the list table and the dialogs have no small control", async ({ page }) => {
@@ -111,6 +127,6 @@ test.describe("sizes on a mouse desktop", { tag: ["@FR-01.38"] }, () => {
     expect((await card.getByTestId(`task-card-actions-${taskId}`).getByRole("button").boundingBox())!.height).toBeLessThan(26);
     const menu = card.getByTestId(`task-card-menu-${taskId}`);
     expect((await menu.boundingBox())!.width).toBeLessThan(30);
-    await expect(menu).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(menu).toHaveCSS("background-color", BARE);
   });
 });
