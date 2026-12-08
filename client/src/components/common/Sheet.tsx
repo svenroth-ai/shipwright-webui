@@ -145,6 +145,7 @@ export function Sheet({
           }}
         >
           <div className="sw-sheet-head" data-testid="sheet-drag-handle" {...dragHandlers}>
+            {/* On a pinned sheet the handle is decoration only: it has no drag. */}
             {compact && <div className="sw-sheet-grab" aria-hidden="true" />}
             <div className={hideTitle ? "sr-only" : "sw-sheet-bar"}>
               <Dialog.Title className="sw-sheet-title">{title}</Dialog.Title>

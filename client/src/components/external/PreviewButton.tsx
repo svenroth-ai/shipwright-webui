@@ -26,7 +26,7 @@
  *     per O11).
  */
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Loader2 } from "lucide-react";
 
 import { startPreview, PreviewApiError, ApiError } from "../../lib/externalApi";
@@ -58,18 +58,41 @@ function openInNewTab(url: string) {
   if (typeof window !== "undefined") window.open(url, "_blank", "noopener,noreferrer");
 }
 
-/** Start the dev server and open it; a failure is reported in plain words. */
+const starting = new Set<string>();
+const startingListeners = new Set<() => void>();
+function setStarting(projectId: string, on: boolean) {
+  if (on) starting.add(projectId);
+  else starting.delete(projectId);
+  startingListeners.forEach((l) => l());
+}
+
+/** True while a start for this project is under way, also after a remount. */
+export function usePreviewStarting(projectId: string): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      startingListeners.add(l);
+      return () => startingListeners.delete(l);
+    },
+    () => starting.has(projectId),
+  );
+}
+
+/** Start the dev server and open it; a repeat call while starting does nothing. */
 export async function runPreview(
   projectId: string,
   readyTimeoutSeconds?: number | null,
   onToast: NonNullable<PreviewButtonProps["onToast"]> = alertToast,
   onOpenUrl: NonNullable<PreviewButtonProps["onOpenUrl"]> = openInNewTab,
 ): Promise<void> {
+  if (starting.has(projectId)) return;
+  setStarting(projectId, true);
   try {
     const { url } = await startPreview(projectId);
     onOpenUrl(url);
   } catch (err) {
     onToast(previewErrorToToast(err, { readyTimeoutSeconds }), "error");
+  } finally {
+    setStarting(projectId, false);
   }
 }
 
@@ -87,8 +110,11 @@ export function PreviewButton({
   const onClick = async () => {
     if (!projectId) return;
     setLoading(true);
-    await runPreview(projectId, readyTimeoutSeconds, onToast, onOpenUrl);
-    setLoading(false);
+    try {
+      await runPreview(projectId, readyTimeoutSeconds, onToast, onOpenUrl);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

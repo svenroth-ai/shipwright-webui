@@ -13,6 +13,11 @@ import type { Project } from "../../types";
 
 vi.mock("../../hooks/useWidthClass", () => ({ useWidthClass: () => "compact" }));
 vi.mock("../../hooks/useIsCompactViewport", () => ({ useIsPhoneViewport: () => true }));
+const startPreview = vi.fn(() => new Promise<{ url: string }>(() => {}));
+vi.mock("../../lib/externalApi", async (orig) => ({
+  ...(await orig<typeof import("../../lib/externalApi")>()),
+  startPreview: () => startPreview(),
+}));
 
 const ACTIONS: ActionDefinition[] = [
   { id: "new-task", label: "New task", kind: "external_launch", command_template: "x" },
@@ -83,5 +88,18 @@ describe("CreateControls on a phone", () => {
     openMenu("create-menu-caret");
     expect(screen.getByTestId("plain-claude-button")).toBeTruthy();
     expect(screen.queryByTestId("preview-button")).toBeNull();
+  });
+
+  // @covers FR-01.38
+  it("does not start the preview a second time while it is starting", () => {
+    wrap(<CreateControls {...base} activeProjectId="p1" />);
+    openMenu("create-menu-caret");
+    fireEvent.click(screen.getByTestId("preview-button"));
+    openMenu("create-menu-caret");
+    const item = screen.getByTestId("preview-button");
+    expect(item.getAttribute("aria-disabled")).toBe("true");
+    expect(item.textContent).toContain("Starting preview");
+    fireEvent.click(item);
+    expect(startPreview).toHaveBeenCalledTimes(1);
   });
 });

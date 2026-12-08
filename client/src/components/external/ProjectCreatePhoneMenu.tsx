@@ -137,6 +137,7 @@ export function ProjectCreatePhoneMenu({
                   </DropdownMenu.Item>
                   <span className="truncate text-[13px] font-semibold text-[var(--color-text)]">Plain Claude in…</span>
                 </div>
+                <div>
                 {projects.map((p) => (
                   <ProjectActionsLoader key={p.id} projectId={p.id} filter={(a) => a.id === "new-plain"} hideWhenEmpty>
                     {(actions) => (
@@ -151,6 +152,8 @@ export function ProjectCreatePhoneMenu({
                     )}
                   </ProjectActionsLoader>
                 ))}
+                  <p className="hidden px-2.5 py-2 text-[13px] text-[var(--color-muted)] only:block">No project offers plain Claude</p>
+                </div>
               </>
             ) : picked === null ? (
               <>
