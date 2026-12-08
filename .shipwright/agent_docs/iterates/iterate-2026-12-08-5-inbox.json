@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-08-5-inbox",
-  "date": "2026-12-08T20:27:03.242591Z",
+  "date": "2026-12-08T21:12:35.504587Z",
   "event_at": "2026-12-08T15:04:06.878983+00:00",
   "type": "change",
   "complexity": "medium",
@@ -131,11 +131,21 @@
         "behavior": "A row that moves between layouts keeps its open decline draft",
         "disposition": "tested",
         "evidence": "client/src/lib/useDraft.test.tsx PASSED"
+      },
+      {
+        "behavior": "Swipe actions are wide one-line blocks, icon beside the label, fully inside the row",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/118-inbox-devices.spec.ts PASSED"
+      },
+      {
+        "behavior": "The detail tile is tinted by type in the sheet and grey in the side panel; the phone question buttons stack",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/118b-inbox-touch-type.spec.ts PASSED"
       }
     ],
     "counts": {
-      "testable": 24,
-      "tested": 24,
+      "testable": 26,
+      "tested": 26,
       "untestable": 0,
       "untested_testable": 0
     },
@@ -148,9 +158,9 @@
     "surface": "web",
     "runner": "npm.cmd --prefix client run test:e2e -- e2e/flows/118 e2e/flows/inbox- e2e/flows/assistant- e2e/flows/117 --reporter=line,json",
     "exit_code": 0,
-    "tests_run": 93,
+    "tests_run": 95,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--5\\.shipwright\\runs\\iterate-2026-12-08-5-inbox\\surface_verification.log",
-    "timestamp": "2026-12-08T20:26:24.926Z",
+    "timestamp": "2026-12-08T21:12:26.085Z",
     "attempts": 1
   },
   "declared_removals": [
