@@ -153,10 +153,11 @@ export function usePromoteTriageItem(projectId: string) {
   return useMutation<PromoteResult, Error, PromoteBody>({
     mutationKey: triageWriteKey(projectId, "promote"),
     mutationFn: (body) => promoteTriageItem(projectId, body),
+    // Returned, so the write counts as pending until the list shows it.
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: itemsKey(projectId) });
       void qc.invalidateQueries({ queryKey: countsKey });
       void qc.invalidateQueries({ queryKey: ["external-tasks"] });
+      return qc.invalidateQueries({ queryKey: itemsKey(projectId) });
     },
   });
 }
@@ -167,8 +168,8 @@ export function useDismissTriageItem(projectId: string) {
     mutationKey: triageWriteKey(projectId, "dismiss"),
     mutationFn: (body: StatusFlipBody) => dismissTriageItem(projectId, body),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: itemsKey(projectId) });
       void qc.invalidateQueries({ queryKey: countsKey });
+      return qc.invalidateQueries({ queryKey: itemsKey(projectId) });
     },
   });
 }
@@ -179,8 +180,8 @@ export function useSnoozeTriageItem(projectId: string) {
     mutationKey: snoozeMutationKey(projectId),
     mutationFn: (body: StatusFlipBody) => snoozeTriageItem(projectId, body),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: itemsKey(projectId) });
       void qc.invalidateQueries({ queryKey: countsKey });
+      return qc.invalidateQueries({ queryKey: itemsKey(projectId) });
     },
   });
 }
@@ -203,8 +204,6 @@ export function useAmendTriageItem(projectId: string) {
   return useMutation({
     mutationKey: triageWriteKey(projectId, "amend"),
     mutationFn: (body: AmendBody) => amendTriageItem(projectId, body),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: itemsKey(projectId) });
-    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: itemsKey(projectId) }),
   });
 }

@@ -2,7 +2,7 @@
  * TriageActionDialogs — shows the one action form the page was asked for
  * (triageActionContext). Everything is bound to the entry's own project.
  */
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useTriageDisplayItem, useTriageDrift } from "../../hooks/useTriage";
 import { FormDialog } from "../common/FormDialog";
@@ -11,6 +11,7 @@ import { TriageActionContext, type TriageActionRequest } from "./triageActionCon
 import { DLG_BOX } from "./triageDialogStyles";
 import { TriageDismissDialog } from "./TriageDismissDialog";
 import { QuickEditForm } from "./TriageQuickEdit";
+import { focusBackToRow, rowOrder } from "./triageRowFocus";
 import { TriageSnoozeSheet } from "./TriageSnoozeSheet";
 
 function Promote({ request, onClose }: { request: TriageActionRequest; onClose: () => void }) {
@@ -39,9 +40,19 @@ function Edit({ request, onClose }: { request: TriageActionRequest; onClose: () 
 
 export function TriageActionDialogs({ children }: { children: ReactNode }) {
   const [state, setState] = useState<{ request: TriageActionRequest; n: number } | null>(null);
-  const open = useCallback((request: TriageActionRequest) => setState((s) => ({ request, n: (s?.n ?? 0) + 1 })), []);
+  const last = useRef<{ itemId: string; order: string[] } | null>(null);
+  const open = useCallback((request: TriageActionRequest) => {
+    last.current = { itemId: request.item.id, order: rowOrder() };
+    setState((s) => ({ request, n: (s?.n ?? 0) + 1 }));
+  }, []);
   const close = useCallback(() => setState(null), []);
   const request = state?.request;
+  useEffect(() => {
+    if (state || !last.current) return;
+    const { itemId, order } = last.current;
+    last.current = null;
+    focusBackToRow(itemId, order);
+  }, [state]);
   const props = request ? { request, onClose: close } : null;
 
   return (

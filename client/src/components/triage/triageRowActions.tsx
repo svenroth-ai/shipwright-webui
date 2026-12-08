@@ -1,7 +1,7 @@
 /*
  * The actions of one triage row (FR-01.38): the three-dot menu lists them all, a
- * swipe to the right shows the main one, a swipe to the left Snooze (Dismiss when
- * a Fix-now task exists). Dismiss, Snooze, Promote and Edit only open their form:
+ * swipe to the right shows the main one (not Start campaign), a swipe to the left
+ * Snooze (Dismiss when a Fix-now task exists). Dismiss, Snooze, Promote and Edit only open their form:
  * nothing is sent from the row itself. A parked item takes none.
  */
 import { ArrowUp, Check, Clock, Copy, Flag, LayoutGrid, Pencil, RotateCcw, X } from "lucide-react";
@@ -54,5 +54,8 @@ export function triageRowActions({ projectId, item, task, a, snoozing, openActio
     { id: "copy", label: "Copy id", icon: <Copy size={18} />, onSelect: () => void navigator.clipboard?.writeText(item.id).catch(() => undefined) },
   );
 
-  return { actions, leading: ["primary"], trailing: [task ? "dismiss" : "snooze"] };
+  // Start campaign sends at once and launches work: it stays in the three-dot
+  // menu, never where a stray tap after a swipe lands.
+  const startsCampaign = !task && a.showCampaignCta && a.campaignStatus !== "active";
+  return { actions, leading: startsCampaign ? [] : ["primary"], trailing: [task ? "dismiss" : "snooze"] };
 }

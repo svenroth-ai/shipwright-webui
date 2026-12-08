@@ -10,12 +10,15 @@ import { triageRowActions } from "./triageRowActions";
 
 const item = entry("p1", { id: "trg-r1" }).item;
 
-function build(over: { task?: ExternalTask; status?: "triage" | "snoozed"; writeDisabled?: boolean } = {}) {
+function build(over: { task?: ExternalTask; status?: "triage" | "snoozed"; writeDisabled?: boolean; campaign?: boolean } = {}) {
   const openAction = vi.fn();
   const a = {
     writeDisabled: over.writeDisabled ?? false,
     dismissing: false,
-    showCampaignCta: false,
+    showCampaignCta: over.campaign ?? false,
+    campaignStatus: over.campaign ? "draft" : null,
+    startCampaign: vi.fn(),
+    startingCampaign: false,
     fixNow: vi.fn(),
     fixNowLoading: false,
     dismiss: vi.fn(),
@@ -61,6 +64,12 @@ describe("triageRowActions", () => {
     const r = build({ writeDisabled: true });
     const disabled = r.actions.filter((x) => x.disabled).map((x) => x.id);
     expect(disabled).toEqual(["promote", "snooze", "dismiss"]);
+  });
+
+  it("keeps Start campaign out of the swipe: it launches work at once", () => {
+    const r = build({ campaign: true });
+    expect(r.actions[0]!.label).toBe("Start campaign");
+    expect(r.leading).toEqual([]);
   });
 
   it("offers nothing for a parked item", () => {

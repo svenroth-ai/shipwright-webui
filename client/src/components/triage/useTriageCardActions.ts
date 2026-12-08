@@ -12,6 +12,7 @@ import { useProjectActions } from "../../hooks/useProjectActions";
 import { useStartCampaign } from "../../hooks/useStartCampaign";
 import { useDismissTriageItem, useTriageDrift } from "../../hooks/useTriage";
 import type { TriageItem } from "../../lib/triageApi";
+import { useTriageWritePending } from "../../hooks/useSnoozePending";
 import { buildFixNowIntent, type FixNowIntent } from "./fixNowIntent";
 
 interface Args {
@@ -30,6 +31,8 @@ export function useTriageCardActions({ projectId, item, onFixNow, onNavigateToBo
   const projectActions = useProjectActions(projectId);
   const startCampaign = useStartCampaign(projectId);
   const dismiss = useDismissTriageItem(projectId);
+  // From the mutation cache: a rebuilt row still knows a write of its item runs.
+  const writing = useTriageWritePending(projectId, item.id);
   const drift = useTriageDrift(projectId);
   const [promoteOpen, setPromoteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +71,7 @@ export function useTriageCardActions({ projectId, item, onFixNow, onNavigateToBo
 
   /** Resolves true when the item was dismissed (the reason popup then closes). */
   const doDismiss = async (reason: string | null): Promise<boolean> => {
+    if (writing) return false;
     setError(null);
     try {
       const result = await dismiss.mutateAsync({ triageId: item.id, reason });
@@ -89,7 +93,7 @@ export function useTriageCardActions({ projectId, item, onFixNow, onNavigateToBo
     startingCampaign: startCampaign.isPending,
     goToBoard: () => onNavigateToBoard(projectId),
     dismiss: doDismiss,
-    dismissing: dismiss.isPending,
+    dismissing: dismiss.isPending || writing,
     promoteOpen,
     setPromoteOpen,
     writeDisabled,
