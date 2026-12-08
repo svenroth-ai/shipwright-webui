@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n- **Category:** risk | **Severity:** medium\n  **Finding:** The loop-hold \"done lowering\" lives in `routes/campaigns.ts` (step 2: \"route test\"). If any other consumer of campaign data (API variants, export, other lanes) reads the store directly, they'll see un-lowered `complete` counts \u2014 the fix becomes route-specific.\n  **Suggestion:** Implement the hold overlay in `campaign-store.ts` (or `campaign-worktree-merge.ts`) so the merged store is already correct, and let the route be a thin pass-through. If a second consumer genuinely doesn't exist today, note that in the plan so future consumers inherit correct data.\n\n- **Category:** edge-case | **Severity:** medium\n  **Finding:** Removing the 6h stale window for loop holds (rationale: \"an open PR stays open\") means a crashed/hung loop leaves a unit permanently `claimed|running` and the campaign never finishes \u2014 the exact \"visible forever\" symptom this bug is about, now via a different path.\n  **Suggestion:** Keep a stale window for `claimed`/`running` (no PR exists yet at claim time; a loop that died before pushing can't recover silently) while exempting `built|reviewed|merging` (PR visible). Alternatively document a manual recovery path. At minimum add a test for \"loop died with unit in `running`.\"\n\n- **Category:** edge-case | **Severity:** low\n  **Finding:** AC1 says \"worktree order, then main-only units\" \u2014 but unit orders can differ between copies (units added later, reordered). The rendering order may jump between sessions depending on which copy leads. Also \"spec path: main copy when present\" combined with lifecycle-complete check (\"a copy that says so knows every unfinished unit\") means main saying complete while worktree has new units downgrades to active \u2014 verify that's the intended reading of AC5.\n  **Suggestion:** Pin an explicit ordering rule (e.g., worktree order when worktree exists, main appended) and add a test with divergent orderings; confirm the lifecycle downgrade case is desired.\n\n- **Category:** security | **Severity:** low\n  **Finding:** Reading `<root>/.worktrees/campaign-<slug>/...` derived from folder names expands the file-read surface. The plan mentions \"realpath-contained\" for the campaigns dir, which is good; ensure the slug used to construct the worktree path is validated (charset check) before path joining, not just realpath-verified after.\n  **Suggestion:** Validate `slug` against `^[a-z0-9-]+$` (or equivalent) at path construction; keep the realpath containment check as defense in depth.\n\n- **Category:** edge-case | **Severity:** low\n  **Finding:** Worktree can be deleted or be mid-write while `readCampaigns` runs (campaign finishing deletes its worktree, or git operations). A torn read of worktree `status.json` could throw and break the whole lane read.\n  **Suggestion:** Treat unreadable/malformed worktree campaign files as \"worktree copy absent\" (log, skip), never fail the whole `readCampaigns`.\n\n- **Category:** risk | **Severity:** low\n  **Finding:** AC6/events-only is time-dependent (3-day window, `lastEventAt`). The Playwright spec (step 5) must inject a controlled `lastEventAt`; otherwise the test flakes depending on fixture data age.\n  **Suggestion:** Have the e2e spec seed both a fresh (<3d) and a stale (>3d) events-only campaign via fixture, and assert lane membership / `active` label for both.\n\n- **Category:** dependency | **Severity:** low\n  **Finding:** Launch branches (AC7) change `campaign-branch.ts` / `campaign-step-branch.ts` existence checks to include the worktree \u2014 but launching a worktree-only campaign presumably also needs to *write* to (or resolve) the main-checkout campaign folder on completion. The plan only touches the existence check.\n  **Suggestion:** Verify what launch does after existence: does it write status back to the main path, and does that path exist for a worktree-only campaign? If not, AC7 may need a resolution step, not just a check.\n\n- **Category:** approach | **Severity:** low\n  **Finding:** `campaign-spec-meta.ts` extraction is purely to dodge the 300-line limit and creates a module with one consumer. Acceptable, but consider folding `deriveSpecMeta` into the new `campaign-worktree-merge.ts` if cohesion allows, avoiding a third new file.\n  **Suggestion:** Optional; not a blocker.\n\n## Overall Assessment\n\nThe approach is sound and well-grounded in the empirical probes \u2014 the union + \"more advanced wins\" merge correctly avoids both failure modes, and rejecting the simpler \"read worktree instead\" is justified by data. The main revisions worth making before build: move the hold overlay out of the route, decide how a dead loop's stale holds terminate, and confirm the AC7 launch path beyond the existence check.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Risk \u00b7 High \u2014 Launch must use the checkout that owns the campaign.** Extending the existence check alone can let a worktree-only campaign pass validation while the launcher still resolves its campaign files or step specs relative to the main checkout. Carry the resolved checkout and campaign directory through both launch paths. Test that autonomous and one-step launches open the campaign files from the expected checkout.\n\n2. **Edge case \u00b7 Medium \u2014 The lifecycle merge rule is ambiguous.** \u201cKnows every unfinished unit\u201d could let a `complete` copy hide a campaign even when that copy lists an unfinished unit, and the fallback could promote a main-only `draft` to `active`. Define which completion evidence wins when the copies disagree. Preserve `draft` for main-only campaigns and test a completed main copy alongside a worktree that adds an unfinished unit.\n\n3. **Risk \u00b7 Medium \u2014 Residual loop state can keep a finished campaign visible.** The overlay has no expiry, and leftover `held` or `failed` state can downgrade a unit explicitly recorded as `merged` when its completion event is absent from the local log. Preserve the distinction between `merged` and `complete` until the overlay is applied, and define whether explicit merge evidence overrides loop state. Test the chosen precedence with a retained worktree and a missing completion event.\n\n4. **Edge case \u00b7 Medium \u2014 The three-day rule needs a refresh trigger.** A selector can correctly filter an expired campaign when called, but an idle board can keep the card visible if nothing reruns the selector. Verify that existing polling or timed recomputation covers expiry. If it does, reuse it. Test expiry while the board stays open.\n\n5. **Security \u00b7 Medium \u2014 Apply path containment to launch as well as discovery.** The plan mentions realpath containment for reads, while the launch changes mention only existence checks. Use the same contained resolver for both. Check that the resolved campaign directory stays under the expected checkout\u2019s campaigns directory and that the worktree itself resolves under the project\u2019s `.worktrees` directory.\n\nThe dual-checkout merge is a sound fix for the observed stale data. Before implementation, pin down launch routing and completion precedence, and verify that an open board drops expired cards automatically.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-08-campaign-board-state",
+    "at": "2026-12-08T14:37:52.464941+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}
