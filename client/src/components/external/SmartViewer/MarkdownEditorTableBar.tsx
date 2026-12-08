@@ -75,7 +75,7 @@ export function MarkdownEditorTableBar({ editor }: { editor: Editor | null }) {
   return (
     <>
       <div
-        className="flex flex-wrap items-center gap-0.5 border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-muted-bg,#ede8e1)]/40 px-3 py-1"
+        className="mde-row flex flex-wrap items-center gap-0.5 border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-muted-bg,#ede8e1)]/40 px-3 py-1"
         data-testid="md-editor-table-bar"
         role="toolbar"
         aria-label="Tabelle"

@@ -1,0 +1,6 @@
+Goal: The Markdown editor is usable on a phone and a tablet
+Reason: With the soft keyboard open the save controls and formatting buttons were out of reach
+Reference: campaign mobile-app unit 4
+AC item: {"confirmed": false, "decided_by": "code", "files": ["client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx"], "kind": "add", "new_text": "Given a phone, when the person edits a Markdown file or an assistant's skill file, then the editor fills the whole screen with Cancel and the next step as large buttons at the bottom, and every formatting function of the desktop editor is reachable in a sideways-scrolling row above them.", "owner_fr": "FR-01.38"}
+AC item: {"confirmed": false, "decided_by": "code", "files": ["client/src/components/external/SmartViewer/MarkdownEditorDialog.tsx"], "kind": "add", "new_text": "Given a phone or tablet with the on-screen keyboard open, when the Markdown editor is shown, then the formatting row and the Save button stay inside the visible part of the screen; the owner checks this on a real Apple phone.", "owner_fr": "FR-01.38"}
+AC decisions: [{"ac": "FR-01.38.new", "mode": "auto", "answer": "auto", "kind": "add", "answered_via": "none", "decided_by": "code", "confirmed": false}, {"ac": "FR-01.38.new", "mode": "auto", "answer": "auto", "kind": "add", "answered_via": "none", "decided_by": "code", "confirmed": false}]
