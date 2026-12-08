@@ -63,6 +63,13 @@ async function expectTouchClean(page: Page): Promise<void> {
 
 const column = (page: Page, name: RegExp) => page.getByTestId("phone-board-columns").getByRole("radio", { name });
 
+/** What a state label looks like: fill, text, outline, shape and type. */
+const look = (label: Locator) =>
+  label.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return [s.backgroundColor, s.color, s.textTransform, s.borderTopWidth, s.borderRadius, s.fontWeight, s.fontSize].join("|");
+  });
+
 async function expectLanesRemembered(page: Page): Promise<void> {
   for (const lane of ["task-board-pipelines-lane", "task-board-campaigns-lane"]) {
     await page.getByTestId(`${lane}-collapse`).click();
@@ -142,6 +149,11 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await expectTouchClean(page);
     await strip.click();
     await expect(page.getByTestId("campaign-lane-card-board-demo")).toBeVisible();
+    // the line labels its state exactly like the card does
+    expect(await look(strip.locator(".lane-strip-state > *"))).toBe(await look(page.getByTestId("campaign-status-board-demo")));
+    const run = page.getByTestId(`pipeline-strip-${RUN_ID}`);
+    await run.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).click();
+    expect(await look(run.locator(".lane-strip-state > *"))).toBe(await look(run.locator('.lane-strip-body [data-testid*="run-status-"]')));
     await expectLanesRemembered(page);
   });
 

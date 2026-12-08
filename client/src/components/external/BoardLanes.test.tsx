@@ -7,8 +7,10 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BoardLane } from "./BoardLane";
-import { campaignNextStep } from "./CampaignStrip";
-import { pipelineNextStep } from "./PipelineStrip";
+import { LifecycleBadge } from "./CampaignLaneCard";
+import { CampaignStrip, campaignNextStep } from "./CampaignStrip";
+import { PipelineStrip, pipelineNextStep } from "./PipelineStrip";
+import { RunStatusBadge } from "./SingleSessionRunCard";
 import { LaneStrip } from "../common/LaneStrip";
 import { BOARD_LANES_KEY, setLanePref } from "../../lib/boardLanePrefs";
 import type { Campaign } from "../../lib/campaignsApi";
@@ -60,6 +62,19 @@ describe("next step of a strip", () => {
       ({ status: "active", done: 1, total: 3, nextPending: { id: "B2" }, ...over }) as unknown as Campaign;
     expect(campaignNextStep(c({}))).toBe("Next: B2");
     expect(campaignNextStep(c({ nextPending: null }))).toBe("");
+  });
+
+  it("labels the state of a strip with the same badge as the card", () => {
+    const stateOf = (strip: Parameters<typeof render>[0]) =>
+      render(strip).container.querySelector(".lane-strip-state")!.innerHTML;
+    const campaign = { slug: "alpha", status: "active", done: 1, total: 3, nextPending: null } as unknown as Campaign;
+    expect(stateOf(<CampaignStrip campaign={campaign} />)).toBe(
+      render(<LifecycleBadge status="active" />).container.innerHTML,
+    );
+    const config = { runId: "run-abc", status: "in_progress", pipeline: [], phase_tasks: [] } as unknown as RunConfigV2;
+    expect(stateOf(<PipelineStrip config={config}>card</PipelineStrip>)).toBe(
+      render(<RunStatusBadge status="in_progress" />).container.innerHTML,
+    );
   });
 
   it("names the running phase before the waiting one", () => {

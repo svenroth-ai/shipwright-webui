@@ -7,7 +7,7 @@
 import { campaignLifecycleLabel, type Campaign } from "../../lib/campaignsApi";
 import type { Project } from "../../types";
 import { LaneStrip } from "../common/LaneStrip";
-import { CampaignLaneCard } from "./CampaignLaneCard";
+import { CampaignLaneCard, LifecycleBadge } from "./CampaignLaneCard";
 
 export function campaignNextStep(campaign: Campaign): string {
   if (campaignLifecycleLabel(campaign) === "draft") return "Next: start";
@@ -15,12 +15,11 @@ export function campaignNextStep(campaign: Campaign): string {
 }
 
 export function CampaignStrip({ campaign, project }: { campaign: Campaign; project?: Project | null }) {
-  const status = campaignLifecycleLabel(campaign);
   return (
     <LaneStrip
       testId={`campaign-strip-${campaign.slug}`}
       name={campaign.slug}
-      state={<span className="lane-pill" data-tone={status}>{status}</span>}
+      state={<LifecycleBadge status={campaignLifecycleLabel(campaign)} />}
       progress={`${campaign.done}/${campaign.total}`}
       next={campaignNextStep(campaign)}
     >

@@ -59,11 +59,6 @@ html[data-width="compact"] .board-stone > .phone-board { min-height: 45%; }
   flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--muted); font-size: 12px;
 }
-.lane-pill {
-  display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-strong);
-  font-size: 12px; font-weight: 600; text-transform: capitalize; color: var(--body); white-space: nowrap;
-}
-
 /* ── phone: column switch + one column ───────────────────────────────────── */
 .phone-board { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .phone-board-bar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding: 8px 12px; }

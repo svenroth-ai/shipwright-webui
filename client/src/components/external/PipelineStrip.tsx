@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { formatRunLabel, type RunConfigV2 } from "../../lib/run-config-v2";
 import { derivePhaseProgress } from "../../lib/pipelineProgress";
 import { LaneStrip } from "../common/LaneStrip";
+import { RunStatusBadge } from "./SingleSessionRunCard";
 
 /** The phase that is running, else the one waiting to be launched. */
 export function pipelineNextStep(config: RunConfigV2): string {
@@ -22,7 +23,7 @@ export function PipelineStrip({ config, children }: { config: RunConfigV2; child
     <LaneStrip
       testId={`pipeline-strip-${config.runId}`}
       name={formatRunLabel(config.runId)}
-      state={<span className="lane-pill" data-tone={config.status}>{config.status.replace(/_/g, " ")}</span>}
+      state={<RunStatusBadge status={config.status} />}
       progress={`${progress.donePhases}/${progress.totalPhases}`}
       next={pipelineNextStep(config)}
     >

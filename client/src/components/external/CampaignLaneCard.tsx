@@ -39,7 +39,7 @@ import { CampaignDismissButton } from "./CampaignDismissButton";
 /** Lifecycle status pill (FR-01.61) — draft / active / complete, so a draft is
  *  no longer visually identical to a running campaign. Legacy `null` resolves
  *  via the done/total heuristic (`campaignLifecycleLabel`). */
-function LifecycleBadge({ slug, status }: { slug: string; status: CampaignLifecycleStatus }) {
+export function LifecycleBadge({ slug, status }: { slug?: string; status: CampaignLifecycleStatus }) {
   const tone: Record<CampaignLifecycleStatus, { bg: string; fg: string }> = {
     draft: { bg: "var(--color-muted-bg)", fg: "var(--color-muted)" },
     active: { bg: "var(--info-tint, #eef4ff)", fg: "var(--info, #2563eb)" },
@@ -47,7 +47,7 @@ function LifecycleBadge({ slug, status }: { slug: string; status: CampaignLifecy
   };
   return (
     <span
-      data-testid={`campaign-status-${slug}`}
+      data-testid={slug && `campaign-status-${slug}`}
       data-status={status}
       className="shrink-0 rounded-[6px] px-1.5 py-[1px] text-[12px] font-semibold uppercase tracking-wide"
       style={{ background: tone[status].bg, color: tone[status].fg }}
