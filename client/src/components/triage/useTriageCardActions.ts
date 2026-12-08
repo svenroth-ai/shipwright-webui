@@ -34,7 +34,6 @@ export function useTriageCardActions({ projectId, item, onFixNow, onNavigateToBo
   // From the mutation cache: a rebuilt row still knows a write of its item runs.
   const writing = useTriageWritePending(projectId, item.id);
   const drift = useTriageDrift(projectId);
-  const [promoteOpen, setPromoteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const writeDisabled = drift.data?.write?.available === false;
@@ -94,8 +93,6 @@ export function useTriageCardActions({ projectId, item, onFixNow, onNavigateToBo
     goToBoard: () => onNavigateToBoard(projectId),
     dismiss: doDismiss,
     dismissing: dismiss.isPending || writing,
-    promoteOpen,
-    setPromoteOpen,
     writeDisabled,
     writeDisabledReason,
     campaignSlug,

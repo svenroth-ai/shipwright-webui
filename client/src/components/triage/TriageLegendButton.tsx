@@ -12,7 +12,7 @@ export function TriageLegendButton() {
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
-        <button type="button" aria-label="Severity legend" data-testid="triage-legend-button" className={TOOLBAR_ICON_BUTTON}>
+        <button type="button" aria-label="Severity legend" data-testid="triage-legend-button" className={`${TOOLBAR_ICON_BUTTON} pointer-coarse:min-w-[44px]`}>
           <CircleHelp size={15} aria-hidden="true" />
         </button>
       </Popover.Trigger>

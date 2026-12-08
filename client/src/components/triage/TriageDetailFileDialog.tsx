@@ -14,13 +14,15 @@ interface Props {
   path: string;
   /** The entry's title, the dialog's accessible name. */
   title: string;
+  /** Test id of the row title that gets the focus when the details close. */
+  returnFocus: string;
   onOpenChange: (open: boolean) => void;
   onCloseFile: () => void;
   /** The details themselves. */
   children: ReactNode;
 }
 
-export function TriageDetailFileDialog({ projectId, path, title, onOpenChange, onCloseFile, children }: Props) {
+export function TriageDetailFileDialog({ projectId, path, title, returnFocus, onOpenChange, onCloseFile, children }: Props) {
   return (
     <Dialog.Root open onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -29,6 +31,12 @@ export function TriageDetailFileDialog({ projectId, path, title, onOpenChange, o
           className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 kbd-dialog z-50 flex h-[85vh] w-[1440px] max-w-[min(95vw,var(--safe-w))] overflow-hidden bg-[var(--surface-form,#edeae7)] rounded-[var(--radius-card)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
           data-testid="triage-detail-modal"
           aria-describedby={undefined}
+          onCloseAutoFocus={(e) => {
+            // Only the file closed: the panel or sheet takes the focus itself.
+            if (document.querySelector(".detail-frame")) return;
+            e.preventDefault();
+            document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(returnFocus)}"]`)?.focus();
+          }}
         >
           <Dialog.Title className="sr-only">{title}</Dialog.Title>
           <div className="triage-detail-column hidden min-w-0 overflow-y-auto md:block md:w-[640px] md:shrink-0">

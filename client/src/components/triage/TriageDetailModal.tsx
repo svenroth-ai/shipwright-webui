@@ -12,6 +12,7 @@ import {
   useTriageDisplayItem,
   useTriageDrift,
 } from "../../hooks/useTriage";
+import { useAliveRef } from "../../hooks/useAliveRef";
 import { useProjectActions } from "../../hooks/useProjectActions";
 import { useStartCampaign } from "../../hooks/useStartCampaign";
 import { useTriageWritePending } from "../../hooks/useSnoozePending";
@@ -156,9 +157,10 @@ export function TriageDetailModal({
     onOpenChange(false);
   };
 
+  const alive = useAliveRef();
   const done = (kind: "dismissed" | "snoozed" | "promoted") => {
     onActionComplete?.(kind);
-    onOpenChange(false);
+    if (alive.current) onOpenChange(false); // not the finding opened meanwhile
   };
 
   const onDismiss = async () => {
@@ -266,6 +268,7 @@ export function TriageDetailModal({
           projectId={projectId}
           path={openFilePath}
           title={displayItem.title}
+          returnFocus={`triage-item-${item.id}-title`}
           onOpenChange={onOpenChange}
           onCloseFile={() => setOpenFilePath(null)}
         >

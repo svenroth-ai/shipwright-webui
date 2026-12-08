@@ -162,7 +162,7 @@ export function PromoteModal({
             <p className="text-xs text-[var(--color-text)] whitespace-pre-wrap">
               {item.detail}
             </p>
-        </div>
+          </div>
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
@@ -226,7 +226,7 @@ export function PromoteModal({
                 data-testid="promote-tags"
               />
             </label>
-        </div>
+          </div>
 
           <p className="text-[12px] text-[var(--color-muted)] mt-2">
             Auto-tags <code>source:{item.source}</code>,{" "}
@@ -250,28 +250,28 @@ export function PromoteModal({
 
         </div>
 
-          <div className="triage-dlg-foot triage-promote-foot flex shrink-0 justify-end gap-2.5 px-6 pb-6 pt-5">
-            <Dialog.Close asChild>
-              <button
-                type="button"
-                className="pointer-coarse:h-11 h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] border-[1.5px] border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-muted-bg)] hover:border-[var(--color-accent)] transition-colors inline-flex items-center justify-center"
-              >
-                Cancel
-              </button>
-            </Dialog.Close>
+        <div className="triage-dlg-foot triage-promote-foot flex shrink-0 justify-end gap-2.5 px-6 pb-6 pt-5">
+          <Dialog.Close asChild>
             <button
-              type="submit"
-              disabled={writeDisabled || promote.isPending || pending}
-              title={writeDisabled ? writeDisabledReason : undefined}
-              className="pointer-coarse:h-11 h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5"
-              data-testid="promote-submit"
+              type="button"
+              className="pointer-coarse:h-11 h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] border-[1.5px] border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-muted-bg)] hover:border-[var(--color-accent)] transition-colors inline-flex items-center justify-center"
             >
-              {promote.isPending && (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              )}
-              Promote
+              Cancel
             </button>
-          </div>
+          </Dialog.Close>
+          <button
+            type="submit"
+            disabled={writeDisabled || promote.isPending || pending}
+            title={writeDisabled ? writeDisabledReason : undefined}
+            className="pointer-coarse:h-11 h-10 px-5 text-sm font-medium rounded-[var(--radius-button)] bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5"
+            data-testid="promote-submit"
+          >
+            {promote.isPending && (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            )}
+            Promote
+          </button>
+        </div>
       </form>
     </FormDialog>
   );

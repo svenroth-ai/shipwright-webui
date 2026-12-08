@@ -94,7 +94,7 @@ export function TriageDetailActions({
           <Sheet open onOpenChange={setMore} title="Actions" testId="triage-more-sheet">
             <div className="sw-actions row-menu">
               {entry("Promote", <ArrowUp size={18} />, "triage-promote", writeDisabled, onPromote)}
-              {entry("Snooze…", <Clock size={18} />, "triage-snooze", writeDisabled || dismissing, () => onForm?.("snooze"))}
+              {entry("Snooze…", <Clock size={18} />, "triage-snooze", writeDisabled || dismissing || snoozing, () => onForm?.("snooze"))}
               {entry("Dismiss…", <X size={18} />, "triage-dismiss", writeDisabled || dismissing || snoozing, () => onForm?.("dismiss"), true)}
               {entry("Edit", <Pencil size={18} />, "triage-edit-toggle", writeDisabled, onEdit)}
             </div>

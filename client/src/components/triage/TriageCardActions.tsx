@@ -28,9 +28,10 @@ interface Props {
   snoozing: boolean;
   /** The item's live Fix-now task, when it has one. */
   task?: ExternalTask;
+  onPromote: () => void;
 }
 
-export function TriageCardActions({ projectId, item, a, snoozing, task }: Props) {
+export function TriageCardActions({ projectId, item, a, snoozing, task, onPromote }: Props) {
   const blocked = a.writeDisabled || a.dismissing || snoozing;
   const blockedTitle = a.writeDisabled ? a.writeDisabledReason : undefined;
   return (
@@ -87,7 +88,7 @@ export function TriageCardActions({ projectId, item, a, snoozing, task }: Props)
             )}
             <button
               type="button"
-              onClick={() => a.setPromoteOpen(true)}
+              onClick={onPromote}
               disabled={a.writeDisabled}
               title={blockedTitle}
               className={SECONDARY_BTN}

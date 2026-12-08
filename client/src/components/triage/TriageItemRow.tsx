@@ -25,7 +25,6 @@ import { RowCard } from "../common/RowCard";
 import { ReturnedBadge } from "./TriageBadgeUI";
 import { TriageCardActions } from "./TriageCardActions";
 import { TriageIdCopy } from "./TriageIdCopy";
-import { PromoteModal } from "./PromoteModal";
 import { SeverityNumber, SEVERITY_WORD } from "./TriageSeverityNumber";
 import { TriageTaskBox } from "./TriageTaskBox";
 import { useTriageCardActions } from "./useTriageCardActions";
@@ -74,92 +73,88 @@ function TriageItemRowImpl({
   const { actions, leading, trailing } = triageRowActions({ projectId, item, task, a, snoozing, openAction });
 
   return (
-    <>
-      <RowCard
-        idPrefix="triage-row"
-        rowKey={item.id}
-        testId={`triage-item-${item.id}`}
-        className="triage-row"
-        selected={selected}
-        onOpen={onOpen}
-        menuLabel={`Actions for ${item.title}`}
-        actions={actions}
-        leading={leading}
-        trailing={trailing}
-        noMenu={!open}
-        zone={open ? <TriageCardActions projectId={projectId} item={item} a={a} snoozing={snoozing} task={task} /> : null}
-        main={
-          <>
-            <div className="rowc-head triage-row-head">
-              {item.revisitDue && <ReturnedBadge />}
-              {projectLabel && !phone && (
-                <span className="triage-row-project" data-testid={`triage-item-${item.id}-project`}>
-                  {projectLabel}
-                </span>
+    <RowCard
+      idPrefix="triage-row"
+      rowKey={item.id}
+      testId={`triage-item-${item.id}`}
+      className="triage-row"
+      selected={selected}
+      onOpen={onOpen}
+      menuLabel={`Actions for ${item.title}`}
+      actions={actions}
+      leading={leading}
+      trailing={trailing}
+      noMenu={!open}
+      zone={
+        open ? (
+          <TriageCardActions
+            projectId={projectId}
+            item={item}
+            a={a}
+            snoozing={snoozing}
+            task={task}
+            onPromote={() => openAction({ kind: "promote", projectId, item })}
+          />
+        ) : null
+      }
+      main={
+        <>
+          <div className="rowc-head triage-row-head">
+            {item.revisitDue && <ReturnedBadge />}
+            {projectLabel && !phone && (
+              <span className="triage-row-project" data-testid={`triage-item-${item.id}-project`}>
+                {projectLabel}
+              </span>
+            )}
+            <h3 className="rowc-title triage-row-title">
+              <button type="button" onClick={onOpen} data-nav-item data-testid={`triage-item-${item.id}-title`} className="inbox-row-title">
+                <span className="triage-row-clamp">{item.title}</span>
+              </button>
+            </h3>
+          </div>
+          {phone && (
+            <p className="rowc-excerpt triage-row-sub">
+              {sourceLabel(item.source)}
+              {projectLabel && (
+                <>
+                  {" · "}
+                  <span data-testid={`triage-item-${item.id}-project`}>{projectLabel}</span>
+                </>
               )}
-              <h3 className="rowc-title triage-row-title">
-                <button type="button" onClick={onOpen} data-nav-item data-testid={`triage-item-${item.id}-title`} className="inbox-row-title">
-                  <span className="triage-row-clamp">{item.title}</span>
-                </button>
-              </h3>
-            </div>
+            </p>
+          )}
+          {!open && (
+            <p className="triage-row-note" data-testid={`triage-deferred-item-${item.id}-revisit`}>
+              {item.revisitAt ? `Parked — returns on ${item.revisitAt}` : "Parked — no revisit date set"}
+            </p>
+          )}
+          {open && task && <TriageTaskBox itemId={item.id} task={task} />}
+        </>
+      }
+      meta={
+        <>
+          <span className="triage-row-sev">
+            <SeverityNumber severity={item.severity} />
             {phone && (
-              <p className="rowc-excerpt triage-row-sub">
-                {sourceLabel(item.source)}
-                {projectLabel && (
-                  <>
-                    {" · "}
-                    <span data-testid={`triage-item-${item.id}-project`}>{projectLabel}</span>
-                  </>
-                )}
-              </p>
+              <span className="triage-row-sevword" aria-hidden="true">
+                {SEVERITY_WORD[item.severity]}
+              </span>
             )}
-            {!open && (
-              <p className="triage-row-note" data-testid={`triage-deferred-item-${item.id}-revisit`}>
-                {item.revisitAt ? `Parked — returns on ${item.revisitAt}` : "Parked — no revisit date set"}
-              </p>
-            )}
-            {open && task && <TriageTaskBox itemId={item.id} task={task} />}
-          </>
-        }
-        meta={
-          <>
-            <span className="triage-row-sev">
-              <SeverityNumber severity={item.severity} />
-              {phone && (
-                <span className="triage-row-sevword" aria-hidden="true">
-                  {SEVERITY_WORD[item.severity]}
-                </span>
-              )}
-            </span>
-            <TriageIdCopy id={item.id} />
-            <span className="rowc-age triage-row-ts" title={item.originalTs} data-testid={`triage-item-${item.id}-relative-ts`}>
-              {formatRelative(item.originalTs)}
-            </span>
-          </>
-        }
-        foot={
-          a.error ? (
-            <div className="triage-row-error" role="alert" data-testid={`triage-card-error-${item.id}`}>
-              {a.error}
-            </div>
-          ) : null
-        }
-      />
-      {/* Sibling of the row, not a child: a portaled dialog bubbles React
-          events up the React tree, and the row's click opens the detail. */}
-      {a.promoteOpen && (
-        <PromoteModal
-          open={a.promoteOpen}
-          onOpenChange={a.setPromoteOpen}
-          projectId={projectId}
-          item={item}
-          writeDisabled={a.writeDisabled}
-          writeDisabledReason={a.writeDisabledReason}
-          onPromoted={() => a.setPromoteOpen(false)}
-        />
-      )}
-    </>
+          </span>
+          <TriageIdCopy id={item.id} />
+          <span className="rowc-age triage-row-ts" title={item.originalTs} data-testid={`triage-item-${item.id}-relative-ts`}>
+            {formatRelative(item.originalTs)}
+          </span>
+        </>
+      }
+      foot={
+        a.error ? (
+          <div className="triage-row-error" role="alert" data-testid={`triage-card-error-${item.id}`}>
+            {a.error}
+          </div>
+        ) : null
+      }
+    />
   );
 }
 
