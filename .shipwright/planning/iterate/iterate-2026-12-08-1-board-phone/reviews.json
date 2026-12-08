@@ -175,15 +175,37 @@
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "client/src/hooks/useExternalTasks.ts",
+          "line": null,
+          "finding": "Claim under doubt: onError rolls back only when no newer move of the card has started — onMutate read currentMove after an await, so two rapid moves could record the same generation.",
+          "suggestion": "Read currentMove before the await.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/components/shell/useHeaderFit.ts",
+          "line": null,
+          "finding": "Claim under doubt: the mouse desktop from 1200px up is unchanged — The shared header-fit check runs on every page head and no test asserted the desktop fit level.",
+          "suggestion": "Assert data-fit at 1440 on the Board and another page.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-08T01:22:04.356948+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "doubt-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "bbe0cfa0841a8466c88ddbe52dcbf653f5034ace"
     },
     "external_code": {
       "review_type": "external_code",

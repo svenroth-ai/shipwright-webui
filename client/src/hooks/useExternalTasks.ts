@@ -175,6 +175,8 @@ export function useSetBoardColumn() {
     mutationFn: ({ taskId, column, reopen, close }) =>
       close ? closeTask(taskId) : reopen ? reopenTask(taskId, column) : setBoardColumn(taskId, column),
     onMutate: async ({ taskId, column, reopen, close }) => {
+      // before the await: a second move made meanwhile must count as newer
+      const move = currentMove(taskId);
       await qc.cancelQueries({ queryKey: LIST_KEY });
       const snapshot = qc.getQueriesData<ExternalTask[]>({ queryKey: LIST_KEY });
       for (const [key, list] of snapshot) {
@@ -190,7 +192,7 @@ export function useSetBoardColumn() {
           ),
         );
       }
-      return { snapshot, move: currentMove(taskId) };
+      return { snapshot, move };
     },
     // Roll back THIS card's column (and the state it flipped) only, and only if
     // nothing has moved the card since: a newer move stays on screen, as does

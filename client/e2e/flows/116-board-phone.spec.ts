@@ -272,6 +272,11 @@ test.describe("board on the desktop", { tag: ["@FR-01.38"] }, () => {
     const { taskId } = board!.task;
     await open(page);
     await expect(page.getByTestId("view-toggle-board")).toBeVisible();
+    // the title bar still shows everything with labels, here and on another page
+    await expect(page.locator(".page-head")).toHaveAttribute("data-fit", "0");
+    await page.goto("/triage");
+    await expect(page.locator(".page-head")).toHaveAttribute("data-fit", "0");
+    await open(page);
     await expect(page.getByTestId("campaign-lane-card-board-demo")).toBeVisible();
     await expect(page.getByTestId("campaign-strip-board-demo")).toHaveCount(0);
     await expect(page.getByTestId("board-lane-filter-trigger")).toHaveCount(0);
