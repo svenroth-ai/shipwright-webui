@@ -5,6 +5,9 @@
  */
 import * as Dialog from "@radix-ui/react-dialog";
 
+import { useInputMode } from "../../hooks/useWidthClass";
+import { ConfirmDialog } from "../common/ConfirmDialog";
+
 interface Props {
   title: string;
   onConfirm: () => void;
@@ -14,6 +17,30 @@ interface Props {
 const stop = (ev: { stopPropagation: () => void }) => ev.stopPropagation();
 
 export function ConfirmEndSessionDialog({ title, onConfirm, onCancel }: Props) {
+  const touch = useInputMode() === "touch";
+  const text = (
+    <>
+      <span className="font-medium">{title}</span> was started by an assistant and its terminal is still open.
+      Moving it to Done ends that terminal and any session running in it.
+    </>
+  );
+  if (touch) {
+    return (
+      <div className="contents" onClick={stop} onKeyDown={stop} onPointerDown={stop} onMouseDown={stop} onTouchStart={stop}>
+        <ConfirmDialog
+          open
+          title="End the running session?"
+          text={text}
+          keepLabel="Cancel"
+          confirmLabel="End session and mark done"
+          onKeep={onCancel}
+          onConfirm={onConfirm}
+          testId="confirm-end-session"
+          testIds={{ dialog: "confirm-end-session-dialog", keep: "confirm-end-session-cancel", confirm: "confirm-end-session-confirm" }}
+        />
+      </div>
+    );
+  }
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onCancel()}>
       <Dialog.Portal>
@@ -30,8 +57,7 @@ export function ConfirmEndSessionDialog({ title, onConfirm, onCancel }: Props) {
         >
           <Dialog.Title className="text-base font-semibold text-[var(--color-text)]">End the running session?</Dialog.Title>
           <Dialog.Description className="mt-2 text-sm text-[var(--color-text)]">
-            <span className="font-medium">{title}</span> was started by an assistant and its terminal is still open.
-            Moving it to Done ends that terminal and any session running in it.
+            {text}
           </Dialog.Description>
           <div className="sw-dialog-actions mt-4 flex justify-end gap-2">
             <button

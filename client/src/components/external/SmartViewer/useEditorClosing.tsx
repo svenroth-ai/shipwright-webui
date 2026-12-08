@@ -7,6 +7,7 @@
  * and a tap outside ask. Raw mode: Cancel and X ask, while Escape and a tap
  * outside are ignored as long as the text is changed (with a mouse too).
  */
+import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useInputMode } from "../../../hooks/useWidthClass";
@@ -57,6 +58,7 @@ export function useEditorClosing({ draftKey, open, onOpenChange, raw, opened, bu
         text="The text you changed is not saved."
         keepLabel="Keep editing"
         confirmLabel="Discard"
+        confirmIcon={<Trash2 size={18} aria-hidden="true" />}
         onKeep={() => setAsking(false)}
         onConfirm={close}
         testId="md-editor-discard"

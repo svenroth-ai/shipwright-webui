@@ -35,6 +35,8 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  /** Id of the text that describes the sheet to screen readers. */
+  describedBy?: string;
   children: ReactNode;
   /** Keep the title for screen readers only. */
   hideTitle?: boolean;
@@ -62,6 +64,7 @@ export function Sheet({
   open,
   onOpenChange,
   title,
+  describedBy,
   children,
   hideTitle = false,
   initialDetent = "half",
@@ -128,7 +131,7 @@ export function Sheet({
           className={`sw-sheet sw-sheet--${variant}`}
           data-detent={compact ? (fit ? "fit" : detent) : undefined}
           data-testid={testId}
-          aria-describedby={undefined}
+          aria-describedby={describedBy}
           style={style}
           onOpenAutoFocus={(e) => {
             returnFocus.current = document.activeElement as HTMLElement | null;

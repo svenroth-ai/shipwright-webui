@@ -11,8 +11,11 @@
  */
 
 import * as Dialog from "@radix-ui/react-dialog";
+import { Trash2 } from "lucide-react";
 
+import { useInputMode } from "../../hooks/useWidthClass";
 import type { ExternalTask } from "../../lib/externalApi";
+import { ConfirmDialog } from "../common/ConfirmDialog";
 
 /** States that may still have a live CLI process attached. */
 const MAY_BE_RUNNING = new Set<ExternalTask["state"]>(["active", "idle", "awaiting_external_start"]);
@@ -29,6 +32,38 @@ interface Props {
 }
 
 export function ConfirmDeleteDialog({ open, onOpenChange, task, onConfirm }: Props) {
+  const touch = useInputMode() === "touch";
+  const text = (
+    <>
+    <span className="font-medium">{task.title}</span>{" "}
+    {mayBeRunning(task) ? (
+      <>
+        is currently <span className="font-mono text-xs">{task.state}</span>. The CLI may
+        still be running in your terminal — webui stops tracking it, the terminal session
+        continues.
+      </>
+    ) : (
+      "will be removed from the board."
+    )}{" "}
+    Files on disk are not deleted; only the webui registry entry.
+    </>
+  );
+  if (touch) {
+    return (
+      <ConfirmDialog
+        open={open}
+        title="Delete task?"
+        text={text}
+        keepLabel="Cancel"
+        confirmLabel="Delete"
+        confirmIcon={<Trash2 size={18} aria-hidden="true" />}
+        onKeep={() => onOpenChange(false)}
+        onConfirm={onConfirm}
+        testId="confirm-delete"
+        testIds={{ dialog: "confirm-delete-dialog", keep: "confirm-delete-cancel", confirm: "confirm-delete-confirm" }}
+      />
+    );
+  }
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -47,17 +82,7 @@ export function ConfirmDeleteDialog({ open, onOpenChange, task, onConfirm }: Pro
             Delete task?
           </Dialog.Title>
           <Dialog.Description className="mt-2 text-sm text-[var(--color-text)]">
-            <span className="font-medium">{task.title}</span>{" "}
-            {mayBeRunning(task) ? (
-              <>
-                is currently <span className="font-mono text-xs">{task.state}</span>. The CLI may
-                still be running in your terminal — webui stops tracking it, the terminal session
-                continues.
-              </>
-            ) : (
-              "will be removed from the board."
-            )}{" "}
-            Files on disk are not deleted; only the webui registry entry.
+            {text}
           </Dialog.Description>
           <div className="sw-dialog-actions mt-4 flex justify-end gap-2">
             <Dialog.Close asChild>
