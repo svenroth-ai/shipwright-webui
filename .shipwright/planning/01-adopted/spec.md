@@ -777,12 +777,11 @@ events 0881461 (VITE_HOST), 65049116 + 825cdcf (HONO_HOST), and 6827d97
 - (E) Given a malformed / half-written campaign dir, when the endpoint reads
   the project, then that campaign is skipped (logged) and the others still
   render — never a 500.
-- (E) **(iterate-2026-12-08-2-board-desk, MODIFY; was iterate-2026-06-03-campaign-lane-collapse)** Given the Campaigns lane,
+- (E) **(iterate-2026-12-08-2-board-desk, MODIFY, confirmed by the operator on 8 December 2026; was iterate-2026-06-03-campaign-lane-collapse)** Given the Campaigns lane,
   when it is shown, then each campaign is one line with its name, state, progress
   and a button that launches the next step or starts the campaign; opening the
   line shows the full campaign card with one row per step and its state, and which
-  campaigns are open is remembered after a reload. (The button and the step rows:
-  confirmed by the operator on 8 December 2026.)
+  campaigns are open is remembered after a reload.
 - (E) Given an expanded card, the campaign **Description (intent)** sits behind
   a disclosure that is **closed by default**, opens on click, and persists per
   slug (`webui:campaign-desc-open:<slug>`) — mirroring the TaskDetail
@@ -1014,10 +1013,6 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (AL) Given a phone, when the person opens the menu of a task or the terminal keys, then the menu slides up from the bottom and the keys are shown in two rows with the same keys as before.
 - (AM) Given a logbook entry on a project's Ship's Log page, when the person opens it, then the task opens on its Mission view.
 - (AN) Given a phone or tablet, when Task Detail is shown, then the task state sits on the title row, Grade, Tests and Serves sit under the title on a landscape tablet and in Info where the four tabs are used, and there the task's description is in Info too. This replaces the placement of Description beside the state badge described under iterate-2026-08-02-mobile-work-mode.
-- (E) **(iterate-2026-12-08-2-board-desk)** Given a wide screen, when the Task Board is shown, then the three columns stand centred as one group and reach down to the lower edge.
-- (E) **(iterate-2026-12-08-2-board-desk)** Given a wide screen, when the person collapses a Campaigns or Pipelines lane or hides it in the board filter, then the same remembered choice applies as on a phone or tablet, the filter shows that something is hidden, and both lanes start open and shown.
-- (E) **(iterate-2026-12-08-2-board-desk)** Given the list view of the Task Board on a tablet or desktop, when it is shown, then its rows lie on a slightly darker ground than the column headings, quiet text stays easy to read, and every column and sort order of the list remains.
-- (E) **(iterate-2026-12-08-2-board-desk)** Given a person starts a new task or a plain Claude session at any width, when the form opens, then the cursor stays inside the form and no list of projects opens by itself, also when a space or Enter is typed next.
 - (AO) Given an update of the Command Center whose new web app fails a build check, when the update stops, then the web app that is being served stays exactly as it was and the update says so.
 - (AP) Given a running Command Center, also on Windows, when a new build of its web app passes every check, then the served folder holds exactly the files of the new build, and at no moment during the change is the start page missing a file it needs.
 - (E) **(iterate-2026-12-08-5-inbox)** Given a mouse, when the Inbox shows an entry, then its action buttons are invisible until the pointer is over the entry or the keyboard focus is inside it, and the entry keeps its height.
@@ -1026,6 +1021,10 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) **(iterate-2026-12-08-5-inbox)** Given a phone or a tablet held upright, when a person opens an Inbox entry, then its details slide up from the bottom, and text already typed there is still present after the device is turned.
 - (E) **(iterate-2026-12-08-5-inbox)** Given a phone, when a person starts a new reminder, then the form slides up from the bottom and keeps every field of the desktop form.
 - (E) **(iterate-2026-12-08-5-inbox)** Given a phone or tablet, when a person declines an assistant entry, then a field asks for the reason and nothing is sent until the Decline button is pressed.
+- (E) **(iterate-2026-12-08-2-board-desk)** Given a wide screen, when the Task Board is shown, then the three columns stand centred as one group and reach down to the lower edge.
+- (E) **(iterate-2026-12-08-2-board-desk)** Given a wide screen, when the person collapses a Campaigns or Pipelines lane or hides it in the board filter, then the same remembered choice applies as on a phone or tablet, the filter shows that something is hidden, and both lanes start open and shown.
+- (E) **(iterate-2026-12-08-2-board-desk)** Given the list view of the Task Board on a tablet or desktop, when it is shown, then its rows lie on a slightly darker ground than the column headings, quiet text stays easy to read, and every column and sort order of the list remains.
+- (E) **(iterate-2026-12-08-2-board-desk)** Given a person starts a new task or a plain Claude session at any width, when the form opens, then the cursor stays inside the form and no list of projects opens by itself, also when a space or Enter is typed next.
 
 ### FR-01.43 Compliance Grade surface (badge + detail modal)
 

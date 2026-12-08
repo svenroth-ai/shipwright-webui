@@ -47,6 +47,7 @@ test.describe("Campaigns lane on the Task Board", () => {
     await cleanupProject(request, project);
   });
 
+  // @covers FR-01.33
   test("renders the seeded campaign with progress + a working per-step Launch button", async ({
     page,
   }) => {
