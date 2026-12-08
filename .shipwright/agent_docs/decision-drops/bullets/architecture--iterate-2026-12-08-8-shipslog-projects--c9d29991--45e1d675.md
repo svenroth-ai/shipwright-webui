@@ -1,0 +1,1 @@
+- **iterate-2026-12-08-8-shipslog-projects** (2026-12-08): Component — Ship's Log and Projects: one fixed-track logbook grid (two lines by container query), grade details open inside CaptainsDrawer, RemoveProjectDialog replaces window.confirm. → decision_log (ADR via Run-ID: iterate-2026-12-08-8-shipslog-projects)
