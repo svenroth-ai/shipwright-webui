@@ -9,10 +9,10 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { FileText, X } from "lucide-react";
 
-import { useWidthClass } from "../../../hooks/useWidthClass";
+import { usePhoneEditorLayout } from "./usePhoneEditorLayout";
 
 export function MarkdownEditorHeader({ path, busy }: { path: string; busy: boolean }) {
-  const phone = useWidthClass() === "compact";
+  const phone = usePhoneEditorLayout();
   return (
     <div className={phone ? "mde-head sw-sheet-bar shrink-0" : "mde-head flex items-center gap-2 border-b border-[var(--color-border,#e0dbd4)] px-4 py-2.5"}>
       {!phone && <FileText size={14} className="shrink-0 text-[var(--color-accent,#857568)]" aria-hidden="true" />}

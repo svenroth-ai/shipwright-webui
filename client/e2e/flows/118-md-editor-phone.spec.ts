@@ -69,7 +69,8 @@ test.describe("phone 390x844", () => {
     expect(row.height).toBeLessThanOrEqual(56);
     expect(row.y).toBeGreaterThan(text.y);
     expect(row.y + row.height).toBeLessThan(review.y);
-    expect(review.height).toBe(48); // one line
+    expect(review.height).toBe(44); // one line, the shared button
+    await expect(page.getByTestId("md-editor-review")).toHaveClass(/btn-primary/);
     expect(review.width).toBeCloseTo((await box(page.getByTestId("md-editor-cancel"))).width, 0);
 
     for (const id of TOOLS) {
@@ -127,18 +128,23 @@ test.describe("phone 390x844", () => {
   });
 
   // @covers FR-01.38
-  test("keyboard reported by the visual viewport: toolbar and buttons stay above it", async ({ page }) => {
+  test("keyboard reported by the visual viewport: toolbar, the button and Save stay above it", async ({ page }) => {
     await openEditor(page);
     await page.getByTestId("md-editor-surface").locator("p").first().tap();
+    await page.keyboard.type("x");
+    // what iOS does: only the visual viewport shrinks; the app's hook picks it up
     await page.evaluate(() => {
-      const root = document.documentElement;
-      root.style.setProperty("--app-vh", "500px");
-      root.style.setProperty("--app-top", "0px");
-      root.setAttribute("data-kbd-open", "");
+      const vv = window.visualViewport!;
+      Object.defineProperty(vv, "height", { configurable: true, get: () => 500 });
+      vv.dispatchEvent(new Event("resize"));
     });
+    await expect(page.locator("html")).toHaveAttribute("data-kbd-open", "");
     expect((await box(page.getByTestId("markdown-editor-modal"))).height).toBe(500);
     await expectInside(page.getByTestId("md-editor-toolbar"), 390, 500);
     await expectInside(page.getByTestId("md-editor-review"), 390, 500);
+    await expect(page.getByTestId("md-editor-uncommitted-note")).toBeVisible();
+    await page.getByTestId("md-editor-review").tap();
+    await expectInside(page.getByTestId("md-editor-save"), 390, 500);
   });
 });
 
@@ -149,6 +155,7 @@ test.describe("phone held sideways, 844x390", () => {
   test("full screen; with the keyboard up the text, the formatting row and the button remain", async ({ page }) => {
     await openEditor(page);
     expect(await box(page.getByTestId("markdown-editor-modal"))).toEqual({ x: 0, y: 0, width: 844, height: 390 });
+    await expect(page.getByRole("heading", { name: "Edit README.md" })).toBeVisible();
     await expectInside(page.getByTestId("md-editor-toolbar"), 844, 390);
     await expectTouchBasics(page);
     await page.getByTestId("md-editor-surface").locator("p").first().tap();
@@ -233,6 +240,14 @@ test.describe("desktop 1440x900", () => {
     );
     expect((await box(page.getByTestId("md-tb-bold"))).height).toBe(28);
     expect((await box(page.getByTestId("md-editor-review"))).height).toBeLessThan(32);
+  });
+
+  // @covers FR-01.38
+  test("a narrow window with a mouse keeps the dialog", async ({ page }) => {
+    await page.setViewportSize({ width: 500, height: 800 });
+    await openEditor(page);
+    expect((await box(page.getByTestId("markdown-editor-modal"))).width).toBeLessThan(500);
+    await expect(page.getByRole("heading", { name: "docs/README.md" })).toBeVisible();
   });
 });
 

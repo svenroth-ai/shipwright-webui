@@ -3,7 +3,11 @@
  * MarkdownEditorModal (Cancel/Review, Back/Save, Reload&discard, Close).
  * Split out of the modal to stay under the 300-line anti-ratchet ceiling;
  * purely presentational, no state of its own.
+ * On touch the buttons are the app's shared ones (styles/buttons.css), as in the
+ * board's filter sheet; with a mouse they look as before (FR-01.38).
  */
+import { useInputMode } from "../../../hooks/useWidthClass";
+
 type Phase = "loading" | "load_error" | "editing" | "diff" | "saving" | "conflict";
 
 interface Props {
@@ -22,7 +26,22 @@ interface Props {
 
 const btnBase =
   "mde-btn rounded-[6px] px-3 py-1.5 text-[12px] font-medium transition disabled:opacity-50";
-// The kind classes carry the finger-size looks (styles/md-editor-touch.css).
+
+type Kind = "secondary" | "quiet" | "danger" | "primary";
+
+const WITH_MOUSE: Record<Kind, string> = {
+  secondary: `${btnBase} bg-[var(--color-muted-bg,#ede8e1)] text-[var(--color-text,#1a1a1a)]`,
+  quiet: `${btnBase} text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)]`,
+  danger: `${btnBase} bg-[var(--color-error,#DC2626)] text-white`,
+  primary: `${btnBase} bg-[var(--color-primary,#6b5e56)] text-white`,
+};
+
+const ON_TOUCH: Record<Kind, string> = {
+  secondary: "mde-btn btn-outline disabled:opacity-50",
+  quiet: "mde-btn btn-outline disabled:opacity-50",
+  danger: "mde-btn mde-btn--danger btn-outline btn-outline--danger",
+  primary: "mde-btn btn-primary",
+};
 
 export function MarkdownEditorFooter({
   phase,
@@ -37,9 +56,10 @@ export function MarkdownEditorFooter({
   reloadLabel = "Reload & discard my changes",
   savingLabel = "Saving…",
 }: Props) {
+  const looks = useInputMode() === "touch" ? ON_TOUCH : WITH_MOUSE;
   if (phase === "load_error") {
     return (
-      <button type="button" className={`${btnBase} mde-btn--secondary bg-[var(--color-muted-bg,#ede8e1)] text-[var(--color-text,#1a1a1a)]`} onClick={onClose} data-testid="md-editor-close-error">
+      <button type="button" className={looks.secondary} onClick={onClose} data-testid="md-editor-close-error">
         Close
       </button>
     );
@@ -47,10 +67,10 @@ export function MarkdownEditorFooter({
   if (phase === "conflict") {
     return (
       <>
-        <button type="button" className={`${btnBase} mde-btn--secondary text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)]`} onClick={onClose}>
+        <button type="button" className={looks.quiet} onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className={`${btnBase} mde-btn--danger bg-[var(--color-error,#DC2626)] text-white`} onClick={onReload} data-testid="md-editor-reload">
+        <button type="button" className={looks.danger} onClick={onReload} data-testid="md-editor-reload">
           {reloadLabel}
         </button>
       </>
@@ -59,10 +79,10 @@ export function MarkdownEditorFooter({
   if (phase === "diff" || phase === "saving") {
     return (
       <>
-        <button type="button" disabled={busy} className={`${btnBase} mde-btn--secondary text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)]`} onClick={onBackToEditor} data-testid="md-editor-back">
+        <button type="button" disabled={busy} className={looks.quiet} onClick={onBackToEditor} data-testid="md-editor-back">
           ← Back to editor
         </button>
-        <button type="button" disabled={busy || edited === original} className={`${btnBase} mde-btn--primary bg-[var(--color-primary,#6b5e56)] text-white`} onClick={onSave} data-testid="md-editor-save">
+        <button type="button" disabled={busy || edited === original} className={looks.primary} onClick={onSave} data-testid="md-editor-save">
           {busy ? savingLabel : "Save"}
         </button>
       </>
@@ -70,10 +90,10 @@ export function MarkdownEditorFooter({
   }
   return (
     <>
-      <button type="button" className={`${btnBase} mde-btn--secondary text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)]`} onClick={onClose} data-testid="md-editor-cancel">
+      <button type="button" className={looks.quiet} onClick={onClose} data-testid="md-editor-cancel">
         Cancel
       </button>
-      <button type="button" disabled={phase !== "editing"} className={`${btnBase} mde-btn--primary bg-[var(--color-primary,#6b5e56)] text-white`} onClick={onReview} data-testid="md-editor-review">
+      <button type="button" disabled={phase !== "editing"} className={looks.primary} onClick={onReview} data-testid="md-editor-review">
         Review changes →
       </button>
     </>

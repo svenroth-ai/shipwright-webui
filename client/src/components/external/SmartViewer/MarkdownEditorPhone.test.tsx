@@ -12,10 +12,9 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Editor } from "@tiptap/react";
 
 import { buildEditorExtensions } from "../../../lib/markdownTiptap";
-import { installViewport } from "../../../test/viewport";
-import { MEDIUM_MIN_PX } from "../../../lib/widthClass";
 import { MarkdownEditorHeader } from "./MarkdownEditorHeader";
 import { MarkdownEditorTools } from "./MarkdownEditorTools";
+import { PHONE_EDITOR_QUERY } from "./usePhoneEditorLayout";
 
 const header = () =>
   render(
@@ -27,6 +26,27 @@ const header = () =>
   );
 
 let restore: (() => void) | undefined;
+
+/** Width and pointer only; a comma list matches when one of its parts does. */
+function installViewport({ width, touch = false }: { width: number; touch?: boolean }): () => void {
+  const original = window.matchMedia;
+  const one = (query: string) =>
+    query.split(" and ").every((part) => {
+      const min = /min-width:\s*(\d+)px/.exec(part);
+      if (min) return width >= Number(min[1]);
+      const max = /max-width:\s*(\d+)px/.exec(part);
+      if (max) return width <= Number(max[1]);
+      return part.includes("pointer: coarse") && touch;
+    });
+  window.matchMedia = ((query: string) => ({
+    matches: query.split(", ").some(one),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+  return () => {
+    window.matchMedia = original;
+  };
+}
 
 afterEach(() => {
   cleanup();
@@ -43,8 +63,8 @@ describe("editor title bar", () => {
     expect(screen.getByTestId("markdown-editor-close").className).toContain("sw-sheet-close");
   });
 
-  it("keeps the file path on the desktop", () => {
-    restore = installViewport({ width: 1440 });
+  it.each([1440, 500])("keeps the file path with a mouse at %i px", (width) => {
+    restore = installViewport({ width });
     header();
     const title = screen.getByRole("heading", { name: "docs/guide/README.md" });
     expect(title.className).not.toContain("sw-sheet-title");
@@ -70,10 +90,8 @@ describe("formatting row focus", () => {
   });
 });
 
-// The stylesheet cannot read the constant the title bar decides with.
-it("the stylesheet's phone width matches the width classes", () => {
+// The stylesheet and the title bar must switch on the same condition.
+it("the stylesheet's phone condition is the one the title bar uses", () => {
   const css = readFileSync(resolve(process.cwd(), "src/styles/md-editor-touch.css"), "utf8");
-  const widths = [...css.matchAll(/max-width:\s*(\d+)px/g)].map((m) => Number(m[1]));
-  expect(widths.length).toBeGreaterThan(0);
-  expect(new Set(widths)).toEqual(new Set([MEDIUM_MIN_PX - 1]));
+  expect(css).toContain(`@media ${PHONE_EDITOR_QUERY} {`);
 });
