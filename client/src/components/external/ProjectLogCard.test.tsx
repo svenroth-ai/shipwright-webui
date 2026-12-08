@@ -76,6 +76,16 @@ function renderCard(
 }
 
 describe("ProjectLogCard", () => {
+  // @covers FR-01.38 — every action of the card is usable by itself.
+  it("Enter on a button inside the card runs that button, not 'open the log'", async () => {
+    const onOpenSettings = vi.fn();
+    renderCard({ onOpenSettings });
+    screen.getByTestId("projects-settings-proj-1").focus();
+    await userEvent.keyboard("{Enter}");
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("loc")).toBeNull();
+  });
+
   it("graded body renders the sparkline + stats + last-proof quote (AC2)", async () => {
     renderCard({ runs: gradedRuns(), taskCount: 3 });
     expect(await screen.findByTestId("lc-spark")).toBeInTheDocument();

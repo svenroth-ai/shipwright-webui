@@ -1,7 +1,7 @@
 /*
- * ShipsLogSpecsTabs (iterate-2026-08-31-shipslog-documents-panel) — Radix
- * Tabs keyboard nav (Requirements/Iterate) + the Iterate tab's client-side
- * search filter, with an accessible (visually-hidden) label on the input.
+ * ShipsLogSpecsTabs (iterate-2026-08-31-shipslog-documents-panel) — the
+ * Requirements / Iterate segmented control and the filter by the header search
+ * text (FR-01.38; the input itself lives in the title bar).
  */
 
 import { render, screen, fireEvent } from "@testing-library/react";
@@ -22,28 +22,28 @@ const ITERATE: ShipsLogDocRow[] = [
 describe("ShipsLogSpecsTabs", () => {
   it("defaults to the Requirements tab", () => {
     render(<ShipsLogSpecsTabs requirements={REQUIREMENTS} iterateSpecs={ITERATE} onOpen={vi.fn()} />);
-    expect(screen.getByTestId("shipslog-specs-tab-requirements")).toHaveAttribute("data-state", "active");
+    expect(screen.getByTestId("shipslog-specs-tab-requirements")).toHaveAttribute("aria-checked", "true");
     expect(screen.getByText("01 — Adopted")).toBeTruthy();
     expect(screen.queryByText("2026-08-30-triage.md")).toBeNull();
   });
 
-  it("switching to Iterate shows the mini-spec rows and a labeled search input", async () => {
+  it("switching to Iterate shows the mini-spec rows", async () => {
     const user = userEvent.setup();
     render(<ShipsLogSpecsTabs requirements={REQUIREMENTS} iterateSpecs={ITERATE} onOpen={vi.fn()} />);
     await user.click(screen.getByTestId("shipslog-specs-tab-iterate"));
     expect(screen.getByText("2026-08-30-triage.md")).toBeTruthy();
     expect(screen.getByText("2026-08-01-org-page.md")).toBeTruthy();
-    // Accessible name comes from the associated <label>, not a bare placeholder.
-    expect(screen.getByLabelText("Search iterate specs")).toBeTruthy();
   });
 
-  it("search filters the Iterate list by filename substring, case-insensitive", async () => {
-    const user = userEvent.setup();
-    render(<ShipsLogSpecsTabs requirements={REQUIREMENTS} iterateSpecs={ITERATE} onOpen={vi.fn()} />);
-    await user.click(screen.getByTestId("shipslog-specs-tab-iterate"));
-    fireEvent.change(screen.getByTestId("shipslog-iterate-search"), { target: { value: "TRIAGE" } });
+  // @covers FR-01.38
+  it("a search text switches to Iterate and filters by name, case-insensitive", () => {
+    const view = render(<ShipsLogSpecsTabs requirements={REQUIREMENTS} iterateSpecs={ITERATE} onOpen={vi.fn()} />);
+    view.rerender(<ShipsLogSpecsTabs requirements={REQUIREMENTS} iterateSpecs={ITERATE} onOpen={vi.fn()} query="TRIAGE" />);
+    expect(screen.getByTestId("shipslog-specs-tab-iterate")).toHaveAttribute("aria-checked", "true");
     expect(screen.getByText("2026-08-30-triage.md")).toBeTruthy();
     expect(screen.queryByText("2026-08-01-org-page.md")).toBeNull();
+    view.rerender(<ShipsLogSpecsTabs requirements={REQUIREMENTS} iterateSpecs={ITERATE} onOpen={vi.fn()} query="nothing" />);
+    expect(screen.getByText("No matching iterate specs.")).toBeTruthy();
   });
 
   it("calls onOpen with the clicked row's path", () => {

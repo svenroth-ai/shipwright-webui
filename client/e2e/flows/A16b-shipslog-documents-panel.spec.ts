@@ -59,8 +59,10 @@ test.describe("A16b — Ship's-Log Documents panel", () => {
     await expect(page.getByTestId("smart-viewer-modal")).toBeHidden();
 
     // 2 — Iterate tab: search narrows the ~1-file seeded list, and the match opens.
-    await page.getByTestId("shipslog-specs-tab-iterate").click();
+    // The search lives in the title bar and switches to Iterate (FR-01.38).
+    await page.getByTestId("shipslog-iterate-search-toggle").click();
     await page.getByTestId("shipslog-iterate-search").fill("documents-panel");
+    await expect(page.getByTestId("shipslog-specs-tab-iterate")).toHaveAttribute("aria-checked", "true");
     const iterateRow = page.getByTestId(`shipslog-doc-${ITERATE_PATH}`);
     await expect(iterateRow).toBeVisible();
     await iterateRow.click();

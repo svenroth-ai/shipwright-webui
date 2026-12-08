@@ -1,6 +1,6 @@
 /*
- * FormDialog — a form dialog that is a full-height bottom sheet on a phone
- * (FR-01.38) and the centred dialog everywhere else.
+ * FormDialog — a form dialog that is a bottom sheet on a phone (FR-01.38, full
+ * height unless `detent="half"`) and the centred dialog everywhere else.
  *
  * `children` is the same form in both: its first child is the scrolling field
  * list, its last child the button bar. `header` is the desktop dialog's header
@@ -27,6 +27,8 @@ interface Props {
   header: ReactNode;
   /** "form" = the grey-beige form ground, "plain" = white. */
   ground?: "form" | "plain";
+  /** Height of the phone sheet; "half" is as high as its content. */
+  detent?: "half" | "full";
   children: ReactNode;
 }
 
@@ -39,6 +41,7 @@ export function FormDialog({
   className,
   header,
   ground = "form",
+  detent = "full",
   children,
 }: Props) {
   const compactNow = useWidthClass() === "compact";
@@ -46,8 +49,8 @@ export function FormDialog({
   if (atOpen.open !== open) setAtOpen({ open, compact: compactNow });
   if (open ? atOpen.compact : compactNow) {
     return (
-      <Sheet open={open} onOpenChange={onOpenChange} title={title} initialDetent="full" pinned testId={testId}>
-        <div className={`form-sheet form-sheet--${ground}`}>
+      <Sheet open={open} onOpenChange={onOpenChange} title={title} initialDetent={detent} pinned testId={testId}>
+        <div className={`form-sheet form-sheet--${ground}${detent === "half" ? " form-sheet--half" : ""}`}>
           <p className="form-sheet-subtitle">{subtitle}</p>
           {children}
         </div>

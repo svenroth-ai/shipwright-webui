@@ -27,14 +27,15 @@ export function ResetActionsDialog({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/30" />
+        {/* above a phone sheet (z 61): project settings open this from inside one */}
+        <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/30" />
         <Dialog.Content
           data-testid={`actions-config-reset-confirm-${testIdSuffix}`}
           // w-[min(440px,calc(100vw-32px))] — a bare 440px overflowed a 393px
           // phone viewport (found by the iterate-2026-09-09-phone-touch-
           // targets-plus-cta audit); clamps to the viewport width minus a
           // 16px gutter on each side instead of a fixed desktop width.
-          className="fixed left-1/2 top-1/2 z-50 w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 p-4 shadow-xl"
+          className="fixed left-1/2 top-1/2 z-[71] w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 p-4 shadow-xl"
           style={{
             background: "var(--color-surface)",
             border: "1px solid var(--color-border)",

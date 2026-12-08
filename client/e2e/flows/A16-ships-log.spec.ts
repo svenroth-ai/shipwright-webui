@@ -85,8 +85,12 @@ test.describe("A16 — Ship's Log home", () => {
     const input = page.getByTestId("shipslog-promptbox-input");
     await expect(input).toBeFocused();
 
-    // 3 — "Why an A?" opens the real control record.
+    // 3 — "Why an A?" opens the details in the card; the real control record is
+    //     one button further (FR-01.38).
+    await expect(page.getByTestId("captains-drawer-detail")).toHaveCount(0);
     await page.getByTestId("captains-drawer-why").click();
+    await expect(page.getByTestId("captains-drawer-detail")).toBeVisible();
+    await page.getByTestId("captains-drawer-record").click();
     await expect(page.getByTestId("compliance-detail-modal")).toBeVisible();
     await page.keyboard.press("Escape");
 

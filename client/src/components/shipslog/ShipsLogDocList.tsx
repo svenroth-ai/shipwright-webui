@@ -39,7 +39,7 @@ export function ShipsLogDocList({ rows, emptyLabel, onOpen }: Props) {
         >
           <span className="le-date">{fmtDocDate(row.when)}</span>
           <span className="le-title">{row.label}</span>
-          <ChevronRight className="le-chev" size={15} />
+          <ChevronRight className="le-chev" size={16} aria-hidden="true" />
         </button>
       ))}
     </>

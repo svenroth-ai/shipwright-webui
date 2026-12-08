@@ -11,6 +11,7 @@ import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { ScopedIteratePromptbox } from "./ScopedIteratePromptbox";
+import { installViewport } from "../../test/viewport";
 import type { Project } from "../../types";
 import type { ResolvedProjectActions } from "../../lib/externalApi";
 
@@ -134,5 +135,31 @@ describe("ScopedIteratePromptbox", () => {
     await userEvent.click(screen.getByTestId("shipslog-promptbox-plan"));
     expect(await screen.findByTestId("shipslog-plan-go")).toBeDisabled();
     expect(screen.getByTestId("shipslog-plan-noaction")).toBeInTheDocument();
+  });
+
+  // @covers FR-01.38 — on touch an autofocus would throw the keyboard over the page.
+  it("does not take the focus on a touch device", () => {
+    const restore = installViewport({ width: 390, touch: true });
+    try {
+      renderBox();
+      expect(screen.getByTestId("shipslog-promptbox-input")).not.toHaveFocus();
+    } finally {
+      restore();
+    }
+  });
+
+  // @covers FR-01.38 — "no double send" also covers a retry.
+  it("a retry after a failed launch launches the same task instead of creating a second one", async () => {
+    actionsMock.mockReturnValue({ data: ACTIONS });
+    createTaskMock.mockReset().mockResolvedValue({ taskId: "task-7" });
+    launchMock.mockReset().mockRejectedValueOnce(new Error("busy")).mockResolvedValue({ commands: {} });
+    renderBox();
+    await userEvent.type(screen.getByTestId("shipslog-promptbox-input"), "retry me{Enter}");
+    await userEvent.click(await screen.findByTestId("shipslog-plan-go"));
+    expect(await screen.findByTestId("shipslog-plan-error")).toHaveTextContent("busy");
+    await userEvent.click(screen.getByTestId("shipslog-plan-go"));
+    expect(createTaskMock).toHaveBeenCalledTimes(1);
+    expect(launchMock).toHaveBeenCalledTimes(2);
+    expect(launchMock.mock.calls[1][0]).toBe("task-7");
   });
 });

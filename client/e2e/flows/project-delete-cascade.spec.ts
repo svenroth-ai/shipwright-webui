@@ -9,7 +9,7 @@
  * tasks, unfilterable); only a server restart self-healed it via O26.
  *
  * This drives the REAL delete flow through the browser: seed a project + one
- * task assigned to it, click the trash affordance, accept the confirm dialog,
+ * task assigned to it, click the trash affordance, confirm the remove dialog,
  * then assert the project row is gone AND no Unassigned row appeared.
  */
 
@@ -70,15 +70,11 @@ test.describe("Project delete cascades to its tasks (iterate-2026-07-06, #200)",
       const unassignedBefore = await page.getByTestId("projects-card-unassigned").count();
       await expect(page.getByTestId("projects-card-unassigned")).toHaveCount(unassignedBefore);
 
-      // The delete button raises a window.confirm — capture its text (it must
-      // warn about the 1 task) and accept it.
-      let dialogMsg = "";
-      page.on("dialog", (d) => {
-        dialogMsg = d.message();
-        void d.accept();
-      });
+      // The delete button opens the app's remove dialog (FR-01.38) — it must
+      // warn about the 1 task — and Remove confirms it.
       await page.getByTestId(`projects-delete-${projectId}`).click();
-      expect(dialogMsg).toContain("1 task belonging to this project");
+      await expect(page.getByTestId("project-remove-dialog")).toContainText("1 task belonging to this project");
+      await page.getByTestId("project-remove-confirm").click();
 
       // Post-cascade: the project card is gone AND — the regression guard — NO
       // phantom Unassigned card appears (pre-#200 the orphaned task synthesized one).

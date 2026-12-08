@@ -55,8 +55,9 @@ const CREATE_CTA_FILES = [
   "components/external/ProjectCreatePhoneMenu.tsx",
   "pages/ProjectsPage.tsx",
   // Ship's Log grew a `.btn-primary` "New ▾" launcher
-  // (iterate-2026-07-23-intent-launcher-front-door).
-  "pages/ShipsLogPage.tsx",
+  // (iterate-2026-07-23-intent-launcher-front-door); its title-bar actions live
+  // in their own file since the phone layout (FR-01.38).
+  "components/shipslog/ShipsLogHeadActions.tsx",
 ];
 
 /**

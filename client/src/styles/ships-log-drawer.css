@@ -1,0 +1,73 @@
+/* Ship's Log grade card, collapsed and opened (FR-01.38). */
+
+div.sl-page .sl-drawer { display: flex; flex-direction: column; gap: 16px; padding: 20px; }
+html[data-width="compact"] div.sl-page .sl-drawer { padding: 16px; }
+.sl-drawer[data-tone="ok"] { --tone: var(--ok); }
+.sl-drawer[data-tone="warn"] { --tone: var(--warn); }
+.sl-drawer[data-tone="err"] { --tone: var(--err); }
+.sl-drawer [data-state="ok"] { --tone-fg: var(--ok); }
+.sl-drawer [data-state="warn"] { --tone-fg: var(--warn); }
+.sl-drawer [data-state="err"] { --tone-fg: var(--err); }
+.sl-drawer [data-state="none"] { --tone-fg: var(--line-strong); }
+
+.sl-drawer-head { display: flex; align-items: center; gap: 16px; }
+.sl-drawer-mid { display: flex; flex: 1 1 0; flex-direction: column; gap: 4px; min-width: 0; }
+div.sl-page .sl-drawer .gring { width: 72px !important; height: 72px !important; }
+div.sl-page .sl-drawer .gring svg { width: 72px; height: 72px; }
+div.sl-page .sl-drawer .gring circle { stroke-width: 9; }
+div.sl-page .sl-drawer .gring circle + circle { stroke: var(--tone); }
+div.sl-page .sl-drawer .gring .g { font-family: var(--sans); font-size: 20px; color: var(--tone); }
+
+.sl-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.sl-drawer-none { font-size: 14px; line-height: 20px; color: var(--muted); }
+.sl-meta { font-size: 12px; color: var(--muted); }
+
+.sl-subs { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 4px; }
+.sl-sub { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; line-height: 16px; color: var(--ink); }
+.sl-sub-k { min-width: 0; overflow-wrap: anywhere; }
+.sl-sub-bar { display: block; flex: none; width: 48px; height: 4px; overflow: hidden; border-radius: 999px; background: var(--g200); }
+.sl-sub-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--tone-fg); }
+
+.sl-why {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 6px;
+  min-height: 28px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px;
+  background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.sl-why:hover { background: var(--inset); }
+.sl-why:focus-visible { outline: none; box-shadow: var(--focus); }
+.sl-why[aria-expanded="true"] > svg { transform: rotate(180deg); }
+
+/* ── opened ──────────────────────────────────────────────────────────────── */
+.sl-detail { display: flex; flex-direction: column; gap: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.sl-verdict { font-size: 14px; line-height: 20px; color: var(--body); }
+.sl-crit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0; padding: 0; list-style: none; }
+html[data-width="compact"] .sl-crit { grid-template-columns: minmax(0, 1fr); }
+.sl-crit > li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sl-crit-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 600; }
+.sl-crit-k { min-width: 0; color: var(--ink); }
+.sl-crit-v { flex: none; color: var(--tone-fg); }
+.sl-crit-bar { width: 100%; height: 8px; }
+.sl-crit-s { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.sl-trend { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sl-spark { display: inline-flex; flex: 0 1 128px; align-items: flex-end; gap: 3px; height: 32px; }
+.sl-spark > i { flex: 1; border-radius: 2px; background: var(--line-strong); }
+.sl-spark > i:last-child { background: var(--ink); }
+.sl-detail .sl-record { align-self: flex-start; min-height: 36px; font-size: 13px; }
+
+/* ── touch and phone ─────────────────────────────────────────────────────── */
+html[data-input="touch"] .sl-sub,
+html[data-input="touch"] .sl-meta,
+html[data-input="touch"] .sl-crit-s { font-size: 13px; line-height: 18px; }
+html[data-input="touch"] .sl-why,
+html[data-input="touch"] .sl-detail .sl-record { min-height: 44px; font-size: 16px; }
+html[data-input="touch"] .sl-drawer-none,
+html[data-input="touch"] .sl-verdict,
+html[data-input="touch"] .sl-crit-top { font-size: 16px; line-height: 22px; }
+
+html[data-width="compact"] .sl-drawer-head { flex-direction: column; align-items: stretch; gap: 12px; }
+html[data-width="compact"] .sl-drawer-head .gring { align-self: flex-start; }
+html[data-width="compact"] .sl-drawer-mid { flex: none; }
+html[data-width="compact"] .sl-subs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
+html[data-width="compact"] .sl-sub { flex-direction: column; align-items: stretch; gap: 4px; }
+html[data-width="compact"] .sl-sub-bar:not(.sl-crit-bar) { width: 100%; }
+html[data-width="compact"] .sl-why { min-height: 44px; }

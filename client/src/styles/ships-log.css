@@ -73,73 +73,6 @@
   text-transform: uppercase;
   color: var(--muted);
 }
-.ships-log .subs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-}
-.ships-log .sub {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  max-width: 240px;
-}
-.ships-log .sub .k {
-  font-size: 12px;
-  color: var(--body);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-.ships-log .mbar {
-  width: 52px;
-  height: 5px;
-  flex-shrink: 0;
-  border-radius: 3px;
-  background: var(--line-strong);
-  overflow: hidden;
-}
-.ships-log .mbar > i {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  border-radius: 3px;
-}
-.ships-log .sub .v {
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 96px;
-}
-.ships-log .lm-why {
-  flex-shrink: 0;
-  align-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line-strong);
-  background: transparent;
-  color: var(--accent);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.ships-log .lm-why:hover {
-  background: var(--inset);
-}
-.ships-log .lm-why:focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
-}
-
 .ships-log .sl-lead {
   font-size: 12px;
   font-weight: 600;
@@ -276,15 +209,6 @@
 .ships-log .le-badge[data-intent="feature"] { background: var(--ok-tint); color: var(--ok); }
 .ships-log .le-badge[data-intent="bug"] { background: var(--err-tint); color: var(--err); }
 .ships-log .le-badge[data-intent="change"] { background: var(--warn-tint); color: var(--warn); }
-.ships-log .le-pill {
-  flex-shrink: 0;
-  font-family: var(--mono);
-  font-size: 12px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--line-strong);
-  color: var(--body);
-}
 /* Intent pyramid U9a: the CAP/SCN labels under a log entry; one button into the intent view. */
 .ships-log .le-intent {
   display: block;
@@ -301,26 +225,6 @@
   text-decoration: underline dotted;
 }
 .ships-log .le-intent:focus-visible { outline: none; box-shadow: var(--focus); }
-.ships-log .gates {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-.ships-log .gate-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--line-strong);
-}
-.ships-log .gate-dot[data-state="pass"] { background: var(--ok); }
-.ships-log .gate-dot[data-state="fail"] { background: var(--err); }
-.ships-log .le-commit {
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--muted);
-  flex-shrink: 0;
-}
 .ships-log .le-chev {
   color: var(--muted);
   flex-shrink: 0;

@@ -14,22 +14,16 @@
 
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronDown, LayoutGrid, Plus } from "lucide-react";
 
 import { PageHead } from "../components/common/PageHead";
 import { useProjects } from "../hooks/useProjects";
 import { useProjectFilter } from "../hooks/useProjectFilter";
 import { useProjectRuns } from "../hooks/useRunData";
+import { useWidthClass } from "../hooks/useWidthClass";
 import { useIntentReport } from "../hooks/useIntentReport";
-import { getProjectColor } from "../lib/projectColor";
 import { CaptainsDrawer } from "../components/shipslog/CaptainsDrawer";
 import { ScopedIteratePromptbox } from "../components/shipslog/ScopedIteratePromptbox";
-import {
-  GuidedWizardSection,
-  RegisterManuallyMenuItem,
-} from "../components/external/CreateMenuIntentItems";
-import { SURFACE_CLS } from "../components/external/ProjectCreateCascade";
+import { ShipsLogHeadActions } from "../components/shipslog/ShipsLogHeadActions";
 import { GraduationCard } from "../components/shipslog/GraduationCard";
 import { LogEntryList } from "../components/shipslog/LogEntryList";
 import { ShipsLogDocumentsPanel } from "../components/shipslog/ShipsLogDocumentsPanel";
@@ -37,6 +31,11 @@ import { IntentReportDialog } from "../components/shipslog/IntentReportDialog";
 import { ListLoadErrorState } from "../components/common/ListLoadErrorState";
 import "../styles/ships-log.css";
 import "../styles/ships-log-docs.css";
+import "../styles/ships-log-layout.css";
+import "../styles/ships-log-drawer.css";
+import "../styles/ships-log-logbook.css";
+
+const BACK = { to: "/projects", label: "Back to Projects" };
 
 export default function ShipsLogPage() {
   const { projectId = "" } = useParams();
@@ -51,6 +50,10 @@ export default function ShipsLogPage() {
   const intentOpen = intentOpenFor === projectId;
   const setIntentOpen = (open: boolean) => setIntentOpenFor(open ? projectId : null);
   const intentReport = intentData?.status === "ok" ? intentData.report : null;
+  const compact = useWidthClass() === "compact";
+  // The header search filters the iterate specs; keyed by project like the intent view.
+  const [search, setSearch] = useState({ projectId, query: "" });
+  const query = search.projectId === projectId ? search.query : "";
 
   const project = projects.find((p) => p.id === projectId);
 
@@ -105,79 +108,37 @@ export default function ShipsLogPage() {
     );
   }
 
-  const color = project ? getProjectColor(project.id, project.settings?.color).hsl : "#8a8578";
-
   return (
     <div className="flex h-full flex-col" data-testid="ships-log-page">
       <PageHead
         testId="ships-log-header"
+        back={BACK}
         title={
-          <span className="inline-flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              style={{ width: 12, height: 12, borderRadius: "50%", background: color, display: "inline-block" }}
-            />
-            {project?.name ?? "Project"}
-            <span
-              style={{
-                fontSize: 12,
-                fontWeight: 600,
-                padding: "2px 9px",
-                borderRadius: 999,
-                background: "var(--color-muted-bg)",
-                color: "var(--color-muted)",
-              }}
-            >
-              Ship&rsquo;s Log
-            </span>
+          <span className="sl-title">
+            <span className="sl-title-name">{project?.name ?? "Project"}</span>
+            {!compact && <span className="sl-title-pill">Ship&rsquo;s Log</span>}
           </span>
         }
-        sub="The logbook is this project's home — the accumulated proof between runs."
+        sub={compact ? undefined : "The logbook is this project's home — the accumulated proof between runs."}
+        search={{
+          value: query,
+          onChange: (value) => setSearch({ projectId, query: value }),
+          label: "Search iterate specs",
+          placeholder: "Search iterate specs…",
+          testId: "shipslog-iterate-search",
+        }}
         actions={
-          <>
-            {/* The guided Intent Wizard front door + the register-manually escape
-                hatch also live on a project's home (iterate-2026-07-23-intent-
-                launcher-front-door). The scoped-iterate promptbox below stays the
-                primary in-body intent for THIS project. */}
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger asChild>
-                <button
-                  type="button"
-                  data-testid="shipslog-create-trigger"
-                  aria-label="New — start something"
-                  className="btn-primary shadow-sm"
-                >
-                  <Plus size={16} /> New <ChevronDown size={12} />
-                </button>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content
-                  align="end"
-                  sideOffset={6}
-                  data-testid="shipslog-create-content"
-                  className={`${SURFACE_CLS} min-w-[240px]`}
-                >
-                  <GuidedWizardSection />
-                  <RegisterManuallyMenuItem />
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
-            <button
-              type="button"
-              data-testid="ships-log-open-board"
-              onClick={openBoard}
-              className="btn-primary"
-            >
-              <LayoutGrid size={16} /> Open board
-            </button>
-          </>
+          /* The guided Intent Wizard front door + the register-manually escape
+             hatch also live on a project's home; the scoped-iterate promptbox
+             below stays the primary in-body intent for THIS project. */
+          <ShipsLogHeadActions compact={compact} onOpenBoard={openBoard} />
         }
       />
 
-      <div className="flex-1 overflow-hidden">
-        <div className="page-container h-full" style={{ paddingTop: 24, paddingBottom: 32 }}>
+      <div className={`flex-1 overflow-hidden${compact ? " board-stone" : ""}`}>
+        <div className="page-container sl-container h-full">
           {project && (
-            <div className="ships-log h-full">
+            <div className="ships-log sl-page h-full">
               {/* iterate-2026-09-06-tablet-ipad-ux-pass (CLAUDE.md rule 27):
                   the log column owns its OWN bounded scroll instead of
                   handing scrolling up to the page — that is what let the
@@ -197,12 +158,14 @@ export default function ShipsLogPage() {
                   LOW, this iterate). */}
               <div className="sl-main flex-1 overflow-y-auto min-h-0">
                 <CaptainsDrawer projectId={project.id} />
-                <div className="sl-lead">Start the next change — a new iterate on this project</div>
-                <ScopedIteratePromptbox project={project} />
+                <div className="sl-next">
+                  <div className="sl-lead">Start the next change — a new iterate on this project</div>
+                  <ScopedIteratePromptbox key={project.id} project={project} />
+                </div>
                 <GraduationCard projectId={project.id} date={baselineDate} />
                 <LogEntryList projectId={project.id} intentReport={intentReport} onOpenIntent={() => setIntentOpen(true)} />
               </div>
-              <ShipsLogDocumentsPanel projectId={project.id} onOpenIntent={() => setIntentOpen(true)} />
+              <ShipsLogDocumentsPanel projectId={project.id} query={query} onOpenIntent={() => setIntentOpen(true)} />
               {intentOpen ? <IntentReportDialog projectId={project.id} open onOpenChange={setIntentOpen} /> : null}
             </div>
           )}

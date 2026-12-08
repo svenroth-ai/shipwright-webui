@@ -8,7 +8,7 @@
  *
  * Read-only observer (Architecture rule 1) — this panel never writes
  * .shipwright/*; GET /api/external/projects/:id/shipslog-docs via
- * useShipsLogDocs. Semantic h2/h3 headings + Radix Tabs (ShipsLogSpecsTabs)
+ * useShipsLogDocs. Semantic h2/h3 headings + a segmented control (ShipsLogSpecsTabs)
  * for full keyboard nav, per the design-approval accessibility pass.
  *
  * @covers FR-01.60
@@ -97,7 +97,7 @@ function IntentEntry({ projectId, onOpen }: { projectId: string; onOpen: () => v
     <DocGroup title="Intent" loading={false} loadError={false}>
       <button type="button" className="logentry" data-testid="shipslog-intent-entry" onClick={onOpen}>
         <span className="le-title">Intent</span>
-        <ChevronRight className="le-chev" size={15} />
+        <ChevronRight className="le-chev" size={16} aria-hidden="true" />
       </button>
     </DocGroup>
   );
@@ -106,8 +106,11 @@ function IntentEntry({ projectId, onOpen }: { projectId: string; onOpen: () => v
 export function ShipsLogDocumentsPanel({
   projectId,
   onOpenIntent,
+  query,
 }: {
   projectId: string;
+  /** The header search text; filters the iterate specs. */
+  query?: string;
   /** Opens the intent view (owned by the page, shared with the log entries). */
   onOpenIntent?: () => void;
 }) {
@@ -132,6 +135,7 @@ export function ShipsLogDocumentsPanel({
           requirements={bundle?.requirements ?? []}
           iterateSpecs={bundle?.iterateSpecs ?? []}
           onOpen={setOpenPath}
+          query={query}
         />
       </DocGroup>
 

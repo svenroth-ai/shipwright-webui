@@ -201,11 +201,15 @@ html[data-input="touch"]:not([data-width="compact"]) .task-card-title { display:
 .sw-sheet:has(.form-sheet--form) { background: var(--surface-form); }
 .sw-sheet-body > .form-sheet { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
 .form-sheet-subtitle { flex-shrink: 0; padding: 0 20px 8px; font-size: 13px; color: var(--body); }
+.form-sheet-subtitle:empty { display: none; }
 .form-sheet > form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 /* the field list takes the free height instead of its desktop budget */
 .form-sheet > form > :first-child { flex: 1 1 0; min-height: 0; max-height: none; }
 .form-sheet > form > :not(:first-child) { flex-shrink: 0; }
 .form-sheet > form > :last-child { justify-content: flex-end; }
+/* a half sheet is as high as its content: nothing may collapse to zero */
+.sw-sheet-body > .form-sheet.form-sheet--half { flex: 0 1 auto; }
+.form-sheet.form-sheet--half > form > :first-child { flex: 0 1 auto; }
 /* no Escape key on a phone: drop the button bar's hint */
 .form-sheet > form > :last-child div:has(> kbd) { display: none; }
 .form-sheet > form > :last-child button { min-height: 44px; }

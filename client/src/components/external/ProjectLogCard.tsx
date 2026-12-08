@@ -20,7 +20,7 @@
  */
 
 import { useNavigate } from "react-router-dom";
-import { ChevronRight, Settings as SettingsIcon, Target, Trash2 } from "lucide-react";
+import { ChevronRight, Folder, Settings as SettingsIcon, Target, Trash2 } from "lucide-react";
 
 import { useProjectFilter } from "../../hooks/useProjectFilter";
 import { useProjectCompliance } from "../../hooks/useProjectCompliance";
@@ -93,6 +93,8 @@ export function ProjectLogCard({
       tabIndex={0}
       onClick={openLog}
       onKeyDown={(e) => {
+        // Enter on a button inside the card is that button's, not the card's.
+        if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           openLog();
@@ -123,13 +125,14 @@ export function ProjectLogCard({
               navigate("/wizard/grade");
             }}
           >
-            <Target size={13} /> Grade it
+            <Target size={14} aria-hidden="true" /> Grade it
           </button>
         ) : null}
       </div>
 
       <div className="lc-path" title={project.path || "(synthesized)"}>
-        {project.path || "—"}
+        <Folder size={16} aria-hidden="true" />
+        <span>{project.path || "—"}</span>
       </div>
 
       <ProjectLogCardBody
@@ -153,7 +156,7 @@ export function ProjectLogCard({
                 onOpenSettings(project);
               }}
             >
-              <SettingsIcon size={14} />
+              <SettingsIcon size={18} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -165,7 +168,7 @@ export function ProjectLogCard({
                 onDelete(e, project.id, project.name);
               }}
             >
-              <Trash2 size={14} />
+              <Trash2 size={18} aria-hidden="true" />
             </button>
           </>
         )}
@@ -186,7 +189,7 @@ export function ProjectLogCard({
               openLog();
             }}
           >
-            {standaloneView ? "Open board" : "Open log"} <ChevronRight size={14} />
+            <span>{standaloneView ? "Open board" : "Open log"}</span> <ChevronRight size={16} aria-hidden="true" />
           </button>
         )}
       </div>
