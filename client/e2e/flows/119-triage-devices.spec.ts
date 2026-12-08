@@ -253,6 +253,26 @@ for (const [name, viewport] of [["390", PHONE], ["820", TABLET]] as const) {
   });
 }
 
+for (const [name, viewport] of [["820", TABLET], ["1180", TABLET_WIDE]] as const) {
+  test.describe(`details actions on a touch tablet ${name}`, { tag: ["@FR-01.38"] }, () => {
+    test.use({ viewport, hasTouch: true, isMobile: true });
+
+    test("Snooze opens the shell sheet, as from the row, and sends nothing by itself", async ({ page }) => {
+      const sent = writes(page);
+      await open(page);
+      const details = await openDetails(page, HIGH);
+      await details.getByTestId("triage-snooze").click();
+      const sheet = page.getByTestId("triage-snooze-sheet");
+      await expect(sheet).toBeVisible();
+      await expect(page.getByTestId("triage-snooze-popover")).toHaveCount(0);
+      // On top of the details, so it can be tapped.
+      await page.getByTestId("triage-snooze-tomorrow").click({ trial: true });
+      await shot(page, `${name}-detail-snooze`);
+      expect(sent).toEqual([]);
+    });
+  });
+}
+
 test.describe("turning a tablet", { tag: ["@FR-01.38"] }, () => {
   test.use({ viewport: TABLET, hasTouch: true, isMobile: true });
 

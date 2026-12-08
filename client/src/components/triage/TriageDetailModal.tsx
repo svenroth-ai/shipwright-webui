@@ -250,8 +250,8 @@ export function TriageDetailModal({
             onPromote={() => setPromoteOpen(true)}
             onEdit={() => setEditMode(true)}
             onSnoozed={() => done("snoozed")}
-            onForm={(kind) =>
-              openAction({ kind, projectId, item: displayItem, reason, onDone: () => done(kind === "snooze" ? "snoozed" : "dismissed") })
+            onForm={(kind, anchor) =>
+              openAction({ kind, projectId, item: displayItem, reason, anchor, onDone: () => done(kind === "snooze" ? "snoozed" : "dismissed") })
             }
           />
         </>

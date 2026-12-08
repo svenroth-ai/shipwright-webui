@@ -9,7 +9,7 @@ import { useState } from "react";
 import { ArrowUp, ChevronDown, Clock, Loader2, Pencil, RotateCcw, X } from "lucide-react";
 
 import { useSnoozePending } from "../../hooks/useSnoozePending";
-import { useWidthClass } from "../../hooks/useWidthClass";
+import { useInputMode, useWidthClass } from "../../hooks/useWidthClass";
 import { Sheet } from "../common/Sheet";
 import { DLG_PRIMARY, DLG_SECONDARY } from "./triageDialogStyles";
 import { TriageSnoozeMenu } from "./TriageSnoozeMenu";
@@ -29,8 +29,8 @@ interface Props {
   onPromote: () => void;
   onEdit: () => void;
   onSnoozed: () => void;
-  /** A phone sends Dismiss and Snooze through their own forms. */
-  onForm?: (kind: "dismiss" | "snooze") => void;
+  /** A phone sends Dismiss and Snooze, a touch tablet Snooze, through their own forms. */
+  onForm?: (kind: "dismiss" | "snooze", anchor?: HTMLElement) => void;
 }
 
 export function TriageDetailActions({
@@ -52,6 +52,7 @@ export function TriageDetailActions({
   const why = writeDisabled ? writeDisabledReason : undefined;
   const snoozing = useSnoozePending(projectId);
   const phone = useWidthClass() === "compact";
+  const touch = useInputMode() === "touch";
   const [more, setMore] = useState(false);
 
   const fixNow = (
@@ -130,15 +131,30 @@ export function TriageDetailActions({
         {dismissing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
         Dismiss
       </button>
-      <TriageSnoozeMenu
-        projectId={projectId}
-        itemId={itemId}
-        reason={reason}
-        disabled={writeDisabled || dismissing}
-        disabledReason={writeDisabledReason}
-        buttonClassName={DLG_SECONDARY}
-        onSnoozed={onSnoozed}
-      />
+      {touch ? (
+        // The shell sheet, as from the row; the popover is the mouse's.
+        <button
+          type="button"
+          onClick={(e) => onForm?.("snooze", e.currentTarget)}
+          disabled={writeDisabled || dismissing || snoozing}
+          title={why}
+          aria-haspopup="dialog"
+          className={DLG_SECONDARY}
+          data-testid="triage-snooze"
+        >
+          Snooze <ChevronDown size={12} aria-hidden="true" />
+        </button>
+      ) : (
+        <TriageSnoozeMenu
+          projectId={projectId}
+          itemId={itemId}
+          reason={reason}
+          disabled={writeDisabled || dismissing}
+          disabledReason={writeDisabledReason}
+          buttonClassName={DLG_SECONDARY}
+          onSnoozed={onSnoozed}
+        />
+      )}
       <button
         type="button"
         onClick={onPromote}
