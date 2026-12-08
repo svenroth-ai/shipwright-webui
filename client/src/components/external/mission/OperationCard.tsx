@@ -39,6 +39,8 @@ import { DesignGateCard } from "./DesignGateCard";
 interface Props {
   task: ExternalTask;
   context?: MissionContext | null;
+  /** False while Mission is hidden. */
+  active?: boolean;
 }
 
 /** The narrator mission line for the current verdict, or null when there is no
@@ -56,12 +58,12 @@ function missionInputFor(
   return null;
 }
 
-export function OperationCard({ task, context }: Props) {
+export function OperationCard({ task, context, active = true }: Props) {
   const missionState = useMissionState(task);
   const iterateContext = context?.scenario === "iterate" ? context : null;
   // An iterate's identity is owned by MissionContext. A missing context id is
   // an honest lack of identity, never permission to join a pipeline run.
-  const runDetail = useRunDetail(task.projectId, iterateContext ? iterateContext.runId ?? null : task.runId ?? null);
+  const runDetail = useRunDetail(task.projectId, iterateContext ? iterateContext.runId ?? null : task.runId ?? null, active);
   const joinedFacts: ProofFacts | null = runDetail.data?.status === "ok" ? runDetail.data.run : null;
   const tests = iterateContext?.artifacts.find((artifact) => artifact.kind === "tests");
   const commit = iterateContext?.artifacts.find((artifact) => artifact.kind === "commit");

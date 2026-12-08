@@ -82,7 +82,7 @@ function sessionTask(taskId: string, title: string): ExternalTask {
 
 function Loc() {
   const l = useLocation();
-  return <div data-testid="loc">{l.pathname}</div>;
+  return <div data-testid="loc">{l.pathname + l.search}</div>;
 }
 
 function renderList() {
@@ -102,6 +102,7 @@ beforeEach(() => {
   tasksMock.mockReturnValue({ data: [] });
 });
 
+// @covers FR-01.38
 describe("LogEntryList", () => {
   it("empty run set → honest empty state, ZERO rows", () => {
     runsMock.mockReturnValue({ data: okRuns([]) });
@@ -134,7 +135,7 @@ describe("LogEntryList", () => {
     const entry = screen.getByTestId("shipslog-session-task-a");
     expect(entry).toHaveTextContent("Draft the newsletter");
     await userEvent.click(entry);
-    expect(screen.getByTestId("loc").textContent).toBe("/tasks/task-a");
+    expect(screen.getByTestId("loc").textContent).toBe("/tasks/task-a?pane=mission");
   });
 
   it("runs present → the logbook wins over sessions", () => {
@@ -145,14 +146,14 @@ describe("LogEntryList", () => {
     expect(screen.queryByTestId("shipslog-sessions")).toBeNull();
   });
 
-  it("a run WITH a joined task is a clickable entry → /tasks/:taskId", async () => {
+  it("a run WITH a joined task is a clickable entry that opens the task on Mission", async () => {
     runsMock.mockReturnValue({ data: okRuns([run()]) });
     tasksMock.mockReturnValue({ data: [task("run-1")] });
     renderList();
     const entry = screen.getByTestId("shipslog-entry-run-1");
     expect(entry).toHaveAttribute("data-clickable", "true");
     await userEvent.click(entry);
-    expect(screen.getByTestId("loc").textContent).toBe("/tasks/task-99");
+    expect(screen.getByTestId("loc").textContent).toBe("/tasks/task-99?pane=mission");
   });
 
   it("a run WITHOUT a joined task is NOT a dead click (non-clickable div)", () => {

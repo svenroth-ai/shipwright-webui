@@ -29,7 +29,7 @@ describe("mission info sidebar (V6)", () => {
     expect(sec).toMatch(/border-radius:\s*12px/);
     expect(sec).toMatch(/background:\s*var\(--card\)/); // solid, not translucent
     expect(sec).toMatch(/box-shadow:\s*var\(--sh-elev\)/);
-    expect(sec).toMatch(/border:\s*1px solid var\(--line\)/);
+    expect(sec).toMatch(/border:\s*1px solid var\(--line-strong\)/); // visible card border (FR-01.38)
     const row = rule(css, ".env-row");
     expect(row).toMatch(/font-size:\s*var\(--fs-row\)/);
     const out = rule(css, ".env-output");

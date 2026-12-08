@@ -1,85 +1,126 @@
 /*
- * Tablet band (touch + 1024–1399px): the Smart Viewer starts HIDDEN and is
- * summoned on demand — the toggle button or opening a file. Transient: it never
- * touches the persisted desktop `rightCollapsed` preference.
- * iterate-2026-10-08-tablet-mobile-layout-polish.
+ * Tablet columns (FR-01.38, mobile-app unit 3): 220px files | terminal | 280px
+ * right card. Without 480px for the terminal the files move into the right card.
+ * The card starts open; hiding it is transient, never written to the persisted
+ * desktop preference. (An upright tablet gets the phone layout instead.)
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { TaskDetailThreePane } from "./TaskDetailThreePane";
 import { ViewerToggle } from "./ViewerToggle";
+import { useFocusMode } from "./focus-mode-context";
 import { STORAGE_KEYS } from "../../hooks/useThreePaneLayout";
-import { TABLET_MEDIA_QUERY } from "../../hooks/useIsCompactViewport";
+import { installViewport } from "../../test/viewport";
 
-const originalMatchMedia = window.matchMedia;
+let restore = () => {};
 
-function setViewport(kind: "tablet" | "desktop") {
-  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-    matches: kind === "tablet" && query === TABLET_MEDIA_QUERY,
-    media: query,
-    onchange: null,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  })) as unknown as typeof window.matchMedia;
+function Probe() {
+  return <span data-testid="files-in-right">{String(useFocusMode().filesInRight)}</span>;
 }
 
-function shell(viewerRequestKey = 0) {
+function shell(containerWidth: number, viewerRequestKey = 0) {
   return (
     <TaskDetailThreePane
-      containerWidth={1100}
+      containerWidth={containerWidth}
       viewerRequestKey={viewerRequestKey}
       left={<div />}
-      center={<ViewerToggle />}
+      center={<><ViewerToggle /><Probe /></>}
       right={<div />}
     />
   );
 }
+const collapsed = (pane: string) => screen.getByTestId(pane).getAttribute("data-collapsed") === "true";
 
 beforeEach(() => localStorage.clear());
-afterEach(() => {
-  window.matchMedia = originalMatchMedia;
-  vi.restoreAllMocks();
-});
+afterEach(() => restore());
 
-describe("tablet band — Smart Viewer on demand", () => {
-  it("starts with the viewer hidden and a toggle that summons / hides it", () => {
-    setViewport("tablet");
-    render(shell());
-    expect(screen.getByTestId("pane-right")).toHaveAttribute("data-collapsed", "true");
-    const toggle = screen.getByTestId("viewer-toggle");
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
-    fireEvent.click(toggle);
-    expect(screen.getByTestId("pane-right")).not.toHaveAttribute("data-collapsed");
-    expect(screen.getByTestId("viewer-toggle")).toHaveAttribute("aria-pressed", "true");
+// @covers FR-01.38
+describe("tablet columns", () => {
+  it("the right card hides and returns by its button, and a file reopens it", () => {
+    restore = installViewport({ width: 1024, touch: true });
+    const { rerender } = render(shell(900));
     fireEvent.click(screen.getByTestId("viewer-toggle"));
-    expect(screen.getByTestId("pane-right")).toHaveAttribute("data-collapsed", "true");
-  });
-
-  it("opens when a file is opened (viewerRequestKey bump)", () => {
-    setViewport("tablet");
-    const { rerender } = render(shell(0));
-    expect(screen.getByTestId("pane-right")).toHaveAttribute("data-collapsed", "true");
+    expect(collapsed("pane-right")).toBe(true);
+    expect(screen.getByTestId("splitter-right").className).toContain("hidden");
     act(() => {
-      rerender(shell(1));
+      rerender(shell(900, 1));
     });
-    expect(screen.getByTestId("pane-right")).not.toHaveAttribute("data-collapsed");
+    expect(collapsed("pane-right")).toBe(false);
+    expect(screen.getByTestId("viewer-toggle")).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("never writes the persisted desktop collapse preference", () => {
-    setViewport("tablet");
-    render(shell());
+  it("room for the right card but not for a file column: open, files inside it", () => {
+    restore = installViewport({ width: 1024, touch: true });
+    render(shell(900));
+    expect(screen.getByTestId("files-in-right")).toHaveTextContent("true");
+    expect(collapsed("pane-right")).toBe(false);
+  });
+
+  it("room for all three columns", () => {
+    restore = installViewport({ width: 1180, touch: true });
+    render(shell(1050));
+    expect(screen.getByTestId("files-in-right")).toHaveTextContent("false");
+    expect(collapsed("pane-right")).toBe(false);
+    expect(screen.getByTestId("splitter-left").className).not.toContain("hidden");
+  });
+
+  it("a new column plan starts with the right card open again (rotation)", () => {
+    restore = installViewport({ width: 1180, touch: true });
+    const { rerender } = render(shell(1050));
     fireEvent.click(screen.getByTestId("viewer-toggle"));
+    expect(collapsed("pane-right")).toBe(true);
+    act(() => {
+      rerender(shell(900));
+    });
+    expect(collapsed("pane-right")).toBe(false);
+  });
+
+  it("never writes the persisted desktop preference, also not from the splitter keys", () => {
+    restore = installViewport({ width: 1180, touch: true });
+    render(shell(1050));
+    const before = localStorage.getItem(STORAGE_KEYS.leftWidth);
+    fireEvent.keyDown(screen.getByTestId("splitter-left"), { key: "ArrowRight" });
+    fireEvent.keyDown(screen.getByTestId("splitter-right"), { key: "End" });
+    fireEvent.click(screen.getByTestId("viewer-toggle"));
+    expect(localStorage.getItem(STORAGE_KEYS.leftWidth)).toBe(before);
     expect(localStorage.getItem(STORAGE_KEYS.rightCollapsed)).toBe("false");
   });
 
-  it("desktop (no tablet match): viewer stays open and the toggle does not render", () => {
-    setViewport("desktop");
-    render(shell());
-    expect(screen.getByTestId("pane-right")).not.toHaveAttribute("data-collapsed");
+  it("ignores a desktop 'files collapsed' choice and cannot be dragged", () => {
+    localStorage.setItem(STORAGE_KEYS.leftCollapsed, "true");
+    restore = installViewport({ width: 1180, touch: true });
+    render(shell(1050));
+    expect(collapsed("pane-left")).toBe(false);
+    expect(screen.getByTestId("splitter-left")).toHaveAttribute("data-panel-resize-handle-enabled", "false");
+    expect(screen.getByTestId("splitter-right")).toHaveAttribute("data-panel-resize-handle-enabled", "false");
+  });
+
+  it("the fixed left splitter is out of the tab order, the right one stays reachable", () => {
+    restore = installViewport({ width: 1180, touch: true });
+    render(shell(1050));
+    expect(screen.getByTestId("splitter-left")).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByTestId("splitter-right")).toHaveAttribute("tabindex", "0");
+  });
+
+  it("measures again when a hidden row is shown", () => {
+    restore = installViewport({ width: 1024, touch: true });
+    let width = 0;
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ width }) as DOMRect);
+    const row = (visible: boolean) => (
+      <TaskDetailThreePane visible={visible} left={<div />} center={<Probe />} right={<div />} />
+    );
+    const { rerender } = render(row(false));
+    width = 900;
+    rerender(row(true));
+    expect(screen.getByTestId("files-in-right")).toHaveTextContent("true");
+    rect.mockRestore();
+  });
+
+  it("desktop with a mouse: viewer stays open and there is no viewer button", () => {
+    restore = installViewport({ width: 1440 });
+    render(shell(1200));
+    expect(collapsed("pane-right")).toBe(false);
     expect(screen.queryByTestId("viewer-toggle")).toBeNull();
   });
 });

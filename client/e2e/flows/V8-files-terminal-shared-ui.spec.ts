@@ -131,7 +131,7 @@ test.describe("V8 — Files & Terminal shared tree + sidebar", () => {
   });
 
   // @covers FR-01.66
-  test("phone: ONE tab bar Files | Terminal | Info | Viewer + Expand, no Preview, terminal intact", async ({ page }) => {
+  test("phone: ONE tab row Mission | Terminal | Files | Info + Expand, no Preview, terminal intact", async ({ page }) => {
     test.setTimeout(120_000);
     const cap = attachWsCapture(page);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -139,22 +139,19 @@ test.describe("V8 — Files & Terminal shared tree + sidebar", () => {
     await terminalWriter(page);
 
     const opensBefore = terminalOpens(cap);
-    const bar = page.getByTestId("pane-tab-bar");
-    await expect(bar.getByRole("tab")).toHaveText(["Files", "Terminal", "Info", "Viewer"]);
-    await expect(bar.getByRole("tab", { name: "Preview" })).toHaveCount(0);
+    const bar = page.getByTestId("phone-task-tabs");
+    await expect(bar.getByRole("radio")).toHaveText(["Mission", "Terminal", "Files", "Info"]);
     await expect(page.getByTestId("task-detail-viewer-head")).toHaveCount(0); // no second level
-    await expect(page.getByTestId("pane-tab-terminal")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("pane-tab-terminal")).toHaveAttribute("aria-checked", "true");
 
     await page.getByTestId("pane-tab-info").click();
-    await expect(page.getByTestId("pane-tab-info")).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByTestId("ft-side-body-info")).toBeVisible();
-    await page.getByTestId("pane-tab-right").click();
-    await expect(page.getByTestId("pane-tab-right")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("pane-tab-info")).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("mission-panel-info")).toBeVisible();
 
-    // Tree pick -> Viewer tab selected, file rendered.
+    // Tree pick -> the viewer opens on the Files tab, file rendered.
     await page.getByTestId("pane-tab-left").click();
     await page.getByTestId("folder-tree-row-README.md").click();
-    await expect(page.getByTestId("pane-tab-right")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("viewer-back")).toBeVisible();
     await expect(page.getByTestId("smart-viewer-markdown")).toContainText("V8 shared hello");
 
     // Expand folds the chrome above the bar, the bar stays, and it restores.

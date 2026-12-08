@@ -216,10 +216,11 @@ test.describe("M3 — Mission right info sidebar", () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await mockSessionInfo(page, cwd);
     await page.goto(`/tasks/${taskId}`);
-    await page.getByTestId("mission-tab-mission").click();
-    await page.getByTestId("mission-compact-tab-info").click();
-    await expect(page.getByTestId("mission-side")).toBeVisible();
-    await expect(page.getByTestId("env-tokens")).toContainText("123k");
+    // mobile-app unit 3: on a phone Info is one of the four task tabs.
+    await page.getByTestId("pane-tab-info").click();
+    const info = page.getByTestId("mission-panel-info");
+    await expect(info).toBeVisible();
+    await expect(info.getByTestId("env-tokens")).toContainText("123k");
     await expect(page.getByTestId("mission-side-splitter")).toHaveCount(0);
     const doc = await page.evaluate(() => ({
       s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth,

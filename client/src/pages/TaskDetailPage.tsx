@@ -14,7 +14,6 @@ import { useParams, useLocation, useNavigate } from "react-router-dom";
 
 import { useExternalTask } from "../hooks/useExternalTasks";
 import { useTaskTranscript } from "../hooks/useTaskTranscript";
-import { useLocalStorage } from "../hooks/useLocalStorage";
 import { TaskDetailHeader } from "../components/external/TaskDetailHeader";
 import { TaskDetailThreePane } from "../components/external/TaskDetailThreePane";
 import { FocusModeToggle } from "../components/external/FocusModeToggle";
@@ -26,10 +25,13 @@ import {
   LaunchCoordinatorProvider,
   useLaunchCoordinator,
 } from "../contexts/LaunchCoordinatorContext";
-import { parseTerminalFocusIntent } from "../lib/taskDeepLink";
+import { parseMissionIntent, parseTerminalFocusIntent } from "../lib/taskDeepLink";
 import { useTerminalFocusHotkey } from "../hooks/useTerminalFocusHotkey";
-import { useIsCompactViewport } from "../hooks/useIsCompactViewport";
-import type { PaneId, RightSegment } from "../components/external/PaneTabBar";
+import { useTaskDetailLayout } from "../hooks/useTaskDetailLayout";
+import { useTaskDetailTabs } from "../hooks/useTaskDetailTabs";
+import { useTerminalNotices } from "../components/external/TerminalNotices";
+import { PhoneTaskTabs } from "../components/external/PhoneTaskTabs";
+import type { RightSegment } from "../components/external/compactPane";
 
 // Lazy-load the xterm bundle so the ~120 KB gz only ships when a TaskDetail
 // actually opens (external review F6).
@@ -42,25 +44,20 @@ const EmbeddedTerminal = lazy(() =>
 import type { EmbeddedTerminalHandle } from "../components/terminal/EmbeddedTerminal";
 import { PrivacyDisclosureFooter } from "../components/external/TerminalPrivacyFooter";
 import { MissionBody } from "../components/external/mission/MissionBody";
-import {
-  MissionTabRow,
-  type MissionTab,
-} from "../components/external/mission/MissionTabRow";
-
-// Mission | Files & Terminal top switch. Default "files" keeps the terminal the
-// mount-default view so the CI smoke gate + auto-launch + the ~50 terminal/replay
-// specs stay byte-stable. A13 restyled this into MissionTabRow but DELIBERATELY
-// did NOT flip the default (migrating that whole corpus is out of A13's budget);
-// Mission is opt-in via the tab.
-const MISSION_TAB_STORAGE_KEY = "webui:task-detail-mission-tab";
+import { MissionTabRow } from "../components/external/mission/MissionTabRow";
+import { EditorHost } from "../components/external/SmartViewer/EditorHost";
 
 export default function TaskDetailPage() {
   // Wrap the entire body in LaunchCoordinatorProvider so the auto-launch
   // pendingLaunch state is scoped to ONE page mount (ADR-068-A1 Decision
   // #17 — page-unmount cancels any in-flight pending launch).
+  const { taskId } = useParams<{ taskId: string }>();
   return (
     <LaunchCoordinatorProvider>
-      <TaskDetailPageBody />
+      {/* The editor outlives every layout switch of this page. */}
+      <EditorHost scope={taskId}>
+        <TaskDetailPageBody />
+      </EditorHost>
     </LaunchCoordinatorProvider>
   );
 }
@@ -74,16 +71,18 @@ function TaskDetailPageBody() {
   const [viewerRequest, setViewerRequest] = useState<{ target: ViewerTarget; nonce: number } | null>(null);
   const [rightSegment, setRightSegment] = useState<RightSegment>("info");
   const coord = useLaunchCoordinator();
-  const compact = useIsCompactViewport();
-  const [activeCompactPane, setActiveCompactPane] = useState<PaneId>("center");
-  // Top-level Mission | Files & Terminal switch (A13 MissionTabRow). Default
-  // "files" keeps the terminal the mount-default view (CI smoke gate + auto-launch
-  // stay byte-stable); the Mission tab hosts the three-card shell.
-  const [missionTab, setMissionTab] = useLocalStorage<MissionTab>(
-    MISSION_TAB_STORAGE_KEY,
-    "files",
-  );
+  const { phone, tablet } = useTaskDetailLayout();
+  // Wide: Mission | Files & Terminal. Phone: Mission | Terminal | Files | Info.
+  // Files & Terminal stays the mount-default (CI smoke gate, auto-launch).
+  const tabs = useTaskDetailTabs(phone, taskId);
+  const { missionTab, setMissionTab, showTerminal, showLinkedMission, setActivePane } = tabs;
   const terminalRef = useRef<EmbeddedTerminalHandle | null>(null);
+  // Phone and tablet: once shown, Mission stays mounted (hidden), so turning
+  // the device or switching tabs keeps its opened documents.
+  const missionShown = missionTab === "mission" || tabs.infoOpen;
+  const [missionKeptFor, setMissionKeptFor] = useState<string | null>(null);
+  if ((phone || tablet) && missionShown && taskId && missionKeptFor !== taskId) setMissionKeptFor(taskId);
+  const mountMission = missionShown || ((phone || tablet) && missionKeptFor === taskId);
   // Iterate v0.8.2 AC-7/8/9 — terminal ready-envelope metadata surfaced
   // by EmbeddedTerminal via onTerminalMeta. Drives the conditional
   // disclosure footer (AC-8) + retention copy interpolation (AC-9).
@@ -110,10 +109,9 @@ function TaskDetailPageBody() {
     if (!coord.pendingLaunch) return;
     // A launch auto-executes in the embedded terminal — surface the Files &
     // Terminal tab so the pty is visible (a no-op unless the user is on Mission).
-    setMissionTab("files");
-    setActiveCompactPane("center");
+    showTerminal();
     setPendingFocus(true);
-  }, [coord.pendingLaunch, setMissionTab]);
+  }, [coord.pendingLaunch, showTerminal]);
 
   // iterate-2026-05-18-inbox-terminal-prompts — Inbox-origin navigation
   // carries `{ focusTerminal: true }` in React-Router nav state (set by
@@ -130,17 +128,10 @@ function TaskDetailPageBody() {
     const navState = location.state as { focusTerminal?: boolean } | null;
     if (navState?.focusTerminal !== true) return;
     inboxFocusConsumedRef.current = true;
-    setMissionTab("files");
-    setActiveCompactPane("center");
+    showTerminal();
     setPendingFocus(true);
     navigate(`${location.pathname}${location.search}`, { replace: true });
-  }, [
-    location.pathname,
-    location.search,
-    location.state,
-    navigate,
-    setMissionTab,
-  ]);
+  }, [location.pathname, location.search, location.state, navigate, showTerminal]);
 
   // A19 (FR-01.63) — the Inbox terminal-fallback CTA navigates here via a deep
   // link (`?pane=terminal&focus=terminal`, built in lib/taskDeepLink.ts). It is
@@ -154,10 +145,17 @@ function TaskDetailPageBody() {
     if (!wanted) deepLinkFocusConsumedRef.current = false; // re-armed once the query is gone
     if (!wanted || deepLinkFocusConsumedRef.current) return;
     deepLinkFocusConsumedRef.current = true;
-    setMissionTab("files");
+    showTerminal();
     setPendingFocus(true);
     navigate(location.pathname, { replace: true });
-  }, [location.pathname, location.search, navigate, setMissionTab]);
+  }, [location.pathname, location.search, navigate, showTerminal]);
+
+  // Ship's Log entry: `?pane=mission` shows Mission once, without saving it.
+  useEffect(() => {
+    if (!parseMissionIntent(location.search)) return;
+    showLinkedMission();
+    navigate(location.pathname, { replace: true });
+  }, [location.pathname, location.search, navigate, showLinkedMission]);
 
   // Iterate v0.8.5 AC-6: the `webui:focus-terminal-tab` event listener
   // was removed alongside the Terminal-CTA in TaskDetailHeader (the
@@ -281,78 +279,30 @@ function TaskDetailPageBody() {
     };
   }, []);
 
-  // .gitignore-suggestion toast (ADR-067 AC-8). EmbeddedTerminal fires
-  // onGitignoreSuggestion when a paste-image response carries
-  // gitignoreSuggestion=true. The toast offers a one-click append.
-  const [gitignoreToastOpen, setGitignoreToastOpen] = useState(false);
-  const [gitignoreAppending, setGitignoreAppending] = useState(false);
-  const [gitignoreError, setGitignoreError] = useState<string | null>(null);
-  const [pasteImageError, setPasteImageError] = useState<string | null>(null);
-  const handleGitignoreSuggestion = useCallback(() => {
-    setGitignoreToastOpen(true);
-    setGitignoreError(null);
-  }, []);
-  // External review F-v2: surface paste-image upload failures instead of
-  // swallowing them. Auto-dismiss after 4 s so the toast doesn't stick.
-  const handlePasteImageError = useCallback((detail: string) => {
-    setPasteImageError(detail);
-    window.setTimeout(() => setPasteImageError((curr) => (curr === detail ? null : curr)), 4000);
-  }, []);
-  const handleGitignoreAppend = useCallback(async () => {
-    if (!taskId) return;
-    setGitignoreAppending(true);
-    setGitignoreError(null);
-    try {
-      // External code-review F9: only dismiss the toast on success.
-      // Past version dismissed regardless, masking 4xx/5xx so the user
-      // never learned the append didn't happen.
-      const res = await fetch(
-        `/api/terminal/${encodeURIComponent(taskId)}/append-gitignore`,
-        { method: "POST" },
-      );
-      if (res.ok) {
-        setGitignoreToastOpen(false);
-      } else {
-        let detail = `HTTP ${res.status}`;
-        try {
-          const body = (await res.json()) as { error?: string; detail?: string } | null;
-          if (body?.error) detail = body.error;
-        } catch {
-          /* fall back to status code */
-        }
-        setGitignoreError(detail);
-      }
-    } catch (err) {
-      setGitignoreError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setGitignoreAppending(false);
-    }
-  }, [taskId]);
+  const terminalNotices = useTerminalNotices(taskId);
 
   // A21 (FR-01.65): `t` focuses the terminal + enters focus mode; Esc leaves.
   // Fence-guarded — inert while the terminal itself has focus (bytes reach the
   // pty). Focus mode is the EXISTING A18 maximize toggle (no parallel hide path).
   const focusTerminal = useCallback(() => {
-    setMissionTab("files");
-    setActiveCompactPane("center");
+    showTerminal();
     requestAnimationFrame(() => terminalRef.current?.focus());
-  }, [setMissionTab]);
+  }, [showTerminal]);
   useTerminalFocusHotkey({ focusTerminal });
-  const terminalActive = missionTab === "files" &&
-    (!compact || activeCompactPane === "center");
+  const terminalActive = tabs.workspaceShown && (!phone || tabs.activePane === "center");
   const handleSelect = useCallback((path: string) => {
     setViewerRequest((prev) => ({ target: { path, outside: false }, nonce: (prev?.nonce ?? 0) + 1 }));
-    setActiveCompactPane("right");
-    if (compact) {
+    setActivePane("right");
+    if (phone) {
       requestAnimationFrame(() =>
-        document.getElementById("workspace-tab-right")?.focus({ preventScroll: true }));
+        document.querySelector<HTMLElement>('[data-testid="viewer-back"]')?.focus({ preventScroll: true }));
     }
-  }, [compact]);
+  }, [phone, setActivePane]);
   // FR-01.28: a file path clicked in the terminal opens in the shared Viewer (request effect switches the segment).
   const openFromTerminal = useCallback((target: ViewerTarget) => {
     setViewerRequest((prev) => ({ target, nonce: (prev?.nonce ?? 0) + 1 }));
-    setActiveCompactPane("right");
-  }, []);
+    setActivePane("right");
+  }, [setActivePane]);
   const terminalFileLinks = useTerminalFileOpen(task, openFromTerminal);
   if (error) {
     return (
@@ -379,7 +329,7 @@ function TaskDetailPageBody() {
     <div
       className="flex h-full min-h-0 flex-col"
       data-testid="task-detail-page"
-      data-ft-active={missionTab === "files" || undefined}
+      data-layout={phone ? "phone" : undefined}
       style={{ background: "var(--color-bg, #f5f0eb)" }}
     >
       <TaskDetailHeader task={task} modelName={transcript.modelName} />
@@ -387,21 +337,32 @@ function TaskDetailPageBody() {
       {/* Mission | Files & Terminal segmented switch + the glass "Open Ship's Log"
           button (A13, MissionTabRow). Files & Terminal stays the mount-default so
           the terminal / auto-launch / CI smoke gate stay byte-stable. */}
-      <MissionTabRow value={missionTab} onChange={setMissionTab} taskId={task?.taskId} />
+      {phone ? (
+        <PhoneTaskTabs taskId={task.taskId} value={tabs.phoneTab} onChange={tabs.selectPhoneTab} onHidden={tabs.fallBackToFiles} />
+      ) : (
+        <MissionTabRow value={missionTab} onChange={setMissionTab} onHidden={tabs.fallBackToFiles} taskId={task.taskId} task={task} />
+      )}
       {/* Mission tab — the three equal-height glass cards (A13, MissionBody).
-          Mount-only when selected (no persistent resource to preserve). */}
-      {missionTab === "mission" ? (
-        <MissionBody key={task.taskId} task={task} transcriptContent={transcript.content} onOpenDocument={() => setMissionTab("files")} />
+          With a mouse mounted only when selected. On a phone the same
+          component also serves the Info tab. */}
+      {mountMission ? (
+        <MissionBody
+          key={task.taskId}
+          task={task}
+          transcriptContent={transcript.content}
+          onOpenDocument={() => setMissionTab("files")}
+          phoneView={phone ? (tabs.infoOpen ? "info" : "mission") : undefined}
+          onPhoneInfo={phone ? tabs.openInfo : undefined}
+          shown={missionShown}
+        />
       ) : null}
       {/* Files & Terminal — always mounted (hidden) so the terminal WS survives a
           tab flip. Inset to line up with the tab control + Mission body (2026-07-17). */}
-      <div className={missionTab === "files" ? "min-h-0 flex-1 px-0 pt-1 pb-0 md:px-4 md:pt-3 md:pb-4 lg:px-8 lg:pt-4 lg:pb-[22px]" : "hidden"}>
+      <div className={!tabs.workspaceShown ? "hidden" : phone ? "min-h-0 flex-1" : "min-h-0 flex-1 px-0 pt-1 pb-0 md:px-4 md:pt-3 md:pb-4 lg:px-8 lg:pt-4 lg:pb-[22px]"}>
         <TaskDetailThreePane
-          activePane={activeCompactPane}
-          onActivePaneChange={setActiveCompactPane}
+          activePane={tabs.activePane}
           viewerRequestKey={viewerRequest?.nonce ?? 0}
-          rightSegment={rightSegment}
-          onRightSegmentChange={setRightSegment}
+          visible={tabs.workspaceShown}
           left={<FilesCard task={task} selectedPath={activePath} onSelect={handleSelect} />}
           center={
             <section
@@ -413,7 +374,7 @@ function TaskDetailPageBody() {
                   activity feed now covers that ground). The greyed .ft-head band
                   stays for FocusModeToggle; role="tab" is deliberately NOT kept
                   as a decorative one-item tablist. */}
-              {!compact && <div
+              {!phone && <div
                 className="ft-head text-[12px]"
                 data-testid="task-detail-center-header"
               >
@@ -440,71 +401,16 @@ function TaskDetailPageBody() {
                       taskId={taskId}
                       taskState={task.state}
                       active={terminalActive}
-                      layoutRevision={compact ? "compact" : "desktop"}
+                      layoutRevision={phone ? "compact" : "desktop"}
                       onReadyChange={handleTerminalReady}
-                      onGitignoreSuggestion={handleGitignoreSuggestion}
-                      onPasteImageError={handlePasteImageError}
+                      onGitignoreSuggestion={terminalNotices.onGitignoreSuggestion}
+                      onPasteImageError={terminalNotices.onPasteImageError}
                       onTerminalMeta={setTerminalMeta}
                       fileLinks={terminalFileLinks}
                     />
                   ) : null}
                 </Suspense>
-                {pasteImageError ? (
-                  <div
-                    className="absolute bottom-3 left-3 flex items-center gap-2 rounded border border-[var(--color-error,#DC2626)] bg-[var(--color-surface,#ffffff)] px-3 py-2 text-[12px] text-[var(--color-error,#DC2626)] shadow"
-                    data-testid="paste-image-error-toast"
-                    role="alert"
-                  >
-                    <span>Image paste failed: {pasteImageError}</span>
-                    <button
-                      type="button"
-                      onClick={() => setPasteImageError(null)}
-                      className="text-[12px] text-[var(--color-muted,#6b7280)]"
-                      data-testid="paste-image-error-dismiss"
-                      aria-label="Dismiss"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ) : null}
-                {gitignoreToastOpen ? (
-                  <div
-                    className="absolute bottom-3 right-3 flex flex-col gap-1 rounded border border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#ffffff)] px-3 py-2 text-[12px] shadow"
-                    data-testid="gitignore-suggestion-toast"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span>
-                        Add <code>.claude-pastes/</code> to <code>.gitignore</code>?
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => void handleGitignoreAppend()}
-                        disabled={gitignoreAppending}
-                        className="rounded bg-[var(--color-primary,#171717)] px-2 py-1 text-[12px] font-medium text-white disabled:opacity-50"
-                        data-testid="gitignore-suggestion-append"
-                      >
-                        {gitignoreAppending ? "Adding…" : "Append"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setGitignoreToastOpen(false)}
-                        className="text-[12px] text-[var(--color-muted,#6b7280)]"
-                        data-testid="gitignore-suggestion-dismiss"
-                        aria-label="Dismiss"
-                      >
-                        ×
-                      </button>
-                    </div>
-                    {gitignoreError ? (
-                      <span
-                        className="text-[12px] text-[var(--color-error,#DC2626)]"
-                        data-testid="gitignore-suggestion-error"
-                      >
-                        Failed: {gitignoreError}
-                      </span>
-                    ) : null}
-                  </div>
-                ) : null}
+                {terminalNotices.notices}
                 {/* ADR-068-A1 AC-15 + iterate v0.8.2 AC-8/AC-9: privacy
                     disclosure (compact, dismissible). Renders only when
                     the server reports scrollbackBytes > 0 for this task
@@ -523,12 +429,15 @@ function TaskDetailPageBody() {
           right={
             <ViewCard
               task={task}
-              compact={compact}
-              visible={missionTab === "files" && (!compact || activeCompactPane === "right")}
+              compact={phone}
+              visible={tabs.workspaceShown && (!phone || tabs.activePane === "right")}
               segment={rightSegment}
               onSegmentChange={setRightSegment}
               request={viewerRequest}
               onActivePathChange={setActivePath}
+              selectedPath={activePath}
+              onSelect={handleSelect}
+              onBack={() => setActivePane("left")}
             />
           }
         />

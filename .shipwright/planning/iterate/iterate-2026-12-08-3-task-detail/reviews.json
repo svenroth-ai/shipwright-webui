@@ -1,0 +1,275 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-08-3-task-detail",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T03:28:44.217775+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Hiding the terminal pane with `display: none` while keeping it mounted is the classic xterm.js failure mode: the canvas gets a 0×0 box, `fit()` reports garbage cols/rows, and the pty resizes to nothing. The plan names the risk but the mitigation isn't stated.",
+          "suggestion": "Hide via `visibility: hidden; position: absolute` (keeps layout metrics) or an off-screen wrapper, not `display: none`; add an E2E assertion that after a tab round-trip the terminal still renders output and cols/rows are unchanged.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "\"Phone = <600px, tablet = touch or <1024px\" means a touch-capable desktop monitor at, say, 1920px wide gets the tablet layout, and a 1023px non-touch window gets tablet even though the spec frames tablet as the touch form factor. The `or` makes `touch` a permanent override of width.",
+          "suggestion": "Confirm this is intended (prototype-driven?) — if the tablet arrangement is only meant for touch devices, gate on `pointer: coarse` rather than any touch capability, or on touch AND a width cap.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "\"Mission and Info are two views of one MissionBody instance\" — if switching views swaps mounted sub-sections inside that instance, the activity feed's websocket/scroll position and paginated state may reset on every tab switch, contradicting the \"not redesigned / not torn down\" spirit.",
+          "suggestion": "Keep both views mounted (CSS-hidden, same caveat as the terminal) or verify the feed component preserves its socket and scroll anchor across view switches.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "The `?pane=mission` deep link in Ship's Log is specified but the plan doesn't cover the receiving side: whatever parses `pane` today must recognize `mission` and on phone map it to the Mission tab, not a desktop pane name. If the existing parser only knows `terminal`, the link silently falls back to the default — acceptance criterion 4 would fail only at the E2E level.",
+          "suggestion": "Add a unit test for the deep-link parser covering `pane=mission` in each layout class, including \"not persisted\" behavior.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Tablet breakpoints are pure arithmetic at fixed widths (220/280/480), but the acceptance criteria are checked at fixed viewports (820, 1180). A scrollbar-gutter or zoom difference can flip 820px into the \"right card collapsed\" state, giving a terminal ≥480 but a broken right-column flow.",
+          "suggestion": "Base the column decisions on measured available width after scrollbar, not raw `window.innerWidth`; assert all three tablet states explicitly in the E2E spec, not just terminal width.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "The spec's acceptance item \"visual review of brief section 9 returned PASS, report in the screenshot folder\" has no step in the plan's Proof section.",
+          "suggestion": "Add the visual review + screenshot capture as an explicit plan step so the checklist can actually be ticked.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The spec calls out \"Watched by\" chip (kept if a prior fix iterate did it) — the plan is silent. If the prior iterate didn't land, the change ships missing a spec'd control.",
+          "suggestion": "Add a verify-or-implement step for the watched-by chip in the tab row and phone Info.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T03:28:27.715346+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: risk — Severity: high**\n  **Finding:** Hiding the terminal pane with `display: none` while keeping it mounted is the classic xterm.js failure mode: the canvas gets a 0×0 box, `fit()` reports garbage cols/rows, and the pty resizes to nothing. The plan names the risk but the mitigation isn't stated.\n  **Suggestion:** Hide via `visibility: hidden; position: absolute` (keeps layout metrics) or an off-screen wrapper, not `display: none`; add an E2E assertion that after a tab round-trip the terminal still renders output and cols/rows are unchanged.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** \"Phone = <600px, tablet = touch or <1024px\" means a touch-capable desktop monitor at, say, 1920px wide gets the tablet layout, and a 1023px non-touch window gets tablet even though the spec frames tablet as the touch form factor. The `or` makes `touch` a permanent override of width.\n  **Suggestion:** Confirm this is intended (prototype-driven?) — if the tablet arrangement is only meant for touch devices, gate on `pointer: coarse` rather than any touch capability, or on touch AND a width cap.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** \"Mission and Info are two views of one MissionBody instance\" — if switching views swaps mounted sub-sections inside that instance, the activity feed's websocket/scroll position and paginated state may reset on every tab switch, contradicting the \"not redesigned / not torn down\" spirit.\n  **Suggestion:** Keep both views mounted (CSS-hidden, same caveat as the terminal) or verify the feed component preserves its socket and scroll anchor across view switches.\n\n- **Category: dependency — Severity: medium**\n  **Finding:** The `?pane=mission` deep link in Ship's Log is specified but the plan doesn't cover the receiving side: whatever parses `pane` today must recognize `mission` *and* on phone map it to the Mission tab, not a desktop pane name. If the existing parser only knows `terminal` […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding** The tablet plan specifies when the right column starts closed, but opening it can shrink the terminal below 480 px again. The threshold also depends on the space available inside the task layout after gaps, padding, and dividers.  \n   **Suggestion** Base the thresholds on the task container’s usable width. When there is too little room for both panes, open the right card over the layout so the terminal keeps its width. Verify the terminal width with the card open and closed at 820×1180 and 1180×820.\n\n2. **Category** risk · **Severity** medium  \n   **Finding** Keeping the terminal mounted preserves its component instance, but CSS hiding can still trigger a fit or PTY resize with invalid dimensions. The plan identifies this risk without specifying how it will be handled or verified.  \n   **Suggestion** Confirm that the existing guard covers hidden containers. Fit the terminal when it becomes visible and has usable dimensions. At 390 px, verify that switching through all four tabs keeps the same WebSocket connection and never sends a zero-size PTY resize.\n\n3. **Category** dependency · **Severity** medium  \n   **Finding** Several required UI behaviors have no implementation or verification step. The plan does not cover opening the file viewer from a phone file tap, checking whether the “Watched by” chip already exists in both required locations, or applying the specified desktop Info borders, file-name hover, and feed styling.  \n   **Suggestion** Check what already exists, reuse the current viewer and watcher actions, and add the missing behaviors to the implementation and visual review.\n\n4. **Category** edge-case · **Severity** medium  \n   **Finding** The Mission deep link has no defined behavior when Ship’s Log opens a task that is already mounted. If the route parameter is read only on mount, that navigation can leave the user on the current tab.  \n   **Suggestion** Handle `pane=mission` on r […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/hooks/useTaskDetailLayout.ts",
+          "line": 1,
+          "finding": "Layout constants copy CSS geometry by hand with no test tying them together; a few hex colours remain instead of tokens. Accepted for this unit.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T13:24:17.111053+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "Head 3c5b133fc. The earlier high (documents and drafts lost on rotation) and both mediums are fixed. Claude-only re-review."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T13:24:17.316811+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "client/src/components/external/TaskDetailThreePane.tsx (line ~117, `rightPx = effRightCollapsed || overlayRight ? 0 : ...`)",
+          "line": null,
+          "finding": "When `overlayRight` is true, `rightPx` is forced to 0, which makes `rightPct = clampPct(0, 0, 50) = 0`. If the Panel's width is applied via inline style (as the percentage math suggests), the inline `width: 0%` will beat the `.task-right-overlay { width: 280px; }` class rule in task-detail.css, rendering the \"overlay\" card with zero width — i.e., the button opens a card that is invisible.",
+          "suggestion": "Either skip the inline width for the overlay case (apply widths only when `!overlayRight`), or add `!important` / an inline override so the CSS width actually takes effect. Add a test asserting the rendered overlay has non-zero width.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/src/components/external/TaskDetailThreePane.tablet.test.tsx (line ~40)",
+          "line": null,
+          "finding": "The overlay behavior (`task-right-overlay` class, zero right width, absolute positioning, hidden splitter) has no test asserting any of it. The tablet test covers \"right card starts closed, openable by its button\" but nothing verifies the opened card overlays rather than resizes, or that the terminal keeps its width. The only new test changes are `@covers` comment tags, which pass regardless of implementation correctness.",
+          "suggestion": "Add assertions that, with `rightStartsOpen: false` and the card opened, the right pane gets `task-right-overlay` (or an equivalent observable), the right splitter is absent, and the center/terminal width is unchanged.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "client/src/styles/task-detail.css (`.term-keys { display: grid; ... }` now unconditional)",
+          "line": null,
+          "finding": "The 5-column grid for `.term-keys` was previously scoped to `html[data-width=\"compact\"]` and is now global. The comment says the bar renders on touch only, but nothing in the CSS enforces that — if the key bar ever renders on a non-touch surface (e.g., a small desktop window, per the new \"narrower mouse window gets the tablet look\" behavior stated in the file header), desktop gets the phone key grid uninvited. Similarly, the `@media (max-height: 500px)` flex-row fallback now applies everywhere.",
+          "suggestion": "Scope the rule to `html[data-input=\"touch\"]` (or the attribute that actually gates the bar's rendering) so the layout change is guaranteed to follow the component, not just the comment.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/styles/task-detail.css (`.task-right-overlay { width: 280px; }` + `[data-testid=\"three-pane-root\"]:has(...)` relative)",
+          "line": null,
+          "finding": "The overlay is a fixed 280px on all tablet widths. Near the lower tablet bound (e.g., 664px per the test data), a 280px overlay covers ~42% of the terminal with no dismissal-by-tap-away affordance visible in this diff, and on a 600px floor (`Math.max(measuredWidth, 600)`) it covers nearly half the screen. There's also no `inset` collision handling with the left column (`filesInRight` should prevent overlap, but nothing guards a future plan where both panes compete).",
+          "suggestion": "Confirm there is a close affordance in the overlay card and consider clamping the overlay width (e.g., `min(280px, 45vw)`) for narrow tablets.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/styles/task-detail.css (`bottom: 124px` / `bottom: 72px` magic numbers)",
+          "line": null,
+          "finding": "The toast/disclosure offsets are hardcoded to \"two rows = 111px + 8px padding\" and \"one row = 72px\". If the TerminalKeyBar's row height or padding changes by even a few pixels, notices silently drift onto the keys. The `:has(.term-keys)` guard means the rules also silently stop applying if the testid or nesting changes.",
+          "suggestion": "Prefer positioning the notices relative to the terminal viewport area via flex layout, or at least a CSS variable shared with the key bar so the numbers stay coupled.  No security issues: the change is pure layout/CSS with no input handling, auth, or untrusted data reaching sensitive sinks.  Overall assessment: the overlay approach is reasonable but the width calculation strongly suggests the overlay card will render at 0 width, and the new behavior ships without any asserting tests. Ship-with-fixes.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "line — `client/src/components/external/TaskDetailThreePane.tablet.test.tsx",
+          "line": 38,
+          "finding": "The change adds an FR-01.38 coverage tag but leaves the assertions unchanged. The 820px portrait test already passed when opening the right card took width away from the terminal. It would still pass if the overlay behavior were removed.",
+          "suggestion": "At 820px, open the right card and verify that the terminal retains its width and the right splitter stays hidden. Use a browser layout test to verify the width and keep the existing open-and-close assertions.  Overall assessment: ship-with-fixes. Add a regression test for the overlay before shipping. The specification section is empty, so FR-01.38 acceptance criteria could not be verified from the supplied material.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T04:53:18.195428+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] - Category: bug\n- Severity: high\n- File: client/src/components/external/TaskDetailThreePane.tsx (line ~117, `rightPx = effRightCollapsed || overlayRight ? 0 : ...`)\n- Finding: When `overlayRight` is true, `rightPx` is forced to 0, which makes `rightPct = clampPct(0, 0, 50) = 0`. If the Panel's width is applied via inline style (as the percentage math suggests), the inline `width: 0%` will beat the `.task-right-overlay { width: 280px; }` class rule in task-detail.css, rendering the \"overlay\" card with zero width — i.e., the button opens a card that is invisible.\n- Suggestion: Either skip the inline width for the overlay case (apply widths only when `!overlayRight`), or add `!important` / an inline override so the CSS width actually takes effect. Add a test asserting the rendered overlay has non-zero width.\n\n- Category: test\n- Severity: medium\n- File: client/src/components/external/TaskDetailThreePane.tablet.test.tsx (line ~40)\n- Finding: The overlay behavior (`task-right-overlay` class, zero right width, absolute positioning, hidden splitter) has no test asserting any of it. The tablet test covers \"right card starts closed, openable by its button\" but nothing verifies the opened card overlays rather than resizes, or that the terminal keeps its width. The only new test changes are `@covers` comment tags, which pass regardless of implementation correctness.\n- Suggestion: Add assertions that, with `rightStartsOpen: false` and the card opened, the right pane gets `task-right-overlay` (or an equivalent observable), the right splitter is absent, and the center/terminal width is unchanged.\n\n- Category: edge-case\n- Severity: medium\n- File: client/src/styles/task-detail.css (`.term-keys { display: grid; ... }` now unconditional)\n- Finding: The 5-column grid for `.term-keys` was previously scoped to `html[data-width=\"compact\"]` and is now global. The comment says the bar renders on touch only, but nothing in the CSS enforces that — if the key bar ever renders on a […truncated]\n\n[openai] - Category: test\n- Severity: medium\n- File:line — `client/src/components/external/TaskDetailThreePane.tablet.test.tsx:38`\n- Finding: The change adds an FR-01.38 coverage tag but leaves the assertions unchanged. The 820px portrait test already passed when opening the right card took width away from the terminal. It would still pass if the overlay behavior were removed.\n- Suggestion: At 820px, open the right card and verify that the terminal retains its width and the right splitter stays hidden. Use a browser layout test to verify the width and keep the existing open-and-close assertions.\n\n**Overall assessment: ship-with-fixes.** Add a regression test for the overlay before shipping. The specification section is empty, so FR-01.38 acceptance criteria could not be verified from the supplied material.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T13:24:16.762025+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.38.AC01",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/TaskDetailPage.tsx",
+          "reason": "Four full-width phone tabs, terminal stays mounted, tablet columns; the new text drops older promises.",
+          "weakens": true
+        },
+        {
+          "ac": "FR-01.38.AC04",
+          "verdict": "diverges",
+          "diff_location": "client/src/components/external/TaskDetailThreePane.tsx:54",
+          "reason": "The frozen claim says the right panel starts closed without room; the code starts it open and uses the phone layout, per the later operator decision recorded in spec.md.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/TaskDetailHeader/HeaderMenuSheet.tsx:36",
+          "reason": "Bottom sheet menu and two key rows with the same keys.",
+          "weakens": null
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/shipslog/LogEntryList.tsx:104",
+          "reason": "Ship's Log entries open Mission.",
+          "weakens": null
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T03:28:27.842034+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T03:28:27.955972+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

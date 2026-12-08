@@ -20,6 +20,9 @@ export const SPLITTER_GUTTER_PX = 16; // the class below must say w-[16px] too (
 
 interface Props {
   hidden: boolean;
+  /** The gutter stays, but the columns cannot be dragged (tablet). */
+  fixed?: boolean;
+  outOfTabOrder?: boolean;
   testId: string;
   ariaValueMin: number;
   ariaValueMax: number;
@@ -30,6 +33,8 @@ interface Props {
 
 export function PaneSplitter({
   hidden,
+  fixed = false,
+  outOfTabOrder = false,
   testId,
   ariaValueMin,
   ariaValueMax,
@@ -39,9 +44,11 @@ export function PaneSplitter({
 }: Props) {
   return (
     <PanelResizeHandle
+      disabled={fixed}
       className={
         (hidden ? "hidden " : "") +
-        "group relative flex w-[16px] shrink-0 cursor-col-resize justify-center bg-transparent focus-visible:outline-none"
+        "group relative flex w-[16px] shrink-0 justify-center bg-transparent focus-visible:outline-none " +
+        (fixed ? "cursor-default" : "cursor-col-resize")
       }
       data-testid={testId}
       role="separator"
@@ -50,7 +57,8 @@ export function PaneSplitter({
       aria-valuemax={ariaValueMax}
       aria-valuenow={ariaValueNow}
       aria-label={ariaLabel}
-      tabIndex={0}
+      tabIndex={outOfTabOrder ? -1 : 0}
+      aria-disabled={outOfTabOrder || undefined}
       // react-resizable-panels' HTMLAttributes alias types onKeyDown as
       // KeyboardEventHandler<string> (a library typing quirk); our handler is
       // structurally compatible, so cast locally in this single-prop scope.

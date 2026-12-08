@@ -14,6 +14,7 @@
 @import "./styles/mission-a11y.css";   /* Mission 3px focus ring on light surfaces (V9) */
 @import "./styles/files-terminal.css"; /* Files & Terminal three-card row — glass · beige · glass (A18) */
 @import "./styles/folder-tree.css";    /* shared FileTree rows + context menu + touch sheet (V5) */
+@import "./styles/task-detail.css";    /* Task Detail on phone and tablet (FR-01.38) */
 @import "./styles/command-center.css"; /* command palette (glass) + keyboard nav ring + density (A21) */
 @import "./styles/triage-rows.css";    /* Triage row hover-action overlay (2026-11-12) */
 @import "./styles/inbox-cards.css";    /* Inbox in the Triage look: dark glass cards (2026-11-13) */

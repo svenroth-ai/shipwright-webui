@@ -68,6 +68,8 @@ const STATE_BADGE: Record<
 export interface StateBadgeProps {
   /** Task state; selects the badge label, palette, and pulse animation. */
   state: ExternalTaskState;
+  /** Phone title row: the dot alone; the word stays for screen readers. */
+  dotOnly?: boolean;
 }
 
 /**
@@ -81,12 +83,15 @@ export interface StateBadgeProps {
 export const STATE_BADGE_KEYFRAMES =
   `@keyframes taskDetailPulseDot { 0%,100% { opacity: 1 } 50% { opacity: 0.4 } }`;
 
-export function StateBadge({ state }: StateBadgeProps) {
+export function StateBadge({ state, dotOnly = false }: StateBadgeProps) {
   const badge = STATE_BADGE[state];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${badge.bg} ${badge.fg}`}
+      className={dotOnly
+        ? "inline-flex shrink-0 items-center"
+        : `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${badge.bg} ${badge.fg}`}
       data-testid="task-state-badge"
+      title={dotOnly ? badge.label : undefined}
     >
       <span
         className={`inline-block h-[7px] w-[7px] shrink-0 rounded-full ${badge.dot}`}
@@ -98,7 +103,7 @@ export function StateBadge({ state }: StateBadgeProps) {
             : undefined
         }
       />
-      {badge.label}
+      {dotOnly ? <span className="sr-only">{badge.label}</span> : badge.label}
     </span>
   );
 }

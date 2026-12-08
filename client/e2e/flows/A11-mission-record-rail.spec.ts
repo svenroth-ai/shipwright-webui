@@ -95,7 +95,8 @@ test.describe("A11 — Mission 'The Record' rail", () => {
 
   // @covers FR-01.66
   test("below the compact breakpoint an artifact opens in the Viewer under the Info tab", async ({ page }) => {
-    await page.setViewportSize({ width: 800, height: 900 });
+    // A landscape window: an upright one has the phone layout.
+    await page.setViewportSize({ width: 960, height: 700 });
     await page.goto(`/tasks/${taskId}`);
     await page.getByTestId("mission-tab-mission").click();
     await page.getByTestId("record-node-spec").click();
@@ -108,7 +109,7 @@ test.describe("A11 — Mission 'The Record' rail", () => {
     );
     await expect(page.getByTestId("artifact-scrim")).not.toBeVisible();
     const box = await panel.boundingBox();
-    expect(box!.width).toBeLessThanOrEqual(800);
+    expect(box!.width).toBeLessThanOrEqual(960);
     await page.getByTestId("artifact-close").click();
     await expect(page.getByTestId("artifact-panel")).toHaveCount(0);
     await expect(page.getByTestId("mission-compact-tab-info")).toHaveAttribute("aria-selected", "true");

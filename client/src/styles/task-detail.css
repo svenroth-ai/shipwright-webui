@@ -1,0 +1,157 @@
+/* ============================================================================
+   TASK DETAIL on phone and tablet (FR-01.38, mobile-app unit 3). Desktop (a
+   mouse from 1024px) is untouched; a narrower mouse window gets the tablet look.
+   ============================================================================ */
+
+/* The phone rules key on the page's `data-layout`, not on the width: an upright
+   tablet gets the same layout. */
+
+/* ── phone: the four task tabs, part of the dark title bar ─────────────────── */
+[data-layout="phone"] > * { order: 3; }
+[data-layout="phone"] > .mc-top { order: 0; border-bottom: 0; padding-bottom: 4px; }
+[data-layout="phone"] > .task-phone-tabs { order: 1; }
+[data-layout="phone"] > [data-testid="task-detail-failure-row"] { order: 2; }
+.task-phone-tabs { display: flex; flex-shrink: 0; align-items: center; gap: 6px; padding: 0 8px 8px; background: var(--taupe); }
+.task-phone-tabs > .sw-seg { flex: 1; min-width: 0; }
+.task-phone-tabs .sw-seg-item { padding: 0 4px; }
+[data-layout="phone"] .task-phone-tabs > .ft-maximize { background: rgba(0, 0, 0, .28); border-color: transparent; color: #fff; }
+
+/* One wrapper for both phone tabs; the wide layout's panels live inside it. */
+.task-phone-body { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+
+/* ── phone: Mission = where it stands, feed, agents ────────────────────────── */
+.task-phone-mission { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 12px; padding: 12px 16px; }
+.task-phone-mission[hidden], .task-phone-info[hidden] { display: none; }
+.task-phone-mission .record { width: 100%; flex-shrink: 0; max-height: 40%; padding: 10px 12px; }
+.task-phone-mission .ml-stage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.task-phone-mission .ml-step-none { grid-column: 1 / -1; }
+.task-phone-mission .mc-op { flex: 1; min-height: 0; padding: 10px 12px; }
+.task-phone-agents { flex-shrink: 0; padding: 4px 14px; }
+
+/* ── phone: Info = everything to look up ───────────────────────────────────── */
+.task-phone-info { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 12px; padding: 12px 16px; overflow-y: auto; }
+.task-phone-info > * { flex-shrink: 0; }
+.task-phone-info > .record { width: 100%; overflow: visible; }
+.task-phone-info > .mc-side { min-width: 0; overflow: visible; }
+.task-phone-info > .mc-side .mc-side-body { flex: none; overflow: visible; padding: 0; }
+/* One card look and one side margin down the whole list. */
+.on-photo .task-phone-info > :is(.record, .mc-side) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.on-photo .task-phone-info > .record {
+  background: var(--card); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: var(--sh-elev);
+}
+.on-photo .task-phone-info:not([data-viewing]) > .mc-side { background: transparent; border: 0; box-shadow: none; }
+.task-phone-info[data-viewing] { gap: 0; overflow: hidden; }
+.task-phone-info[data-viewing] > .mc-side { flex: 1; min-height: 0; overflow: hidden; }
+.on-photo .task-phone-mission :is(.record, .mc-op) { border-radius: 16px; }
+.on-photo .task-phone-mission .record {
+  background: var(--card); border: 1px solid var(--line-strong); box-shadow: var(--sh-elev);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.task-phone-chips { display: flex; align-items: flex-start; gap: 8px; }
+.task-phone-chips > button { flex-shrink: 0; min-height: 44px; }
+.task-phone-instruments { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ml-brief { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-phone-log {
+  display: inline-flex; min-height: 44px; align-items: center; gap: 6px; margin-left: auto; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--body);
+  font-size: 13px; font-weight: 600;
+}
+
+/* ── phone: back from an opened file or document ───────────────────────────── */
+.task-viewer-back {
+  display: flex; width: 100%; min-height: 44px; flex-shrink: 0; align-items: center; gap: 4px; padding: 0 10px;
+  border: 0; border-bottom: 1px solid var(--line); background: var(--card); color: var(--ink);
+  font-family: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.task-viewer-back:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ── touch: the terminal keys in two rows (the bar renders on touch only) ──── */
+.term-keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible; }
+.term-keys > button { padding-inline: 4px; }
+/* Notices over the terminal sit above the two key rows, never on them. */
+[data-testid="task-detail-terminal"]:has(.term-keys) > :is(
+  [data-testid="terminal-privacy-disclosure"], [data-testid="paste-image-error-toast"], [data-testid="gitignore-suggestion-toast"]
+) { bottom: 124px; } /* two TerminalKeyBar rows (111px) + the terminal's 8px padding */
+/* A short screen (phone held sideways) keeps one scrolling row so the terminal keeps its lines. */
+@media (max-height: 500px) {
+  .term-keys { display: flex; overflow-x: auto; }
+  [data-testid="task-detail-terminal"]:has(.term-keys) > :is(
+    [data-testid="terminal-privacy-disclosure"], [data-testid="paste-image-error-toast"], [data-testid="gitignore-suggestion-toast"]
+  ) { bottom: 72px; }
+}
+
+/* ── tablet: Mission's left column ─────────────────────────────────────────── */
+.mc-body[data-columns="tablet"] .record { width: 220px; }
+
+/* ── touch: the activity card is rounded like the panels beside it ─────────── */
+@media (pointer: coarse) {
+  [data-testid="task-detail-page"] .mc-body .mc-op { border-radius: 16px; }
+}
+
+/* ── tablet: under the title ───────────────────────────────────────────────── */
+.task-head-sub { padding-left: 4px; }
+.task-head-sub .instr { padding: 1px 8px; }
+@media (pointer: coarse) {
+  [data-testid="mission-tabrow"] [data-testid="project-chip-trigger"] { min-height: 44px; }
+}
+
+/* ── every width: the light tab controls read like the shared segmented control ── */
+[data-testid="task-detail-page"] .mc-tabs.mc-tabs {
+  background: var(--g200); border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+[data-testid="task-detail-page"] .mc-tabs .mc-tab:not(.active) { color: var(--g700); }
+[data-testid="task-detail-page"] .mc-side-embed .ft-head .mc-tabs { flex: 1; display: flex; }
+[data-testid="task-detail-page"] .mc-side-embed .ft-head .mc-tab { flex: 1; justify-content: center; }
+
+/* ── touch side card: white cards on a plain ground, so their edges show ───── */
+@media (pointer: coarse) {
+  [data-testid="task-detail-page"]:not([data-layout="phone"]) .mc-side-embed [data-testid="ft-side-body-info"] { background: var(--g200); padding: 12px; }
+}
+
+/* ── touch files footer: one line in a narrow column ───────────────────────── */
+/* The shared switch row is 100% wide; this footer has side margins of its own. */
+@media (pointer: coarse) {
+  .ft-foot.sw-switch-row { width: auto; padding-bottom: 6px; white-space: nowrap; }
+  .ft-foot > .ft-foot-hint { display: none; }
+}
+
+/* ── touch: the viewer's buttons get their own row, not the heading's ──────── */
+@media (pointer: coarse) {
+  .sv-actions > button { min-height: 44px; min-width: 44px; justify-content: center; padding-inline: 14px; font-size: 13px; }
+  [data-testid="task-detail-page"] .sv-actions { position: static; justify-content: flex-end; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--card); }
+  [data-testid="task-detail-page"] .vtb-row { background: var(--card); }
+  [data-testid="task-detail-page"] .vtb-close svg { width: 14px; height: 14px; }
+  /* The open file is named, not accented: ink on a grey chip, no underline. */
+  [data-testid="task-detail-page"] .vtb-row .vtb-tab { border-bottom-color: transparent; }
+  [data-testid="task-detail-page"] .vtb-row .vtb-tab:has([aria-selected="true"]) { background: var(--g200); color: var(--ink); }
+}
+
+/* ── touch: every control of the task page at finger size ──────────────────── */
+@media (pointer: coarse) {
+  [data-testid="task-detail-page"] :is([data-testid="task-detail-menu-trigger"], [data-testid="task-detail-back"]) { width: 44px; height: 44px; }
+  [data-testid="task-detail-page"] :is([data-testid^="cta-"], [data-testid="mission-open-ships-log"], [data-testid="project-chip-trigger"]) { min-height: 44px; min-width: 44px; }
+  [data-testid="task-detail-page"] .mc-tabs .mc-tab { min-height: 44px; }
+  /* A 44px control keeps the same inset in every pane head. */
+  [data-testid="task-detail-page"] .ft-head { min-height: 56px; padding-block: 6px; }
+}
+
+/* ── tablet and narrow window: Mission shares the left edge of the other tab ── */
+@media (max-width: 1023px) {
+  html:not([data-width="compact"]) [data-testid="mission-tabrow"] { padding-inline: 16px; }
+  html:not([data-width="compact"]) .on-photo [data-testid="task-detail-mission"] .mc-body { padding-inline: 16px; }
+  html:not([data-width="compact"]) [data-testid="task-detail-mission"] > .mc-tabs.compact-tab-surface { margin-inline: 16px; }
+}
+
+/* ── phone: a plain ground under the task, no photo between the cards ───────── */
+/* The page paints var(--color-bg), which the photo scene turns transparent. */
+[data-testid="task-detail-page"][data-layout="phone"] { --color-bg: var(--page); }
+.on-photo [data-layout="phone"] :is(.task-phone-mission, .task-phone-info) {
+  --ink: var(--g900); --body: var(--g700); --muted: var(--g500); --line: var(--g200); --line-strong: var(--g300); --accent: #0E7A6B;
+}
+[data-testid="task-detail-page"][data-layout="phone"] :is([data-testid="pane-left"], [data-testid="pane-right"]):not([aria-hidden="true"]) { padding: 12px 16px; }
+.on-photo [data-layout="phone"] .ft-term { border: 0; border-radius: 0; }
+
+/* ── touch: the terminal notice's dismiss at finger size ───────────────────── */
+@media (pointer: coarse) {
+  [data-testid="embedded-terminal-reset-dismiss"] { min-width: 44px; min-height: 44px; }
+}

@@ -7,8 +7,9 @@
  *   - Sidebar rails across the whole compact band, not just phones (AC-2).
  *   - Board columns become a flush, internally-scrollable swipe carousel at
  *     tablet (justify-start) at ≥1024px (P3).
- *   - Task detail collapses to the compact PaneTabBar at tablet, and the
- *     embedded terminal survives a live breakpoint crossing (P1b).
+ *   - Task detail shows the tablet columns in landscape (an upright tablet has
+ *     the four task tabs, spec 117), and the embedded terminal survives a live
+ *     breakpoint crossing (P1b).
  *
  * iterate-2026-09-06-tablet-ipad-ux-pass added the tablet-width task-title
  * truncation case below (AC-2/AC-4): a long title single-line-truncates
@@ -30,6 +31,7 @@ import { cleanupBoard, seedBoard, type BoardFixture } from "../helpers/board-fix
 
 const TABLET = { width: 820, height: 1180 }; // iPad portrait — compact band
 const DESKTOP = { width: 1280, height: 800 }; // full desktop
+const LANDSCAPE = { width: 960, height: 700 }; // compact band with columns
 
 // Long enough that, unbounded, it would wrap across many lines at every
 // viewport tested below (mirrors the AC-4b live-browser finding: 5 full
@@ -50,6 +52,7 @@ async function pageOverflowPx(page: Page): Promise<number> {
   });
 }
 
+// @covers FR-01.38
 test.describe("Tablet responsive — compact (≤1023px)", () => {
   test.use({ viewport: TABLET });
 
@@ -93,26 +96,26 @@ test.describe("Tablet responsive — compact (≤1023px)", () => {
     expect(await pageOverflowPx(page)).toBeLessThanOrEqual(1);
   });
 
-  test("task detail collapses to the compact pane tab bar; terminal pane survives a tab switch", async ({
+  test("task detail shows the tablet columns; the terminal pane survives opening the side panel", async ({
     page,
     request,
   }) => {
     const cwd = await makeTaskCwd();
     const taskId = await createTask(request, cwd, "tablet-detail-smoke");
     try {
+      await page.setViewportSize(LANDSCAPE);
       await page.goto(`/tasks/${taskId}`);
       await expect(page.getByTestId("task-detail-page")).toBeVisible();
-      await expect(page.getByTestId("pane-tab-bar")).toBeVisible();
-      // Resize handles are hidden in compact mode.
+      await expect(page.getByTestId("viewer-toggle")).toBeVisible();
+      // No file column here (the files are a tab of the side panel).
       await expect(page.getByTestId("splitter-left")).toBeHidden();
       // All three pane containers stay mounted (forceMount-equivalent).
       await expect(page.getByTestId("pane-left")).toHaveCount(1);
       await expect(page.getByTestId("pane-center")).toHaveCount(1);
       await expect(page.getByTestId("pane-right")).toHaveCount(1);
-      // Switch Files → Terminal: the flattened control still targets the same
-      // mounted center subtree.
-      await page.getByTestId("pane-tab-left").click();
-      await page.getByTestId("pane-tab-terminal").click();
+      // Open and close the side panel: same mounted center subtree.
+      await page.getByTestId("viewer-toggle").click();
+      await page.getByTestId("viewer-toggle").click();
       await expect(page.getByTestId("pane-center")).toHaveCount(1);
     } finally {
       await cleanupTask(request, taskId);
@@ -120,32 +123,32 @@ test.describe("Tablet responsive — compact (≤1023px)", () => {
     }
   });
 
-  test("switching compact pane tabs does NOT corrupt the saved desktop pane widths (code-review HIGH)", async ({
+  test("opening and closing the tablet side panel does NOT corrupt the saved desktop pane widths (code-review HIGH)", async ({
     page,
     request,
   }) => {
     const cwd = await makeTaskCwd();
     const taskId = await createTask(request, cwd, "tablet-width-guard");
     try {
+      await page.setViewportSize(LANDSCAPE);
       await page.goto(`/tasks/${taskId}`);
-      await expect(page.getByTestId("pane-tab-bar")).toBeVisible();
+      await expect(page.getByTestId("viewer-toggle")).toBeVisible();
       const readWidths = () =>
         page.evaluate(() => [
           localStorage.getItem("webui.taskDetail.leftWidth"),
           localStorage.getItem("webui.taskDetail.rightWidth"),
         ]);
-      // Compact tab-sizing fires onResize(0/100); the persist path MUST be gated.
-      await page.getByTestId("pane-tab-left").click();
-      await page.getByTestId("pane-tab-right").click();
-      await page.getByTestId("pane-tab-terminal").click();
+      // Tablet sizing fires onResize; the persist path MUST be gated.
+      await page.getByTestId("viewer-toggle").click();
+      await page.getByTestId("viewer-toggle").click();
       await page.waitForTimeout(400); // > the layout-hook debounce
       // Post-fix the ONLY writer is the layout hook's own default persist
-      // (leftWidth 240 / rightWidth 480). Pre-fix, the ungated drag handlers
+      // (leftWidth 248 / rightWidth 400). Pre-fix, the ungated drag handlers
       // leaked clamped compact values (~180 / ~320) here — which these
       // assertions reject. (null = not-yet-persisted is also acceptable.)
       const [left, right] = await readWidths();
-      expect(left === null || left === "240").toBe(true);
-      expect(right === null || right === "480").toBe(true);
+      expect(left === null || left === "248").toBe(true);
+      expect(right === null || right === "400").toBe(true);
     } finally {
       await cleanupTask(request, taskId);
       await cleanupCwd(cwd);
@@ -259,6 +262,7 @@ test.describe("Tablet responsive — compact (≤1023px)", () => {
   });
 });
 
+// @covers FR-01.38
 test.describe("Terminal survives a breakpoint crossing (P1b — C1 guard)", () => {
   test.use({ viewport: TABLET });
 

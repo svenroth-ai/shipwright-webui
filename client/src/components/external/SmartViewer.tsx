@@ -36,6 +36,7 @@ import { MermaidRenderer } from "./SmartViewer/MermaidRenderer";
 import { useDocNavigation, type DocNavigation } from "./SmartViewer/useDocNavigation";
 import { OutsideProjectHeader } from "./SmartViewer/OutsideProjectHeader";
 import { TooLargeNotice } from "./SmartViewer/TooLargeNotice";
+import { useEditorHost } from "./SmartViewer/EditorHost";
 import { fetchSessionFileText } from "../../lib/sessionFileApi";
 
 export type SmartViewerKind = "markdown" | "code" | "text" | "image" | "video" | "mermaid" | "html" | "unknown";
@@ -176,6 +177,7 @@ function TextFileViewer({ projectId, nav, kind, ext, popOut, sessionTaskId, line
   const [popoutOpen, setPopoutOpen] = useState(false);
   // Bumped after a successful in-app markdown edit so the preview re-fetches.
   const [reloadNonce, setReloadNonce] = useState(0);
+  const savedTick = useEditorHost()?.savedTick;
   const [state, setState] = useState<
     | { status: "loading" }
     | { status: "ok"; text: string; size: number }
@@ -219,7 +221,7 @@ function TextFileViewer({ projectId, nav, kind, ext, popOut, sessionTaskId, line
     // focusKey: re-opening the same file from a chip refetches (the file may have changed);
     // reloadNonce forces a fresh fetch after an in-app save; the `cancelled`
     // guard above discards any overlapping in-flight response (review #10).
-  }, [projectId, sessionTaskId, nav.effectivePath, reloadNonce, focusKey]);
+  }, [projectId, sessionTaskId, nav.effectivePath, reloadNonce, savedTick, focusKey]);
 
   const inner = (() => {
     if (state.status === "loading") {

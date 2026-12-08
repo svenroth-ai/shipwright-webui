@@ -1,0 +1,1 @@
+- **iterate-2026-12-08-3-task-detail** (2026-12-08): Component — Task Detail layout lives in useTaskDetailLayout and useTaskDetailTabs, and panes stay mounted on every size. → decision_log (pending aggregation)

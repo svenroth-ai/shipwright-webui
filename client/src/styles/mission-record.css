@@ -158,11 +158,7 @@
 
 /* ── compact fallback: the inline card reverts to the 420px slide-over ───── */
 @media (max-width: 1023px) {
-  .on-photo .mc-tab.active {
-    background: #fff;
-    color: var(--ink);
-    box-shadow: inset 0 -3px 0 var(--accent), var(--sh-xs);
-  }
+  .on-photo .mc-tab.active { background: #fff; color: var(--ink); box-shadow: var(--sh-xs); }
   .on-photo .mc-body { padding: 8px; gap: 0; }
   .on-photo .a-scrim { display: none; }
   .on-photo .mission-panel:not([hidden]) { display: flex; min-width: 0; flex: 1; }

@@ -15,6 +15,7 @@
 export const TASK_PANE_PARAM = "pane";
 export const TASK_FOCUS_PARAM = "focus";
 export const TASK_TERMINAL_VALUE = "terminal";
+export const TASK_MISSION_VALUE = "mission";
 
 /**
  * Build the deep link that opens a task's terminal, focused and ready:
@@ -41,4 +42,14 @@ export function parseTerminalFocusIntent(search: string): boolean {
     params.get(TASK_PANE_PARAM) === TASK_TERMINAL_VALUE ||
     params.get(TASK_FOCUS_PARAM) === TASK_TERMINAL_VALUE
   );
+}
+
+/** The Ship's Log opens a task on its Mission view: `/tasks/<id>?pane=mission`. */
+export function buildTaskMissionDeepLink(taskId: string): string {
+  const params = new URLSearchParams({ [TASK_PANE_PARAM]: TASK_MISSION_VALUE });
+  return `/tasks/${encodeURIComponent(taskId)}?${params.toString()}`;
+}
+
+export function parseMissionIntent(search: string): boolean {
+  return new URLSearchParams(search).get(TASK_PANE_PARAM) === TASK_MISSION_VALUE;
 }

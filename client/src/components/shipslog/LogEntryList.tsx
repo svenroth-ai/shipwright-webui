@@ -31,6 +31,7 @@ import type { RunDataJoin, RunGates } from "../../lib/runDataApi";
 import type { IntentReport } from "../../lib/intentReportApi";
 import { intentLabelsForRun } from "../../lib/intentLabels";
 import type { ExternalTask } from "../../lib/externalApi";
+import { buildTaskMissionDeepLink } from "../../lib/taskDeepLink";
 
 const GATE_ORDER: Array<keyof Pick<RunGates, "review" | "test" | "security">> = [
   "review",
@@ -102,7 +103,7 @@ export function LogEntryList({
               key={t.taskId}
               index={i}
               task={t}
-              onOpen={() => navigate(`/tasks/${t.taskId}`)}
+              onOpen={() => navigate(buildTaskMissionDeepLink(t.taskId))}
             />
           ))}
         </div>
@@ -132,7 +133,7 @@ export function LogEntryList({
                 <LogEntry
                   index={i}
                   run={run}
-                  onOpen={taskId ? () => navigate(`/tasks/${taskId}`) : undefined}
+                  onOpen={taskId ? () => navigate(buildTaskMissionDeepLink(taskId)) : undefined}
                 />
                 {(labels.caps.length > 0 || labels.scns.length > 0) && onOpenIntent ? (
                   <button

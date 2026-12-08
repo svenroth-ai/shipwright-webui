@@ -76,7 +76,7 @@ export function MissionActivityFeed({ feed, onArtifactClick, onSubrunnerClick, c
         </div>
       )}
       {/* WU 11: answers a Leadwright watcher wrote into this session; renders nothing when there are none. */}
-      <AssistantAnswerLines taskId={task.taskId} />
+      <AssistantAnswerLines taskId={task.taskId} active={visible} />
       {feed.cards.length === 0 ? (
         <div className="mc-hero-empty">Waiting — nothing reliable has appeared yet.</div>
       ) : items.map((item, itemIndex) => {

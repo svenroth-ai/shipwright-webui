@@ -21,6 +21,8 @@ import { useProjects } from "../../../hooks/useProjects";
 import { useDeleteExternalTask } from "../../../hooks/useExternalTasks";
 import { hasLaunchedBefore } from "../../../lib/taskLifecycle";
 import { useIsCompactViewport } from "../../../hooks/useIsCompactViewport";
+import { useTaskDetailLayout } from "../../../hooks/useTaskDetailLayout";
+import { useWidthClass } from "../../../hooks/useWidthClass";
 import { useMissionState } from "../../../hooks/useMissionState";
 import { type EditableTaskTitleHandle } from "../EditableTaskTitle";
 import { ProjectChipMenu } from "../ProjectChipMenu";
@@ -61,13 +63,14 @@ export function MissionTopRow({ task, modelName }: Props) {
   const projectsQ = useProjects();
   const deleteMut = useDeleteExternalTask();
   const navigate = useNavigate();
-  // Compact (≤1023px = tablet + phone, iterate-2026-09-06-tablet-ipad-ux-pass):
-  // the breadcrumb + meta sub-line drop for terminal headroom. Was phone-only
-  // (≤767px) — on an iPad the full desktop row (breadcrumb + title + badge +
-  // gate pill + project menu + Instruments + CTA + menu, all fighting for one
-  // line) wrapped across several lines and ate most of the visible header
-  // height before the terminal even started (Sven, 2026-09-06).
-  const isCompact = useIsCompactViewport();
+  // Phone and tablet: no breadcrumb, the status sits on the title row, Grade ·
+  // Tests · Serves under it (phone layout: in Info). A tablet from 1024px keeps
+  // the meta line there too.
+  const narrow = useIsCompactViewport();
+  const { phone: phoneLayout, tablet } = useTaskDetailLayout();
+  const isCompact = narrow || tablet || phoneLayout;
+  // A real phone shows the status as a dot; a wider screen has room for the word.
+  const smallScreen = useWidthClass() === "compact";
   // The cluster's shared mission-state derivation (A11) — drives the additive
   // design-gate pill; never re-derived (DO-NOT #16, no JSONL-mtime staleness).
   const missionState = useMissionState(task);
@@ -104,6 +107,8 @@ export function MissionTopRow({ task, modelName }: Props) {
     ? new Date(task.lastJsonlSeenMtimeMs).toISOString()
     : undefined;
 
+  const descriptionToggle = task.description?.trim() ? <TaskDescriptionDisclosure task={task} inline /> : null;
+
   const handleRename = useCallback(() => titleRef.current?.startEdit(), []);
 
   const handleDeleteClick = useCallback(() => {
@@ -125,8 +130,8 @@ export function MissionTopRow({ task, modelName }: Props) {
   // overlap against the two-line title+status block — see task-detail-mobile-status-row).
   const actionsCluster = (
     <>
-      {/* Mission instruments (A11): Grade · Tests · Serves. Hidden on phones. */}
-      <Instruments task={task} />
+      {/* Mission instruments (A11): Grade · Tests · Serves, desktop place. */}
+      {!isCompact && <Instruments task={task} />}
       {/* AC4 (A14): at the design gate the ONE primary action is the gate
           card's "Approve — start building" (which IS the resume/CTA path). The
           header CTA (Launch OR Resume) is SUPPRESSED here so two primaries
@@ -136,15 +141,16 @@ export function MissionTopRow({ task, modelName }: Props) {
         <LaunchCTA task={task} onError={setCtaError} />
       )}
       {missionState !== "designgate" && cta === "resume" && (
-        <ResumeCTA task={task} onError={setCtaError} iconOnly={isCompact} />
+        <ResumeCTA task={task} onError={setCtaError} iconOnly={narrow} />
       )}
-      {missionState !== "designgate" && cta === "terminal" && <OpenTerminalButton taskId={task.taskId} iconOnly={isCompact} />}
+      {missionState !== "designgate" && cta === "terminal" && <OpenTerminalButton taskId={task.taskId} iconOnly={narrow} />}
       <HeaderMenu
         task={task}
         onOpenEditTask={() => setEditOpen(true)}
         onRename={handleRename}
         onOpenProjectPicker={() => setProjectPickerOpen(true)}
         onDeleteClick={handleDeleteClick}
+        onDeleteAsk={() => setConfirmDeleteOpen(true)}
         onToggleDebug={() => setShowDebug((v) => !v)}
         showDebug={showDebug}
       />
@@ -157,8 +163,7 @@ export function MissionTopRow({ task, modelName }: Props) {
       // A05: `.mc-top` = anthracite ground + the scoped light --color-* flip so the
       // breadcrumb / title / meta read white on taupe. Asymmetric desktop padding
       // (17px 28px 17px 22px) lands the back-arrow glyph on the shared 32px gutter.
-      // Phone splits into two rows (top: back+title+actions, bottom: status pills)
-      // so items-center never centers against the whole two-line block.
+      // Phone and tablet: back, the title block, the actions.
       className={
         isCompact
           ? "mc-top relative flex w-full flex-col gap-2 px-3 py-2"
@@ -173,16 +178,32 @@ export function MissionTopRow({ task, modelName }: Props) {
             <Link to="/" className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-[var(--color-muted,#6b7280)] transition hover:text-[var(--color-text,#1a1a1a)]" aria-label="Back to board" data-testid="task-detail-back">
               <ArrowLeft size={16} />
             </Link>
-            {/* `flex` is load-bearing here, not decorative: TitleEdit's phone
-                button is `inline-flex`, which sizes to its own content by
-                shrink-to-fit rather than the parent's clamped width — without
-                a `display:flex` parent the title renders at full intrinsic
-                width and overlaps the actions cluster instead of eliding. */}
-            <div className="flex min-w-0 flex-1" data-testid="task-detail-title-row">
-              <TitleEdit ref={titleRef} task={task} />
+            <div className="flex min-w-0 flex-1 flex-col">
+              {/* `flex` is load-bearing: the title button sizes to its content
+                  unless a flex parent clamps it, and would overlap the actions
+                  instead of eliding. */}
+              <div className="flex min-w-0 items-center gap-2" data-testid="task-detail-title-row">
+                <TitleEdit ref={titleRef} task={task} />
+                <StateBadge state={task.state} dotOnly={smallScreen} />
+                {missionState === "designgate" && (
+                  <span className={smallScreen ? "inline-flex shrink-0 items-center" : "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-warn-tint px-2.5 py-0.5 text-[12px] font-semibold text-warn"} title={smallScreen ? "Awaiting approval" : undefined} data-testid="mission-awaiting-approval">
+                    <span className="inline-block h-[7px] w-[7px] shrink-0 rounded-full bg-[var(--warn-solid)]" style={{ animation: "taskDetailPulseDot 1.5s infinite" }} />
+                    <span className={smallScreen ? "sr-only" : undefined}>Awaiting approval</span>
+                  </span>
+                )}
+              </div>
+              {!phoneLayout && (
+                <div className="task-head-sub mc-top-extra flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" data-testid="task-detail-sub-row">
+                  <Instruments task={task} />
+                  {narrow ? descriptionToggle : (
+                    <MissionMetaLine task={task} startedAt={startedAt} lastEventAt={lastEventAt} modelName={modelName} trailing={descriptionToggle} />
+                  )}
+                </div>
+              )}
             </div>
             <div className="flex shrink-0 items-center gap-1.5" data-testid="task-detail-actions">
-              <button
+              {/* Phone layout: "Expand terminal" sits beside the task tabs. */}
+              {narrow && !phoneLayout && <button
                 type="button"
                 onClick={toggleExpanded}
                 aria-pressed={expanded}
@@ -192,26 +213,12 @@ export function MissionTopRow({ task, modelName }: Props) {
                 className="mc-expand-term inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-[var(--color-muted,#6b7280)] transition hover:text-[var(--color-text,#1a1a1a)]"
               >
                 {expanded ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
-              </button>
+              </button>}
               {actionsCluster}
             </div>
           </div>
-
-          {/* Status row sits below the title row, left-padded 44px (back-arrow
-              width, matching its restored 44px touch target) + 8px (gap) so the
-              pills visually align under the title text, not under the back arrow. */}
-          <div className={`flex min-w-0 flex-wrap items-center gap-x-2 pl-[52px]${missionState === "designgate" ? "" : " mc-top-extra"}`} data-testid="task-detail-mobile-status-row">
-            <StateBadge state={task.state} />
-            {missionState === "designgate" && (
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warn-tint px-2.5 py-0.5 text-[12px] font-semibold text-warn" data-testid="mission-awaiting-approval">
-                <span className="inline-block h-[7px] w-[7px] shrink-0 rounded-full bg-[var(--warn-solid)]" style={{ animation: "taskDetailPulseDot 1.5s infinite" }} />
-                Awaiting approval
-              </span>
-            )}
-            {/* Description sits NEXT TO the status pill (inline), its body
-                unfolding on a full line below when opened. */}
-            {task.description?.trim() ? <TaskDescriptionDisclosure task={task} inline /> : null}
-          </div>
+          {/* "Move to project…" in the menu opens this (anchor only, no chip). */}
+          <ProjectChipMenu task={task} open={projectPickerOpen} onOpenChange={setProjectPickerOpen} />
         </>
       ) : (
         <>
@@ -245,7 +252,7 @@ export function MissionTopRow({ task, modelName }: Props) {
               startedAt={startedAt}
               lastEventAt={lastEventAt}
               modelName={modelName}
-              trailing={task.description?.trim() ? <TaskDescriptionDisclosure task={task} inline /> : null}
+              trailing={descriptionToggle}
             />
           </div>
 

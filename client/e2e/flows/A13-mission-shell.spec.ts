@@ -105,7 +105,8 @@ test.describe("A13 — Mission three-card shell", () => {
 
   // @covers FR-01.66
   test("below the compact breakpoint the artifact auto-selects contextual Detail", async ({ page }) => {
-    await page.setViewportSize({ width: 800, height: 900 });
+    // A landscape window: an upright one has the phone layout.
+    await page.setViewportSize({ width: 960, height: 700 });
     await page.goto(`/tasks/${taskId}`);
     await page.getByTestId("mission-tab-mission").click();
     await page.getByTestId("record-node-spec").click();
@@ -118,7 +119,7 @@ test.describe("A13 — Mission three-card shell", () => {
     );
     await expect(page.getByTestId("artifact-scrim")).not.toBeVisible();
     const box = await panel.boundingBox();
-    expect(box!.width).toBeLessThanOrEqual(800);
+    expect(box!.width).toBeLessThanOrEqual(960);
   });
 
   // @covers FR-01.66
