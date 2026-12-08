@@ -18,6 +18,7 @@ const ID = "trg-f1f1f1f1";
 // one lacks it); the parity fixtures cover the reader without it.
 const cli = resolveTriageCliScript();
 const canResolve = cli !== null && existsSync(path.join(path.dirname(cli), "..", "lib", "triage_resolve.py"));
+const resolveIt = canResolve ? it : it.skip;
 
 const append = JSON.stringify({
   event: "append", id: ID, ts: "2026-12-01T08:00:00Z", originalTs: "2026-12-01T08:00:00Z",
@@ -83,7 +84,7 @@ describe("triage-store: fixRef", () => {
   });
 
   // @covers FR-01.30
-  (canResolve ? it : it.skip)("reads a card the real Python `resolve` closed exactly as Python does", async () => {
+  resolveIt("reads a card the real Python `resolve` closed exactly as Python does", async () => {
     const python = await resolvePython(defaultRun);
     const store = path.join(dir, ".shipwright", "triage.jsonl");
     mkdirSync(path.dirname(store));
