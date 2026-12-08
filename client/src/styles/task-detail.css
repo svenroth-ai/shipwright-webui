@@ -23,7 +23,13 @@
 .task-phone-info > * { flex-shrink: 0; }
 .task-phone-info > .record { width: 100%; overflow: visible; }
 .task-phone-info > .mc-side { min-width: 0; overflow: visible; }
-.task-phone-info > .mc-side .mc-side-body { flex: none; overflow: visible; padding-top: 14px; }
+.task-phone-info > .mc-side .mc-side-body { flex: none; overflow: visible; padding: 0; }
+/* One card look and one side margin down the whole list. */
+.on-photo .task-phone-info > :is(.record, .mc-side) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.on-photo .task-phone-info > .record {
+  background: var(--card); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: var(--sh-elev);
+}
+.on-photo .task-phone-info:not([data-viewing]) > .mc-side { background: transparent; border: 0; box-shadow: none; }
 .task-phone-info[data-viewing] { gap: 0; overflow: hidden; }
 .task-phone-info[data-viewing] > .mc-side { flex: 1; min-height: 0; overflow: hidden; }
 .task-phone-chips { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
@@ -42,10 +48,15 @@
 }
 .task-viewer-back:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-/* ── phone: the terminal keys in two rows ──────────────────────────────────── */
-html[data-width="compact"] .term-keys {
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible;
-}
+/* ── touch: the terminal keys in two rows (the bar renders on touch only) ──── */
+.term-keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible; }
+/* Notices over the terminal sit above the two key rows, never on them. */
+[data-testid="task-detail-terminal"]:has(.term-keys) > :is(
+  [data-testid="terminal-privacy-disclosure"], [data-testid="paste-image-error-toast"], [data-testid="gitignore-suggestion-toast"]
+) { bottom: 124px; }
 
 /* ── tablet: Mission's left column ─────────────────────────────────────────── */
 .mc-body[data-columns="tablet"] .record { width: 220px; }
+/* The sub-tabs line up with the card below them. */
+[data-testid="task-detail-mission"] > .mc-tabs.compact-tab-surface { margin-inline: 8px; }
+html[data-input="touch"] .mc-side-embed .mc-side-body { padding-top: 10px; }

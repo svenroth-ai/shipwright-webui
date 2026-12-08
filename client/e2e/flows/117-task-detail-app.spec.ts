@@ -159,6 +159,19 @@ for (const viewport of [
       await expect.poll(width).toBeGreaterThanOrEqual(480);
       expect(await noSidewaysScroll(page)).toBeLessThanOrEqual(0);
       expect(await measure(page, "smallText(12)")).toEqual([]);
+      // The scrollback notice shows once the task has stored output: print first, then reattach.
+      const printed = () => page.locator(".xterm-rows").first().innerText().then((text) => text.trim().length);
+      await expect.poll(printed, { timeout: 30_000 }).toBeGreaterThan(0);
+      await page.reload();
+      const keys = page.locator(".term-keys button");
+      await expect(keys).toHaveCount(10, { timeout: 30_000 });
+      const rows = await keys.evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size);
+      expect(rows).toBe(2);
+      const notice = page.getByTestId("terminal-privacy-disclosure");
+      await expect(notice).toBeVisible({ timeout: 30_000 });
+      const keysTop = (await page.getByTestId("terminal-key-bar").boundingBox())!.y;
+      const box = (await notice.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(keysTop);
 
       if (viewport.width === 820) {
         await expect(page.getByTestId("ft-side-seg-files")).toBeHidden();
