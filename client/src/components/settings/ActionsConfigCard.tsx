@@ -36,39 +36,39 @@ export function ActionsConfigCard({ projects }: ActionsConfigCardProps) {
         Configure actions
       </h2>
       <div className="settings-surface settings-surface--plain">
-      <p
-        className="settings-intro"
-        style={{
-          fontSize: "13px",
-          color: "var(--color-muted)",
-          margin: 0,
-          lineHeight: 1.5,
-        }}
-      >
-        Replace each project&rsquo;s <code style={inlineCodeStyle}>.shipwright-webui/actions.json</code>{" "}
-        to customize the <code style={inlineCodeStyle}>+ New ▾</code> dropdown,
-        phase allowlist, and preview gate. Files are validated against the
-        actions schema before they overwrite anything on disk.
-      </p>
-
-      {realProjects.length === 0 ? (
         <p
+          className="settings-intro"
           style={{
             fontSize: "13px",
             color: "var(--color-muted)",
-            fontStyle: "italic",
-            margin: "8px 0 0 0",
+            margin: 0,
+            lineHeight: 1.5,
           }}
         >
-          Register a project on the Projects page to configure its actions.
+          Replace each project&rsquo;s <code style={inlineCodeStyle}>.shipwright-webui/actions.json</code>{" "}
+          to customize the <code style={inlineCodeStyle}>+ New ▾</code> dropdown,
+          phase allowlist, and preview gate. Files are validated against the
+          actions schema before they overwrite anything on disk.
         </p>
-      ) : (
-        <div className="flex flex-col" style={{ marginTop: "8px", gap: "12px" }}>
-          {realProjects.map((p) => (
-            <ActionsConfigRow key={p.id} project={p} />
-          ))}
-        </div>
-      )}
+
+        {realProjects.length === 0 ? (
+          <p
+            style={{
+              fontSize: "13px",
+              color: "var(--color-muted)",
+              fontStyle: "italic",
+              margin: "8px 0 0 0",
+            }}
+          >
+            Register a project on the Projects page to configure its actions.
+          </p>
+        ) : (
+          <div className="flex flex-col" style={{ marginTop: "8px", gap: "12px" }}>
+            {realProjects.map((p) => (
+              <ActionsConfigRow key={p.id} project={p} />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

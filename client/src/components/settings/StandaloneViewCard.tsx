@@ -21,36 +21,36 @@ export function StandaloneViewCard() {
     >
       <h2 className="font-semibold" style={{ fontSize: "15px", color: "var(--color-text)", margin: 0 }}>Standalone view</h2>
       <div className="settings-surface">
-      <p className="settings-intro text-sm text-[var(--color-muted)]" data-settings-help="standalone-view-toggle">
-        Using the Command Center without Shipwright? Turn this on to hide the pages that only
-        make sense for Shipwright projects.
-      </p>
-      <label className="settings-label flex items-start gap-2 text-sm text-[var(--color-text)]">
-        <input
-          type="checkbox"
-          className="mt-0.5"
-          checked={enabled}
-          onChange={(e) => setStandaloneViewEnabled(e.target.checked)}
-          data-testid="standalone-view-toggle"
-        />
-        <span>Hide Triage and Ship's Log</span>
-      </label>
-      <div className="settings-note">
-      <ul className="list-disc pl-5 text-xs text-[var(--color-muted)]">
-        <li>
-          <strong>Triage</strong> — the findings inbox of a Shipwright project disappears from the
-          sidebar and the command palette.
-        </li>
-        <li>
-          <strong>Ship's Log</strong> — a project's logbook page is hidden; opening a project takes
-          you to the task board, filtered to that project.
-        </li>
-      </ul>
-      <p className="text-xs text-[var(--color-muted)]">
-        This only changes what you see, in this browser. To keep a repository untouched, tick
-        "Standalone" on the project itself.
-      </p>
-      </div>
+        <p className="settings-intro text-sm text-[var(--color-muted)]" data-settings-help="standalone-view-toggle">
+          Using the Command Center without Shipwright? Turn this on to hide the pages that only
+          make sense for Shipwright projects.
+        </p>
+        <label className="settings-label flex items-start gap-2 text-sm text-[var(--color-text)]">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={enabled}
+            onChange={(e) => setStandaloneViewEnabled(e.target.checked)}
+            data-testid="standalone-view-toggle"
+          />
+          <span>Hide Triage and Ship's Log</span>
+        </label>
+        <div className="settings-note">
+          <ul className="list-disc pl-5 text-xs text-[var(--color-muted)]">
+            <li>
+              <strong>Triage</strong> — the findings inbox of a Shipwright project disappears from the
+              sidebar and the command palette.
+            </li>
+            <li>
+              <strong>Ship's Log</strong> — a project's logbook page is hidden; opening a project takes
+              you to the task board, filtered to that project.
+            </li>
+          </ul>
+          <p className="text-xs text-[var(--color-muted)]">
+            This only changes what you see, in this browser. To keep a repository untouched, tick
+            "Standalone" on the project itself.
+          </p>
+        </div>
       </div>
     </section>
   );

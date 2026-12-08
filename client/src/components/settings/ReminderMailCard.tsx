@@ -15,6 +15,7 @@ import { useReminderMail, useSaveReminderMail, useSendReminderTestMail } from ".
 import { useWidthClass } from "../../hooks/useWidthClass";
 import { ReminderEngineStatus } from "./ReminderEngineStatus";
 import { ReminderMailFields, type MailForm } from "./ReminderMailFields";
+import { settingsCardStyle } from "./settingsCardStyle";
 
 type Result = { tone: "ok" | "error"; text: string } | null;
 
@@ -36,7 +37,7 @@ export function ReminderMailCard() {
 
   if (isError) {
     return (
-      <section className="settings-card" data-testid="settings-reminder-mail" style={cardStyle}>
+      <section className="settings-card" data-testid="settings-reminder-mail" style={settingsCardStyle}>
         <h2 style={titleStyle}>Reminder mail</h2>
         <div className="settings-surface">
           <p role="alert" style={{ fontSize: "13px", color: "var(--color-danger, #b3261e)", margin: 0 }}>
@@ -100,22 +101,22 @@ export function ReminderMailCard() {
   );
 
   return (
-    <section style={cardStyle} className="settings-card flex flex-col gap-3" data-testid="settings-reminder-mail">
+    <section style={settingsCardStyle} className="settings-card flex flex-col gap-3" data-testid="settings-reminder-mail">
       <h2 style={titleStyle}>Reminder mail</h2>
       <div className="settings-surface">
-      <p className="settings-intro settings-intro--4" style={{ fontSize: "13px", color: "var(--color-muted)", margin: "4px 0 0" }}>
-        Off by default. When on, the server mails you about due items. The alert in the Inbox works with or without it.
-      </p>
-      <ReminderEngineStatus />
-      {err && (
-        <p role="alert" data-testid="reminder-mail-last-error" style={{ margin: 0, fontSize: "13px", color: "#fff", background: "#7a1f17", border: "1px solid #f97066", borderRadius: "var(--radius-button)", padding: "10px 12px", overflowWrap: "anywhere" }}>
-          <b>Mail to {err.recipient} failed:</b> {err.message.replace(/\.+$/, "")}. {data?.settings.checkInterval === "daily" ? "The server tries again at tomorrow's check (one check a day)." : "The server tries again at the next check (at most 3 tries per item and day)."}
+        <p className="settings-intro settings-intro--4" style={{ fontSize: "13px", color: "var(--color-muted)", margin: "4px 0 0" }}>
+          Off by default. When on, the server mails you about due items. The alert in the Inbox works with or without it.
         </p>
-      )}
-      <ReminderMailFields form={form} set={set} passwordSet={passwordSet} onClearPassword={() => {
-          setClearPassword(true);
-          setForm((f) => (f ? { ...f, password: "" } : f));
-        }} />
+        <ReminderEngineStatus />
+        {err && (
+          <p role="alert" data-testid="reminder-mail-last-error" style={{ margin: 0, fontSize: "13px", color: "#fff", background: "#7a1f17", border: "1px solid #f97066", borderRadius: "var(--radius-button)", padding: "10px 12px", overflowWrap: "anywhere" }}>
+            <b>Mail to {err.recipient} failed:</b> {err.message.replace(/\.+$/, "")}. {data?.settings.checkInterval === "daily" ? "The server tries again at tomorrow's check (one check a day)." : "The server tries again at the next check (at most 3 tries per item and day)."}
+          </p>
+        )}
+        <ReminderMailFields form={form} set={set} passwordSet={passwordSet} onClearPassword={() => {
+            setClearPassword(true);
+            setForm((f) => (f ? { ...f, password: "" } : f));
+          }} />
       </div>
       <div className="settings-actions flex flex-wrap items-center gap-3">
         {/* Phone: the result line explains the buttons, so it stands above them. */}
@@ -125,13 +126,6 @@ export function ReminderMailCard() {
   );
 }
 
-const cardStyle = {
-  background: "var(--color-surface)",
-  border: "1px solid var(--color-border)",
-  borderRadius: "var(--radius-card)",
-  boxShadow: "var(--shadow-sm)",
-  padding: "20px",
-} as const;
 const titleStyle = { fontSize: "15px", fontWeight: 600, color: "var(--color-text)", margin: 0 } as const;
 const testButtonStyle = {
   display: "inline-flex",

@@ -1,10 +1,12 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { router } from './router';
 import { RouteError } from './components/common/RouteError';
 import { getNavDestinations } from './lib/navDestinations';
+
+afterEach(() => vi.restoreAllMocks());
 
 interface R {
   path?: string;
@@ -47,7 +49,6 @@ describe('router (lazy screens)', () => {
     render(<RouterProvider router={memory} />);
     expect(screen.getByTestId('route-error').textContent).toContain('This screen ran into an error.');
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
-    vi.restoreAllMocks();
   });
 
   // @covers FR-01.38

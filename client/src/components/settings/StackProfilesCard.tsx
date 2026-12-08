@@ -19,6 +19,7 @@ import {
   type StackProfileEntry,
   type StackProfileSource,
 } from "../../lib/stackProfilesApi";
+import { settingsCardStyle } from "./settingsCardStyle";
 
 const SECTION_ORDER: StackProfileSource[] = ["project", "user", "bundled"];
 const NAME_HINT = "Lowercase letters, digits and dashes, e.g. my-stack";
@@ -80,94 +81,91 @@ export function StackProfilesCard({ projects }: { projects: Array<{ id: string; 
   return (
     <section
       className="settings-card flex flex-col gap-3"
-      style={{
-        background: "var(--color-surface)", border: "1px solid var(--color-border)",
-        borderRadius: "var(--radius-card)", boxShadow: "var(--shadow-sm)", padding: "20px",
-      }}
+      style={settingsCardStyle}
       data-testid="settings-stack-profiles"
     >
       <h2 className="font-semibold" style={{ fontSize: "15px", color: "var(--color-text)", margin: 0 }}>
         Stack profiles
       </h2>
       <div className="settings-surface settings-surface--plain">
-      <p className="settings-intro" style={{ ...muted, margin: 0 }} data-settings-help="stack-profiles-project">
-        A stack profile tells Shipwright how your app is built and run. Keep your own in{" "}
-        <code>~/.shipwright/profiles/</code> (all projects) or <code>.shipwright/profiles/</code> in a project — they
-        survive Shipwright updates.
-      </p>
-
-      <label className="flex flex-col gap-1" style={muted}>
-        Also show profiles of project
-        <select value={projectId} onChange={(e) => { setProjectId(e.target.value); setChecks({}); }} style={{ ...field, alignSelf: "flex-start", minWidth: "220px" }} data-testid="stack-profiles-project">
-          <option value="">None (yours and built-in only)</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
-        </select>
-      </label>
-
-      {query.isLoading ? <p style={muted}>Loading profiles…</p> : null}
-      {outcome && outcome.status !== "ok" ? (
-        <p role="alert" data-testid="stack-profiles-unavailable" style={{ ...muted, color: "var(--color-danger, #b3261e)" }}>
-          {outcome.status === "engine-unavailable"
-            ? `${outcome.reason} Run ${outcome.repairCommand} to install it.`
-            : outcome.status === "unsupported-contract"
-              ? `This Shipwright is newer than this Command Center understands (profile contract ${outcome.version}). Update the Command Center.`
-              : outcome.reason}
+        <p className="settings-intro" style={{ ...muted, margin: 0 }} data-settings-help="stack-profiles-project">
+          A stack profile tells Shipwright how your app is built and run. Keep your own in{" "}
+          <code>~/.shipwright/profiles/</code> (all projects) or <code>.shipwright/profiles/</code> in a project — they
+          survive Shipwright updates.
         </p>
-      ) : null}
-      {outcome?.status === "ok" && outcome.report.warnings.length > 0 ? (
-        <ul style={{ ...muted, margin: 0, paddingLeft: "18px" }} data-testid="stack-profiles-warnings">
-          {outcome.report.warnings.map((w) => <li key={w}>{w}</li>)}
-        </ul>
-      ) : null}
 
-      {SECTION_ORDER.map((source) => {
-        const rows = profiles.filter((p) => p.source === source);
-        if (rows.length === 0) return null;
-        return (
-          <div key={source} data-testid={`stack-profiles-group-${source}`}>
-            <h3 className="font-medium" style={{ fontSize: "13px", color: "var(--color-text)", margin: "4px 0" }}>{SOURCE_LABEL[source]}</h3>
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "6px" }}>
-              {rows.map((p) => {
-                const result = checks[`${p.source}:${p.name}`];
-                return (
-                  <li key={`${p.source}:${p.name}`} data-testid={`stack-profile-${p.name}`} className="settings-profile flex flex-wrap items-center gap-2" style={{ fontSize: "14px" }}>
-                    <strong>{p.name}</strong>
-                    {!p.valid ? <span data-testid={`stack-profile-invalid-${p.name}`} style={{ color: "var(--color-danger, #b3261e)" }}>⚠ Not usable: {p.error}</span> : <span style={muted}>{p.description ?? ""}</span>}
-                    {result ? <span style={{ ...muted, color: result.state === "ok" ? "var(--color-success, #1a7f37)" : "var(--color-danger, #b3261e)" }}>{result.state === "ok" ? "✓ Valid" : `✗ ${result.error}`}</span> : null}
-                    <button type="button" onClick={() => void check(p)} data-testid={`stack-profile-check-${p.name}`} style={{ ...field, padding: "2px 8px", fontSize: "12px", marginLeft: "auto" }}>Check</button>
-                  </li>
-                );
-              })}
-            </ul>
+        <label className="flex flex-col gap-1" style={muted}>
+          Also show profiles of project
+          <select value={projectId} onChange={(e) => { setProjectId(e.target.value); setChecks({}); }} style={{ ...field, alignSelf: "flex-start", minWidth: "220px" }} data-testid="stack-profiles-project">
+            <option value="">None (yours and built-in only)</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </select>
+        </label>
+
+        {query.isLoading ? <p style={muted}>Loading profiles…</p> : null}
+        {outcome && outcome.status !== "ok" ? (
+          <p role="alert" data-testid="stack-profiles-unavailable" style={{ ...muted, color: "var(--color-danger, #b3261e)" }}>
+            {outcome.status === "engine-unavailable"
+              ? `${outcome.reason} Run ${outcome.repairCommand} to install it.`
+              : outcome.status === "unsupported-contract"
+                ? `This Shipwright is newer than this Command Center understands (profile contract ${outcome.version}). Update the Command Center.`
+                : outcome.reason}
+          </p>
+        ) : null}
+        {outcome?.status === "ok" && outcome.report.warnings.length > 0 ? (
+          <ul style={{ ...muted, margin: 0, paddingLeft: "18px" }} data-testid="stack-profiles-warnings">
+            {outcome.report.warnings.map((w) => <li key={w}>{w}</li>)}
+          </ul>
+        ) : null}
+
+        {SECTION_ORDER.map((source) => {
+          const rows = profiles.filter((p) => p.source === source);
+          if (rows.length === 0) return null;
+          return (
+            <div key={source} data-testid={`stack-profiles-group-${source}`}>
+              <h3 className="font-medium" style={{ fontSize: "13px", color: "var(--color-text)", margin: "4px 0" }}>{SOURCE_LABEL[source]}</h3>
+              <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "6px" }}>
+                {rows.map((p) => {
+                  const result = checks[`${p.source}:${p.name}`];
+                  return (
+                    <li key={`${p.source}:${p.name}`} data-testid={`stack-profile-${p.name}`} className="settings-profile flex flex-wrap items-center gap-2" style={{ fontSize: "14px" }}>
+                      <strong>{p.name}</strong>
+                      {!p.valid ? <span data-testid={`stack-profile-invalid-${p.name}`} style={{ color: "var(--color-danger, #b3261e)" }}>⚠ Not usable: {p.error}</span> : <span style={muted}>{p.description ?? ""}</span>}
+                      {result ? <span style={{ ...muted, color: result.state === "ok" ? "var(--color-success, #1a7f37)" : "var(--color-danger, #b3261e)" }}>{result.state === "ok" ? "✓ Valid" : `✗ ${result.error}`}</span> : null}
+                      <button type="button" onClick={() => void check(p)} data-testid={`stack-profile-check-${p.name}`} style={{ ...field, padding: "2px 8px", fontSize: "12px", marginLeft: "auto" }}>Check</button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
+
+        <div className="flex flex-col gap-2" style={{ borderTop: "1px solid var(--color-border)", paddingTop: "12px" }} data-testid="stack-profiles-create">
+          <h3 className="font-medium" style={{ fontSize: "13px", margin: 0, color: "var(--color-text)" }}>Make your own from a built-in profile</h3>
+          {phone ? nameHint : null}
+          <div className="settings-create flex flex-wrap items-end gap-2">
+            <label className="flex flex-col gap-1" style={muted}>Start from
+              <select value={effectiveFrom} onChange={(e) => setFrom(e.target.value)} style={field} data-testid="stack-profiles-from">
+                {bundled.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1" style={muted}>New name
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="my-stack" title={NAME_HINT} style={field} data-testid="stack-profiles-name" />
+            </label>
+            <label className="flex flex-col gap-1" style={muted}>Save for
+              <select value={scope} onChange={(e) => setScope(e.target.value as "user" | "project")} style={field} data-testid="stack-profiles-scope">
+                <option value="user">All my projects</option>
+                <option value="project" disabled={projectId === ""}>The project chosen above</option>
+              </select>
+            </label>
+            <button type="button" disabled={!canCreate} onClick={() => void create()} data-testid="stack-profiles-create-btn" style={{ ...field, opacity: canCreate ? 1 : 0.5 }}>Create</button>
           </div>
-        );
-      })}
-
-      <div className="flex flex-col gap-2" style={{ borderTop: "1px solid var(--color-border)", paddingTop: "12px" }} data-testid="stack-profiles-create">
-        <h3 className="font-medium" style={{ fontSize: "13px", margin: 0, color: "var(--color-text)" }}>Make your own from a built-in profile</h3>
-        {phone ? nameHint : null}
-        <div className="settings-create flex flex-wrap items-end gap-2">
-          <label className="flex flex-col gap-1" style={muted}>Start from
-            <select value={effectiveFrom} onChange={(e) => setFrom(e.target.value)} style={field} data-testid="stack-profiles-from">
-              {bundled.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1" style={muted}>New name
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="my-stack" title={NAME_HINT} style={field} data-testid="stack-profiles-name" />
-          </label>
-          <label className="flex flex-col gap-1" style={muted}>Save for
-            <select value={scope} onChange={(e) => setScope(e.target.value as "user" | "project")} style={field} data-testid="stack-profiles-scope">
-              <option value="user">All my projects</option>
-              <option value="project" disabled={projectId === ""}>The project chosen above</option>
-            </select>
-          </label>
-          <button type="button" disabled={!canCreate} onClick={() => void create()} data-testid="stack-profiles-create-btn" style={{ ...field, opacity: canCreate ? 1 : 0.5 }}>Create</button>
+          {phone ? null : nameHint}
+          {message ? <span role="status" data-testid="stack-profiles-message" style={{ ...muted, color: message.tone === "ok" ? "var(--color-success, #1a7f37)" : "var(--color-danger, #b3261e)" }}>{message.text}</span> : null}
         </div>
-        {phone ? null : nameHint}
-        {message ? <span role="status" data-testid="stack-profiles-message" style={{ ...muted, color: message.tone === "ok" ? "var(--color-success, #1a7f37)" : "var(--color-danger, #b3261e)" }}>{message.text}</span> : null}
-      </div>
       </div>
     </section>
   );
