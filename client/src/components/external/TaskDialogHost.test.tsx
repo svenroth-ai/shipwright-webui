@@ -10,8 +10,8 @@ import { useTaskDialogs } from "./taskDialogContext";
 import type { ExternalTask } from "../../lib/externalApi";
 
 vi.mock("./EditTaskModal", () => ({
-  EditTaskModal: ({ open, task }: { open: boolean; task: ExternalTask }) =>
-    open ? <input aria-label={`edit ${task.title}`} defaultValue="" /> : null,
+  EditTaskModal: ({ open, task, deleted }: { open: boolean; task: ExternalTask; deleted?: boolean }) =>
+    open ? <input aria-label={`edit ${task.title}`} data-deleted={String(Boolean(deleted))} defaultValue="" /> : null,
 }));
 
 const TASK = { taskId: "t1", title: "Report", state: "active" } as unknown as ExternalTask;
@@ -42,8 +42,11 @@ describe("TaskDialogHost", () => {
     fireEvent.change(screen.getByLabelText("edit Report"), { target: { value: "typed" } });
     view.rerender(page([{ ...TASK, title: "Report v2" }], "wide"));
     expect(screen.getByLabelText("edit Report v2")).toHaveValue("typed");
+    expect(screen.getByLabelText("edit Report v2")).toHaveAttribute("data-deleted", "false");
     view.rerender(page([], "none"));
     expect(screen.getByLabelText("edit Report")).toHaveValue("typed");
+    // gone from the list: the dialog is told so
+    expect(screen.getByLabelText("edit Report")).toHaveAttribute("data-deleted", "true");
   });
 
   it.each([

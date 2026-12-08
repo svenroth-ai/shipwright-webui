@@ -126,8 +126,26 @@ html[data-width="compact"] .lane-strip-seg { position: absolute; left: 12px; rig
 /* ── task cards ──────────────────────────────────────────────────────────── */
 html[data-width="compact"] .task-card-title { font-size: 16px; }
 html[data-width="compact"] .task-card-tag { background: none; padding: 0; border-radius: 0; }
-/* drawn small; the touch halo of touch.css makes the hit area 44px */
-html[data-width="compact"] .task-card-actions button { min-height: 32px; }
+/* touch: drawn 32px (compact), the halo of touch.css makes the hit area 44px.
+   A mouse keeps the desktop's sizes. */
+html[data-width="compact"] .task-card-actions button,
+html[data-input="touch"] .task-card-actions button { min-height: 32px; }
+html[data-input="touch"] [data-testid^="task-card-menu-"] { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 32px; height: 32px; }
+/* tablet: the ⋯ shows its button area */
+html[data-input="touch"]:not([data-width="compact"]) .task-card [data-testid^="task-card-menu-"] { background: var(--g100); border-radius: 8px; }
+/* the same 32px for everything an opened lane card, the list table and the task
+   dialogs offer */
+html[data-input="touch"] .board-lane-body :is(button:not(.lane-strip-row), a[href], summary, select) { min-width: 32px; min-height: 32px; }
+html[data-input="touch"] [data-testid="task-list-view"] thead button { min-height: 32px; }
+html[data-input="touch"] [data-testid="task-list-view"] :is([data-testid="terminal-launch-compact"], [data-testid^="task-list-menu-"]) {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border-radius: 8px; background: var(--g100);
+}
+html[data-input="touch"] :is([data-testid$="-modal-close"], [role="dialog"] [aria-label^="Remove tag "]) {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; min-width: 32px; min-height: 32px;
+}
+html[data-input="touch"] [role="dialog"] [data-testid^="autonomy-"] { min-height: 32px; }
+html[data-input="touch"] [data-testid="new-issue-phase-override"] { display: inline-flex; align-items: center; min-height: 32px; }
+html[data-input="touch"] :is(button[data-testid^="confirm-delete-"], button[data-testid^="confirm-end-session-"]) { min-height: 44px; padding-inline: 16px; }
 /* tablet: flatter cards, no hover lift (there is no hover) */
 html[data-input="touch"]:not([data-width="compact"]) .task-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .12); transform: none; }
 html[data-width="compact"] .task-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .1); transform: none; }
@@ -169,7 +187,7 @@ html[data-input="touch"]:not([data-width="compact"]) .task-card-title { display:
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
   font-size: 16px; font-weight: 500; line-height: 1.35;
 }
-.phone-list-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; font-size: 13px; color: var(--muted); }
+.phone-list-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; font-size: 13px; color: var(--muted); }
 .phone-list-project { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phone-list-menu button { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 

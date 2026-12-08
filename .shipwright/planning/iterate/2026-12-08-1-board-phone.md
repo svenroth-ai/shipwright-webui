@@ -74,7 +74,12 @@ marks after the count on a tablet.
   on touch; toasts 16px on touch and right of an inline sidebar.
 - Every form sheet: cannot be dragged and has no grab handle; it stays a bottom
   sheet when the phone is turned.
-- Every create button: 44px high on a coarse pointer (guard #26).
+- Every create button: 44px high on a coarse pointer, and the split button's
+  caret 44px wide (guard #26).
+- On touch, whatever a finger can press on the board is drawn at least 32px
+  (44px tap area): card Launch/Resume and menu, opened lane cards, the list
+  table, dialog close, tag remove, the autonomy choice; the delete and
+  end-session questions have 44px buttons. A mouse keeps the desktop sizes.
 - "Clear filters" on the phone also brings hidden lanes back, because a hidden
   lane counts in the line beside it.
 

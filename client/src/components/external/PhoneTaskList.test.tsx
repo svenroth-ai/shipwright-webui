@@ -35,8 +35,8 @@ describe("PhoneTaskList", () => {
     render(<PhoneTaskList tasks={TASKS} labels={LABELS} sort="updated-desc" />);
     expect(titles("Backlog")).toEqual(["Alpha", "Beta"]);
     expect(screen.queryByRole("region", { name: "In progress" })).toBeNull();
-    expect(screen.getByTestId("task-list-row-1").textContent).toContain("draftDemo");
-    expect(screen.getByTestId("task-list-row-3").textContent).toContain("donegone");
+    expect(screen.getByTestId("task-list-row-1").textContent).toContain("Demo·draft·");
+    expect(screen.getByTestId("task-list-row-3").textContent).toContain("gone·done·");
   });
 
   it("opens the task from the row, not from its buttons", () => {

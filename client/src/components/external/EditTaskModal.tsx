@@ -39,9 +39,11 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   task: ExternalTask;
+  /** The task was removed while the dialog was open: nothing left to save to. */
+  deleted?: boolean;
 }
 
-export function EditTaskModal({ open, onOpenChange, task }: Props) {
+export function EditTaskModal({ open, onOpenChange, task, deleted = false }: Props) {
   // Only fetch the catalog once the dialog is open.
   const { data: projectActions, isLoading } = useProjectActions(
     open ? task.projectId : undefined,
@@ -107,6 +109,11 @@ export function EditTaskModal({ open, onOpenChange, task }: Props) {
             data-testid="edit-task-modal-body"
             className="max-h-[calc(100vh-260px)] gap-3.5"
           >
+            {deleted && (
+              <p role="alert" data-testid="edit-task-deleted" className="text-[13px] font-semibold text-[var(--color-error)]">
+                This task was deleted elsewhere. Your changes cannot be saved.
+              </p>
+            )}
             <EditTaskModalFields form={form} phases={form.phases} task={task} />
           </ModalScrollBody>
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--surface-form-divider,#c3b8ae)] bg-[var(--surface-form-sunken,#e4dfda)] px-5 py-3">
@@ -122,7 +129,7 @@ export function EditTaskModal({ open, onOpenChange, task }: Props) {
             <button
               type="submit"
               data-testid="edit-task-save"
-              disabled={form.isPending}
+              disabled={form.isPending || deleted}
               className="rounded-[var(--radius-button,8px)] bg-[var(--color-primary,#6b5e56)] px-4 py-1.5 pointer-coarse:min-h-[44px] text-[13px] font-semibold text-white hover:bg-[var(--color-primary-hover,#5a4f48)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {form.isPending ? "Saving…" : "Save changes"}

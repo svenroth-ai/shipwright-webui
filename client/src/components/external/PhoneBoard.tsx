@@ -11,6 +11,7 @@ import { useMemo, useState, type ComponentProps } from "react";
 
 import type { useBoardFilters } from "../../hooks/useBoardFilters";
 import { BOARD_COLUMNS, type BoardColumn } from "../../lib/boardColumnApi";
+import { BOARD_COLUMN_LABEL as LABEL } from "../../lib/boardColumnLabels";
 import { BOARD_LANE_IDS, showAllLanes, useBoardLanePrefs } from "../../lib/boardLanePrefs";
 import { SegmentedControl } from "../common/SegmentedControl";
 import { useSwipe } from "../common/useSwipe";
@@ -23,8 +24,6 @@ import { TaskCard } from "./TaskCard";
 import type { TaskBoardView } from "./ViewToggle";
 
 export const PHONE_COLUMN_KEY = "webui.boardPhoneColumn";
-
-const LABEL: Record<BoardColumn, string> = { backlog: "Backlog", in_progress: "In progress", done: "Done" };
 
 function readColumn(): BoardColumn {
   try {

@@ -9,12 +9,7 @@
  */
 import { dismissToast, showNotice, showUndoToast } from "./undoToast";
 import type { BoardColumn } from "./boardColumnApi";
-
-const COLUMN_NAME: Record<BoardColumn, string> = {
-  backlog: "Backlog",
-  in_progress: "In progress",
-  done: "Done",
-};
+import { BOARD_COLUMN_LABEL } from "./boardColumnLabels";
 
 const generation = new Map<string, number>();
 const toastOf = new Map<string, number>();
@@ -52,7 +47,7 @@ export function offerMoveUndo(opts: {
   // A newer move started while this one was in flight: nothing to offer.
   if (stale()) return;
   const toast = showUndoToast({
-    message: `Moved “${clip(opts.title)}” to ${COLUMN_NAME[to]}`,
+    message: `Moved “${clip(opts.title)}” to ${BOARD_COLUMN_LABEL[to]}`,
     onUndo: () => {
       const failed = () => void showNotice("Undo failed. The task was not moved back.");
       void opts.currentColumn().then((column) => {

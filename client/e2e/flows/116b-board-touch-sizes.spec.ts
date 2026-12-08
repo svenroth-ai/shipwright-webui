@@ -1,0 +1,116 @@
+/*
+ * Spec 116b — control sizes of the Task Board on touch (FR-01.38,
+ * iterate-2026-12-08-1-board-phone): everything a finger can press is drawn at
+ * least 32px, on cards, in opened lanes, the list table and the dialogs. A mouse
+ * desktop keeps its sizes. Also: Edit says when its task is deleted elsewhere.
+ */
+import { test, expect, type Page } from "@playwright/test";
+
+import { cleanupBoard, seedBoard, type BoardFixture } from "../helpers/board-fixture";
+import { seedCampaigns } from "../helpers/campaign-fixture";
+import { apiUrl } from "../helpers/env";
+import { PIPELINE_RUN_ID as RUN_ID, seedPipeline } from "../helpers/pipeline-fixture";
+
+const TABLET = { width: 820, height: 1180 };
+
+let board: BoardFixture | undefined;
+test.beforeEach(async ({ page, request }) => {
+  board = await seedBoard(page, request, "116b-sizes");
+  seedCampaigns(board.project.path, [{ slug: "sizes-demo", status: "active", total: 3, done: 1 }]);
+  seedPipeline(board.project.path);
+});
+test.afterEach(async ({ request }) => {
+  await cleanupBoard(request, board);
+  board = undefined;
+});
+
+async function open(page: Page): Promise<void> {
+  await page.goto("/");
+  await expect(page.getByTestId("task-board-page")).toBeVisible();
+  await page.waitForLoadState("networkidle").catch(() => {});
+}
+
+/** Controls drawn smaller than 32px inside `scope`, named so a failure says which. */
+const smallControls = (page: Page, scope: string) =>
+  page.locator(scope).first().evaluate((root) =>
+    [...root.querySelectorAll<HTMLElement>("button, a[href], summary, select, [role=menuitem], [role=radio]")]
+      .filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !el.closest(".sr-only"))
+      .map((el) => ({ el, box: el.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 1 && (box.height < 31.5 || box.width < 31.5))
+      .map(({ el, box }) => `${Math.round(box.width)}x${Math.round(box.height)} ${el.getAttribute("data-testid") ?? el.textContent}`),
+  );
+
+const PAGE = '[data-testid="task-board-page"]';
+
+test.describe("touch sizes on a tablet", { tag: ["@FR-01.38"] }, () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: TABLET });
+
+  test("cards show a 32px Launch and menu button with a 44px tap area", async ({ page }) => {
+    const { taskId } = board!.task;
+    await open(page);
+    const card = page.getByTestId(`task-card-${taskId}`);
+    const menu = card.getByTestId(`task-card-menu-${taskId}`);
+    expect((await menu.boundingBox())!).toMatchObject({ width: 32, height: 32 });
+    await expect(menu).toHaveCSS("background-color", "rgb(245, 245, 244)");
+    const launch = card.getByTestId(`task-card-actions-${taskId}`).getByRole("button");
+    expect((await launch.boundingBox())!.height).toBe(32);
+    // the tap area reaches 44px: 5px above the drawn button still hits it
+    for (const button of [launch, menu]) {
+      const box = (await button.boundingBox())!;
+      const hit = await button.evaluate(
+        (el, [x, y]) => el.contains(document.elementFromPoint(x!, y!)),
+        [box.x + box.width / 2, box.y - 5],
+      );
+      expect(hit).toBe(true);
+    }
+    expect(await smallControls(page, PAGE)).toEqual([]);
+  });
+
+  test("opened lane cards, the list table and the dialogs have no small control", async ({ page }) => {
+    const { taskId } = board!.task;
+    await open(page);
+    await page.getByTestId("campaign-strip-sizes-demo-toggle").click();
+    await page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).click();
+    await expect(page.getByTestId("campaign-lane-card-sizes-demo")).toBeVisible();
+    expect(await smallControls(page, PAGE)).toEqual([]);
+
+    await page.getByTestId("view-toggle-list").click();
+    await expect(page.getByTestId("task-list-view")).toBeVisible();
+    expect(await smallControls(page, '[data-testid="task-list-view"]')).toEqual([]);
+    await page.getByTestId("view-toggle-board").click();
+
+    await page.getByTestId(`task-card-menu-${taskId}`).click();
+    await page.getByTestId(`task-card-edit-${taskId}`).click();
+    await expect(page.getByTestId("edit-task-modal-body")).toBeVisible();
+    expect(await smallControls(page, '[data-testid="edit-task-modal"]')).toEqual([]);
+  });
+});
+
+test.describe("Edit on a task deleted elsewhere", { tag: ["@FR-01.38"] }, () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: TABLET });
+
+  test("says so and cannot be saved", async ({ page, request }) => {
+    const { taskId } = board!.task;
+    await open(page);
+    await page.getByTestId(`task-card-menu-${taskId}`).click();
+    await page.getByTestId(`task-card-edit-${taskId}`).click();
+    await expect(page.getByTestId("edit-task-save")).toBeEnabled();
+    await request.delete(apiUrl(`/api/external/tasks/${taskId}`));
+    await expect(page.getByTestId("edit-task-deleted")).toBeVisible();
+    await expect(page.getByTestId("edit-task-save")).toBeDisabled();
+  });
+});
+
+test.describe("sizes on a mouse desktop", { tag: ["@FR-01.38"] }, () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("stay as they were", async ({ page }) => {
+    const { taskId } = board!.task;
+    await open(page);
+    const card = page.getByTestId(`task-card-${taskId}`);
+    expect((await card.getByTestId(`task-card-actions-${taskId}`).getByRole("button").boundingBox())!.height).toBeLessThan(26);
+    const menu = card.getByTestId(`task-card-menu-${taskId}`);
+    expect((await menu.boundingBox())!.width).toBeLessThan(30);
+    await expect(menu).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  });
+});

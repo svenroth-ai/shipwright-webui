@@ -294,3 +294,19 @@ describe("EditTaskModal — catalog loading", () => {
     expect(screen.queryByTestId("edit-task-modal-form")).toBeNull();
   });
 });
+
+// @covers FR-01.38
+describe("EditTaskModal for a task deleted elsewhere", () => {
+  it("says so and cannot be saved, also not with Enter", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <EditTaskModal open onOpenChange={vi.fn()} task={baseTask()} deleted />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("alert").textContent).toBe("This task was deleted elsewhere. Your changes cannot be saved.");
+    expect(screen.getByTestId("edit-task-save")).toBeDisabled();
+    await userEvent.setup().type(screen.getAllByRole("textbox")[0]!, " changed{Enter}");
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+});

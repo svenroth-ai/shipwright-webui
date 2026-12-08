@@ -1,6 +1,6 @@
 /*
  * PhoneTaskList — the list view on a phone (FR-01.38): one white card of rows
- * per board column. A row is status icon, title over "state · project · time",
+ * per board column. A row is status icon, title over "project · state · time",
  * the card's own Launch / Resume button and its ⋯ menu. Styles: board.css.
  */
 import { useNavigate } from "react-router-dom";
@@ -52,9 +52,15 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
           <span className="phone-list-main">
             <span className="phone-list-title" data-testid={`task-list-title-${task.taskId}`}>{task.title}</span>
             <span className="phone-list-meta">
-              <StatePill state={task.state} />
               <span className="phone-list-project">{project}</span>
-              {stamp ? <span>{ago(stamp)}</span> : null}
+              <span aria-hidden="true">·</span>
+              <StatePill state={task.state} />
+              {stamp ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{ago(stamp)}</span>
+                </>
+              ) : null}
             </span>
           </span>
         </button>

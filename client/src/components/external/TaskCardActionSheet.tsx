@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react";
 
 import { Sheet } from "../common/Sheet";
 import { MOVE_COLUMNS, type TaskCardMenuProps } from "./taskCardMenuModel";
+import { BOARD_COLUMN_LABEL } from "../../lib/boardColumnLabels";
 import { TaskSheetViewContext, type TaskSheetView } from "./taskSheetView";
 
 type Props = TaskCardMenuProps & { open: boolean; onOpenChange: (open: boolean) => void };
@@ -71,9 +72,9 @@ export function TaskCardActionSheet(p: Props) {
             </>
           )}
           {view === "move" &&
-            MOVE_COLUMNS.map(({ col, label }) => (
+            MOVE_COLUMNS.map(({ col }) => (
               <div key={col}>
-                {item(`task-card-movecol-${col}`, null, col === "in_progress" ? "In progress" : label, () => p.onMoveColumn?.(col), {
+                {item(`task-card-movecol-${col}`, null, BOARD_COLUMN_LABEL[col], () => p.onMoveColumn?.(col), {
                   disabled: col === p.currentColumn,
                   current: col === p.currentColumn,
                 })}

@@ -39,6 +39,7 @@ export function TaskDialogHost({ tasks, children }: { tasks: ExternalTask[]; chi
           open={edit.open}
           onOpenChange={(open) => setEdit({ task: edit.task, open })}
           task={live(edit.task)}
+          deleted={!tasks.some((t) => t.taskId === edit.task.taskId)}
         />
       )}
       {remove && (
