@@ -70,7 +70,7 @@ export function RemoveProjectDialog({
       title={title}
       subtitle=""
       ground="plain"
-      detent="half"
+      fit
       className="fixed top-1/2 left-1/2 z-50 flex w-full max-w-[min(440px,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[var(--radius-card)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]"
       header={
         <div className="ps-head">

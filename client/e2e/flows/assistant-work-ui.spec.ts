@@ -138,8 +138,10 @@ test.describe("a work proposal in the Inbox", () => {
     const good = page.getByTestId("inbox-assistant-item-item-ok");
     await expect(good).toBeVisible();
     expect((await good.innerText()).split(COMMAND).length - 1).toBe(1);
+    await good.hover(); // iterate-2026-12-08-5-inbox: the buttons show on the row under the pointer
     await expect(good.getByRole("button", { name: "Approve: Start session" })).toBeEnabled();
     const bad = page.getByTestId("inbox-assistant-item-item-bad");
+    await bad.hover();
     await expect(bad.getByRole("button", { name: "Approve: Start session" })).toBeDisabled();
     await expect(bad).toContainText("could not be checked");
   });

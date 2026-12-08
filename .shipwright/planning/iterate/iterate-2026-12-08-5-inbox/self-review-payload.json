@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "name": "Spec Compliance",
+   "verdict": "pass",
+   "note": "Rows, panel or sheet, decline field, reminder sheet and shared primitives are built; the visual review is the coordinator's."
+  },
+  {
+   "name": "Error Handling",
+   "verdict": "pass",
+   "note": "Decision errors, held state and lost replies keep their existing handling; a late reply closes only its own entry."
+  },
+  {
+   "name": "Security Basics",
+   "verdict": "pass",
+   "note": "Untrusted text renders as React text; no new route, field or credential."
+  },
+  {
+   "name": "Test Quality",
+   "verdict": "pass",
+   "note": "Device unit tests and a four-width browser spec check behaviour: no request on swipe, focus return, drafts, tap targets."
+  },
+  {
+   "name": "Performance Basics",
+   "verdict": "pass",
+   "note": "No new polling or queries; first-load scripts stay under the budget."
+  },
+  {
+   "name": "Naming & Structure",
+   "verdict": "pass",
+   "note": "New files under 300 lines; shared primitives in components/common."
+  },
+  {
+   "name": "Affected Boundaries",
+   "verdict": "n/a",
+   "note": "No serialized format, API or stored data changes."
+  },
+  {
+   "name": "Test Hygiene Probe",
+   "verdict": "pass",
+   "note": "scan_test_hygiene --diff: no findings."
+  }
+ ]
+}

@@ -47,12 +47,17 @@ interface Props {
   /** Id of an element read out with the title. */
   describedBy?: string;
   pinned?: boolean;
+  /** As high as its content, never switched to a detent (a short form). */
+  fit?: boolean;
   onOpenAutoFocus?: (e: Event) => void;
 }
 
 function popoverStyle(anchor: HTMLElement): CSSProperties {
   const r = anchor.getBoundingClientRect();
-  return { top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) };
+  const right = Math.max(8, window.innerWidth - r.right);
+  // Little room below the button (a row near the bottom of a list): open upwards.
+  const below = window.innerHeight - r.bottom;
+  return below < 240 && r.top > below ? { top: "auto", bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, right };
 }
 
 export function Sheet({
@@ -67,6 +72,7 @@ export function Sheet({
   testId,
   describedBy,
   pinned = false,
+  fit = false,
   onOpenAutoFocus,
 }: Props) {
   const narrow = useWidthClass() === "compact";
@@ -123,7 +129,7 @@ export function Sheet({
         <Dialog.Overlay className={`sw-sheet-scrim${variant === "popover" ? " sw-sheet-scrim--clear" : ""}`} />
         <Dialog.Content
           className={`sw-sheet sw-sheet--${variant}`}
-          data-detent={compact ? detent : undefined}
+          data-detent={compact ? (fit ? "fit" : detent) : undefined}
           data-testid={testId}
           aria-describedby={describedBy}
           style={style}

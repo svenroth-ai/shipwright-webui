@@ -1,19 +1,19 @@
 /*
- * inbox-cards.css — the Inbox in the Triage look
- * (iterate-2026-11-13-inbox-triage-look; compact rows + filter bar
- * iterate-2026-11-22-w2-inbox-triage-look). One card per project: the same dark
- * warm glass as a Triage lane (`--triage-lane-solid` tinted 12 % in the project
- * colour, light edge, `--sh-photo`), the project colour as a 3px bar on top,
- * white tints for text. The rows inside are Triage rows (triage-rows.css owns
- * their layout and the hover action zone); this file owns the card, the filter
- * bar and the kind chips (colours = the approved mockup page 02 contrast table:
- * awaiting reply = orange, notice = grey, error = red; every pair >= 4.5 : 1).
+ * inbox-cards.css — the Inbox's group panels, filter pills and kind chips
+ * (iterate-2026-11-13-inbox-triage-look; FR-01.38). One dark panel per project
+ * and one for "Your assistants": `--triage-lane-solid` tinted 12 % in the
+ * group colour, the colour as a bar on top. The rows inside are styled in
+ * row-card.css. Chip colours: awaiting reply = orange, notice = grey, error =
+ * red, every pair >= 4.5 : 1. A phone puts the panels on a light stone ground.
  * Plain CSS (not utilities) so the dark scope cannot be reordered by the sorter.
  *
- * `.inbox-card` is now only the frame of the empty-state card: inside it the
- * legacy `--color-*` aliases are re-pointed to dark-glass values (the same
- * scoped flip `.chrome-dark-controls` does for the taupe bar).
+ * `.inbox-card` is only the frame of the empty-state card: inside it the legacy
+ * `--color-*` aliases are re-pointed to dark values (the same scoped flip
+ * `.chrome-dark-controls` does for the taupe bar).
  */
+
+/* The phone ground; the sticky filter bar has to match the scroller exactly. */
+html[data-width="compact"] { --inbox-stone: #e9e6e1; }
 
 .inbox-card {
   --acc: rgba(255, 255, 255, .35);
@@ -33,40 +33,47 @@
   box-shadow: var(--sh-photo);
 }
 
-/* Filter bar: toggle chips with a count, like the Triage summary pills */
-.inbox-filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-}
+/* Filter pills: dark with an orange edge on the photo, the chosen one filled light.
+   A phone: light pills on the stone ground, the chosen one filled dark. */
 .inbox-filter-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, .2);
+  border: 1px solid #f79009;
   background: var(--triage-lane-solid);
   box-shadow: 0 1px 2px rgb(0 0 0 / .25);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
+  color: #fde2b3;
 }
 .inbox-filter-chip:hover {
-  border-color: rgba(255, 255, 255, .4);
+  border-color: #fde2b3;
 }
 .inbox-filter-chip[aria-pressed="true"] {
-  background: #134e48;
-  border-color: #35b8a4;
+  background: rgba(255, 255, 255, .92);
+  border-color: transparent;
+  color: #1c1917;
 }
-.inbox-filter-chip:focus-visible,
-.inbox-row-title:focus-visible {
+.inbox-filter-chip:focus-visible {
   outline: 2px solid rgba(255, 255, 255, .85);
   outline-offset: 2px;
+}
+html[data-width="compact"] .inbox-filter-bar {
+  position: sticky;
+  top: -16px;
+  z-index: 5;
+  margin: -16px -16px 0;
+  padding: 16px 16px 8px;
+  background: var(--inbox-stone);
+}
+html[data-width="compact"] .inbox-filter-chip {
+  border-color: #d6d3d1;
+  background: #fff;
+  box-shadow: none;
+  color: #1c1917;
+}
+html[data-width="compact"] .inbox-filter-chip[aria-pressed="true"] {
+  background: #1c1917;
+  border-color: #1c1917;
+  color: #fff;
+}
+html[data-width="compact"] .inbox-filter-chip:focus-visible {
+  outline-color: #1c1917;
 }
 
 /* Project card: dark glass, colour bar, header, rows */
@@ -88,7 +95,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 8px;
+  padding: 8px 12px 8px 8px;
+  line-height: 24px;
   color: rgba(255, 255, 255, .95);
   font-size: 16px;
   font-weight: 600;
@@ -110,13 +118,62 @@
 .inbox-group-cards {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
-  padding: 0 10px 10px;
+  padding: 0 12px 12px;
+}
+.inbox-group-toggle {
+  min-height: 32px;
+  cursor: pointer;
+}
+html[data-input="touch"] .inbox-group-toggle,
+html[data-input="touch"] .inbox-group-grip {
+  min-height: 44px;
+}
+html[data-input="touch"] .inbox-group-grip {
+  width: 44px;
+}
+html[data-width="compact"] .inbox-group-cards {
+  padding: 0 12px 12px;
+}
+
+/* Phone: stone ground under the panels. */
+html[data-width="compact"] .inbox-scroll {
+  background: var(--inbox-stone);
+  padding-top: 16px;
+}
+html[data-width="compact"] .inbox-column {
+  padding-inline: 16px;
+  color: #1c1917;
+}
+
+/* Empty state icon; on a phone the card is light. */
+.inbox-empty-icon {
+  display: flex;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 12px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .1);
+}
+html[data-width="compact"] .inbox-card.inbox-empty-card {
+  --color-text: #1c1917;
+  --color-muted: #57534e;
+  --color-muted-bg: #f3f1ee;
+  --color-border: #d6d3d1;
+  background: #fff;
+  border-color: #d6d3d1;
+  color: #1c1917;
+  box-shadow: none;
+}
+html[data-width="compact"] .inbox-empty-icon {
+  background: #f3f1ee;
 }
 
 /* One title line pair in the row; the full text is in the dialog */
-.inbox-row-title {
+.inbox-row-clamp {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -165,27 +222,4 @@
   background: #fef3f2;
   color: #7a1f17;
   border: 1px solid #f04438;
-}
-
-/* Row layout: the Triage row (triage-rows.css) reserves 29rem for its widest button set;
-   an Inbox row has ONE short button, so its action zone is narrower and kicks in earlier.
-   Same behaviour: empty until hover / keyboard focus, title never reflows; touch and
-   narrow rows keep the button under the title, always visible. */
-@media (hover: hover) {
-  @container triage-row (min-width: 48rem) {
-    .inbox-row .triage-row-in {
-      grid-template-columns: minmax(0, 1fr) 14rem 13rem;
-      grid-template-areas: "main actions meta";
-      min-height: 3.75rem;
-      padding-block: 0.6875rem;
-    }
-    .inbox-row .triage-row-actions {
-      justify-content: flex-end;
-      visibility: hidden;
-    }
-    .inbox-row:hover .triage-row-actions,
-    .inbox-row:focus-within .triage-row-actions {
-      visibility: visible;
-    }
-  }
 }

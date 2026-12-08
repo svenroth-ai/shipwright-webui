@@ -171,3 +171,74 @@ describe("LeadAnswerPanel", () => {
     expect(screen.queryByText(/round \d|reply history|previous answer/i)).not.toBeInTheDocument();
   });
 });
+
+// @covers FR-01.38
+describe("LeadAnswerPanel rebuilt around a send", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const input = () => screen.getByTestId("inbox-lead-answer-input-lq-task-A");
+  const send = () => screen.getByTestId("inbox-lead-answer-send-lq-task-A");
+
+  /** One client across mounts, as in the app. */
+  function mounter() {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return (item: LeadQuestionInboxItem = LEAD) =>
+      render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter>
+            <LeadAnswerPanel item={item} itemKey="lq-task-A" />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+  }
+
+  it("cannot be sent twice by reopening while it is on its way, and is cleared when it lands", async () => {
+    let land: () => void = () => {};
+    const fetchMock = vi.fn(
+      () => new Promise((resolve) => (land = () => resolve({ ok: true, json: async () => ({ task: makeTask() }) }))),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const mount = mounter();
+    const first = mount();
+    fireEvent.change(input(), { target: { value: "Yes, proceed." } });
+    fireEvent.click(send());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    first.unmount();
+
+    mount();
+    expect(input()).toHaveValue("Yes, proceed.");
+    expect(send()).toBeDisabled();
+    expect(send().textContent).toContain("Sending");
+    fireEvent.click(send());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    land();
+    await waitFor(() => expect(input()).toHaveValue(""));
+  });
+
+  it("starts empty for a new question on the same task", () => {
+    const mount = mounter();
+    const first = mount();
+    fireEvent.change(input(), { target: { value: "for the first round" } });
+    first.unmount();
+    const same = mount();
+    expect(input()).toHaveValue("for the first round");
+    same.unmount();
+    mount({ ...LEAD, questionText: "And the changelog?" });
+    expect(input()).toHaveValue("");
+  });
+
+  it("Dismiss forgets the typed answer, also when the panel is gone by then", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
+    const mount = mounter();
+    const first = mount();
+    fireEvent.change(input(), { target: { value: "never mind" } });
+    fireEvent.click(screen.getByTestId("inbox-lead-dismiss-lq-task-A"));
+    first.unmount();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    mount();
+    expect(input()).toHaveValue("");
+  });
+});

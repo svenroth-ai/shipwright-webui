@@ -1,16 +1,19 @@
 /*
- * FormDialog — a form dialog that is a bottom sheet on a phone (FR-01.38, full
- * height unless `detent="half"`) and the centred dialog everywhere else.
+ * FormDialog — a form dialog that is a full-height bottom sheet on a phone
+ * (FR-01.38); else the centred dialog. `fit` makes the sheet as high as a short
+ * form needs.
  *
  * `children` is the same form in both: its first child is the scrolling field
  * list, its last child the button bar. `header` is the desktop dialog's header
- * (with its own Dialog.Title); the sheet brings its title and close button.
+ * (with its own Dialog.Title); left out, the dialog shows the title, the
+ * subtitle and a close button. The sheet brings its title and close button.
  * The form is chosen when the dialog opens: turning the phone while typing must
  * not rebuild the form under the person's fingers. The sheet is pinned: it does
  * not become a side panel, and a drag on its head does not throw the input away.
  * Styles: styles/board.css `.form-sheet`.
  */
 import * as Dialog from "@radix-ui/react-dialog";
+import { X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { useWidthClass } from "../../hooks/useWidthClass";
@@ -24,17 +27,37 @@ interface Props {
   subtitle: string;
   /** Desktop dialog box. */
   className: string;
-  header: ReactNode;
+  header?: ReactNode;
   /** "form" = the grey-beige form ground, "plain" = white. */
   ground?: "form" | "plain";
-  /** Height of the phone sheet; "half" is as high as its content. */
-  detent?: "half" | "full";
+  /** The sheet is as high as its content, not the full screen. */
+  fit?: boolean;
   /**
    * Id of an element in `children` read out with the title; `null` = no
    * description. Left out, Radix links the header's own Dialog.Description.
    */
   describedBy?: string | null;
   children: ReactNode;
+}
+
+function DefaultHeader({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <div className="flex shrink-0 items-center gap-3 border-b border-[var(--surface-form-divider,#c3b8ae)] px-5 py-3">
+      <div className="min-w-0 flex-1">
+        <Dialog.Title className="text-[16px] font-bold tracking-tight text-[var(--ink,#1c1917)]">{title}</Dialog.Title>
+        <Dialog.Description className="mt-0.5 text-[12px] leading-[1.4] text-[var(--body,#44403c)] pointer-coarse:text-[13px]">{subtitle}</Dialog.Description>
+      </div>
+      <Dialog.Close asChild>
+        <button
+          type="button"
+          aria-label="Close"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[var(--body,#44403c)] hover:bg-[var(--surface-form-sunken-strong,#d9d3cc)] pointer-coarse:h-11 pointer-coarse:w-11"
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      </Dialog.Close>
+    </div>
+  );
 }
 
 export function FormDialog({
@@ -46,17 +69,18 @@ export function FormDialog({
   className,
   header,
   ground = "form",
-  detent = "full",
+  fit = false,
   describedBy,
   children,
 }: Props) {
-  const compactNow = useWidthClass() === "compact";
+  const narrow = useWidthClass() === "compact";
+  const compactNow = narrow;
   const [atOpen, setAtOpen] = useState({ open, compact: compactNow });
   if (atOpen.open !== open) setAtOpen({ open, compact: compactNow });
   if (open ? atOpen.compact : compactNow) {
     return (
-      <Sheet open={open} onOpenChange={onOpenChange} title={title} initialDetent={detent} pinned testId={testId} describedBy={describedBy ?? undefined}>
-        <div className={`form-sheet form-sheet--${ground}${detent === "half" ? " form-sheet--half" : ""}`}>
+      <Sheet open={open} onOpenChange={onOpenChange} title={title} initialDetent="full" fit={fit} pinned testId={testId} describedBy={describedBy ?? undefined}>
+        <div className={`form-sheet form-sheet--${ground}`}>
           <p className="form-sheet-subtitle">{subtitle}</p>
           {children}
         </div>
@@ -73,7 +97,7 @@ export function FormDialog({
           // an explicit `undefined` would cut the link to the header's description
           {...(describedBy === undefined ? {} : { "aria-describedby": describedBy ?? undefined })}
         >
-          {header}
+          {header === undefined ? <DefaultHeader title={title} subtitle={subtitle} /> : header}
           {children}
         </Dialog.Content>
       </Dialog.Portal>

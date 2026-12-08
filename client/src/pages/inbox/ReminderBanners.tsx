@@ -13,6 +13,7 @@
  */
 import { AlertTriangle } from "lucide-react";
 
+import { BannerLabel } from "./BannerLabel";
 import type { ReminderProblems } from "./reminderProblems";
 
 function Banner({
@@ -31,8 +32,8 @@ function Banner({
       <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
       <div className="inbox-banner-body">{children}</div>
       {onRetry && (
-        <button type="button" onClick={onRetry} data-testid={`${testId}-retry`}>
-          Try again
+        <button type="button" onClick={onRetry} aria-label="Try again" data-testid={`${testId}-retry`}>
+          <BannerLabel full="Try again" short="Retry" />
         </button>
       )}
     </div>

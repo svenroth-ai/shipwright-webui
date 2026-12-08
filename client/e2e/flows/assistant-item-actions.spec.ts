@@ -5,9 +5,10 @@
  * `<leads>/leadwright.json` is this file's own fixture, seeded and removed per
  * test.
  *
- * What only a browser can show: the three actions are VISIBLE without hover
- * (the `.inbox-row.is-ax` rule beats the hover-only action zone) at a 375 px
- * phone width and on a wide desktop, in the Inbox and on the assistant page;
+ * What only a browser can show: where the three actions are. Changed by
+ * iterate-2026-12-08-5-inbox (FR-01.71.AC53): the Inbox no longer shows them at
+ * rest. A phone keeps them behind the three-dot button, a mouse sees them on the
+ * row it points at; the assistant page still shows them without hover;
  * and a decision never touches a session (no terminal request, no
  * WebSocket). The isolated stack configures no Leadwright checkout, so the
  * Approve POST is answered here in the browser; the CLI round trip is the
@@ -44,12 +45,13 @@ test.describe("Assistant item actions (assistant-sessions WU 14D)", () => {
     test.use({ viewport: { width: 375, height: 812 } });
 
     // @covers FR-01.71
-    test("the Inbox row and the assistant page show Approve, Decline and Discuss without hover", async ({ page }) => {
+    test("the Inbox row offers Approve, Decline and Discuss behind three dots; the assistant page shows them", async ({ page }) => {
       removeLeadsPath(LEADS_ROOT);
       writeState();
       await page.goto("/inbox");
       await expect(page.getByTestId("inbox-assistant-item-item-1")).toBeVisible();
-      await expectThreeVisible(page, "inbox-assistant-item-actions-item-1");
+      await page.getByTestId("inbox-row-item-1-more").click();
+      await expectThreeVisible(page, "inbox-row-item-1-menu");
       await page.goto("/org/assistants/planner");
       await expect(page.getByTestId("assistant-waiting-item-item-1")).toBeVisible();
       await expectThreeVisible(page, "assistant-waiting-actions-item-1");
@@ -57,13 +59,15 @@ test.describe("Assistant item actions (assistant-sessions WU 14D)", () => {
   });
 
   // @covers FR-01.71
-  test("on a wide desktop the actions are visible with the mouse elsewhere (never hover-only)", async ({ page }) => {
+  test("on a wide desktop the actions appear on the row under the pointer", async ({ page }) => {
     removeLeadsPath(LEADS_ROOT);
     writeState();
     await page.setViewportSize({ width: 1366, height: 860 });
     await page.goto("/inbox");
     await expect(page.getByTestId("inbox-assistant-item-item-1")).toBeVisible();
     await page.mouse.move(2, 2);
+    await expect(page.getByTestId("inbox-assistant-item-actions-item-1-approve")).toBeHidden();
+    await page.getByTestId("inbox-assistant-item-item-1").hover();
     await expectThreeVisible(page, "inbox-assistant-item-actions-item-1");
   });
 
@@ -85,12 +89,14 @@ test.describe("Assistant item actions (assistant-sessions WU 14D)", () => {
       await route.fulfill({ json: { id: "item-1", kind: "output_approval", state: "approved", result: "approved", outputStatus: "approved" } });
     });
     await page.goto("/inbox");
+    await page.getByTestId("inbox-assistant-item-item-1").hover();
     await page.getByTestId("inbox-assistant-item-actions-item-1-approve").click();
     await expect(page.getByTestId("inbox-assistant-item-item-1")).toBeHidden();
     expect(sessionTraffic).toEqual([]);
 
     writeState();
     await page.reload();
+    await page.getByTestId("inbox-assistant-item-item-1").hover();
     await page.getByTestId("inbox-assistant-item-actions-item-1-discuss").click();
     await expect(page).toHaveURL(new RegExp(`/tasks/${TASK}\\?.*pane=terminal`));
   });

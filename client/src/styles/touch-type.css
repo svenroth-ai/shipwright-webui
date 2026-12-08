@@ -1,0 +1,32 @@
+/*
+ * touch-type.css — the text sizes of the Inbox and Triage lists on a touch
+ * device (FR-01.38), from the signed-off design: a phone or tablet reads one step
+ * larger than a mouse desktop. One place for both screens; a mouse sees nothing.
+ * Badges and button labels keep their own sizes. Unlayered, so it wins over the
+ * size utilities.
+ * The decline form is one component: its label follows on the assistant page too,
+ * on purpose, so the same form reads the same in both places.
+ *
+ *   heading 17/24 · title, label and body 16/22 · text under a title 13/18
+ */
+
+/* ── headings ────────────────────────────────────────────────────────────── */
+html[data-input="touch"] :is(.inbox-group-head, .triage-lane-head, .detail-heading) { font-size: 17px; line-height: 24px; }
+
+/* ── row titles, filter pills, banners ───────────────────────────────────── */
+html[data-input="touch"] :is(.rowc .rowc-title, .triage-row-title) { font-size: 16px; line-height: 22px; }
+html[data-input="touch"] :is(.toggle-pill, .toggle-pill-count, .triage-tile) { font-size: 16px; }
+html[data-input="touch"] .inbox-banner,
+html[data-input="touch"] .inbox-banner :is(button, a, summary) { font-size: 16px; line-height: 22px; }
+
+/* ── under the title ─────────────────────────────────────────────────────── */
+html[data-input="touch"] :is(.rowc-excerpt, .rowc-message, .rowc-age, .inbox-row-due, .id-chip, .triage-row-ts, .triage-row-note) { font-size: 13px; line-height: 18px; }
+html[data-input="touch"] .rowc-foot p { font-size: 13px; line-height: 18px; }
+html[data-input="touch"][data-width="compact"] .toggle-pill-count { font-size: 13px; }
+
+/* ── the Inbox details ───────────────────────────────────────────────────── */
+html[data-input="touch"] :is(.detail-text, .detail-text :is(p, li)) { font-size: 16px; line-height: 22px; }
+html[data-input="touch"] :is(.detail-fact dd, .detail-quote, .detail-option, .detail-mono) { font-size: 16px; line-height: 22px; }
+html[data-input="touch"] .detail-frame > .detail-note { font-size: 16px; line-height: 22px; }
+html[data-input="touch"] :is(.detail-label, .detail-fact dt) { font-size: 13px; line-height: 18px; }
+html[data-input="touch"] .decline-form label { font-size: 16px; line-height: 22px; }

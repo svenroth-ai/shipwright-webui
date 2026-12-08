@@ -21,9 +21,8 @@ import { useNavigate } from "react-router-dom";
 import type { ExternalTask } from "../../lib/externalApi";
 import { buildTaskTerminalDeepLink } from "../../lib/taskDeepLink";
 
-/* Row look = the Triage primary action button (dark surface only). */
-const ROW_BTN =
-  "inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--color-primary)] px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] pointer-coarse:min-h-[44px]";
+/* Row look = the light primary button of the dark row (styles/row-card.css). */
+const ROW_BTN = "inbox-row-btn is-primary";
 
 export function InboxResumeButton({
   task,
@@ -48,7 +47,8 @@ export function InboxResumeButton({
       onClick={handleClick}
       onKeyDown={(e: KeyboardEvent<HTMLButtonElement>) => {
         // Native button activation still fires onClick; Enter/Space must not bubble to the row.
-        e.stopPropagation();
+        // Escape passes: it closes the details.
+        if (e.key === "Enter" || e.key === " ") e.stopPropagation();
       }}
       data-testid={`inbox-resume-${idKey}`}
       className={variant === "dialog" ? "btn-primary" : ROW_BTN}

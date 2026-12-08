@@ -242,7 +242,9 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
     // Remove: a half sheet that asks first; Cancel keeps the project.
     await page.getByTestId(`projects-delete-${id}`).tap();
     const remove = page.getByTestId("project-remove-dialog");
-    await expect(remove).toHaveAttribute("data-detent", "half");
+    await expect(remove).toHaveAttribute("data-detent", "fit");
+    // the whole warning is on screen, not collapsed behind the buttons
+    await expect.poll(() => remove.locator(".ps-body").evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
     await expect(page.getByTestId("project-remove-confirm")).toBeInViewport();
     // polled: the sheet is still sliding up when it first counts as visible
     await expect.poll(() => measure(page, "smallTargets(44)")).toEqual([]);

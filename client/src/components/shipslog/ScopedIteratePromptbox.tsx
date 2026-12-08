@@ -143,7 +143,7 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
         title="New iterate · scoped plan"
         subtitle={`\u201C${brief.trim()}\u201D`}
         ground="plain"
-        detent="half"
+        fit
         className="fixed top-1/2 left-1/2 z-50 w-[560px] max-w-[min(92vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-card)] bg-[var(--color-surface)] shadow-[var(--shadow-modal)]"
         header={
           <div className="flex items-start justify-between px-6 pt-6">
