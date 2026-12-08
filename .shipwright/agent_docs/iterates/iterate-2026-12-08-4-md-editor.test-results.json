@@ -3,28 +3,30 @@
     "run_id": "iterate-2026-12-08-4-md-editor",
     "date": "2026-12-08",
     "unit": {
-      "status": "passed",
-      "passed": 12555,
+      "status": "failed",
+      "passed": 12592,
       "skipped": 52,
-      "total": 12607
+      "total": 12645
     },
     "e2e": {
       "status": "passed",
-      "passed": 74,
+      "passed": 86,
       "skipped": 1,
-      "total": 75
+      "total": 87
     },
     "smoke": {
       "status": "not_run"
     },
-    "degraded": [],
+    "degraded": [
+      "server triage-cli-routes interleave case fails on server code identical to main: the installed shared triage CLI returns fixRef"
+    ],
     "surface_verification": {
       "surface": "web",
-      "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/118 flows/markdown-editor flows/md-editor- flows/assistant-skill-md flows/117 flows/112 --reporter=list,json",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/118 flows/markdown-editor flows/md-editor- flows/assistant-skill-md flows/117 flows/112 flows/A16b --reporter=list,json",
       "exit_code": 0,
-      "tests_run": 74,
+      "tests_run": 86,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--4\\.shipwright\\runs\\iterate-2026-12-08-4-md-editor\\surface_verification.log",
-      "timestamp": "2026-12-08T21:10:50.544Z",
+      "timestamp": "2026-12-08T21:59:40.235Z",
       "attempts": 1
     },
     "test_completeness": {
@@ -92,23 +94,44 @@
           "disposition": "untestable",
           "reason_code": "requires-physical-device",
           "reason": "only a real device shows the system keyboard; recorded as the owner's check"
+        },
+        {
+          "behavior": "touch: Cancel, X, Escape and a tap outside ask before changed text is discarded; a mouse closes as before",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118b-md-editor-discard.spec.ts PASSED",
+          "category": "integration"
+        },
+        {
+          "behavior": "sideways phone with keyboard keeps the conflict message",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118b-md-editor-discard.spec.ts 'a conflict keeps its message while the keyboard is up' PASSED"
+        },
+        {
+          "behavior": "tablet text keeps 96px under notices and keyboard",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118b-md-editor-discard.spec.ts 'the text keeps its height' PASSED"
+        },
+        {
+          "behavior": "no formatting line starts with a divider; table label and learnings at one inset",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118b-md-editor-discard.spec.ts PASSED"
         }
       ],
       "counts": {
-        "testable": 11,
-        "tested": 11,
+        "testable": 15,
+        "tested": 15,
         "untestable": 1,
         "untested_testable": 0
       },
       "enumeration_basis": {
-        "acs": 2,
-        "covered_acs": 2
+        "acs": 3,
+        "covered_acs": 3
       }
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-08-4-md-editor",
-    "commit": "5cd8540439d8b3f1062d579e03132938aff20a35",
+    "commit": "f37ac08c1c905ce7411a8d04e5379a765b1df61d",
     "dirty": false,
     "base": null,
     "release": null
