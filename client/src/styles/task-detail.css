@@ -70,6 +70,9 @@ html[data-input="touch"]:not([data-width="compact"]) .mc-side-embed .mc-side-bod
 /* ── tablet: the right card laid over the terminal when there is no room beside it ── */
 [data-testid="three-pane-root"]:has(.task-right-overlay) { position: relative; }
 .task-right-overlay { position: absolute; inset: 0 0 0 auto; width: 280px; z-index: 20; }
+/* The keys and the notice make way, so the card covers terminal text only. */
+[data-testid="three-pane-root"]:has(.task-right-overlay) .term-keys { padding-right: 280px; }
+[data-testid="three-pane-root"]:has(.task-right-overlay) [data-testid="terminal-privacy-disclosure"] { right: 288px; }
 .on-photo .task-right-overlay .ft-card {
   background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--sh-photo);
 }
@@ -82,10 +85,11 @@ html[data-input="touch"]:not([data-width="compact"]) .mc-side-embed .mc-side-bod
 }
 
 /* ── phone: a plain ground under the task, no photo between the cards ───────── */
-html[data-width="compact"] [data-testid="task-detail-page"] { background: var(--page); }
+/* The page paints var(--color-bg), which the photo scene turns transparent. */
+html[data-width="compact"] [data-testid="task-detail-page"] { --color-bg: var(--page); }
 html[data-width="compact"] .on-photo :is(.task-phone-tabs, .task-phone-mission, .task-phone-info) {
   --ink: #1C1917; --body: #44403C; --muted: #79716B; --line: #E7E5E4; --line-strong: #D6D3D1; --accent: #0E7A6B;
 }
 html[data-width="compact"] .task-phone-tabs .sw-seg-item[aria-checked="true"] { box-shadow: inset 0 -2px 0 var(--accent); }
-html[data-width="compact"] [data-testid="task-detail-page"] :is([data-testid="pane-left"], [data-testid="pane-right"]) { padding: 0 8px 8px; }
+html[data-width="compact"] [data-testid="task-detail-page"] :is([data-testid="pane-left"], [data-testid="pane-right"]):not([aria-hidden="true"]) { padding: 0 8px 8px; }
 html[data-width="compact"] [data-testid="task-detail-page"] .vtb-row { background: var(--card); }

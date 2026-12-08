@@ -183,6 +183,8 @@ for (const viewport of [
         expect(Math.round(card.width)).toBe(280);
         expect(card.x).toBeLessThan(term.x + term.width);
         await expect(page.getByTestId("splitter-right")).toBeHidden();
+        const rightmost = await keys.evaluateAll((els) => Math.max(...els.map((el) => el.getBoundingClientRect().right)));
+        expect(rightmost).toBeLessThanOrEqual(card.x);
         await page.getByTestId("ft-side-seg-files").tap();
         await page.getByTestId("folder-tree-row-notes.md").tap();
         await expect(page.getByTestId("ft-side-seg-viewer")).toHaveAttribute("aria-checked", "true");
