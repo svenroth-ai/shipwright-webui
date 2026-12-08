@@ -97,205 +97,39 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 8,
+      "findings_count": 1,
       "findings": [
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "client/src/components/external/TaskDetailThreePane.tsx",
-          "line": 110,
-          "finding": "A saved desktop 'files collapsed' choice left an unopenable strip on a tablet (round 1).",
-          "suggestion": "Fixed in 314b12692.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/external/TaskDetailThreePane.tsx",
-          "line": 102,
-          "finding": "Tablet splitters could still be dragged (round 1).",
-          "suggestion": "Fixed in 314b12692.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/external/mission/MissionBody.tsx",
-          "line": 150,
-          "finding": "Mission tablet column default did not follow rotation (round 1).",
-          "suggestion": "Fixed in 314b12692.",
-          "source": "code-reviewer"
-        },
         {
           "severity": "low",
           "category": "readability",
           "file": "client/src/hooks/useTaskDetailLayout.ts",
-          "line": 34,
-          "finding": "Unnamed 168px literal (round 1).",
-          "suggestion": "Fixed: MISSION_CHROME_PX.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/src/components/external/TaskDetailHeader/headerMenuModel.ts",
-          "line": 72,
-          "finding": "Separator placed by index arithmetic (round 1).",
-          "suggestion": "Kept: one list, one separator, covered by the menu tests.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/external/TaskDetailThreePane.tsx",
-          "line": 238,
-          "finding": "The fixed left splitter stays in the tab order and reports the desktop width (round 2).",
-          "suggestion": "Fixed in 037001212.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/external/mission/MissionInfoSidebar.tsx",
-          "line": 97,
-          "finding": "No test covers the rotation reset (round 2).",
-          "suggestion": "Fixed in 037001212.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/src/components/external/TaskDetailThreePane.tablet.test.tsx",
-          "line": 71,
-          "finding": "A getBoundingClientRect spy is restored only after a passing assertion (round 3).",
-          "suggestion": "Accepted as is: test hygiene only, no behaviour.",
+          "line": 1,
+          "finding": "Layout constants copy CSS geometry by hand with no test tying them together; a few hex colours remain instead of tokens. Accepted for this unit.",
+          "suggestion": null,
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T04:05:53.375813+00:00",
+      "completed_at": "2026-12-08T13:24:17.111053+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "037001212e1e6bffe0775d4b223133cb70fd6ef0"
+      "reviewer_notes": "Head 3c5b133fc. The earlier high (documents and drafts lost on rotation) and both mediums are fixed. Claude-only re-review."
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 11,
-      "findings": [
-        {
-          "severity": "medium",
-          "category": "concurrency & ordering",
-          "file": "client/src/components/external/TaskDetailThreePane.tsx",
-          "line": null,
-          "finding": "Claim under doubt: A tablet never shows stale columns — A row hidden at mount or during a rotation kept a stale width until the ResizeObserver fired.",
-          "suggestion": "Fixed: the row is measured again in a layout effect when it is shown.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "concurrency & ordering",
-          "file": "client/src/components/external/TaskDetailHeader/HeaderMenu.tsx",
-          "line": null,
-          "finding": "Claim under doubt: The menu sheet opens only on a tap — Rotating with the sheet open and back reopened it.",
-          "suggestion": "Fixed: the sheet state resets off the phone.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "concurrency & ordering",
-          "file": "client/src/components/external/TaskDetailHeader/HeaderMenuSheet.tsx",
-          "line": null,
-          "finding": "Claim under doubt: The 80 ms deferred actions are safe — The timer is not cleared on unmount.",
-          "suggestion": "Rebutted: the action targets the task it was chosen for and React ignores a late state update.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "hidden coupling",
-          "file": "client/src/components/external/mission/MissionPhoneBody.tsx",
-          "line": null,
-          "finding": "Claim under doubt: Opened viewer tabs survive a tab switch — Only between Mission and Info.",
-          "suggestion": "Comment narrowed; only the terminal must survive every switch.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "boundary & contract",
-          "file": "client/src/components/external/TaskDetailThreePane.tsx",
-          "line": null,
-          "finding": "Claim under doubt: The fixed tablet splitters report the truth to assistive technology — The right splitter reports the saved desktop width as its value on a tablet (round 2).",
-          "suggestion": "Accepted for now: it stays focusable for Enter (open/close); only the announced number is off. Listed as an open item.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "concurrency & ordering",
-          "file": "client/src/hooks/useTaskDetailLayout.ts",
-          "line": null,
-          "finding": "Claim under doubt: Only a rotation or resize resets the Mission column choice — A pinch zoom may change window.innerWidth in Safari (round 2, not verified on a device).",
-          "suggestion": "Rebutted pending a device check; at most one transient open/closed choice is reset. Listed as an open item.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "follow-up delta",
-          "file": "client/src/styles/task-detail.css",
-          "line": null,
-          "finding": "Claim under doubt: No rule reaches a mouse user — Round 3, on the visual-review fixes.",
-          "suggestion": "Kept on purpose for a mouse window under 1024px (it gets the tablet look); header comment corrected.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "follow-up delta",
-          "file": "client/src/styles/task-detail.css",
-          "line": null,
-          "finding": "Claim under doubt: Two key rows leave a usable terminal with the keyboard open — Round 3, on the visual-review fixes.",
-          "suggestion": "Fixed: a screen up to 500px high keeps one scrolling row.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "follow-up delta",
-          "file": "client/src/styles/task-detail.css",
-          "line": null,
-          "finding": "Claim under doubt: The phone Info body has no extra padding — Round 3, on the visual-review fixes.",
-          "suggestion": "Fixed: the tablet padding excludes the phone.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "follow-up delta",
-          "file": "client/src/styles/task-detail.css",
-          "line": null,
-          "finding": "Claim under doubt: Notices always sit above the key bar — Round 3, on the visual-review fixes.",
-          "suggestion": "Commented at the value.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "follow-up delta",
-          "file": "client/src/styles/task-detail.css",
-          "line": null,
-          "finding": "Claim under doubt: Ten keys fit at every phone width — Round 3, on the visual-review fixes.",
-          "suggestion": "Fixed: smaller side padding on the keys.",
-          "source": "doubt-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T04:40:58.646164+00:00",
+      "completed_at": "2026-12-08T13:24:17.316811+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "102c559736145ffc79429d75be854acad1691570"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -374,14 +208,42 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T04:05:39.370163+00:00",
+      "completed_at": "2026-12-08T13:24:16.762025+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "037001212e1e6bffe0775d4b223133cb70fd6ef0"
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.38.AC01",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/TaskDetailPage.tsx",
+          "reason": "Four full-width phone tabs, terminal stays mounted, tablet columns; the new text drops older promises.",
+          "weakens": true
+        },
+        {
+          "ac": "FR-01.38.AC04",
+          "verdict": "diverges",
+          "diff_location": "client/src/components/external/TaskDetailThreePane.tsx:54",
+          "reason": "The frozen claim says the right panel starts closed without room; the code starts it open and uses the phone layout, per the later operator decision recorded in spec.md.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/TaskDetailHeader/HeaderMenuSheet.tsx:36",
+          "reason": "Bottom sheet menu and two key rows with the same keys.",
+          "weakens": null
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/shipslog/LogEntryList.tsx:104",
+          "reason": "Ship's Log entries open Mission.",
+          "weakens": null
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",
