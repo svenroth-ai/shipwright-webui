@@ -100,10 +100,8 @@
   background: var(--g200); border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 [data-testid="task-detail-page"] .mc-tabs .mc-tab:not(.active) { color: var(--g700); }
-@media (pointer: coarse), (max-width: 1023px) {
-  [data-testid="task-detail-page"] .mc-side-embed .ft-head .mc-tabs { flex: 1; display: flex; }
-  [data-testid="task-detail-page"] .mc-side-embed .ft-head .mc-tab { flex: 1; justify-content: center; }
-}
+[data-testid="task-detail-page"] .mc-side-embed .ft-head .mc-tabs { flex: 1; display: flex; }
+[data-testid="task-detail-page"] .mc-side-embed .ft-head .mc-tab { flex: 1; justify-content: center; }
 
 /* ── touch side card: white cards on a plain ground, so their edges show ───── */
 @media (pointer: coarse) {
