@@ -32,7 +32,9 @@ export function NavList({ items, label }: { items: NavListItem[]; label?: string
         const a11y = { "aria-labelledby": ids.label, "aria-describedby": described || undefined };
         const body = (
           <>
-            <Icon size={20} aria-hidden="true" />
+            <span className="more-row-icon">
+              <Icon size={20} aria-hidden="true" />
+            </span>
             <span className="more-row-text">
               <span id={ids.label}>{item.label}</span>
               {item.meta && (

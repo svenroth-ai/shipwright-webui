@@ -3,7 +3,7 @@
  * the phone list shows for each. The id is the phone's address segment
  * (`/settings/<id>`).
  */
-import { Bot, EyeOff, Layers, ListChecks, Mail, SlidersHorizontal, SquareTerminal, type LucideIcon } from "lucide-react";
+import { Cpu, Layers, Mail, Monitor, SlidersHorizontal, Tag, Terminal, type LucideIcon } from "lucide-react";
 
 export type SettingsSectionId =
   | "reminder-mail"
@@ -16,10 +16,10 @@ export type SettingsSectionId =
 
 export const SETTINGS_SECTIONS: ReadonlyArray<{ id: SettingsSectionId; label: string; icon: LucideIcon }> = [
   { id: "reminder-mail", label: "Reminder mail", icon: Mail },
-  { id: "task-states", label: "Task states", icon: ListChecks },
-  { id: "terminal", label: "Terminal", icon: SquareTerminal },
-  { id: "standalone-view", label: "Standalone view", icon: EyeOff },
-  { id: "codex", label: "Codex", icon: Bot },
+  { id: "task-states", label: "Task states", icon: Tag },
+  { id: "terminal", label: "Terminal", icon: Terminal },
+  { id: "standalone-view", label: "Standalone view", icon: Monitor },
+  { id: "codex", label: "Codex", icon: Cpu },
   { id: "stack-profiles", label: "Stack profiles", icon: Layers },
   { id: "actions", label: "Configure actions", icon: SlidersHorizontal },
 ];

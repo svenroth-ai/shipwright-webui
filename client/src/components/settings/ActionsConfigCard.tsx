@@ -14,6 +14,7 @@
 
 import type { Project } from "../../types";
 import { ActionsConfigRow } from "./ActionsConfigRow";
+import { settingsCardStyle } from "./settingsCardStyle";
 
 export interface ActionsConfigCardProps {
   projects: Project[];
@@ -24,14 +25,8 @@ export function ActionsConfigCard({ projects }: ActionsConfigCardProps) {
 
   return (
     <section
-      className="flex flex-col gap-2"
-      style={{
-        background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
-        borderRadius: "var(--radius-card)",
-        boxShadow: "var(--shadow-sm)",
-        padding: "20px",
-      }}
+      className="settings-card flex flex-col gap-2"
+      style={settingsCardStyle}
       data-testid="settings-configure-actions"
     >
       <h2
@@ -40,7 +35,9 @@ export function ActionsConfigCard({ projects }: ActionsConfigCardProps) {
       >
         Configure actions
       </h2>
+      <div className="settings-surface settings-surface--plain">
       <p
+        className="settings-intro"
         style={{
           fontSize: "13px",
           color: "var(--color-muted)",
@@ -72,6 +69,7 @@ export function ActionsConfigCard({ projects }: ActionsConfigCardProps) {
           ))}
         </div>
       )}
+      </div>
     </section>
   );
 }

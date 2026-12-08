@@ -14,6 +14,7 @@
  * it. Structured server error codes render in an inline banner (role="alert").
  */
 
+import { Upload } from "lucide-react";
 import { useState } from "react";
 import type { Project } from "../../types";
 import { readFileAsText } from "../../lib/readFile";
@@ -173,6 +174,7 @@ export function ActionsConfigRow({
               opacity: upload.isPending ? 0.6 : 1,
             }}
           >
+            <Upload size={14} aria-hidden className="settings-upload-icon" />
             {upload.isPending ? "Uploading…" : "Upload .json"}
             <input
               type="file"

@@ -71,6 +71,7 @@ export function TerminalSettingsCard() {
       style={{ fontSize: "14px", color: "var(--color-text)" }}
     >
       <input
+        id="settings-terminal-gpu-box"
         type="checkbox"
         checked={gpuEnabled}
         onChange={(e) => changeGpu(e.target.checked)}
@@ -80,7 +81,8 @@ export function TerminalSettingsCard() {
     </label>
   );
   const gpuHelp = (
-    <span key="help" style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-terminal-gpu-checkbox">
+    // A second label: the box keeps this text as its description and a click on it still ticks.
+    <label key="help" htmlFor="settings-terminal-gpu-box" style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-terminal-gpu-checkbox">
       Off by default. GPU drawing is faster on very fast output, but its
       glyph cache can corrupt — the cause of the terminal showing wrong or
       smeared letters. Leave this off unless you specifically want the
@@ -95,12 +97,12 @@ export function TerminalSettingsCard() {
           </strong>
         </>
       ) : null}
-    </span>
+    </label>
   );
 
   return (
     <section
-      className="flex flex-col gap-2"
+      className="settings-card flex flex-col gap-2"
       style={{
         background: "var(--color-surface)",
         border: "1px solid var(--color-border)",
@@ -116,6 +118,7 @@ export function TerminalSettingsCard() {
       >
         Terminal
       </h2>
+      <div className="settings-surface">
 
       <label
         className="flex flex-col gap-[6px]"
@@ -165,6 +168,7 @@ export function TerminalSettingsCard() {
       >
         {/* Wide: tick box, then its help. Phone: help first, the tick box below. */}
         {phone ? [gpuHelp, gpuSwitch] : [gpuSwitch, gpuHelp]}
+      </div>
       </div>
     </section>
   );

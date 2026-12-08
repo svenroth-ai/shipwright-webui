@@ -10,7 +10,7 @@ export function StandaloneViewCard() {
   const enabled = useStandaloneView();
   return (
     <section
-      className="flex flex-col gap-2"
+      className="settings-card flex flex-col gap-2"
       style={{
         background: "var(--color-surface)",
         border: "1px solid var(--color-border)",
@@ -19,12 +19,13 @@ export function StandaloneViewCard() {
       }}
       data-testid="standalone-view-card"
     >
-      <h2 className="text-base font-semibold text-[var(--color-text)]">Standalone view</h2>
-      <p className="text-sm text-[var(--color-muted)]" data-settings-help="standalone-view-toggle">
+      <h2 className="font-semibold" style={{ fontSize: "15px", color: "var(--color-text)", margin: 0 }}>Standalone view</h2>
+      <div className="settings-surface">
+      <p className="settings-intro text-sm text-[var(--color-muted)]" data-settings-help="standalone-view-toggle">
         Using the Command Center without Shipwright? Turn this on to hide the pages that only
         make sense for Shipwright projects.
       </p>
-      <label className="flex items-start gap-2 text-sm text-[var(--color-text)]">
+      <label className="settings-label flex items-start gap-2 text-sm text-[var(--color-text)]">
         <input
           type="checkbox"
           className="mt-0.5"
@@ -34,6 +35,7 @@ export function StandaloneViewCard() {
         />
         <span>Hide Triage and Ship's Log</span>
       </label>
+      <div className="settings-note">
       <ul className="list-disc pl-5 text-xs text-[var(--color-muted)]">
         <li>
           <strong>Triage</strong> — the findings inbox of a Shipwright project disappears from the
@@ -48,6 +50,8 @@ export function StandaloneViewCard() {
         This only changes what you see, in this browser. To keep a repository untouched, tick
         "Standalone" on the project itself.
       </p>
+      </div>
+      </div>
     </section>
   );
 }

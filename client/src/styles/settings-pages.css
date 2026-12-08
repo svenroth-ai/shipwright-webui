@@ -6,6 +6,14 @@
 /* the page gutter shrinks on a phone */
 html[data-width="compact"] .phone-gutter { padding-left: 16px; padding-right: 16px; }
 
+/* ── Settings cards ────────────────────────────────────────────────────────
+   Wide: the two wrappers vanish and the card lays out as before. Phone: the
+   title is a caption above the card and each setting is a row with a hairline. */
+.settings-surface, .settings-note { display: contents; }
+.settings-upload-icon { display: none; }
+html:not([data-width="compact"]) .settings-intro--4 { margin-top: -8px !important; }
+html:not([data-width="compact"]) .settings-intro--0 { margin-top: -12px !important; }
+
 /* ── Task states: light rows with hairlines inside the card (20px padding) ── */
 .ts-list { display: flex; flex-direction: column; margin: 0 -20px; }
 .ts-row {
@@ -39,13 +47,54 @@ html[data-width="compact"] .ts-foot-note { order: -1; }
 html[data-width="compact"] .settings-password { flex-direction: column; align-items: stretch; }
 html[data-width="compact"] .settings-password > input { flex: none; max-width: none !important; }
 html[data-width="compact"] .settings-password > button { align-self: flex-start; }
-html[data-width="compact"] .settings-actions { flex-direction: column; align-items: stretch; }
+html[data-width="compact"] .settings-actions { flex-direction: column; align-items: stretch; padding: 12px 16px 16px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); }
 html[data-width="compact"] .settings-actions > button { width: 100%; height: 48px !important; }
 html[data-width="compact"] .settings-profile { flex-direction: column; align-items: stretch; gap: 4px; }
-html[data-width="compact"] .settings-profile + .settings-profile { padding-top: 8px; border-top: 1px solid var(--color-border); }
-html[data-width="compact"] .settings-profile > button { align-self: flex-start; margin-left: 0 !important; }
+html[data-width="compact"] .settings-profile { padding: 8px 12px; background: var(--inset); border: 1px solid var(--color-border); border-radius: 8px; }
+html[data-width="compact"] .settings-profile > button { align-self: flex-start; margin-left: 0 !important; min-height: 44px; padding-inline: 16px !important; font-size: 14px !important; }
 html[data-width="compact"] .settings-create { flex-direction: column; align-items: stretch; }
 html[data-width="compact"] .settings-action-row { flex-direction: column; align-items: stretch; }
+
+html[data-width="compact"] .settings-card { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; gap: 8px; }
+html[data-width="compact"] .settings-surface {
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+html[data-width="compact"] .settings-surface .settings-rows,
+html[data-width="compact"] .settings-surface .settings-note { display: flex; flex-direction: column; gap: 0; }
+html[data-width="compact"] :is(.settings-surface:not(.settings-surface--plain), .settings-rows) > * { margin: 0 !important; padding-block: 12px; }
+html[data-width="compact"] .settings-surface > .settings-rows { padding-block: 0; }
+html[data-width="compact"] :is(.settings-surface:not(.settings-surface--plain), .settings-rows) > * + * { border-top: 1px solid var(--color-border); }
+html[data-width="compact"] .settings-surface > .settings-intro + * { border-top: 0; }
+html[data-width="compact"] .settings-surface > .settings-note { gap: 8px; }
+html[data-width="compact"] .settings-note > * { margin: 0; }
+html[data-width="compact"] .settings-surface--plain { gap: 12px; padding: 12px 16px 16px; }
+html[data-width="compact"] .settings-surface > .ts-list { margin: 0 -16px !important; padding-block: 0; }
+html[data-width="compact"] .settings-surface > .ts-foot { margin: 0 -16px !important; padding: 12px 16px; }
+html[data-width="compact"] .settings-surface .ts-row { padding-inline: 16px; }
+html[data-width="compact"] .settings-surface .ts-row-buttons svg { width: 18px; height: 18px; }
+
+/* phone type and fields: label 16, help 13, every field the card's full width */
+html[data-width="compact"] .settings-surface :is(.font-medium, .settings-label) { font-size: 16px !important; line-height: 22px; }
+html[data-width="compact"] .settings-surface [data-settings-help] { font-size: 13px !important; line-height: 18px; }
+html[data-width="compact"] .settings-surface .settings-intro { font-size: 15px !important; line-height: 22px; }
+html[data-width="compact"] .settings-surface :is(select, input:not([type="checkbox"]):not([type="file"])) {
+  align-self: stretch !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  min-height: 44px;
+  text-overflow: ellipsis;
+}
+html[data-width="compact"] .settings-create > button { align-self: flex-start; min-height: 44px; padding-inline: 16px !important; }
+html[data-width="compact"] .settings-action-row > div:last-child { flex-direction: column; align-items: flex-start; }
+html[data-width="compact"] .settings-action-row .font-semibold { font-size: 16px !important; }
+html[data-width="compact"] .settings-upload-icon { display: inline; margin-right: 6px; }
+html[data-width="compact"] label.settings-label > input { margin-top: 5px; }
 
 /* ── Diagnostics: one card per topic, one hairline row per fact ──────────── */
 .diag-card {
@@ -65,6 +114,8 @@ html[data-width="compact"] .settings-action-row { flex-direction: column; align-
   color: var(--color-muted);
 }
 .diag-rows { margin: 0; }
+.diag-stack { display: flex; flex-direction: column; gap: 16px; }
+html[data-width="compact"] .diag-stack { gap: 24px; }
 .diag-row { display: flex; align-items: baseline; gap: 12px; padding: 10px 22px; }
 .diag-row + .diag-row { border-top: 1px solid var(--color-border); }
 .diag-row dt { flex: none; width: 170px; font-size: 12px; color: var(--color-muted); }
@@ -78,10 +129,10 @@ html[data-width="compact"] .settings-action-row { flex-direction: column; align-
   border: 1px solid var(--color-warning);
   border-radius: var(--radius-button);
 }
-html[data-width="compact"] .diag-title { padding: 12px 16px; }
+html[data-width="compact"] .diag-title { padding: 12px 16px; line-height: 16px; }
 html[data-width="compact"] .diag-row { justify-content: space-between; align-items: center; min-height: 48px; padding: 10px 16px; }
-html[data-width="compact"] .diag-row dt { width: auto; flex: 0 1 auto; font-size: 14px; }
-html[data-width="compact"] .diag-row dd { text-align: right; font-size: 14px; font-weight: 500; }
+html[data-width="compact"] .diag-row dt { width: auto; flex: 0 1 auto; font-size: 16px; }
+html[data-width="compact"] .diag-row dd { text-align: right; font-size: 16px; font-weight: 500; }
 html[data-width="compact"] .diag-note { margin-top: 12px; font-size: 13px; }
 
 /* ── More: brand band and group captions on the photo ────────────────────── */
@@ -93,21 +144,31 @@ html[data-width="compact"] .diag-note { margin-top: 12px; font-size: 13px; }
   gap: 4px;
   min-height: 112px;
   padding: 16px;
-  background: var(--taupe);
+  background:
+    linear-gradient(180deg, rgba(35, 38, 44, .2), rgba(35, 38, 44, .9)),
+    url("/backdrops/deck-golden.jpg") center 35% / cover var(--taupe);
   border: 1px solid var(--taupe-line);
   border-radius: var(--radius-card, 12px);
 }
 .more-brand { font-size: 17px; font-weight: 600; color: #fff; }
 .more-versions { font-size: 12px; color: rgba(255, 255, 255, .78); overflow-wrap: anywhere; }
-.more-group {
+/* group captions sit on the photo: a dark pill keeps them readable over bright sky.
+   The same caption names a settings card on a phone. */
+.more-group,
+html[data-width="compact"] .settings-card > h2 {
+  align-self: flex-start;
   margin: 8px 0 0;
-  padding: 0 4px;
-  font-size: 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--taupe);
+  font-size: 12px !important;
+  line-height: 18px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, .86);
+  color: #fff !important;
 }
+html[data-width="compact"] .settings-card > h2 { margin: 0; }
 .more-warn {
   display: inline-block;
   padding: 2px 10px;

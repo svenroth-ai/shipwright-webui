@@ -8,6 +8,7 @@
  * one"; the card only ever learns whether one is set. A failed send shows the
  * exact failure (plain text) here and as a banner in the Inbox (mockup page 06).
  */
+import { Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useReminderMail, useSaveReminderMail, useSendReminderTestMail } from "../../hooks/useReminderMail";
@@ -35,11 +36,13 @@ export function ReminderMailCard() {
 
   if (isError) {
     return (
-      <section data-testid="settings-reminder-mail" style={cardStyle}>
+      <section className="settings-card" data-testid="settings-reminder-mail" style={cardStyle}>
         <h2 style={titleStyle}>Reminder mail</h2>
-        <p role="alert" style={{ fontSize: "13px", color: "var(--color-danger, #b3261e)", margin: 0 }}>
-          The mail settings could not be loaded.
-        </p>
+        <div className="settings-surface">
+          <p role="alert" style={{ fontSize: "13px", color: "var(--color-danger, #b3261e)", margin: 0 }}>
+            The mail settings could not be loaded.
+          </p>
+        </div>
       </section>
     );
   }
@@ -86,6 +89,7 @@ export function ReminderMailCard() {
   );
   const testButton = (
     <button key="test" type="button" onClick={() => void onTest()} disabled={busy} data-testid="reminder-mail-test" style={testButtonStyle}>
+      {phone && <Mail size={16} aria-hidden />}
       Send test mail
     </button>
   );
@@ -96,13 +100,12 @@ export function ReminderMailCard() {
   );
 
   return (
-    <section style={cardStyle} className="flex flex-col gap-3" data-testid="settings-reminder-mail">
-      <div>
-        <h2 style={titleStyle}>Reminder mail</h2>
-        <p style={{ fontSize: "13px", color: "var(--color-muted)", margin: "4px 0 0" }}>
-          Off by default. When on, the server mails you about due items. The alert in the Inbox works with or without it.
-        </p>
-      </div>
+    <section style={cardStyle} className="settings-card flex flex-col gap-3" data-testid="settings-reminder-mail">
+      <h2 style={titleStyle}>Reminder mail</h2>
+      <div className="settings-surface">
+      <p className="settings-intro settings-intro--4" style={{ fontSize: "13px", color: "var(--color-muted)", margin: "4px 0 0" }}>
+        Off by default. When on, the server mails you about due items. The alert in the Inbox works with or without it.
+      </p>
       <ReminderEngineStatus />
       {err && (
         <p role="alert" data-testid="reminder-mail-last-error" style={{ margin: 0, fontSize: "13px", color: "#fff", background: "#7a1f17", border: "1px solid #f97066", borderRadius: "var(--radius-button)", padding: "10px 12px", overflowWrap: "anywhere" }}>
@@ -113,6 +116,7 @@ export function ReminderMailCard() {
           setClearPassword(true);
           setForm((f) => (f ? { ...f, password: "" } : f));
         }} />
+      </div>
       <div className="settings-actions flex flex-wrap items-center gap-3">
         {/* Phone: the result line explains the buttons, so it stands above them. */}
         {phone ? [resultLine, testButton, saveButton] : [saveButton, testButton, resultLine]}
@@ -130,6 +134,10 @@ const cardStyle = {
 } as const;
 const titleStyle = { fontSize: "15px", fontWeight: 600, color: "var(--color-text)", margin: 0 } as const;
 const testButtonStyle = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: "8px",
   height: "var(--btn-h, 36px)",
   padding: "0 16px",
   fontSize: "13px",

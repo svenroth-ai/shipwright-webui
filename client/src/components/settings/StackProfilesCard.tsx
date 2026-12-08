@@ -79,7 +79,7 @@ export function StackProfilesCard({ projects }: { projects: Array<{ id: string; 
 
   return (
     <section
-      className="flex flex-col gap-3"
+      className="settings-card flex flex-col gap-3"
       style={{
         background: "var(--color-surface)", border: "1px solid var(--color-border)",
         borderRadius: "var(--radius-card)", boxShadow: "var(--shadow-sm)", padding: "20px",
@@ -89,7 +89,8 @@ export function StackProfilesCard({ projects }: { projects: Array<{ id: string; 
       <h2 className="font-semibold" style={{ fontSize: "15px", color: "var(--color-text)", margin: 0 }}>
         Stack profiles
       </h2>
-      <p style={{ ...muted, margin: 0 }} data-settings-help="stack-profiles-project">
+      <div className="settings-surface settings-surface--plain">
+      <p className="settings-intro" style={{ ...muted, margin: 0 }} data-settings-help="stack-profiles-project">
         A stack profile tells Shipwright how your app is built and run. Keep your own in{" "}
         <code>~/.shipwright/profiles/</code> (all projects) or <code>.shipwright/profiles/</code> in a project — they
         survive Shipwright updates.
@@ -166,6 +167,7 @@ export function StackProfilesCard({ projects }: { projects: Array<{ id: string; 
         </div>
         {phone ? null : nameHint}
         {message ? <span role="status" data-testid="stack-profiles-message" style={{ ...muted, color: message.tone === "ok" ? "var(--color-success, #1a7f37)" : "var(--color-danger, #b3261e)" }}>{message.text}</span> : null}
+      </div>
       </div>
     </section>
   );

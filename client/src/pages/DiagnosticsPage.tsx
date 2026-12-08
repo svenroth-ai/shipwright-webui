@@ -57,7 +57,7 @@ export default function DiagnosticsPage() {
               Error loading diagnostics: {error ? String(error) : "unknown"}
             </div>
           ) : (
-            <div className="flex flex-col" style={{ gap: "16px" }}>
+            <div className="diag-stack">
               <Section title="Versions">
                 <KV label="WebUI version" value={data.app.version} />
                 <KV

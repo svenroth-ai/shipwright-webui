@@ -74,7 +74,7 @@ export function ReminderMailFields({
   const usesSummary = form.format !== "item";
   const times = SUMMARY_TIMES.includes(form.summaryTime) ? SUMMARY_TIMES : [...SUMMARY_TIMES, form.summaryTime].sort();
   return (
-    <div className="flex flex-col gap-3">
+    <div className="settings-rows flex flex-col gap-3">
       <Check id="reminder-mail-enabled" checked={form.enabled} onChange={(v) => set("enabled", v)}>
         Send reminder mail
       </Check>

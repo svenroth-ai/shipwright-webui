@@ -46,7 +46,10 @@ function helpAboveControl(page: Page): Promise<{ pairs: number; offenders: strin
     for (const help of document.querySelectorAll<HTMLElement>("[data-settings-help]")) {
       const key = help.dataset.settingsHelp!;
       const control = document.getElementById(key) ?? document.querySelector(`[data-testid="${key}"]`);
-      if (!control) continue;
+      if (!control) {
+        offenders.push(`${key}: no control with this id or test id`);
+        continue;
+      }
       pairs++;
       const gap = control.getBoundingClientRect().top - help.getBoundingClientRect().bottom;
       if (gap < -0.5) offenders.push(`${key}: starts ${Math.round(-gap)}px above the end of its help`);
@@ -125,6 +128,7 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
       await open(page, `/settings/${id}`);
       await expect(page.getByTestId(testId)).toBeVisible();
       const seen = await helpAboveControl(page);
+      expect(seen.pairs, `${id}: no help/control pair measured`).toBeGreaterThan(0);
       pairs += seen.pairs;
       expect(seen.offenders, id).toEqual([]);
       expect(await overflow(page), id).toEqual([]);

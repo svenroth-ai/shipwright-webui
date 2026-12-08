@@ -103,7 +103,7 @@ export function CodexSettingsCard() {
 
   return (
     <section
-      className="flex flex-col gap-2"
+      className="settings-card flex flex-col gap-2"
       style={{
         background: "var(--color-surface)",
         border: "1px solid var(--color-border)",
@@ -120,6 +120,7 @@ export function CodexSettingsCard() {
         Codex
       </h2>
 
+      <div className="settings-surface">
       <CodexSettingsCardFields
         runtime={runtime}
         changeRuntime={changeRuntime}
@@ -135,6 +136,7 @@ export function CodexSettingsCard() {
         stallError={stallError}
         minStallTimeoutMinutes={MIN_STALL_TIMEOUT_MINUTES}
       />
+      </div>
     </section>
   );
 }

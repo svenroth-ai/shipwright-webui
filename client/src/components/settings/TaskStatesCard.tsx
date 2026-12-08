@@ -66,7 +66,7 @@ export function TaskStatesCard() {
 
   return (
     <section
-      className="flex flex-col gap-3"
+      className="settings-card flex flex-col gap-3"
       style={{
         background: "var(--color-surface)",
         border: "1px solid var(--color-border)",
@@ -75,14 +75,13 @@ export function TaskStatesCard() {
       }}
       data-testid="task-states-card"
     >
-      <div>
-        <h2 className="text-base font-semibold text-[var(--color-text)]">Task states</h2>
-        <p className="text-sm text-[var(--color-muted)]" data-settings-help="task-state-add">
+      <h2 className="font-semibold" style={{ fontSize: "15px", color: "var(--color-text)", margin: 0 }}>Task states</h2>
+      <div className="settings-surface">
+        <p className="settings-intro settings-intro--0 text-sm text-[var(--color-muted)]" data-settings-help="task-state-add">
           Your own words for where a task stands (e.g. Paused, Under review). Set per task in its
           Edit dialog or card menu and filter the board by them. Not to be confused with the
           <strong> session state</strong> (Active, Idle, …), which the app derives from Claude.
         </p>
-      </div>
 
       {isLoading && <p className="text-sm text-[var(--color-muted)]">Loading…</p>}
       {isError && <p className="text-sm text-[var(--color-danger,#b91c1c)]">Could not load the task states.</p>}
@@ -184,6 +183,7 @@ export function TaskStatesCard() {
         )}
         {save.isError && <span className="ts-foot-note text-xs text-[var(--color-danger,#b91c1c)]">{save.error.message}</span>}
         {save.isSuccess && !dirty && <span className="ts-foot-note text-xs text-[var(--color-muted)]">Saved.</span>}
+      </div>
       </div>
     </section>
   );
