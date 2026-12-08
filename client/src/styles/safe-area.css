@@ -40,8 +40,11 @@
   :root,
   :root body { background-color: var(--taupe); }
   /* an error screen outside the shell keeps a light ground for its dark text */
-  body > #root > [data-testid="route-error"] { min-height: 100dvh; background: var(--color-background); }
+  body > #root > [data-testid="route-error"] { background: var(--color-background); }
 }
+
+/* outside the shell the error screen fills the window, so it centres for a mouse too */
+body > #root > [data-testid="route-error"] { min-height: 100dvh; }
 
 /* centred overlays that carry their own width rule */
 .cmd-palette { width: min(640px, calc(var(--safe-w) - 32px)); }

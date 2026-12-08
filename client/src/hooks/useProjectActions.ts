@@ -28,6 +28,13 @@ import {
 const ACTIONS_KEY = (projectId: string | null | undefined) =>
   ["project-actions", projectId ?? "__none__"] as const;
 
+/** Key + fetch of one project's actions, for callers that query several at once. */
+export const actionsQueryOptions = (projectId: string | null | undefined) => ({
+  queryKey: ACTIONS_KEY(projectId),
+  queryFn: () => getProjectActions(projectId!),
+  staleTime: 30_000,
+});
+
 /**
  * Fetch actions schema for a specific project. Pass `null`/`undefined` to
  * disable the query (e.g. while the active project is still resolving).
@@ -35,10 +42,8 @@ const ACTIONS_KEY = (projectId: string | null | undefined) =>
 export function useProjectActions(projectId: string | null | undefined) {
   const standalone = useStandaloneView();
   return useQuery<ResolvedProjectActions>({
-    queryKey: ACTIONS_KEY(projectId),
-    queryFn: () => getProjectActions(projectId!),
+    ...actionsQueryOptions(projectId),
     enabled: Boolean(projectId),
-    staleTime: 30_000,
     select: standalone ? plainOnlyUnlessConfigured : undefined,
   });
 }

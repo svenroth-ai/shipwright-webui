@@ -6,6 +6,8 @@
  */
 import type { ReactNode } from "react";
 
+import { useWidthClass } from "../../hooks/useWidthClass";
+
 import type { CheckInterval, MailFormat, ReminderMailSettings } from "../../lib/reminderMailApi";
 
 export interface MailForm extends ReminderMailSettings {
@@ -25,21 +27,32 @@ const control = {
 const help = { fontSize: "12px", color: "var(--color-muted)" } as const;
 
 function Field({ label, htmlFor, helpText, children }: { label: string; htmlFor: string; helpText?: ReactNode; children: ReactNode }) {
+  // Beside the label on a wide screen the field comes first; on a phone it follows its help text.
+  const phone = useWidthClass() === "compact";
+  const parts = [
+    <div key="control" className="flex flex-col gap-1">
+      {children}
+    </div>,
+    helpText ? (
+      <span key="help" style={help} data-settings-help={htmlFor}>
+        {helpText}
+      </span>
+    ) : null,
+  ];
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={htmlFor} className="font-medium" style={{ fontSize: "14px", color: "var(--color-text)" }}>
         {label}
       </label>
-      {children}
-      {helpText && <span style={help}>{helpText}</span>}
+      {phone ? parts.reverse() : parts}
     </div>
   );
 }
 
 function Check({ id, checked, onChange, children }: { id: string; checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
-    <label htmlFor={id} className="flex items-center gap-2 font-medium" style={{ fontSize: "14px", color: "var(--color-text)" }}>
-      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={id} />
+    <label htmlFor={id} className="sw-switch-row flex items-center gap-2 font-medium" style={{ fontSize: "14px", color: "var(--color-text)" }}>
+      <input id={id} type="checkbox" className="sw-switch" checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={id} />
       {children}
     </label>
   );
@@ -61,7 +74,7 @@ export function ReminderMailFields({
   const usesSummary = form.format !== "item";
   const times = SUMMARY_TIMES.includes(form.summaryTime) ? SUMMARY_TIMES : [...SUMMARY_TIMES, form.summaryTime].sort();
   return (
-    <div className="flex flex-col gap-3">
+    <div className="settings-rows flex flex-col gap-3">
       <Check id="reminder-mail-enabled" checked={form.enabled} onChange={(v) => set("enabled", v)}>
         Send reminder mail
       </Check>
@@ -120,7 +133,7 @@ export function ReminderMailFields({
           </>
         }
       >
-        <div className="flex items-center gap-2">
+        <div className="settings-password flex items-center gap-2">
           <input
             id="reminder-mail-password"
             type="password"

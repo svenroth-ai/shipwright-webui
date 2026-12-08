@@ -37,6 +37,18 @@ describe('RouteError', () => {
   });
 
   // @covers FR-01.38
+  it('an unknown address says so and leads to the board instead of offering a reload', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const router = createMemoryRouter([{ path: '/', element: <p>board</p>, errorElement: <RouteError /> }], {
+      initialEntries: ['/nowhere'],
+    });
+    render(<RouterProvider router={router} />);
+    expect(screen.getByTestId('route-error').textContent).toContain('This page does not exist.');
+    expect(screen.getByRole('link', { name: 'Open the Task Board' }).getAttribute('href')).toBe('/');
+    expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
+  });
+
+  // @covers FR-01.38
   it('an error without a message shows no details block', () => {
     renderWithError({});
     expect(screen.queryByTestId('route-error-detail')).toBeNull();

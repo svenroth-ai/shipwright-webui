@@ -21,7 +21,7 @@ export function MailFailedBanner() {
           ? "The server tries again at tomorrow's check (one check a day)."
           : "The server tries again at the next check (at most 3 tries per item and day)."}
       </div>
-      <button type="button" onClick={() => navigate("/settings")} data-testid="inbox-mail-failed-settings">
+      <button type="button" onClick={() => navigate("/settings/reminder-mail")} data-testid="inbox-mail-failed-settings">
         Open mail settings
       </button>
     </div>

@@ -59,14 +59,18 @@ html[data-kbd-open] .tab-bar { display: none; }
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 52px;
+  min-height: 56px;
   padding: 0 16px;
-  font-size: 15px;
+  font-size: 16px;
+  line-height: 22px;
   font-weight: 500;
   text-align: left;
   color: var(--ink);
 }
-.more-row > span { flex: 1; min-width: 0; }
+.more-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 8px 0; }
+.more-row-meta { font-size: 13px; font-weight: 400; line-height: 18px; color: var(--color-muted); }
+.more-row-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 8px; background: var(--inset); color: var(--body); }
+.more-row > svg { flex: none; color: var(--color-muted); }
 .shell-focus .more-row:focus-visible, .more-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 
 /* ── title bar: lead · search field · tools · end ────────────────────────── */

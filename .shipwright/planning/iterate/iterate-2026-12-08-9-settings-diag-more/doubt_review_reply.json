@@ -1,0 +1,1 @@
+{"stage": "doubt", "gating": "advisory-must-address", "trigger": "keep-mounted-but-hidden fix at head 74a8261eb", "doubts": [], "summary": "The rotation doubt is resolved; no duplicate ids, focus, effect or double-render failure found."}

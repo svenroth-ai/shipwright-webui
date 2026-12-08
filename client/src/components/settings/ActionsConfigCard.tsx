@@ -14,6 +14,7 @@
 
 import type { Project } from "../../types";
 import { ActionsConfigRow } from "./ActionsConfigRow";
+import { settingsCardStyle } from "./settingsCardStyle";
 
 export interface ActionsConfigCardProps {
   projects: Project[];
@@ -24,14 +25,8 @@ export function ActionsConfigCard({ projects }: ActionsConfigCardProps) {
 
   return (
     <section
-      className="flex flex-col gap-2"
-      style={{
-        background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
-        borderRadius: "var(--radius-card)",
-        boxShadow: "var(--shadow-sm)",
-        padding: "20px",
-      }}
+      className="settings-card flex flex-col gap-2"
+      style={settingsCardStyle}
       data-testid="settings-configure-actions"
     >
       <h2
@@ -40,38 +35,41 @@ export function ActionsConfigCard({ projects }: ActionsConfigCardProps) {
       >
         Configure actions
       </h2>
-      <p
-        style={{
-          fontSize: "13px",
-          color: "var(--color-muted)",
-          margin: 0,
-          lineHeight: 1.5,
-        }}
-      >
-        Replace each project&rsquo;s <code style={inlineCodeStyle}>.shipwright-webui/actions.json</code>{" "}
-        to customize the <code style={inlineCodeStyle}>+ New ▾</code> dropdown,
-        phase allowlist, and preview gate. Files are validated against the
-        actions schema before they overwrite anything on disk.
-      </p>
-
-      {realProjects.length === 0 ? (
+      <div className="settings-surface settings-surface--plain">
         <p
+          className="settings-intro"
           style={{
             fontSize: "13px",
             color: "var(--color-muted)",
-            fontStyle: "italic",
-            margin: "8px 0 0 0",
+            margin: 0,
+            lineHeight: 1.5,
           }}
         >
-          Register a project on the Projects page to configure its actions.
+          Replace each project&rsquo;s <code style={inlineCodeStyle}>.shipwright-webui/actions.json</code>{" "}
+          to customize the <code style={inlineCodeStyle}>+ New ▾</code> dropdown,
+          phase allowlist, and preview gate. Files are validated against the
+          actions schema before they overwrite anything on disk.
         </p>
-      ) : (
-        <div className="flex flex-col" style={{ marginTop: "8px", gap: "12px" }}>
-          {realProjects.map((p) => (
-            <ActionsConfigRow key={p.id} project={p} />
-          ))}
-        </div>
-      )}
+
+        {realProjects.length === 0 ? (
+          <p
+            style={{
+              fontSize: "13px",
+              color: "var(--color-muted)",
+              fontStyle: "italic",
+              margin: "8px 0 0 0",
+            }}
+          >
+            Register a project on the Projects page to configure its actions.
+          </p>
+        ) : (
+          <div className="flex flex-col" style={{ marginTop: "8px", gap: "12px" }}>
+            {realProjects.map((p) => (
+              <ActionsConfigRow key={p.id} project={p} />
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
