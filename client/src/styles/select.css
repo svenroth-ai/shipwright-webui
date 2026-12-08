@@ -3,8 +3,8 @@
    !important: the cards set `background` inline, which would drop the image. */
 @media (pointer: coarse) {
   select.sw-select,
-  .settings-card select,
-  .form-sheet select {
+  .form-sheet select,
+  .settings-card select {
     -webkit-appearance: none;
     appearance: none;
     padding-right: 36px !important;
