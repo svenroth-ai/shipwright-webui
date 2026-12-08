@@ -17,7 +17,8 @@
  * used file that could not be deleted is possible, and is reported as a warning.
  * The marker `.delivery.json` (packaging accepts a folder by it) is removed first
  * and written last, only when nothing was left over.
- * One build per checkout at a time (as before: two builds also shared `dist`).
+ * Every build has its own staging folder, so nothing unchecked can be switched
+ * in; two builds finishing at the same moment are still not coordinated.
  */
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
@@ -112,7 +113,7 @@ async function planChanges(ops, stagingDir, distDir, staged) {
     (isNew ? additions : replacements).push({ rel, move: true });
   }
   for (const rel of staged) {
-    if (rel.startsWith('index.html') || SIBLING.test(rel)) continue;
+    if (SHELL.includes(rel) || SIBLING.test(rel)) continue;
     for (const variant of [`${rel}.br`, `${rel}.gz`]) {
       if (!staged.has(variant) && live.has(fold(variant))) replacements.push({ rel: variant, move: false });
     }

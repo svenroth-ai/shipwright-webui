@@ -23,6 +23,8 @@ function write(rel: string, data: string) {
   fs.writeFileSync(p, data);
 }
 
+const stagingFolders = () => fs.readdirSync(root).filter((n) => n.startsWith('dist.staging'));
+
 function snapshot(dir: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const e of fs.readdirSync(dir, { withFileTypes: true, recursive: true })) {
@@ -65,7 +67,7 @@ describe('vite build with the delivery step', () => {
     expect(files).toContain('.delivery.json');
     expect(files).toContain('manifest.json');
     expect(files).not.toContain('assets/stale-AAAAAAAA.js');
-    expect(fs.existsSync(path.join(root, 'dist.staging'))).toBe(false);
+    expect(stagingFolders()).toEqual([]);
   }, 60_000);
 
   // @covers FR-01.38

@@ -6,11 +6,11 @@
  * `closeBundle` makes `vite build` exit non-zero. The marker is written only on
  * success; packaging refuses a dist without it.
  *
- * The bundle is written to `<outDir>.staging` and judged there; `outDir` (the
- * folder the production server serves) only changes after every gate passed
+ * The bundle is written to `<outDir>.staging-<pid>` and judged there; `outDir`
+ * (the folder the production server serves) only changes after every gate passed
  * (iterate-2026-12-08-10-build-staging, see promote.mjs).
  */
-import { promises as fsp } from 'node:fs';
+import { promises as fsp, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { precompressDir } from './precompress.mjs';
 import { checkBudget, checkHashed, FIRST_LOAD_BUDGET_BYTES } from './bundle-budget.mjs';
@@ -52,9 +52,38 @@ export function mayPrune(root, target, emptyOutDir) {
   return emptyOutDir ?? inside(root, target);
 }
 
+const isRunning = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+};
+
+/** Remove the staging folders of builds that are over (a rejected build is kept until the next one). */
+export function sweepStaging(target) {
+  const prefix = `${path.basename(target)}.staging-`;
+  let names;
+  try {
+    names = readdirSync(path.dirname(target));
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    const pid = name.startsWith(prefix) ? Number(name.slice(prefix.length)) : NaN;
+    if (!Number.isInteger(pid) || pid === process.pid || isRunning(pid)) continue;
+    try {
+      rmSync(path.join(path.dirname(target), name), { recursive: true, force: true });
+    } catch {
+      /* in use: the next build tries again */
+    }
+  }
+}
+
 export function deliveryPlugin(options = {}) {
   let outDir = 'dist';
-  let stagingDir = 'dist.staging';
+  let stagingDir = `dist.staging-${process.pid}`;
   let root = process.cwd();
   let emptyOutDir;
   let buildFailed = false;
@@ -65,7 +94,8 @@ export function deliveryPlugin(options = {}) {
     enforce: 'post',
     config(userConfig) {
       outDir = (userConfig.build?.outDir ?? 'dist').replace(/[\\/]+$/, '');
-      stagingDir = `${outDir}.staging`;
+      // One per process: a second build must not be able to rewrite what this one has checked.
+      stagingDir = `${outDir}.staging-${process.pid}`;
       emptyOutDir = userConfig.build?.emptyOutDir;
       // The staging folder is ours alone, so it is always emptied before a build.
       return { build: { outDir: stagingDir, emptyOutDir: true } };
@@ -74,6 +104,7 @@ export function deliveryPlugin(options = {}) {
       root = config.root;
     },
     buildStart() {
+      sweepStaging(path.resolve(root, outDir));
       buildFailed = false;
       emitted = undefined;
     },

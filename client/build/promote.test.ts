@@ -5,7 +5,7 @@ import path from 'node:path';
 // @ts-expect-error plain .mjs build helper without type declarations
 import { promoteDist } from './promote.mjs';
 // @ts-expect-error plain .mjs build helper without type declarations
-import { mayPrune } from './deliveryPlugin.mjs';
+import { mayPrune, sweepStaging } from './deliveryPlugin.mjs';
 
 let base: string;
 let dist: string;
@@ -189,6 +189,18 @@ describe('promoteDist: folders it does not own', () => {
     ['a parent of the project', '/p/client', '/p', true, false],
   ])('prunes only where Vite would: %s', (_name, root, target, emptyOutDir, expected) => {
     expect(mayPrune(path.resolve(root), path.resolve(target), emptyOutDir)).toBe(expected);
+  });
+});
+
+describe('sweepStaging', () => {
+  // @covers FR-01.38
+  it('removes the folders of finished builds and leaves running ones and everything else', () => {
+    const dead = 'dist.staging-999999999';
+    const mine = `dist.staging-${process.pid}`;
+    const running = `dist.staging-${process.ppid}`;
+    for (const name of [dead, mine, running, 'dist', 'dist.staging-notes']) put(path.join(base, name), { x: 'x' });
+    sweepStaging(dist);
+    expect(fs.readdirSync(base).sort()).toEqual(['dist', 'dist.staging-notes', mine, running].sort());
   });
 });
 
