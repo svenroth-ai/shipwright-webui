@@ -1,0 +1,8 @@
+{"section":"iterate-2026-12-08-1-board-phone","review":[
+{"severity":"medium","category":"correctness","file":"client/src/hooks/useTouchLayout.ts","line":12,"finding":"A mouse window of 600-1199px gets the tablet board; not recorded as a deviation and not covered at 1024px.","suggestion":"Record the width cut as deliberate and add a 1024px mouse E2E case."},
+{"severity":"medium","category":"correctness","file":"client/src/styles/board.css","line":821,"finding":"An opened pipeline strip on a phone has no height limit and can squeeze the column pane to zero height.","suggestion":"Limit the lane height on a phone and assert the pane keeps usable height."},
+{"severity":"low","category":"readability","file":"client/src/components/external/BoardFilterSheet.tsx","line":112,"finding":"Waiting on PO appears twice in the filter sheet.","suggestion":"Remove the extra row."},
+{"severity":"low","category":"architecture","file":"client/src/styles/board.css","line":110,"finding":"Form sheet layout relies on position-based selectors.","suggestion":"Use explicit hooks."},
+{"severity":"low","category":"architecture","file":"client/src/styles/buttons.css","line":62,"finding":"44px touch button height is not recorded as an amendment to DO-NOT 26.","suggestion":"Add a line to regression_guards.md 26."},
+{"severity":"low","category":"correctness","file":"client/src/components/shell/useHeaderFit.ts","line":30,"finding":"A last child with negative margin-right would always report overflow.","suggestion":"Include the margin in the measurement and test it."}
+]}

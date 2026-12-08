@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"All unit criteria except the visual review (separate step) have a test; deviations are listed in the iterate spec."},
+{"name":"Error Handling","verdict":"pass","note":"Failed move offers no Undo and rolls back only that card's column; unreadable or refused storage falls back to defaults; an unreadable card blocks Undo."},
+{"name":"Security Basics","verdict":"pass","note":"Client only, existing routes, no markup injection; browser storage holds two presentation preferences."},
+{"name":"Test Quality","verdict":"pass","note":"Unit tests for gesture, undo, rollback, lane store and strips; browser spec at 390 touch, 820 touch and 1440 mouse against the real server."},
+{"name":"Performance Basics","verdict":"pass","note":"First-load scripts 238377 bytes of 400000; one extra read only when Undo is tapped."},
+{"name":"Naming & Structure","verdict":"pass","note":"New files under 300 lines; no baseline value raised; ContinuePipelineModal shrank by extracting its phase list."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Lane preference JSON and phone column string round-tripped in unit tests and across a real reload."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"No skip or focus markers added."}
+]}
