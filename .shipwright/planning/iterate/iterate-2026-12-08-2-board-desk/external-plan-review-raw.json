@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n- **Category: edge-case / Severity: medium** \u2014 Reusing the campaign card's stored open state for the strip couples two UI elements. If a user opens the card on mobile, the desktop strip will render expanded on next visit, violating \"one line until opened\" expectations. Suggestion: verify the stored key is keyed by surface, or accept and document the cross-surface carryover explicitly.\n\n- **Category: edge-case / Severity: medium** \u2014 `useDialogHandoff.ts` depends on the menu firing its focus-return before the dialog opens. If the menu is closed via Escape or click-outside (no focus return event, or a different timing), does the dialog still open? Also, the root cause was only reproduced in Chromium, not on the iPad where the owner saw it. Suggestion: cover menu-close-by-Escape and click-away paths in the unit tests, and keep the owner check on iPad as a hard gate, not an assumption.\n\n- **Category: risk / Severity: medium** \u2014 \"A hidden lane does not poll\" changes data behavior as a side effect of a layout feature. If the lane is hidden long-term, its data goes stale and un-hiding shows a stale board until the next poll. Suggestion: refresh-on-reveal (one fetch when the lane is unhidden) or state clearly that stale data is acceptable.\n\n- **Category: edge-case / Severity: low** \u2014 Below 900 px, columns \"share the width\" and shrink indefinitely. At very narrow desktop widths (e.g., a half-tiled window at ~600 px) three 200 px columns may be unusable, while the prototype scrolls. Suggestion: confirm the 1180/1440 tests also assert legibility at a squeezed width, or set a floor with wrap.\n\n- **Category: dependency / Severity: low** \u2014 The verification command runs one browser spec at 390/820/1180/1440, but AC-1 and AC-3 are stated at 1440 only, and AC-4 at 390/820/1440. Confirm the spec asserts the 2 px centring tolerance and lane persistence-across-reload explicitly; a passing run that only checks \"looks right\" won't satisfy the frozen AC record.\n\n- **Category: risk / Severity: low** \u2014 Two ACs were modified without an operator (FR-01.38.AC03, FR-01.33.AC08) in \"auto\" mode. This is process, not code, but the changed criteria (one-line strip, column width) are exactly what the \"Not built, or different\" section admits deviates from the prototype. Ensure the visual review sign-off (AC-5) happens against the *modified* criteria, not the prototype.\n\n- **Category: edge-case / Severity: low** \u2014 The German lane toggle text is intentionally untouched while new English filter heading \"Assistants\" is added. If the app is localized, the new heading needs the German string too; if not, note that the mixed language is accepted.\n\n- **Category: approach / Severity: low** \u2014 Overall structure is sound: one CSS file, reuse of the phone/tablet lane component over a second desktop variant, and keeping the menu's focus return (the rejected alternative of suppressing it would strand keyboard users) is the right call. No over-production concerns.\n\nNo security concerns \u2014 client-only layout and focus behaviour, no serialized format changes.\n\nOverall: the approach is sound and appropriately lean, with the right reuse decisions. The items that need attention before sign-off are the focus-handoff edge paths, the card/strip shared open state, and confirming the owner's iPad check and the auto-modified AC record are actually closed out.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** approach \u00b7 **Severity** medium  \n   **Finding** The goal says the desktop board matches the signed-off prototype, but the implementation keeps stacked strips, lane headings, and text in place of the prototype\u2019s in-strip button. The required section 9 visual review has no recorded PASS.  \n   **Suggestion** Have the campaign coordinator review the built board at 1440 px and record the PASS and any accepted deviations. If the review identifies a mismatch, resolve it before closing the change.\n\n2. **Category** risk \u00b7 **Severity** medium  \n   **Finding** The browser coverage described uses Chromium, and the original symptom was reported on an iPad. Opening both forms at several widths can still miss the diagnosed failure, which occurs on the first keypress after the create menu closes.  \n   **Suggestion** Verify that selecting New Task and Plain Claude from their menu entry points moves focus into the form and that the first Space or Enter does not reopen the picker. Also verify that closing the dialog restores focus to the trigger, and record an iPad Safari check for the reported path.\n\n3. **Category** edge-case \u00b7 **Severity** medium  \n   **Finding** Stopping polling while a lane is hidden leaves its refresh behavior unspecified when the lane is shown again. The first render after unhiding can show stale pipeline or campaign status.  \n   **Suggestion** Trigger a refresh when the lane becomes visible. Verify that a status change made while it was hidden appears on reveal without a page reload.\n\nReusing the existing lane controls and fixing the menu-to-dialog focus handoff are sound, contained choices. No change-specific security issue is apparent from the plan, but the change needs visual sign-off and verification of the focus and refresh paths.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-08-2-board-desk",
+    "at": "2026-12-08T12:27:49.563060+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

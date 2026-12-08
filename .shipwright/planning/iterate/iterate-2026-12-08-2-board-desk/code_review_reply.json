@@ -1,0 +1,5 @@
+{"section":"iterate-2026-12-08-2-board-desk","review":[
+{"severity":"low","category":"readability","file":"client/src/styles/board-desk.css","line":26,"finding":"The list-row ground is a hard-coded colour next to the token grey scale, so the token-driven contrast check cannot see it.","suggestion":"Add a token to the grey scale and use it."},
+{"severity":"low","category":"readability","file":"client/src/styles/board-desk.css","line":1,"finding":"The list rules apply at every width, the file header says desktop only.","suggestion":"Scope the rules or correct the header."},
+{"severity":"low","category":"correctness","file":"client/src/hooks/useDialogHandoff.ts","line":18,"finding":"No fallback: if onCloseAutoFocus never arrives the menu choice is dropped silently.","suggestion":"Open after a short timeout when the call has not arrived."}
+]}

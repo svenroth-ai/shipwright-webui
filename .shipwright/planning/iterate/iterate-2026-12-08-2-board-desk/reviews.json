@@ -1,0 +1,283 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-08-2-board-desk",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T12:30:47.380750+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T12:28:24.462461+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: edge-case / Severity: medium** — Reusing the campaign card's stored open state for the strip couples two UI elements. If a user opens the card on mobile, the desktop strip will render expanded on next visit, violating \"one line until opened\" expectations. Suggestion: verify the stored key is keyed by surface, or accept and document the cross-surface carryover explicitly.\n\n- **Category: edge-case / Severity: medium** — `useDialogHandoff.ts` depends on the menu firing its focus-return before the dialog opens. If the menu is closed via Escape or click-outside (no focus return event, or a different timing), does the dialog still open? Also, the root cause was only reproduced in Chromium, not on the iPad where the owner saw it. Suggestion: cover menu-close-by-Escape and click-away paths in the unit tests, and keep the owner check on iPad as a hard gate, not an assumption.\n\n- **Category: risk / Severity: medium** — \"A hidden lane does not poll\" changes data behavior as a side effect of a layout feature. If the lane is hidden long-term, its data goes stale and un-hiding shows a stale board until the next poll. Suggestion: refresh-on-reveal (one fetch when the lane is unhidden) or state clearly that stale data is acceptable.\n\n- **Category: edge-case / Severity: low** — Below 900 px, columns \"share the width\" and shrink indefinitely. At very narrow desktop widths (e.g., a half-tiled window at ~600 px) three 200 px columns may be unusable, while the prototype scrolls. Suggestion: confirm the 1180/1440 tests also assert legibility at a squeezed width, or set a floor with wrap.\n\n- **Category: dependency / Severity: low** — The verification command runs one browser spec at 390/820/1180/1440, but AC-1 and AC-3 are stated at 1440 only, and AC-4 at 390/820/1440. Confirm the spec asserts the 2 px centring tolerance and lane persistence-across-reload explicitly; a passing run that only checks \"looks right\" won't satisfy the frozen AC record.\n\n- […truncated]\n\n[openai] 1. **Category** approach · **Severity** medium  \n   **Finding** The goal says the desktop board matches the signed-off prototype, but the implementation keeps stacked strips, lane headings, and text in place of the prototype’s in-strip button. The required section 9 visual review has no recorded PASS.  \n   **Suggestion** Have the campaign coordinator review the built board at 1440 px and record the PASS and any accepted deviations. If the review identifies a mismatch, resolve it before closing the change.\n\n2. **Category** risk · **Severity** medium  \n   **Finding** The browser coverage described uses Chromium, and the original symptom was reported on an iPad. Opening both forms at several widths can still miss the diagnosed failure, which occurs on the first keypress after the create menu closes.  \n   **Suggestion** Verify that selecting New Task and Plain Claude from their menu entry points moves focus into the form and that the first Space or Enter does not reopen the picker. Also verify that closing the dialog restores focus to the trigger, and record an iPad Safari check for the reported path.\n\n3. **Category** edge-case · **Severity** medium  \n   **Finding** Stopping polling while a lane is hidden leaves its refresh behavior unspecified when the lane is shown again. The first render after unhiding can show stale pipeline or campaign status.  \n   **Suggestion** Trigger a refresh when the lane becomes visible. Verify that a status change made while it was hidden appears on reveal without a page reload.\n\nReusing the existing lane controls and fixing the menu-to-dialog focus handoff are sound, contained choices. No change-specific security issue is apparent from the plan, but the change needs visual sign-off and verification of the focus and refresh paths.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/styles/board-desk.css",
+          "line": 26,
+          "finding": "The list-row ground is a hard-coded colour next to the token grey scale, so the token-driven contrast check cannot see it.",
+          "suggestion": "Add a token to the grey scale and use it.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/styles/board-desk.css",
+          "line": 1,
+          "finding": "The list rules apply at every width, the file header says desktop only.",
+          "suggestion": "Scope the rules or correct the header.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/hooks/useDialogHandoff.ts",
+          "line": 18,
+          "finding": "No fallback: if onCloseAutoFocus never arrives the menu choice is dropped silently.",
+          "suggestion": "Open after a short timeout when the call has not arrived.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T12:35:47.286812+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "6e3065ad8fb9521e527ff7583e1672731a14a335"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/components/external/PipelineLaneCard.tsx",
+          "line": null,
+          "finding": "Claim under doubt: moving the pipeline card behind a closed strip on the desktop loses nothing — A run paused at the design gate showed its review action on the board; the closed strip hides it and does not poll the gate.",
+          "suggestion": "Show the gate on the strip line or remember the open state. Resolved: the closed line now reads Review mockups.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/hooks/useDialogHandoff.ts",
+          "line": null,
+          "finding": "Claim under doubt: the 500 ms fallback cannot reintroduce the focus bug — Only a menu exit animation longer than the fallback would let the dialog open first; none exists today.",
+          "suggestion": "Say so in the hook header. Done.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "client/src/components/external/ProjectCreateCascade.tsx",
+          "line": null,
+          "finding": "Claim under doubt: every menu entry that opens a dialog goes through the handoff — Two entries are not wrapped; both only navigate.",
+          "suggestion": "Rebutted and noted in the hook header.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T12:43:09.582228+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "4c49bb01b7f685c1512a7230b0c733625ecef3ab"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "client/src/styles/on-photo-legibility.test.ts (lines changed) vs client/src/components/external/CampaignsLane.tsx (rewritten)",
+          "line": null,
+          "finding": "The updated test still asserts `expect(src).toContain(\"text-[var(--muted)]\")` against `CampaignsLane.tsx`, but the rewritten `CampaignsLane` no longer contains that string anywhere — the \"CAMPAIGNS\" label moved into `BoardLane` (`title=\"Campaigns\"`). Either this test fails on every run, or the team never ran it. Whichever side is wrong, the diff ships a test/implementation contradiction.",
+          "suggestion": "Point the whole assertion at `BoardLane.tsx` / `board.css` (where the label's colour now lives), or drop the CampaignsLane source assertion entirely.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/styles/on-photo-legibility.test.ts — first assertion",
+          "line": null,
+          "finding": "The new check `read(\"styles/board.css\")` must match `\\.board-lane-head \\{[^}]color: var\\(--muted\\);`, but no rule adding `color: var(--muted)` to `.board-lane-head` appears anywhere in this diff (board.css hunks only touch the terminal-launch/menu spacing and the header comment). If the rule isn't already present in board.css from unit 1, this test fails; if it is present, the test's earlier deletion of the CampaignsLane check makes it fragile. Verify the rule actually exists; the diff as shown doesn't add it.",
+          "suggestion": "Confirm `.board-lane-head { … color: var(--muted); }` exists in board.css; if it was supposed to be added by this change, add it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/external/CampaignsLane.tsx — `useCampaigns(hidden ? null : projectId)",
+          "line": null,
+          "finding": "The comment says \"A hidden lane does not poll\", but passing `null` most likely means \"All projects\" to `useCampaigns` (the hook already receives `projectId: string | null` for the All-projects mode) — i.e. the lane keeps polling, with a wider scope than before, not narrower. If `null` instead disables the query, the lane's `early return null` on empty data means it can never re-render content until the filter pref changes and re-triggers the fetch, so re-showing the lane shows an empty flash. Either way the comment doesn't match the behaviour.",
+          "suggestion": "Either pass an explicit `enabled: !hidden` option to `useCampaigns` (if supported) or keep the projectId and gate rendering only; don't overload `null`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/common/LaneStrip.tsx — controlled-mode click handler",
+          "line": null,
+          "finding": "In controlled mode the click still calls `setOwnOpen(!open)`, mutating internal state that is currently ignored. If a caller ever passes `open` conditionally (present on one render, absent on the next), the stale internal state resurfaces and the strip jumps. `controlled` also spreads `open`/`onOpenChange` onto nothing harmful today, but the half-controlled pattern is a latent trap.",
+          "suggestion": "Skip `setOwnOpen` when `controlled.open !== undefined`, or split into controlled/uncontrolled variants.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/117-board-desk.spec.ts — `expectQuietDialog",
+          "line": null,
+          "finding": "The focus assertion runs after a fixed 300 ms `waitForTimeout`, which is exactly the class of flake the rest of the suite avoids; on a slow machine the menu's focus hand-back can land after the check and produce intermittent failures that look like the picker bug reappearing.",
+          "suggestion": "Replace the timeout with a deterministic wait (e.g. expect the menu trigger to be focused / `role=\"menu\"` count 0 with auto-retry) before asserting the dialog holds focus.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/hooks/useDialogHandoff.ts",
+          "line": null,
+          "finding": "later` overwrites any pending callback without firing it, and `onCloseAutoFocus` fires the pending callback via microtask even if the menu was closed by a re-open (Radix can call `onCloseAutoFocus` when content unmounts for reasons other than a selection). The e2e covers the happy path; a menu closed via outside click after `later` was armed but before close completes still opens the dialog. Given the current call sites (later → immediate close) this is unlikely, but the hook has no guard tying the open to the item that was actually selected.",
+          "suggestion": "Acceptable as-is; if it flakes, clear `pending` in the menu's `onOpenChange`/escape path.  Spec coverage otherwise looks solid: column widths/centring, one-line strips, lane collapse + filter persistence, the picker handoff, and the 24px end gap are all implemented and covered by both unit and real-browser tests, with legacy flows (72/82/98/99, campaign specs) correctly migrated to the strip helper.  Overall assessment: ship-with-fixes — the on-photo-legibility test contradicts the rewritten CampaignsLane and must be reconciled (and the missing `.board-lane-head` colour rule verified) before this lands.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T12:33:26.790459+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] Findings:\n\n- Category: bug\n  Severity: high\n  File: client/src/styles/on-photo-legibility.test.ts (lines changed) vs client/src/components/external/CampaignsLane.tsx (rewritten)\n  Finding: The updated test still asserts `expect(src).toContain(\"text-[var(--muted)]\")` against `CampaignsLane.tsx`, but the rewritten `CampaignsLane` no longer contains that string anywhere — the \"CAMPAIGNS\" label moved into `BoardLane` (`title=\"Campaigns\"`). Either this test fails on every run, or the team never ran it. Whichever side is wrong, the diff ships a test/implementation contradiction.\n  Suggestion: Point the whole assertion at `BoardLane.tsx` / `board.css` (where the label's colour now lives), or drop the CampaignsLane source assertion entirely.\n\n- Category: bug\n  Severity: medium\n  File: client/src/styles/on-photo-legibility.test.ts — first assertion\n  Finding: The new check `read(\"styles/board.css\")` must match `\\.board-lane-head \\{[^}]*color: var\\(--muted\\);`, but no rule adding `color: var(--muted)` to `.board-lane-head` appears anywhere in this diff (board.css hunks only touch the terminal-launch/menu spacing and the header comment). If the rule isn't already present in board.css from unit 1, this test fails; if it is present, the test's earlier deletion of the CampaignsLane check makes it fragile. Verify the rule actually exists; the diff as shown doesn't add it.\n  Suggestion: Confirm `.board-lane-head { … color: var(--muted); }` exists in board.css; if it was supposed to be added by this change, add it.\n\n- Category: bug\n  Severity: medium\n  File: client/src/components/external/CampaignsLane.tsx — `useCampaigns(hidden ? null : projectId)`\n  Finding: The comment says \"A hidden lane does not poll\", but passing `null` most likely means \"All projects\" to `useCampaigns` (the hook already receives `projectId: string | null` for the All-projects mode) — i.e. the lane keeps polling, with a wider scope than before, not narrower. If `null` instead disables the query, t […truncated]\n\n[openai] - **Category** regression  \n  **Severity** medium  \n  **File:line** `client/src/components/external/PipelineLaneCard.tsx:56`  \n  **Finding** The pipeline strip keeps its open state when a different run replaces the current run in the same mounted lane. `PipelineStrip` has no key tied to the run, so React reuses its disclosure state and the replacement run can appear expanded before the user opens it. The change extends this behavior to desktop.  \n  **Suggestion** Key the strip by run ID. Add a test that opens one run, rerenders the lane with another run, and verifies that the replacement starts collapsed.\n\n- **Category** test  \n  **Severity** low  \n  **File:line** `client/e2e/flows/117-board-desk.spec.ts:122`  \n  **Finding** The desktop test verifies collapse persistence for both lanes but tests hiding and reload persistence only for Campaigns. A broken Pipelines filter action would pass this acceptance test.  \n  **Suggestion** Hide each lane independently and verify after reload that the selected lane is absent, the other lane remains visible, and the filter indicator is shown.\n\n**Overall assessment** — Ship-with-fixes. The diff implements the main desktop board and dialog changes, but the pipeline disclosure needs to reset when the run changes. The review workspace was inaccessible, so the browser results and the required coordinator visual PASS remain unverified.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T12:33:47.855296+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "95713e24f9e3cdb17bb106cc00c34e60978ef670",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.38.AC03",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/board-desk.css:9",
+          "reason": "From 1200 px up columns are 300 to 400 px or shrink to a third when three do not fit; the 360 px cap still applies from 768 to 1199 px; phone and list view untouched.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.33.AC08",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/CampaignStrip.tsx:28",
+          "reason": "Every campaign renders as a strip with name, state, progress and next step; opening mounts the full card; open state stored per slug.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/board-desk.css:9",
+          "reason": "Auto margins centre the group, columns stretch to the bottom edge with a 24 px mouse gap as the design notes allow.",
+          "weakens": null
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/BoardFilterToolbar.tsx:100",
+          "reason": "Lane filter and lanes use the same stored preference as phone and tablet; default open and shown; filter dot when hidden.",
+          "weakens": null
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/board-desk.css:249",
+          "reason": "Rows on a darker ground, muted text darker, no column or sort removed. Doubt: the rule is not limited by width.",
+          "weakens": null
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "client/src/hooks/useDialogHandoff.ts:18",
+          "reason": "Dialog opens after the menu handed focus back, in all four create menus. Doubt: depends on Radix calling onCloseAutoFocus, checked only by the browser spec.",
+          "weakens": null
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/LeadTagFilter.tsx:98",
+          "reason": "Heading reads Assistants.",
+          "weakens": null
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T12:30:45.528977+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T12:28:24.221884+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
