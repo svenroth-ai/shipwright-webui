@@ -1,0 +1,1 @@
+- (2026-12-07) editor save: a no-loss guard must count the lines actually written, not those scheduled; a re-parse check cannot see link definitions or comments. → iterate-2026-12-07-markdown-save-fidelity

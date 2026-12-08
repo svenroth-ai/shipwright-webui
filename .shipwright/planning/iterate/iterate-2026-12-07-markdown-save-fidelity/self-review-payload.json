@@ -1,0 +1,10 @@
+{"items": [
+  {"name": "Spec Compliance", "verdict": "pass", "note": "All four criteria implemented; nothing beyond them; MarkdownEditorModal.tsx untouched."},
+  {"name": "Error Handling", "verdict": "pass", "note": "Any exception or failed check falls back to the previous save output, which the diff shows."},
+  {"name": "Security Basics", "verdict": "pass", "note": "Client-side text transform of the user's own file through the editor's existing parser; no new input or route."},
+  {"name": "Test Quality", "verdict": "pass", "note": "Tests assert saved bytes through the real editor, in unit, dialog and browser layers."},
+  {"name": "Performance Basics", "verdict": "pass", "note": "Parsing runs only on Review and is cached per block; worst sampled file about 3 s in jsdom, disclosed."},
+  {"name": "Naming & Structure", "verdict": "pass", "note": "Three small lib modules beside the existing markdown ones, each under 300 lines."},
+  {"name": "Affected Boundaries", "verdict": "pass", "note": "Markdown written to disk; round trip proven by re-parse tests and the browser PUT body."},
+  {"name": "Test Hygiene Probe", "verdict": "pass", "note": "scan_test_hygiene --diff: no findings."}
+]}

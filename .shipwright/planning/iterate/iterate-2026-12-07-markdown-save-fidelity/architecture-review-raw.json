@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "Yes. Use option 3 in the existing rich-text save path, where whole-document serialization already causes unrelated changes and content loss.\n\nCompare the editor\u2019s load-time and current serialization to identify unchanged blocks and list items, then reuse their original bytes. Check that the merged Markdown parses to the current editor document, and show the serializer\u2019s output in the existing pre-save diff if the check fails.\n\nEditor maintainers must keep block and list-item matching aligned with parser and serializer behavior as the editor evolves.\n\nForecloses \u2014 none identified.\n\nNo findings.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** Yes \u2014 some merge-on-save mechanism must exist here, because the alternative is the pre-save diff continuing to show phantom changes on every save of every markdown file, and option 3 is in the right size class.\n\n2. **The smallest thing that would do.** Roughly what's proposed: serialize-to-load and serialize-now on the client, compare, keep original bytes for matching regions, with the re-parse equality gate as the safety net. Nothing durable beyond two or three pure client modules and one E2E test \u2014 no service, no stored state, no new format. That is close to the floor for this problem; option 1 leaves the bug in place and option 2 changes the product surface rather than fixing the editor.\n\n3. **What it costs to keep.** A block segmentation + merge path that must stay correct against the editor's serializer grammar as both evolve. Every future editor-serializer change (new constructs, normalization tweaks) has to reason about \"does the preserve path agree?\" That is a real but bounded obligation, and the re-parse gate converts silent disagreement into a visible fallback rather than corruption.\n\n4. **What it forecloses.** It mildly hardens future serializer changes (they must keep block comparison meaningful), and option 3's block model sits somewhere between lines and the editor AST \u2014 if the block notion ever needs to grow toward the AST, option 5 becomes attractive and this code is scaffolding for it. Not a blocker.\n\n5. **Findings.**\n\n- Category: simpler-alternative\n- Severity: low\n- Finding: Option 4 (line-level three-way merge of the same three texts) needs no block model at all \u2014 lines are the segmentation \u2014 and satisfies the ACs (per-line byte identity, list-item isolation) with less grammar-coupled code. Option 3's block segmentation is a hand-rolled mini-parser of the editor's own output, which is the part most likely to rot when the serializer changes.\n- Suggestion: If block-level merging turns out to mean \"split on blank lines plus a table/list special case,\" build the line-level three-way merge instead and delete the block concept. If it needs real block semantics (nested lists, fences spanning blanks), option 3 is justified \u2014 decide at implementation time, not now.\n\nNote this is the same trade either way: small, pure, client-only, gated by re-parse equality. The existence question is settled \u2014 the mechanism should exist.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-07-markdown-save-fidelity",
+    "at": "2026-12-07T22:21:37.837994+00:00"
+  },
+  "verdicts": {
+    "openai": "approve",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=approve"
+  }
+}

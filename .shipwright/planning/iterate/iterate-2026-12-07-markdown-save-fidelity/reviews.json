@@ -1,0 +1,309 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-07-markdown-save-fidelity",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T22:33:59.887332+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Hidden-content placement when an adjacent block is edited. Step 3 demotes editor-invisible O blocks (HTML comments, XML-ish tags) to \"gap text,\" and gaps use \"O's gap only between two blocks adjacent in O.\" If the user edits or deletes one of the surrounding blocks, those blocks come from C and the O-gaps no longer exist — the comment can be silently dropped exactly in the case the bug report calls out.",
+          "suggestion": "Define gap ownership explicitly per group boundary: when a boundary block is emitted from C, carry the O gap forward if it contains non-blank text, and assert in tests that no non-whitespace byte from O is lost (a \"hidden content conservation\" invariant over the whole merge, not per-block).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The verification gate (\"parsed+serialized merged == parsed+serialized C\") is necessary but weaker than it looks: both sides pass through the same lossy normaliser, so a merge that drops an O-only construct invisible to the parser (comment, link definition, raw HTML) can still pass the gate.",
+          "suggestion": "Add a second invariant before the gate: every non-blank O block/gap either appears verbatim in the output or its corresponding B/C block was edited. Fail to fallback otherwise. This also makes the \"fallback rate\" corpus probe meaningful rather than vacuous.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Step 3 normalises each O block by parsing it alone with the editor. Block-level constructs are context-sensitive: a list item parsed in isolation, a setext heading, a lazily-indented continuation line, or a block quote whose content spans the split can normalise differently alone than in place, misaligning O↔B and forcing unnecessary fallback or, worse, mispairing.",
+          "suggestion": "Normalise blocks in-place context (e.g., re-serialise with surrounding blank lines, or parse the full document once and map `token.map` ranges back to source lines rather than re-parsing fragments). Add corpus cases with setext headings, lazy continuation, and indented code adjacent to lists.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "CRLF/mixed line endings: \"align B with C by exact block text\" and \"gap text\" comparisons need a stated line-ending policy. If O has CRLF but the editor's in-memory serialization B normalises to LF, the O↔B alignment and \"byte-identical other lines\" AC can fight each other.",
+          "suggestion": "State explicitly that alignment compares normalised (LF-folded) text while emission uses raw O bytes, and test a file with mixed endings end-to-end (the Playwright spec should assert raw bytes, which the plan already implies).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "The plan says lists are split into items via `token.map`, but the plan's AC says a changed list item preserves sibling items' bytes while the approach also rewrites bullet markers for \"rewritten\" items — \"a rewritten bullet takes the list's original marker\" — this requires knowing which item the marker came from, i.e., item-level alignment must survive insert/delete in the middle of a list (index shift), not just pairwise text match.",
+          "suggestion": "Use the same normalised-form alignment (LCS-style) between B and C within a list group rather than positional or strict 1:1 matching; cover insert-at-middle and delete-at-middle list items in the TDD suite.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "Per-block normalisation in step 3 re-parses and re-serialises per block; for large files this is O(blocks × parse cost). Probably fine, but the corpus probe is the natural place to catch it.",
+          "suggestion": "Cache normalised forms; measure on the largest repo markdown file. Only act if the corpus probe shows it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Reordering: the AC and TDD list \"reorder of blocks,\" but the spec says untouched parts must be byte-identical. A pure reorder means the user did touch the document structure — clarify that reordered-but-unchanged blocks are emitted from O bytes (in new order), and that the gate covers this (it will, via normalised equality).",
+          "suggestion": "Just make the expected behaviour explicit in tests so the gate isn't the only definition.  Security: No concerns — this is a client-side text merge over content the user already controls; no new inputs, no injection surface beyond existing markdown rendering.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-07T22:33:38.288069+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n**Category:** edge-case — **Severity:** medium\n**Finding:** Hidden-content placement when an adjacent block is edited. Step 3 demotes editor-invisible O blocks (HTML comments, XML-ish tags) to \"gap text,\" and gaps use \"O's gap only between two blocks adjacent in O.\" If the user edits or deletes one of the surrounding blocks, those blocks come from C and the O-gaps no longer exist — the comment can be silently dropped exactly in the case the bug report calls out.\n**Suggestion:** Define gap ownership explicitly per group boundary: when a boundary block is emitted from C, carry the O gap forward if it contains non-blank text, and assert in tests that no non-whitespace byte from O is lost (a \"hidden content conservation\" invariant over the whole merge, not per-block).\n\n**Category:** edge-case — **Severity:** medium\n**Finding:** The verification gate (\"parsed+serialized merged == parsed+serialized C\") is necessary but weaker than it looks: both sides pass through the same lossy normaliser, so a merge that *drops* an O-only construct invisible to the parser (comment, link definition, raw HTML) can still pass the gate.\n**Suggestion:** Add a second invariant before the gate: every non-blank O block/gap either appears verbatim in the output or its corresponding B/C block was edited. Fail to fallback otherwise. This also makes the \"fallback rate\" corpus probe meaningful rather than vacuous.\n\n**Category:** risk — **Severity:** medium\n**Finding:** Step 3 normalises each O block by parsing it *alone* with the editor. Block-level constructs are context-sensitive: a list item parsed in isolation, a setext heading, a lazily-indented continuation line, or a block quote whose content spans the split can normalise differently alone than in place, misaligning O↔B and forcing unnecessary fallback or, worse, mispairing.\n**Suggestion:** Normalise blocks in-place context (e.g., re-serialise with surrounding blank lines, or parse the full document once and m […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding.** Matching blocks by text cannot identify which occurrence changed when two blocks serialize identically. If two differently wrapped paragraphs normalize to the same text, deleting the first can leave the first paragraph’s original bytes in the file and remove the second. The verification gate passes because both versions load identically. The same ambiguity applies to repeated list items.  \n   **Suggestion.** Use editor transaction mappings to disambiguate repeated matches where possible. Otherwise, treat ambiguous runs as ineligible for source restoration and show the resulting rewrite in the pre-save diff. Test deletion of both the first and second occurrence when their source bytes differ.\n\n2. **Category** edge-case · **Severity** high  \n   **Finding.** The gap rules leave hidden content placement undefined when its neighboring blocks are deleted, reordered, or split by an insertion. A standalone comment can shift to the wrong section, and a link definition can affect a reference elsewhere in the document. The round-trip gate can catch a changed link the editor represents, but it cannot catch a moved comment the editor discards.  \n   **Suggestion.** Define how hidden spans attach to surviving blocks and how they are retained when both neighbors disappear. Verify that each span is emitted exactly once in the original order. Add tests for comments at document boundaries, comments between deleted blocks, and reference definitions used elsewhere.\n\n3. **Category** approach · **Severity** medium  \n   **Finding.** Normalizing isolated list items can lose the parent list context, including indentation, continuation paragraphs, and ordered-list start values. That can make a one-item edit replace the entire list when the alignment groups it into an opaque run. Renumbering restored siblings can also change bytes the list acceptance criterion promises to preserve.  \n   **Suggestion.** Align items wit […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "correctness",
+          "file": "client/src/lib/markdownBlockPreserve.ts",
+          "line": 541,
+          "finding": "Two unused hidden gaps before the same piece: the second replaces the first, so a link definition or [//]: # comment is lost silently; neither the emission count nor the read-back check sees it.",
+          "suggestion": "Accumulate rescued bodies per insertion point and add a regression test with two hidden gaps around a deleted block.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "readability",
+          "file": "client/src/lib/markdownBlockPreserve.ts",
+          "line": 348,
+          "finding": "mergeUntouchedBlocks is one function of about 200 lines doing six jobs.",
+          "suggestion": "Split at the seams into named helpers.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/lib/markdownBlockPreserve.ts",
+          "line": 422,
+          "finding": "A group without original blocks records the whole file as its source and can trip the look-alike demotion.",
+          "suggestion": "Skip empty groups.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/lib/markdownBlockPreserve.ts",
+          "line": 444,
+          "finding": "markerNear walks into an adjacent list with a different marker, forcing the whole-document fallback.",
+          "suggestion": "Stop at a list boundary.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "client/src/lib/markdownSaveText.ts",
+          "line": 930,
+          "finding": "Per-block parsing blocks the main thread for about 3 s on the largest sampled file.",
+          "suggestion": "Optional threshold or busy state.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-07T22:36:43.301416+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "No architecture-rules block declared. Trailing-newline handling, hidden gaps inside kept groups and the new e2e spec were checked and are not findings."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "reversibility",
+          "file": "client/src/lib/markdownBlockPreserve.ts",
+          "line": null,
+          "finding": "Claim under doubt: Save never loses content the user did not change — Merging two blocks with hidden lines inside and after the span drops the later hidden line: its gap is counted as emitted but discarded when a rescued body is placed at the same spot.",
+          "suggestion": "Fixed: lines are counted when written, the following gap is kept, regression and exhaustive delete/join tests added.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/lib/markdownBlockPreserve.ts",
+          "line": null,
+          "finding": "Claim under doubt: An unchanged multi-block group copies its source safely — Inner gaps are rescued again, forcing the whole-document fallback.",
+          "suggestion": "Fixed: inner gaps of a copied range are marked used.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": ".shipwright/planning/iterate/2026-12-07-markdown-save-fidelity.md",
+          "line": null,
+          "finding": "Claim under doubt: Hidden content is never lost — Hidden lines inside an edited block are not in the editor's text and disappear.",
+          "suggestion": "Disclosed: claim narrowed to content between blocks, named under Out of Scope.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-07T22:45:38.546942+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "client/src/lib/markdownSaveText.ts:10` (import `./markdownEnvelope`)",
+          "line": null,
+          "finding": "composeMarkdownEnvelope` and `MarkdownEnvelope` are imported from `./markdownEnvelope`, but the rest of the diff (dialog, tests) still imports `splitMarkdownEnvelope` / `type MarkdownEnvelope` from `./markdownTiptap`, and no `markdownEnvelope.ts` is created in this diff. If that module doesn't already exist, this is a build break; if it exists separately, the same type is now imported from two modules, which risks type-identity mismatch for `env` passed between them.",
+          "suggestion": "Either add the `markdownEnvelope` module to the diff, or import `composeMarkdownEnvelope`/`MarkdownEnvelope` from `./markdownTiptap` exactly as the dialog does.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/lib/markdownBlockPreserve.ts` — the `dropped`/`hidden` index arithmetic in the `groups` loop",
+          "line": null,
+          "finding": "hidden` blocks are filtered out of `O.blocks` by index, but `groups` are computed from `parts` indices into the unfiltered `shown` array using only `dropped` (which counts removed-only ranges). A hidden original block that falls inside a mixed unequal region (where `p.a0 < p.a1` and `p.b0 < p.b1`) is not counted in `dropped`, so every subsequent group's `o0/o1` is shifted by the number of such hidden blocks, and original source bytes can be attributed to the wrong group — i.e., untouched lines replaced by a neighbour's bytes.",
+          "suggestion": "Compute `dropped` per-block (count hidden entries with index < p.a0) or build the group mapping against the filtered array directly, and add a test with a hidden block (e.g. an HTML comment block) adjacent to a user-edited block.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "client/src/lib/markdownBlockPreserve.ts` — `if (O.blocks.length === 0) return null;",
+          "line": null,
+          "finding": "When the core contains only content the editor does not represent (e.g. a body of pure HTML comments / XML-like blocks) plus a user edit elsewhere isn't possible, fine — but a core where every shown block is removed while only hidden content remains returns `null`, and the fallback (`restoreUntouchedTables` + editor output) silently drops those hidden lines, contradicting \"original-only content is always kept\".",
+          "suggestion": "In the `O.blocks.length === 0` case, if `current !== baseline` is not required here, return the original-with-gap text directly (or make the fallback path in `markdownSaveText` detect loss via its gate — it currently can't, since the gate compares editor meaning, not file bytes).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/lib/markdownBlockPreserve.ts` — rescue placement `pieces.findIndex((p) => (p.oStart ?? p.oEnd ?? -1) >= i)",
+          "line": null,
+          "finding": "For a piece with `oStart === undefined` but `oEnd` set (block removed/added at the end of a changed group), `oEnd` is used as a start position for placement, which is off by one in block-index space; hidden content can be attached before the piece that follows the one it should precede. Also, if no piece qualifies (`at === -1`) and the hidden gap is not at the document end, its content is appended to `tail`, i.e. moved to the end of the file.",
+          "suggestion": "Track the intended position explicitly on `Piece` rather than reusing `oEnd` as a start proxy, and assert in a test that hidden content adjacent to a removed-then-replaced block stays in place.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/markdown-editor.spec.ts:216-219",
+          "line": null,
+          "finding": "The edit is `End` + type on the paragraph containing \"Built with\" — in a hard-wrapped paragraph, `End` goes to the end of the visual line, not the paragraph, and the assertion afterwards is only \"diff visible + save works\". A regression that rewrote the whole document would still pass this test (the unit tests cover the byte-level claim, this e2e doesn't).",
+          "suggestion": "Assert the saved PUT body here too (mock the PUT as in `md-editor-untouched-blocks.spec.ts`), or at least assert the diff line count.  Notes on the positives: the unit tests run the real TipTap extensions and assert exact output bytes, including CRLF/mixed endings, list add/remove/renumber, look-alike blocks, and a seeded-random round — these would fail on a broken implementation. The no-edit fast path (`current === baseline → return file`) directly satisfies AC 1, and the read-back gate covers AC 4. `restoreUntouchedTables`'s now-exported `isPadded`/`padTable` are additive, no caller regression visible.  Overall assessment: the approach is sound and heavily tested, but the `markdownEnvelope` import and the group-index arithmetic for hidden blocks inside changed regions need to be resolved/verified before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-07T22:35:13.615270+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: bug\n  - Severity: high\n  - File: `client/src/lib/markdownSaveText.ts:10` (import `./markdownEnvelope`)\n  - Finding: `composeMarkdownEnvelope` and `MarkdownEnvelope` are imported from `./markdownEnvelope`, but the rest of the diff (dialog, tests) still imports `splitMarkdownEnvelope` / `type MarkdownEnvelope` from `./markdownTiptap`, and no `markdownEnvelope.ts` is created in this diff. If that module doesn't already exist, this is a build break; if it exists separately, the same type is now imported from two modules, which risks type-identity mismatch for `env` passed between them.\n  - Suggestion: Either add the `markdownEnvelope` module to the diff, or import `composeMarkdownEnvelope`/`MarkdownEnvelope` from `./markdownTiptap` exactly as the dialog does.\n\n- Category: bug\n  - Severity: medium\n  - File: `client/src/lib/markdownBlockPreserve.ts` — the `dropped`/`hidden` index arithmetic in the `groups` loop\n  - Finding: `hidden` blocks are filtered out of `O.blocks` by index, but `groups` are computed from `parts` indices into the *unfiltered* `shown` array using only `dropped` (which counts removed-only ranges). A hidden original block that falls inside a *mixed* unequal region (where `p.a0 < p.a1` and `p.b0 < p.b1`) is not counted in `dropped`, so every subsequent group's `o0/o1` is shifted by the number of such hidden blocks, and original source bytes can be attributed to the wrong group — i.e., untouched lines replaced by a neighbour's bytes.\n  - Suggestion: Compute `dropped` per-block (count hidden entries with index < p.a0) or build the group mapping against the filtered array directly, and add a test with a hidden block (e.g. an HTML comment block) adjacent to a user-edited block.\n\n- Category: edge-case\n  - Severity: medium\n  - File: `client/src/lib/markdownBlockPreserve.ts` — `if (O.blocks.length === 0) return null;`\n  - Finding: When the core contains *only* content the editor does not represent (e.g. a body of pure HTML  […truncated]\n\n[openai] 1. **Category** bug · **Severity** high · `client/src/lib/markdownBlockPreserve.ts:266`  \n   **Finding** When multiple hidden gaps map to the same surviving block, each assignment replaces the previous separator. For example, if paragraphs `A`, `REMOVE`, and `B` have an unused link definition on each side of `REMOVE`, deleting that paragraph silently drops the first definition. Both definitions are counted as emitted, and reparsing cannot detect the loss because neither definition is referenced.  \n   **Suggestion** Accumulate rescued gaps in source order at each insertion point. Verify the lines in the assembled output and add a regression test that deletes a block between two hidden gaps.\n\n2. **Category** spec · **Severity** medium · `client/src/lib/markdownBlockPreserve.ts:152`  \n   **Finding** Editing one of two paragraphs that render identically can rewrite the untouched paragraph. For example, take `same words\\nhere` and `same words here`, separated by a distinct paragraph. Editing the second copy reduces the count of the old text, so this branch discards the first copy’s source mapping even though the intervening paragraph identifies which copy survived. The untouched hard wrap is then lost.  \n   **Suggestion** Evaluate ambiguity within the ranges bounded by matched blocks. Keep source mappings when those anchors uniquely identify the surviving copy.\n\n3. **Category** spec · **Severity** medium · `client/src/lib/markdownBlockPreserve.ts:225`  \n   **Finding** An edited table preserves unchanged rows only when it has the same row count and is classified as unaligned. Widening one cell in an aligned table can therefore rewrite every row’s padding, and inserting or deleting a row can rewrite untouched rows throughout a compact table. Even the unchanged rows selected for reuse lose their original line endings in a mixed-ending file because the branch strips their `\\r` and later applies the file’s default ending.  \n   **Suggestion** Align baseline and cu […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T22:59:41.312825+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/lib/markdownSaveText.ts",
+          "reason": "With no edit the file is returned as it was. With an edit, unchanged blocks are copied from the original source and hidden lines between blocks are never dropped. A part that cannot be kept safely is written as editor output into the same string the pre-save diff renders and Save writes, so the diff shows it as changed.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T22:33:37.932099+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-07T22:33:38.105029+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

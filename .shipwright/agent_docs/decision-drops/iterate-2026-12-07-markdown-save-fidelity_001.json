@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-07-markdown-save-fidelity",
+  "date": "2026-12-07",
+  "section": "Iterate — bug: markdown save fidelity",
+  "title": "Editor save keeps the original source of unchanged blocks",
+  "context": "The rich-text editor serializer normalises markdown, so saving one edit rewrote untouched parts of the file and buried the edit in the pre-save diff.",
+  "decision": "Three-way merge by top-level block, list item and table row: unchanged units come from the original file. A result that does not read back as the edited document is discarded for the previous output.",
+  "consequences": "No edit saves byte for byte. Hidden lines inside a block the user changes are still dropped, and Review can take a few seconds on very large files.",
+  "rationale": "Block structure survives the serializer, lines do not, and a loss guard on written lines covers what a re-parse cannot see.",
+  "rejected": "Line-level diff3 (a rejoined paragraph cannot be paired); source positions on editor nodes (deep change to the editor schema).",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ""
+}
