@@ -2,7 +2,7 @@
  * TriageActionDialogs — shows the one action form the page was asked for
  * (triageActionContext). Everything is bound to the entry's own project.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useTriageDisplayItem, useTriageDrift } from "../../hooks/useTriage";
 import { FormDialog } from "../common/FormDialog";
@@ -48,7 +48,7 @@ export function TriageActionDialogs({ children }: { children: ReactNode }) {
   const request = state?.request;
   const n = state?.n;
   // Bound to its own form: a late answer never closes a newer one.
-  const close = useMemo(() => () => setState((s) => (s?.n === n ? null : s)), [n]);
+  const close = useCallback(() => setState((s) => (s?.n === n ? null : s)), [n]);
   useEffect(() => {
     if (state || !last.current) return;
     const { itemId, order } = last.current;

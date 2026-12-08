@@ -3,7 +3,7 @@
  * dialog with the file as a second column (iterate-2026-08-29-compliance-file-viewer).
  * Closing the file goes back to the panel or sheet; closing the dialog closes both.
  */
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
@@ -23,6 +23,8 @@ interface Props {
 }
 
 export function TriageDetailFileDialog({ projectId, path, title, returnFocus, onOpenChange, onCloseFile, children }: Props) {
+  // Set when only the file closes: the panel or sheet then takes the focus.
+  const toDetails = useRef(false);
   return (
     <Dialog.Root open onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -32,8 +34,7 @@ export function TriageDetailFileDialog({ projectId, path, title, returnFocus, on
           data-testid="triage-detail-modal"
           aria-describedby={undefined}
           onCloseAutoFocus={(e) => {
-            // Only the file closed: the panel or sheet takes the focus itself.
-            if (document.querySelector(".detail-frame")) return;
+            if (toDetails.current) return;
             e.preventDefault();
             document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(returnFocus)}"]`)?.focus();
           }}
@@ -50,7 +51,14 @@ export function TriageDetailFileDialog({ projectId, path, title, returnFocus, on
               {children}
             </div>
           </div>
-          <TriageFilePanel projectId={projectId} path={path} onClose={onCloseFile} />
+          <TriageFilePanel
+            projectId={projectId}
+            path={path}
+            onClose={() => {
+              toDetails.current = true;
+              onCloseFile();
+            }}
+          />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -9,6 +9,7 @@
 
 import { useCallback } from "react";
 import {
+  type QueryClient,
   useMutation,
   useQueries,
   useQuery,
@@ -39,6 +40,20 @@ const WRITE_AVAILABILITY_RETRY_MS = 1_000;
 
 const itemsKey = (projectId: string) => ["triage", "items", projectId] as const;
 const countsKey = ["triage", "counts"] as const;
+
+/** The longest a finished write waits for the reloaded list. */
+export const LIST_WAIT_MS = 8_000;
+
+/**
+ * Reloads the project's list. A write returns this, so it counts as pending
+ * until the list shows it; a list request that hangs frees the buttons anyway.
+ */
+function reloadList(qc: QueryClient, projectId: string): Promise<unknown> {
+  return Promise.race([
+    qc.invalidateQueries({ queryKey: itemsKey(projectId) }),
+    new Promise((done) => setTimeout(done, LIST_WAIT_MS)),
+  ]);
+}
 
 const DEGRADED_ORIGIN: TriageOrigin = { available: false, behind: null };
 
@@ -153,11 +168,10 @@ export function usePromoteTriageItem(projectId: string) {
   return useMutation<PromoteResult, Error, PromoteBody>({
     mutationKey: triageWriteKey(projectId, "promote"),
     mutationFn: (body) => promoteTriageItem(projectId, body),
-    // Returned, so the write counts as pending until the list shows it.
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: countsKey });
       void qc.invalidateQueries({ queryKey: ["external-tasks"] });
-      return qc.invalidateQueries({ queryKey: itemsKey(projectId) });
+      return reloadList(qc, projectId);
     },
   });
 }
@@ -169,7 +183,7 @@ export function useDismissTriageItem(projectId: string) {
     mutationFn: (body: StatusFlipBody) => dismissTriageItem(projectId, body),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: countsKey });
-      return qc.invalidateQueries({ queryKey: itemsKey(projectId) });
+      return reloadList(qc, projectId);
     },
   });
 }
@@ -181,7 +195,7 @@ export function useSnoozeTriageItem(projectId: string) {
     mutationFn: (body: StatusFlipBody) => snoozeTriageItem(projectId, body),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: countsKey });
-      return qc.invalidateQueries({ queryKey: itemsKey(projectId) });
+      return reloadList(qc, projectId);
     },
   });
 }
@@ -204,6 +218,6 @@ export function useAmendTriageItem(projectId: string) {
   return useMutation({
     mutationKey: triageWriteKey(projectId, "amend"),
     mutationFn: (body: AmendBody) => amendTriageItem(projectId, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: itemsKey(projectId) }),
+    onSuccess: () => reloadList(qc, projectId),
   });
 }

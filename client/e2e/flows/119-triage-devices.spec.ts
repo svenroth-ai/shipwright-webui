@@ -110,6 +110,14 @@ test.describe("triage with a mouse", { tag: ["@FR-01.38"] }, () => {
     await expect(page.getByTestId("triage-promote-modal")).toBeVisible();
     await shot(page, "1440-promote");
     await page.keyboard.press("Escape");
+    await expect(page.getByTestId("triage-promote-modal")).toHaveCount(0);
+    await page.getByTestId(`triage-item-${HIGH}`).hover();
+    await zone.getByTestId(`triage-snooze-menu-${HIGH}`).click();
+    await shot(page, "1440-snooze");
+    await page.keyboard.press("Escape");
+    await page.getByTestId("triage-filter-menu-trigger").click();
+    await shot(page, "1440-filters");
+    await page.keyboard.press("Escape");
 
     await expectPanel(page);
     await shot(page, "1440-detail");
@@ -133,9 +141,6 @@ test.describe("triage on a tablet held sideways", { tag: ["@FR-01.38"] }, () => 
     await open(page);
     await expectTouchClean(page, "1180 list");
     await shot(page, "1180-list");
-    await page.getByTestId(`triage-row-${HIGH}-more`).click();
-    await shot(page, "1180-menu");
-    await page.keyboard.press("Escape");
     await expectPanel(page);
     await expectTouchClean(page, "1180 detail");
     await shot(page, "1180-detail");
@@ -143,7 +148,7 @@ test.describe("triage on a tablet held sideways", { tag: ["@FR-01.38"] }, () => 
   });
 });
 
-for (const [name, viewport] of [["390", PHONE], ["820", TABLET]] as const) {
+for (const [name, viewport] of [["390", PHONE], ["820", TABLET], ["1180", TABLET_WIDE]] as const) {
   test.describe(`triage by touch at ${name}px`, { tag: ["@FR-01.38"] }, () => {
     test.use({ viewport, hasTouch: true, isMobile: true });
 
@@ -215,6 +220,7 @@ for (const [name, viewport] of [["390", PHONE], ["820", TABLET]] as const) {
     });
 
     test("details slide up; Fix now opens the New Task dialog filled in, no terminal", async ({ page }) => {
+      test.skip(name === "1180", "sideways: the details are a side panel, covered above");
       await open(page);
       const details = await openDetails(page, HIGH);
       await settled(page.locator(".sw-sheet").first());
