@@ -10,8 +10,11 @@
 import { useSearchParams } from "react-router-dom";
 
 import { SmartViewer } from "../components/external/SmartViewer";
+import { useKeyboardViewportFit } from "../hooks/useKeyboardViewportFit";
 
 export default function PreviewPage() {
+  // No shell here, so the editor needs the soft-keyboard flags set by this page.
+  useKeyboardViewportFit();
   const [params] = useSearchParams();
   const projectId = params.get("projectId");
   const path = params.get("path");

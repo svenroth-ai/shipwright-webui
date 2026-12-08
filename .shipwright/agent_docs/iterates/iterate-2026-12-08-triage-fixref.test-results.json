@@ -1,0 +1,95 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-08-triage-fixref",
+    "date": "2026-12-09",
+    "unit": {
+      "status": "passed",
+      "passed": 12624,
+      "skipped": 53,
+      "total": 12677
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 4,
+      "skipped": 0,
+      "total": 4
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "a dismissal that names the fix keeps the reference",
+          "disposition": "tested",
+          "evidence": "server/src/core/triage-store.fixref.test.ts::keeps the reference of a dismissal that names the fix PASSED"
+        },
+        {
+          "behavior": "any later status clears the reference",
+          "disposition": "tested",
+          "evidence": "server/src/core/triage-store.fixref.test.ts::clears the reference on any later status PASSED"
+        },
+        {
+          "behavior": "an append alone, a non-dismissal or a wrong type gives null",
+          "disposition": "tested",
+          "evidence": "server/src/core/triage-store.fixref.test.ts::is null on a card nobody closed as fixed + ignores a reference on a non-dismissal PASSED"
+        },
+        {
+          "behavior": "an unknown status leaves the reference alone",
+          "disposition": "tested",
+          "evidence": "server/src/core/triage-store.fixref.test.ts::is left alone by a status event with an unknown status PASSED"
+        },
+        {
+          "behavior": "a card closed by the real Python resolve reads the same in both languages",
+          "disposition": "tested",
+          "evidence": "server/src/core/triage-store.fixref.test.ts::reads a card the real Python resolve closed PASSED (native Windows)"
+        },
+        {
+          "behavior": "UI and Python producer interleaving agrees on the resolved item",
+          "disposition": "tested",
+          "evidence": "server/src/routes/triage-cli-routes.test.ts::interleaves a Python producer and UI transition PASSED (native Windows, 5 repeats)"
+        },
+        {
+          "behavior": "Triage page keeps working with the extra field",
+          "disposition": "tested",
+          "evidence": "F0.5 web: triage-amend + triage-deferred-envelope 4/4 PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 7,
+        "tested": 7,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 1,
+        "covered_acs": 1
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/triage-amend.spec.ts e2e/flows/triage-deferred-envelope.spec.ts",
+      "exit_code": 0,
+      "tests_run": 4,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\triage-fixref\\.shipwright\\runs\\iterate-2026-12-08-triage-fixref\\surface_verification.log",
+      "timestamp": "2026-12-08T23:10:32.913Z",
+      "attempts": 1,
+      "run_id": "iterate-2026-12-08-triage-fixref"
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-08-triage-fixref",
+    "commit": "5dc9f561caf74dc144c056499169a285bb319b68",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

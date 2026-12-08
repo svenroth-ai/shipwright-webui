@@ -28,7 +28,8 @@
  *     triage-amend-reader; byte-for-byte mirror of `triage.py`
  *     read_all_items` Pass 2, which loops one combined sorted list rather
  *     than two separate passes).
- *   - status overlay sets: status, ts, statusBy, statusReason, revisitAt
+ *   - status overlay (`triage-status-overlay.ts`) sets: status, ts, statusBy,
+ *     statusReason, revisitAt, fixRef
  *   - promotedTaskId only set when the status event carries a non-null value
  *   - amend overlay sets: title/detail/severity/kind (present fields only),
  *     suggestedPriority (on a severity amend), amendedBy, amendedAt — never
@@ -59,20 +60,16 @@
 
 import { statSync } from "node:fs";
 
-import type { TriageItem, TriageStatus } from "../types/triage.js";
+import type { TriageItem } from "../types/triage.js";
 import { AMENDED_AT_FIELD, AMENDED_BY_FIELD, tryApplyAmend } from "./triage-amend.js";
 import { applyDeferOverlay, utcToday } from "./triage-defer.js";
 import { readRawLines } from "./triage-raw.js";
+import { applyStatusEvent, STATUSES } from "./triage-status-overlay.js";
 import { outboxPathFor } from "./triage-paths.js";
 
 export { parseRawLines, readLocalRawLinesSplit } from "./triage-raw.js";
 
-export const STATUSES: ReadonlySet<TriageStatus> = new Set([
-  "triage",
-  "promoted",
-  "dismissed",
-  "snoozed",
-]);
+export { STATUSES };
 
 interface CacheEntry {
   /** mtime of the tracked `triage.jsonl`, or null when absent. */
@@ -142,6 +139,7 @@ export function resolveUnion(rawLines: Record<string, unknown>[]): TriageItem[] 
     item.statusBy = null;
     item.statusReason = null;
     item.promotedTaskId = null;
+    item.fixRef = null;
     // Revisit semantics belong only to a valid `snoozed` status event — a
     // hand-edited append must not acquire park semantics (mirrors Python).
     item.revisitAt = null;
@@ -176,36 +174,7 @@ export function resolveUnion(rawLines: Record<string, unknown>[]): TriageItem[] 
       continue;
     }
 
-    const newStatus = raw.newStatus;
-    if (typeof newStatus === "string" && STATUSES.has(newStatus as TriageStatus)) {
-      item.status = newStatus;
-    }
-    // Per-field overlay is byte-identical to the pre-union single-pass port
-    // (AC5: existing single-file behavior unchanged). The ONLY new behavior
-    // is the union source + the (ts, file-order) ordering above — NOT the
-    // per-line overlay semantics. The typeof guards also keep the webui's
-    // stricter `TriageItem` type contract (ts: string; promotedTaskId:
-    // string | null) intact for malformed-but-tolerated status events, where
-    // Python's verbatim `raw.get(...)` would leak a non-string through.
-    const overlayTs = raw.ts;
-    if (typeof overlayTs === "string") {
-      item.ts = overlayTs;
-    }
-    item.statusBy = (raw.by as string | null | undefined) ?? null;
-    item.statusReason = (raw.reason as string | null | undefined) ?? null;
-    // A valid `snoozed` flip takes its supplied revisit date; any other flip
-    // (un-park/dismiss/promote) clears it, even if a hand-edited event
-    // illegally carries park semantics on a non-snoozed status.
-    const revisit = raw.revisitAt;
-    item.revisitAt =
-      newStatus === "snoozed" && typeof revisit === "string" ? revisit : null;
-    const promoted = raw.promotedTaskId;
-    // Only a non-null promotedTaskId overrides (null/absent keep the prior
-    // value); non-strings are coerced to preserve the string|null contract.
-    if (promoted !== undefined && promoted !== null) {
-      item.promotedTaskId =
-        typeof promoted === "string" ? promoted : String(promoted);
-    }
+    applyStatusEvent(item, raw);
   }
 
   return Array.from(resolved.values()) as unknown as TriageItem[];
