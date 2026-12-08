@@ -1,0 +1,321 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-08-campaign-board-state",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T14:52:25.708929+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "The loop-hold \"done lowering\" lives in `routes/campaigns.ts` (step 2: \"route test\"). If any other consumer of campaign data (API variants, export, other lanes) reads the store directly, they'll see un-lowered `complete` counts — the fix becomes route-specific.",
+          "suggestion": "Implement the hold overlay in `campaign-store.ts` (or `campaign-worktree-merge.ts`) so the merged store is already correct, and let the route be a thin pass-through. If a second consumer genuinely doesn't exist today, note that in the plan so future consumers inherit correct data.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "Removing the 6h stale window for loop holds (rationale: \"an open PR stays open\") means a crashed/hung loop leaves a unit permanently `claimed|running` and the campaign never finishes — the exact \"visible forever\" symptom this bug is about, now via a different path.",
+          "suggestion": "Keep a stale window for `claimed`/`running` (no PR exists yet at claim time; a loop that died before pushing can't recover silently) while exempting `built|reviewed|merging` (PR visible). Alternatively document a manual recovery path. At minimum add a test for \"loop died with unit in `running`.\"",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "AC1 says \"worktree order, then main-only units\" — but unit orders can differ between copies (units added later, reordered). The rendering order may jump between sessions depending on which copy leads. Also \"spec path: main copy when present\" combined with lifecycle-complete check (\"a copy that says so knows every unfinished unit\") means main saying complete while worktree has new units downgrades to active — verify that's the intended reading of AC5.",
+          "suggestion": "Pin an explicit ordering rule (e.g., worktree order when worktree exists, main appended) and add a test with divergent orderings; confirm the lifecycle downgrade case is desired.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security |",
+          "file": null,
+          "line": null,
+          "finding": "Reading `<root>/.worktrees/campaign-<slug>/...` derived from folder names expands the file-read surface. The plan mentions \"realpath-contained\" for the campaigns dir, which is good; ensure the slug used to construct the worktree path is validated (charset check) before path joining, not just realpath-verified after.",
+          "suggestion": "Validate `slug` against `^[a-z0-9-]+$` (or equivalent) at path construction; keep the realpath containment check as defense in depth.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "Worktree can be deleted or be mid-write while `readCampaigns` runs (campaign finishing deletes its worktree, or git operations). A torn read of worktree `status.json` could throw and break the whole lane read.",
+          "suggestion": "Treat unreadable/malformed worktree campaign files as \"worktree copy absent\" (log, skip), never fail the whole `readCampaigns`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "AC6/events-only is time-dependent (3-day window, `lastEventAt`). The Playwright spec (step 5) must inject a controlled `lastEventAt`; otherwise the test flakes depending on fixture data age.",
+          "suggestion": "Have the e2e spec seed both a fresh (<3d) and a stale (>3d) events-only campaign via fixture, and assert lane membership / `active` label for both.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency |",
+          "file": null,
+          "line": null,
+          "finding": "Launch branches (AC7) change `campaign-branch.ts` / `campaign-step-branch.ts` existence checks to include the worktree — but launching a worktree-only campaign presumably also needs to write to (or resolve) the main-checkout campaign folder on completion. The plan only touches the existence check.",
+          "suggestion": "Verify what launch does after existence: does it write status back to the main path, and does that path exist for a worktree-only campaign? If not, AC7 may need a resolution step, not just a check.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach |",
+          "file": null,
+          "line": null,
+          "finding": "campaign-spec-meta.ts` extraction is purely to dodge the 300-line limit and creates a module with one consumer. Acceptable, but consider folding `deriveSpecMeta` into the new `campaign-worktree-merge.ts` if cohesion allows, avoiding a third new file.",
+          "suggestion": "Optional; not a blocker.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T14:38:41.959699+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category:** risk | **Severity:** medium\n  **Finding:** The loop-hold \"done lowering\" lives in `routes/campaigns.ts` (step 2: \"route test\"). If any other consumer of campaign data (API variants, export, other lanes) reads the store directly, they'll see un-lowered `complete` counts — the fix becomes route-specific.\n  **Suggestion:** Implement the hold overlay in `campaign-store.ts` (or `campaign-worktree-merge.ts`) so the merged store is already correct, and let the route be a thin pass-through. If a second consumer genuinely doesn't exist today, note that in the plan so future consumers inherit correct data.\n\n- **Category:** edge-case | **Severity:** medium\n  **Finding:** Removing the 6h stale window for loop holds (rationale: \"an open PR stays open\") means a crashed/hung loop leaves a unit permanently `claimed|running` and the campaign never finishes — the exact \"visible forever\" symptom this bug is about, now via a different path.\n  **Suggestion:** Keep a stale window for `claimed`/`running` (no PR exists yet at claim time; a loop that died before pushing can't recover silently) while exempting `built|reviewed|merging` (PR visible). Alternatively document a manual recovery path. At minimum add a test for \"loop died with unit in `running`.\"\n\n- **Category:** edge-case | **Severity:** low\n  **Finding:** AC1 says \"worktree order, then main-only units\" — but unit orders can differ between copies (units added later, reordered). The rendering order may jump between sessions depending on which copy leads. Also \"spec path: main copy when present\" combined with lifecycle-complete check (\"a copy that says so knows every unfinished unit\") means main saying complete while worktree has new units downgrades to active — verify that's the intended reading of AC5.\n  **Suggestion:** Pin an explicit ordering rule (e.g., worktree order when worktree exists, main appended) and add a test with divergent orderings; confirm the lifecycle downgrade case is des […truncated]\n\n[openai] 1. **Risk · High — Launch must use the checkout that owns the campaign.** Extending the existence check alone can let a worktree-only campaign pass validation while the launcher still resolves its campaign files or step specs relative to the main checkout. Carry the resolved checkout and campaign directory through both launch paths. Test that autonomous and one-step launches open the campaign files from the expected checkout.\n\n2. **Edge case · Medium — The lifecycle merge rule is ambiguous.** “Knows every unfinished unit” could let a `complete` copy hide a campaign even when that copy lists an unfinished unit, and the fallback could promote a main-only `draft` to `active`. Define which completion evidence wins when the copies disagree. Preserve `draft` for main-only campaigns and test a completed main copy alongside a worktree that adds an unfinished unit.\n\n3. **Risk · Medium — Residual loop state can keep a finished campaign visible.** The overlay has no expiry, and leftover `held` or `failed` state can downgrade a unit explicitly recorded as `merged` when its completion event is absent from the local log. Preserve the distinction between `merged` and `complete` until the overlay is applied, and define whether explicit merge evidence overrides loop state. Test the chosen precedence with a retained worktree and a missing completion event.\n\n4. **Edge case · Medium — The three-day rule needs a refresh trigger.** A selector can correctly filter an expired campaign when called, but an idle board can keep the card visible if nothing reruns the selector. Verify that existing polling or timed recomputation covers expiry. If it does, reuse it. Test expiry while the board stays open.\n\n5. **Security · Medium — Apply path containment to launch as well as discovery.** The plan mentions realpath containment for reads, while the launch changes mention only existence checks. Use the same contained resolver for both. Check that the resolved campaign directory stays und […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/core/campaign-events.ts",
+          "line": 239,
+          "finding": "delivered-by-event assumes the completion event reaches the main checkout only with the merged PR.",
+          "suggestion": "Verified on three running campaigns: no unmerged unit has an event in the main log. Rule kept.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/core/campaign-loop-state.ts",
+          "line": 214,
+          "finding": "A hold without a timestamp never aged out.",
+          "suggestion": "Fixed: ages by the loop-state file's last write; test added.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "server/src/core/campaign-worktree-merge.ts",
+          "line": 47,
+          "finding": "Progress rule duplicated.",
+          "suggestion": "Fixed: campaign-progress.ts used by merge, events and overlay.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/launch/campaign-step-branch.ts",
+          "line": 92,
+          "finding": "Step launch does not apply the hold overlay.",
+          "suggestion": "Kept: launchability is the scheduler's verdict from the loop state; documented in the spec.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T14:55:18.390246+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T14:56:45.726060+00:00",
+      "disposition": "no migration, async or concurrency code, cross-plugin import or irreversible operation in the diff",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "diff-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "server/src/external/launch/campaign-branch.ts:83 / campaign-step-branch.ts:92 (`hasCampaignDir(resolved.projectRoot, slug)`)",
+          "line": null,
+          "finding": "The old guard checked the campaign dir inside `resolved.absolute` — the campaigns dir resolved by `resolveCampaignsDir` for the project. The new `hasCampaignDir` hardcodes `.shipwright/planning/iterate/campaigns` under the project root. If `resolveCampaignsDir` can resolve to a non-default location for any project, those campaigns now fail the existence check with `campaign_not_found`.",
+          "suggestion": "Verify `resolveCampaignsDir` always yields the default path; if not, pass the resolved dir into the check or have `hasCampaignDir` consult the same resolver.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/campaign-loop-state.ts:190 (`if (fixedSlug) collectHold(...)`)",
+          "line": null,
+          "finding": "collectHold` only runs for worktree loops (`fixedSlug` set), so a `built`/`held` hold in a main-checkout loop_state.json never lowers a premature `complete` (root cause 4 can also occur for campaigns without a worktree). The spec's AC4 is not conditioned on the presence of a worktree.",
+          "suggestion": "Also collect holds from the main-checkout loop file (the `spec_path` branch), or document why main-checkout campaigns can't have premature completes.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "server/src/core/campaign-loop-overlay.ts:39 (`recomputeProgress(camp, (s) => !(lowered.has(s.id) && s.status === \"in_progress\"))`)",
+          "line": null,
+          "finding": "Only lowered `in_progress` steps are excluded from `nextPending`; a lowered `failed`/`escalated` step is still offered as the \"next thing to launch\", which contradicts the in-file comment (\"a unit waiting for its merge is not the next thing to launch\" only half-applies). Also a lowered `escalated` step can become `nextPending` while the card shows it escalated.",
+          "suggestion": "Confirm intended (an operator may genuinely want to relaunch a failed unit); if not, exclude lowered failed/escalated too.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "server/src/core/campaign-worktree-merge.ts:53 (`commit: winner.commit ?? wt.commit ?? main.commit`)",
+          "line": null,
+          "finding": "When main wins on status but has no commit and the worktree does, the step shows a worktree commit for a status taken from main — a mixed claim whose `statusSource` says `status_json` but commit comes from the other copy. Cosmetic/provenance-level, no functional break, but the \"status is a claim with a basis\" contract is weakened.",
+          "suggestion": "Take `commit` from the same winner as `status`, falling back to the other copy only when the winner has none (current fallback order already does this — consider recording which copy supplied the commit, or accept as-is).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/src/lib/campaignsApi.selectors.test.ts:150–166",
+          "line": null,
+          "finding": "The `eventsQuiet` selector tests cover true/false/absent and the lifecycle label, but there is no test that a quiet campaign reappears when a new event arrives (server flips `eventsQuiet` back to false) — i.e., the \"hidden until its next completed unit\" limitation is untested at the selector level.",
+          "suggestion": "Not blocking; the behavior is implied by `!c.eventsQuiet`, but a one-line test would pin it.  Positives worth noting: the worktree merge rules (complete-wins, pending-stale-worktree) are each pinned by dedicated tests; the `merged` normalisation covers both status.json and the campaign.md table; the hold expiry uses the loop-file mtime fallback and is bounded at 7 days; `hasCampaignDir` keeps the realpath-containment guard for the new worktree path so the launch command can't escape the root; the e2e spec exercises the composed route against a real seeded tree, so it would fail on a broken implementation (union counts, hidden finished/quiet cards, per-step statuses all asserted).  Overall assessment: ship-with-fixes — the implementation covers all seven ACs with real tests; the findings above are boundary and provenance refinements, the launch-dir divergence being the only one I'd want confirmed before merge.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "line `server/src/core/campaign-store.ts",
+          "line": 147,
+          "finding": "A recognized JSON status masks `merged` in `campaign.md`. If the table says `merged` and `status.json` still says `complete`, the step loses its delivery proof and a lingering `merging` hold can take it out of the done count. The two AC3 tests exercise each source independently, so both pass with this defect.",
+          "suggestion": "Treat `merged` in either source as delivery proof and resolve the step to `complete`. Add a test with conflicting sources and a live hold.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "line `server/src/core/campaign-loop-overlay.ts",
+          "line": 41,
+          "finding": "The next-step filter only excludes units that this pass lowered from `complete` to `in_progress`. If unit A still says `pending` in the planning files but has a `built` hold past the attach window, the route can offer A as `nextPending` even though it is awaiting merge. A launchable unit B later in the list is passed over.",
+          "suggestion": "Exclude units with a current pre-merge hold from next-step selection regardless of their incoming status. Test a pending unit with an aged `built` hold followed by an eligible unit.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "security",
+          "file": "line `server/src/core/campaign-worktree-merge.ts",
+          "line": 27,
+          "finding": "The new launch check widens realpath containment from the campaigns directory to the entire checkout. A campaign slug implemented as a symlink to an unrelated directory inside the checkout can now pass autonomous launch validation, where the previous guard rejected it.",
+          "suggestion": "In each checkout, resolve the campaigns directory, verify that it stays within the checkout, and require the resolved slug directory to stay within that campaigns directory. Cover an in-checkout symlink that escapes the campaigns directory.  Overall assessment: ship-with-fixes. The merge strategy is sound, but delivery proof, next-step selection, and launch containment need correction. The launch test verifies command generation in dry-run mode, so actual execution for a worktree-only campaign remains unverified by that test.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T14:56:45.552476+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] - Category: regression\n- Severity: medium\n- File: server/src/external/launch/campaign-branch.ts:83 / campaign-step-branch.ts:92 (`hasCampaignDir(resolved.projectRoot, slug)`)\n- Finding: The old guard checked the campaign dir inside `resolved.absolute` — the campaigns dir resolved by `resolveCampaignsDir` for the project. The new `hasCampaignDir` hardcodes `.shipwright/planning/iterate/campaigns` under the project root. If `resolveCampaignsDir` can resolve to a non-default location for any project, those campaigns now fail the existence check with `campaign_not_found`.\n- Suggestion: Verify `resolveCampaignsDir` always yields the default path; if not, pass the resolved dir into the check or have `hasCampaignDir` consult the same resolver.\n\n- Category: edge-case\n- Severity: low\n- File: server/src/core/campaign-loop-state.ts:190 (`if (fixedSlug) collectHold(...)`)\n- Finding: `collectHold` only runs for worktree loops (`fixedSlug` set), so a `built`/`held` hold in a main-checkout loop_state.json never lowers a premature `complete` (root cause 4 can also occur for campaigns without a worktree). The spec's AC4 is not conditioned on the presence of a worktree.\n- Suggestion: Also collect holds from the main-checkout loop file (the `spec_path` branch), or document why main-checkout campaigns can't have premature completes.\n\n- Category: bug\n- Severity: low\n- File: server/src/core/campaign-loop-overlay.ts:39 (`recomputeProgress(camp, (s) => !(lowered.has(s.id) && s.status === \"in_progress\"))`)\n- Finding: Only lowered `in_progress` steps are excluded from `nextPending`; a lowered `failed`/`escalated` step is still offered as the \"next thing to launch\", which contradicts the in-file comment (\"a unit waiting for its merge is not the next thing to launch\" only half-applies). Also a lowered `escalated` step can become `nextPending` while the card shows it escalated.\n- Suggestion: Confirm intended (an operator may genuinely want to relaunch a failed unit); if not, exclud […truncated]\n\n[openai] - **Category:** spec\n- **Severity:** medium\n- **File:line** `server/src/core/campaign-store.ts:147`\n- **Finding:** A recognized JSON status masks `merged` in `campaign.md`. If the table says `merged` and `status.json` still says `complete`, the step loses its delivery proof and a lingering `merging` hold can take it out of the done count. The two AC3 tests exercise each source independently, so both pass with this defect.\n- **Suggestion:** Treat `merged` in either source as delivery proof and resolve the step to `complete`. Add a test with conflicting sources and a live hold.\n\n- **Category:** bug\n- **Severity:** medium\n- **File:line** `server/src/core/campaign-loop-overlay.ts:41`\n- **Finding:** The next-step filter only excludes units that this pass lowered from `complete` to `in_progress`. If unit A still says `pending` in the planning files but has a `built` hold past the attach window, the route can offer A as `nextPending` even though it is awaiting merge. A launchable unit B later in the list is passed over.\n- **Suggestion:** Exclude units with a current pre-merge hold from next-step selection regardless of their incoming status. Test a pending unit with an aged `built` hold followed by an eligible unit.\n\n- **Category:** security\n- **Severity:** medium\n- **File:line** `server/src/core/campaign-worktree-merge.ts:27`\n- **Finding:** The new launch check widens realpath containment from the campaigns directory to the entire checkout. A campaign slug implemented as a symlink to an unrelated directory inside the checkout can now pass autonomous launch validation, where the previous guard rejected it.\n- **Suggestion:** In each checkout, resolve the campaigns directory, verify that it stays within the checkout, and require the resolved slug directory to stay within that campaigns directory. Cover an in-checkout symlink that escapes the campaigns directory.\n\n**Overall assessment: ship-with-fixes.** The merge strategy is sound, but delivery proof, next-step  […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T14:53:43.894964+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/core/campaign-worktree-merge.ts",
+          "reason": "Union of worktree and main units; a pending or stale copy never overrides a more advanced status.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/core/campaign-loop-overlay.ts",
+          "reason": "merged normalises to complete; a held complete unit is lowered unless delivery is proven. Doubt: a hold without a timestamp never ages out.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/core/campaign-events.ts",
+          "reason": "Finished campaigns are hidden; events-only ones go quiet after 3 days.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T14:52:12.042716+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T14:38:41.820017+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

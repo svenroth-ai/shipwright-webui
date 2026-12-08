@@ -41,6 +41,7 @@ import {
   lockUnavailable,
   releaseQuietly,
 } from "../core/campaign-route-helpers.js";
+import { applyLoopOverlay } from "../core/campaign-loop-overlay.js";
 import { createCampaignReadinessRoutes } from "./campaigns-readiness.js";
 import {
   getDefaultDismissedStore,
@@ -153,27 +154,9 @@ export function createCampaignsRoutes(deps: CampaignRoutesDeps): Hono {
     try {
       loop = readLoopRunState(pathRes.projectRoot, Date.now());
     } catch {
-      loop = { attachedSlugs: new Set(), runningStepIdsBySlug: new Map() };
+      loop = { attachedSlugs: new Set(), runningStepIdsBySlug: new Map(), heldBySlug: new Map(), awaitingMergeBySlug: new Map() };
     }
-    for (const camp of campaigns) {
-      // Per-step overlay (live board feedback): a live loop unit marks its step
-      // in_progress on the board even before the producer writes status.json
-      // in_progress (monorepo follow-up trg-9edbab4d). Only pending →
-      // in_progress; status.json stays authoritative for complete/failed/
-      // escalated, so done/total/nextPending are untouched.
-      const running = loop.runningStepIdsBySlug.get(camp.slug);
-      if (running) {
-        for (const s of camp.steps) {
-          if (s.status === "pending" && running.has(s.id)) s.status = "in_progress";
-        }
-      }
-      // Attached-run guard (double-launch, FR-01.33): a live loop unit for the
-      // slug OR any in_progress step (the overlay above + the future
-      // producer-side status.json signal).
-      camp.attachedRun =
-        loop.attachedSlugs.has(camp.slug) ||
-        camp.steps.some((s) => s.status === "in_progress");
-    }
+    applyLoopOverlay(campaigns, loop);
     // Board-dismiss annotation (iterate-2026-06-12): a webui-owned operator
     // quittance, NOT a producer status. Annotate (don't filter) so the client's
     // reversible "show dismissed / restore" UX works off one GET. Lock-free

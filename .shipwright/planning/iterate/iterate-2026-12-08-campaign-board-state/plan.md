@@ -1,0 +1,7 @@
+Goal: Campaigns lane shows real units and progress; finished campaigns leave the lane
+Reason: Observed on two projects 2026-12-08
+Reference: .shipwright/planning/iterate/2026-12-08-campaign-board-state-miniplan.md
+AC item: {"confirmed": false, "decided_by": "code", "kind": "add", "new_text": "While a campaign runs, the Campaigns lane lists every unit of the campaign, including units added after it started, and never takes back progress it already knows about.", "owner_fr": "FR-01.33"}
+AC item: {"confirmed": false, "decided_by": "code", "kind": "add", "new_text": "A unit whose pull request is merged counts as done, and a unit still waiting for its merge does not count as done.", "owner_fr": "FR-01.33"}
+AC item: {"confirmed": false, "decided_by": "code", "kind": "add", "new_text": "A finished campaign leaves the Campaigns lane without anyone dismissing it; a campaign known only from the completion history leaves after three days without a new completed unit.", "owner_fr": "FR-01.33"}
+AC decisions: [{"ac": "FR-01.33.new", "mode": "auto", "answer": "auto", "kind": "add", "answered_via": "none", "decided_by": "code", "confirmed": false}, {"ac": "FR-01.33.new", "mode": "auto", "answer": "auto", "kind": "add", "answered_via": "none", "decided_by": "code", "confirmed": false}, {"ac": "FR-01.33.new", "mode": "auto", "answer": "auto", "kind": "add", "answered_via": "none", "decided_by": "code", "confirmed": false}]

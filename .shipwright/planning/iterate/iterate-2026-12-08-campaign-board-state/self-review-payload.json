@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"AC1-AC7 implemented; lane components untouched."},
+{"name":"Error Handling","verdict":"pass","note":"Per-campaign isolation for both copies; torn loop state and unreadable folders contribute nothing."},
+{"name":"Security Basics","verdict":"pass","note":"Worktree folders resolved via the slug pattern plus realpath containment; launch still validates the slug."},
+{"name":"Test Quality","verdict":"pass","note":"Real temp trees through the real route; 17 new tests were red before the fix."},
+{"name":"Performance Basics","verdict":"pass","note":"Measured 130-450 ms per request on the two real projects."},
+{"name":"Naming & Structure","verdict":"pass","note":"New modules under core; every source file under 300 lines."},
+{"name":"Affected Boundaries","verdict":"pass","note":"status.json, campaign.md, loop_state.json and events round-trip from disk through the route."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"scan_test_hygiene: no findings."}
+]}

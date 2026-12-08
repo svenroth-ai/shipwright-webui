@@ -21,7 +21,7 @@
  * rather than throwing.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 
 import { listCampaignWorktrees, loopStatePathFor } from "./campaign-worktree-root.js";
 
@@ -66,6 +66,27 @@ const LIVE_STATUSES: ReadonlySet<string> = new Set([
   "merging",
 ]);
 
+export type HeldStatus = "in_progress" | "failed" | "escalated";
+
+/** What a unit the loop has NOT merged yet shows instead of `complete`. */
+const HELD_AS: ReadonlyMap<string, HeldStatus> = new Map<string, HeldStatus>([
+  ["claimed", "in_progress"],
+  ["running", "in_progress"],
+  ["built", "in_progress"],
+  ["reviewed", "in_progress"],
+  ["merging", "in_progress"],
+  ["held", "escalated"],
+  ["failed", "failed"],
+]);
+
+/** Built, only the merge is missing: never the next unit to launch. */
+const AWAITING_MERGE: ReadonlySet<string> = new Set(["built", "reviewed", "merging"]);
+
+/** Far longer than the attach window (an open PR stays open for days), but bounded
+ *  so an abandoned loop cannot keep a campaign on the board for good. A unit
+ *  without its own timestamp ages by the loop-state file's last write. */
+const HOLD_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
 interface LoopState {
   kind?: unknown;
   units?: unknown;
@@ -107,6 +128,8 @@ function isLive(startedAt: unknown, nowMs: number, windowMs: number): boolean {
  *   - `runningStepIdsBySlug` — slug → set of live unit `id`s (== campaign step
  *     ids, e.g. `D1`). Drives the per-step board overlay (this iterate). A live
  *     unit without an `id` contributes to `attachedSlugs` but no step id.
+ *   - `heldBySlug`           — worktree loops only: unit id → what an unmerged
+ *     unit shows. Never feeds the double-launch guard.
  * Both come from ONE read so the guard and the overlay can never disagree on a
  * torn-read boundary. ∅ snapshot when the file is missing, torn, not a
  * `sub_iterate` loop, or has no live unit.
@@ -114,6 +137,8 @@ function isLive(startedAt: unknown, nowMs: number, windowMs: number): boolean {
 export interface LoopRunState {
   attachedSlugs: Set<string>;
   runningStepIdsBySlug: Map<string, Set<string>>;
+  heldBySlug: Map<string, Map<string, HeldStatus>>;
+  awaitingMergeBySlug: Map<string, Set<string>>;
 }
 
 export function readLoopRunState(
@@ -124,7 +149,7 @@ export function readLoopRunState(
   const runningStepIdsBySlug = new Map<string, Set<string>>();
   // One wrapper over two mutable collections: every early return yields the
   // still-empty snapshot; the final return yields the populated one.
-  const snapshot: LoopRunState = { attachedSlugs, runningStepIdsBySlug };
+  const snapshot: LoopRunState = { attachedSlugs, runningStepIdsBySlug, heldBySlug: new Map(), awaitingMergeBySlug: new Map() };
   const windowMs = staleWindowMs();
 
   // A campaign with its own worktree keeps its state THERE (the slug is the
@@ -166,7 +191,9 @@ function collectLive(
   if (state.kind !== "sub_iterate" || !Array.isArray(state.units)) return;
 
   for (const u of state.units as LoopUnit[]) {
-    if (!u || typeof u.status !== "string" || !LIVE_STATUSES.has(u.status)) continue;
+    if (!u || typeof u.status !== "string") continue;
+    if (fixedSlug) collectHold(u, file, fixedSlug, snapshot, nowMs);
+    if (!LIVE_STATUSES.has(u.status)) continue;
     let slug = fixedSlug;
     if (!slug) {
       if (typeof u.spec_path !== "string") continue;
@@ -184,6 +211,27 @@ function collectLive(
       ids.add(u.id);
     }
   }
+}
+
+function fileWrittenAt(file: string): string | undefined {
+  try {
+    return statSync(file).mtime.toISOString();
+  } catch {
+    return undefined;
+  }
+}
+
+function collectHold(u: LoopUnit, file: string, slug: string, snapshot: LoopRunState, nowMs: number): void {
+  const shown = HELD_AS.get(u.status as string);
+  if (!shown || typeof u.id !== "string" || !u.id) return;
+  if (!isLive(u.started_at ?? u.claimed_at ?? fileWrittenAt(file), nowMs, HOLD_MAX_AGE_MS)) return;
+  let held = snapshot.heldBySlug.get(slug);
+  if (!held) snapshot.heldBySlug.set(slug, (held = new Map()));
+  held.set(u.id, shown);
+  if (!AWAITING_MERGE.has(u.status as string)) return;
+  let waiting = snapshot.awaitingMergeBySlug.get(slug);
+  if (!waiting) snapshot.awaitingMergeBySlug.set(slug, (waiting = new Set()));
+  waiting.add(u.id);
 }
 
 /**
