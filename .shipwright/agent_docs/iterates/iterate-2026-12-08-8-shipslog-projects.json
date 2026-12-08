@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-08-8-shipslog-projects",
-  "date": "2026-12-08T23:00:19.918996Z",
+  "date": "2026-12-08T23:12:26.921058Z",
   "event_at": "2026-12-08T22:04:09.548917+00:00",
   "type": "change",
   "complexity": "medium",
@@ -79,7 +79,12 @@
     "timestamp": "2026-12-08T22:54:57.950Z",
     "attempts": 1
   },
-  "declared_removals": [],
+  "declared_removals": [
+    {
+      "path": "client/src/components/common/FormDialog.tsx",
+      "reason": "One line from PR 708 (the Sheet opening tag) is extended with describedBy; its fit and pinned arguments are unchanged, nothing of main's behaviour is removed."
+    }
+  ],
   "exemptions": {
     "count": 0,
     "items": []

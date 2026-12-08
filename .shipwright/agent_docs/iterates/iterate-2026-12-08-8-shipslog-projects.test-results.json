@@ -87,11 +87,17 @@
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--8\\.shipwright\\runs\\iterate-2026-12-08-8-shipslog-projects\\surface_verification.log",
       "timestamp": "2026-12-08T22:54:57.950Z",
       "attempts": 1
-    }
+    },
+    "declared_removals": [
+      {
+        "path": "client/src/components/common/FormDialog.tsx",
+        "reason": "One line from PR 708 (the Sheet opening tag) is extended with describedBy; its fit and pinned arguments are unchanged, nothing of main's behaviour is removed."
+      }
+    ]
   },
   "source_state": {
     "run_id": "iterate-2026-12-08-8-shipslog-projects",
-    "commit": "8e8eea9ad9a4ab6aa3079afe97a1ddef08b15a62",
+    "commit": "c786008e8e1313eddc13ecfe5774626951b5f5d7",
     "dirty": false,
     "base": null,
     "release": null
