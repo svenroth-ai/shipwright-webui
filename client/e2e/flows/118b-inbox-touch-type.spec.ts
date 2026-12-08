@@ -127,3 +127,34 @@ test.describe("question details with a mouse", { tag: ["@FR-01.38"] }, () => {
     expect(await tile(page)).toBe("rgb(228, 223, 218)");
   });
 });
+
+for (const width of [820, 1180]) {
+  test.describe(`tablet row dialogs at ${width}`, { tag: ["@FR-01.38"] }, () => {
+    test.use({ viewport: { width, height: width === 820 ? 1180 : 820 }, hasTouch: true, isMobile: true });
+
+    test("Decline has its subtitle and a finger-sized close button", async ({ page }) => {
+      await open(page);
+      await page.getByTestId("inbox-row-item-1-more").click();
+      await page.getByTestId("inbox-row-item-1-menu-decline").click();
+      const dialog = page.getByRole("dialog", { name: "Decline" });
+      await expect(dialog).toHaveAccessibleDescription("Nothing is sent until you press Decline.");
+      const close = dialog.getByRole("button", { name: "Close" });
+      const box = (await close.boundingBox())!;
+      expect([box.width, box.height]).toEqual([44, 44]);
+      await close.click();
+      await expect(dialog).toHaveCount(0);
+    });
+  });
+}
+
+test.describe("list beside the panel on a sideways tablet", { tag: ["@FR-01.38"] }, () => {
+  test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true });
+
+  test("keeps 52% of the page body", async ({ page }) => {
+    await open(page);
+    await page.getByTestId("inbox-assistant-item-title-item-1").click();
+    await expect(page.getByTestId("inbox-assistant-item-detail-item-1")).toBeVisible();
+    const share = await page.evaluate(() => document.querySelector(".inbox-scroll")!.getBoundingClientRect().width / document.querySelector(".inbox-body")!.getBoundingClientRect().width);
+    expect(share).toBeCloseTo(0.52, 2);
+  });
+});

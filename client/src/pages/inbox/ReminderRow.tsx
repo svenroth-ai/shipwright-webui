@@ -9,7 +9,6 @@
  * dialog. The title and every other text are untrusted and render as plain text.
  */
 import { useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
 import * as Popover from "@radix-ui/react-popover";
 import { Check, ChevronDown, Clock, ExternalLink, Play } from "lucide-react";
 
@@ -161,8 +160,7 @@ export function ReminderRow({ entry, model, ui, selected = false, onOpen }: Prop
           testId={`reminder-snooze-dialog-${key}`}
           title="Snooze"
           subtitle="The reminder comes back on that day."
-          className="kbd-dialog fixed left-1/2 top-1/2 z-50 max-w-[min(95vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-card)] bg-[var(--surface-form,#edeae7)] p-5 shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
-          header={<Dialog.Title className="mb-3 text-[16px] font-bold text-[var(--ink,#1c1917)]">Snooze</Dialog.Title>}
+          className="kbd-dialog fixed left-1/2 top-1/2 z-50 max-w-[min(95vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-card)] bg-[var(--surface-form,#edeae7)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
         >
           <div className="snooze-sheet" onClick={(e) => e.stopPropagation()}>
             <ReminderSnoozePanel

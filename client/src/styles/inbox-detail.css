@@ -27,6 +27,9 @@ html[data-width="compact"] [data-testid="inbox-new-reminder"] { width: 44px; min
   .inbox-panel { margin: 24px 32px 24px 0; }
 }
 .inbox-panel:empty { display: none; }
+/* Tablet held sideways: the list keeps 52%, the panel takes the rest. */
+html[data-width="medium"] .inbox-body:has(.inbox-panel:not(:empty)) > .inbox-scroll { flex: 0 0 52%; }
+html[data-width="medium"] .inbox-panel { flex: 1 1 0; }
 .inbox-body:has(.inbox-panel:not(:empty)) .inbox-column { max-width: none; margin: 0; padding-right: 16px; }
 
 /* ── the details ─────────────────────────────────────────────────────────── */
@@ -124,7 +127,9 @@ html[data-width="compact"] .detail-foot .ax-acts > button { flex: 1 1 40%; min-h
 .decline-form { display: flex; flex-direction: column; }
 .decline-bar { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .decline-sheet .decline-fields { padding: 8px 20px 12px; }
+.kbd-dialog .decline-sheet .decline-fields { padding-top: 16px; }
 .decline-sheet .decline-bar { margin: 0; padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #c3b8ae; }
 /* Content-sized sheet: nothing inside may take its height from the sheet (a zero basis would hide the form). */
 .sw-sheet[data-detent="fit"] .sw-sheet-body > .form-sheet { flex: 0 0 auto; }
 .form-sheet > .snooze-sheet { padding: 0 20px 20px; }
+.kbd-dialog > .snooze-sheet { padding: 16px 20px 20px; }

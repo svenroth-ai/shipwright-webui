@@ -7,7 +7,6 @@
  * survives turning the device. It goes to Leadwright over REST, never to a
  * session.
  */
-import * as Dialog from "@radix-ui/react-dialog";
 import { useId, type ReactNode } from "react";
 
 import { useDraft } from "../../lib/useDraft";
@@ -127,9 +126,6 @@ export function DeclineDialog({
       title="Decline"
       subtitle="Nothing is sent until you press Decline."
       className="kbd-dialog fixed left-1/2 top-1/2 z-50 flex max-h-[85vh] w-[480px] max-w-[min(95vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card)] bg-[var(--surface-form,#edeae7)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
-      header={
-        <Dialog.Title className="px-5 pt-4 text-[16px] font-bold text-[var(--ink,#1c1917)]">Decline</Dialog.Title>
-      }
     >
       {/* A portaled dialog bubbles React events up to the row that rendered it. */}
       <div className="decline-sheet" onClick={(e) => e.stopPropagation()}>

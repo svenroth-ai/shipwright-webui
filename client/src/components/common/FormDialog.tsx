@@ -5,13 +5,15 @@
  *
  * `children` is the same form in both: its first child is the scrolling field
  * list, its last child the button bar. `header` is the desktop dialog's header
- * (with its own Dialog.Title); the sheet brings its title and close button.
+ * (with its own Dialog.Title); left out, the dialog shows the title, the
+ * subtitle and a close button. The sheet brings its title and close button.
  * The form is chosen when the dialog opens: turning the phone while typing must
  * not rebuild the form under the person's fingers. The sheet is pinned: it does
  * not become a side panel, and a drag on its head does not throw the input away.
  * Styles: styles/board.css `.form-sheet`.
  */
 import * as Dialog from "@radix-ui/react-dialog";
+import { X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { useWidthClass } from "../../hooks/useWidthClass";
@@ -25,12 +27,32 @@ interface Props {
   subtitle: string;
   /** Desktop dialog box. */
   className: string;
-  header: ReactNode;
+  header?: ReactNode;
   /** "form" = the grey-beige form ground, "plain" = white. */
   ground?: "form" | "plain";
   /** The sheet is as high as its content, not the full screen. */
   fit?: boolean;
   children: ReactNode;
+}
+
+function DefaultHeader({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <div className="flex shrink-0 items-center gap-3 border-b border-[var(--surface-form-divider,#c3b8ae)] px-5 py-3">
+      <div className="min-w-0 flex-1">
+        <Dialog.Title className="text-[16px] font-bold tracking-tight text-[var(--ink,#1c1917)]">{title}</Dialog.Title>
+        <Dialog.Description className="mt-0.5 text-[12px] leading-[1.4] text-[var(--body,#44403c)] pointer-coarse:text-[13px]">{subtitle}</Dialog.Description>
+      </div>
+      <Dialog.Close asChild>
+        <button
+          type="button"
+          aria-label="Close"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[var(--body,#44403c)] hover:bg-[var(--surface-form-sunken-strong,#d9d3cc)] pointer-coarse:h-11 pointer-coarse:w-11"
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      </Dialog.Close>
+    </div>
+  );
 }
 
 export function FormDialog({
@@ -64,7 +86,7 @@ export function FormDialog({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
         <Dialog.Content className={className} data-testid={testId}>
-          {header}
+          {header === undefined ? <DefaultHeader title={title} subtitle={subtitle} /> : header}
           {children}
         </Dialog.Content>
       </Dialog.Portal>

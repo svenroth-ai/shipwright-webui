@@ -62,3 +62,19 @@ describe("FormDialog on a tablet", () => {
     expect(screen.getByTestId("form").className).toContain("desktop");
   });
 });
+
+// @covers FR-01.38
+describe("FormDialog without its own header", () => {
+  it("shows the title, the subtitle and a close button on a tablet", () => {
+    width = "medium";
+    onOpenChange.mockClear();
+    render(
+      <FormDialog open onOpenChange={onOpenChange} testId="form" title="Decline" subtitle="Nothing is sent yet." className="desktop">
+        <form />
+      </FormDialog>,
+    );
+    expect(screen.getByRole("dialog", { name: "Decline" })).toHaveAccessibleDescription("Nothing is sent yet.");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});

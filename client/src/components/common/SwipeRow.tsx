@@ -33,9 +33,13 @@ export function SwipeRow({ leading = [], trailing = [], enabled, testIdBase, chi
 
   const acts = useRef<HTMLDivElement>(null);
   const [measured, setMeasured] = useState<Partial<Record<Side, number>>>({});
+  const [rowWidth, setRowWidth] = useState(0);
   const width = (side: Side) => {
     const count = (side === "leading" ? leading : trailing).length;
-    return count === 0 ? 0 : (measured[side] ?? count * SWIPE_BUTTON_PX);
+    if (count === 0) return 0;
+    const buttonsWidth = measured[side] ?? count * SWIPE_BUTTON_PX;
+    // Never wider than the row, which changes when the device is turned.
+    return rowWidth > 0 ? Math.min(buttonsWidth, rowWidth) : buttonsWidth;
   };
   const rest = open === null ? 0 : open === "leading" ? width("leading") : -width("trailing");
   // Follow the finger, but never past the buttons there are.
@@ -68,9 +72,12 @@ export function SwipeRow({ leading = [], trailing = [], enabled, testIdBase, chi
   const side: Side | null = offset > 0 ? "leading" : offset < 0 ? "trailing" : null;
   const buttons = side === "leading" ? leading : side === "trailing" ? trailing : [];
   useLayoutEffect(() => {
-    // Never wider than the row; 0 means there is no layout to measure (jsdom).
-    const w = Math.min(acts.current?.offsetWidth ?? 0, root.current?.offsetWidth ?? 0);
-    if (side !== null && w > 0 && w !== measured[side]) setMeasured((m) => ({ ...m, [side]: w }));
+    if (side === null) return;
+    // 0 means there is no layout to measure (jsdom).
+    const w = acts.current?.offsetWidth ?? 0;
+    if (w > 0 && w !== measured[side]) setMeasured((m) => ({ ...m, [side]: w }));
+    const row = root.current?.offsetWidth ?? 0;
+    if (row !== rowWidth) setRowWidth(row);
   });
   useEffect(() => {
     if (side === null) seen.current = null;
