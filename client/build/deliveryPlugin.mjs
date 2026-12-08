@@ -15,6 +15,7 @@ import path from 'node:path';
 import { precompressDir } from './precompress.mjs';
 import { checkBudget, checkHashed, FIRST_LOAD_BUDGET_BYTES } from './bundle-budget.mjs';
 import { promoteDist } from './promote.mjs';
+import { isRunning } from './lock.mjs';
 
 export const MARKER_NAME = '.delivery.json';
 
@@ -46,20 +47,12 @@ export async function runDelivery(distDir, { budget = FIRST_LOAD_BUDGET_BYTES, l
 export function mayPrune(root, target, emptyOutDir) {
   const inside = (parent, child) => {
     const rel = path.relative(parent, child);
-    return !rel.startsWith('..') && !path.isAbsolute(rel);
+    // `..cache` is a folder inside; only `..` itself leads out.
+    return rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
   };
   if (inside(target, root)) return false;
   return emptyOutDir ?? inside(root, target);
 }
-
-const isRunning = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === 'EPERM';
-  }
-};
 
 /** Remove the staging folders of builds that are over (a rejected build is kept until the next one). */
 export function sweepStaging(target) {

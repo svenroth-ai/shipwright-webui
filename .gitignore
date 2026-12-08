@@ -3,6 +3,7 @@ node_modules/
 dist/
 # vite builds here first; client/dist only changes once the build gates pass
 dist.staging-*/
+dist.lock-*
 *.tsbuildinfo
 
 # Python bytecode / caches (scripts/ci reviewer + scripts/hooks)

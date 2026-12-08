@@ -27,7 +27,12 @@ deleting it work.
 - A process killed between the two renames of the move-aside path leaves one
   fixed-name public file missing until the next build.
 - A page load that spans the switch can miss an old chunk, as before.
-- Two builds finishing at the same instant are not coordinated.
+- The switch runs under a lock next to the served folder (`client/build/lock.mjs`,
+  one file per process, stale ones removed by PID). No new dependency. A build that
+  waits 120 s fails with the folder unchanged and names the lock file; that also is
+  the outcome if the PID of a killed build was reused by a running process.
+- If the undo of a failed switch fails too, the marker is not restored, and the new
+  files stay while a start page naming them could not be taken back.
 
 ## Architecture Review
 
@@ -77,6 +82,17 @@ Ran: yes (opus-plan-reviewer, opus).
 | Page load spanning the switch | rejected: as before |
 | Prefix match on `index.html` | accepted-and-fixed |
 | Marker absence during the switch, test timing, Node version | rejected: intended, retries cover it, engines already require 20.12 |
+
+## Review fix round 1 (code and doubt review of PR #711)
+
+| Finding | Disposition |
+|---|---|
+| Failed undo can leave a broken folder with a valid old marker | accepted-and-fixed |
+| Two builds switching at once delete each other's assets | accepted-and-fixed (lock) |
+| Emptied folders removed without retry; failure skipped marker and cleanup | accepted-and-fixed |
+| `..cache` read as outside the project | accepted-and-fixed |
+| End-to-end test did not assert exactly the new files | accepted-and-fixed |
+| Side files collect when pruning is off | accepted-and-fixed |
 
 ## Self-Review
 

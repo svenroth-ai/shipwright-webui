@@ -60,15 +60,23 @@ afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 describe('vite build with the delivery step', () => {
   // @covers FR-01.38
   it('a passing build fills dist with exactly the new files and removes the staging folder', async () => {
-    write('dist/assets/stale-AAAAAAAA.js', 'stale');
     await run(100_000);
-    const files = Object.keys(snapshot(dist()));
-    expect(files).toContain('index.html');
-    expect(files).toContain('.delivery.json');
-    expect(files).toContain('manifest.json');
-    expect(files).not.toContain('assets/stale-AAAAAAAA.js');
+    const first = snapshot(dist());
+    write('dist/assets/stale-AAAAAAAA.js', 'stale');
+    write('dist/old-folder/stale.txt', 'stale');
+    write('main.js', 'document.body.textContent = "second";');
+    await run(100_000);
+    const updated = snapshot(dist());
     expect(stagingFolders()).toEqual([]);
-  }, 60_000);
+    expect(fs.readdirSync(root).filter((n) => n.startsWith('dist.lock'))).toEqual([]);
+    expect(fs.existsSync(dist('old-folder'))).toBe(false);
+    // The reference is a build of the same sources into an empty place.
+    fs.rmSync(dist(), { recursive: true, force: true });
+    await run(100_000);
+    expect(updated).toEqual(snapshot(dist()));
+    expect(Object.keys(updated)).toEqual(expect.arrayContaining(['index.html', '.delivery.json', 'manifest.json']));
+    expect(Object.keys(updated)).not.toEqual(Object.keys(first));
+  }, 120_000);
 
   // @covers FR-01.38
   it('a build that fails the budget leaves dist byte for byte as it was and says so', async () => {

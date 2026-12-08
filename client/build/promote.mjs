@@ -12,22 +12,27 @@
  *   3. switch the start page (`index.html` and its compressed variants);
  *   4. delete what the new build no longer has.
  *
- * A failure in 1 to 3 is undone and thrown: the served folder is as before. When
+ * A failure in 1 to 3 is undone and thrown: the served folder is as before. If
+ * the undo itself fails, the marker stays removed, and the new files stay as long
+ * as a start page that names them could not be taken back. When
  * it returns, every file of the new build is in place; only an old, no longer
  * used file that could not be deleted is possible, and is reported as a warning.
  * The marker `.delivery.json` (packaging accepts a folder by it) is removed first
  * and written last, only when nothing was left over.
  * Every build has its own staging folder, so nothing unchecked can be switched
- * in; two builds finishing at the same moment are still not coordinated.
+ * in; the switch itself runs under a lock (lock.mjs), one build at a time.
  */
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
 import { listFiles } from './precompress.mjs';
+import { withFolderLock } from './lock.mjs';
 
 /** Compressed variants first: the server falls back br -> gzip -> plain. */
 const SHELL = ['index.html.br', 'index.html.gz', 'index.html'];
 const SIBLING = /\.(br|gz)$/;
 const MARKER = '.delivery.json';
+/** The names `replaceFile` and the undo give their own short-lived copies. */
+const SIDE_FILE = /^\..+\.(old-\d+-\d+|restore-\d+)$/;
 const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY', 'ENOTEMPTY']);
 const DELAYS = [50, 100, 200, 400, 800, 1600];
 // Windows and macOS disks ignore letter case: `Logo.png` and `logo.png` are one file there.
@@ -91,11 +96,15 @@ async function replaceFile(ops, from, to, delays, { keepName = false } = {}) {
   await ops.rm(aside, { force: true }).catch(() => {});
 }
 
-async function removeEmptyDirs(ops, dir, isRoot = true) {
-  for (const entry of await ops.readdir(dir, { withFileTypes: true })) {
-    if (entry.isDirectory()) await removeEmptyDirs(ops, path.join(dir, entry.name), false);
+async function removeEmptyDirs(ops, dir, delays, warn, isRoot = true) {
+  try {
+    for (const entry of await ops.readdir(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) await removeEmptyDirs(ops, path.join(dir, entry.name), delays, warn, false);
+    }
+    if (!isRoot && (await ops.readdir(dir)).length === 0) await retry(() => ops.rmdir(dir), delays);
+  } catch (error) {
+    warn(`empty folder ${dir} could not be removed (${error.message})`);
   }
-  if (!isRoot && (await ops.readdir(dir)).length === 0) await ops.rmdir(dir);
 }
 
 /**
@@ -113,7 +122,7 @@ async function planChanges(ops, stagingDir, distDir, staged) {
     if (before && before.equals(await ops.readFile(path.join(stagingDir, rel)))) continue;
     // A new variant of an existing file takes effect at once, so it counts as a change.
     const isNew = !before && !live.has(fold(rel.replace(SIBLING, '')));
-    (isNew ? additions : replacements).push({ rel, move: true });
+    (isNew ? additions : replacements).push({ rel, move: true, added: isNew });
   }
   for (const rel of staged) {
     if (SHELL.includes(rel) || SIBLING.test(rel)) continue;
@@ -136,7 +145,7 @@ async function applyChanges(ops, stagingDir, distDir, changes, delays) {
   const done = [];
   let current;
   try {
-    for (const { rel, move } of changes) {
+    for (const { rel, move, added } of changes) {
       current = rel;
       const to = path.join(distDir, rel);
       const before = await readOrNull(ops, to);
@@ -146,11 +155,15 @@ async function applyChanges(ops, stagingDir, distDir, changes, delays) {
       } else {
         await retry(() => ops.rm(to, { force: true }), delays);
       }
-      done.push({ rel, before });
+      done.push({ rel, before, added });
     }
   } catch (error) {
     const stuck = error.lost ? [current] : [];
-    for (const { rel, before } of done.reverse()) {
+    for (const { rel, before, added } of done.reverse()) {
+      // A start page that stays new needs the new files (the start page is undone first).
+      if (added && stuck.some((name) => SHELL.includes(name))) continue;
+      // The marker is undone last: a folder that is not as before gets none.
+      if (rel === MARKER && stuck.length) continue;
       const to = path.join(distDir, rel);
       try {
         if (!before) {
@@ -158,8 +171,12 @@ async function applyChanges(ops, stagingDir, distDir, changes, delays) {
           continue;
         }
         const tmp = path.join(path.dirname(to), `.${path.basename(to)}.restore-${process.pid}`);
-        await ops.writeFile(tmp, before);
-        await replaceFile(ops, tmp, to, delays, { keepName: SHELL.includes(rel) });
+        try {
+          await ops.writeFile(tmp, before);
+          await replaceFile(ops, tmp, to, delays, { keepName: SHELL.includes(rel) });
+        } finally {
+          await ops.rm(tmp, { force: true }).catch(() => {});
+        }
       } catch {
         stuck.push(rel);
       }
@@ -167,9 +184,40 @@ async function applyChanges(ops, stagingDir, distDir, changes, delays) {
     // The staged files were partly moved out: never leave that looking like a checked build.
     await ops.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
     const state = stuck.length
-      ? `${distDir} could NOT be restored completely (check ${stuck.join(', ')}); build again`
+      ? `${distDir} could NOT be restored completely (check ${stuck.join(', ')}; ${MARKER} is not restored); build again`
       : `${distDir} was not changed`;
     throw new Error(`could not switch to the new build (${error.message}); ${state}`, { cause: error });
+  }
+}
+
+/** Step 4 and the marker. Never throws: the new build is already being served. */
+async function tidyUp(ops, stagingDir, distDir, staged, { prune, delays, warn }) {
+  try {
+    const keep = new Set([...staged].map(fold));
+    let leftover = false;
+    for (const rel of await relativeFiles(distDir)) {
+      // Without pruning only our own copies go; everything else is not ours.
+      const gone = prune ? !keep.has(fold(rel)) || rel === MARKER : SIDE_FILE.test(path.posix.basename(rel));
+      if (!gone) continue;
+      try {
+        await retry(() => ops.rm(path.join(distDir, rel), { force: true }), delays);
+      } catch (error) {
+        leftover = true;
+        warn(`old file ${rel} is still in ${distDir} (${error.message}); the next build removes it`);
+      }
+    }
+    // An empty folder holds no content, so it does not cost the marker.
+    if (prune) await removeEmptyDirs(ops, distDir, delays, warn);
+    if (staged.has(MARKER) && !leftover) {
+      await replaceFile(ops, path.join(stagingDir, MARKER), path.join(distDir, MARKER), delays);
+    }
+  } catch (error) {
+    warn(`could not tidy up after the switch (${error.message})`);
+  }
+  try {
+    await retry(() => ops.rm(stagingDir, { recursive: true, force: true }), delays);
+  } catch (error) {
+    warn(`${stagingDir} is left over (${error.message}); the next build removes it`);
   }
 }
 
@@ -182,40 +230,26 @@ async function applyChanges(ops, stagingDir, distDir, changes, delays) {
 export async function promoteDist(
   stagingDir,
   distDir,
-  { prune = true, ops = fsp, delays = DELAYS, log = console.warn } = {},
+  { prune = true, ops = fsp, delays = DELAYS, log = console.warn, lock = {} } = {},
 ) {
   const staged = new Set(await relativeFiles(stagingDir));
   if (!staged.has('index.html')) {
     throw new Error(`no index.html in ${stagingDir}; ${distDir} was not changed`);
   }
-  await ops.mkdir(distDir, { recursive: true });
-  const changes = await planChanges(ops, stagingDir, distDir, staged);
-  await applyChanges(ops, stagingDir, distDir, changes, delays);
-
   const warnings = [];
   const warn = (message) => {
     warnings.push(message);
     log(`[delivery] WARNING: ${message}`);
   };
-  try {
-    if (prune) {
-      const keep = new Set([...staged].map(fold));
-      for (const rel of await relativeFiles(distDir)) {
-        if (keep.has(fold(rel)) && rel !== MARKER) continue;
-        try {
-          await retry(() => ops.rm(path.join(distDir, rel), { force: true }), delays);
-        } catch (error) {
-          warn(`old file ${rel} is still in ${distDir} (${error.message}); the next build removes it`);
-        }
-      }
-      await removeEmptyDirs(ops, distDir);
-    }
-    if (staged.has(MARKER) && warnings.length === 0) {
-      await replaceFile(ops, path.join(stagingDir, MARKER), path.join(distDir, MARKER), delays);
-    }
-    await ops.rm(stagingDir, { recursive: true, force: true });
-  } catch (error) {
-    warn(`could not tidy up after the switch (${error.message})`);
-  }
+  await withFolderLock(
+    distDir,
+    async () => {
+      await ops.mkdir(distDir, { recursive: true });
+      const changes = await planChanges(ops, stagingDir, distDir, staged);
+      await applyChanges(ops, stagingDir, distDir, changes, delays);
+      await tidyUp(ops, stagingDir, distDir, staged, { prune, delays, warn });
+    },
+    lock,
+  );
   return { warnings };
 }
