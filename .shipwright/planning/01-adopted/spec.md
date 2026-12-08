@@ -759,9 +759,25 @@ events 0881461 (VITE_HOST), 65049116 + 825cdcf (HONO_HOST), and 6827d97
   (`derivedFromEvents:true`, `total==done`, every `specPath` null so launch CTAs
   disable), and a campaign whose dir IS present has event-confirmed completions
   OVERLAID onto its skeleton (never-downgrade, correcting a stale `status.json`).
-  `selectActiveCampaigns` keeps `derivedFromEvents` campaigns visible and
-  `CampaignLaneCard` shows an `events` provenance badge, so a deployed/cloned
-  board still surfaces campaign progress. WebUI stays read-only on events.jsonl.
+  `selectActiveCampaigns` keeps `derivedFromEvents` campaigns visible (while
+  recent, see below) and `CampaignLaneCard` shows an `events` provenance badge,
+  so a deployed/cloned board still surfaces campaign progress. WebUI stays
+  read-only on events.jsonl.
+- (E) **(iterate-2026-12-08-campaign-board-state, MODIFY)** While a campaign
+  runs, the Campaigns lane lists every unit of the campaign, including units
+  added after it started, and never takes back progress it already knows about:
+  given a campaign worktree, its copy and the main checkout's copy are united
+  and the more advanced status of a unit wins.
+- (E) **(iterate-2026-12-08-campaign-board-state, MODIFY)** A unit whose pull
+  request is merged counts as done, and a unit still waiting for its merge does
+  not count as done: a `merged` status reads as complete; a unit the campaign
+  loop still holds is not done unless the completion history records it. A hold
+  older than seven days no longer counts.
+- (E) **(iterate-2026-12-08-campaign-board-state, MODIFY)** A finished campaign
+  leaves the Campaigns lane without anyone dismissing it; a campaign known only
+  from the completion history leaves after three days without a new completed
+  unit (a paused one reappears with its next completed unit) and reads `active`
+  until then, never `complete`.
 - (E) Given ≥1 campaign with `done < total`, when `TaskBoardPage` renders for
   the active project, then `[data-testid="task-board-campaigns-lane"]` is
   present; given every campaign is complete (or the dir is empty), the element

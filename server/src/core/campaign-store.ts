@@ -9,6 +9,9 @@
  *      cmd_update_status`: `{ branch_strategy, sub_iterates:[{id, slug,
  *      status, commit, branch, …}] }`.
  *
+ * A running campaign has a SECOND copy in `.worktrees/campaign-<slug>/`; the two
+ * are merged by `campaign-worktree-merge.ts`.
+ *
  * Resolution contract:
  *   - `status.json` is authoritative for per-step status / commit / branch.
  *   - `campaign.md` table provides ordering + titles (status.json has no title).
@@ -21,16 +24,16 @@
  * No cache: a single active project polled at 3 s reads a handful of tiny files.
  */
 
-import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import { isWithin } from "./campaign-paths.js";
 import {
   parseFrontmatter,
   parseIntent,
   parseSubIteratesTable,
-  parseSpecFrontmatter,
 } from "./campaign-parse.js";
+import { deriveSpecMeta } from "./campaign-spec-meta.js";
+import { listWorktreeCampaignDirs, mergeCampaignViews } from "./campaign-worktree-merge.js";
 import { readStatusJsonRead, pickLifecycle, resolveDependsOn } from "./campaign-status-json.js";
 import type {
   CampaignLifecycleStatus,
@@ -60,51 +63,10 @@ const VALID_STATUSES: ReadonlySet<string> = new Set([
   "escalated",
 ]);
 
-/**
- * True when a derived spec path holds a double-quote or any C0 control char.
- * Such a path would break out of the double-quoted launch command, so we
- * null it out rather than hand the operator a malformed string. Spaces and
- * hyphens are fine — slugs are full of hyphens and the command quotes the path.
- */
-function hasUnsafeChar(s: string): boolean {
-  for (let i = 0; i < s.length; i++) {
-    const code = s.charCodeAt(i);
-    if (code < 0x20 || code === 0x22) return true; // C0 control or '"'
-  }
-  return false;
-}
-
-/**
- * Derive a step's `{ specPath, planFirst }` from its sub-iterate spec file in
- * ONE existence + symlink-containment guard (external review HIGH #6/#7):
- *   - specPath: project-root-relative POSIX path, or null when the file is
- *     missing / escapes the root / holds shell-hostile chars.
- *   - planFirst: the forward-compat plan-first/risk frontmatter marker (false
- *     for every campaign today — the producer writes none).
- * Tolerant: any miss / escape / torn read → `{ specPath:null, planFirst:false }`.
- */
-function deriveSpecMeta(
-  projectRoot: string,
-  campaignDir: string,
-  id: string,
-  slug: string,
-): { specPath: string | null; planFirst: boolean } {
-  const miss = { specPath: null, planFirst: false };
-  if (!slug) return miss; // can't form the `<id>-<slug>.md` filename
-  const specFile = path.join(campaignDir, "sub-iterates", `${id}-${slug}.md`);
-  if (!existsSync(specFile)) return miss;
-  let planFirst = false;
-  try {
-    if (!isWithin(projectRoot, realpathSync(specFile))) return miss;
-    planFirst = parseSpecFrontmatter(readFileSync(specFile, "utf-8")).planFirst;
-  } catch {
-    return miss;
-  }
-  const rel = path.relative(projectRoot, specFile);
-  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return { specPath: null, planFirst };
-  const posix = rel.split(path.sep).join("/");
-  if (hasUnsafeChar(posix)) return { specPath: null, planFirst };
-  return { specPath: posix, planFirst };
+/** The loop's `merged` is a delivered unit: normalised to `complete`, never passed on. */
+function asStepStatus(raw: unknown): CampaignStepStatus | null {
+  if (raw === "merged") return "complete";
+  return typeof raw === "string" && VALID_STATUSES.has(raw) ? (raw as CampaignStepStatus) : null;
 }
 
 interface StepBase {
@@ -180,13 +142,11 @@ function buildCampaign(
       b.slug || (sj && typeof sj.slug === "string" ? sj.slug : "");
     // status.json wins; else the table column; else pending. The SOURCE is
     // recorded alongside the value — a status is a claim, and this is its basis.
-    const fromJson = sj && typeof sj.status === "string" && VALID_STATUSES.has(sj.status);
-    const fromTable = VALID_STATUSES.has(b.tableStatus);
-    const resolvedStatus = fromJson
-      ? (sj!.status as CampaignStepStatus)
-      : fromTable
-        ? (b.tableStatus as CampaignStepStatus)
-        : "pending";
+    const fromJson = asStepStatus(sj?.status);
+    const fromTable = asStepStatus(b.tableStatus);
+    // `merged` in EITHER source is proof of delivery and outranks the other.
+    const delivered = sj?.status === "merged" || b.tableStatus === "merged";
+    const resolvedStatus = delivered ? "complete" : (fromJson ?? fromTable ?? "pending");
     const statusSource: CampaignStep["statusSource"] = fromJson
       ? "status_json"
       : fromTable
@@ -201,6 +161,7 @@ function buildCampaign(
       title: b.title || stepSlug || b.id,
       status: resolvedStatus,
       statusSource,
+      ...(delivered ? { delivered } : {}),
       specPath: specMeta.specPath,
       planFirst: specMeta.planFirst,
       dependsOn: resolveDependsOn(sj, b.tableDependsOn),
@@ -216,8 +177,7 @@ function buildCampaign(
   // actually supplied a usable status for at least one step — a file that
   // parsed but lists nobody has told us nothing about these units.
   const anyFromStatusJson = bases.some((b) => {
-    const sj = statusById.get(b.id);
-    return !!sj && typeof sj.status === "string" && VALID_STATUSES.has(sj.status);
+    return asStepStatus(statusById.get(b.id)?.status) !== null;
   });
   const provenance: CampaignProvenance = {
     statusSource: anyFromStatusJson
@@ -256,9 +216,37 @@ function buildCampaign(
   };
 }
 
+/** `buildCampaign` with per-campaign isolation (external review HIGH #2): one bad
+ *  dir must never hide the rest or 500 the route. */
+function buildSafely(campaignDir: string, slug: string, projectRoot: string): Campaign | null {
+  try {
+    return buildCampaign(campaignDir, slug, projectRoot);
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        level: "warn",
+        message: "campaign read failed",
+        slug,
+        error: String(err).slice(0, 200),
+      }),
+    );
+    return null;
+  }
+}
+
+function listDirNames(dir: string): string[] {
+  try {
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name);
+  } catch {
+    return [];
+  }
+}
+
 /**
- * Read every campaign under `campaignsDir`. Returns [] when the dir is
- * missing/unreadable. `projectRoot` (realpath-resolved) is used to derive
+ * Read every campaign under `campaignsDir` plus every campaign worktree of the
+ * project. `projectRoot` (realpath-resolved) is used to derive
  * project-root-relative spec paths. Sorted by slug descending (date-prefixed
  * slugs → newest first; assumes a sortable prefix).
  */
@@ -266,33 +254,14 @@ export function readCampaigns(
   campaignsDir: string,
   projectRoot: string,
 ): Campaign[] {
-  if (!existsSync(campaignsDir)) return [];
-  let names: string[];
-  try {
-    names = readdirSync(campaignsDir, { withFileTypes: true })
-      .filter((d) => d.isDirectory())
-      .map((d) => d.name);
-  } catch {
-    return [];
+  const bySlug = new Map<string, Campaign>();
+  for (const slug of listDirNames(campaignsDir)) {
+    const c = buildSafely(path.join(campaignsDir, slug), slug, projectRoot);
+    if (c) bySlug.set(slug, c);
   }
-  const campaigns: Campaign[] = [];
-  for (const slug of names) {
-    try {
-      const c = buildCampaign(path.join(campaignsDir, slug), slug, projectRoot);
-      if (c) campaigns.push(c);
-    } catch (err) {
-      // Per-campaign isolation (external review HIGH #2): one bad dir must
-      // never hide the rest or 500 the route.
-      console.warn(
-        JSON.stringify({
-          level: "warn",
-          message: "campaign read failed",
-          slug,
-          error: String(err).slice(0, 200),
-        }),
-      );
-    }
+  for (const { slug, dir } of listWorktreeCampaignDirs(projectRoot)) {
+    const copy = buildSafely(dir, slug, projectRoot);
+    if (copy) bySlug.set(slug, mergeCampaignViews(bySlug.get(slug) ?? null, copy));
   }
-  campaigns.sort((a, b) => (a.slug < b.slug ? 1 : a.slug > b.slug ? -1 : 0));
-  return campaigns;
+  return [...bySlug.values()].sort((a, b) => (a.slug < b.slug ? 1 : a.slug > b.slug ? -1 : 0));
 }
