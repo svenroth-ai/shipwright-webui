@@ -151,7 +151,7 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 7,
+      "findings_count": 9,
       "findings": [
         {
           "severity": "medium",
@@ -215,17 +215,35 @@
           "finding": "Plain Claude sub-list can be empty without a message.",
           "suggestion": "Empty row.",
           "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/styles/touch-elements.css",
+          "line": null,
+          "finding": "Round 2: redundant 44px rule.",
+          "suggestion": "Drop it.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/external/ConfirmDeleteDialog.tsx",
+          "line": null,
+          "finding": "Round 2: fragment indentation.",
+          "suggestion": "Indent.",
+          "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T22:48:22.210226+00:00",
+      "completed_at": "2026-12-08T23:49:49.247573+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "b28992e3f9438d7184c67c0a997a5b035a4d78b6"
+      "reviewed_commit": "62f8251f222be906211c18ecf21f04c2975e7d6c"
     },
     "doubt": {
       "review_type": "doubt",

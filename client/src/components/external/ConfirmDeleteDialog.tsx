@@ -35,17 +35,17 @@ export function ConfirmDeleteDialog({ open, onOpenChange, task, onConfirm }: Pro
   const touch = useInputMode() === "touch";
   const text = (
     <>
-    <span className="font-medium">{task.title}</span>{" "}
-    {mayBeRunning(task) ? (
-      <>
-        is currently <span className="font-mono text-xs">{task.state}</span>. The CLI may
-        still be running in your terminal — webui stops tracking it, the terminal session
-        continues.
-      </>
-    ) : (
-      "will be removed from the board."
-    )}{" "}
-    Files on disk are not deleted; only the webui registry entry.
+      <span className="font-medium">{task.title}</span>{" "}
+      {mayBeRunning(task) ? (
+        <>
+          is currently <span className="font-mono text-xs">{task.state}</span>. The CLI may
+          still be running in your terminal — webui stops tracking it, the terminal session
+          continues.
+        </>
+      ) : (
+        "will be removed from the board."
+      )}{" "}
+      Files on disk are not deleted; only the webui registry entry.
     </>
   );
   if (touch) {

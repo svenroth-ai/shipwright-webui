@@ -87,5 +87,4 @@ html[data-input="touch"] .swipe-act { flex: 0 1 auto; min-width: 0; white-space:
 /* ── yes/no question: prototype spacing and button height ─────────────────── */
 html[data-width="compact"] .sw-confirm-text { padding-inline: 20px; }
 html[data-width="compact"] .sw-confirm-foot { padding-inline: 20px; }
-html[data-input="touch"] .sw-confirm-foot > button { min-height: 44px; }
 html[data-width="compact"] .sw-confirm-foot > button { min-height: 48px; }

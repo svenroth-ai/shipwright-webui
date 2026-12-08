@@ -1,8 +1,77 @@
-{"section":"14-shared-elements","review":[
-{"severity":"medium","category":"correctness","file":"client/src/components/external/PhoneCreateLead.tsx","finding":"Phone preview entry had no pending state and no guard against a second tap.","suggestion":"Pending flag per project; disable the entry while starting.","status":"fixed"},
-{"severity":"low","category":"correctness","file":"client/src/components/common/Sheet.tsx","finding":"Grab handle on a pinned sheet has no drag.","suggestion":"Mark as decoration.","status":"accepted-comment-added"},
-{"severity":"low","category":"correctness","file":"client/src/components/external/PreviewButton.tsx","finding":"Lost finally around the loading flag.","suggestion":"Restore try/finally.","status":"fixed"},
-{"severity":"low","category":"correctness","file":"client/src/styles/touch-elements.css","finding":"Touch field border hides an error border set without aria-invalid.","suggestion":"Add aria-invalid.","status":"fixed"},
-{"severity":"low","category":"readability","file":"client/src/styles/settings-pages.css","finding":"Hardcoded colour literals.","suggestion":"Use tokens.","status":"rejected: prototype values on fixed dark and white surfaces; theme tokens are re-defined on photo surfaces"},
-{"severity":"low","category":"readability","file":"client/src/components/external/TaskList.tsx","finding":"data-state on the className line.","suggestion":"Own line.","status":"fixed"},
-{"severity":"low","category":"correctness","file":"client/src/components/external/ProjectCreatePhoneMenu.tsx","finding":"Plain Claude sub-list can be empty without a message.","suggestion":"Empty row.","status":"fixed"}]}
+{
+ "section": "14-shared-elements",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "client/src/components/external/PhoneCreateLead.tsx",
+   "finding": "Phone preview entry had no pending state and no guard against a second tap.",
+   "suggestion": "Pending flag per project; disable the entry while starting.",
+   "status": "fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/common/Sheet.tsx",
+   "finding": "Grab handle on a pinned sheet has no drag.",
+   "suggestion": "Mark as decoration.",
+   "status": "accepted-comment-added"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/external/PreviewButton.tsx",
+   "finding": "Lost finally around the loading flag.",
+   "suggestion": "Restore try/finally.",
+   "status": "fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/styles/touch-elements.css",
+   "finding": "Touch field border hides an error border set without aria-invalid.",
+   "suggestion": "Add aria-invalid.",
+   "status": "fixed"
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/styles/settings-pages.css",
+   "finding": "Hardcoded colour literals.",
+   "suggestion": "Use tokens.",
+   "status": "rejected: prototype values on fixed dark and white surfaces; theme tokens are re-defined on photo surfaces"
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/components/external/TaskList.tsx",
+   "finding": "data-state on the className line.",
+   "suggestion": "Own line.",
+   "status": "fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/external/ProjectCreatePhoneMenu.tsx",
+   "finding": "Plain Claude sub-list can be empty without a message.",
+   "suggestion": "Empty row.",
+   "status": "fixed"
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/styles/touch-elements.css",
+   "finding": "Round 2: redundant 44px rule.",
+   "suggestion": "Drop it.",
+   "status": "fixed"
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/components/external/ConfirmDeleteDialog.tsx",
+   "finding": "Round 2: fragment indentation.",
+   "suggestion": "Indent.",
+   "status": "fixed"
+  }
+ ]
+}
