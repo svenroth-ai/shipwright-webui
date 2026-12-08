@@ -56,7 +56,7 @@ export function InboxGroupList({
 
   return (
     <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragEnd={onDragEnd}>
-      <div className="flex flex-col gap-9 max-md:gap-6" data-testid="inbox-list">
+      <div className="flex flex-col gap-4" data-testid="inbox-list">
         {groups.map((g, i) => (
           <InboxProjectSection
             key={g.projectId}

@@ -80,7 +80,7 @@ export function TriageLane({
     >
       <div aria-hidden="true" className="h-[3px] w-full" style={{ background: accent }} />
       {showHeader && (
-        <h2 className="m-0 flex items-center gap-2 px-2 py-2.5 text-base font-semibold text-white/95">
+        <h2 className="triage-lane-head m-0 flex items-center gap-2 px-2 py-2.5 text-base font-semibold text-white/95">
           {reorder ? (
             <button
               type="button"

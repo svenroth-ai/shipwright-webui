@@ -111,7 +111,7 @@ export function InboxProjectSection({
             aria-label={`Move project ${group.projectName} (drag, or use the up and down arrow keys)`}
             title="Drag to reorder projects"
             data-testid={`inbox-group-handle-${group.projectId}`}
-            className="inline-flex h-8 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-white/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white active:cursor-grabbing"
+            className="inbox-group-grip inline-flex h-8 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-white/70 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white active:cursor-grabbing"
           >
             <GripVertical size={16} aria-hidden="true" />
           </button>
@@ -124,7 +124,7 @@ export function InboxProjectSection({
           aria-expanded={!isCollapsed}
           aria-controls={`inbox-group-cards-${group.projectId}`}
           data-testid={`inbox-project-group-toggle-${group.projectId}`}
-          className="flex min-w-0 items-center gap-2 text-left"
+          className="inbox-group-toggle flex min-w-0 items-center gap-2 text-left"
         >
           {isCollapsed ? (
             <ChevronRight size={15} aria-hidden="true" />
@@ -161,7 +161,7 @@ export function InboxProjectSection({
                   const key = inboxItemKey(item);
                   return (
                     <Fragment key={key}>
-                      <InboxCard item={item} task={task} />
+                      <InboxCard item={item} task={task} projectName={group.projectName} />
                       {/* A watcher's proposal right under the question it answers (mockup 01-inbox ax-pair). */}
                       {pairedUnder(sg.sessionUuid, key).map((w) => (
                         <WatcherInboxItem key={w.item.itemId} placed={w} onOpen={onOpenWatcher} />

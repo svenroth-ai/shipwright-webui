@@ -1,3 +1,4 @@
+import { CheckCircle2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { glossaryLookup } from "../../lib/glossary";
 
@@ -9,9 +10,12 @@ export function InboxEmptyState() {
   const navigate = useNavigate();
   return (
     <div
-      className="inbox-card flex !max-w-[600px] flex-col items-start p-6 text-left"
+      className="inbox-card inbox-empty-card flex !max-w-[600px] flex-col items-start p-6 text-left"
       data-testid="inbox-empty"
     >
+      <span className="inbox-empty-icon" aria-hidden="true">
+        <CheckCircle2 size={22} />
+      </span>
       <p
         className="text-lg font-semibold"
         style={{ color: "var(--color-text)" }}
