@@ -1,0 +1,129 @@
+/* ============================================================================
+   MARKDOWN EDITOR on phone and tablet (FR-01.38). CSS only on purpose: turning
+   the device changes no element, so the typed text and the caret stay.
+   A desktop with a mouse matches nothing here.
+     - touch (phone + tablet): finger sizes and the app's button looks
+     - soft keyboard up: the dialog stays inside the visible viewport
+     - phone (also held sideways): a full-screen sheet, formatting under the text
+   ============================================================================ */
+
+/* grouping wrappers draw nothing outside the phone layout */
+.mde-notices,
+.mde-tools { display: contents; }
+
+@media (pointer: coarse) {
+  .mde-close { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -6px -10px -6px 0; flex-shrink: 0; }
+
+  /* shared buttons (buttons.css); one label size for the pair, as in the board's filter sheet */
+  .mde-foot .mde-btn { font-size: 15px; }
+
+  /* the caret shows the focus in the document, as with a mouse; a ring would hug the text */
+  html .mde-dialog[role="dialog"] .md-editor-surface:focus-visible { outline: none; }
+
+  /* icons readable; "on" is a neutral fill, not an accent tint */
+  .mde-tools .mde-row button { color: var(--body); }
+  .mde-tools .mde-row button[aria-pressed="true"] { background: var(--g200); color: var(--ink); }
+
+  .mde-notices button,
+  .mde-source button,
+  .mde-dialog [data-testid="skill-learning-copy"] { min-height: 44px; min-width: 44px; padding-inline: 12px; }
+
+  /* with the keyboard up, notices scroll in their own box and the text keeps a few lines */
+  html[data-kbd-open] .mde-notices { display: block; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  html[data-kbd-open] .mde-body { min-height: 96px; }
+
+  /* the keyboard covers the lower half of the layout viewport (flags: useKeyboardViewportFit) */
+  html[data-kbd-open] .mde-dialog {
+    top: calc(var(--app-top, 0px) + 8px);
+    height: calc(var(--app-vh, 100dvh) - 16px);
+    translate: -50% 0;
+  }
+}
+
+/* ── phone ───────────────────────────────────────────────────────────────── */
+/* A media query, not html[data-width]: the pop-out preview has no shell. The
+   second arm is a phone held sideways. Same condition: usePhoneEditorLayout.ts.
+   A narrow desktop window keeps the dialog. */
+@media (pointer: coarse) and (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
+  html .mde-dialog {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100dvh;
+    translate: none;
+    border-radius: 0;
+    padding: var(--safe-t) var(--safe-r) 0 var(--safe-l);
+    /* the strip under the clock keeps the title bar's dark colour, as in the shell */
+    background-image: linear-gradient(var(--color-sidebar-bg), var(--color-sidebar-bg));
+    background-repeat: no-repeat;
+    background-size: 100% var(--safe-t);
+  }
+  html[data-kbd-open] .mde-dialog {
+    top: var(--app-top, 0px);
+    height: var(--app-vh, 100dvh);
+    translate: none;
+  }
+
+  /* notices scroll in their own box rather than squeezing the text away */
+  html .mde-notices { display: block; flex: 0 1 auto; min-height: 0; max-height: 28%; overflow-y: auto; }
+  html[data-kbd-open] .mde-notices { max-height: 18%; }
+
+  /* the text never shrinks to nothing, whatever the rows around it need */
+  /* `order` only: the DOM order stays (tools before text), so turning the device never remounts the editor */
+  html .mde-body { order: 1; min-height: 96px; }
+  html[data-kbd-open] .mde-tools { max-height: 40%; }
+  html .mde-body [data-testid="md-editor-raw"] { min-height: 96px; }
+  html .mde-body [data-testid="skill-learnings"] { max-height: 28%; }
+  html[data-kbd-open] .mde-body [data-testid="skill-learnings"] { max-height: 22%; }
+
+  /* formatting under the text: the main row sits lowest, a table's rows above it */
+  html .mde-tools { display: flex; order: 2; flex-direction: column-reverse; flex: 0 1 auto; min-height: 53px; max-height: 60%; overflow-y: auto; }
+  html .mde-tools > * { flex-shrink: 0; }
+  html .mde-tools .mde-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding: 4px 24px 4px 8px;
+    border-bottom: 0;
+    border-top: 1px solid var(--color-border);
+    /* the fade says there is more to the side; the right padding keeps the last button clear of it */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  }
+  html .mde-tools .mde-row > * { flex-shrink: 0; white-space: nowrap; }
+  /* a row that starts with text ("Tabelle") lines up with the document at 16px */
+  html .mde-tools .mde-row > span:first-child { margin-left: 8px; }
+  /* the block under the text shares its inset */
+  html .mde-body [data-testid="skill-learnings"] { padding-inline: 16px; }
+  html .mde-source { border-bottom: 0; border-top: 1px solid var(--color-border); }
+  html .mde-source > div { flex-wrap: wrap; justify-content: flex-end; }
+  html .mde-source > div > span { flex-basis: 100%; }
+
+  html .mde-foot {
+    order: 3;
+    flex-shrink: 0;
+    gap: 12px;
+    padding: 12px 20px calc(12px + var(--safe-b)); /* as in the board filter sheet */
+  }
+  html[data-kbd-open] .mde-foot { padding-block: 8px; }
+  /* two equal halves; the narrow padding keeps "Review changes" on one line */
+  html .mde-foot .mde-btn { flex: 1 1 calc(50% - 6px); min-width: 0; padding-inline: 8px; }
+  html .mde-foot .mde-btn--danger { flex-basis: 66%; line-height: 20px; }
+}
+
+@media (pointer: coarse) and (max-width: 599px) and (max-height: 600px) {
+  html .mde-notices { max-height: 18%; }
+}
+
+/* sideways with the keyboard up about 180px remain: title and notices step aside
+   until it closes (Cancel stays in the bottom row). A conflict keeps its message,
+   which explains the button that discards the edits. The width keeps an upright
+   phone out, whose notices must stay. */
+@media (pointer: coarse) and (max-height: 500px) and (min-width: 480px) {
+  html[data-kbd-open] .mde-dialog .mde-head,
+  html[data-kbd-open] .mde-dialog:not([data-phase="conflict"]) .mde-notices { display: none; }
+  html[data-kbd-open] .mde-dialog[data-phase="conflict"] .mde-notices { max-height: 40%; }
+  html[data-kbd-open] .mde-notices > :not([data-testid="md-editor-conflict"]) { display: none; }
+  html[data-kbd-open] .mde-body { min-height: 0; }
+}

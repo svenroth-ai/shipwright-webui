@@ -31,7 +31,7 @@ import { ApiError } from "../../../lib/externalApi";
 import { fromSurfaceText, toSurfaceText } from "../../../lib/rawTextFidelity";
 import { MermaidCodeBlockView } from "./MermaidCodeBlockView";
 import { MarkdownDiffView } from "./MarkdownDiffView";
-import { MarkdownEditorToolbar } from "./MarkdownEditorToolbar";
+import { MarkdownEditorTools } from "./MarkdownEditorTools";
 import { MarkdownEditorHeader } from "./MarkdownEditorHeader";
 import { MarkdownEditorBanners } from "./MarkdownEditorBanners";
 import { MarkdownEditorFooter } from "./MarkdownEditorFooter";
@@ -39,7 +39,8 @@ import { RawTextSurface } from "./RawTextSurface";
 import { DraftStashBar } from "./DraftStashBar";
 import type { EditorSource } from "./editorSource";
 import { EditorLoadState } from "./EditorLoadState";
-import { keepDraftCopy, readDraft, useUnloadPrompt } from "./keptDraft";
+import { keepDraftCopy, readDraft } from "./keptDraft";
+import { useEditorClosing } from "./useEditorClosing";
 
 interface Props<R> {
   open: boolean;
@@ -207,50 +208,45 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
   const dirty = raw && opened && (stash !== null || surface !== toSurfaceText(original.current));
   // Editor + formatting toolbar show in every phase except loading/load_error/diff.
   const showEditor = phase === "editing" || phase === "saving" || phase === "conflict";
-  const keepDraft = (e: Event) => {
-    if (dirty) e.preventDefault();
-  };
-  // Closing on purpose discards the draft; the page going away under the dialog does not.
-  const close = () => {
-    keepDraftCopy(source.draftKey, null);
-    onOpenChange(false);
-  };
   const unsaved = surface !== toSurfaceText(original.current) ? surface : stash;
-  useEffect(() => {
-    if (opened) keepDraftCopy(source.draftKey, dirty ? unsaved : null);
-  }, [source, opened, dirty, unsaved]);
-
-  useUnloadPrompt(open && (dirty || (raw && busy)));
+  const changed = () =>
+    raw ? dirty || stash !== null : opened && !!editor && serializeEditorMarkdown(editor) !== baselineRef.current;
+  const { keepDraft, requestClose, discardDialog } = useEditorClosing(
+    { draftKey: source.draftKey, open, onOpenChange, raw, opened, busy, dirty, unsaved, changed },
+  );
 
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => !busy && (o ? onOpenChange(o) : close())}>
+    <Dialog.Root open={open} onOpenChange={(o) => !busy && (o ? onOpenChange(o) : requestClose())}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
         <Dialog.Content
           aria-describedby={undefined}
           onEscapeKeyDown={keepDraft}
           onInteractOutside={keepDraft}
-          className="fixed left-1/2 top-1/2 z-50 flex h-[90vh] w-[min(1100px,92vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+          className="mde-dialog fixed left-1/2 top-1/2 z-50 flex h-[90vh] w-[min(1100px,92vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
           data-testid="markdown-editor-modal"
+          data-phase={phase}
         >
           <MarkdownEditorHeader path={source.title} busy={busy} />
 
-          <MarkdownEditorBanners
-            phase={phase}
-            warnings={warnings}
-            hasFrontmatter={hasFrontmatter}
-            errorMsg={errorMsg}
-            note={source.note}
-            conflictNote={source.conflictNote}
-            errorPrefix={source.errorPrefix}
-          />
-          {raw && phase === "conflict" && <DraftStashBar draft={fromSurfaceText(original.current, surface)} />}
-          {raw && stash !== null && (phase === "editing" || phase === "diff" || phase === "load_error") && (
-            <DraftStashBar draft={fromSurfaceText(original.current, stash)} onPutBack={phase === "load_error" ? undefined : putBack} />
-          )}
+          <div className="mde-notices">
+            <MarkdownEditorBanners
+              phase={phase}
+              warnings={warnings}
+              hasFrontmatter={hasFrontmatter}
+              errorMsg={errorMsg}
+              note={source.note}
+              conflictNote={source.conflictNote}
+              errorPrefix={source.errorPrefix}
+            />
+            {raw && phase === "conflict" && <DraftStashBar draft={fromSurfaceText(original.current, surface)} />}
+            {raw && stash !== null && (phase === "editing" || phase === "diff" || phase === "load_error") && (
+              <DraftStashBar draft={fromSurfaceText(original.current, stash)} onPutBack={phase === "load_error" ? undefined : putBack} />
+            )}
+          </div>
 
-          {!raw && showEditor && <MarkdownEditorToolbar editor={editor} />}
-          <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          {!raw && showEditor && <MarkdownEditorTools editor={editor} />}
+          <div className="mde-body flex min-h-0 flex-1 flex-col md:flex-row">
             <div className="min-h-0 min-w-0 flex-1 overflow-auto p-4">
               <EditorLoadState phase={phase} errorMsg={errorMsg} />
               {phase === "diff" ? (
@@ -271,13 +267,13 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
             {aside}
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-[var(--color-border,#e0dbd4)] px-4 py-2.5">
+          <div className="mde-foot flex items-center justify-end gap-2 border-t border-[var(--color-border,#e0dbd4)] px-4 py-2.5">
             <MarkdownEditorFooter
               phase={phase}
               busy={busy}
               edited={edited}
               original={original.current}
-              onClose={close}
+              onClose={requestClose}
               onReload={reload}
               onBackToEditor={() => setPhase("editing")}
               onReview={toDiff}
@@ -286,6 +282,7 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
               savingLabel={source.savingLabel}
             />
           </div>
+          {discardDialog}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
