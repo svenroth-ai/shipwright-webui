@@ -1,0 +1,1 @@
+{"section":"5-inbox","review":[{"severity":"low","category":"architecture","file":"(whole diff)","line":1,"finding":"Extraction refactors share commits with the feature work.","suggestion":"Accepted: the unit lands as one squash commit."}],"notes":"At 2df4a5cd1 all other findings are resolved."}

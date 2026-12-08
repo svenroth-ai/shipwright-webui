@@ -7,8 +7,9 @@
  * row, not a child: a portaled dialog bubbles React events up the React tree and
  * the row's click would reopen it.
  */
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
+import { useDetailSelection } from "../../components/common/detailSelection";
 import type { ExternalTask, InboxItem } from "../../lib/externalApi";
 import { InboxDetailDialog } from "./InboxDetailDialog";
 import { InboxRow } from "./InboxRow";
@@ -54,13 +55,15 @@ export function unhandledInboxItemKind(item: never): never {
 export function InboxCard({
   item,
   task,
+  projectName,
 }: {
   item: InboxItem;
   task: ExternalTask | undefined;
+  projectName?: string;
 }) {
-  const [open, setOpen] = useState(false);
   // Both throw on an unknown kind (never a silent wrong render).
   const itemKey = inboxItemKey(item);
+  const { open, setOpen } = useDetailSelection(`s:${item.sessionUuid}:${itemKey}`);
   const model = useMemo(() => inboxRowModel(item), [item]);
 
   return (
@@ -71,6 +74,7 @@ export function InboxCard({
         sessionUuid={item.sessionUuid}
         model={model}
         task={task}
+        selected={open}
         onOpen={() => setOpen(true)}
       />
       {item.kind === "ask_tool" && (
@@ -84,6 +88,7 @@ export function InboxCard({
           itemKey={itemKey}
           model={model}
           task={task}
+          projectName={projectName}
         />
       )}
     </>

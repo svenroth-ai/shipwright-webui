@@ -142,7 +142,8 @@ test.describe("Inbox in the Triage look", () => {
     await page.getByTestId("inbox-card-q-a").click({ position: { x: 60, y: 24 } });
     const dialog = page.getByTestId("inbox-detail-q-a");
     await expect(dialog).toBeVisible();
-    const bg = await dialog.evaluate((el) => getComputedStyle(el).backgroundColor);
+    // iterate-2026-12-08-5-inbox: on a desktop the light surface is the side panel around the details.
+    const bg = await page.getByTestId("inbox-detail-panel").evaluate((el) => getComputedStyle(el).backgroundColor);
     const [r, g, b] = bg.match(/\d+(\.\d+)?/g)!.slice(0, 3).map(Number);
     expect(Math.min(r!, g!, b!), `dialog background ${bg} must be light`).toBeGreaterThan(200);
 
@@ -235,14 +236,12 @@ test("the Inbox content starts at the same left edge as the Triage page (no jump
 test.describe("Inbox on a touch phone", () => {
   test.use({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
 
-  test("the Answer button is always visible (no hover needed) and sits under the title", async ({ page }) => {
+  // iterate-2026-12-08-5-inbox: replaces "always visible under the title"; a phone has the three dots and a swipe.
+  test("the Answer action is one tap behind the three dots (no hover needed)", async ({ page }) => {
     await mockInbox(page, { withProjects: true });
     await page.goto("/inbox");
-    const cta = page.getByTestId("inbox-resume-q-a");
-    await expect(cta).toBeVisible();
-    const t = await page.getByTestId("inbox-row-title-q-a").boundingBox();
-    const c = await cta.boundingBox();
-    expect(c!.y).toBeGreaterThan(t!.y);
+    await page.getByTestId("inbox-row-q-a-more").tap();
+    await expect(page.getByTestId("inbox-row-q-a-menu").getByRole("button", { name: /answer in the terminal/i })).toBeVisible();
     // no horizontal overflow of the page
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);

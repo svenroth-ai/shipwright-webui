@@ -1,0 +1,1 @@
+- (2026-12-08) build — A keydown handler that calls stopPropagation on every key swallows Escape for the surrounding panel; stop only Enter and Space. [-> iterate-2026-12-08-5-inbox]

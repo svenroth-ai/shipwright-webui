@@ -75,8 +75,10 @@ test.describe("Messages between assistants (assistant-sessions WU 7)", () => {
       const row = page.getByTestId("inbox-assistant-item-item-m");
       await expect(row).toContainText("wants to send a message to Content writer");
       await expect(page.getByTestId("inbox-assistant-item-message-item-m")).toHaveText("Can we publish like this?");
-      for (const verb of ["approve", "decline", "discuss"]) await expect(page.getByTestId(`inbox-assistant-item-actions-item-m-${verb}`)).toBeVisible();
-      await page.getByTestId("inbox-assistant-item-actions-item-m-approve").click();
+      // iterate-2026-12-08-5-inbox: a phone keeps the actions behind the three dots.
+      await page.getByTestId("inbox-row-item-m-more").click();
+      for (const verb of ["approve", "decline", "discuss"]) await expect(page.getByTestId(`inbox-row-item-m-menu-${verb}`)).toBeVisible();
+      await page.getByTestId("inbox-row-item-m-menu-approve").click();
       await expect.poll(() => approved).toBe(1);
       expect(sessionTraffic).toEqual([]);
     });

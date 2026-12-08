@@ -1,0 +1,410 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-08-5-inbox",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T12:35:27.984144+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 13,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "The draft store keyed per \"query-client\" handles orientation change, but the plan acknowledges items changing server-side as a risk without a resolution. If a draft (decline reason) is applied to an item that was since approved/declined by another session or server action, the request will fail or double-decide.",
+          "suggestion": "Tie drafts to an item version/etag or clear drafts when the inbox list refetches and the item's decision state changed. At minimum, discard the draft on a non-2xx decision response.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "Focus return \"to the row it came from\" is listed as a risk but the plan has no concrete handling for the case where the row left the list after a decision made from the detail panel (e.g., Approve in panel → row disappears → Escape → focus target gone).",
+          "suggestion": "Specify the fallback explicitly: when the originating row is gone, move focus to the nearest remaining row (or list container). This is an acceptance-adjacent behavior; leaving it as an open \"risk\" is not actionable.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "Swipe behavior: \"a full swipe released without a tap sends no request\" is covered, but the interplay between an open swipe on row A and scrolling the list or opening row B's detail is unspecified. Two overlays (row dialog and detail) is mentioned as a risk but unresolved.",
+          "suggestion": "Define a rule: opening a detail or scrolling dismisses any open swipe without action; only one overlay may be open at a time (opening the detail closes any open row menu/swipe).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency |",
+          "file": null,
+          "line": null,
+          "finding": "The spec says the swipe gesture comes from \"unit 1\" (swipe-rows.js prototype) but the plan doesn't state whether unit 1 is complete/landed. If the swipe primitive isn't merged, this unit builds or duplicates it.",
+          "suggestion": "Confirm unit 1's swipe primitive is available in the codebase; if not, this unit needs to extract it, which changes scope and should be reflected in the plan.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "Container-query-driven button zone (three-dot on narrow rows vs full action zone) plus hover reveal could regress the desktop mouse experience at widths near the breakpoint — a hovering mouse sees the zone appear/disappear as content changes row width, or keyboard-focus visibility may flicker.",
+          "suggestion": "Make sure the container-query threshold is driven by available row space, not viewport, and test hover/focus visibility at widths straddling the threshold (e.g., between 1180 and 1440 with a long title).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach |",
+          "file": null,
+          "line": null,
+          "finding": "\"Approve, Decline need a tap on a button\" — with swipe only revealing actions, a full-swipe that historically auto-approves in many inbox patterns is disabled by design (correct per spec). Ensure the swipe threshold and snap-back animation don't leave the row in a half-open state that looks like an action was taken.",
+          "suggestion": "Snap the row fully closed or fully open on release; test with flaky touch input.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "Portaling the detail panel into an aside next to the list at 1180/1440 with top alignment within 1px requires the aside to share the list's scroll/layout context. If the list scrolls independently, keeping tops aligned across sticky headers/scroll is non-trivial.",
+          "suggestion": "Position the panel relative to the list container, not the viewport, and assert alignment in the browser spec at both widths after scrolling.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach |",
+          "file": null,
+          "line": null,
+          "finding": "Plan is otherwise lean and correct: shared decision hook, two CSS files, reuse of the form sheet — no over-production. Visual review per brief section 9 is correctly treated as blocking for completion status.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The plan names four viewport widths but leaves height, orientation, and input capability unspecified. The 820 px case alone cannot verify both tablet layouts, and viewport width cannot tell whether a user is interacting by touch or mouse.",
+          "suggestion": "Use unit 1’s shell breakpoints and swipe primitive. Specify viewport dimensions and input mode in the browser cases. Cover tablet rotation with an open detail and verify both touch and keyboard access on a hybrid device.  2. Approach · Medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "A query-client draft store and page-level selection context add shared state for a layout change. A draft can outlive the selected entry and reappear after dismissal or a server update.",
+          "suggestion": "Keep selection and draft fields in the Inbox page or a detail controller above the responsive panel and sheet. Pass state and callbacks into either presentation. Preserve drafts through rotation and clear them on dismissal, successful submission, or when the entry no longer supports the action.  3. Risk · Medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The plan identifies competing overlays and missing trigger rows, but leaves Escape handling and focus restoration unresolved. A successful decision can remove the row before focus returns, and a decline prompt opened from a detail sheet can compete with the sheet for Escape.",
+          "suggestion": "Give the active surface ownership of Escape, so one press closes only the topmost surface. Restore focus to the originating control when it still exists, with the next row or the Inbox heading as a fallback. Verify both paths after a decision.  4. Edge-case · Medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The no-request swipe test does not cover a gesture release over a newly revealed button, where a synthesized click could trigger a decision. The plan also leaves the action set implicit across entry kinds and surfaces.",
+          "suggestion": "Derive available actions from one entry-specific definition and check that assistant rows expose Approve, Discuss, and Decline through the applicable controls. Test a swipe ending over a revealed button. Require a separate activation, and route every Decline entry point through the existing reason form and its validation.  5. Dependency · Medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The test plan omits the required section 9 visual review, its report, and explicit coverage for the standalone Your assistants panel. Automated layout checks cannot supply the required review result.",
+          "suggestion": "Add the baseline comparison and Your assistants coverage to the plan. Save the visual review report in the unit’s screenshot folder and make PASS a condition for marking the unit complete.  The shared row and responsive detail frame are sound. Resolve draft and focus ownership and make the interaction and visual checks explicit before implementation. This review is based on the supplied specification and mini-plan because workspace access was blocked.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T12:22:23.290305+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Review Findings\n\n**Category:** edge-case | **Severity:** medium\n**Finding:** The draft store keyed per \"query-client\" handles orientation change, but the plan acknowledges items changing server-side as a risk without a resolution. If a draft (decline reason) is applied to an item that was since approved/declined by another session or server action, the request will fail or double-decide.\n**Suggestion:** Tie drafts to an item version/etag or clear drafts when the inbox list refetches and the item's decision state changed. At minimum, discard the draft on a non-2xx decision response.\n\n**Category:** edge-case | **Severity:** medium\n**Finding:** Focus return \"to the row it came from\" is listed as a risk but the plan has no concrete handling for the case where the row left the list after a decision made from the detail panel (e.g., Approve in panel → row disappears → Escape → focus target gone).\n**Suggestion:** Specify the fallback explicitly: when the originating row is gone, move focus to the nearest remaining row (or list container). This is an acceptance-adjacent behavior; leaving it as an open \"risk\" is not actionable.\n\n**Category:** edge-case | **Severity:** low\n**Finding:** Swipe behavior: \"a full swipe released without a tap sends no request\" is covered, but the interplay between an open swipe on row A and scrolling the list or opening row B's detail is unspecified. Two overlays (row dialog and detail) is mentioned as a risk but unresolved.\n**Suggestion:** Define a rule: opening a detail or scrolling dismisses any open swipe without action; only one overlay may be open at a time (opening the detail closes any open row menu/swipe).\n\n**Category:** dependency | **Severity:** medium\n**Finding:** The spec says the swipe gesture comes from \"unit 1\" (swipe-rows.js prototype) but the plan doesn't state whether unit 1 is complete/landed. If the swipe primitive isn't merged, this unit builds or duplicates it.\n**Suggestion:** Confirm unit 1's swipe primitive […truncated]\n\n[openai] 1. **Dependency · Medium**  \n   **Finding:** The plan names four viewport widths but leaves height, orientation, and input capability unspecified. The 820 px case alone cannot verify both tablet layouts, and viewport width cannot tell whether a user is interacting by touch or mouse.  \n   **Suggestion:** Use unit 1’s shell breakpoints and swipe primitive. Specify viewport dimensions and input mode in the browser cases. Cover tablet rotation with an open detail and verify both touch and keyboard access on a hybrid device.\n\n2. **Approach · Medium**  \n   **Finding:** A query-client draft store and page-level selection context add shared state for a layout change. A draft can outlive the selected entry and reappear after dismissal or a server update.  \n   **Suggestion:** Keep selection and draft fields in the Inbox page or a detail controller above the responsive panel and sheet. Pass state and callbacks into either presentation. Preserve drafts through rotation and clear them on dismissal, successful submission, or when the entry no longer supports the action.\n\n3. **Risk · Medium**  \n   **Finding:** The plan identifies competing overlays and missing trigger rows, but leaves Escape handling and focus restoration unresolved. A successful decision can remove the row before focus returns, and a decline prompt opened from a detail sheet can compete with the sheet for Escape.  \n   **Suggestion:** Give the active surface ownership of Escape, so one press closes only the topmost surface. Restore focus to the originating control when it still exists, with the next row or the Inbox heading as a fallback. Verify both paths after a decision.\n\n4. **Edge-case · Medium**  \n   **Finding:** The no-request swipe test does not cover a gesture release over a newly revealed button, where a synthesized click could trigger a decision. The plan also leaves the action set implicit across entry kinds and surfaces.  \n   **Suggestion:** Derive available actions from one entry-specific […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "(whole diff)",
+          "line": 1,
+          "finding": "Extraction refactors share commits with the feature work.",
+          "suggestion": "Accepted: the unit lands as one squash commit.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T22:01:13.753765+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "At 2df4a5cd1 all other findings are resolved."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: every revealed swipe button is fully visible — With browser text scaling of about 140% the outermost left-swipe button can be clipped.",
+          "suggestion": "Accepted by the orchestrator: needs text scaling, never affects Approve, and the three-dot menu offers every action unclipped.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-08T22:01:13.978318+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 10,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "whole diff (unit deliverables)",
+          "line": null,
+          "finding": "The unit's own hard rule is that the brief section 9 visual review must return PASS and its report must be in the unit's screenshot folder before `status: \"complete\"`. The diff contains no visual-review report, no screenshot artifacts, and no `result.json` evidence. AC5 is unverifiable from this change.",
+          "suggestion": "Attach the section-9 review report (PASS) to the unit's screenshot folder and reference it in the PR; without it the unit cannot be marked complete per its own scope text.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/common/SwipeRow.tsx:82–89 (`onClickCapture`)",
+          "line": null,
+          "finding": "swipe.handlers.onClickCapture(e)` is invoked unconditionally in `onClickCapture`, even when `enabled` is false (every mouse row, on every click). If `useSwipe`'s `handlers` object does not always carry an `onClickCapture` member (it is conditionally spread onto the element only when enabled), this throws on every click of a mouse-rendered row; at minimum it calls into gesture code the row has declared disabled.",
+          "suggestion": "Guard the capture handler the same way the props are spread: only call `swipe.handlers.onClickCapture(e)` when `enabled`, or make `useSwipe` guarantee a no-op `onClickCapture` in its return contract.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/common/detailSelection.tsx:41–44 (auto-close effect)",
+          "line": null,
+          "finding": "The \"entry left the list closes its details\" effect has no dependency array, so it runs after every render of anything under `DetailProvider`. It currently works only because child effects (the detail's `register`) run before parent effects in the same commit. Any future detail that renders conditionally in a later commit than the `onSelect` that opened it (e.g. selection restored from a draft/state before the row data arrives, or a detail gated on a query) will be silently closed on the next render because `mounted.current === 0`.",
+          "suggestion": "Make the intent explicit: run the close check only when `selected` changes (deps `[selected]`), or have `register` itself close the selection if a detail never mounts within a tick.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/common/DetailFrame.tsx:47–63 (panel Escape effect)",
+          "line": null,
+          "finding": "The Escape listener effect depends on `[panel, returnFocus]` but captures `onClose` (with an eslint-disable). Every current caller passes an inline `() => setSelected(null)`, which is safe today, but this is a shared primitive: a caller whose `onClose` closes over changing props would get a stale closure invoked on Escape.",
+          "suggestion": "Add `onClose` to the effect deps (it is cheap to re-bind a window listener).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "client/src/components/common/SwipeRow.tsx:38–41 (`onSwipe`)",
+          "line": null,
+          "finding": "A slow drag that crosses the reveal width but ends without `onSwipe` firing (gesture below the velocity/distance threshold of `useSwipe`) leaves `dx` accumulated but `open === null`; `offset` then snaps back to `rest = 0` only if `dx` is reset on end. `onDrag: setDx` and no visible `onEnd`/reset path in this file means a partial drag can leave the row stuck mid-offset if `useSwipe` does not emit a final drag of 0 / an end event. The AC \"a full swipe released without a tap sends no request\" is met for the request part, but the visual snap-back depends on unseen gesture contract.",
+          "suggestion": "Verify `useSwipe` guarantees a final `onDrag(0)` (or expose an end callback) and add a test for a sub-threshold drag ending with the row back at rest.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/src/pages/inbox/InboxPage.devices.test.tsx (whole file)",
+          "line": null,
+          "finding": "The behavioral coverage is genuinely good (swipe-reveals-but-doesn't-send, dialog vs panel placement, focus return, draft survival). But three ACs have no automated check at all: hover/focus visibility with unchanged row height (AC1), panel-top == list-top within 1 px at 1180/1440 (AC3), and title contrast ≥ 4.5:1 (AC4). These are CSS outcomes asserted only by the (unseen) visual review.",
+          "suggestion": "Since jsdom can't measure pixels, at least add a static fence test (like the existing `on-photo-legibility.test.ts` pattern) asserting the exact title color/background tokens in `row-card.css` and the panel/list top-padding pair in `inbox-detail.css`, so a token edit cannot silently break AC3/AC4.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/src/components/assistant-items/AssistantItemActions.tsx (props) + unseen assistant-page caller",
+          "line": null,
+          "finding": "AssistantItemActions` now hides the decline error while the decline form is open only via the `ItemDecisionNotes`/`hideError` path, and the held/\"Check again\" copy moved into `ItemDecisionNotes`. Any caller not updated in this diff (the assistant page's \"Waiting for you\" is not shown being migrated) must still get the notes — it does, since `externalNoteId` is undefined there — but its `data-testid`s for error/held/note (`<base>-error`, `<base>-held`, `<base>-recheck`, `<base>-note`) are preserved only if that page's tests use the same base. Worth confirming the assistant-page tests still pass; nothing in the diff updates them.",
+          "suggestion": "Run the assistant-page and inbox fence suites; the testid contract is preserved, so failures would only surface stale expectations on DOM structure.  Security: no issues — all untrusted text renders through React as plain text, `CSS.escape` guards the testid selectors, no new sinks or secrets.  Overall assessment: the implementation is substantive and matches the brief's structure (row primitives, swipe/three-dot parity, panel vs sheet, drafts across device turns), and the device tests are real behavior tests. It should not merge as-is: the mandatory visual-review PASS artifact is absent, and the SwipeRow disabled-handler call and the detailSelection auto-close fragility should be fixed first.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/pages/inbox/InboxRowFrame.tsx",
+          "line": 45,
+          "finding": "Mouse users only get direct hover and focus actions above the row’s CSS width threshold. Below 54 rem, assistant rows show a three-dot button that requires another click to reach Approve, Discuss, and Decline. At compact widths the dots are visible at rest even with a mouse. The mouse test checks that the buttons exist in the DOM, so it passes when CSS hides them.",
+          "suggestion": "Keep the mouse action zone available at narrow widths, reserving its space before hover or focus. Add browser checks for visibility at rest, on hover, and on keyboard focus, and compare the row height across those states.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/common/detailSelection.tsx",
+          "line": 30,
+          "finding": "The close callback checks the selection captured when it was created. Start Done or Snooze in reminder A’s side panel, then open reminder B while the request is pending. When A succeeds, its saved callback still sees A as selected and closes B’s panel.",
+          "suggestion": "Clear the selection with a functional state update that checks whether the completing entry is still selected. Add a test that resolves A’s request after B opens.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/assistant-items/useItemDecision.ts",
+          "line": 105,
+          "finding": "Decline clears its draft and closes its reason form through a per-call mutation callback. If the device rotates during submission and remounts the details, the old mutation observer unsubscribes and that callback can be skipped. The open flag and submitted reason then remain in the draft store even after the server confirms the decline. The rotation test only covers typing before submission.",
+          "suggestion": "Clear the draft and open flag from the mutation-level success handler, which survives the form unmount. Add a test that submits, rotates while the request is pending, then resolves it.  Overall assessment: Ship-with-fixes. Workspace access was blocked, so the campaign brief and the required section 9 visual PASS report could not be verified from the supplied diff.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T12:34:17.159371+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: spec\n  Severity: high\n  File: whole diff (unit deliverables)\n  Finding: The unit's own hard rule is that the brief section 9 visual review must return PASS and its report must be in the unit's screenshot folder before `status: \"complete\"`. The diff contains no visual-review report, no screenshot artifacts, and no `result.json` evidence. AC5 is unverifiable from this change.\n  Suggestion: Attach the section-9 review report (PASS) to the unit's screenshot folder and reference it in the PR; without it the unit cannot be marked complete per its own scope text.\n\n- Category: bug\n  Severity: medium\n  File: client/src/components/common/SwipeRow.tsx:82–89 (`onClickCapture`)\n  Finding: `swipe.handlers.onClickCapture(e)` is invoked unconditionally in `onClickCapture`, even when `enabled` is false (every mouse row, on every click). If `useSwipe`'s `handlers` object does not always carry an `onClickCapture` member (it is conditionally spread onto the element only when enabled), this throws on every click of a mouse-rendered row; at minimum it calls into gesture code the row has declared disabled.\n  Suggestion: Guard the capture handler the same way the props are spread: only call `swipe.handlers.onClickCapture(e)` when `enabled`, or make `useSwipe` guarantee a no-op `onClickCapture` in its return contract.\n\n- Category: bug\n  Severity: medium\n  File: client/src/components/common/detailSelection.tsx:41–44 (auto-close effect)\n  Finding: The \"entry left the list closes its details\" effect has no dependency array, so it runs after *every* render of anything under `DetailProvider`. It currently works only because child effects (the detail's `register`) run before parent effects in the same commit. Any future detail that renders conditionally in a *later* commit than the `onSelect` that opened it (e.g. selection restored from a draft/state before the row data arrives, or a detail gated on a query) will be silently closed on the next render because  […truncated]\n\n[openai] - **Category:** spec  \n  **Severity:** medium  \n  **File:** `client/src/pages/inbox/InboxRowFrame.tsx:45`  \n  **Finding:** Mouse users only get direct hover and focus actions above the row’s CSS width threshold. Below 54 rem, assistant rows show a three-dot button that requires another click to reach Approve, Discuss, and Decline. At compact widths the dots are visible at rest even with a mouse. The mouse test checks that the buttons exist in the DOM, so it passes when CSS hides them.  \n  **Suggestion:** Keep the mouse action zone available at narrow widths, reserving its space before hover or focus. Add browser checks for visibility at rest, on hover, and on keyboard focus, and compare the row height across those states.\n\n- **Category:** bug  \n  **Severity:** medium  \n  **File:** `client/src/components/common/detailSelection.tsx:30`  \n  **Finding:** The close callback checks the selection captured when it was created. Start Done or Snooze in reminder A’s side panel, then open reminder B while the request is pending. When A succeeds, its saved callback still sees A as selected and closes B’s panel.  \n  **Suggestion:** Clear the selection with a functional state update that checks whether the completing entry is still selected. Add a test that resolves A’s request after B opens.\n\n- **Category:** bug  \n  **Severity:** medium  \n  **File:** `client/src/components/assistant-items/useItemDecision.ts:105`  \n  **Finding:** Decline clears its draft and closes its reason form through a per-call mutation callback. If the device rotates during submission and remounts the details, the old mutation observer unsubscribes and that callback can be skipped. The open flag and submitted reason then remain in the draft store even after the server confirms the decline. The rotation test only covers typing before submission.  \n  **Suggestion:** Clear the draft and open flag from the mutation-level success handler, which survives the form unmount. Add a test that submits, rota […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T22:01:13.561103+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/row-card.css",
+          "reason": "Mouse actions appear on hover or focus in their own track.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/common/SwipeRow.tsx",
+          "reason": "Swipe and menu offer the same actions; each runs only on its own tap.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/inbox-detail.css",
+          "reason": "Panel right of the list on desktop and sideways tablet; Escape returns focus.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/common/DetailFrame.tsx",
+          "reason": "Bottom sheet on phone and upright tablet; drafts kept.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/components/common/FormDialog.tsx",
+          "reason": "New reminder is a sheet on the phone only, as the operator decided.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "client/src/components/assistant-items/DeclineReason.tsx",
+          "reason": "Reason required; only the Decline button submits.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.71.AC53",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/inbox/AssistantItems.tsx",
+          "reason": "Actions on hover or focus, three dots or swipe.",
+          "weakens": true
+        },
+        {
+          "ac": "FR-01.76.AC01",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/inbox-reminders.css",
+          "reason": "Grey reminder chip and orange parked chip.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.76.AC02",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/inbox/ReminderRow.tsx",
+          "reason": "Done, Snooze and Start task on hover, three dots or swipe.",
+          "weakens": true
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T12:22:22.662523+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T12:17:44.106301+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

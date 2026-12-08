@@ -74,13 +74,17 @@ test.describe("A watcher's proposed answer (assistant-sessions WU 12)", () => {
     expect(order).toEqual(["inbox-card-q-7", "inbox-assistant-item-item-w"]);
     const question = await page.getByTestId("inbox-card-q-7").boundingBox();
     const pair = await row.boundingBox();
-    expect(pair!.x).toBeGreaterThan(question!.x + 10);
+    // iterate-2026-12-08-5-inbox: the card keeps the list's width (prototype); its content is indented.
+    const questionTitle = await page.getByTestId("inbox-row-title-q-7").boundingBox();
+    const pairTitle = await page.getByTestId("inbox-assistant-item-title-item-w").boundingBox();
+    expect(pairTitle!.x).toBeGreaterThan(questionTitle!.x + 10);
     expect(pair!.y).toBeGreaterThan(question!.y);
     const describedBy = await row.getAttribute("aria-describedby");
     expect(describedBy).toBeTruthy();
     await expect(page.locator(`[id="${describedBy}"]`)).toHaveText("Keep the old flag?");
-    for (const verb of ["approve", "decline", "discuss"]) await expect(page.getByTestId(`inbox-assistant-item-actions-item-w-${verb}`)).toBeVisible();
-    await page.getByTestId("inbox-assistant-item-actions-item-w-approve").click();
+    await row.getByTestId("inbox-row-item-w-more").click(); // iterate-2026-12-08-5-inbox: phone width
+    for (const verb of ["approve", "decline", "discuss"]) await expect(page.getByTestId(`inbox-row-item-w-menu-${verb}`)).toBeVisible();
+    await page.getByTestId("inbox-row-item-w-menu-approve").click();
     await expect.poll(() => approved).toBe(1);
     expect(sessionTraffic).toEqual([]);
   });
@@ -120,7 +124,8 @@ test.describe("A watcher's proposed answer (assistant-sessions WU 12)", () => {
     await expect(row).toHaveAttribute("data-placement", "plain");
     const describedBy = await row.getAttribute("aria-describedby");
     await expect(page.locator(`[id="${describedBy}"]`)).toContainText('The session "Weekly plan"');
-    for (const verb of ["approve", "decline", "discuss"]) await expect(page.getByTestId(`inbox-assistant-item-actions-item-w-${verb}`)).toBeVisible();
+    await row.getByTestId("inbox-row-item-w-more").click(); // iterate-2026-12-08-5-inbox: phone width
+    for (const verb of ["approve", "decline", "discuss"]) await expect(page.getByTestId(`inbox-row-item-w-menu-${verb}`)).toBeVisible();
   });
 
   // @covers FR-01.71
@@ -136,6 +141,7 @@ test.describe("A watcher's proposed answer (assistant-sessions WU 12)", () => {
     await expect(row).toHaveAttribute("data-placement", "plain");
     const describedBy = await row.getAttribute("aria-describedby");
     await expect(page.locator(`[id="${describedBy}"]`)).toContainText('The session "Weekly plan"');
-    await expect(page.getByTestId("inbox-assistant-item-actions-item-w-discuss")).toBeEnabled();
+    await row.getByTestId("inbox-row-item-w-more").click();
+    await expect(page.getByTestId("inbox-row-item-w-menu-discuss")).toBeEnabled();
   });
 });

@@ -7,8 +7,7 @@
  * text is shown as plain text. The same panel sits inline in the detail dialog
  * and inside the row's popover.
  */
-import { useState } from "react";
-
+import { useDraft } from "../../lib/useDraft";
 import { minRevisitDate, snoozePresets } from "../../lib/triageSnooze";
 
 const FIELD =
@@ -21,12 +20,14 @@ interface Props {
   error: string | null;
   onSnooze: (day: string) => void;
   testIdBase: string;
+  /** Keeps the picked day across a rebuild (turning the device). */
+  draftKey: string;
 }
 
-export function ReminderSnoozePanel({ pending, error, onSnooze, testIdBase }: Props) {
+export function ReminderSnoozePanel({ pending, error, onSnooze, testIdBase, draftKey }: Props) {
   const presets = snoozePresets();
   const min = minRevisitDate();
-  const [day, setDay] = useState(presets.tomorrow);
+  const [day, setDay] = useDraft(draftKey, presets.tomorrow);
 
   return (
     <div className="flex flex-col gap-2" data-testid={`${testIdBase}-snooze-panel`}>

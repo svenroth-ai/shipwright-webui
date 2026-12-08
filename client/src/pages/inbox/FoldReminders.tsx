@@ -16,9 +16,10 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Lightbulb } from "lucide-react";
+import { AlertTriangle, Sparkles } from "lucide-react";
 
 import { ApiError } from "../../lib/externalApi";
+import { BannerLabel } from "./BannerLabel";
 import { fetchFoldReminders, learningKeys, type LearningFoldReminderView } from "../../lib/learningsApi";
 
 /** Re-read with the rest of the Inbox: a tick or a page visit can open a reminder at any time. */
@@ -77,13 +78,13 @@ export function FoldReminders({ reminders, error }: { reminders: LearningFoldRem
         </div>
       )}
       {reminders.map((r) => (
-        <div key={r.itemId} className="inbox-banner" role="status" data-testid={`inbox-fold-reminder-${r.assistantId}`}>
-          <Lightbulb size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <div key={r.itemId} className="inbox-banner is-info" role="status" data-testid={`inbox-fold-reminder-${r.assistantId}`}>
+          <Sparkles size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           <div className="inbox-banner-body">
             <b>{r.assistantName}</b> has learned five or more things that are not folded into its skill yet.
           </div>
-          <Link to={`/org/assistants/${encodeURIComponent(r.assistantId)}`} className="shrink-0 underline" data-testid={`inbox-fold-reminder-open-${r.assistantId}`}>
-            Open to fold
+          <Link to={`/org/assistants/${encodeURIComponent(r.assistantId)}`} className="inbox-banner-link" aria-label="Open to fold" data-testid={`inbox-fold-reminder-open-${r.assistantId}`}>
+            <BannerLabel full="Open to fold" short="Fold" />
           </Link>
         </div>
       ))}

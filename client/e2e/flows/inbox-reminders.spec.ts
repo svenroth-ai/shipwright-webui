@@ -109,10 +109,10 @@ test.describe("Inbox reminders", () => {
     await expect(page.getByTestId("inbox-header-count")).toHaveText("(3 open)");
     await expect(sidebarCount(page)).toContainText("3");
     await expect(hostile.getByRole("button", { name: /<b>bold<\/b> <script>/ })).toBeVisible();
-    // The green and the grey chip are different colours (reminder = green, parked = grey).
+    // iterate-2026-12-08-5-inbox (FR-01.76.AC01): reminder = grey, parked triage = orange.
     const bg = (loc: ReturnType<Page["getByTestId"]>) => loc.evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(await bg(page.getByTestId("inbox-chip-reminder-" + project.projectId + "-rem-a41c09"))).toBe("rgb(19, 78, 72)");
-    expect(await bg(page.getByTestId("inbox-chip-triage-" + project.projectId + "-trg-1a2b3c4d"))).toBe("rgb(87, 83, 78)");
+    expect(await bg(page.getByTestId("inbox-chip-reminder-" + project.projectId + "-rem-a41c09"))).toBe("rgb(87, 83, 78)");
+    expect(await bg(page.getByTestId("inbox-chip-triage-" + project.projectId + "-trg-1a2b3c4d"))).toBe("rgb(106, 58, 10)");
     await shot(page, "01-rows");
 
     // Hover shows the actions without moving the title.
@@ -227,7 +227,8 @@ test.describe("Inbox reminders", () => {
     await expect(page.getByTestId("reminder-engine-not-installed")).toContainText("aren’t set up on this machine");
     await shot(page, "11-not-installed-settings");
   });
-  test("on a narrow screen the actions sit under the title and need no hover", async ({ page, request }) => {
+  // iterate-2026-12-08-5-inbox: replaces "actions sit under the title" (FR-01.76.AC02).
+  test("on a narrow screen the actions are behind the three dots and need no hover", async ({ page, request }) => {
     project = await seedProject(request, { name: "Atlas", dirName: "sw-e2e-reminders-narrow", adopted: true });
     await mockReminders(page, project.projectId, {
       mode: "ok",
@@ -236,9 +237,9 @@ test.describe("Inbox reminders", () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/inbox");
     const row = page.getByTestId("inbox-card-reminder-" + project.projectId + "-rem-a41c09");
-    await expect(row.getByTestId(/reminder-start-/)).toBeVisible();
-    await expect(row.getByTestId(/reminder-done-/)).toBeVisible();
-    await expect(row.getByTestId(/reminder-snooze-/)).toBeVisible();
+    await row.getByTestId(/^inbox-row-.*-more$/).click();
+    const menu = page.getByTestId(/^inbox-row-.*-menu$/);
+    for (const name of [/start task/i, /done/i, /snooze/i]) await expect(menu.getByRole("button", { name })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await shot(page, "10-narrow");
   });
