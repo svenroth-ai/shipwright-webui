@@ -12,13 +12,14 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Flag, Tag } from "lucide-react";
 
 import type { useBoardFilters } from "../../hooks/useBoardFilters";
-import { useTaskStates } from "../../hooks/useTaskStates";
-import { NO_TASK_STATE, type TagMode } from "../../lib/boardFilterModel";
-import { resolveTaskState, selectableTaskStates } from "../../lib/taskStates";
+import { useTouchLayout } from "../../hooks/useTouchLayout";
+import type { TagMode } from "../../lib/boardFilterModel";
 import { StatusFilterMenu } from "./BoardStatusFilter";
 import { ClaimFilterToggle } from "./ClaimFilterToggle";
-import { FacetFilterMenu, type FacetOption } from "./FacetFilterMenu";
+import { FacetFilterMenu } from "./FacetFilterMenu";
+import { LaneFilterMenu } from "./LaneFilterMenu";
 import { LeadTagFilterToolbarGroup } from "./LeadTagFilter";
+import { useBoardFacets } from "./useBoardFacets";
 
 type Filters = ReturnType<typeof useBoardFilters>;
 
@@ -26,23 +27,9 @@ const modeCls =
   "flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-[var(--color-text)] outline-none data-[highlighted]:bg-[var(--color-muted-bg)]";
 
 export function BoardFilterToolbar({ filters: f }: { filters: Filters }) {
-  const { data: taskStates } = useTaskStates();
-
-  // Pickable states first (list order), then "none", then ids still on tasks but removed from Settings.
-  const known = new Set<string>();
-  const stateOptions: FacetOption[] = selectableTaskStates(taskStates).map((s) => {
-    known.add(s.id);
-    return { value: s.id, label: s.label, count: f.taskStateCounts.get(s.id) ?? 0, color: s.color };
-  });
-  stateOptions.push({ value: NO_TASK_STATE, label: "No task state", count: f.taskStateCounts.get(NO_TASK_STATE) ?? 0 });
-  for (const [id, count] of f.taskStateCounts) {
-    if (id === NO_TASK_STATE || known.has(id)) continue;
-    const r = resolveTaskState(id, taskStates);
-    stateOptions.push({ value: id, label: r ? `${r.label}${r.unknown ? " (removed)" : ""}` : id, count, color: r?.color });
-  }
-  const stateTotal = [...f.taskStateCounts.values()].reduce((n, c) => n + c, 0);
-
-  const tagOptions: FacetOption[] = f.tagCounts.map((t) => ({ value: t.tag, label: t.tag, count: t.count }));
+  const { stateOptions, stateTotal, tagOptions } = useBoardFacets(f);
+  // Tablet: the lanes can be hidden here (the desktop board is unchanged).
+  const touchLayout = useTouchLayout();
 
   return (
     <>
@@ -113,6 +100,7 @@ export function BoardFilterToolbar({ filters: f }: { filters: Filters }) {
       />
       {/* FR-04.22 — independent claim axis (never a 5th ExternalTaskState). */}
       <ClaimFilterToggle active={f.claimFilter} onToggle={f.toggleClaim} />
+      {touchLayout && <LaneFilterMenu />}
     </>
   );
 }

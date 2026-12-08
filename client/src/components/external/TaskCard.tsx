@@ -51,39 +51,23 @@
  *   task-card-project-strip-<id>.
  */
 
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import type { ExternalTask, ExternalTaskState } from "../../lib/externalApi";
+import type { ExternalTask } from "../../lib/externalApi";
 import { resolveLaunchFailure, watchedJsonlPath } from "../../lib/launchFailure";
 import { LaunchFailureNotice } from "./LaunchFailureNotice";
 import { StatePill, stateIcon, iconClass } from "./taskCardState";
-import {
-  useDeleteExternalTask,
-  useMoveTaskToBacklog,
-  useReopenExternalTask,
-} from "../../hooks/useExternalTasks";
-import { resolveBoardColumn } from "../../lib/boardColumnApi";
 import { workSessionRunning } from "../../lib/workSession";
-import { OpenTerminalButton } from "./OpenTerminalButton";
-import { useDoneGuard } from "./useDoneGuard";
+import { useTaskActions } from "./useTaskActions";
 import { useProjects } from "../../hooks/useProjects";
 import { getProjectColor } from "../../lib/projectColor";
-import { isInProgressState, hasLaunchedBefore } from "../../lib/taskLifecycle";
 import { taskLastModifiedMs } from "../../lib/taskSort";
-import { TerminalLaunchButton } from "./TerminalLaunchButton";
-import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
-import { EditTaskModal } from "./EditTaskModal";
-import { TaskCardMenu } from "./TaskCardMenu";
 import { TaskCardLeadExpander } from "./TaskCardLeadExpander";
 import { ProjectPill } from "./TaskCardProjectPill";
 import { TaskCardAssistantPill } from "./TaskCardAssistantPill";
 import { TaskCardPhaseBadge } from "./TaskCardPhaseBadge";
-import { TaskCardStateSubmenu } from "./TaskCardStateSubmenu";
 import { TaskCardTags } from "./TaskCardTags";
 import { TaskStateBadge } from "./TaskStateBadge";
-
-const NONTERMINAL_STATES: ExternalTaskState[] = ["active", "idle", "awaiting_external_start"];
 
 interface Props {
   task: ExternalTask;
@@ -91,17 +75,9 @@ interface Props {
 
 export function TaskCard({ task }: Props) {
   const navigate = useNavigate();
-  const done = useDoneGuard();
   const workRunning = workSessionRunning(task);
-  const deleteMut = useDeleteExternalTask();
-  const backlogMut = useMoveTaskToBacklog();
-  const reopenMut = useReopenExternalTask();
+  const { menu, primary, dialogs } = useTaskActions(task);
   const { data: projects = [] } = useProjects();
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  // iterate-2026-05-18-edit-task-dialog — the Edit Task dialog is opened
-  // from the ⋯ menu via state (NOT nested in the Radix DropdownMenu —
-  // that traps focus and unmounts the dialog when the menu closes).
-  const [editOpen, setEditOpen] = useState(false);
 
   const Icon = stateIcon(task.state);
   const stamp = lastActivity(task);
@@ -120,14 +96,6 @@ export function TaskCard({ task }: Props) {
   // explicit resume needed).
   const isBacklog = task.state === "draft";
   const isDone = task.state === "done";
-  // iterate-2026-05-17-move-to-backlog: a `draft` task that has already
-  // run (JSONL observed) must show Resume, not a fresh Launch — a fresh
-  // `claude --session-id` against an already-used session is rejected
-  // with "Session ID already in use" (FR-01.01 AC-6). `isInProgressState`
-  // gates the "Move to Backlog" menu item (FR-01.32).
-  const launchedBefore = hasLaunchedBefore(task);
-  const canMoveToBacklog = isInProgressState(task.state);
-
   // Iterate 3.7e-b1 (plan S1.6): deterministic color derived from
   // project.settings.color (if set) or hashed projectId (fallback).
   const project = projects.find((p) => p.id === task.projectId);
@@ -139,14 +107,6 @@ export function TaskCard({ task }: Props) {
   // back to the raw projectId while the projects query is still in flight
   // (or for an orphan task whose project row no longer exists).
   const projectName = project?.name ?? task.projectId;
-
-  const onDeleteClick = () => {
-    if (NONTERMINAL_STATES.includes(task.state)) {
-      setConfirmDelete(true);
-    } else {
-      deleteMut.mutate(task.taskId);
-    }
-  };
 
   // Commit hash — lifted off the sessionUuid for now (no per-task commit
   // field in the server model). Showing the first 7 chars of the session
@@ -173,7 +133,7 @@ export function TaskCard({ task }: Props) {
           }
         }}
         className={
-          "group relative shrink-0 cursor-pointer overflow-hidden bg-[var(--color-surface)] " +
+          "task-card group relative shrink-0 cursor-pointer overflow-hidden bg-[var(--color-surface)] " +
           // iterate 3.7g (Sven UAT): "Cards ein bisschen weiter auseinander
           // horizontal" — bump horizontal padding 17/14 → 20/18 (+3/+4) for
           // more breathing room; vertical stays 12.
@@ -223,25 +183,11 @@ export function TaskCard({ task }: Props) {
               }
             >
               <Icon className={iconClass(task.state)} size={14} />
-              <span className="line-clamp-2">{task.title}</span>
+              <span className="task-card-title line-clamp-2">{task.title}</span>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-0.5">
-            <TaskCardMenu
-              taskId={task.taskId}
-              canMoveToBacklog={canMoveToBacklog}
-              isDone={isDone}
-              onEdit={() => setEditOpen(true)}
-              onBacklog={() => backlogMut.mutate(task.taskId)}
-              onReopen={() => reopenMut.mutate(task.taskId)}
-              onClose={() => done.close(task)}
-              onDelete={onDeleteClick}
-              currentColumn={resolveBoardColumn(task)}
-              stateSubmenu={<TaskCardStateSubmenu task={task} />}
-              onMoveColumn={(column) => done.move(task, column)}
-            />
-          </div>
+          <div className="flex shrink-0 items-center gap-0.5">{menu}</div>
         </div>
 
         {/* Meta row — project pill + state pill + phase badge. Phase: prefer server task.phase
@@ -320,59 +266,10 @@ export function TaskCard({ task }: Props) {
           </div>
           {!isDone && (
             <div
-              className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2"
+              className="task-card-actions ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2"
               data-testid={`task-card-actions-${task.taskId}`}
             >
-              {/* Iterate 3.7e-b1 action matrix:
-                    Backlog (draft / awaiting_external_start)
-                      → GREEN Launch only (no Resume — nothing to resume).
-                    In Progress (active / idle)
-                      → BROWN Resume only (Launch removed — once launched,
-                        the intent is to continue).
-                    Done → no action (handled by outer `!isDone`). */}
-              {/* iterate-2026-05-17-move-to-backlog (FR-01.01 AC-6):
-                  green fresh-Launch only for a never-launched draft. A
-                  draft moved back to Backlog after running falls through
-                  to the orange Resume below. */}
-              {workRunning && <OpenTerminalButton taskId={task.taskId} />}
-              {!workRunning && isBacklog && !launchedBefore && (
-                <span data-testid={`task-card-launch-${task.taskId}`}>
-                  <TerminalLaunchButton
-                    task={task}
-                    variant="solid"
-                    color="green"
-                    size="xs"
-                    resume={false}
-                  />
-                </span>
-              )}
-              {/* Iterate v0.8.6 AC-4 — no brown "Terminal" CTA on
-                  `awaiting_external_start` / `active`; the card body
-                  click opens the task detail page.
-
-                  resume-cta-rework (2026-05-16) — Resume shows for every
-                  `(idle | active)` task, unconditionally. The former
-                  activity gate (`isClaudeRecentlyActive`) is removed:
-                  webui cannot observe Claude process-liveness, and
-                  clicking Resume on a live session is harmless (`claude
-                  --resume` errors "Session ID already in use"). Single
-                  "Resume" label (memory feedback_resume_label_singular). */}
-              {/* iterate-2026-05-17-move-to-backlog (FR-01.01 AC-6):
-                  also covers a backlogged-but-already-run draft — it must
-                  Resume the existing session, not fresh-Launch. */}
-              {!workRunning && ((isBacklog && launchedBefore) ||
-                task.state === "idle" ||
-                task.state === "active") && (
-                <span data-testid={`task-card-resume-${task.taskId}`}>
-                  <TerminalLaunchButton
-                    task={task}
-                    variant="solid"
-                    color="orange"
-                    size="xs"
-                    resume={true}
-                  />
-                </span>
-              )}
+              {primary}
             </div>
           )}
         </div>
@@ -386,18 +283,7 @@ export function TaskCard({ task }: Props) {
         </span>
       </div>
 
-      <ConfirmDeleteDialog
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        task={task}
-        onConfirm={() => {
-          deleteMut.mutate(task.taskId);
-          setConfirmDelete(false);
-        }}
-      />
-
-      <EditTaskModal open={editOpen} onOpenChange={setEditOpen} task={task} />
-      {done.dialog}
+      {dialogs}
     </>
   );
 }

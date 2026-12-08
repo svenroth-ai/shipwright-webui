@@ -208,7 +208,7 @@ export function HeaderMenu({
       {phone ? (
         <>
           {trigger}
-          <HeaderMenuSheet open={sheetOpen} onOpenChange={setSheetOpen} entries={headerSheetEntries(items)} />
+          <HeaderMenuSheet open={sheetOpen} onOpenChange={setSheetOpen} entries={headerSheetEntries(items)} title={task.title} />
         </>
       ) : (
         <DropdownMenu.Root>

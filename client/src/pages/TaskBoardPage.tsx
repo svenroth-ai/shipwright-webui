@@ -66,6 +66,8 @@ import { useProjectFilter } from "../hooks/useProjectFilter";
 import { useProjectActions } from "../hooks/useProjectActions";
 import { useRunConfig } from "../hooks/useRunConfig";
 import { TaskBoardBody } from "../components/external/TaskBoardBody";
+import { PhoneBoard } from "../components/external/PhoneBoard";
+import { TaskDialogHost } from "../components/external/TaskDialogHost";
 import { ViewToggle, type TaskBoardView } from "../components/external/ViewToggle";
 import { CreateControls } from "../components/external/CreateControls";
 import { ProjectFilterDropdown } from "../components/external/ProjectFilterDropdown";
@@ -104,8 +106,8 @@ function readStoredView(): TaskBoardView {
 export default function TaskBoardPage() {
   const queryClient = useQueryClient();
   const { activeProjectId } = useProjectFilter();
-  // Phone: the project picker is the app bar's title, everything else but the
-  // create button and the search moves to the bar's second row.
+  // Phone: the project picker is the app bar's title; view, density and the
+  // filters live in the board's filter sheet (PhoneBoard).
   const isPhone = useWidthClass() === "compact";
   // iterate 3.7h (2026-04-22): use the GLOBAL (projectId-less) cache entry —
   // ProjectFilterDropdown also uses this so both consumers share it. Filter
@@ -280,6 +282,24 @@ export default function TaskBoardPage() {
     return () => window.removeEventListener("keydown", listener);
   }, [actionsList, modalOpen, openModal]);
 
+  const bodyProps = {
+    isLoading,
+    tasksError,
+    onRetryTasks: () => void refetchTasks(),
+    noFilterMatches,
+    onClearFilters: clearAllFilters,
+    view,
+    projectFiltered,
+    filteredTasks,
+    canCreate: actionsList.some((a) => a.id === "new-plain"),
+    // "New task" opens the New Task dialog (the plain-session action),
+    // not the Intent Wizard.
+    onCreate: () => {
+      const plain = actionsList.find((a) => a.id === "new-plain");
+      if (plain) openModal(plain);
+    },
+  };
+
   return (
     <div
       className="flex h-full flex-col bg-[var(--color-bg)]"
@@ -303,7 +323,10 @@ export default function TaskBoardPage() {
         }}
         left={
           isPhone ? (
-            <ProjectFilterDropdown fluid />
+            <>
+              <ProjectFilterDropdown fluid />
+              {activeProjectId && <ComplianceGradeBadge projectId={activeProjectId} />}
+            </>
           ) : (
             <>
               <ProjectFilterDropdown />
@@ -313,12 +336,13 @@ export default function TaskBoardPage() {
           )
         }
         tools={
-          <>
-            {isPhone && activeProjectId && <ComplianceGradeBadge projectId={activeProjectId} />}
-            <ViewToggle value={view} onChange={setView} />
-            <BoardFilterToolbar filters={filters} />
-            <DensityToggle />
-          </>
+          isPhone ? undefined : (
+            <>
+              <ViewToggle value={view} onChange={setView} />
+              <BoardFilterToolbar filters={filters} />
+              <DensityToggle />
+            </>
+          )
         }
         actions={
           <CreateControls
@@ -338,37 +362,29 @@ export default function TaskBoardPage() {
 
       {/* Body — board (kanban) or list; render-state chain lives in
           TaskBoardBody (extracted so this grandfathered, size-capped file
-          does not grow — see its own docstring for the layout rationale). */}
-      {/* Pipelines lane (campaign webui-pipeline-convergence W3). The lane host
-          picks the representation by run mode: single_session → the campaign-like
-          SingleSessionRunCard; anything else (multi_session, retired /
-          standalone, mode-less legacy) → MasterTaskCard. Returns null for
-          missing / v1 / invalid run-config (legacy flat-task path is
-          unchanged) or when no project is resolved. */}
-      <PipelineLaneCard runConfig={runConfigQuery.data} project={activeProjectMeta} />
+          does not grow — see its own docstring for the layout rationale).
+          On a phone it sits on a solid stone ground; elsewhere the wrapper
+          has no box of its own. */}
+      <div className={isPhone ? "board-stone" : "contents"}>
+        {/* Pipelines lane (campaign webui-pipeline-convergence W3). The lane
+            host picks the representation by run mode: single_session → the
+            campaign-like SingleSessionRunCard; anything else (multi_session,
+            retired / standalone, mode-less legacy) → MasterTaskCard. Returns
+            null for missing / v1 / invalid run-config or no resolved project. */}
+        <PipelineLaneCard runConfig={runConfigQuery.data} project={activeProjectMeta} />
 
-      {/* FR-01.31/33 — Campaigns lane (extracted to CampaignsLane so the
-          dismiss affordance has a home without growing this file). Hidden
-          entirely when nothing is visible AND nothing is dismissed. */}
-      <CampaignsLane projectId={resolvedProjectId} project={activeProjectMeta} />
+        {/* FR-01.31/33 — Campaigns lane. Hidden entirely when nothing is
+            visible AND nothing is dismissed. */}
+        <CampaignsLane projectId={resolvedProjectId} project={activeProjectMeta} />
 
-      <TaskBoardBody
-        isLoading={isLoading}
-        tasksError={tasksError}
-        onRetryTasks={() => void refetchTasks()}
-        noFilterMatches={noFilterMatches}
-        onClearFilters={clearAllFilters}
-        view={view}
-        projectFiltered={projectFiltered}
-        filteredTasks={filteredTasks}
-        canCreate={actionsList.some((a) => a.id === "new-plain")}
-        onCreate={() => {
-          // "New task" opens the New Task dialog (the plain-session action),
-          // not the Intent Wizard.
-          const plain = actionsList.find((a) => a.id === "new-plain");
-          if (plain) openModal(plain);
-        }}
-      />
+        <TaskDialogHost tasks={tasks}>
+          {isPhone ? (
+            <PhoneBoard {...bodyProps} filters={filters} onViewChange={setView} />
+          ) : (
+            <TaskBoardBody {...bodyProps} />
+          )}
+        </TaskDialogHost>
+      </div>
 
       <NewIssueModal
         open={modalOpen}

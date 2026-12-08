@@ -19,6 +19,7 @@ import {
 import { reopenTask } from "../lib/taskReopenApi";
 import { hideWakeTasks } from "../lib/wakeTasks";
 import { setBoardColumn, type BoardColumn } from "../lib/boardColumnApi";
+import { currentMove, noteMove } from "../lib/columnMoveUndo";
 
 const LIST_KEY = ["external-tasks"] as const;
 const detailKey = (taskId: string) => ["external-task", taskId] as const;
@@ -64,6 +65,7 @@ export function useCloseExternalTask() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: closeTask,
+    onMutate: (taskId) => void noteMove(taskId),
     onSuccess: (task) => {
       qc.setQueryData(detailKey(task.taskId), task);
       void qc.invalidateQueries({ queryKey: LIST_KEY });
@@ -82,6 +84,7 @@ export function useMoveTaskToBacklog() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: moveTaskToBacklog,
+    onMutate: (taskId) => void noteMove(taskId),
     onSuccess: (task) => {
       qc.setQueryData(detailKey(task.taskId), task);
       void qc.invalidateQueries({ queryKey: LIST_KEY });
@@ -105,6 +108,7 @@ export function useReopenExternalTask() {
     // only `taskId` is passed; the ⋯-menu "Reopen" omits the column, so the
     // server defaults to Backlog.
     mutationFn: (taskId: string) => reopenTask(taskId),
+    onMutate: (taskId) => void noteMove(taskId),
     onSuccess: (task) => {
       qc.setQueryData(detailKey(task.taskId), task);
       void qc.invalidateQueries({ queryKey: LIST_KEY });
@@ -166,11 +170,13 @@ export function useSetBoardColumn() {
     ExternalTask,
     Error,
     { taskId: string; column: BoardColumn; reopen?: boolean; close?: boolean },
-    { snapshot: Array<[QueryKey, ExternalTask[] | undefined]> }
+    { snapshot: Array<[QueryKey, ExternalTask[] | undefined]>; move: number }
   >({
     mutationFn: ({ taskId, column, reopen, close }) =>
       close ? closeTask(taskId) : reopen ? reopenTask(taskId, column) : setBoardColumn(taskId, column),
     onMutate: async ({ taskId, column, reopen, close }) => {
+      // before the await: a second move made meanwhile must count as newer
+      const move = currentMove(taskId);
       await qc.cancelQueries({ queryKey: LIST_KEY });
       const snapshot = qc.getQueriesData<ExternalTask[]>({ queryKey: LIST_KEY });
       for (const [key, list] of snapshot) {
@@ -186,10 +192,24 @@ export function useSetBoardColumn() {
           ),
         );
       }
-      return { snapshot };
+      return { snapshot, move };
     },
-    onError: (_err, _vars, ctx) => {
-      ctx?.snapshot.forEach(([key, list]) => qc.setQueryData(key, list));
+    // Roll back THIS card's column (and the state it flipped) only, and only if
+    // nothing has moved the card since: a newer move stays on screen, as does
+    // whatever a list poll refreshed meanwhile.
+    onError: (_err, { taskId, column, reopen, close }, ctx) => {
+      if (!ctx || currentMove(taskId) !== ctx.move) return;
+      ctx.snapshot.forEach(([key, list]) => {
+        const before = list?.find((t) => t.taskId === taskId);
+        if (!before) return;
+        qc.setQueryData<ExternalTask[]>(key, (now) =>
+          now?.map((t) =>
+            t.taskId === taskId && t.boardColumn === column
+              ? { ...t, boardColumn: before.boardColumn, ...(reopen || close ? { state: before.state } : {}) }
+              : t,
+          ),
+        );
+      });
     },
     onSuccess: (task) => {
       qc.setQueryData(detailKey(task.taskId), task);

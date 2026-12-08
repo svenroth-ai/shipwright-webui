@@ -34,34 +34,12 @@ import {
 } from "@dnd-kit/core";
 
 import type { ExternalTask } from "../../lib/externalApi";
-import {
-  resolveBoardColumn,
-  type BoardColumn,
-} from "../../lib/boardColumnApi";
-import { sortTasksByLastModifiedDesc } from "../../lib/taskSort";
+import type { BoardColumn } from "../../lib/boardColumnApi";
+import { groupByColumn } from "./boardGrouping";
 import { useDoneGuard } from "./useDoneGuard";
 import { TaskCard } from "./TaskCard";
 
 import { COLUMN_META, COLUMN_STYLES, type ColumnMeta } from "./boardColumnStyles";
-
-/**
- * Group tasks into their board columns, each column ordered newest-modified
- * first. Sorting the whole list ONCE up front then bucketing works because the
- * `for…of` push preserves the sorted order per column — the shared comparator
- * (lib/taskSort) is the SAME one the List view's default order uses, so the two
- * views agree card-for-card. There is no manual within-column reordering on the
- * board (DnD only moves cards BETWEEN columns), so a strict time sort clobbers
- * no user layout.
- */
-function groupByColumn(tasks: ExternalTask[]): Record<BoardColumn, ExternalTask[]> {
-  const out: Record<BoardColumn, ExternalTask[]> = {
-    backlog: [],
-    in_progress: [],
-    done: [],
-  };
-  for (const t of sortTasksByLastModifiedDesc(tasks)) out[resolveBoardColumn(t)].push(t);
-  return out;
-}
 
 /**
  * Let dnd-kit's drag listeners see only events whose target is INSIDE this
@@ -222,7 +200,7 @@ export function TaskBoardColumns({ tasks }: { tasks: ExternalTask[] }) {
       onDragCancel={() => setActiveTask(null)}
     >
       <div
-        className="density-surface page-container flex w-full flex-1 items-start justify-start gap-6 overflow-x-auto overflow-y-hidden pt-6 pb-8 snap-x snap-mandatory scroll-pl-6 md:snap-none md:scroll-pl-0 lg:justify-between lg:snap-none lg:scroll-pl-0"
+        className="density-surface page-container flex w-full flex-1 items-start justify-start gap-6 overflow-x-auto overflow-y-hidden pt-6 pb-8 board-end-gap board-rail snap-x snap-mandatory scroll-pl-6 md:snap-none md:scroll-pl-0 lg:justify-between lg:snap-none lg:scroll-pl-0"
         data-testid="task-board-columns"
         data-page-container="true"
       >

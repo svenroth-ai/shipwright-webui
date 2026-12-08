@@ -117,9 +117,6 @@
   .ft-foot > .ft-foot-hint { display: none; }
 }
 
-/* ── task menu sheet: one divider before the housekeeping group ────────────── */
-.task-menu-sep { margin: 4px 12px; border: 0; border-top: 1px solid var(--color-border); }
-
 /* ── touch: the viewer's buttons get their own row, not the heading's ──────── */
 @media (pointer: coarse) {
   .sv-actions > button { min-height: 44px; min-width: 44px; justify-content: center; padding-inline: 14px; font-size: 13px; }

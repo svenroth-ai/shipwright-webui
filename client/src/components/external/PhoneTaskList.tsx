@@ -1,0 +1,103 @@
+/*
+ * PhoneTaskList — the list view on a phone (FR-01.38): one white card of rows
+ * per board column. A row is status icon, title over "project · state · time",
+ * the card's own Launch / Resume button and its ⋯ menu. Styles: board.css.
+ */
+import { useNavigate } from "react-router-dom";
+
+import { useProjects } from "../../hooks/useProjects";
+import { BOARD_COLUMNS, type BoardColumn } from "../../lib/boardColumnApi";
+import type { ExternalTask } from "../../lib/externalApi";
+import { taskLastModifiedMs } from "../../lib/taskSort";
+import { groupByColumn } from "./boardGrouping";
+import { orderPhoneList, type PhoneListSort } from "./phoneListSort";
+import { iconClass, StatePill, stateIcon } from "./taskCardState";
+import { useTaskActions } from "./useTaskActions";
+
+function ago(ms: number): string {
+  const delta = Date.now() - ms;
+  if (delta < 60_000) return "just now";
+  if (delta < 3_600_000) return `${Math.floor(delta / 60_000)}m ago`;
+  if (delta < 86_400_000) return `${Math.floor(delta / 3_600_000)}h ago`;
+  return `${Math.floor(delta / 86_400_000)}d ago`;
+}
+
+function PhoneListRow({ task, project }: { task: ExternalTask; project: string }) {
+  const navigate = useNavigate();
+  const { menu, primary, dialogs } = useTaskActions(task);
+  const Icon = stateIcon(task.state);
+  const stamp = taskLastModifiedMs(task);
+  const open = () => navigate(`/tasks/${task.taskId}`);
+
+  return (
+    <li>
+      {/* The row takes a tap and the list keys; the one button inside it that opens
+          the task sits beside Launch and the menu, never around them. */}
+      <div
+        tabIndex={-1}
+        className="phone-list-row"
+        onClick={open}
+        onKeyDown={(ev) => {
+          // Enter on the row itself (list keys); the buttons handle their own.
+          if (ev.target !== ev.currentTarget || (ev.key !== "Enter" && ev.key !== " ")) return;
+          ev.preventDefault();
+          open();
+        }}
+        data-testid={`task-list-row-${task.taskId}`}
+        data-task-state={task.state}
+        data-nav-item
+      >
+        <button type="button" className="phone-list-open no-touch-halo" data-testid={`task-list-open-${task.taskId}`}>
+          <Icon className={iconClass(task.state)} size={20} aria-hidden="true" />
+          <span className="phone-list-main">
+            <span className="phone-list-title" data-testid={`task-list-title-${task.taskId}`}>{task.title}</span>
+            <span className="phone-list-meta">
+              <span className="phone-list-project">{project}</span>
+              <span><StatePill state={task.state} /></span>
+              {stamp ? <span>{ago(stamp)}</span> : null}
+            </span>
+          </span>
+        </button>
+        {primary && (
+          <span
+            className="task-card-actions"
+            data-testid={`task-list-launch-${task.taskId}`}
+            data-nav-action="l"
+            onClick={(ev) => ev.stopPropagation()}
+          >
+            {primary}
+          </span>
+        )}
+        <span className="phone-list-menu" onClick={(ev) => ev.stopPropagation()}>{menu}</span>
+      </div>
+      {dialogs}
+    </li>
+  );
+}
+
+export function PhoneTaskList({ tasks, labels, sort }: {
+  tasks: ExternalTask[];
+  labels: Record<BoardColumn, string>;
+  sort: PhoneListSort;
+}) {
+  const { data: projects = [] } = useProjects();
+  const columns = groupByColumn(tasks);
+  const name = (id: string) => projects.find((p) => p.id === id)?.name ?? id;
+
+  return (
+    <div className="phone-list density-surface" data-testid="task-list-view">
+      {BOARD_COLUMNS.filter((c) => columns[c].length > 0).map((c) => (
+        <section key={c} aria-label={labels[c]}>
+          <h2 className="phone-list-head">
+            {labels[c]} {columns[c].length}
+          </h2>
+          <ul className="phone-list-card">
+            {orderPhoneList(columns[c], sort).map((t) => (
+              <PhoneListRow key={t.taskId} task={t} project={name(t.projectId)} />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}

@@ -5,6 +5,8 @@
  * Compact width: a bottom sheet with two detents (half / full). Dragging the
  * grab handle or title down closes it (full steps to half first), up expands it.
  * The body scrolls on its own and never starts a drag.
+ * `pinned` (forms): stays a bottom sheet however the device is turned, and no
+ * drag moves or closes it.
  * Wider: a right-hand panel, or a popover anchored to `anchorRef`.
  */
 import * as Dialog from "@radix-ui/react-dialog";
@@ -42,6 +44,7 @@ interface Props {
   /** A bottom sheet at any width (a wide screen in the phone layout). */
   bottom?: boolean;
   testId?: string;
+  pinned?: boolean;
   onOpenAutoFocus?: (e: Event) => void;
 }
 
@@ -60,9 +63,11 @@ export function Sheet({
   anchorRef,
   bottom = false,
   testId,
+  pinned = false,
   onOpenAutoFocus,
 }: Props) {
-  const compact = useWidthClass() === "compact" || bottom;
+  const narrow = useWidthClass() === "compact";
+  const compact = pinned || bottom || narrow;
   const [detent, setDetent] = useState<Detent>(initialDetent);
   const [drag, setDrag] = useState<{ from: number; dy: number } | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -79,7 +84,8 @@ export function Sheet({
 
   const variant = compact ? "bottom" : anchorRef ? "popover" : "panel";
 
-  const dragHandlers = compact
+  const draggable = compact && !pinned;
+  const dragHandlers = draggable
     ? {
         onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
           if ((e.target as HTMLElement).closest("button")) return;
@@ -133,7 +139,7 @@ export function Sheet({
           }}
         >
           <div className="sw-sheet-head" data-testid="sheet-drag-handle" {...dragHandlers}>
-            {compact && <div className="sw-sheet-grab" aria-hidden="true" />}
+            {draggable && <div className="sw-sheet-grab" aria-hidden="true" />}
             <div className={hideTitle ? "sr-only" : "sw-sheet-bar"}>
               <Dialog.Title className="sw-sheet-title">{title}</Dialog.Title>
               {!hideTitle && (

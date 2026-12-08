@@ -1,11 +1,13 @@
 /*
  * Undo toast store (FR-01.38). A move happens at once; the toast offers to take
- * it back. Rendered once by <ToastRegion/> in the shell.
+ * it back. A notice is the same toast without Undo. Rendered once by
+ * <ToastRegion/> in the shell.
  */
 export interface UndoToast {
   id: number;
   message: string;
-  onUndo: () => void;
+  /** Absent on a notice: there is nothing to take back. */
+  onUndo?: () => void;
   duration: number;
 }
 
@@ -22,6 +24,14 @@ function publish(next: readonly UndoToast[]): void {
 }
 
 export function showUndoToast(options: { message: string; onUndo: () => void; duration?: number }): number {
+  return add(options);
+}
+
+export function showNotice(message: string): number {
+  return add({ message });
+}
+
+function add(options: { message: string; onUndo?: () => void; duration?: number }): number {
   const id = nextId++;
   publish([...toasts, { ...options, id, duration: options.duration ?? UNDO_TOAST_MS }].slice(-MAX_TOASTS));
   return id;

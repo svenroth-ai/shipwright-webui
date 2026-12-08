@@ -8,14 +8,22 @@
  * session runs, or a terminal opened on the card since is still there, the
  * operator is asked first, and cancelling sends nothing. Every other card behaves
  * as before. No Undo: an ended session cannot be brought back.
+ *
+ * Phone and tablet (FR-01.38): a pure column move that succeeded offers Undo
+ * (lib/columnMoveUndo). A move that reopens or ends a session never does, nor
+ * does a move whose reverse would put the card (back) into Done: Done has its
+ * own question, and Undo must not step around it.
  */
 import { useState, type ReactNode } from "react";
 
 import { useCloseExternalTask, useSetBoardColumn } from "../../hooks/useExternalTasks";
-import { moveReopensTask, type BoardColumn } from "../../lib/boardColumnApi";
-import type { ExternalTask } from "../../lib/externalApi";
+import { useTouchLayout } from "../../hooks/useTouchLayout";
+import { moveReopensTask, resolveBoardColumn, type BoardColumn } from "../../lib/boardColumnApi";
+import { noteMove, offerMoveUndo } from "../../lib/columnMoveUndo";
+import { getTask, type ExternalTask } from "../../lib/externalApi";
 import { doneAsksFirst, doneEndsTerminal } from "../../lib/workSession";
 import { ConfirmEndSessionDialog } from "./ConfirmEndSessionDialog";
+import { useTaskDialogs } from "./taskDialogContext";
 
 export function useDoneGuard(): {
   move: (task: ExternalTask, column: BoardColumn) => void;
@@ -24,17 +32,48 @@ export function useDoneGuard(): {
 } {
   const setColumn = useSetBoardColumn();
   const closeMut = useCloseExternalTask();
+  const touchLayout = useTouchLayout();
+  const host = useTaskDialogs();
   const [asked, setAsked] = useState<{ title: string; run: () => void } | null>(null);
   const afterAsking = (task: ExternalTask, run: () => void) => {
-    if (doneAsksFirst(task)) setAsked({ title: task.title, run });
-    else run();
+    if (!doneAsksFirst(task)) run();
+    else if (host) host.confirmEndSession(task.title, run);
+    else setAsked({ title: task.title, run });
   };
 
   return {
     move: (task, column) => {
-      const { taskId } = task;
-      if (column === "done" && doneEndsTerminal(task)) afterAsking(task, () => setColumn.mutate({ taskId, column, close: true }));
-      else setColumn.mutate({ taskId, column, reopen: moveReopensTask(task.state, column) });
+      const { taskId, title } = task;
+      if (column === "done" && doneEndsTerminal(task)) {
+        afterAsking(task, () => {
+          noteMove(taskId);
+          setColumn.mutate({ taskId, column, close: true });
+        });
+        return;
+      }
+      const reopen = moveReopensTask(task.state, column);
+      const from = resolveBoardColumn(task);
+      const move = noteMove(taskId);
+      if (reopen || !touchLayout || from === column || from === "done") {
+        setColumn.mutate({ taskId, column, reopen });
+        return;
+      }
+      // A promise, not a mutate() callback: the card that asked has usually
+      // left the screen by the time the server answers.
+      void setColumn.mutateAsync({ taskId, column, reopen }).then(
+        () =>
+          offerMoveUndo({
+            taskId,
+            title,
+            move,
+            to: column,
+            // A card finished in the meantime would need a reopen to leave Done.
+            currentColumn: () =>
+              getTask(taskId).then((now) => (moveReopensTask(now.state, from) ? null : resolveBoardColumn(now))),
+            undo: () => setColumn.mutateAsync({ taskId, column: from }),
+          }),
+        () => {},
+      );
     },
     close: (task, onClosed) =>
       afterAsking(task, () => (onClosed ? closeMut.mutate(task.taskId, { onSuccess: onClosed }) : closeMut.mutate(task.taskId))),

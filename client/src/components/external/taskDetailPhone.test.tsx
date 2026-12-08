@@ -167,7 +167,7 @@ describe("header menu", () => {
     expect(entries.slice(-3).map((e) => e.id)).toEqual(["clear-history", "toggle-debug", "delete"]);
     expect(entries.filter((e) => e.separatorBefore).map((e) => e.id)).toEqual(["clear-history"]);
     render(<HeaderMenuSheet open onOpenChange={() => {}} entries={entries} />);
-    expect(document.querySelectorAll(".task-menu-sep")).toHaveLength(1);
+    expect(document.querySelectorAll(".sw-action-rule")).toHaveLength(1);
   });
 
   it("sheet: closes first, then acts; a copy runs inside the tap", () => {

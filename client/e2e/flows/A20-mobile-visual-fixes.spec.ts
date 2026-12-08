@@ -99,21 +99,15 @@ test.describe("Mobile visual fixes — Board toolbar", () => {
   // presentation (All-Projects cascade trigger here; the single-project split
   // button's primary half below), matching the brief's acceptance criterion.
   // @covers FR-01.38
-  test("ViewToggle is icon-only and height-matched to Filter/Density; the All-Projects '+ New' trigger is a square icon-only 44px button", async ({ page, request }) => {
+  // iterate-2026-12-08-1-board-phone: view, density and filters left the phone
+  // title bar for the filter sheet, so the toggle assertions became "not there".
+  // @covers FR-01.38
+  test("the phone title bar has no view toggle; the All-Projects '+ New' trigger is a square icon-only 44px button", async ({ page, request }) => {
     const project = await seedProject(request, { name: "a20-board-toolbar" });
     try {
       await page.goto("/");
       await expect(page.getByTestId("task-board-page")).toBeVisible();
-
-      const boardBtn = page.getByTestId("view-toggle-board");
-      await expect(boardBtn).toHaveText("");
-      await expect(boardBtn).toHaveAccessibleName("Board");
-      const toggleBox = (await boardBtn.boundingBox())!;
-      // Was `toBeCloseTo(32, 0)` — iterate-2026-09-09-phone-touch-targets-
-      // plus-cta's audit found this below the AAA/HIG 44px floor (WIDTH
-      // stays 32px, documented exemption: see ViewToggle.tsx). Height alone
-      // is now bumped to the floor via `pointer-coarse:min-h-[44px]`.
-      expect(toggleBox.height).toBeGreaterThanOrEqual(44);
+      await expect(page.getByTestId("view-toggle-board")).toHaveCount(0);
 
       const create = page.getByTestId("create-menu-cascade-trigger");
       await expect(create).toHaveText("");

@@ -127,7 +127,7 @@ html:not([data-width="compact"]) .page-head[data-fit="4"] .page-head-search { or
 
 /* phone: one compact app bar */
 html[data-width="compact"] .page-head { min-height: 56px; }
-html[data-width="compact"] .page-head .inner { min-height: 55px; gap: 8px; padding: 5px 12px; align-content: center; }
+html[data-width="compact"] .page-head .inner { min-height: 55px; gap: 8px; padding: 5px 12px; align-content: flex-start; }
 html[data-width="compact"] .page-head .page-head-lead,
 html[data-width="compact"] .page-head .page-head-end { min-height: 44px; gap: 8px; }
 html[data-width="compact"] .page-head .page-head-lead:has(.page-title) { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }

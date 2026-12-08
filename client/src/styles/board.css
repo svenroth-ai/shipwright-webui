@@ -1,0 +1,213 @@
+/* ============================================================================
+   TASK BOARD ON PHONE AND TABLET (FR-01.38). Nothing here may change the mouse
+   desktop: every rule keys on data-width / data-input or on a class that only
+   the touch layout renders.
+   ============================================================================ */
+
+/* ── bottom edge: a narrow gap; the safe area is already reserved once by the
+      tab bar (phone) or the shell (tablet) ─────────────────────────────── */
+html[data-width="compact"] .board-end-gap,
+html[data-width="medium"] .board-end-gap,
+html[data-input="touch"] .board-end-gap { padding-bottom: 8px; }
+/* and the column panels reach that gap even when they hold few cards */
+html[data-width="medium"] .board-rail,
+html[data-input="touch"] .board-rail { align-items: stretch; }
+
+/* ── phone: solid stone ground instead of the photo ──────────────────────── */
+.board-stone {
+  display: flex; flex-direction: column; flex: 1; min-height: 0;
+  background: var(--surface-form);
+  /* back to dark-on-light inside the dark scene (see on-photo.css) */
+  --ink: #1C1917; --body: #44403C; --muted: #79716B; --faint: #A8A29E;
+  --line: #E7E5E4; --line-strong: #D6D3D1; --accent: #0E7A6B;
+  --color-text: var(--ink); --color-muted: var(--muted); --color-border: var(--line);
+  color: var(--ink);
+}
+.board-stone .glass-d { background: var(--card); border: 1px solid var(--line); color: var(--ink); backdrop-filter: none; box-shadow: 0 1px 2px rgba(0, 0, 0, .1); }
+
+/* ── lanes ───────────────────────────────────────────────────────────────── */
+.board-lane { display: flex; flex-direction: column; flex-shrink: 0; width: 100%; padding-top: 4px; }
+.board-lane-head {
+  display: flex; align-items: center; gap: 6px; min-height: 44px; width: 100%;
+  font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; text-align: left;
+  color: var(--muted);
+}
+.board-lane-count { font-weight: 600; letter-spacing: 0; }
+.board-lane-body { display: flex; flex-direction: column; }
+/* phone: an opened lane gives way and scrolls, so the column keeps its room */
+html[data-width="compact"] .board-lane { flex-shrink: 1; min-height: 48px; }
+/* same side edge as the column switch and the cards */
+html[data-width="compact"] .board-lane.page-container { padding-inline: 12px; }
+/* an open lane never shrinks below its heading and one whole strip */
+html[data-width="compact"] .board-lane[data-collapsed="false"] { min-height: 92px; }
+html[data-width="compact"] .board-lane-head { flex-shrink: 0; }
+html[data-width="compact"] .board-lane-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+html[data-width="compact"] .board-lane-body > * { flex-shrink: 0; }
+/* more below: the cut edge fades out */
+html[data-width="compact"] .board-lane-body[data-more] { -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 40px), transparent); mask-image: linear-gradient(to bottom, black calc(100% - 40px), transparent); }
+html[data-width="compact"] .board-stone > .phone-board { min-height: 45%; }
+
+.lane-strip { display: flex; flex-direction: column; gap: 8px; }
+.lane-strip-row {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  color: var(--ink); font-size: 13px; text-align: left;
+}
+.lane-strip-chevron { flex-shrink: 0; color: var(--muted); }
+.lane-strip-name { flex: 1 1 0; min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.lane-strip-state, .lane-strip-progress { flex-shrink: 0; }
+.lane-strip-progress { font-variant-numeric: tabular-nums; color: var(--body); white-space: nowrap; }
+/* progress bar: step marks after the count; on a phone a bar under the line */
+.lane-strip-row { position: relative; }
+.lane-strip-seg { display: inline-flex; flex: 0 0 40px; gap: 4px; height: 4px; }
+.lane-strip-seg i { flex: 1; min-width: 0; border-radius: 999px; background: var(--g200); }
+.lane-strip-seg i[data-s="done"] { background: var(--ok-solid); }
+.lane-strip-seg i[data-s="running"] { background: var(--warn-solid); }
+.lane-strip-seg i[data-s="failed"] { background: var(--err-solid); }
+.lane-strip-seg i[data-s="ready"] { background: var(--color-primary); }
+html[data-width="compact"] .lane-strip-seg { position: absolute; left: 12px; right: 12px; bottom: 3px; height: 3px; }
+.lane-strip-next {
+  flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--muted); font-size: 12px;
+}
+/* ── phone: column switch + one column ───────────────────────────────────── */
+.phone-board { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.phone-board-bar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding: 8px 12px; }
+.phone-board-bar .sw-seg { display: flex; flex: 1; min-width: 0; }
+.phone-board-bar .sw-seg-item { flex: 1 0 auto; padding: 0 6px; white-space: nowrap; }
+.phone-board-count { font-size: 12px; font-weight: 600; color: var(--muted); }
+.phone-board-viewname { flex: 1; font-size: 13px; color: var(--muted); }
+.phone-board-filter {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--card);
+}
+/* something is filtered or hidden: the button is filled */
+.phone-board-filter[data-active] { background: var(--ink); border-color: var(--ink); color: var(--card); }
+.phone-board-active { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; font-size: 13px; color: var(--muted); }
+.phone-board-active span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-board-active button { flex-shrink: 0; min-height: 44px; padding: 0 4px; font-size: 15px; font-weight: 600; color: var(--body); }
+.phone-board-pane {
+  display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  gap: 12px; padding: 12px 12px 8px; /* with the bar's 8px: 20px above the first card */
+}
+.phone-board-pane > * { flex-shrink: 0; }
+.phone-board-none,
+.board-stone [data-testid="task-board-no-filter-matches"] {
+  padding: 32px 16px; border: 1px dashed var(--line-strong); border-radius: 12px; text-align: center; font-size: 15px; color: var(--muted);
+}
+.board-stone [data-testid="task-board-no-filter-matches"] { margin: 0 12px; }
+/* the line above the box already carries "Clear filters" */
+.board-stone .phone-board [data-testid="task-board-clear-filters"] { display: none; }
+
+/* ── filter sheet ────────────────────────────────────────────────────────── */
+.filter-segment { display: flex; flex-direction: column; padding: 0 20px 4px; }
+.filter-segment .sw-seg { display: flex; }
+.filter-title { padding: 8px 0; font-size: 15px; font-weight: 600; }
+.filter-eyebrow { padding: 16px 12px 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--color-muted); }
+.filter-check {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--line-strong, var(--color-border)); color: var(--color-surface);
+}
+.filter-check--radio { border-radius: 999px; }
+[aria-checked="true"] > .filter-check { background: var(--color-text); border-color: var(--color-text); }
+.filter-dot { flex-shrink: 0; width: 10px; height: 10px; border-radius: 999px; }
+.filter-label { flex: 1; min-width: 0; }
+.filter-count { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--color-muted); }
+.filter-empty { padding: 4px 12px; font-size: 13px; color: var(--color-muted); }
+.filter-mode::before { content: ""; display: block; height: 1px; margin: 4px 24px; background: var(--color-border); }
+.filter-footer {
+  position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px;
+  padding: 12px 20px; border-top: 1px solid var(--color-border); background: var(--color-surface);
+}
+.filter-footer > button { flex: 0 0 calc(50% - 6px); min-width: 0; justify-content: center; font-size: 15px; }
+/* filter rows sit one step in from their group heading */
+[data-testid="board-filter-sheet"] .sw-actions .sw-action { padding-inline: 24px; }
+
+/* ── task cards ──────────────────────────────────────────────────────────── */
+html[data-width="compact"] .task-card-title { font-size: 16px; }
+html[data-width="compact"] .task-card-tag { background: none; padding: 0; border-radius: 0; }
+/* touch: drawn 32px (compact), the halo of touch.css makes the hit area 44px.
+   A mouse keeps the desktop's sizes. */
+html[data-width="compact"] .task-card-actions button,
+html[data-input="touch"] .task-card-actions button { min-height: 32px; }
+html[data-input="touch"] [data-testid^="task-card-menu-"] { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 32px; height: 32px; }
+/* tablet: bare dots at rest, the button area only while pressed or its menu is open */
+html[data-input="touch"]:not([data-width="compact"]) :is([data-testid^="task-card-menu-"], [data-testid^="task-list-menu-"]) { border-radius: 8px; }
+html[data-input="touch"]:not([data-width="compact"]) :is([data-testid^="task-card-menu-"], [data-testid^="task-list-menu-"]):is(:active, [data-state="open"]) { background: var(--g100); }
+/* the same 32px for everything an opened lane card, the list table and the task
+   dialogs offer */
+html[data-input="touch"] .board-lane-body :is(button:not(.lane-strip-row), a[href], summary, select) { min-width: 32px; min-height: 32px; }
+html[data-input="touch"] [data-testid="task-list-view"] thead button { min-height: 32px; }
+html[data-input="touch"] [data-testid="task-list-view"] :is([data-testid="terminal-launch-compact"], [data-testid^="task-list-menu-"]) {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border-radius: 8px;
+}
+html[data-input="touch"] [data-testid="task-list-view"] [data-testid="terminal-launch-compact"] { background: var(--g100); }
+html[data-input="touch"] :is([data-testid$="-modal-close"], [role="dialog"] [aria-label^="Remove tag "]) {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; min-width: 32px; min-height: 32px;
+}
+html[data-input="touch"] [role="dialog"] [data-testid^="autonomy-"] { min-height: 32px; }
+html[data-input="touch"] [data-testid="new-issue-phase-override"] { display: inline-flex; align-items: center; min-height: 32px; }
+html[data-input="touch"] :is(button[data-testid^="confirm-delete-"], button[data-testid^="confirm-end-session-"]) { min-height: 44px; padding-inline: 16px; }
+/* tablet: flatter cards, no hover lift (there is no hover) */
+html[data-input="touch"]:not([data-width="compact"]) .task-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .12); transform: none; }
+html[data-width="compact"] .task-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .1); transform: none; }
+
+/* phone and tablet: the status icon sits on the first line of the title, and
+   the ⋯ is large enough to be seen */
+html[data-width="medium"] .task-card div:has(> .task-card-title),
+html[data-input="touch"] .task-card div:has(> .task-card-title),
+html[data-width="compact"] .task-card div:has(> .task-card-title) { align-items: flex-start; }
+html[data-width="medium"] .task-card svg:has(+ .task-card-title),
+html[data-input="touch"] .task-card svg:has(+ .task-card-title) { flex-shrink: 0; margin-top: 3px; }
+html[data-width="medium"] .task-card [data-testid^="task-card-menu-"] svg,
+html[data-input="touch"] .task-card [data-testid^="task-card-menu-"] svg,
+html[data-width="compact"] [data-testid^="task-card-menu-"] svg { width: 20px; height: 20px; }
+/* darker on the phone's stone ground; the tablet keeps the card's own grey */
+html[data-width="compact"] .board-stone [data-testid^="task-card-menu-"] svg { color: var(--body); }
+html[data-width="compact"] .task-card { padding-block: 16px; }
+html[data-width="compact"] .task-card div:has(> .task-card-title) { gap: 12px; }
+html[data-width="compact"] .task-card svg:has(+ .task-card-title) { flex-shrink: 0; width: 20px; height: 20px; margin-top: 1px; }
+html[data-width="compact"] .task-card div:has(> .task-card-tag) { column-gap: 12px; }
+
+/* ── tablet: one row height in the card menu, titles in full ─────────────── */
+html[data-input="touch"]:not([data-width="compact"]) .task-card-menu > [role^="menuitem"] { display: flex; align-items: center; height: 44px; margin: 0; }
+html[data-width="medium"] .task-card-title,
+html[data-input="touch"]:not([data-width="compact"]) .task-card-title { display: block; -webkit-line-clamp: none; overflow: visible; overflow-wrap: anywhere; }
+
+/* ── phone: list view, one white card of rows per column ─────────────────── */
+.phone-list { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; gap: 8px; padding: 0 12px 8px; }
+.phone-list > * { flex-shrink: 0; }
+.phone-list-head { padding: 8px 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.phone-list-card { margin: 0; padding: 0; list-style: none; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.phone-list-card > li + li { border-top: 1px solid var(--line); }
+.phone-list-row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 4px 8px 12px; cursor: pointer; }
+[data-density="compact"] .phone-list-row { min-height: 48px; padding-block: 4px; }
+.phone-list-open { display: flex; flex: 1; align-self: stretch; align-items: center; gap: 12px; min-width: 0; text-align: left; }
+.phone-list-open > svg { flex-shrink: 0; }
+.phone-list-main { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
+.phone-list-title {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+  font-size: 16px; font-weight: 500; line-height: 1.35;
+}
+/* "project · state · time": each dot hangs in the gap before its part, so a part
+   that wraps to a new line loses its dot at the clipped left edge. */
+.phone-list-meta { display: flex; flex-wrap: wrap; overflow: hidden; align-items: center; white-space: nowrap; column-gap: 14px; font-size: 13px; color: var(--muted); }
+.phone-list-meta > * { position: relative; }
+.phone-list-meta > * + *::before { content: "\00b7"; position: absolute; right: 100%; width: 14px; text-align: center; }
+.phone-list-project { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.phone-list-menu button { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+
+/* ── full-height form sheets (FormDialog) ────────────────────────────────── */
+.sw-sheet:has(.form-sheet--form) { background: var(--surface-form); }
+.sw-sheet-body > .form-sheet { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+.form-sheet-subtitle { flex-shrink: 0; padding: 0 20px 8px; font-size: 13px; color: var(--body); }
+.form-sheet > form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+/* the field list takes the free height instead of its desktop budget */
+.form-sheet > form > :first-child { flex: 1 1 0; min-height: 0; max-height: none; }
+.form-sheet > form > :not(:first-child) { flex-shrink: 0; }
+.form-sheet > form > :last-child { justify-content: flex-end; }
+/* no Escape key on a phone: drop the button bar's hint */
+.form-sheet > form > :last-child div:has(> kbd) { display: none; }
+.form-sheet > form > :last-child button { min-height: 44px; }
+/* menus opened from a field must lie above the sheet (z 61) */
+body:has(.form-sheet) [data-radix-popper-content-wrapper] { z-index: 80 !important; }

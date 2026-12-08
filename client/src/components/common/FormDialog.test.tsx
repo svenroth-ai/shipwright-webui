@@ -1,0 +1,49 @@
+/*
+ * A form sheet keeps its shape and its input however the phone is turned, and a
+ * drag on its head does not throw the input away.
+ */
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { FormDialog } from "./FormDialog";
+
+let width = "compact";
+vi.mock("../../hooks/useWidthClass", () => ({ useWidthClass: () => width }));
+
+const onOpenChange = vi.fn();
+const form = () => (
+  <FormDialog open onOpenChange={onOpenChange} testId="form" title="Edit task" subtitle="s" className="desktop" header={null}>
+    <form>
+      <input aria-label="Title" defaultValue="" />
+    </form>
+  </FormDialog>
+);
+
+// @covers FR-01.38
+describe("FormDialog on a phone", () => {
+  it("stays the bottom sheet with the typed text when the phone is turned", () => {
+    width = "compact";
+    const view = render(form());
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "half typed" } });
+    for (const next of ["medium", "compact"]) {
+      width = next;
+      view.rerender(form());
+      expect(screen.getByTestId("form").className).toContain("sw-sheet--bottom");
+      expect(screen.getByLabelText("Title")).toHaveValue("half typed");
+    }
+  });
+
+  it("is not closed by a drag on its head, and offers no grab handle", () => {
+    width = "compact";
+    onOpenChange.mockClear();
+    render(form());
+    const head = screen.getByTestId("sheet-drag-handle");
+    fireEvent.pointerDown(head, { clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(head, { clientY: 600, pointerId: 1 });
+    fireEvent.pointerUp(head, { clientY: 600, pointerId: 1 });
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(document.querySelector(".sw-sheet-grab")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
