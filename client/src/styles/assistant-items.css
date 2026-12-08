@@ -7,10 +7,6 @@
  *   - The purple pill on the dark row (.inbox-chip) and on light surfaces
  *     (.inbox-dchip): the --assistant tokens (weather-deck.css), both rungs in
  *     tokens.contrast.test.ts.
- *   - Approve, Decline and Discuss are ALWAYS visible (AS-19), like a reminder
- *     row: `.inbox-row.is-ax` beats the hover-only rule of inbox-cards.css
- *     (higher specificity, any order). Three buttons get a wider action zone
- *     beside the title; where they do not fit they go under it.
  *   - The light secondary button (.ax-btn2) of the detail sheet and the
  *     assistant page.
  */
@@ -31,11 +27,6 @@
   --acc: var(--assistant-dark-line);
 }
 
-/* Always visible, at every width and on every pointer. */
-.inbox-row.is-ax .triage-row-actions {
-  visibility: visible;
-}
-
 .ax-acts {
   position: relative;
   display: inline-flex;
@@ -44,43 +35,19 @@
   gap: 6px;
 }
 
-@media (hover: hover) {
-  /* Wide rows: a zone wide enough for the three buttons beside the title. */
-  @container triage-row (min-width: 54rem) {
-    .inbox-row.is-ax .triage-row-in {
-      grid-template-columns: minmax(0, 1fr) 21rem 8rem;
-    }
-    .inbox-row.is-ax .ax-acts {
-      flex-wrap: nowrap;
-    }
-  }
-  /* Between 48 and 54rem the three buttons go under the title, still visible. */
-  @container triage-row (min-width: 48rem) and (max-width: 53.99rem) {
-    .inbox-row.is-ax .triage-row-in {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas:
-        "main meta"
-        "actions actions";
-      min-height: 0;
-    }
-    .inbox-row.is-ax .triage-row-actions {
-      justify-content: flex-start;
-    }
-  }
-}
-
 /* Inbox: a watcher's proposal sits under the question it answers (WU 12 rework; mockup 01-inbox markers.css round 3). */
-.ax-pair {
-  margin-left: 28px;
+.ax-pair .rowc-in {
+  padding-left: 40px;
 }
 .ax-pair-hook {
+  position: absolute;
+  left: 12px;
+  top: 14px;
   display: inline-flex;
   color: rgba(255, 255, 255, 0.7);
 }
-@media (max-width: 767px) {
-  .ax-pair {
-    margin-left: 14px;
-  }
+html[data-width="compact"] .ax-pair .rowc-in {
+  padding-left: 36px;
 }
 
 /* Assistant page: the actions sit under the title of their entry. */

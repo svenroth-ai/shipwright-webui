@@ -167,3 +167,10 @@ test('derives PORT once with the ${PORT:-3847} default (parity with the .ps1 $en
     'expected PORT="${PORT:-3847}" — the .sh parallel of the .ps1 $env:PORT derivation',
   );
 });
+
+test('a failed client build says what happened to client/dist, the folder the running server serves', () => {
+  const message = codeLines.filter((l) => /CLIENT BUILD FAILED|client\/dist is unchanged|server\/dist was already rebuilt/.test(l)).join('\n');
+  assert.match(message, /client\/dist is unchanged/);
+  assert.match(message, /unless a \[delivery\] line above says otherwise/);
+  assert.match(message, /server\/dist was already rebuilt/);
+});

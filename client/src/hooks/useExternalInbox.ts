@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   dismissInboxItem,
   listInbox,
@@ -6,6 +6,7 @@ import {
   type InboxItem,
 } from "../lib/externalApi";
 import { answerLeadQuestion } from "../lib/leadQuestionApi";
+import { dropDraft } from "../lib/useDraft";
 
 const KEY = ["external-inbox"] as const;
 
@@ -28,18 +29,24 @@ export function useDismissInboxItem() {
   });
 }
 
-/** FR-04.17/18 — answer a `lead_question` inbox item (PATCHes `poFeedback`). */
-export function useAnswerLeadQuestion() {
+/**
+ * FR-04.17/18 — answer a `lead_question` inbox item (PATCHes `poFeedback`).
+ * One key per task: a form rebuilt while the answer is on its way (closed and
+ * reopened, device turned) sees `sending` and cannot send it again. The draft is
+ * dropped by the mutation itself, which still runs when the form is gone.
+ */
+export function useAnswerLeadQuestion(taskId: string) {
   const qc = useQueryClient();
-  return useMutation<
-    ExternalTask,
-    Error,
-    { taskId: string; answerText: string }
-  >({
-    mutationFn: ({ taskId, answerText }) =>
-      answerLeadQuestion(taskId, answerText),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: KEY });
+  const mutationKey = ["lead-answer", taskId] as const;
+  const sendingElsewhere = useIsMutating({ mutationKey }) > 0;
+  const mutation = useMutation<ExternalTask, Error, { answerText: string; draftKey: string }>({
+    mutationKey,
+    mutationFn: ({ answerText }) => answerLeadQuestion(taskId, answerText),
+    onSuccess: (_task, { draftKey }) => {
+      dropDraft(qc, draftKey);
+      // Awaited: Send stays off until the list no longer shows the question.
+      return qc.invalidateQueries({ queryKey: KEY });
     },
   });
+  return { ...mutation, sending: mutation.isPending || sendingElsewhere };
 }

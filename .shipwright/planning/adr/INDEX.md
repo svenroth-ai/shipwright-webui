@@ -94,5 +94,6 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [Status bar of the installed app takes the page colour](iterate-2026-12-07-0-top-bar-status-bar-colour.md)
 - [Assistants start work sessions in projects (FR-01.82)](iterate-2026-12-07-assistant-work-start.md)
 - [The operator edits an assistant's SKILL.md (FR-01.81)](iterate-2026-12-07-skill-edit.md)
+- [A failed build gate leaves the served client untouched](iterate-2026-12-08-10-build-staging-build-staging.md)
 - [Task Detail: one tree, three layouts](iterate-2026-12-08-3-task-detail-layouts.md)
 - [Phone Settings is a list of cards at their own addresses](iterate-2026-12-08-9-settings-diag-more-phone-settings-list.md)

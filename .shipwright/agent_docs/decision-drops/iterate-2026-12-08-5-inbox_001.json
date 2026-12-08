@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-08-5-inbox",
+  "date": "2026-12-08",
+  "section": "Iterate - change: Inbox on phone, tablet and desktop",
+  "title": "Inbox details are a panel or a sheet, rows share one action card",
+  "context": "The Inbox was hard to use on touch and its desktop rows offered only one of three assistant actions (campaign mobile-app, unit 5).",
+  "decision": "One shared RowCard (hover zone, three dots, swipe that never runs an action); details beside the list on expanded and landscape tablet, else a bottom sheet; typed text kept per QueryClient across the remount.",
+  "consequences": "Units 6 and 9 reuse these primitives. Internal plan and architecture reviews and the external architecture review passed; external plan and code reviews asked for revisions, handled in code or rejected.",
+  "rationale": "A swipe that only reveals buttons keeps every decision an explicit tap.",
+  "rejected": "Dialogs restyled with CSS only; a swipe that runs the action; a pushed detail page on the phone.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ""
+}
