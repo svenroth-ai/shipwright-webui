@@ -3,6 +3,8 @@
  * Sven (iPad, 2026-10-10): the Task Board's header controls were not equally
  * tall (project dropdown 38 / Board-List 47 / filter 44 / density 44 on touch).
  * Real-browser geometry — jsdom has no layout engine.
+ * iterate-2026-12-08-1-board-phone: a phone has no header toolbar any more; its
+ * controls are the column switch and the filter button, checked here instead.
  */
 import { test, expect } from "@playwright/test";
 import { cleanupTaskCwd, seedTask, type SeededTask } from "../helpers/fixtures";
@@ -25,6 +27,16 @@ const IDS = [
 // @covers FR-01.38
 test("board toolbar controls are exactly equally tall and share one row", async ({ page }) => {
   await page.goto("/");
+  if ((await page.evaluate(() => innerWidth)) < 600) {
+    const filter = page.getByTestId("phone-board-filter");
+    await expect(filter).toBeVisible({ timeout: 35_000 });
+    const button = (await filter.boundingBox())!;
+    const columns = (await page.getByTestId("phone-board-columns").boundingBox())!;
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    expect(columns.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(button.y + button.height / 2 - (columns.y + columns.height / 2))).toBeLessThanOrEqual(2);
+    return;
+  }
   await expect(page.getByTestId("view-toggle-root")).toBeVisible({ timeout: 35_000 });
   const wide = (await page.evaluate(() => innerWidth)) >= 768;
   const boxes: { id: string; y: number; h: number }[] = [];

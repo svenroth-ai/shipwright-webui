@@ -173,7 +173,7 @@ export function TaskCard({ task }: Props) {
           }
         }}
         className={
-          "group relative shrink-0 cursor-pointer overflow-hidden bg-[var(--color-surface)] " +
+          "task-card group relative shrink-0 cursor-pointer overflow-hidden bg-[var(--color-surface)] " +
           // iterate 3.7g (Sven UAT): "Cards ein bisschen weiter auseinander
           // horizontal" — bump horizontal padding 17/14 → 20/18 (+3/+4) for
           // more breathing room; vertical stays 12.
@@ -223,7 +223,7 @@ export function TaskCard({ task }: Props) {
               }
             >
               <Icon className={iconClass(task.state)} size={14} />
-              <span className="line-clamp-2">{task.title}</span>
+              <span className="task-card-title line-clamp-2">{task.title}</span>
             </div>
           </div>
 
@@ -320,7 +320,7 @@ export function TaskCard({ task }: Props) {
           </div>
           {!isDone && (
             <div
-              className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2"
+              className="task-card-actions ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2"
               data-testid={`task-card-actions-${task.taskId}`}
             >
               {/* Iterate 3.7e-b1 action matrix:

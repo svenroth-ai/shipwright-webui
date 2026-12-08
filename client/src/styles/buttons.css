@@ -57,6 +57,14 @@
   }
 }
 
+/* Touch above the phone width (tablets): the same 44px floor (FR-01.38). The
+   split button clips its halves, so the touch halo cannot supply it. */
+@media (pointer: coarse) {
+  :root {
+    --btn-h: 44px;
+  }
+}
+
 .btn-primary {
   display: inline-flex;
   align-items: center;

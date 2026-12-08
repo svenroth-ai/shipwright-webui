@@ -1,0 +1,58 @@
+# Iterate Spec: board-phone (campaign mobile-app, unit 1)
+
+- **Run ID:** iterate-2026-12-08-1-board-phone
+- **Type:** feature
+- **Complexity:** medium
+- **Status:** implemented
+
+## Goal
+The Task Board feels like an app on a phone and a tablet and stays as it is on a desktop with a mouse.
+
+## Acceptance Criteria
+- [x] AC1 At 390 touch a card moved Backlog to In progress from its menu offers Undo; Undo puts it back;
+      the session state is unchanged.
+- [x] AC2 A failed move offers nothing; a second move of the same card withdraws the first Undo, which
+      never overwrites the newer column.
+- [x] AC3 At 390 touch a sideways swipe changes the column and the segmented control follows.
+- [x] AC4 The phone filter sheet offers every filter of the desktop bar, plus view and row density.
+- [x] AC5 At 390 and 820 touch a collapsed lane takes one line and stays collapsed after a reload.
+- [x] AC6 A lane hidden in the board filter is not shown, the filter says so, and it survives a reload.
+- [x] AC7 At 390 and 820 touch at most 12 px plus the safe area remain below the columns; desktop unchanged.
+- [ ] AC8 Visual review PASS (screenshots, brief section 9).
+
+**Pre-build AC record (Step 2a):** frozen in `iterate-2026-12-08-1-board-phone/ac-record.jsonl` (mode auto).
+
+## Spec Impact
+- **Classification:** modify
+- **ADD:** FR-01.38 (Y)-(AF)
+- **MODIFY:** FR-01.38 (G): the phone no longer uses the side-scrolling carousel
+- **REMOVE:** none
+
+## Out of Scope
+Task Detail, Inbox, Triage and Projects screens (later units); any server or API change.
+
+## Design Notes
+Reference: signed-off prototype (`Spec/prototype-app`, board screen).
+Not built, or different, with reason:
+- Long press opening the card menu: the card keeps its menu button; a long press is the drag gesture on tablets.
+- Compact list rows on the phone: the list view stays today's table.
+- A launch button in a lane strip: the dependency check runs only inside the opened card, so the strip names
+  the next step and the opened card launches it.
+- Undo only on phone and tablet; none for a move that reopens or ends a session, nor for the menu's
+  "Move to backlog" and "Close" (they change the session state, which a column move cannot restore).
+- No drag and drop on the phone: with one column on screen there is nowhere to drop.
+- A window between 600 and 767 px (not a phone) keeps the side-scrolling columns.
+- No Undo for a move whose way back would put the card into Done (Done has its own question).
+- Undo is a plain column move back; it leaves the session state alone, and the card then carries an
+  explicit column choice, as after a move back by hand.
+- Accepted limit: the column route has no conditional write, so a change made in another window between
+  Undo's fresh read and its write can be overwritten.
+
+## Affected Boundaries
+| Producer (writes) | Consumer (reads) | Format |
+|---|---|---|
+| Lane header / lane filter | Lanes and filter on next load | localStorage JSON `webui.boardLanes` |
+| Phone column switch | Phone board on next mount | sessionStorage string `webui.boardPhoneColumn` |
+
+## Confidence Calibration
+Filled after the probes (see the run's decision record).

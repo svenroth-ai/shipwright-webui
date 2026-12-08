@@ -73,7 +73,7 @@ export function TaskBoardBody({
     // window edge, not the centred 1280 box — same shape as Diagnostics.
     return (
       <div className="sb-on-dark flex-1 min-h-0 overflow-y-auto [overscroll-behavior-y:contain]" data-testid="task-list-scroller">
-        <div className="page-container w-full pt-6 pb-8">
+        <div className="page-container board-end-gap w-full pt-6 pb-8">
           <TaskList tasks={filteredTasks} />
         </div>
       </div>

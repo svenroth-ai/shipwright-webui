@@ -21,7 +21,8 @@ import { taskStateHex, type TaskStateColor } from "../../lib/taskStates";
 export interface FacetOption {
   value: string;
   label: string;
-  count: number;
+  /** Omitted where there is nothing to count (the lane filter). */
+  count?: number;
   /** Optional palette dot (task states). */
   color?: TaskStateColor;
 }
@@ -35,7 +36,9 @@ interface Props {
   onReset: () => void;
   testIdPrefix: string;
   /** Total shown on the "All" row. */
-  total: number;
+  total?: number;
+  /** Text of the reset row. */
+  allLabel?: string;
   /** Extra controls under the list (e.g. the tag any/all switch). */
   footer?: ReactNode;
   emptyHint?: string;
@@ -53,6 +56,7 @@ export function FacetFilterMenu({
   onReset,
   testIdPrefix,
   total,
+  allLabel = "All",
   footer,
   emptyHint,
 }: Props) {
@@ -93,7 +97,7 @@ export function FacetFilterMenu({
             <span className="flex h-4 w-4 items-center justify-center text-[var(--color-primary)]">
               {!hasActive && <Check size={13} />}
             </span>
-            <span className="flex-1">All</span>
+            <span className="flex-1">{allLabel}</span>
             <span className="font-mono text-[12px] text-[var(--color-muted)]">{total}</span>
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-[var(--color-border)]" />

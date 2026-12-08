@@ -60,18 +60,22 @@ function LifecycleBadge({ slug, status }: { slug: string; status: CampaignLifecy
 export function CampaignLaneCard({
   campaign,
   project,
+  forceOpen = false,
 }: {
   campaign: Campaign;
+  /** Inside a lane strip, which already is the open/close control (FR-01.38). */
+  forceOpen?: boolean;
   /** Resolved active project — required for the autonomous-launch action
    *  (create-task cwd + projectId). Null when "All projects" / unresolved. */
   project?: Project | null;
 }) {
   const standaloneView = useStandaloneView();
   // Per-slug persisted UI state. Default: collapsed card, closed description.
-  const [collapsed, setCollapsed] = useLocalStorage<boolean>(
+  const [storedCollapsed, setCollapsed] = useLocalStorage<boolean>(
     `webui:campaign-card-collapsed:${campaign.slug}`,
     true,
   );
+  const collapsed = !forceOpen && storedCollapsed;
   const [descOpen, setDescOpen] = useLocalStorage<boolean>(
     `webui:campaign-desc-open:${campaign.slug}`,
     false,
@@ -121,11 +125,12 @@ export function CampaignLaneCard({
         <button
           type="button"
           onClick={() => setCollapsed(!collapsed)}
+          disabled={forceOpen}
           aria-expanded={!collapsed}
           data-testid={`campaign-toggle-${campaign.slug}`}
           className="flex min-w-0 items-center gap-1.5 text-left"
         >
-          {collapsed ? (
+          {forceOpen ? null : collapsed ? (
             <ChevronRight size={14} className="shrink-0 text-[var(--color-muted)]" aria-hidden="true" />
           ) : (
             <ChevronDown size={14} className="shrink-0 text-[var(--color-muted)]" aria-hidden="true" />

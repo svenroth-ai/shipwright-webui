@@ -1,0 +1,117 @@
+/* ============================================================================
+   TASK BOARD ON PHONE AND TABLET (FR-01.38). Nothing here may change the mouse
+   desktop: every rule keys on data-width / data-input or on a class that only
+   the touch layout renders.
+   ============================================================================ */
+
+/* ── bottom edge: a narrow gap; the safe area is already reserved once by the
+      tab bar (phone) or the shell (tablet) ─────────────────────────────── */
+html[data-width="compact"] .board-end-gap,
+html[data-width="medium"] .board-end-gap,
+html[data-input="touch"] .board-end-gap { padding-bottom: 8px; }
+/* and the column panels reach that gap even when they hold few cards */
+html[data-width="medium"] .board-rail,
+html[data-input="touch"] .board-rail { align-items: stretch; }
+
+/* ── phone: solid stone ground instead of the photo ──────────────────────── */
+.board-stone {
+  display: flex; flex-direction: column; flex: 1; min-height: 0;
+  background: var(--surface-form);
+  /* back to dark-on-light inside the dark scene (see on-photo.css) */
+  --ink: #1C1917; --body: #44403C; --muted: #79716B; --faint: #A8A29E;
+  --line: #E7E5E4; --line-strong: #D6D3D1; --accent: #0E7A6B;
+  --color-text: var(--ink); --color-muted: var(--muted); --color-border: var(--line);
+  color: var(--ink);
+}
+.board-stone .glass-d { background: var(--card); border: 1px solid var(--line); color: var(--ink); backdrop-filter: none; }
+
+/* ── lanes ───────────────────────────────────────────────────────────────── */
+.board-lane { display: flex; flex-direction: column; flex-shrink: 0; width: 100%; padding-top: 4px; }
+.board-lane-head {
+  display: flex; align-items: center; gap: 6px; min-height: 44px; width: 100%;
+  font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; text-align: left;
+  color: var(--muted);
+}
+.board-lane-count { font-weight: 600; letter-spacing: 0; }
+.board-lane-body { display: flex; flex-direction: column; }
+
+.lane-strip { display: flex; flex-direction: column; gap: 8px; }
+.lane-strip-row {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  color: var(--ink); font-size: 13px; text-align: left;
+}
+.lane-strip-chevron { flex-shrink: 0; color: var(--muted); }
+.lane-strip-name { flex: 1 1 0; min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.lane-strip-state, .lane-strip-progress { flex-shrink: 0; }
+.lane-strip-progress { font-variant-numeric: tabular-nums; color: var(--body); }
+.lane-strip-next {
+  flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--muted); font-size: 12px;
+}
+.lane-pill {
+  display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-strong);
+  font-size: 12px; font-weight: 600; text-transform: capitalize; color: var(--body); white-space: nowrap;
+}
+
+/* ── phone: column switch + one column ───────────────────────────────────── */
+.phone-board { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.phone-board-bar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding: 8px 12px; }
+.phone-board-bar .sw-seg { display: flex; flex: 1; min-width: 0; }
+.phone-board-bar .sw-seg-item { padding: 0 6px; white-space: nowrap; }
+.board-stone .phone-board-bar .sw-seg { background: var(--line-strong); }
+.phone-board-count { font-size: 12px; font-weight: 500; color: var(--muted); }
+.phone-board-viewname { flex: 1; font-size: 13px; font-weight: 600; }
+.phone-board-filter {
+  position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--card);
+}
+.phone-board-filter-dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 999px; background: var(--accent); }
+.phone-board-pane {
+  display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  gap: 8px; padding: 0 12px 8px;
+}
+.phone-board-pane > * { flex-shrink: 0; }
+.phone-board-none { padding: 32px 0; text-align: center; font-size: 13px; color: var(--muted); }
+
+/* ── filter sheet ────────────────────────────────────────────────────────── */
+.filter-segment { display: flex; flex-direction: column; padding: 0 20px 4px; }
+.filter-segment .sw-action-heading { padding-left: 0; }
+.filter-segment .sw-seg { display: flex; }
+.filter-check {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 20px; height: 20px; border-radius: 5px; border: 1.5px solid var(--color-border); color: var(--color-primary);
+}
+.filter-dot { flex-shrink: 0; width: 10px; height: 10px; border-radius: 999px; }
+.filter-label { flex: 1; min-width: 0; }
+.filter-count { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--color-muted); }
+.filter-empty { padding: 4px 12px; font-size: 13px; color: var(--color-muted); }
+.filter-footer {
+  position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 20px; border-top: 1px solid var(--color-border); background: var(--color-surface);
+}
+.filter-clear { min-height: 44px; font-size: 13px; font-weight: 600; text-decoration: underline; }
+
+/* ── task cards ──────────────────────────────────────────────────────────── */
+html[data-width="compact"] .task-card-title { font-size: 16px; }
+html[data-width="compact"] .task-card-tag { background: none; padding: 0; border-radius: 0; }
+html[data-width="compact"] .task-card-tag::before { content: "#"; }
+/* drawn small; the touch halo of touch.css makes the hit area 44px */
+html[data-width="compact"] .task-card-actions button { min-height: 32px; }
+/* tablet: flatter cards, no hover lift (there is no hover) */
+html[data-input="touch"]:not([data-width="compact"]) .task-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .12); transform: none; }
+html[data-width="compact"] .task-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .1); transform: none; }
+
+/* ── full-height form sheets (FormDialog) ────────────────────────────────── */
+.sw-sheet:has(.form-sheet--form) { background: var(--surface-form); }
+.sw-sheet-body > .form-sheet { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+.form-sheet-subtitle { flex-shrink: 0; padding: 0 20px 8px; font-size: 13px; color: var(--body); }
+.form-sheet > form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+/* the field list takes the free height instead of its desktop budget */
+.form-sheet > form > :first-child { flex: 1 1 0; min-height: 0; max-height: none; }
+.form-sheet > form > :not(:first-child) { flex-shrink: 0; }
+.form-sheet > form > :last-child { justify-content: flex-end; }
+.form-sheet div:has(> kbd) { display: none; }
+.form-sheet > form > :last-child button { min-height: 44px; }
+/* menus opened from a field must lie above the sheet (z 61) */
+body:has(.form-sheet) [data-radix-popper-content-wrapper] { z-index: 80 !important; }

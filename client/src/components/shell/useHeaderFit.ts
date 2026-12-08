@@ -21,6 +21,16 @@ export function pickFitLevel(overflows: (level: number) => boolean): number {
   return level;
 }
 
+/** The row is too narrow: it scrolls, or its end cluster has slid into the right
+ *  padding, which `scrollWidth` does not count. */
+function rowOverflows(inner: HTMLElement): boolean {
+  if (inner.scrollWidth > inner.clientWidth + 1) return true;
+  const end = inner.lastElementChild;
+  if (!end) return false;
+  const limit = inner.getBoundingClientRect().right - (parseFloat(getComputedStyle(inner).paddingRight) || 0);
+  return end.getBoundingClientRect().right > limit + 1;
+}
+
 export function useHeaderFit(ref: RefObject<HTMLElement | null>, compact: boolean, searchOpen: boolean): void {
   useLayoutEffect(() => {
     const header = ref.current;
@@ -35,7 +45,7 @@ export function useHeaderFit(ref: RefObject<HTMLElement | null>, compact: boolea
       header.dataset.fit = String(
         pickFitLevel((level) => {
           header.dataset.fit = String(level);
-          return inner.scrollWidth > inner.clientWidth + 1;
+          return rowOverflows(inner);
         }),
       );
     };
