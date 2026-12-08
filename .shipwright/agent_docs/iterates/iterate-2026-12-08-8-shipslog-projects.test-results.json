@@ -4,9 +4,9 @@
     "date": "2026-12-08",
     "unit": {
       "status": "passed",
-      "passed": 12598,
+      "passed": 12632,
       "skipped": 52,
-      "total": 12650
+      "total": 12684
     },
     "e2e": {
       "status": "passed",
@@ -85,13 +85,13 @@
       "exit_code": 0,
       "tests_run": 118,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--8\\.shipwright\\runs\\iterate-2026-12-08-8-shipslog-projects\\surface_verification.log",
-      "timestamp": "2026-12-08T22:15:17.931Z",
+      "timestamp": "2026-12-08T22:54:57.950Z",
       "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-08-8-shipslog-projects",
-    "commit": "9e284fbf0d6ff6f4e939d875f7d7da997a00c56f",
+    "commit": "8e8eea9ad9a4ab6aa3079afe97a1ddef08b15a62",
     "dirty": false,
     "base": null,
     "release": null
