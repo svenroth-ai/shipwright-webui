@@ -8,9 +8,6 @@
 .lane-strip-icon { display: inline-flex; flex-shrink: 0; color: var(--muted); }
 .lane-strip-name { flex: 1 1 0; min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .lane-strip-state, .lane-strip-progress { flex-shrink: 0; }
-/* the line's state pill reads as words, like the campaign's */
-.lane-strip-state > * { display: inline-block; border-radius: 999px; padding-inline: 8px; text-transform: none; letter-spacing: 0; }
-.lane-strip-state > *::first-letter { text-transform: uppercase; }
 .lane-strip-progress { font-variant-numeric: tabular-nums; color: var(--body); white-space: nowrap; }
 .lane-strip-chevron { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; color: var(--muted); cursor: pointer; }
 .lane-strip-chevron:hover { background: var(--g100); color: var(--ink); }
@@ -25,6 +22,8 @@ html[data-input="touch"] .lane-strip-chevron { width: 44px; height: 44px; }
 /* a refused launch gets a line of its own under the strip's line */
 .lane-strip-row > :not(button) { order: 9; flex-basis: 100%; margin-bottom: 8px; }
 .lane-strip-error { padding-left: 12px; color: var(--err); font-size: 12px; }
+/* opened, the card below carries the same action: never two identical buttons */
+.lane-strip[data-open="true"] .lane-strip-row > :is(.lane-strip-btn, [data-testid^="strip-campaign-step-failure-"]) { display: none; }
 
 /* step marks after the count; on a phone a bar under the line */
 .lane-strip-seg { display: inline-flex; flex: 0 0 40px; gap: 4px; height: 4px; }

@@ -167,9 +167,10 @@ export async function continuePipeline(
   };
 }
 
-// One continuation per phase at a time: the closed line and the card may both be
-// pressed before the first answer arrives.
-const continuing = new Map<string, Promise<ContinuePipelineResult>>();
+// One continuation per project at a time: the closed line, the card and the menu
+// may all be pressed before the first answer arrives. A call without a phase id
+// means "whatever is next", so it joins; another explicit phase is refused.
+const continuing = new Map<string, { phaseTaskId?: string; result: Promise<ContinuePipelineResult> }>();
 
 /** React hook — preferred form. Imperative wrapper above is for tests. */
 export function useContinuePipeline() {
@@ -177,10 +178,17 @@ export function useContinuePipeline() {
   return function continuePipelineFromHook(
     args: ContinuePipelineArgs,
   ): Promise<ContinuePipelineResult> {
-    const key = `${args.project.id}:${args.phaseTaskId ?? ""}`;
-    const running = continuing.get(key) ?? run(args).finally(() => continuing.delete(key));
-    continuing.set(key, running);
-    return running;
+    const key = args.project.id;
+    const current = continuing.get(key);
+    if (current) {
+      const other = args.phaseTaskId && current.phaseTaskId && args.phaseTaskId !== current.phaseTaskId;
+      return other
+        ? Promise.resolve({ ok: false, reason: "launch_failed", detail: "another phase of this project is being launched" })
+        : current.result;
+    }
+    const result = run(args).finally(() => continuing.delete(key));
+    continuing.set(key, { phaseTaskId: args.phaseTaskId, result });
+    return result;
   };
 
   async function run(args: ContinuePipelineArgs): Promise<ContinuePipelineResult> {

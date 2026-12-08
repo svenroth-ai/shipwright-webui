@@ -9,9 +9,14 @@ import { hasVerdict, readinessBanner, uncheckedLaunchNotice } from "../lib/campa
 import type { Campaign } from "../lib/campaignsApi";
 import { useCampaignReadiness } from "./useCampaignReadiness";
 
-export function useCampaignLaunchState(campaign: Campaign, projectId: string | undefined, enabled: boolean) {
+export function useCampaignLaunchState(
+  campaign: Campaign,
+  projectId: string | undefined,
+  enabled: boolean,
+  { idle = false }: { idle?: boolean } = {},
+) {
   // The server may `git fetch`, so the caller says when an answer is needed.
-  const query = useCampaignReadiness(projectId, campaign.slug, { enabled });
+  const query = useCampaignReadiness(projectId, campaign.slug, { enabled, idle });
   // A failed refetch keeps the previous answer on screen (`data` survives an
   // error); say so instead of presenting it as current. No answer at all after an
   // error is an unavailable scheduler, not silence.
@@ -43,5 +48,6 @@ export function useCampaignLaunchState(campaign: Campaign, projectId: string | u
     unchecked,
     fallbackNotice,
     banner: readinessBanner(readiness, stale),
+    refetch: () => void query.refetch(),
   };
 }

@@ -12,6 +12,7 @@ import { useContinuePipeline } from "../../hooks/useContinuePipeline";
 import { resolveRunMode, type PhaseTask, type RunConfigV2 } from "../../lib/run-config-v2";
 import type { Project } from "../../types";
 import { MasterRunLaunchButton } from "./MasterRunLaunchButton";
+import { launchPhaseLabel } from "./PhaseRowState";
 
 export function PipelineStripAction({
   project,
@@ -68,7 +69,7 @@ export function PipelineStripAction({
         data-testid={`strip-continue-${config.runId}`}
       >
         <Play size={14} aria-hidden="true" />
-        Launch {ready.phase}
+        {launchPhaseLabel(ready)}
       </button>
       {error && (
         <span role="alert" className="lane-strip-error">

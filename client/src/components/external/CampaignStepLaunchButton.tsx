@@ -14,14 +14,15 @@
  * project, or when a run is already attached.
  */
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Play } from "lucide-react";
 
 import type { Campaign } from "../../lib/campaignsApi";
 import type { Project } from "../../types";
 import { useLaunchCampaignStep } from "../../hooks/useLaunchCampaignStep";
-import { launchResultFailure, type LaunchFailure } from "../../lib/launchFailure";
+import { campaignStepKey, clearStepFailure, shareStepLaunch, useStepFailure, useStepLaunching } from "../../hooks/campaignStepLaunches";
+import { launchResultFailure } from "../../lib/launchFailure";
 import { useCampaignRuntime } from "../../hooks/useCampaignRuntime";
 import { CampaignLaunchDialog } from "./CampaignLaunchDialog";
 import { LaunchFailureNotice } from "./LaunchFailureNotice";
@@ -34,6 +35,7 @@ export function CampaignStepLaunchButton({
   notice = null,
   strip = false,
   onDialogOpenChange,
+  blocked,
 }: {
   campaign: Campaign;
   project: Project | null | undefined;
@@ -47,16 +49,18 @@ export function CampaignStepLaunchButton({
   notice?: string | null;
   /** The button on the closed campaign line ("Launch <step>"). */
   strip?: boolean;
-  onDialogOpenChange?: (open: boolean) => void;
+  /** Told which step the dialog is about (it stays the same while open). */
+  onDialogOpenChange?: (open: boolean, stepId?: string) => void;
+  /** The scheduler no longer calls the dialog's step ready: said, not launched. */
+  blocked?: string | null;
 }) {
   const navigate = useNavigate();
   const campaignRuntime = useCampaignRuntime();
   const launchStep = useLaunchCampaignStep();
 
   const [open, setOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [failure, setFailure] = useState<LaunchFailure | null>(null);
-  const inFlight = useRef(false);
+  // the step the dialog was opened for; a later poll must not swap it
+  const [pinned, setPinned] = useState<{ id: string; specPath: string | null } | null>(null);
 
   const slug = campaign.slug;
   // Default = the campaign's next-pending step, taken from `nextPending` itself
@@ -68,40 +72,38 @@ export function CampaignStepLaunchButton({
       ? { id: explicit.id, specPath: explicit.specPath }
       : null
     : campaign.nextPending;
-  const nextStep = next ? campaign.steps.find((s) => s.id === next.id) : undefined;
   const attached = Boolean(campaign.attachedRun);
   const launchable = Boolean(next && next.specPath) && Boolean(project) && !attached;
 
-  const specPath = next?.specPath ?? "";
+  const keyOf = (id?: string) => campaignStepKey(project?.id ?? "", slug, id ?? "");
+  const target = (open ? pinned : null) ?? next;
+  const submitting = useStepLaunching(keyOf(target?.id));
+  const failed = useStepFailure(keyOf(target?.id));
+  const failure = failed ? launchResultFailure(failed.reason, failed.detail) : null;
+  const specPath = target?.specPath ?? "";
   // Display mirror of the command the SERVER builds (`launchCampaignStepRun`).
   const command = `/shipwright-iterate "${specPath}"`;
   const projectName = project?.name ?? project?.id ?? "—";
 
   const doLaunch = async () => {
-    if (inFlight.current || !project || !next || attached) return;
-    inFlight.current = true;
-    setSubmitting(true);
-    setFailure(null);
-    const result = await launchStep({ project: { id: project.id, path: project.path }, slug, stepId: next.id, runtime: campaignRuntime.effective });
+    if (submitting || !project || !target || attached || blocked) return;
+    const result = await shareStepLaunch(keyOf(target.id), () =>
+      launchStep({ project: { id: project.id, path: project.path }, slug, stepId: target.id, runtime: campaignRuntime.effective }),
+    );
     if (result.ok) {
       setOpen(false);
       navigate(`/tasks/${result.taskId}`);
-      return;
     }
-    setFailure(launchResultFailure(result.reason, result.detail));
-    setSubmitting(false);
-    inFlight.current = false;
   };
 
   const onOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
-    onDialogOpenChange?.(nextOpen);
+    onDialogOpenChange?.(nextOpen, nextOpen ? next?.id : undefined);
     // Opening fresh clears the last failure; closing KEEPS it so the card's
     // inline failure row persists (AC3 — never a failure that evaporates).
     if (nextOpen) {
-      setFailure(null);
-      setSubmitting(false);
-      inFlight.current = false;
+      setPinned(next ?? null);
+      clearStepFailure(keyOf(next?.id));
     }
   };
 
@@ -124,7 +126,7 @@ export function CampaignStepLaunchButton({
         }
       >
         <Play size={12} />
-        {attached ? "Run attached" : compact || !next ? "Launch" : strip ? `Launch ${next.id}` : `Launch (${next.id})`}
+        {attached ? "Run attached" : submitting ? "Launching…" : compact || !next ? "Launch" : strip ? `Launch ${next.id}` : `Launch (${next.id})`}
       </button>
 
       <CampaignLaunchDialog
@@ -133,14 +135,15 @@ export function CampaignStepLaunchButton({
         slug={slug}
         testIdPrefix="campaign-step"
         variant="step"
-        title={`Launch sub-iterate ${next?.id ?? ""}`}
+        title={`Launch sub-iterate ${target?.id ?? ""}`}
         command={command}
-        what={{ stepId: next?.id, stepTitle: nextStep?.title, specPath }}
+        what={{ stepId: target?.id, stepTitle: campaign.steps.find((s) => s.id === target?.id)?.title, specPath }}
         where={{ projectName, cwd: project?.path ?? "" }}
         runtimePicker={campaignRuntime.selectable ? { runtime: campaignRuntime.runtime, onChange: campaignRuntime.setRuntime } : undefined}
         submitting={submitting}
         confirmLabel="Launch"
-        notice={notice}
+        notice={blocked ?? notice}
+        confirmDisabled={Boolean(blocked)}
         failure={failure}
         onConfirm={() => void doLaunch()}
         onRetry={() => void doLaunch()}

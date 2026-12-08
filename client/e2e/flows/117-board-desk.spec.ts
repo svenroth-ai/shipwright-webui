@@ -274,6 +274,8 @@ for (const [name, viewport, touch] of [["390", PHONE, true], ["1180", TABLET_WID
           return el.scrollHeight - el.clientHeight;
         }),
       ).toBeLessThanOrEqual(0);
+      // opened, the line drops its button: the card carries the action
+      await expect(page.getByTestId("campaign-strip-desk-demo").getByTestId("strip-campaign-step-launch-desk-demo")).toBeHidden();
       // one bordered row per step
       await expect(card.getByTestId(/^campaign-step-S/).first()).toHaveCSS("border-top-width", "1px");
       const close = page.getByTestId("campaign-strip-desk-demo-close");
@@ -281,6 +283,9 @@ for (const [name, viewport, touch] of [["390", PHONE, true], ["1180", TABLET_WID
       await page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).click();
       const next = page.getByTestId(/^master-card-continue-/);
       await expect(next).toBeVisible();
+      await expect(next).toHaveText("Launch design");
+      await expect(page.getByTestId(`strip-continue-${RUN_ID}`)).toBeHidden();
+      await expect(page.getByTestId(`master-card-children-${RUN_ID}`).locator("li.lane-step").first()).toHaveCSS("border-top-width", "1px");
       expect(await next.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
       if (touch) expect(await measure(page, "smallTargets(44)")).toEqual([]);
       if (name === "1180") await expect(page.locator(".page-head .fit-label").first()).toBeVisible();
@@ -332,3 +337,26 @@ for (const [name, viewport, touch] of [["390", PHONE, true], ["1180", TABLET_WID
     });
   });
 }
+
+test.describe("a long campaign list beside an opened pipeline", { tag: ["@FR-01.33"] }, () => {
+  test.use({ viewport: DESKTOP });
+
+  test("keeps the closed campaigns within two fifths of the window and scrolls them", async ({ page }) => {
+    seedCampaigns(
+      board!.project.path,
+      Array.from({ length: 12 }, (_, i) => ({ slug: `many-${i + 1}`, status: "active" as const, total: 2, done: 0 })),
+    );
+    await open(page);
+    await page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).click();
+    await expect(page.getByTestId(`master-card-children-${RUN_ID}`)).toBeVisible();
+    const list = page.getByTestId("task-board-campaigns-scroll");
+    await expect(page.getByTestId("campaign-strip-many-12")).toHaveCount(1);
+    const g = await list.evaluate((el) => ({ shown: el.clientHeight, all: el.scrollHeight, overflow: getComputedStyle(el).overflowY }));
+    expect(g.shown).toBeLessThanOrEqual(DESKTOP.height * 0.4 + 1);
+    expect(g.all).toBeGreaterThan(g.shown);
+    expect(g.overflow).toBe("auto");
+    // an opened campaign still lifts the cap
+    await page.getByTestId("campaign-strip-many-1-toggle").click();
+    await expect.poll(() => list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  });
+});

@@ -116,6 +116,19 @@ describe("closed pipeline line of a multi-session run", () => {
     await waitFor(() => expect(proceed).toHaveBeenCalled());
     expect(proceed).toHaveBeenCalledTimes(1);
   });
+
+  it("refuses another phase while one is being launched", async () => {
+    const other = { ...ready, phaseTaskId: "pt-2", phase: "build" } as PhaseTask;
+    const project = { id: "p2", name: "p", path: "/p" } as never;
+    const action = (task: PhaseTask) => (
+      <PipelineStripAction project={project} config={config} ready={task} atDesignGate={false} onReview={() => {}} />
+    );
+    inApp(<>{action(ready)}{action(other)}</>);
+    fireEvent.click(screen.getByRole("button", { name: "Launch plan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Launch build" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("another phase of this project is being launched");
+    await waitFor(() => expect(proceed).toHaveBeenCalledTimes(1));
+  });
 });
 
 // @covers FR-01.38

@@ -779,7 +779,8 @@ events 0881461 (VITE_HOST), 65049116 + 825cdcf (HONO_HOST), and 6827d97
   render — never a 500.
 - (E) **(iterate-2026-12-08-2-board-desk, MODIFY, confirmed by the operator on 8 December 2026; was iterate-2026-06-03-campaign-lane-collapse)** Given the Campaigns lane,
   when it is shown, then each campaign is one line with its name, state, progress
-  and a button that launches the next step or starts the campaign; opening the
+  and a button that launches the next step or starts the campaign, the state
+  being left out on a phone; opening the
   line shows the full campaign card with one row per step and its state, and which
   campaigns are open is remembered after a reload.
 - (E) Given an expanded card, the campaign **Description (intent)** sits behind

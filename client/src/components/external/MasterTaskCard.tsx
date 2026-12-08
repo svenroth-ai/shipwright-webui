@@ -28,7 +28,6 @@ import {
   formatRunLabel,
   isTerminalPhaseTaskStatus,
   type PhaseTask,
-  type PhaseTaskStatus,
   type RunConfigDiagnostics,
   type RunConfigV2,
   type RunStatus,
@@ -37,6 +36,8 @@ import { useContinuePipeline } from "../../hooks/useContinuePipeline";
 import { useExternalTasks } from "../../hooks/useExternalTasks";
 import type { ExternalTask } from "../../lib/externalApi";
 import { CopySnippet } from "./CopySnippet";
+import { launchPhaseLabel, PhaseName, PhaseStateIcon, PhaseWord } from "./PhaseRowState";
+import { RunStatusBadge } from "./SingleSessionRunCard";
 
 const STALE_IN_PROGRESS_MS = 60 * 60 * 1000; // 1 hour
 
@@ -156,7 +157,7 @@ export function MasterTaskCard({
           <span className="font-semibold text-[14px] text-[var(--color-text,#1a1a1a)]">
             {formatRunLabel(config.runId)}
           </span>
-          <RunStatusBadge status={config.status} />
+          <RunStatusBadge status={config.status} testId={`master-card-run-status-${config.status}`} />
           {config.runConditions.splitMode && (
             <Chip data-testid={`master-card-chip-split-${config.runId}`}>
               {config.runConditions.splitMode === "per_split"
@@ -260,7 +261,7 @@ export function MasterTaskCard({
 
         <ul
           data-testid={`master-card-children-${config.runId}`}
-          className="divide-y divide-[var(--color-border,#e0dbd4)]"
+          className="flex flex-col gap-1 px-3 py-2"
         >
           {config.phase_tasks.map((pt) => {
             const shadow = shadowBySessionUuid.get(pt.sessionUuid);
@@ -290,21 +291,12 @@ export function MasterTaskCard({
                     ? `Open task detail for ${pt.phase}${pt.splitId ? ` / ${pt.splitId}` : ""}`
                     : undefined
                 }
-                className={
-                  "flex items-center gap-3 px-4 py-2 text-[13px] " +
-                  (navigable
-                    ? "cursor-pointer hover:bg-[var(--color-muted-bg,#ede8e1)] focus:bg-[var(--color-muted-bg,#ede8e1)] focus:outline-none"
-                    : "")
-                }
+                data-dag-kind={pt.status === "awaiting_launch" ? "ready" : undefined}
+                className={"lane-step " + (navigable ? "cursor-pointer hover:bg-[var(--g100)] focus-visible:bg-[var(--g100)]" : "")}
               >
-                <PhaseDot phase={pt.phase} />
-                <span className="font-medium text-[var(--color-text,#1a1a1a)]">
-                  {pt.phase}
-                  {pt.splitId ? (
-                    <span className="text-[var(--color-muted,#6b7280)]"> / {pt.splitId}</span>
-                  ) : null}
-                </span>
-                <PhaseTaskBadge status={pt.status} />
+                <PhaseStateIcon status={pt.status} />
+                <PhaseName task={pt} />
+                <PhaseWord status={pt.status} />
                 <span className="master-row-hash ml-auto font-mono text-[12px] text-[var(--color-muted,#6b7280)]">
                   {pt.sessionUuid.slice(-8)}
                 </span>
@@ -320,13 +312,10 @@ export function MasterTaskCard({
                       void onContinue(pt.phaseTaskId);
                     }}
                     disabled={pendingPhaseTaskId === pt.phaseTaskId}
-                    className="shrink-0 rounded-[var(--radius-button,8px)] bg-[var(--color-success,#059669)] px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-ok disabled:cursor-not-allowed disabled:opacity-60"
+                    className="lane-body-btn lane-body-btn--row lane-body-btn--primary"
                   >
-                    {pendingPhaseTaskId === pt.phaseTaskId ? "…" : "Continue"}
+                    {pendingPhaseTaskId === pt.phaseTaskId ? "Launching…" : launchPhaseLabel(pt)}
                   </button>
-                )}
-                {pt.status === "failed" && (
-                  <span className="text-[12px] font-medium text-err">failed</span>
                 )}
               </li>
             );
@@ -476,68 +465,6 @@ function reasonToMessage(reason: string, detail?: string): string {
 }
 
 // ---------- presentational sub-components ----------
-
-function RunStatusBadge({ status }: { status: RunStatus }) {
-  const palette = RUN_STATUS_PALETTE[status];
-  return (
-    <span
-      data-testid={`master-card-run-status-${status}`}
-      className="rounded-[4px] px-1.5 py-0.5 text-[12px] font-bold uppercase tracking-wide"
-      style={{ background: palette.bg, color: palette.fg }}
-    >
-      {status.replace(/_/g, " ")}
-    </span>
-  );
-}
-
-const RUN_STATUS_PALETTE: Record<RunStatus, { bg: string; fg: string }> = {
-  in_progress: { bg: "#dbeafe", fg: "#1e40af" },
-  complete: { bg: "#d1fae5", fg: "#065f46" },
-  failed: { bg: "#fee2e2", fg: "#991b1b" },
-  needs_validation: { bg: "#fef3c7", fg: "#78350f" },
-};
-
-function PhaseTaskBadge({ status }: { status: PhaseTaskStatus }) {
-  const palette = PHASE_TASK_STATUS_PALETTE[status];
-  return (
-    <span
-      className="shrink-0 whitespace-nowrap rounded-[4px] px-1.5 py-0.5 text-[12px] font-medium uppercase tracking-wide"
-      style={{ background: palette.bg, color: palette.fg }}
-    >
-      {status.replace(/_/g, " ")}
-    </span>
-  );
-}
-
-const PHASE_TASK_STATUS_PALETTE: Record<PhaseTaskStatus, { bg: string; fg: string }> = {
-  backlog: { bg: "#ede8e1", fg: "#6b7280" },
-  awaiting_launch: { bg: "#fef3c7", fg: "#78350f" },
-  in_progress: { bg: "#dbeafe", fg: "#1e40af" },
-  done: { bg: "#d1fae5", fg: "#065f46" },
-  failed: { bg: "#fee2e2", fg: "#991b1b" },
-  skipped: { bg: "#e5e7eb", fg: "#374151" },
-};
-
-const PHASE_DOT_COLOR: Record<string, string> = {
-  project: "#6366f1",
-  design: "#ec4899",
-  plan: "#8b5cf6",
-  build: "#059669",
-  test: "#0ea5e9",
-  security: "#dc2626",
-  changelog: "#f59e0b",
-  deploy: "#1e40af",
-};
-
-function PhaseDot({ phase }: { phase: string }) {
-  return (
-    <span
-      aria-hidden
-      className="inline-block h-[10px] w-[10px] flex-shrink-0 rounded-[3px]"
-      style={{ background: PHASE_DOT_COLOR[phase] ?? "#9ca3af" }}
-    />
-  );
-}
 
 function Chip({
   children,

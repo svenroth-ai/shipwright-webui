@@ -233,7 +233,7 @@ test.describe("Flow 99 — single-session cross-surface capstone (W4)", () => {
     // Seed — early frontier: 1/7 + Launch CTA.
     await openBoard(page, projectId);
     await openPipeline(page, runId);
-    await expect(page.getByTestId(`single-session-progress-${runId}`)).toHaveText("1/7");
+    await expect(page.getByTestId(`single-session-progress-${runId}`)).toHaveText("1 of 7 phases done");
     await expect(page.getByTestId(`master-run-launch-${runId}`)).toBeVisible();
 
     // Advance — the run moves the frontier to `test` (index 4): 4/7, CTA stays.
@@ -245,7 +245,7 @@ test.describe("Flow 99 — single-session cross-surface capstone (W4)", () => {
     await page.reload();
     await expect(page.getByTestId("task-board-page")).toBeVisible();
     await openPipeline(page, runId);
-    await expect(page.getByTestId(`single-session-progress-${runId}`)).toHaveText("4/7");
+    await expect(page.getByTestId(`single-session-progress-${runId}`)).toHaveText("4 of 7 phases done");
     await expect(page.getByTestId(`master-run-launch-${runId}`)).toBeVisible();
 
     // Complete — status:complete pins the bar full (7/7) and hides the CTA.
@@ -260,7 +260,7 @@ test.describe("Flow 99 — single-session cross-surface capstone (W4)", () => {
     // that removes the whole card on completion instead of just its CTA.)
     await openPipeline(page, runId);
     await expect(page.getByTestId(`single-session-run-card-${runId}`)).toBeVisible();
-    await expect(page.getByTestId(`single-session-progress-${runId}`)).toHaveText("7/7");
+    await expect(page.getByTestId(`single-session-progress-${runId}`)).toHaveText("7 of 7 phases done");
     await expect(page.getByTestId(`master-run-launch-${runId}`)).toHaveCount(0);
   });
 });

@@ -15,9 +15,10 @@ import { CampaignStartButton } from "./CampaignStartButton";
 import { CampaignStepLaunchButton } from "./CampaignStepLaunchButton";
 
 function StripLaunch({ campaign, project }: { campaign: Campaign; project?: Project | null }) {
-  const [confirming, setConfirming] = useState<{ stepId?: string } | null>(null);
+  const [confirming, setConfirming] = useState<{ stepId?: string; pinned?: string } | null>(null);
   const hasEdges = campaign.steps.some((s) => (s.dependsOn?.length ?? 0) > 0);
-  const state = useCampaignLaunchState(campaign, project?.id, hasEdges || confirming !== null);
+  // a closed line asks rarely; the dialog asks like the open card does
+  const state = useCampaignLaunchState(campaign, project?.id, hasEdges || confirming !== null, { idle: confirming === null });
 
   let target: { stepId?: string } | null = null;
   if (state.useNext || campaign.attachedRun) target = campaign.nextPending?.specPath ? {} : null;
@@ -26,9 +27,11 @@ function StripLaunch({ campaign, project }: { campaign: Campaign; project?: Proj
     const ready = campaign.steps.find((s) => unitFor(report, s.id)?.ready);
     target = ready ? { stepId: ready.id } : null;
   }
-  // the step named in an open dialog stays, whatever a later answer says
+  // the button stays while its dialog is open, whatever a later answer says
   const shown = confirming ?? target;
   if (!shown) return null;
+  const report = state.readiness?.status === "report" ? state.readiness.report : null;
+  const unit = report?.supported && !report.finalized && confirming?.pinned ? unitFor(report, confirming.pinned) : undefined;
   return (
     <CampaignStepLaunchButton
       campaign={campaign}
@@ -36,7 +39,11 @@ function StripLaunch({ campaign, project }: { campaign: Campaign; project?: Proj
       stepId={shown.stepId}
       strip
       notice={shown.stepId ? state.unchecked : state.fallbackNotice}
-      onDialogOpenChange={(open) => setConfirming(open ? shown : null)}
+      blocked={unit && !unit.ready ? `The scheduler no longer reports ${unit.id} as ready. Close this and check the campaign.` : null}
+      onDialogOpenChange={(open, pinned) => {
+        setConfirming(open ? { stepId: shown.stepId, pinned } : null);
+        if (open && hasEdges) state.refetch();
+      }}
     />
   );
 }

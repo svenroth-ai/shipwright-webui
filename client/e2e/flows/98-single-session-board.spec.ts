@@ -146,7 +146,7 @@ test.describe("Flow 98 — single-session board representation (W3)", () => {
     await openPipeline(page, RUN_ID);
     await expect(page.getByTestId(`single-session-run-card-${RUN_ID}`)).toBeVisible();
     // Steady 7-phase bar: project done, design in flight → 1/7 behind the frontier.
-    await expect(page.getByTestId(`single-session-progress-${RUN_ID}`)).toHaveText("1/7");
+    await expect(page.getByTestId(`single-session-progress-${RUN_ID}`)).toHaveText("1 of 7 phases done");
     // Phase checklist shows the real phase_tasks.
     await expect(page.getByTestId("single-session-phase-ptk-aaaa")).toBeVisible();
     await expect(page.getByTestId("single-session-phase-ptk-bbbb")).toBeVisible();
@@ -181,7 +181,7 @@ test.describe("Flow 98 — single-session board representation (W3)", () => {
     await openPipeline(page, RUN_ID);
     await expect(page.getByTestId(`single-session-run-card-${RUN_ID}`)).toBeVisible();
     // A complete run pins the bar to full (7/7).
-    await expect(page.getByTestId(`single-session-progress-${RUN_ID}`)).toHaveText("7/7");
+    await expect(page.getByTestId(`single-session-progress-${RUN_ID}`)).toHaveText("7 of 7 phases done");
     // The single CTA is hidden for a terminal run (user decision).
     await expect(page.getByTestId(`master-run-launch-${RUN_ID}`)).toHaveCount(0);
   });
