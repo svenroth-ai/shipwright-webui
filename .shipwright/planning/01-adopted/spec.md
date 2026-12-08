@@ -1010,6 +1010,8 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (AL) Given a phone, when the person opens the menu of a task or the terminal keys, then the menu slides up from the bottom and the keys are shown in two rows with the same keys as before.
 - (AM) Given a logbook entry on a project's Ship's Log page, when the person opens it, then the task opens on its Mission view.
 - (AN) Given a phone or tablet, when Task Detail is shown, then the task state sits on the title row, Grade, Tests and Serves sit under the title on a landscape tablet and in Info where the four tabs are used, and there the task's description is in Info too. This replaces the placement of Description beside the state badge described under iterate-2026-08-02-mobile-work-mode.
+- (AO) Given an update of the Command Center whose new web app fails a build check, when the update stops, then the web app that is being served stays exactly as it was and the update says so.
+- (AP) Given a running Command Center, also on Windows, when a new build of its web app passes every check, then the served folder holds exactly the files of the new build, and at no moment during the change is the start page missing a file it needs.
 
 ### FR-01.43 Compliance Grade surface (badge + detail modal)
 

@@ -1,0 +1,7 @@
+Goal: A failed build gate leaves the served web app unchanged; a passing build replaces it completely while the server runs
+Reason: The gates ran after the served folder had been rewritten, and the start script said nothing was touched
+Reference: campaign mobile-app unit 10
+Affected ACs: FR-01.38
+AC item: {"confirmed": false, "decided_by": "code", "files": ["client/build/deliveryPlugin.mjs", "scripts/start-server-production.ps1", "scripts/start-server-production.sh"], "kind": "add", "new_text": "Given an update of the Command Center whose new web app fails a build check, when the update stops, then the web app that is being served stays exactly as it was and the update says so.", "owner_fr": "FR-01.38"}
+AC item: {"confirmed": false, "decided_by": "code", "files": ["client/build/deliveryPlugin.mjs"], "kind": "add", "new_text": "Given a running Command Center, also on Windows, when a new build of its web app passes every check, then the served folder holds exactly the files of the new build, and at no moment during the change is the start page missing a file it needs.", "owner_fr": "FR-01.38"}
+AC decisions: [{"ac": "FR-01.38.new", "mode": "auto", "answer": "auto", "kind": "add", "answered_via": "none", "decided_by": "code", "confirmed": false}, {"ac": "FR-01.38.new", "mode": "auto", "answer": "auto", "kind": "add", "answered_via": "none", "decided_by": "code", "confirmed": false}]

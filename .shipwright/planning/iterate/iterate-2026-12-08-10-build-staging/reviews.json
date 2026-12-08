@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-08-10-build-staging",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T13:43:02.086603+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Step 2b makes `index.html` (and its compressed variants) atomic, but step 2a adds hashed assets before the switch. If the process dies between a and b, `client/dist` contains new hashed assets plus an old `index.html`. Old start page + orphaned new assets is mostly harmless (old HTML references old hashed files, which still exist until step 2c), but the reverse ordering (delete-then-switch) is the dangerous one — verify step 2c's ordering guarantees old hashed files referenced by old `index.html` are never deleted before the new `index.html` lands. The plan implies b-before-c ordering; make that ordering an explicit invariant in the test suite.",
+          "suggestion": "Assert in tests that at every observable intermediate state, the current `index.html` references only files that exist in `client/dist`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The \"move aside to a dot name then delete\" trick for locked non-start-page files leaves dot-named files (e.g., `.asset-abc.js`) in `client/dist` if the delete fails or the process dies. A user could request them if the server serves dot files, and the next build's cleanup may not know about them.",
+          "suggestion": "Sweep for leftover `.<original-name>` files at the start of each promote, and confirm the production static server refuses dot-file requests (likely, but verify for this stack).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Promote deletes files the new build no longer has, but the server (or a service worker — noted out of scope, but SW caching may still reference old hashed assets). If the service worker is out of scope yet already shipped, deleting old hashed files can 404 for clients holding an old SW cache until it updates.",
+          "suggestion": "Confirm the existing SW update flow tolerates old-asset 404s, or keep the last N builds' hashed assets. If the SW was added in a later unit and this is its prerequisite, that's a missing dependency to call out.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Step 3 says \"after b, nothing fails the build\" — deletes/warnings-only is pragmatic, but a persistently locked file (e.g., antivirus scanning `client/dist`) means the served bundle can indefinitely mix old and new files with only a warning. On Windows, AV lock contention is common.",
+          "suggestion": "At minimum, the warning should be loud and distinguishable (fail a follow-up verification pass on the next build), and the retry/backoff parameters should be generous enough for typical AV scans.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "Redirecting `outDir` to `.staging` via the delivery plugin affects every `vite build` caller, including the start script's production flow and possibly a deploy pipeline. Anything that reads `client/dist` immediately after a successful build now depends on promote having run — confirm promote is invoked in all paths (plugin hook? separate script the start scripts must call?), not just `vite build`.",
+          "suggestion": "If promote isn't a `closeBundle`-style hook guaranteed by the plugin, document/enforce that callers run it; otherwise a passing build could leave only staging populated.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The step-by-step promote is more machinery than needed, but the folder-swap alternative was measured and correctly rejected (folder rename fails on Windows open handles; torn state on crash). The file-by-file approach with an atomic start-page switch is the right granularity; keep it — just guard against creeping further (e.g., no need for a manifest/journal system).",
+          "suggestion": "None; the complexity here is earned by the Windows constraint and crash-safety requirement.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T13:38:42.540054+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n**Category:** edge-case — **Severity:** medium\n**Finding:** Step 2b makes `index.html` (and its compressed variants) atomic, but step 2a adds hashed assets *before* the switch. If the process dies between a and b, `client/dist` contains new hashed assets plus an old `index.html`. Old start page + orphaned new assets is mostly harmless (old HTML references old hashed files, which still exist until step 2c), but the reverse ordering (delete-then-switch) is the dangerous one — verify step 2c's ordering guarantees old hashed files referenced by old `index.html` are never deleted before the new `index.html` lands. The plan implies b-before-c ordering; make that ordering an explicit invariant in the test suite.\n**Suggestion:** Assert in tests that at every observable intermediate state, the current `index.html` references only files that exist in `client/dist`.\n\n**Category:** edge-case — **Severity:** medium\n**Finding:** The \"move aside to a dot name then delete\" trick for locked non-start-page files leaves dot-named files (e.g., `.asset-abc.js`) in `client/dist` if the delete fails or the process dies. A user could request them if the server serves dot files, and the next build's cleanup may not know about them.\n**Suggestion:** Sweep for leftover `.<original-name>` files at the start of each promote, and confirm the production static server refuses dot-file requests (likely, but verify for this stack).\n\n**Category:** risk — **Severity:** medium\n**Finding:** Promote deletes files the new build no longer has, but the server (or a service worker — noted out of scope, but SW caching may still reference old hashed assets). If the service worker is out of scope yet already shipped, deleting old hashed files can 404 for clients holding an old SW cache until it updates.\n**Suggestion:** Confirm the existing SW update flow tolerates old-asset 404s, or keep the last N builds' hashed assets. If the SW was added in a later unit and this is its prerequisite,  […truncated]\n\n[openai] 1. **Category** risk · **Severity** high  \n   **Finding** The plan allows the build to report success even if replacing or deleting files fails after the entry page switches. A stale file or a moved-aside dot file under `client/dist` violates the exact-file-set acceptance criterion.  \n   **Suggestion** Require successful replacement and cleanup of the served tree before reporting success. Distinguish a gate rejection, which leaves `client/dist` unchanged, from a promotion failure, which may require recovery. Verify the final file set and contents in the Windows test with the old server running.\n\n2. **Category** approach · **Severity** high  \n   **Finding** Three atomic renames give `index.html` and its gzip and Brotli variants three separate switch points. During promotion, clients can receive different releases depending on `Accept-Encoding`. If the second or third rename fails, rollback can also encounter a locked file, so the script cannot assume the served tree was restored.  \n   **Suggestion** Check how the production server selects the entry page and its encodings. Use one publication point for all three representations, or make all entry-page requests use the single atomically replaced HTML file if the existing server and delivery requirements permit it. Test a failure after the first replacement and report “unchanged” only when the original state is known to hold.\n\n3. **Category** edge-case · **Severity** medium  \n   **Finding** Parallel builds targeting the same output share `<outDir>.staging`. One build can empty or overwrite the other’s staging directory between validation and promotion.  \n   **Suggestion** Serialize builds per resolved `outDir`, or give each invocation its own staging directory and serialize promotion. Add a test that overlaps two builds targeting the same output.\n\nStaging the Vite output before running the gates is a sound approach. Revise the promotion contract so concurrent builds cannot invalidate the gates and a success […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T21:35:07.121475+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "Re-review of 89b84548c: no open findings. All earlier findings (removeEmptyDirs retry, '..' check, exact-equality test, concurrent builds, stale lock) are closed."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T21:35:07.394787+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "client/build/promote.mjs (applyChanges / promoteDist header comment)",
+          "line": null,
+          "finding": "The \"failure is undone\" guarantee only covers thrown errors, not a hard process kill (console window closed mid-promote — exactly the scenario the start scripts call out). `planChanges` puts the marker removal first, so a hard kill partway through steps 1–3 leaves `client/dist` with the marker gone and a half-new file set; packaging will reject the folder and a subsequent build starts from a mixed state (though the served page stays coherent because the shell moves last).",
+          "suggestion": "This is arguably out of scope for FR-01.38, but consider writing a \"promote in progress\" marker (or moving the old marker to a `.old` name instead of deleting it) so a killed promote is detectable, and document the hard-kill window.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/build/promote.mjs — planChanges, second loop",
+          "line": null,
+          "finding": "rel.startsWith('index.html')` skips more than the shell files: any staged file literally named e.g. `index.html.txt` (or a public file whose name begins with `index.html`) is excluded from the stale-variant sweep, so an old `index.html.txt.br` in dist survives the promotion even with `prune` handled by the fold set (prune would still remove it, so effect is limited to `prune: false` callers).",
+          "suggestion": "Compare against the exact `SHELL` entries instead of the prefix.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/build/promote.mjs — promoteDist prune loop",
+          "line": null,
+          "finding": "With `prune: true`, the old `.delivery.json` is deleted and only re-written at the very end, so between prune and the final `replaceFile` the served folder has no acceptance marker; a packaging step racing a build would reject a fully-good dist. Also, if `staged` lacks `MARKER` entirely (direct `promoteDist` callers), the old marker is removed in step 1 and never replaced.",
+          "suggestion": "Rename the old marker aside and restore/replace it at the end instead of deleting it first, or only delete it once the new one is ready.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/build/promote.test.ts — \"waits for the server to finish reading the start page\"",
+          "line": null,
+          "finding": "The retry cadence (50 + 100 ms = 150 ms) lands exactly on the fd-close time (150 ms); on a slow runner the third rename attempt can fire just before the close, making the test intermittently fail on the retry-exhausted path.",
+          "suggestion": "Close at a comfortably earlier offset (e.g. 100 ms) or use `fast`-style deterministic hooks instead of wall-clock timing.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/build/staging.test.ts — snapshot / readdir",
+          "line": null,
+          "finding": "readdirSync(..., { recursive: true })` and `e.parentPath` require a recent Node (≥20.12); on older LTS runtimes the whole staging suite throws rather than failing a test. If the repo pins Node, ignore.",
+          "suggestion": "Verify the repo's minimum Node version supports `parentPath`, or derive it from the entry path manually.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T13:44:18.437959+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: edge-case\n  Severity: medium\n  File: client/build/promote.mjs (applyChanges / promoteDist header comment)\n  Finding: The \"failure is undone\" guarantee only covers thrown errors, not a hard process kill (console window closed mid-promote — exactly the scenario the start scripts call out). `planChanges` puts the marker removal first, so a hard kill partway through steps 1–3 leaves `client/dist` with the marker gone and a half-new file set; packaging will reject the folder and a subsequent build starts from a mixed state (though the served page stays coherent because the shell moves last).\n  Suggestion: This is arguably out of scope for FR-01.38, but consider writing a \"promote in progress\" marker (or moving the old marker to a `.old` name instead of deleting it) so a killed promote is detectable, and document the hard-kill window.\n\n- Category: bug\n  Severity: low\n  File: client/build/promote.mjs — planChanges, second loop\n  Finding: `rel.startsWith('index.html')` skips more than the shell files: any staged file literally named e.g. `index.html.txt` (or a public file whose name begins with `index.html`) is excluded from the stale-variant sweep, so an old `index.html.txt.br` in dist survives the promotion even with `prune` handled by the fold set (prune would still remove it, so effect is limited to `prune: false` callers).\n  Suggestion: Compare against the exact `SHELL` entries instead of the prefix.\n\n- Category: edge-case\n  Severity: low\n  File: client/build/promote.mjs — promoteDist prune loop\n  Finding: With `prune: true`, the old `.delivery.json` is deleted and only re-written at the very end, so between prune and the final `replaceFile` the served folder has no acceptance marker; a packaging step racing a build would reject a fully-good dist. Also, if `staged` lacks `MARKER` entirely (direct `promoteDist` callers), the old marker is removed in step 1 and never replaced.\n  Suggestion: Rename the old marker aside and restore/rep […truncated]\n\n[openai] - **Category** spec · **Severity** high  \n  `client/build/promote.mjs:202`  \n  **Finding** — If Windows keeps an obsolete file locked past the retry window, promotion logs a warning and the build exits successfully. The served folder still contains an old file and has no `.delivery.json`, so the build fails the exact-files acceptance criterion and downstream packaging rejects it. The locked-file test explicitly expects this outcome.  \n  **Suggestion** — Make exact cleanup and marker publication conditions of build success. Use a Windows-compatible retirement strategy for open files, and report a promotion failure if cleanup or marker publication cannot finish.\n\n- **Category** spec · **Severity** high  \n  `client/build/promote.mjs:80`  \n  **Finding** — The Windows move-aside fallback removes the live pathname before installing its replacement. If the old HTML references a fixed-name public file such as `/manifest.json`, a request between the two renames can return 404. The fallback test misses this because its simulated start page references only a hashed JavaScript file, while the file moved aside is the manifest.  \n  **Suggestion** — Keep start-page dependencies available at their live paths throughout promotion, for example by publishing changed dependencies under versioned URLs before switching the HTML. Add a test that forces the fallback on a file the start page actually references.\n\n- **Category** bug · **Severity** medium  \n  `client/build/deliveryPlugin.mjs:68`  \n  **Finding** — Overlapping builds share the same staging directory. A second build can empty or rewrite it after the first build passes its gates but before promotion reads it. The first build can then publish files it never checked, including files from a build that subsequently fails its own gate.  \n  **Suggestion** — Give each build its own staging directory and serialize promotion per destination. Test overlapping builds with one failing a gate.\n\n- **Category** spec · **Severity**  […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T21:35:06.845295+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/build/deliveryPlugin.mjs:136-149",
+          "reason": "Gates judge the staging folder before anything touches client/dist; failures say whether the target changed.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/build/promote.mjs:200-215",
+          "reason": "The swap runs under the folder lock in a safe order; with pruning on the folder holds exactly the new build.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T13:38:42.371188+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T13:37:20.347424+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

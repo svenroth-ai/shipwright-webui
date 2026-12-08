@@ -1,0 +1,1 @@
+{"stage":"doubt","gating":"advisory-must-address","trigger":"lock files go stale by age with a heartbeat; narrower side-file cleanup","doubts":[],"summary":"No open doubts at 89b84548c. Earlier doubts on failed rollback, concurrent builds and reused process ids are resolved."}
