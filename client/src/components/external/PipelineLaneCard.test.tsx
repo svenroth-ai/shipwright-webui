@@ -53,6 +53,17 @@ describe("PipelineLaneCard — mode selection", () => {
     expect(screen.queryByTestId("stub-single-session")).toBeNull();
   });
 
+  // @covers FR-01.38
+  it("shows a replacing run as one line again", () => {
+    const first = okResponse("single_session");
+    const { rerender } = render(<PipelineLaneCard runConfig={first} project={PROJECT} />);
+    fireEvent.click(screen.getByTestId("pipeline-strip-run-a1b2c3d4-toggle"));
+    const next = okResponse("single_session") as Extract<RunConfigResponse, { status: "ok" }>;
+    next.config = { ...next.config, runId: "run-ffff0000" };
+    rerender(<PipelineLaneCard runConfig={next} project={PROJECT} />);
+    expect(screen.getByTestId("pipeline-strip-run-ffff0000-toggle")).toHaveAttribute("aria-expanded", "false");
+  });
+
   // @covers FR-01.01
   it("renders nothing when there is no run-config", () => {
     const { container } = render(<PipelineLaneCard runConfig={undefined} project={PROJECT} />);

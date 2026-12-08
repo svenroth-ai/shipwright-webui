@@ -53,7 +53,8 @@ export function PipelineLaneCard({
 
   return (
     <BoardLane lane="pipelines" title="Pipelines" count={1} testId="task-board-pipelines-lane">
-      <PipelineStrip config={config}>{card}</PipelineStrip>
+      {/* keyed: a new run starts as one line, not in the old run's open state */}
+      <PipelineStrip key={config.runId} config={config}>{card}</PipelineStrip>
     </BoardLane>
   );
 }

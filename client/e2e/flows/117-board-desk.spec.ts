@@ -135,6 +135,14 @@ test.describe("board on the desktop", { tag: ["@FR-01.38"] }, () => {
     await page.getByTestId("board-lane-filter-all").click();
     await expect(page.getByTestId("task-board-campaigns-lane")).toBeVisible();
     await expect(page.getByTestId("board-lane-filter-dot")).toHaveCount(0);
+    // the pipelines lane hides on its own as well
+    await page.getByTestId("board-lane-filter-trigger").click();
+    await page.getByTestId("board-lane-filter-item-pipelines").click();
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await expect(page.getByTestId("task-board-campaigns-lane")).toBeVisible();
+    await expect(page.getByTestId("task-board-pipelines-lane")).toHaveCount(0);
+    await expect(page.getByTestId("board-lane-filter-dot")).toBeVisible();
   });
 
   test("the list keeps its columns and sorts, with rows on a darker ground", async ({ page }) => {
