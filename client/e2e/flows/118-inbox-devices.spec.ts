@@ -16,6 +16,7 @@ import path from "node:path";
 
 import { contrastRatio } from "../helpers/contrast";
 import { mockInbox } from "../helpers/inbox-fixture";
+import { expectWideActions, touchSwipe } from "../helpers/inbox-swipe";
 import { measure } from "../helpers/touch-measure";
 
 const PHONE = { width: 390, height: 844 };
@@ -41,20 +42,6 @@ async function shot(page: Page, name: string): Promise<void> {
 
 async function settled(locator: Locator): Promise<void> {
   await locator.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-}
-
-async function touchSwipe(page: Page, target: Locator, dx: number): Promise<void> {
-  await target.scrollIntoViewIfNeeded();
-  const box = (await target.boundingBox())!;
-  const y = box.y + box.height / 2;
-  const from = box.x + box.width / 2 - dx / 2;
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from, y }] });
-  for (let i = 1; i <= 8; i++) {
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from + (dx * i) / 8, y }] });
-  }
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await cdp.detach();
 }
 
 /** Whether a row's title is underlined and its three-dot button filled. */
@@ -203,11 +190,13 @@ for (const size of [PHONE, TABLET, TABLET_WIDE]) {
       await touchSwipe(page, row, size.width * 0.6);
       swiped.push(...(await row.locator(".swipe-act").allInnerTexts()));
       expect(await menuMarks(page), "nothing left on the row after a swipe").toEqual(NO_MARKS);
+      await expectWideActions(row);
       await shot(page, `${size.width}-swipe-right`);
       await touchSwipe(page, row, -size.width * 0.6);
       await expect(row.locator(".swipe-act")).toHaveCount(0);
       await touchSwipe(page, row, -size.width * 0.6);
       swiped.push(...(await row.locator(".swipe-act").allInnerTexts()));
+      await expectWideActions(row);
       await shot(page, `${size.width}-swipe-left`);
       expect(swiped.map((s) => s.trim()).sort()).toEqual(inMenu);
       expect(sent, "a swipe never decides").toEqual([]);

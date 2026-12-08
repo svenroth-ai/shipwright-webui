@@ -93,3 +93,37 @@ test.describe("detail sheet of an upright tablet", { tag: ["@FR-01.38"] }, () =>
     expect(await sizes(page, { text: '[data-testid="inbox-question-text-q-a"] p' })).toEqual({ text: "16px" });
   });
 });
+
+const tile = (page: Page) => page.locator(".detail-icon").evaluate((el) => getComputedStyle(el).backgroundColor);
+
+for (const width of [390, 820]) {
+  test.describe(`question details at ${width}`, { tag: ["@FR-01.38"] }, () => {
+    test.use({ viewport: { width, height: width === 390 ? 844 : 1180 }, hasTouch: true, isMobile: true });
+
+    test("tints the tile by the entry's type and stacks the buttons on a phone only", async ({ page }) => {
+      await open(page);
+      await page.getByTestId("inbox-row-title-q-a").click();
+      await expect(page.getByTestId("inbox-open-task-q-a")).toBeVisible();
+      expect(await tile(page)).toBe("rgb(239, 248, 255)");
+      const [first, second] = await page.locator(".detail-foot > button").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+      if (width === 390) {
+        expect(second.top).toBeGreaterThanOrEqual(first.bottom);
+        expect([first.width, second.width]).toEqual([width - 32, width - 32]);
+        expect([first.height, second.height]).toEqual([48, 48]);
+      } else {
+        expect(second.top).toBe(first.top);
+      }
+    });
+  });
+}
+
+test.describe("question details with a mouse", { tag: ["@FR-01.38"] }, () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("keeps the grey tile in the side panel", async ({ page }) => {
+    await open(page);
+    await page.getByTestId("inbox-row-title-q-a").click();
+    await expect(page.getByTestId("inbox-open-task-q-a")).toBeVisible();
+    expect(await tile(page)).toBe("rgb(228, 223, 218)");
+  });
+});

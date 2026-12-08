@@ -4,6 +4,8 @@
  * larger than a mouse desktop. One place for both screens; a mouse sees nothing.
  * Badges and button labels keep their own sizes. Unlayered, so it wins over the
  * size utilities.
+ * The decline form is one component: its label follows on the assistant page too,
+ * on purpose, so the same form reads the same in both places.
  *
  *   heading 17/24 · title, label and body 16/22 · text under a title 13/18
  */

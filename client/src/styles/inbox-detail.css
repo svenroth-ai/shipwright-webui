@@ -59,7 +59,12 @@ html[data-input="touch"] .detail-close { width: 44px; height: 44px; }
 .detail-icon { grid-row: span 2; display: flex; width: 48px; height: 48px; align-items: center; justify-content: center; border-radius: 16px; background: #e4dfda; color: #44403c; }
 .detail-frame--sheet .detail-icon { background: #f3f1ee; }
 .detail-hero .inbox-dchip { font-weight: 500; letter-spacing: 0; text-transform: none; }
-html[data-width="compact"] .detail-icon[data-icon="assistant"] { border: 1px solid var(--assistant-line); background: var(--assistant-tint); color: var(--assistant); }
+/* In the sheet the tile carries the colour of the entry's type; the side panel keeps it grey. */
+.detail-frame--sheet .detail-icon { border: 1px solid var(--line-strong, #d6d3d1); }
+.detail-frame--sheet .detail-icon:is([data-icon="ask"], [data-icon="lead"]) { border-color: #b2ddff; background: #eff8ff; color: #175cd3; }
+.detail-frame--sheet .detail-icon:is([data-icon="notice"], [data-icon="parked"]) { border-color: #fedf89; background: #fffaeb; color: #b54708; }
+.detail-frame--sheet .detail-hero:has(.inbox-dchip.is-error) .detail-icon { border-color: #fecdca; background: #fef3f2; color: #b42318; }
+.detail-frame--sheet .detail-icon[data-icon="assistant"] { border-color: var(--assistant-line); background: var(--assistant-tint); color: var(--assistant); }
 .detail-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
 
 .detail-section { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
@@ -111,6 +116,7 @@ html[data-width="compact"] .detail-fact { grid-template-columns: minmax(0, 1fr);
 html[data-input="touch"] .detail-foot :is(.ax-btn2, .btn-primary) { min-height: 44px; }
 html[data-width="compact"] .detail-frame.detail-frame > .detail-foot { padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
 html[data-width="compact"] .detail-foot > :is(button) { flex: 1 1 40%; min-height: 48px; justify-content: center; }
+html[data-width="compact"] .detail-foot.detail-foot--stack > button { flex-basis: 100%; min-height: 48px; }
 html[data-width="compact"] .detail-foot .ax-acts { flex-wrap: wrap; }
 html[data-width="compact"] .detail-foot .ax-acts > button { flex: 1 1 40%; min-height: 48px; justify-content: center; }
 

@@ -6,13 +6,13 @@
  * right edge. A tap on the moved row, or anywhere else, puts it back.
  * Shared by the Inbox and Triage rows (styles/row-card.css).
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import type { RowAction } from "./RowMoreMenu";
 import { useSwipe } from "./useSwipe";
 
-/** Width of one revealed button. */
-export const SWIPE_BUTTON_PX = 84;
+/** Width assumed for a button until the buttons, each as wide as its label, are measured. */
+const SWIPE_BUTTON_PX = 144;
 
 type Side = "leading" | "trailing";
 
@@ -31,7 +31,12 @@ export function SwipeRow({ leading = [], trailing = [], enabled, testIdBase, chi
   // The actions as they were when the buttons came into view: what the person saw is what runs.
   const seen = useRef<readonly RowAction[] | null>(null);
 
-  const width = (side: Side) => (side === "leading" ? leading : trailing).length * SWIPE_BUTTON_PX;
+  const acts = useRef<HTMLDivElement>(null);
+  const [measured, setMeasured] = useState<Partial<Record<Side, number>>>({});
+  const width = (side: Side) => {
+    const count = (side === "leading" ? leading : trailing).length;
+    return count === 0 ? 0 : (measured[side] ?? count * SWIPE_BUTTON_PX);
+  };
   const rest = open === null ? 0 : open === "leading" ? width("leading") : -width("trailing");
   // Follow the finger, but never past the buttons there are.
   const offset = Math.max(-width("trailing"), Math.min(width("leading"), rest + dx));
@@ -62,6 +67,11 @@ export function SwipeRow({ leading = [], trailing = [], enabled, testIdBase, chi
 
   const side: Side | null = offset > 0 ? "leading" : offset < 0 ? "trailing" : null;
   const buttons = side === "leading" ? leading : side === "trailing" ? trailing : [];
+  useLayoutEffect(() => {
+    // Never wider than the row; 0 means there is no layout to measure (jsdom).
+    const w = Math.min(acts.current?.offsetWidth ?? 0, root.current?.offsetWidth ?? 0);
+    if (side !== null && w > 0 && w !== measured[side]) setMeasured((m) => ({ ...m, [side]: w }));
+  });
   useEffect(() => {
     if (side === null) seen.current = null;
     else seen.current ??= [...leading, ...trailing];
@@ -71,24 +81,25 @@ export function SwipeRow({ leading = [], trailing = [], enabled, testIdBase, chi
     <div ref={root} className="swipe-row" data-swipe={open ?? undefined}>
       {side !== null && (
         <div className={`swipe-panel swipe-panel--${side}`} style={{ width: Math.abs(offset) }}>
-          {buttons.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              className={`swipe-act swipe-act--${a.tone ?? "dark"}`}
-              style={{ width: SWIPE_BUTTON_PX }}
-              disabled={a.disabled}
-              data-testid={`${testIdBase}-swipe-${a.id}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                setOpen(null);
-                (seen.current?.find((s) => s.id === a.id) ?? a).onSelect();
-              }}
-            >
-              <span aria-hidden="true">{a.icon}</span>
-              <span>{a.label}</span>
-            </button>
-          ))}
+          <div ref={acts} className="swipe-acts">
+            {buttons.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                className={`swipe-act swipe-act--${a.tone ?? "dark"}`}
+                disabled={a.disabled}
+                data-testid={`${testIdBase}-swipe-${a.id}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpen(null);
+                  (seen.current?.find((s) => s.id === a.id) ?? a).onSelect();
+                }}
+              >
+                <span aria-hidden="true">{a.icon}</span>
+                <span>{a.label}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
       <div

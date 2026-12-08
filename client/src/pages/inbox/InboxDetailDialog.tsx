@@ -105,7 +105,7 @@ export function InboxDetailDialog({ open, onOpenChange, item, itemKey, model, ta
       {item.kind === "lead_question" && <LeadAnswerPanel item={item as LeadQuestionInboxItem} itemKey={itemKey} />}
 
       {task && (
-        <div className="detail-foot">
+        <div className="detail-foot detail-foot--stack">
           {model.answeredInTerminal && <InboxResumeButton task={task} idKey={`${itemKey}-dialog`} variant="dialog" />}
           <button
             type="button"

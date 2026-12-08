@@ -137,21 +137,24 @@ html[data-input="touch"][data-width="compact"] .rowc-in { row-gap: 12px; }
 .swipe-panel { position: absolute; top: 0; bottom: 0; display: flex; overflow: hidden; }
 .swipe-panel--leading { left: 0; justify-content: flex-start; }
 .swipe-panel--trailing { right: 0; justify-content: flex-end; }
+.swipe-acts { display: flex; flex: none; width: max-content; }
 .swipe-act {
   display: flex;
   flex: none;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 4px;
+  gap: 8px;
+  padding: 0 20px;
   color: #fff;
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 14px;
-  text-align: center;
+  line-height: 22px;
+  white-space: nowrap;
   cursor: pointer;
 }
+.swipe-act svg { flex: none; width: 20px; height: 20px; }
+/* The single action of a swipe to the right is one wide block, as designed. */
+.swipe-panel--leading .swipe-act:only-child { min-width: 144px; }
 .swipe-act--strong { background: #292524; }
 .swipe-act--warn { background: #b54708; }
 .swipe-act--dark { background: #23262c; }
