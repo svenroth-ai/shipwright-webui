@@ -170,7 +170,8 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     const { taskId } = board!.task;
     await request.patch(apiUrl(`/api/external/tasks/${taskId}`), { data: { tags: ["alpha"] } });
     await open(page);
-    const tag = page.getByTestId(`task-card-tags-${taskId}`).getByText("alpha");
+    const tag = page.getByTestId(`task-card-tags-${taskId}`).getByText("#alpha", { exact: true });
+    expect(await tag.evaluate((el) => getComputedStyle(el, "::before").content)).toBe("none");
     await expect(tag).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     const button = page.getByTestId(`task-card-actions-${taskId}`).getByRole("button").first();
     const height = (await button.boundingBox())!.height;

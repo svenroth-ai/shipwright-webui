@@ -1,5 +1,5 @@
 // @covers FR-01.38
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BOARD_LANES_KEY, getLanePrefs, parseLanePrefs, setLanePref } from "./boardLanePrefs";
 
@@ -23,5 +23,16 @@ describe("board lane preferences", () => {
       campaigns: { collapsed: true, hidden: false },
     });
     expect(getLanePrefs()).toBe(getLanePrefs());
+  });
+
+  it("still holds the choice for the visit when the browser refuses to store it", () => {
+    const refuse = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    setLanePref("campaigns", { hidden: true });
+    expect(getLanePrefs().campaigns.hidden).toBe(true);
+    refuse.mockRestore();
+    setLanePref("campaigns", { hidden: false });
+    expect(getLanePrefs().campaigns.hidden).toBe(false);
   });
 });

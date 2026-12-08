@@ -95,7 +95,6 @@ html[data-input="touch"] .board-rail { align-items: stretch; }
 /* ── task cards ──────────────────────────────────────────────────────────── */
 html[data-width="compact"] .task-card-title { font-size: 16px; }
 html[data-width="compact"] .task-card-tag { background: none; padding: 0; border-radius: 0; }
-html[data-width="compact"] .task-card-tag::before { content: "#"; }
 /* drawn small; the touch halo of touch.css makes the hit area 44px */
 html[data-width="compact"] .task-card-actions button { min-height: 32px; }
 /* tablet: flatter cards, no hover lift (there is no hover) */
@@ -111,7 +110,8 @@ html[data-width="compact"] .task-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .1);
 .form-sheet > form > :first-child { flex: 1 1 0; min-height: 0; max-height: none; }
 .form-sheet > form > :not(:first-child) { flex-shrink: 0; }
 .form-sheet > form > :last-child { justify-content: flex-end; }
-.form-sheet div:has(> kbd) { display: none; }
+/* no Escape key on a phone: drop the button bar's hint */
+.form-sheet > form > :last-child div:has(> kbd) { display: none; }
 .form-sheet > form > :last-child button { min-height: 44px; }
 /* menus opened from a field must lie above the sheet (z 61) */
 body:has(.form-sheet) [data-radix-popper-content-wrapper] { z-index: 80 !important; }

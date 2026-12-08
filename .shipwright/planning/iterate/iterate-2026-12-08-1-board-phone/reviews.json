@@ -4,13 +4,13 @@
   "reviews": {
     "self": {
       "review_type": "self",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-08T01:08:59.016343+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "self-review",
       "parse_status": null,
       "raw_excerpt": null
     },
@@ -129,27 +129,150 @@
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
+      "status": "completed",
+      "findings_count": 13,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/external/useDoneGuard.tsx` (undo branch, `void setColumn.mutateAsync(...).then(offer, () => {})`)",
+          "line": null,
+          "finding": "A failed move on the touch layout is swallowed completely (`() => {}`). The optimistic column change rolls back silently, so the card visually jumps back with no error toast/notice — the user has no way to know the move was rejected. Desktop had the same silent rollback, but on touch there is no hover/drag affordance to make the revert self-explanatory, and the spec's second AC (\"a failed move\") implies the user can tell it failed.",
+          "suggestion": "Show a failure notice (or at least a toast) in the rejection handler instead of the empty function.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/hooks/useTouchLayout.ts",
+          "line": 10,
+          "finding": "useTouchLayout()` returns true for any non-\"expanded\" width, including a mouse desktop window narrowed below the desktop breakpoint. That means: the board switches to lane strips / LaneFilterMenu, FormDialog renders as a sheet, and Undo toasts appear on a mouse desktop — contradicting \"the desktop is unchanged\" and \"touch and pen only; a mouse never swipes\" intent. A window resize on desktop silently changes the whole board.",
+          "suggestion": "Require `input === \"touch\"` OR (narrow width AND coarse pointer), or at minimum exclude `input === \"mouse\"` from the sheet/undo paths.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/external/BoardFilterSheet.tsx` (`testId={`filter-sheet-lead-${o.value.slice(0, -1)}`}`)",
+          "line": null,
+          "finding": "slice(0, -1)` chops the last character of the option value to build the test id — that is almost certainly a mistaken prefix-strip (e.g. intended to remove a tag prefix, not the final char). Two options differing only in their last character would collide, and the id doesn't match the value.",
+          "suggestion": "Use the full `o.value` (sanitized if it must be a testid) or strip the actual `LEAD_TAG` prefix.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/lib/columnMoveUndo.ts` (`generation` / `toastOf` maps)",
+          "line": null,
+          "finding": "The per-task maps are never pruned, so every task ever moved keeps an entry for the session's lifetime. Also, a card moved away and back by undo has its generation bumped by `noteMove` inside `onUndo`, so a later legit move still works — fine — but combined with the never-pruned map this is an unbounded leak on long-lived board sessions.",
+          "suggestion": "Delete the entries when the toast is dismissed/undone (in `dismissToast` path) or cap the map.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/common/useSwipe.ts` (`onPointerCancel: end`)",
+          "line": null,
+          "finding": "end()` is only attached as a React handler on the area element. For touch this is fine (implicit capture), but for pen input implicit capture does not apply on all browsers; a pen stroke that leaves the element and lifts outside never runs `onPointerUp`/`onPointerCancel`, leaving `gesture.current` set and `dragged.current = true` — the next legitimate click inside the area is then swallowed by `onClickCapture`.",
+          "suggestion": "Call `e.currentTarget.setPointerCapture(e.pointerId)` on pointerdown, or clear `dragged` on a timeout/pointerdown of any new gesture (pointerdown does reset `dragged`, so the actual stuck case is a gesture that never ends followed by a click — capture is the clean fix).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "diff overall",
+          "line": null,
+          "finding": "Several spec/AC items are not evidenced in this diff and cannot be verified: the card menu as an action sheet, the 32px-visual/44px-hit Launch/Resume affordance (only `min-height:32px` on card action buttons appears, with a comment claiming touch.css halo supplies the rest), the project colour rail on cards, and the section-9 visual review PASS report in the screenshot folder. If these live in files outside the diff (Sheet, touch.css), state so; otherwise the unit is incomplete.",
+          "suggestion": "Confirm and point at the code/evidence for the action sheet, hit areas, colour rail, and the visual-review report; without the PASS report the unit must not be marked complete per the spec.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/src/components/common/useSwipe.test.tsx` (\"leaves a touch inside a sideways scroller to that scroller\")",
+          "line": null,
+          "finding": "The test monkey-patches `scrollWidth`/`clientWidth` on the element but `inSidewaysScroller` also requires `getComputedStyle(el).overflowX` to match `auto|scroll`; the test sets `el.style.overflowX = \"auto\"` — fine — but the loop starts at `target` and stops at `area`; here target === the patched element and it works. The risk: the test would still pass if the hook checked only `scrollWidth` without the overflow check or vice versa; it doesn't pin the \"up to `area`\" boundary (a scroller outside the swiped area should NOT block). Minor coverage gap, not a broken test.",
+          "suggestion": "Add a case where the sideways scroller is an ancestor outside the swipe area and assert the swipe still fires.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/styles/board.css` (`.form-sheet div:has(> kbd) { display: none; }`)",
+          "line": null,
+          "finding": "This hides any div whose direct child is a `<kbd>` inside the phone form sheet, not just the \"Esc to cancel\" hints. Any form-field helper text or hint row in the New Task sheet that legitimately shows a keyboard key would silently disappear on the phone.",
+          "suggestion": "Scope the rule to the footer (e.g. `.form-sheet > form > :last-child div:has(> kbd)`) or add a dedicated class to the Esc hint.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "client/src/components/external/useDoneGuard.tsx",
+          "line": 65,
+          "finding": "Undo checks the current column with `getTask`, then sends a separate, unconditional `/column` write. If another tab or client moves the card between those requests, Undo overwrites the newer column. The browser-local move counter cannot detect that change.",
+          "suggestion": "Make the Undo write conditional on the server using the column and revision returned by the original move. Reject the write if either has changed.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/hooks/useExternalTasks.ts",
+          "line": 196,
+          "finding": "Two overlapping moves of the same card can leave a failed move displayed. Start in Backlog, optimistically move to In progress, then move to Done before the first request settles. If the first request fails, its rollback is skipped because a newer move started. If the second also fails, it restores its snapshot of In progress, even though the server never accepted either move. The added rollback test leaves the newer request pending and misses this sequence.",
+          "suggestion": "Track the last confirmed column independently of optimistic snapshots, or reconcile the card with the server after overlapping mutations settle. Add a test that rejects both requests and verifies the card returns to Backlog.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/external/PhoneBoard.tsx",
+          "line": 108,
+          "finding": "Swipe handlers exist only on the populated board pane. An empty project or a filter with zero matches still shows the column selector, but swiping the board body cannot change the selected column.",
+          "suggestion": "Keep the swipe surface mounted for empty and no-match states in board view. Verify that swiping in both states updates the segmented control.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/styles/board.css",
+          "line": 100,
+          "finding": "Phone tags get a second `#` from `::before`. `TaskCardTags.tsx` already renders `#{t}`, so a tag such as `urgent` appears as `##urgent`.",
+          "suggestion": "Remove the pseudo-element and use the existing tag text.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/external/CampaignsLane.tsx",
+          "line": 50,
+          "finding": "The 40% viewport cap applies only to the campaign list. The lane heading and top padding sit outside that cap, so a full Campaigns lane exceeds the specified maximum.",
+          "suggestion": "Cap the whole touch lane at 40% of the viewport and let the list scroll within the space left below the heading.  Overall assessment: Ship-with-fixes. Undo can overwrite a newer move, and the required section 9 PASS report remains unverified because workspace reads were blocked and the supplied diff contains no report.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T01:09:55.088007+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: bug\n  Severity: medium\n  File: `client/src/components/external/useDoneGuard.tsx` (undo branch, `void setColumn.mutateAsync(...).then(offer, () => {})`)\n  Finding: A failed move on the touch layout is swallowed completely (`() => {}`). The optimistic column change rolls back silently, so the card visually jumps back with no error toast/notice — the user has no way to know the move was rejected. Desktop had the same silent rollback, but on touch there is no hover/drag affordance to make the revert self-explanatory, and the spec's second AC (\"a failed move\") implies the user can tell it failed.\n  Suggestion: Show a failure notice (or at least a toast) in the rejection handler instead of the empty function.\n\n- Category: bug\n  Severity: medium\n  File: `client/src/hooks/useTouchLayout.ts:10`\n  Finding: `useTouchLayout()` returns true for any non-\"expanded\" width, including a mouse desktop window narrowed below the desktop breakpoint. That means: the board switches to lane strips / LaneFilterMenu, FormDialog renders as a sheet, and Undo toasts appear on a mouse desktop — contradicting \"the desktop is unchanged\" and \"touch and pen only; a mouse never swipes\" intent. A window resize on desktop silently changes the whole board.\n  Suggestion: Require `input === \"touch\"` OR (narrow width AND coarse pointer), or at minimum exclude `input === \"mouse\"` from the sheet/undo paths.\n\n- Category: bug\n  Severity: low\n  File: `client/src/components/external/BoardFilterSheet.tsx` (`testId={`filter-sheet-lead-${o.value.slice(0, -1)}`}`)\n  Finding: `slice(0, -1)` chops the last character of the option value to build the test id — that is almost certainly a mistaken prefix-strip (e.g. intended to remove a tag prefix, not the final char). Two options differing only in their last character would collide, and the id doesn't match the value.\n  Suggestion: Use the full `o.value` (sanitized if it must be a testid) or strip the actual `LEAD_TAG` prefix.\n\n- Cate […truncated]\n\n[openai] - **Category:** spec\n- **Severity:** high\n- **File:** `client/src/components/external/useDoneGuard.tsx:65`\n- **Finding:** Undo checks the current column with `getTask`, then sends a separate, unconditional `/column` write. If another tab or client moves the card between those requests, Undo overwrites the newer column. The browser-local move counter cannot detect that change.\n- **Suggestion:** Make the Undo write conditional on the server using the column and revision returned by the original move. Reject the write if either has changed.\n\n- **Category:** bug\n- **Severity:** medium\n- **File:** `client/src/hooks/useExternalTasks.ts:196`\n- **Finding:** Two overlapping moves of the same card can leave a failed move displayed. Start in Backlog, optimistically move to In progress, then move to Done before the first request settles. If the first request fails, its rollback is skipped because a newer move started. If the second also fails, it restores its snapshot of In progress, even though the server never accepted either move. The added rollback test leaves the newer request pending and misses this sequence.\n- **Suggestion:** Track the last confirmed column independently of optimistic snapshots, or reconcile the card with the server after overlapping mutations settle. Add a test that rejects both requests and verifies the card returns to Backlog.\n\n- **Category:** spec\n- **Severity:** medium\n- **File:** `client/src/components/external/PhoneBoard.tsx:108`\n- **Finding:** Swipe handlers exist only on the populated board pane. An empty project or a filter with zero matches still shows the column selector, but swiping the board body cannot change the selected column.\n- **Suggestion:** Keep the swipe surface mounted for empty and no-match states in board view. Verify that swiping in both states updates the segmented control.\n\n- **Category:** bug\n- **Severity:** low\n- **File:** `client/src/styles/board.css:100`\n- **Finding:** Phone tags get a second `#` from `::befo […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "not_run",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-08T01:11:54.980038+00:00",
+      "disposition": "closed by reason_code stage-1-rejected",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "stage-1-rejected"
     },
     "plan_internal": {
       "review_type": "plan_internal",
