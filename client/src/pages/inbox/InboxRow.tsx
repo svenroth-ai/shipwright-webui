@@ -3,7 +3,7 @@
  * (FR-01.38; compact rows iterate-2026-11-22-w2-inbox-triage-look). Chip and
  * first line of the text; the copyable session id and the age. Actions: answer
  * in the terminal and open the task. The full text lives in the details the row
- * opens. The frame (hover zone, three dots, swipe) is InboxRowFrame.
+ * opens. The frame (hover zone, three dots, swipe) is the shared RowCard.
  */
 import { ExternalLink, Terminal } from "lucide-react";
 import { useMemo } from "react";
@@ -15,7 +15,7 @@ import { formatRelativeTime } from "../../lib/formatTime";
 import type { ExternalTask } from "../../lib/externalApi";
 import { buildTaskTerminalDeepLink } from "../../lib/taskDeepLink";
 import { InboxResumeButton } from "./InboxResumeButton";
-import { InboxRowFrame } from "./InboxRowFrame";
+import { RowCard } from "../../components/common/RowCard";
 import type { InboxRowModel } from "./inboxRowModel";
 
 interface Props {
@@ -45,7 +45,9 @@ export function InboxRow({ itemKey, rowId, sessionUuid, model, task, selected = 
   }
 
   return (
-    <InboxRowFrame
+    <RowCard
+      idPrefix="inbox-row"
+      className="inbox-row"
       rowKey={itemKey}
       testId={`inbox-card-${itemKey}`}
       selected={selected}

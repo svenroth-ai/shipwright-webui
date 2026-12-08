@@ -45,7 +45,7 @@ import { formatRelativeTime } from "../../lib/formatTime";
 import type { AssistantItemView } from "../../lib/itemsApi";
 import { useDraft } from "../../lib/useDraft";
 import { AssistantItemDialog } from "./AssistantItemDialog";
-import { InboxRowFrame } from "./InboxRowFrame";
+import { RowCard } from "../../components/common/RowCard";
 
 // The Inbox reads the shared hook through this module (its tests replace it here).
 export { useAssistantItems } from "../../components/assistant-items/useAssistantItems";
@@ -87,10 +87,11 @@ export function AssistantItemRow({ item, onOpen, selected = false, placement = {
 
   return (
     <>
-      <InboxRowFrame
+      <RowCard
+        idPrefix="inbox-row"
         rowKey={key}
         testId={`inbox-assistant-item-${key}`}
-        className={`is-ax${pair ? " ax-pair" : ""}`}
+        className={`inbox-row is-ax${pair ? " ax-pair" : ""}`}
         dataAttrs={{ "data-kind": item.kind, "data-placement": placement.kind }}
         describedBy={describedBy}
         selected={selected}
@@ -149,7 +150,10 @@ export function useOpenAssistantItem(): { openId: string | null; setOpenId: (id:
   if (!host) return { openId: local, setOpenId: setLocal };
   return {
     openId: host.selected?.startsWith("a:") ? host.selected.slice(2) : null,
-    setOpenId: (id) => (id === null ? host.close() : host.open(`a:${id}`)),
+    setOpenId: (id) => {
+      if (id !== null) host.open(`a:${id}`);
+      else if (host.selected !== null) host.close(host.selected);
+    },
   };
 }
 

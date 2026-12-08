@@ -10,7 +10,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 export interface DetailHostValue {
   selected: string | null;
   open: (key: string) => void;
-  close: () => void;
+  /** Closes the details only while `key` is still the open entry: a late reply never closes another one. */
+  close: (key: string) => void;
   /** The panel's element when details show beside the list, else null. */
   panel: HTMLElement | null;
   /** Called by a mounted detail; returns the undo. */
@@ -27,7 +28,7 @@ export function useDetailSelection(key: string): { open: boolean; setOpen: (open
   if (!host) return { open: local, setOpen: setLocal };
   return {
     open: host.selected === key,
-    setOpen: (open) => (open ? host.open(key) : host.selected === key && host.close()),
+    setOpen: (open) => (open ? host.open(key) : host.close(key)),
   };
 }
 
@@ -43,6 +44,8 @@ export function DetailProvider({
   children: ReactNode;
 }) {
   const mounted = useRef(0);
+  const current = useRef(selected);
+  current.current = selected;
   // An entry that left the list (decided, filtered, folded away) closes its details.
   useEffect(() => {
     if (selected !== null && mounted.current === 0) onSelect(null);
@@ -51,7 +54,9 @@ export function DetailProvider({
     () => ({
       selected,
       open: onSelect,
-      close: () => onSelect(null),
+      close: (key) => {
+        if (current.current === key) onSelect(null);
+      },
       panel,
       register: () => {
         mounted.current += 1;

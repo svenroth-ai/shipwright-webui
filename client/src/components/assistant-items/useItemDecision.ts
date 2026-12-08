@@ -101,7 +101,9 @@ export function useItemDecision(item: AssistantItemView) {
     error: decide.isError ? decide.error : null,
     reset: decide.reset,
     approve: () => decide.mutate({ verb: "approve" }),
-    decline: (reason: string, onDone?: () => void) => decide.mutate({ verb: "decline", reason }, { onSuccess: onDone }),
+    // The promise, not a per-call callback: that one is dropped when turning the device rebuilds the form.
+    // A failure is already shown from the mutation's state.
+    decline: (reason: string, onDone?: () => void) => void decide.mutateAsync({ verb: "decline", reason }).then(onDone, () => {}),
     recheck: () => void qc.invalidateQueries({ queryKey: itemKeys.list }),
   };
 }

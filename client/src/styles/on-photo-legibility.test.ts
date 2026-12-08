@@ -70,7 +70,7 @@ describe("on-photo legibility — AC1 flipping-token fence", () => {
     // card per project; the filter chips are solid pills like the Triage summary.)
     // (iterate-2026-12-08-5-inbox: the row's white tints moved from the component's utility classes to row-card.css.)
     expect(read("pages/inbox/InboxProjectSection.tsx")).toMatch(/text-white\//);
-    for (const rel of ["pages/inbox/InboxProjectSection.tsx", "pages/inbox/InboxRow.tsx", "pages/inbox/InboxRowFrame.tsx"]) {
+    for (const rel of ["pages/inbox/InboxProjectSection.tsx", "pages/inbox/InboxRow.tsx", "components/common/RowCard.tsx"]) {
       const src = read(rel);
       expect(src, rel).not.toMatch(/text-\[var\(--(color-text|color-muted|ink|muted|body)\)\]/);
       expect(src, rel).not.toMatch(/color: "var\(--(ink|muted|color-text|color-muted)\)"/);

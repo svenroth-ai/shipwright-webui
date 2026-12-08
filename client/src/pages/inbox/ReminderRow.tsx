@@ -19,7 +19,7 @@ import { FormDialog } from "../../components/common/FormDialog";
 import type { RowAction } from "../../components/common/RowMoreMenu";
 import type { ReminderRowModel, ReminderEntry } from "./reminderModel";
 import { ReminderSnoozePanel } from "../../components/reminders/ReminderSnoozePanel";
-import { InboxRowFrame } from "./InboxRowFrame";
+import { RowCard } from "../../components/common/RowCard";
 import type { ReminderUi } from "./useReminderActions";
 
 interface Props {
@@ -115,10 +115,11 @@ export function ReminderRow({ entry, model, ui, selected = false, onOpen }: Prop
 
   return (
     <>
-      <InboxRowFrame
+      <RowCard
+        idPrefix="inbox-row"
         rowKey={key}
         testId={`inbox-card-${key}`}
-        className="is-rem"
+        className="inbox-row is-rem"
         selected={selected}
         onOpen={onOpen}
         menuLabel={`Actions for ${model.title}`}

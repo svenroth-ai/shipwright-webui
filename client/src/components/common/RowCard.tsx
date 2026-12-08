@@ -1,23 +1,24 @@
 /*
- * InboxRowFrame — the one Inbox row (FR-01.38), shared by session entries,
- * reminders, parked triage and assistant items. With a mouse its buttons sit in
- * a fixed zone that is empty until hover or keyboard focus (a narrow row shows a
- * three-dot button instead), so the row never changes height. A phone or tablet
- * has the three-dot button and a sideways swipe, both offering the same actions;
- * a swipe never runs one. A click on the row opens the details.
- * Styles: styles/row-card.css.
+ * RowCard — the list row with actions (FR-01.38), a shared primitive: the Inbox
+ * uses it for session entries, reminders, parked triage and assistant items.
+ * With a mouse its buttons sit in a fixed zone that is empty until hover or
+ * keyboard focus (a narrow row shows a three-dot button instead), so the row
+ * never changes height. A phone or tablet has the three-dot button and a
+ * sideways swipe, both offering the same actions; a swipe never runs one. A
+ * click on the row opens the details. Styles: styles/row-card.css.
  */
 import type { ReactNode } from "react";
 
-import { RowMoreMenu, type RowAction } from "../../components/common/RowMoreMenu";
-import { SwipeRow } from "../../components/common/SwipeRow";
+import { RowMoreMenu, type RowAction } from "./RowMoreMenu";
+import { SwipeRow } from "./SwipeRow";
 import { useInputMode, useWidthClass } from "../../hooks/useWidthClass";
 
 /** Clicks on interactive bits and on the selectable id must not open the details. */
 const NO_OPEN = "button,a,input,select,textarea,label,[data-no-open]";
 
 interface Props {
-  /** The entry's key: test ids `inbox-row-actions-<key>` and `inbox-row-<key>-more`. */
+  /** Test ids: `<idPrefix>-actions-<rowKey>` (the zone) and `<idPrefix>-<rowKey>-more|menu|swipe-<action>`. */
+  idPrefix: string;
   rowKey: string;
   testId: string;
   className?: string;
@@ -39,7 +40,7 @@ interface Props {
   dataAttrs?: Record<`data-${string}`, string>;
 }
 
-export function InboxRowFrame({ rowKey, testId, className, selected, onOpen, menuLabel, actions, leading, zone, main, meta, foot, describedBy, dataAttrs }: Props) {
+export function RowCard({ idPrefix, rowKey, testId, className, selected, onOpen, menuLabel, actions, leading, zone, main, meta, foot, describedBy, dataAttrs }: Props) {
   const mouse = useInputMode() === "mouse";
   const phone = useWidthClass() === "compact";
   const showZone = mouse && !phone && actions.length > 0;
@@ -47,7 +48,7 @@ export function InboxRowFrame({ rowKey, testId, className, selected, onOpen, men
   return (
     <div
       role="listitem"
-      className={`rowc inbox-row${className ? ` ${className}` : ""}`}
+      className={`rowc${className ? ` ${className}` : ""}`}
       data-testid={testId}
       data-zone={showZone ? "true" : undefined}
       aria-current={selected ? "true" : undefined}
@@ -63,7 +64,7 @@ export function InboxRowFrame({ rowKey, testId, className, selected, onOpen, men
     >
       <SwipeRow
         enabled={!mouse}
-        testIdBase={`inbox-row-${rowKey}`}
+        testIdBase={`${idPrefix}-${rowKey}`}
         leading={actions.filter((a) => leading.includes(a.id))}
         trailing={actions.filter((a) => !leading.includes(a.id))}
       >
@@ -71,14 +72,14 @@ export function InboxRowFrame({ rowKey, testId, className, selected, onOpen, men
           <div className="rowc-in">
             <div className="rowc-main">{main}</div>
             {showZone && (
-              <div className="rowc-zone" data-no-open data-testid={`inbox-row-actions-${rowKey}`}>
+              <div className="rowc-zone" data-no-open data-testid={`${idPrefix}-actions-${rowKey}`}>
                 {zone}
               </div>
             )}
             <div className="rowc-meta">{meta}</div>
             {actions.length > 0 && (
               <div className="rowc-more" data-no-open>
-                <RowMoreMenu label={menuLabel} actions={actions} testIdBase={`inbox-row-${rowKey}`} />
+                <RowMoreMenu label={menuLabel} actions={actions} testIdBase={`${idPrefix}-${rowKey}`} />
               </div>
             )}
             {foot && <div className="rowc-foot">{foot}</div>}

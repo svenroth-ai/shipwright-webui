@@ -186,15 +186,16 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "not_run",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-08T12:28:23.051924+00:00",
+      "disposition": "Stage-1 REJECTED: row action zone must be a reusable primitive in components/common (brief decision 6)",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "stage-1-rejected"
     },
     "plan_internal": {
       "review_type": "plan_internal",

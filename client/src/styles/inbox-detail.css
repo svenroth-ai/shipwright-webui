@@ -104,6 +104,7 @@ html[data-width="compact"] .detail-fact { grid-template-columns: minmax(0, 1fr);
 .detail-frame > :nth-last-child(2) { margin-bottom: 20px; }
 .detail-foot .ax-actions-wrap { width: 100%; }
 .detail-foot .ax-acts { display: flex; gap: 12px; }
+.detail-foot button > svg { flex: none; }
 .detail-foot .ax-btn2,
 .detail-foot .btn-primary { min-height: 36px; padding-inline: 16px; }
 html[data-input="touch"] .detail-foot :is(.ax-btn2, .btn-primary) { min-height: 44px; }
