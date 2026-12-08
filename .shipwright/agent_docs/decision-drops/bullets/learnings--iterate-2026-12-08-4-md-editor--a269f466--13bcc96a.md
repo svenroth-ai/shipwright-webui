@@ -1,0 +1,1 @@
+- (2026-12-08) build — /preview renders outside the app shell, so it has no html[data-width] and no keyboard viewport hook unless the page mounts it. [→ iterate-2026-12-08-4-md-editor]

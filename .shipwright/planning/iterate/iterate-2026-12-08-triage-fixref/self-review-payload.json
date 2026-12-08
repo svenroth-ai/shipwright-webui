@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"fixRef is read like Python reads it; FR-01.30 criterion added; no UI added because the board lists no closed cards."},
+{"name":"Error Handling","verdict":"pass","note":"A non-string fixRef reads as null; unknown status leaves it untouched."},
+{"name":"Security Basics","verdict":"pass","note":"Read path only; no new input surface, the value is not rendered."},
+{"name":"Test Quality","verdict":"pass","note":"Reader cases, committed Python-generated parity fixture and a real Python resolve round-trip."},
+{"name":"Performance Basics","verdict":"pass","note":"One field assignment per status event."},
+{"name":"Naming & Structure","verdict":"pass","note":"Status overlay extracted to its own module to stay under 300 lines."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Producer triage.py JSONL, consumer triage-store.ts; round-trip test with the real CLI."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"scan_test_hygiene --diff run; conditional skip follows the existing cachedCliIt pattern."}
+]}

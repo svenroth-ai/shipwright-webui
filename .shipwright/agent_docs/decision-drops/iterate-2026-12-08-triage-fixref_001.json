@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-08-triage-fixref",
+  "date": "2026-12-09",
+  "section": "Iterate — change: triage fix reference",
+  "title": "WebUI reads the triage fix reference",
+  "context": "The shared triage tool returns a fixRef field on every item and the WebUI reader did not carry it.",
+  "decision": "Mirror fixRef in the TypeScript reader and types; add no UI, because the board lists no closed cards.",
+  "consequences": "Reader and Python agree on fixRef. Other upstream drift in damaged-line recovery and list envelope fields stays open.",
+  "rationale": "",
+  "rejected": "",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": "",
+  "kind": "finished-work",
+  "supersedes_none": true
+}

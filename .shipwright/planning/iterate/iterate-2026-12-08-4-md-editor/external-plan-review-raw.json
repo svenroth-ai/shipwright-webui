@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Review Findings\n\n**Category: edge-case | Severity: medium**\n**Finding:** The plan keys the phone layout on `max-width: 599px`. A phone in landscape (e.g. 844x390) exceeds 599px, so it falls through to the tablet/dialog layout \u2014 likely fine, but also to `pointer: coarse` styling on a narrow-ish surface. The plan doesn't state which layout wins when the queries conflict (phone portrait vs. landscape).\n**Suggestion:** State explicitly what landscape-phone should render (tablet dialog is probably acceptable), and confirm the CSS cascade order makes that deterministic.\n\n**Category: edge-case | Severity: medium**\n**Finding:** \"Toolbar above the keyboard\" on iOS relies on the existing soft-keyboard flags on the root element. If those flags are computed from `resize` events rather than `visualViewport`, iOS Safari's keyboard behavior (viewport shrinks, no resize in some cases) can leave the toolbar behind the keyboard \u2014 exactly the real-iPhone AC. The plan doesn't say which mechanism it trusts or what happens if the flag is absent (Android split keyboard, hardware keyboard).\n**Suggestion:** Verify the soft-keyboard flag's implementation handles `visualViewport` on iOS and that the layout degrades gracefully when no keyboard is detected (toolbar anchored to the bottom of the sheet, not floating mid-screen).\n\n**Category: edge-case | Severity: medium**\n**Finding:** iPhone safe areas: a full-screen sheet with buttons near the bottom edge needs `env(safe-area-inset-bottom)` / top-notch padding, or Save sits under the home indicator. Not mentioned.\n**Suggestion:** Include safe-area insets in the phone stylesheet; this is exactly what the real-device user AC will catch, so address it upfront.\n\n**Category: risk | Severity: low**\n**Finding:** `display: contents` on grouping wrappers is sound, but any CSS that targets those wrappers directly (borders, backgrounds, flex gaps) silently vanishes outside the phone layout if someone styles the wrapper instead of children. Fragile long-term but acceptable for this change.\n**Suggestion:** Add a code comment on the wrappers noting why `display: contents` is there.\n\n**Category: edge-case | Severity: low**\n**Finding:** The 390x500 viewport test stands in for the open keyboard, but a Playwright/browser viewport of 500px does not reproduce actual keyboard-driven viewport shrinkage. The automated spec may pass while the real device fails.\n**Suggestion:** Fine as designed, but treat the real-iPhone user AC as the authoritative check \u2014 don't mark complete on the synthetic test alone (the plan already implies this; make it explicit in result.json gating).\n\n**Category: approach | Severity: low**\n**Finding:** Preventing focus loss on toolbar press (point 4) is the right call \u2014 the standard `e.preventDefault()` on `pointerdown` for formatting buttons \u2014 but it also means `:focus-visible` styling won't apply on touch, and buttons must not rely on `mousedown`-triggered rich-text selection APIs (which need the selection to remain in the textarea).\n**Suggestion:** Confirm the existing toolbar logic operates on the stored selection range, not on a DOM focus/selection event that won't fire when default is prevented.\n\n**Category: security | Severity: low**\n**Finding:** No new security surface: new CSS + class names + a filename in a title bar. Only note \u2014 confirm `<file name>` in the title is rendered as text, not HTML, if the existing component interpolates titles via `dangerouslySetInnerHTML` anywhere.\n**Suggestion:** Quick check of the shared sheet title bar component.\n\nNo missing dependencies: the soft-keyboard flags already exist on the root element; the pop-out page mounting the hook itself (point 5) is correctly identified as required. No over-production \u2014 a CSS-only solution with an explicit, well-reasoned rejection of the remounting alternative is the lean choice here.\n\n## Overall Assessment\nA well-scoped, proportionate plan with the right architectural call (CSS-only, no remount). The gaps are all in the mobile-specific details the plan hasn't yet proven: safe-area insets, iOS keyboard-detection fidelity, and landscape behavior \u2014 all of which its own acceptance criteria will force it to confront.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Dependency \u00b7 High**  \n   **Finding** \u2014 The plan relies on existing root keyboard flags without establishing that the editor can get the visible viewport height on iOS Safari. If those flags only indicate whether the keyboard is open, a full-screen sheet can still extend behind it. The 390\u00d7500 test reduces the layout viewport, so it can pass while the real keyboard obscures the toolbar or primary action.  \n   **Suggestion** \u2014 Verify what the shared keyboard hook exposes in both the app shell and pop-out. Use its viewport geometry to size and position the sheet if available. If the hook only exposes a flag, extend it to provide the needed `visualViewport` measurements. Add a browser check where the visible viewport shrinks independently of the layout viewport, and retain the real-iPhone user check.\n\n2. **Edge-case \u00b7 Medium**  \n   **Finding** \u2014 Preventing toolbar buttons from taking focus can preserve the keyboard for direct formatting commands, but a blanket handler can interfere with controls that need focus, such as a menu or a link field if the editor has one. A focus-only test could pass even if a tap applies formatting at the wrong selection.  \n   **Suggestion** \u2014 Scope focus preservation to direct formatting commands. Test that a touch activation formats the selected text and keeps the editor focused. For controls that open an input or menu, verify their focus behavior and that the command still applies to the intended selection.\n\n3. **Risk \u00b7 Medium**  \n   **Finding** \u2014 The test list covers viewport sizes but omits the cramped state created by the existing review-then-save flow. At 390\u00d7500, notices, a long filename, or a wrapped toolbar can consume enough space to push the final Save action below the visible area. The plan also omits the required visual-review gate.  \n   **Suggestion** \u2014 At 390\u00d7500, exercise both stages with notices present and verify that every formatting command is reachable and the primary action at each stage stays inside the visible viewport. Add the section 9 visual review and its screenshot-folder report to the plan as an explicit merge gate, with a failed result if the review does not pass.\n\nKeeping a single mounted editor is a sound way to preserve unsaved edits during rotation. The plan needs a verified keyboard-sizing contract and coverage of the actual save flow before approval. Workspace reads were blocked, so the hook behavior and brief requirements beyond the supplied excerpt remain unverified.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-08-4-md-editor",
+    "at": "2026-12-08T20:23:42.361993+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}
