@@ -147,6 +147,26 @@ describe("campaignsApi: selectActiveCampaigns", () => {
   });
 });
 
+// @covers FR-01.33
+describe("campaignSelectors: events-only campaigns that went quiet", () => {
+  const ghost = (over: Partial<Campaign> = {}) =>
+    makeCampaign({ slug: "ghost", done: 2, total: 2, derivedFromEvents: true, ...over });
+
+  it("leaves the lane and the dismissed list once the server reports it quiet", () => {
+    expect(selectActiveCampaigns([ghost({ eventsQuiet: true })])).toEqual([]);
+    expect(selectDismissedCampaigns([ghost({ eventsQuiet: true, dismissed: true })])).toEqual([]);
+  });
+
+  it("stays when the server says it is not quiet, or says nothing (older server)", () => {
+    expect(selectVisibleCampaigns([ghost({ eventsQuiet: false })])).toHaveLength(1);
+    expect(selectVisibleCampaigns([ghost()])).toHaveLength(1);
+  });
+
+  it("is labelled active, never complete: events cannot know it finished", () => {
+    expect(campaignsApi.campaignLifecycleLabel(ghost())).toBe("active");
+  });
+});
+
 describe("campaignsApi: isCampaignDone", () => {
   it("is done when the producer marked it complete", () => {
     expect(isCampaignDone(makeCampaign({ status: "complete", done: 0, total: 3 }))).toBe(true);

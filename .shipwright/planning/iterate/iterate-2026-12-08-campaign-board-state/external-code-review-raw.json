@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category:** spec\n- **Severity:** medium\n- **File:line** `server/src/core/campaign-store.ts:147`\n- **Finding:** A recognized JSON status masks `merged` in `campaign.md`. If the table says `merged` and `status.json` still says `complete`, the step loses its delivery proof and a lingering `merging` hold can take it out of the done count. The two AC3 tests exercise each source independently, so both pass with this defect.\n- **Suggestion:** Treat `merged` in either source as delivery proof and resolve the step to `complete`. Add a test with conflicting sources and a live hold.\n\n- **Category:** bug\n- **Severity:** medium\n- **File:line** `server/src/core/campaign-loop-overlay.ts:41`\n- **Finding:** The next-step filter only excludes units that this pass lowered from `complete` to `in_progress`. If unit A still says `pending` in the planning files but has a `built` hold past the attach window, the route can offer A as `nextPending` even though it is awaiting merge. A launchable unit B later in the list is passed over.\n- **Suggestion:** Exclude units with a current pre-merge hold from next-step selection regardless of their incoming status. Test a pending unit with an aged `built` hold followed by an eligible unit.\n\n- **Category:** security\n- **Severity:** medium\n- **File:line** `server/src/core/campaign-worktree-merge.ts:27`\n- **Finding:** The new launch check widens realpath containment from the campaigns directory to the entire checkout. A campaign slug implemented as a symlink to an unrelated directory inside the checkout can now pass autonomous launch validation, where the previous guard rejected it.\n- **Suggestion:** In each checkout, resolve the campaigns directory, verify that it stays within the checkout, and require the resolved slug directory to stay within that campaigns directory. Cover an in-checkout symlink that escapes the campaigns directory.\n\n**Overall assessment: ship-with-fixes.** The merge strategy is sound, but delivery proof, next-step selection, and launch containment need correction. The launch test verifies command generation in dry-run mode, so actual execution for a worktree-only campaign remains unverified by that test.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "- Category: regression\n- Severity: medium\n- File: server/src/external/launch/campaign-branch.ts:83 / campaign-step-branch.ts:92 (`hasCampaignDir(resolved.projectRoot, slug)`)\n- Finding: The old guard checked the campaign dir inside `resolved.absolute` \u2014 the campaigns dir resolved by `resolveCampaignsDir` for the project. The new `hasCampaignDir` hardcodes `.shipwright/planning/iterate/campaigns` under the project root. If `resolveCampaignsDir` can resolve to a non-default location for any project, those campaigns now fail the existence check with `campaign_not_found`.\n- Suggestion: Verify `resolveCampaignsDir` always yields the default path; if not, pass the resolved dir into the check or have `hasCampaignDir` consult the same resolver.\n\n- Category: edge-case\n- Severity: low\n- File: server/src/core/campaign-loop-state.ts:190 (`if (fixedSlug) collectHold(...)`)\n- Finding: `collectHold` only runs for worktree loops (`fixedSlug` set), so a `built`/`held` hold in a main-checkout loop_state.json never lowers a premature `complete` (root cause 4 can also occur for campaigns without a worktree). The spec's AC4 is not conditioned on the presence of a worktree.\n- Suggestion: Also collect holds from the main-checkout loop file (the `spec_path` branch), or document why main-checkout campaigns can't have premature completes.\n\n- Category: bug\n- Severity: low\n- File: server/src/core/campaign-loop-overlay.ts:39 (`recomputeProgress(camp, (s) => !(lowered.has(s.id) && s.status === \"in_progress\"))`)\n- Finding: Only lowered `in_progress` steps are excluded from `nextPending`; a lowered `failed`/`escalated` step is still offered as the \"next thing to launch\", which contradicts the in-file comment (\"a unit waiting for its merge is not the next thing to launch\" only half-applies). Also a lowered `escalated` step can become `nextPending` while the card shows it escalated.\n- Suggestion: Confirm intended (an operator may genuinely want to relaunch a failed unit); if not, exclude lowered failed/escalated too.\n\n- Category: bug\n- Severity: low\n- File: server/src/core/campaign-worktree-merge.ts:53 (`commit: winner.commit ?? wt.commit ?? main.commit`)\n- Finding: When main wins on status but has no commit and the worktree does, the step shows a worktree commit for a status taken from main \u2014 a mixed claim whose `statusSource` says `status_json` but commit comes from the other copy. Cosmetic/provenance-level, no functional break, but the \"status is a claim with a basis\" contract is weakened.\n- Suggestion: Take `commit` from the same winner as `status`, falling back to the other copy only when the winner has none (current fallback order already does this \u2014 consider recording which copy supplied the commit, or accept as-is).\n\n- Category: test\n- Severity: low\n- File: client/src/lib/campaignsApi.selectors.test.ts:150\u2013166\n- Finding: The `eventsQuiet` selector tests cover true/false/absent and the lifecycle label, but there is no test that a quiet campaign reappears when a new event arrives (server flips `eventsQuiet` back to false) \u2014 i.e., the \"hidden until its next completed unit\" limitation is untested at the selector level.\n- Suggestion: Not blocking; the behavior is implied by `!c.eventsQuiet`, but a one-line test would pin it.\n\nPositives worth noting: the worktree merge rules (complete-wins, pending-stale-worktree) are each pinned by dedicated tests; the `merged` normalisation covers both status.json and the campaign.md table; the hold expiry uses the loop-file mtime fallback and is bounded at 7 days; `hasCampaignDir` keeps the realpath-containment guard for the new worktree path so the launch command can't escape the root; the e2e spec exercises the composed route against a real seeded tree, so it would fail on a broken implementation (union counts, hidden finished/quiet cards, per-step statuses all asserted).\n\nOverall assessment: ship-with-fixes \u2014 the implementation covers all seven ACs with real tests; the findings above are boundary and provenance refinements, the launch-dir divergence being the only one I'd want confirmed before merge.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-08-campaign-board-state",
+    "at": "2026-12-08T14:55:28.286846+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

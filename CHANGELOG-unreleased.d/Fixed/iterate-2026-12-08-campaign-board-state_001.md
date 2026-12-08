@@ -1,0 +1,1 @@
+Campaigns lane shows a running campaign's full unit list and real progress, including units that so far exist only in the campaign worktree; a unit still waiting for its merge no longer counts as done

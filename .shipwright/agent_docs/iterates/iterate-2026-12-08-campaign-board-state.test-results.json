@@ -1,0 +1,105 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-08-campaign-board-state",
+    "date": "2026-12-08",
+    "unit": {
+      "status": "passed",
+      "passed": 12549,
+      "skipped": 52,
+      "total": 12601
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 17,
+      "skipped": 2,
+      "total": 19
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e.flows.campaign e2e.flows.82-campaign start-campaign-action",
+      "exit_code": 0,
+      "tests_run": 17,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-board-state\\.shipwright\\runs\\iterate-2026-12-08-campaign-board-state\\surface_verification.log",
+      "timestamp": "2026-12-08T15:03:25.826Z",
+      "attempts": 1
+    },
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "lane lists the union of units of both checkouts, incl. worktree-only folders (AC1)",
+          "disposition": "tested",
+          "evidence": "server/src/routes/campaigns.worktree.test.ts \"campaign worktree merge\" PASSED"
+        },
+        {
+          "behavior": "a stale copy never takes back progress (AC2)",
+          "disposition": "tested",
+          "evidence": "server/src/routes/campaigns.worktree.test.ts \"never takes progress back\" PASSED"
+        },
+        {
+          "behavior": "'merged' counts as complete from status.json and campaign.md (AC3)",
+          "disposition": "tested",
+          "evidence": "server/src/routes/campaigns.worktree.test.ts \"unit status 'merged'\" PASSED"
+        },
+        {
+          "behavior": "units not yet merged are not counted done; holds expire; launch buttons unaffected (AC4)",
+          "disposition": "tested",
+          "evidence": "server/src/routes/campaigns.worktree.test.ts \"units the loop still holds before merge\" PASSED"
+        },
+        {
+          "behavior": "a finished campaign leaves the lane (AC5)",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/campaign-worktree-state.spec.ts PASSED"
+        },
+        {
+          "behavior": "a quiet events-only campaign leaves; recent one reads active (AC6)",
+          "disposition": "tested",
+          "evidence": "client/src/lib/campaignsApi.selectors.test.ts \"went quiet\" PASSED"
+        },
+        {
+          "behavior": "a worktree-only campaign can be launched (AC7)",
+          "disposition": "tested",
+          "evidence": "server/src/external/launch/__tests__/campaign-step-branch.test.ts PASSED"
+        },
+        {
+          "behavior": "a linked slug folder outside its campaigns folder is ignored",
+          "disposition": "tested",
+          "evidence": "server/src/routes/campaigns.worktree.test.ts \"campaign folder containment\" PASSED"
+        },
+        {
+          "behavior": "route composes both checkouts, event log and loop state",
+          "disposition": "tested",
+          "evidence": "server/src/routes/campaigns.worktree.test.ts real temp trees through the real route PASSED",
+          "category": "integration"
+        }
+      ],
+      "counts": {
+        "testable": 9,
+        "tested": 9,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 7,
+        "covered_acs": 7
+      }
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-08-campaign-board-state",
+    "commit": "664c80b7185a004d9f3ace6db146286e4ec07d00",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

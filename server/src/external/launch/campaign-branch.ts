@@ -11,21 +11,16 @@
  * The client only ever sends a slug — never the command (Architecture rule 1 /
  * regression guard #19). The slug is the untrusted→trusted boundary; it is
  * (a) regex-validated, (b) existence-checked against the realpath-guarded
- * campaigns dir, and (c) per-shell quoted by core/launcher.ts. Three guards.
+ * campaigns dir (main checkout or the campaign worktree), and (c) per-shell quoted by core/launcher.ts. Three guards.
  *
  * Returns `null` when there is no campaignSlug OR the launch is a genuine
  * resume (JSONL on disk) — a resume injects no slash command, so it falls
  * through to the legacy `--resume` branch.
  */
 
-import { existsSync, realpathSync } from "node:fs";
-import path from "node:path";
-
 import { buildCopyCommands } from "../../core/launcher.js";
-import {
-  resolveCampaignsDir,
-  isWithin,
-} from "../../core/campaign-paths.js";
+import { resolveCampaignsDir } from "../../core/campaign-paths.js";
+import { hasCampaignDir } from "../../core/campaign-worktree-merge.js";
 import { readLoopAttachments } from "../../core/campaign-loop-state.js";
 import {
   type ExternalTask,
@@ -80,14 +75,7 @@ export function applyCampaignBranch(args: {
   if (!resolved.ok) {
     return { error: { error: "campaign_not_found", detail: resolved.error.reason }, status: 400 };
   }
-  const campaignDir = path.join(resolved.absolute, slug);
-  let dirOk = false;
-  try {
-    dirOk = existsSync(campaignDir) && isWithin(resolved.absolute, realpathSync(campaignDir));
-  } catch {
-    dirOk = false;
-  }
-  if (!dirOk) {
+  if (!hasCampaignDir(resolved.projectRoot, slug)) {
     return { error: { error: "campaign_not_found", detail: slug }, status: 400 };
   }
 

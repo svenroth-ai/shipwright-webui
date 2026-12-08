@@ -29,14 +29,14 @@ export function isCampaignDone(c: Campaign): boolean {
  * Exception — `derivedFromEvents`: an events-only campaign (planning dir absent
  * on a deployed clone) carries ONLY completed sub-iterates, so it always reads
  * `done == total` and `isCampaignDone` would hide it. But events can't reveal
- * pending steps, so "all known steps done" ≠ "campaign finished" — we keep it
- * visible so the deployed board surfaces its progress (the whole point of the
- * projection). `draft` is impossible for a synthesized campaign (status null).
+ * pending steps, so "all known steps done" ≠ "campaign finished" — it stays
+ * visible while units still complete, and leaves once the server reports it
+ * `eventsQuiet`. `draft` is impossible for a synthesized campaign (status null).
  */
 export function selectActiveCampaigns(campaigns: Campaign[]): Campaign[] {
   return campaigns.filter((c) => {
     if (c.status === "draft") return false;
-    if (c.derivedFromEvents) return true;
+    if (c.derivedFromEvents) return !c.eventsQuiet;
     if (isCampaignDone(c)) return false;
     if (c.status === "active") return true;
     return c.total > 0 && c.done < c.total; // legacy fallback (status null)
@@ -75,9 +75,11 @@ export function selectDraftCampaigns(campaigns: Campaign[]): Campaign[] {
 
 /** The lifecycle a badge shows: producer status wins; a legacy `null` campaign
  *  falls back to the done/total heuristic (`complete` when finished, else
- *  `active`) — never invents `draft` for a legacy campaign. */
+ *  `active`) — never invents `draft` for a legacy campaign. An events-only
+ *  campaign cannot know it is complete, so it reads `active`. */
 export function campaignLifecycleLabel(c: Campaign): CampaignLifecycleStatus {
   if (c.status) return c.status;
+  if (c.derivedFromEvents) return "active";
   return isCampaignDone(c) ? "complete" : "active";
 }
 

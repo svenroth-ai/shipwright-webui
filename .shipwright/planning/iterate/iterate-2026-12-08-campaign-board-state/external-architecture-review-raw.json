@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** No new standing mechanism is needed: this is a fix to the existing reader (`campaign-store` / selectors), and Option B is the right shape because it stays read-only and adds no persistent state.\n\n2. **The smallest thing that would do.** Option B, confined to the read path: union the two copies per unit with a status lattice, treat `merged` as complete, and apply the 3-day expiry for events-only campaigns. No new writes, no new service, no UI change. Option D (a webui-owned \"finished\" record) is the only option that creates a real standing mechanism \u2014 a second source of truth someone must keep consistent with the producers \u2014 and it buys nothing here since the expiry rule already disposes events-only campaigns. Option A regresses (verified stale worktrees); Option C discards the richer status.json data.\n\n3. **What it costs to keep.** The merge lattice (AC2's precedence order) and the 3-day TTL become permanent policy that every future change to campaign status semantics must reason about. That is unavoidable given the constraint of no producer changes, and modest \u2014 it lives in one read path. Note the lattice and TTL are heuristics approximating a signal (campaign completion) the producer could emit directly; they are a standing debt that a future \"campaign finished\" event could retire.\n\n4. **What it forecloses.** The 3-day TTL hard-codes a display policy into the reader; tuning it later means touching read logic rather than configuration. Minor.\n\nFindings:\n\n- Category: existence\n  Severity: low\n  Finding: Option D would introduce a webui-owned persistent record \u2014 a genuine standing mechanism duplicating lifecycle state the producer already owns \u2014 for a problem the read-only merge plus expiry already solves.\n  Suggestion: Take Option B; explicitly rule out D as adding a second source of truth.\n\n- Category: proportionality\n  Severity: low\n  Finding: The 3-day expiry is a heuristic standing in for a missing \"campaign finished\" event; it will occasionally leave a card up ~3 days too long or drop a slow campaign early.\n  Suggestion: Ship it as proposed under the no-producer-change constraint, but note in the code that a producer-side completion event should replace the TTL when that constraint lifts.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "Option B belongs in the existing read path and needs no new standing mechanism. Merge the unit lists from both checkouts, keep the most advanced status, and use loop state and completion events to distinguish built from merged. Hide finished campaigns and apply the three-day cutoff to events-only cards when the lane is read.\n\n**What it costs to keep**  \nMaintain the precedence rules across the existing sources and the three-day visibility rule for events-only campaigns.\n\n**What it forecloses**  \nAn events-only campaign drops from the lane after three days without a completion event, even if it is still running.\n\nNo findings.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-08-campaign-board-state",
+    "at": "2026-12-08T14:38:24.614332+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "approve"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=approve"
+  }
+}

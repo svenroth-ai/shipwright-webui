@@ -1,0 +1,5 @@
+{"stage":"spec-compliance","verdict":"PASS","spec_citations":[],"summary":"All 7 acceptance criteria implemented as stated, no scope creep, lane components untouched, FR-01.33 carries the three new criteria.","ac_verdicts":[
+{"ac":"item-1","verdict":"matches","diff_location":"server/src/core/campaign-worktree-merge.ts","reason":"Union of worktree and main units; a pending or stale copy never overrides a more advanced status.","weakens":false},
+{"ac":"item-2","verdict":"matches","diff_location":"server/src/core/campaign-loop-overlay.ts","reason":"merged normalises to complete; a held complete unit is lowered unless delivery is proven. Doubt: a hold without a timestamp never ages out.","weakens":false},
+{"ac":"item-3","verdict":"matches","diff_location":"server/src/core/campaign-events.ts","reason":"Finished campaigns are hidden; events-only ones go quiet after 3 days.","weakens":false}
+]}
