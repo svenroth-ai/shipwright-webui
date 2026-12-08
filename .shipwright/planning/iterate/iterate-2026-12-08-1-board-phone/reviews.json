@@ -106,106 +106,49 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 6,
+      "findings_count": 1,
       "findings": [
         {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "client/src/hooks/useTouchLayout.ts",
-          "line": 12,
-          "finding": "A mouse window of 600-1199px gets the tablet board; not recorded as a deviation and not covered at 1024px.",
-          "suggestion": "Record the width cut as deliberate and add a 1024px mouse E2E case.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "client/src/styles/board.css",
-          "line": 821,
-          "finding": "An opened pipeline strip on a phone has no height limit and can squeeze the column pane to zero height.",
-          "suggestion": "Limit the lane height on a phone and assert the pane keeps usable height.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/src/components/external/BoardFilterSheet.tsx",
-          "line": 112,
-          "finding": "Waiting on PO appears twice in the filter sheet.",
-          "suggestion": "Remove the extra row.",
-          "source": "code-reviewer"
-        },
-        {
           "severity": "low",
           "category": "architecture",
           "file": "client/src/styles/board.css",
-          "line": 110,
-          "finding": "Form sheet layout relies on position-based selectors.",
-          "suggestion": "Use explicit hooks.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "architecture",
-          "file": "client/src/styles/buttons.css",
-          "line": 62,
-          "finding": "44px touch button height is not recorded as an amendment to DO-NOT 26.",
-          "suggestion": "Add a line to regression_guards.md 26.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/shell/useHeaderFit.ts",
-          "line": 30,
-          "finding": "A last child with negative margin-right would always report overflow.",
-          "suggestion": "Include the margin in the measurement and test it.",
+          "line": 74,
+          "finding": "Some touch and sheet style rules reach screens outside this unit (dialog focus ring, phone header align-content, sheet fonts, dialog touch sizes). None reaches a mouse desktop. Accepted for this unit; the dialog touch sizes move to touch.css in campaign unit 14.",
+          "suggestion": null,
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T01:17:12.728627+00:00",
+      "completed_at": "2026-12-08T11:33:52.748077+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "09d6ab4feb99cfbc2f4310d008b58ff93d61f4b0"
+      "reviewer_notes": "Head 29220f763. Earlier medium (open form sheet turning into the side panel) and all other findings are fixed. Claude-only re-review."
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 2,
+      "findings_count": 1,
       "findings": [
         {
           "severity": "low",
-          "category": "concurrency",
-          "file": "client/src/hooks/useExternalTasks.ts",
+          "category": "hidden coupling",
+          "file": "client/src/components/external/CampaignDagSteps.tsx",
           "line": null,
-          "finding": "Claim under doubt: onError rolls back only when no newer move of the card has started — onMutate read currentMove after an await, so two rapid moves could record the same generation.",
-          "suggestion": "Read currentMove before the await.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "hidden coupling & blast radius",
-          "file": "client/src/components/shell/useHeaderFit.ts",
-          "line": null,
-          "finding": "Claim under doubt: the mouse desktop from 1200px up is unchanged — The shared header-fit check runs on every page head and no test asserted the desktop fit level.",
-          "suggestion": "Assert data-fit at 1440 on the Board and another page.",
+          "finding": "Claim under doubt: enlarged tap areas never hit a neighbouring action — Stacked campaign-step Launch buttons and tag-chip remove buttons still overlap by a few pixels; pre-existing and smaller than before this unit.",
+          "suggestion": "Accepted as pre-existing and reduced; carried into campaign unit 14.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T01:22:04.356948+00:00",
+      "completed_at": "2026-12-08T11:33:53.034212+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "bbe0cfa0841a8466c88ddbe52dcbf653f5034ace"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -347,14 +290,70 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T01:14:06.566868+00:00",
+      "completed_at": "2026-12-08T11:33:52.449662+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "5896922391ea34859f007d1a5414eae4fee57d56"
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/PhoneBoard.tsx:41",
+          "reason": "One column behind the shared segmented control; swipe steps the column.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "diverges",
+          "diff_location": "client/src/components/external/useDoneGuard.tsx:54",
+          "reason": "A move starting in Done offers no Undo; recorded in the design notes.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/BoardFilterSheet.tsx:130",
+          "reason": "The sheet holds every toolbar filter plus view and density.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/BoardLane.tsx:20",
+          "reason": "Lanes collapse and persist.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/LaneFilterMenu.tsx:17",
+          "reason": "Hidden lanes persist and the filter button shows it.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/board.css:37",
+          "reason": "8px bottom gap.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "client/src/components/common/FormDialog.tsx:38",
+          "reason": "Forms open as full sheets with the same fields.",
+          "weakens": false
+        },
+        {
+          "ac": "item-8",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/board.css:147",
+          "reason": "Plain-text tags and 44px hit area.",
+          "weakens": false
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",
