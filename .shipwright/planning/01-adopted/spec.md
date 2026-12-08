@@ -763,21 +763,6 @@ events 0881461 (VITE_HOST), 65049116 + 825cdcf (HONO_HOST), and 6827d97
   recent, see below) and `CampaignLaneCard` shows an `events` provenance badge,
   so a deployed/cloned board still surfaces campaign progress. WebUI stays
   read-only on events.jsonl.
-- (E) **(iterate-2026-12-08-campaign-board-state, MODIFY)** While a campaign
-  runs, the Campaigns lane lists every unit of the campaign, including units
-  added after it started, and never takes back progress it already knows about.
-  Given a campaign worktree, its copy and the main checkout's copy are united
-  and the more advanced status of a unit wins.
-- (E) **(iterate-2026-12-08-campaign-board-state, MODIFY)** A unit whose pull
-  request is merged counts as done, and a unit still waiting for its merge does
-  not count as done. A `merged` status reads as complete; a unit the campaign
-  loop still holds is not done unless the completion history records it. A hold
-  older than seven days no longer counts.
-- (E) **(iterate-2026-12-08-campaign-board-state, MODIFY)** A finished campaign
-  leaves the Campaigns lane without anyone dismissing it; a campaign known only
-  from the completion history leaves after three days without a new completed
-  unit. A paused one reappears with its next completed unit; until it leaves it
-  reads `active`, never `complete`.
 - (E) Given ≥1 campaign with `done < total`, when `TaskBoardPage` renders for
   the active project, then `[data-testid="task-board-campaigns-lane"]` is
   present; given every campaign is complete (or the dir is empty), the element
@@ -898,6 +883,21 @@ events 0881461 (VITE_HOST), 65049116 + 825cdcf (HONO_HOST), and 6827d97
 - (E) Given the scheduler cannot be reached, or it reports that it cannot schedule the whole campaign, when the operator opens the card, then the card says so in plain words and keeps the single "Launch next" button, so the campaign can still be started by hand.
 - (E) Given a step the scheduler reports as waiting on another step, when a launch of that step is requested, then the server refuses it (`409 campaign_step_not_ready`, naming what it waits for) after re-checking once with a fresh answer; and given the readiness check times out or fails, then the launch goes ahead, the response carries `readinessChecked:false` and the confirm dialog says "readiness not checked".
 - (E) Given a campaign runs in its own working copy (`.worktrees/campaign-<slug>`), when readiness or "Run attached" is computed, then that working copy's loop state is used, never the project root's, and a step that a wave run has claimed, is running, built, reviewed or is merging counts as attached.
+- (E) Given a running campaign with a campaign worktree, when the board reads it,
+  then the Campaigns lane lists every unit of the campaign, including units added
+  after it started, and never takes back progress it already knows about: both
+  copies are united and the more advanced status of a unit wins
+  (iterate-2026-12-08-campaign-board-state).
+- (E) Given a unit of a campaign, when its pull request is merged, then it counts
+  as done, and while it still waits for its merge it does not: a `merged` status
+  reads as complete, a unit the campaign loop still holds is not done unless the
+  completion history records it, and a hold older than seven days no longer counts
+  (iterate-2026-12-08-campaign-board-state).
+- (E) Given a finished campaign, when the board renders, then it has left the
+  Campaigns lane without anyone dismissing it; a campaign known only from the
+  completion history leaves after three days without a new completed unit,
+  returns with its next one, and reads `active` until it leaves, never `complete`
+  (iterate-2026-12-08-campaign-board-state).
 
 Added by `iterate-2026-06-02-campaigns-board-lane` (read path). As of
 `iterate-2026-06-03-start-campaign-action` (ADR-148) the WebUI performs exactly
