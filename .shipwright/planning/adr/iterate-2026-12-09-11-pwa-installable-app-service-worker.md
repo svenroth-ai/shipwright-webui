@@ -94,3 +94,19 @@ External (glm, openai): approve. Internal architecture reviewer: revise (not rej
 | Quarantine and other Playwright configs did not block workers | fixed: every config blocks them, a meta-test keeps it so |
 | Stored responses kept content-encoding and content-length (breaks Safari offline) | fixed: stored without transfer headers; unit tested (not run on WebKit here) |
 | Unhashed files fetched with cache reload | fixed: revalidated with no-cache instead |
+
+## Round 2 after the campaign review
+
+| Finding | Disposition |
+|---|---|
+| The offline Inbox note was bare text on the photo and unreadable at tablet and desktop widths | fixed: it sits in the same card the empty Inbox uses (`inbox-card inbox-empty-card`) at every size |
+| The Inbox tab, rail and sidebar showed a red "!" while offline, against the calm banner and unlike the unreachable state | fixed: while the browser is offline or the stored shell is open, TabBar and SidebarNav pass no count and no problem mark; tested for both bars and both away states |
+| The Inbox hid its count and entries whenever away | fixed: the calm note shows only when nothing is loaded yet; entries already on screen keep their count; "unreachable" ends by a reload only, noted in code |
+| A captive portal answering the worker check could remove the worker | fixed: the check ignores a redirected answer and one whose URL is not the origin's `/sw.js`; tested with redirected and foreign answers |
+| serviceWorker.test.ts (322 lines) and 120-pwa.spec.ts (323 lines) crossed the file-size cap | fixed: worker harness in `serviceWorker.harness.ts`, retire tests in `serviceWorker.retire.test.ts`, update and recovery specs in `121-pwa-updates.spec.ts` with page helpers in `helpers/sw-page.ts`; no bloat baseline change |
+| Phone update notice wrapped to two lines | fixed: "A new version is ready." |
+| Doubt low: a transient 404 on `/sw.js` removes the worker until the next visit registers it again | accepted and documented (docs/guide.md, sw-template.js): the page registers the worker on every visit, the loss is one offline-capable visit |
+| Doubt low: the ten minute throttle lives in the running worker, so an idle worker the browser stopped checks again on its next start | accepted; wording corrected in sw-template.js and docs/guide.md |
+| Doubt low: shell and stored files can disagree during a promote | stays deferred (unchanged from the doubt round) |
+| Deviation from the prototype: step 1 reads "Tap the Share button in the browser toolbar." without "In Safari" | the steps are shown on every Apple browser and the browser's name is not known to the page |
+| Five behaviours implemented beyond the first eight criteria were not in spec.md | added as five FR-01.38 criteria (install dialog form, server unreachable notice, calm Inbox while away, worker self-removal rules, 404 without a worker script and a refused install prompt); the AC record is superseded with all 13 and `ac-claims.json` rebuilt |

@@ -86,7 +86,7 @@ export default defineConfig({
     permissions: ['clipboard-read', 'clipboard-write'],
     // FR-01.38 (unit pwa): the production build registers a service worker. Specs that
     // mock the network with page.route / context.route must keep seeing every request, so
-    // the worker stays off everywhere except in e2e/flows/120-pwa.spec.ts, which opts in
+    // the worker stays off everywhere except in e2e/flows/120-pwa.spec.ts and 121-pwa-updates.spec.ts, which opt in
     // with test.use({ serviceWorkers: 'allow' }) and tests it on this isolated stack only.
     serviceWorkers: 'block',
   },

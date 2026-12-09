@@ -26,7 +26,7 @@ const SHELL = "/";
 const UNREACHABLE = new Set([502, 503, 504]);
 /** The stored shell carries this marker when it was served because the server could not be reached (OfflineBanner reads it). */
 const OFFLINE_MARK = '<meta name="shipwright-offline" content="1">';
-/** At most this often a visit asks whether `/sw.js` is still served (see removeIfRetired). */
+/** At most this often a visit asks whether `/sw.js` is still served (see removeIfRetired). The timer lives in the running worker, so a worker the browser stopped while idle asks again on its next start. */
 const CHECK_MS = 10 * 60 * 1000;
 let checkedAt = 0;
 
@@ -69,7 +69,9 @@ async function dropCaches(keep) {
 
 /**
  * Removes this worker by itself when the server no longer serves it: `/sw.js` gone (404, 410) or answered with a page
- * instead of a script (a rollback to a server without the worker). An unreachable server is not a reason.
+ * instead of a script (a rollback to a server without the worker). An unreachable server is not a reason, and neither is
+ * an answer that was redirected or did not come from `/sw.js` itself (a captive portal): the worker stays then. A
+ * transient 404 removes the worker until the next visit registers it again.
  */
 async function removeIfRetired(force) {
   if (!force && Date.now() - checkedAt < CHECK_MS) return;
@@ -80,6 +82,7 @@ async function removeIfRetired(force) {
   } catch {
     return;
   }
+  if (response.redirected || new URL(response.url || "/sw.js", self.location.origin).href !== self.location.origin + "/sw.js") return;
   const retired = response.status === 404 || response.status === 410 || (response.ok && !/javascript/i.test(response.headers.get("content-type") || ""));
   if (!retired) return;
   await dropCaches("");

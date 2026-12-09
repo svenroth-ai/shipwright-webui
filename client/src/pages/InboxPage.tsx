@@ -95,7 +95,7 @@ export default function InboxPage() {
   // Watchers are placed (and counted) once the task list is known: an unknown task would put them in Unassigned for one read.
   const placeable = useMemo(() => (tasksLoading || watchers.length === 0 ? NO_WATCHERS : watchers), [tasksLoading, watchers]);
   const openCount = sessionCount + reminders.entries.length + folds.reminders.length + otherItems.length + placeable.length;
-  const away = useConnection() !== "online"; // no server: no loading, no counts, no retry card
+  const away = useConnection() !== "online"; // no server: no "Loading...", banners or retry; "unreachable" ends by reload only
   const isLoading = !away && (sessionsLoading || reminders.isLoading);
   const nameOf = (id: string): string => projectsById.get(id)?.name ?? id;
   const { ui: reminderUi, startModal } = useReminderActions();
@@ -136,6 +136,7 @@ export default function InboxPage() {
     [projectGroups, activeFilter, placeable, tasksById, projectsById, holdPlain, view.projectOrder],
   );
   const hasGroups = projectGroups.length > 0 || placeable.length > 0;
+  const showOfflineNote = away && !hasGroups && folds.reminders.length === 0 && otherItems.length === 0; // entries on screen keep their count
   // The Inbox reads every 3 s, the items every 30 s: when the question row a proposal sat under leaves or is replaced by
   // another question (answered in the terminal), the proposal's own status is stale. Read the items again at once, and
   // until that read lands show a proposal that would move under ANOTHER question plain, never as that question's answer.
@@ -186,7 +187,7 @@ export default function InboxPage() {
           its load-bearing testid and its real data source (openCount). */}
       <PageHead
         title="Inbox"
-        small={away ? undefined : <span data-testid="inbox-header-count">({openCount} open)</span>}
+        small={showOfflineNote ? undefined : <span data-testid="inbox-header-count">({openCount} open)</span>}
         testId="inbox-header"
         actions={
           <>
@@ -234,7 +235,7 @@ export default function InboxPage() {
               )}
 
               {/* What is wrong with the reminder answer, never as "nothing due" (mockup page 06). */}
-              {away && <InboxOfflineNote />}
+              {showOfflineNote && <InboxOfflineNote />}
               {!away && <ReminderBanners problems={reminders.problems} nameOf={nameOf} onRetry={reminders.refetch} />}
               <MailFailedBanner />
               <FoldReminders reminders={folds.reminders} error={folds.error} />

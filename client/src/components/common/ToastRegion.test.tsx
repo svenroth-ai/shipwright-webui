@@ -54,7 +54,7 @@ describe("notice with an action", () => {
     const run = vi.fn();
     render(<ToastRegion />);
     act(() => {
-      showNotice("A new version of the app is ready.", { action: { label: "Reload", run } });
+      showNotice("A new version is ready.", { action: { label: "Reload", run } });
     });
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));

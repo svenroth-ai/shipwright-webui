@@ -12,7 +12,7 @@
 import { showNotice } from "./undoToast";
 
 export const WORKER_URL = "/sw.js";
-export const UPDATE_NOTICE = "A new version of the app is ready.";
+export const UPDATE_NOTICE = "A new version is ready.";
 /** The notice stays long enough to be read; hovering or focusing it holds it. */
 export const UPDATE_NOTICE_MS = 30_000;
 /** A tab that comes back to the front asks for a newer worker at most this often. */

@@ -8,6 +8,7 @@ import { FolderOpen, Inbox, LayoutDashboard, MoreHorizontal, Triangle, type Luci
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 
+import { useConnection } from "../../hooks/useOnline";
 import { InboxBadge } from "../sidebar/InboxBadge";
 import { TriageBadge } from "../sidebar/TriageBadge";
 import { useNavEligibility } from "./useNavEligibility";
@@ -31,6 +32,8 @@ interface Props {
 export function TabBar({ inboxCount, inboxProblem = false, triageCount }: Props) {
   const { pathname } = useLocation();
   const { showTriage } = useNavEligibility();
+  // No server: the number and the "!" would be stale or wrong; the banner above already says what is going on.
+  const away = useConnection() !== "online";
   const tabs: Tab[] = [
     { to: "/", label: "Board", icon: LayoutDashboard, active: (p) => p === "/" },
     {
@@ -38,7 +41,7 @@ export function TabBar({ inboxCount, inboxProblem = false, triageCount }: Props)
       label: "Inbox",
       icon: Inbox,
       active: (p) => under(p, "/inbox"),
-      badge: <InboxBadge count={inboxCount} problem={inboxProblem} />,
+      badge: <InboxBadge count={away ? 0 : inboxCount} problem={!away && inboxProblem} />,
     },
     ...(showTriage
       ? [{ to: "/triage", label: "Triage", icon: Triangle, active: (p: string) => under(p, "/triage"), badge: <TriageBadge count={triageCount} /> }]

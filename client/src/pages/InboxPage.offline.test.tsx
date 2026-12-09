@@ -8,6 +8,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
 import InboxPage from "./InboxPage";
+import { useExternalInbox } from "../hooks/useExternalInbox";
+import { useExternalTasks } from "../hooks/useExternalTasks";
 
 vi.mock("../hooks/useExternalInbox", () => ({ useExternalInbox: vi.fn(() => ({ data: undefined, isLoading: true })) }));
 vi.mock("../hooks/useExternalTasks", () => ({ useExternalTasks: vi.fn(() => ({ data: undefined, isLoading: true })) }));
@@ -59,9 +61,27 @@ describe("Inbox without a server", () => {
     away();
     renderPage();
     expect(screen.getByTestId("inbox-offline-note")).toBeInTheDocument();
+    // in the card the empty Inbox uses, so the line reads on the photo at every size
+    expect(screen.getByTestId("inbox-offline-card")).toHaveClass("inbox-card", "inbox-empty-card");
     expect(screen.queryByText("Loading…")).toBeNull();
     expect(screen.queryByTestId("inbox-header-count")).toBeNull();
     expect(screen.queryByTestId("inbox-reminders-unavailable")).toBeNull();
     expect(screen.queryByTestId("inbox-empty-state")).toBeNull();
+  });
+
+  it("offline with entries already loaded keeps them and their count, and shows no note", () => {
+    vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    vi.mocked(useExternalInbox).mockReturnValue({
+      data: [{ kind: "text_question", taskId: "t1", sessionUuid: "s1", taskTitle: "Fix it", questionId: "q1", questionText: "Proceed?", bestEffort: true }],
+      isLoading: false,
+    } as unknown as ReturnType<typeof useExternalInbox>);
+    vi.mocked(useExternalTasks).mockReturnValue({
+      data: [{ taskId: "t1", sessionUuid: "s1", cwd: "/x", pluginDirs: [], title: "Fix it", projectId: "p1", state: "active", createdAt: "2026-04-20T00:00:00Z", inbox: { pendingToolUseIds: [], dismissedToolUseIds: [], lastProcessedByteOffset: 0 } }],
+      isLoading: false,
+    } as unknown as ReturnType<typeof useExternalTasks>);
+    renderPage();
+    expect(screen.queryByTestId("inbox-offline-note")).toBeNull();
+    expect(screen.getByTestId("inbox-header-count")).toHaveTextContent("(1 open)");
+    expect(screen.queryByText("Loading…")).toBeNull();
   });
 });

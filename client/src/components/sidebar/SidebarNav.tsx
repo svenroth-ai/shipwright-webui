@@ -1,6 +1,7 @@
 import { LayoutDashboard, FolderOpen, Inbox, Settings, Menu, Activity, Triangle, Users, PanelLeftClose } from 'lucide-react';
 import { SidebarNavItem } from './SidebarNavItem';
 import { InboxBadge } from './InboxBadge';
+import { useConnection } from '../../hooks/useOnline';
 import { TriageBadge } from './TriageBadge';
 import { useRailState } from './useRailState';
 import { useNavEligibility } from '../shell/useNavEligibility';
@@ -21,6 +22,8 @@ interface SidebarNavProps {
 export function SidebarNav({ inboxCount, inboxProblem = false, triageCount }: SidebarNavProps) {
   const [railed, setCollapsed] = useRailState();
   const { showOrg, showTriage } = useNavEligibility();
+  // No server: the number and the "!" would be stale or wrong; the banner above already says what is going on.
+  const away = useConnection() !== 'online';
 
   const body = (
     <>
@@ -80,7 +83,7 @@ export function SidebarNav({ inboxCount, inboxProblem = false, triageCount }: Si
           icon={Inbox}
           label="Inbox"
           to="/inbox"
-          badge={<InboxBadge count={inboxCount} problem={inboxProblem} />}
+          badge={<InboxBadge count={away ? 0 : inboxCount} problem={!away && inboxProblem} />}
           collapsed={railed}
         />
         {showTriage && (
