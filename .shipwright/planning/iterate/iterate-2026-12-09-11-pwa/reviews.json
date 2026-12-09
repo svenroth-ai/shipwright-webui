@@ -89,106 +89,49 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 5,
+      "findings_count": 1,
       "findings": [
         {
           "severity": "low",
           "category": "correctness",
-          "file": "client/src/lib/installApp.ts",
-          "line": null,
-          "finding": "promptInstall rejection unhandled",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "performance",
-          "file": "client/build/sw-template.js",
-          "line": null,
-          "finding": "network-first without a timeout",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/src/styles/install-app.css",
-          "line": null,
-          "finding": "hardcoded colour fallback",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/lib/serviceWorker.test.ts",
-          "line": null,
-          "finding": "unsupported-browser test did not test the guard",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/build/sw-template.js",
-          "line": null,
-          "finding": "over-long comment lines",
-          "suggestion": null,
+          "file": "client/src/pages/InboxPage.tsx",
+          "line": 951,
+          "finding": "When the tab goes offline after entries loaded, header keeps '(N open)' but TabBar/SidebarNav zero the Inbox badge for any away state: the two counts can disagree. Tests pin each behaviour separately.",
+          "suggestion": "One rule in all three places (e.g. a shared useInboxAway(hasEntries)).",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-09T08:13:37.695096+00:00",
+      "completed_at": "2026-12-09T10:53:53.157341+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "4570600372e74fd8e683cbe98d4cd2779cf35a85"
+      "reviewer_notes": "Bloat splits resolved (all files under 300, InboxPage 299). Captive-portal removal resolved for redirects; same-URL HTML 2xx still removes, documented. Away note only when nothing loaded: resolved."
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 3,
+      "findings_count": 1,
       "findings": [
         {
-          "severity": "medium",
-          "category": "reversibility",
-          "file": null,
-          "line": null,
-          "finding": "an installed worker can always be removed after a revert",
-          "suggestion": null,
-          "source": "doubt-reviewer"
-        },
-        {
           "severity": "low",
-          "category": "concurrency and ordering",
-          "file": null,
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/hooks/useOnline.ts; TabBar.tsx; SidebarNav.tsx",
           "line": null,
-          "finding": "an open tab is always told once",
-          "suggestion": null,
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "blast radius",
-          "file": null,
-          "line": null,
-          "finding": "a failed install leaves no trace",
-          "suggestion": null,
+          "finding": "Claim under doubt: While the server cannot be reached, the hidden Inbox badge and the banner never contradict the page. — useConnection stays 'unreachable' while the stored-shell marker is in the document; if the server returns in an open tab, live entries show but the badge stays hidden and the banner stays until Reload. Cosmetic.",
+          "suggestion": "Accept in the ADR, or drop the marker on the first successful /api answer.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-09T08:30:05.417054+00:00",
+      "completed_at": "2026-12-09T10:53:53.337325+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "3189d75466ba533feb340919084d32316e0f7b0f"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -276,14 +219,105 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-09T08:10:03.244817+00:00",
+      "completed_at": "2026-12-09T10:53:52.916194+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "4570600372e74fd8e683cbe98d4cd2779cf35a85"
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/lib/serviceWorker.ts:35-50",
+          "reason": "Registration and takeover unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/build/sw-template.js answerPage",
+          "reason": "Offline deep link gets the stored marked shell.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/build/sw-template.js isExcluded",
+          "reason": "API, WS, terminal, sw.js, non-GET, foreign origins not handled.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/lib/serviceWorker.ts",
+          "reason": "Network-first; one notice, no auto reload.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/build/sw-template.js answerFile",
+          "reason": "Real 404 passed on.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/core/static-delivery.ts:120-124",
+          "reason": "Kill switch no notice.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/core/static-delivery.ts:120-136",
+          "reason": "sw.js and manifest no-cache.",
+          "weakens": false
+        },
+        {
+          "ac": "item-8",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/MorePage.tsx:57-71",
+          "reason": "Apple install steps in More and Settings.",
+          "weakens": false
+        },
+        {
+          "ac": "item-9",
+          "verdict": "matches",
+          "diff_location": "InstallAppSheet.tsx:47-82",
+          "reason": "FormDialog sheet/dialog.",
+          "weakens": false
+        },
+        {
+          "ac": "item-10",
+          "verdict": "matches",
+          "diff_location": "sw-template.js answerPage",
+          "reason": "502/503/504 or network error serve marked shell with banner.",
+          "weakens": false
+        },
+        {
+          "ac": "item-11",
+          "verdict": "matches",
+          "diff_location": "InboxPage.tsx; TabBar.tsx",
+          "reason": "Note in card when nothing loaded; no badge offline.",
+          "weakens": false
+        },
+        {
+          "ac": "item-12",
+          "verdict": "matches",
+          "diff_location": "sw-template.js removeIfRetired",
+          "reason": "404/410/non-JS 2xx removes; network error, 5xx gateway, redirected or foreign answer does not.",
+          "weakens": false
+        },
+        {
+          "ac": "item-13",
+          "verdict": "matches",
+          "diff_location": "static-delivery.ts:135",
+          "reason": "JSON 404 without a worker file; refused prompt returns unavailable.",
+          "weakens": false
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",
