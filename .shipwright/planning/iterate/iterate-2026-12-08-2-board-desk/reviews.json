@@ -33,88 +33,48 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 3,
+      "findings_count": 2,
       "findings": [
         {
           "severity": "low",
-          "category": "readability",
-          "file": "client/src/styles/board-desk.css",
-          "line": 26,
-          "finding": "The list-row ground is a hard-coded colour next to the token grey scale, so the token-driven contrast check cannot see it.",
-          "suggestion": "Add a token to the grey scale and use it.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/src/styles/board-desk.css",
-          "line": 1,
-          "finding": "The list rules apply at every width, the file header says desktop only.",
-          "suggestion": "Scope the rules or correct the header.",
+          "category": "correctness",
+          "file": "client/src/components/external/PipelineCardHeader.tsx",
+          "line": 262,
+          "finding": "The mode label reads config.mode instead of resolveRunMode; a legacy run reads Multi session.",
+          "suggestion": "Accepted, label only.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
-          "file": "client/src/hooks/useDialogHandoff.ts",
-          "line": 18,
-          "finding": "No fallback: if onCloseAutoFocus never arrives the menu choice is dropped silently.",
-          "suggestion": "Open after a short timeout when the call has not arrived.",
+          "file": "client/src/components/external/CampaignLaneCard.tsx",
+          "line": 117,
+          "finding": "Dismiss and Restore of a campaign are reachable only after opening the strip.",
+          "suggestion": "Accepted as a trade-off.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T12:35:47.286812+00:00",
+      "completed_at": "2026-12-09T01:23:20.625437+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "6e3065ad8fb9521e527ff7583e1672731a14a335"
+      "reviewer_notes": "No high or medium findings at 9081a3bd0. The title-based step link is accepted and recorded as a follow-up."
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 3,
-      "findings": [
-        {
-          "severity": "medium",
-          "category": "hidden coupling & blast radius",
-          "file": "client/src/components/external/PipelineLaneCard.tsx",
-          "line": null,
-          "finding": "Claim under doubt: moving the pipeline card behind a closed strip on the desktop loses nothing — A run paused at the design gate showed its review action on the board; the closed strip hides it and does not poll the gate.",
-          "suggestion": "Show the gate on the strip line or remember the open state. Resolved: the closed line now reads Review mockups.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "concurrency & ordering",
-          "file": "client/src/hooks/useDialogHandoff.ts",
-          "line": null,
-          "finding": "Claim under doubt: the 500 ms fallback cannot reintroduce the focus bug — Only a menu exit animation longer than the fallback would let the dialog open first; none exists today.",
-          "suggestion": "Say so in the hook header. Done.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "boundary & contract",
-          "file": "client/src/components/external/ProjectCreateCascade.tsx",
-          "line": null,
-          "finding": "Claim under doubt: every menu entry that opens a dialog goes through the handoff — Two entries are not wrapped; both only navigate.",
-          "suggestion": "Rebutted and noted in the hook header.",
-          "source": "doubt-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T12:43:09.582228+00:00",
+      "completed_at": "2026-12-09T01:23:20.821559+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "4c49bb01b7f685c1512a7230b0c733625ecef3ab"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -193,62 +153,74 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T12:33:47.855296+00:00",
+      "completed_at": "2026-12-09T01:23:20.429878+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "95713e24f9e3cdb17bb106cc00c34e60978ef670",
       "ac_verdicts": [
         {
           "ac": "FR-01.38.AC03",
           "verdict": "matches",
-          "diff_location": "client/src/styles/board-desk.css:9",
-          "reason": "From 1200 px up columns are 300 to 400 px or shrink to a third when three do not fit; the 360 px cap still applies from 768 to 1199 px; phone and list view untouched.",
+          "diff_location": "client/src/styles/board-desk.css:29",
+          "reason": "Columns 300-400px, centred, no sideways scroll.",
           "weakens": false
         },
         {
           "ac": "FR-01.33.AC08",
           "verdict": "matches",
-          "diff_location": "client/src/components/external/CampaignStrip.tsx:28",
-          "reason": "Every campaign renders as a strip with name, state, progress and next step; opening mounts the full card; open state stored per slug.",
+          "diff_location": "client/src/components/external/CampaignStrip.tsx:161",
+          "reason": "Closed line keeps name, state, progress and the action button; opened card has one row per step.",
           "weakens": false
         },
         {
           "ac": "item-3",
           "verdict": "matches",
-          "diff_location": "client/src/styles/board-desk.css:9",
-          "reason": "Auto margins centre the group, columns stretch to the bottom edge with a 24 px mouse gap as the design notes allow.",
+          "diff_location": "client/src/styles/board-desk.css:29",
+          "reason": "Column group centred to the lower edge.",
           "weakens": null
         },
         {
           "ac": "item-4",
           "verdict": "matches",
-          "diff_location": "client/src/components/external/BoardFilterToolbar.tsx:100",
-          "reason": "Lane filter and lanes use the same stored preference as phone and tablet; default open and shown; filter dot when hidden.",
+          "diff_location": "client/src/components/external/BoardLane.tsx:276",
+          "reason": "Lane collapse and hide remembered.",
           "weakens": null
         },
         {
           "ac": "item-5",
           "verdict": "matches",
-          "diff_location": "client/src/styles/board-desk.css:249",
-          "reason": "Rows on a darker ground, muted text darker, no column or sort removed. Doubt: the rule is not limited by width.",
+          "diff_location": "client/src/styles/board-desk.css:40",
+          "reason": "List ground and every column and sort unchanged.",
           "weakens": null
         },
         {
           "ac": "item-6",
           "verdict": "matches",
-          "diff_location": "client/src/hooks/useDialogHandoff.ts:18",
-          "reason": "Dialog opens after the menu handed focus back, in all four create menus. Doubt: depends on Radix calling onCloseAutoFocus, checked only by the browser spec.",
+          "diff_location": "client/src/hooks/useDialogHandoff.ts:22",
+          "reason": "Create dialogs open after the menu returned focus.",
           "weakens": null
         },
         {
           "ac": "item-7",
           "verdict": "matches",
           "diff_location": "client/src/components/external/LeadTagFilter.tsx:98",
-          "reason": "Heading reads Assistants.",
+          "reason": "Filter headed Assistants.",
+          "weakens": null
+        },
+        {
+          "ac": "FR-01.33.AC10",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/board-desk.css:30",
+          "reason": "Only an opened campaign lifts the 40vh cap.",
+          "weakens": true
+        },
+        {
+          "ac": "item-9",
+          "verdict": "matches",
+          "diff_location": "client/src/hooks/useCampaignStepSession.ts:330",
+          "reason": "A step with a live task offers Open and refuses a second launch.",
           "weakens": null
         }
       ]

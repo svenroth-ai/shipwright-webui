@@ -2,14 +2,64 @@
   "stage": "spec-compliance",
   "verdict": "PASS",
   "spec_citations": [],
-  "summary": "PASS: all four in-scope criteria of the iterate spec are built, follow the spec and stay within scope; the visual review is out of scope. Columns 300 to 400 px and centred (board-desk.css, expanded width only); both lanes always render one-line strips; lane filter available without a touch gate; hand-off hook wired into all four create menus; filter headed Assistants; list rows on a darker ground. One unasked, invisible change judged harmless: a hidden Campaigns lane stops polling.",
+  "summary": "PASS at 9081a3bd0. The design-gate card button reads Resume again (FR-01.45); a campaign step with a live task offers Open and shows as running. FR-01.33.AC10 weakens the 40vh cap for an opened campaign, confirmed by the operator on 8 December 2026. Optional: the pipeline rows still use a spinner for Running.",
   "ac_verdicts": [
-    {"ac": "FR-01.38.AC03", "verdict": "matches", "diff_location": "client/src/styles/board-desk.css:9", "reason": "From 1200 px up columns are 300 to 400 px or shrink to a third when three do not fit; the 360 px cap still applies from 768 to 1199 px; phone and list view untouched.", "weakens": false},
-    {"ac": "FR-01.33.AC08", "verdict": "matches", "diff_location": "client/src/components/external/CampaignStrip.tsx:28", "reason": "Every campaign renders as a strip with name, state, progress and next step; opening mounts the full card; open state stored per slug.", "weakens": false},
-    {"ac": "item-3", "verdict": "matches", "diff_location": "client/src/styles/board-desk.css:9", "reason": "Auto margins centre the group, columns stretch to the bottom edge with a 24 px mouse gap as the design notes allow."},
-    {"ac": "item-4", "verdict": "matches", "diff_location": "client/src/components/external/BoardFilterToolbar.tsx:100", "reason": "Lane filter and lanes use the same stored preference as phone and tablet; default open and shown; filter dot when hidden."},
-    {"ac": "item-5", "verdict": "matches", "diff_location": "client/src/styles/board-desk.css:249", "reason": "Rows on a darker ground, muted text darker, no column or sort removed. Doubt: the rule is not limited by width."},
-    {"ac": "item-6", "verdict": "matches", "diff_location": "client/src/hooks/useDialogHandoff.ts:18", "reason": "Dialog opens after the menu handed focus back, in all four create menus. Doubt: depends on Radix calling onCloseAutoFocus, checked only by the browser spec."},
-    {"ac": "item-7", "verdict": "matches", "diff_location": "client/src/components/external/LeadTagFilter.tsx:98", "reason": "Heading reads Assistants."}
+    {
+      "ac": "FR-01.38.AC03",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/board-desk.css:29",
+      "reason": "Columns 300-400px, centred, no sideways scroll.",
+      "weakens": false
+    },
+    {
+      "ac": "FR-01.33.AC08",
+      "verdict": "matches",
+      "diff_location": "client/src/components/external/CampaignStrip.tsx:161",
+      "reason": "Closed line keeps name, state, progress and the action button; opened card has one row per step.",
+      "weakens": false
+    },
+    {
+      "ac": "item-3",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/board-desk.css:29",
+      "reason": "Column group centred to the lower edge."
+    },
+    {
+      "ac": "item-4",
+      "verdict": "matches",
+      "diff_location": "client/src/components/external/BoardLane.tsx:276",
+      "reason": "Lane collapse and hide remembered."
+    },
+    {
+      "ac": "item-5",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/board-desk.css:40",
+      "reason": "List ground and every column and sort unchanged."
+    },
+    {
+      "ac": "item-6",
+      "verdict": "matches",
+      "diff_location": "client/src/hooks/useDialogHandoff.ts:22",
+      "reason": "Create dialogs open after the menu returned focus."
+    },
+    {
+      "ac": "item-7",
+      "verdict": "matches",
+      "diff_location": "client/src/components/external/LeadTagFilter.tsx:98",
+      "reason": "Filter headed Assistants."
+    },
+    {
+      "ac": "FR-01.33.AC10",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/board-desk.css:30",
+      "reason": "Only an opened campaign lifts the 40vh cap.",
+      "weakens": true
+    },
+    {
+      "ac": "item-9",
+      "verdict": "matches",
+      "diff_location": "client/src/hooks/useCampaignStepSession.ts:330",
+      "reason": "A step with a live task offers Open and refuses a second launch."
+    }
   ]
 }

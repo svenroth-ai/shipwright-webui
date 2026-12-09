@@ -1,5 +1,7 @@
-{"stage":"doubt","gating":"advisory-must-address","doubts":[
-{"severity":"medium","lens":"hidden coupling & blast radius","claim_under_doubt":"moving the pipeline card behind a closed strip on the desktop loses nothing","disproof_attempt":"A run paused at the design gate showed its review action on the board; the closed strip hides it and does not poll the gate.","file":"client/src/components/external/PipelineLaneCard.tsx","what_would_resolve_it":"Show the gate on the strip line or remember the open state. Resolved: the closed line now reads Review mockups."},
-{"severity":"low","lens":"concurrency & ordering","claim_under_doubt":"the 500 ms fallback cannot reintroduce the focus bug","disproof_attempt":"Only a menu exit animation longer than the fallback would let the dialog open first; none exists today.","file":"client/src/hooks/useDialogHandoff.ts","what_would_resolve_it":"Say so in the hook header. Done."},
-{"severity":"low","lens":"boundary & contract","claim_under_doubt":"every menu entry that opens a dialog goes through the handoff","disproof_attempt":"Two entries are not wrapped; both only navigate.","file":"client/src/components/external/ProjectCreateCascade.tsx","what_would_resolve_it":"Rebutted and noted in the hook header."}
-]}
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "campaign step and pipeline launches",
+  "doubts": [],
+  "summary": "No new doubts at 9081a3bd0. Follow-up recorded: the step to task link is the task title (rename, cross-tab draft window, task dragged back to Backlog)."
+}
