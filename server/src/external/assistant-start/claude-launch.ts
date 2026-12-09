@@ -14,7 +14,8 @@
  * `--session-id <uuid> --name <title> <prompt>`, then the perimeter flags
  * (`--settings`, `--permission-mode default|dontAsk` as the launch spec pins it,
  * `--tools`, `--allowedTools` with one argument per permission rule,
- * `--strict-mcp-config --setting-sources user`, `--plugin-dir` per plugin).
+ * `--strict-mcp-config --setting-sources user`, `--plugin-dir` per plugin, and
+ * last `--mcp-config <file>` when the launch spec names one).
  * The prompt precedes the variadic flags so none of them swallows it.
  *
  * Environment (merged over the server env by terminal/spawn-env.ts): the
@@ -111,6 +112,8 @@ export function claudeArgv(plan: LaunchPlan, sessionUuid: string, title: string,
     ...plan.allowedTools,
     ...plan.extraArgs,
     ...plan.pluginDirs.flatMap((dir) => ["--plugin-dir", dir]),
+    // Optional MCP server file (checked inside the task settings folder); --strict-mcp-config above keeps it the only one loaded.
+    ...(plan.mcpConfigPath === undefined ? [] : ["--mcp-config", plan.mcpConfigPath]),
   ];
   assertArgvSurvivesWindows(argv);
   return argv;

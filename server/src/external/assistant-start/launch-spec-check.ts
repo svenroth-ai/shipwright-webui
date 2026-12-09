@@ -38,6 +38,10 @@
  *     required with the Bash rule; `extraArgs`
  *     is exactly `--strict-mcp-config --setting-sources user` (pinned: a
  *     Leadwright that widens the perimeter needs a WebUI change first);
+ *     `mcpConfigPath` is optional: when present it is a regular file (no link)
+ *     directly inside the task settings folder, checked like `settingsPath`, and
+ *     is never read here; `--strict-mcp-config` stays, so it is the only MCP
+ *     server file a session loads;
  *     every plugin folder is an existing absolute folder;
  *   - `kind` is the task's own kind (a task of the row's kind `wake` is
  *     launched only as `wake`, never as another kind's perimeter);
@@ -78,6 +82,8 @@ export interface LaunchPlan {
   permissionMode: "default" | "dontAsk";
   /** The launch's `lwcli` shim; the session's shell gate rewrites to it, so no PATH entry is set. */
   shimPath?: string;
+  /** Optional MCP server file inside the task settings folder; the CLI gets `--mcp-config <path>` after every other flag. */
+  mcpConfigPath?: string;
   extraArgs: string[];
   pluginDirs: string[];
   env: Record<string, string>;
@@ -183,6 +189,15 @@ export async function checkLaunchSpec(reply: Record<string, unknown>, expect: La
       shimPath = await real(given, "shimPath");
       if (!same(path.dirname(shimPath), settingsDir) || !shimPath.endsWith(".lwcli")) refuse(`shimPath '${shimPath}' is not an .lwcli file inside Leadwright's task settings folder`);
     }
+    // Optional (a launcher older than this field never sends it): one MCP server file, checked like settingsPath. Never read here.
+    let mcpConfigPath: string | undefined;
+    if (reply.mcpConfigPath !== undefined) {
+      const given = plainString(reply.mcpConfigPath, "mcpConfigPath");
+      const mcpStat = await lstat(given).catch(() => refuse(`mcpConfigPath '${given}' does not exist`));
+      if (mcpStat.isSymbolicLink() || !mcpStat.isFile()) refuse(`mcpConfigPath '${given}' is not a regular file`);
+      mcpConfigPath = await real(given, "mcpConfigPath");
+      if (!same(path.dirname(mcpConfigPath), settingsDir)) refuse(`mcpConfigPath '${mcpConfigPath}' is outside Leadwright's task settings folder`);
+    }
     if (allowedTools.includes(BASH_RULE) && shimPath === undefined) refuse("allowedTools has the shell rule, but the reply names no shimPath");
     const extra = reply.extraArgs;
     if (!Array.isArray(extra) || extra.length !== PINNED_EXTRA_ARGS.length || extra.some((v, i) => v !== PINNED_EXTRA_ARGS[i])) {
@@ -237,6 +252,7 @@ export async function checkLaunchSpec(reply: Record<string, unknown>, expect: La
         allowedTools,
         permissionMode: reply.permissionMode as LaunchPlan["permissionMode"],
         ...(shimPath === undefined ? {} : { shimPath }),
+        ...(mcpConfigPath === undefined ? {} : { mcpConfigPath }),
         extraArgs: [...PINNED_EXTRA_ARGS],
         pluginDirs,
         env,

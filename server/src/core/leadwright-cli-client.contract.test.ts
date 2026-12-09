@@ -43,6 +43,20 @@ describe("Leadwright CLI contract — pinned (WU B2)", () => {
     expect(secrets.contractVersion).toBe(LEADWRIGHT_SECRETS_CONTRACT_VERSION);
   });
 
+  // @covers FR-01.10
+  it("the task-launch-spec reply documents the optional mcpConfigPath (a string, not required) and the WebUI-first rollout, without a version bump", () => {
+    const arm = contract.reply.anyOf.find((a) => (a.properties as { command?: { const?: string } } | undefined)?.command?.const === "task-launch-spec") as
+      | { properties: Record<string, unknown>; required: string[] }
+      | undefined;
+    expect(arm?.properties.mcpConfigPath).toEqual({ type: "string" });
+    expect(arm?.required).not.toContain("mcpConfigPath");
+    const text = contract.commands["task-launch-spec <taskId> --webui-checkout <folder>"] ?? "";
+    expect(text).toMatch(/mcpConfigPath/);
+    expect(text).toMatch(/WebUI ships first/);
+    expect(text).toMatch(/ignores an unknown reply field silently/);
+    expect(contract.contractVersion).toBe(LEADWRIGHT_CLI_CONTRACT_VERSION);
+  });
+
   // @covers FR-01.71
   it("every reply shape in the vendored contract carries that same version", () => {
     const versions = new Set(contract.reply.anyOf.map((arm) => arm.properties?.contractVersion?.const));
