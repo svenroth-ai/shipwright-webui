@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-08-14-shared-elements",
-  "date": "2026-12-09T01:49:38.699167Z",
+  "date": "2026-12-09T01:51:56.382813Z",
   "event_at": "2026-12-09T01:07:55.671672+00:00",
   "type": "change",
   "complexity": "medium",
@@ -101,6 +101,18 @@
     {
       "path": "client/src/components/common/ConfirmDialog.tsx",
       "reason": "Intentional rework of the shared question from unit 4 (its carried items): test ids overridable, question linked as description, sheet or dialog fixed at open. Nothing of it is dropped."
+    },
+    {
+      "path": ".shipwright/planning/01-adopted/spec.md",
+      "reason": "The FR-01.38 row of PR 709 is kept in full; the sentence of this unit is appended to the same line."
+    },
+    {
+      "path": "client/src/components/external/CampaignLaneCard.tsx",
+      "reason": "The pill class line of PR 709 is kept and only gains the sw-lane-pill class for the touch size."
+    },
+    {
+      "path": "client/src/components/external/SingleSessionRunCard.tsx",
+      "reason": "The pill class line of PR 709 is kept and only gains the sw-lane-pill class for the touch size."
     }
   ],
   "exemptions": {
