@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-08-14-shared-elements",
-  "date": "2026-12-08T23:33:38.949022Z",
+  "date": "2026-12-09T00:22:24.691762Z",
   "event_at": "2026-12-08T23:24:24.599702+00:00",
   "type": "change",
   "complexity": "medium",
@@ -58,14 +58,19 @@
         "evidence": "client/src/components/external/ConfirmDeleteDialog.test.tsx PASSED"
       },
       {
+        "behavior": "Delete on a touch screen asks in the shared question with its testids",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-task-detail-app.spec.ts PASSED"
+      },
+      {
         "behavior": "Touch sheets never style a mouse desktop",
         "disposition": "tested",
         "evidence": "client/src/styles/touch-scope.test.ts PASSED; client/e2e/flows/119-shared-elements.spec.ts PASSED"
       }
     ],
     "counts": {
-      "testable": 10,
-      "tested": 10,
+      "testable": 11,
+      "tested": 11,
       "untestable": 0,
       "untested_testable": 0
     },
@@ -76,11 +81,11 @@
   },
   "surface_verification": {
     "surface": "web",
-    "runner": "npm.cmd --prefix client run test:e2e -- e2e/flows/119-shared e2e/flows/113-mobile e2e/flows/90-phone e2e/flows/90b- e2e/flows/A20- e2e/flows/tablet-mobile-polish e2e/flows/118- e2e/flows/118b- e2e/flows/116- e2e/flows/116b- e2e/flows/117- e2e/flows/117b- e2e/flows/41-delete e2e/flows/90-all-projects e2e/flows/inbox-triage-look e2e/flows/mobile-triage-spacing --reporter=line,json",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/119-shared e2e/flows/113-mobile e2e/flows/90-phone e2e/flows/90b- e2e/flows/A20- e2e/flows/tablet-mobile-polish e2e/flows/118- e2e/flows/118b- e2e/flows/116- e2e/flows/116b- e2e/flows/117- e2e/flows/117b- e2e/flows/41-delete e2e/flows/90-all-projects e2e/flows/inbox-triage-look e2e/flows/mobile-triage-spacing --reporter=line,json",
     "exit_code": 0,
-    "tests_run": 152,
+    "tests_run": 150,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--14\\.shipwright\\runs\\iterate-2026-12-08-14-shared-elements\\surface_verification.log",
-    "timestamp": "2026-12-08T23:33:26.774Z",
+    "timestamp": "2026-12-09T00:22:07.113Z",
     "attempts": 1
   },
   "declared_removals": [
