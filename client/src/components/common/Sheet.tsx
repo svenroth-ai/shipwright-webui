@@ -35,8 +35,6 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  /** Id of the text that describes the sheet to screen readers. */
-  describedBy?: string;
   children: ReactNode;
   /** Keep the title for screen readers only. */
   hideTitle?: boolean;
@@ -75,7 +73,6 @@ export function Sheet({
   open,
   onOpenChange,
   title,
-  describedBy,
   children,
   hideTitle = false,
   initialDetent = "half",
