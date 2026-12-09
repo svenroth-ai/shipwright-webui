@@ -439,6 +439,17 @@ _Source legend per bullet: **(E)** = enrichment.json acceptance_draft; **(T)** =
   daemon asks, and every sent answer shows as one line in that task's
   Mission activity.
 
+- (E) **(iterate-2026-12-09-mcp-config-path)** Given Leadwright's launch
+  answer names one extra tool-server file that lies directly inside
+  Leadwright's folder for task settings, when an assistant task is started,
+  then its session also gets that one file and still loads no other tool
+  server; given the answer names no such file, the session starts exactly as
+  it did before.
+- (E) **(iterate-2026-12-09-mcp-config-path)** Given Leadwright's launch
+  answer names a tool-server file outside that folder, a folder instead of a
+  file, a link, a missing file or something that is not plain text, when the
+  start is checked, then it is refused and no terminal is started; the
+  Command Center never reads or logs the file's content.
 ### FR-01.11 (folded → FR-01.10) Fork copy-command
 - (E) Given a completed task, when the client POSTs `/fork`, then the response carries three shell-correct copy-commands that resume the prior session and the registry shows a new linked task row.
 - (T) appends `--resume` when resume=true — `core/launcher.test.ts`

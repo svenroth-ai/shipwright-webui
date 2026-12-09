@@ -206,7 +206,7 @@ describe("checkLaunchSpec: the optional mcpConfigPath", () => {
     ["a folder", (fx0: LeadsFixture) => fx0.settingsDir, /not a regular file/],
     ["a missing file", (fx0: LeadsFixture) => path.join(fx0.settingsDir, "missing.mcp.json"), /does not exist/],
     ["a relative path", () => "task.mcp.json", /not an absolute path|does not exist/],
-  ])("refuses %s", async (_n, make, problem) => {
+  ])("refuses an mcpConfigPath that is %s", async (_n, make, problem) => {
     const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: make(fx) }), expectation());
     expect(res).toMatchObject({ ok: false });
     if (!res.ok) expect(res.problem).toMatch(problem);
