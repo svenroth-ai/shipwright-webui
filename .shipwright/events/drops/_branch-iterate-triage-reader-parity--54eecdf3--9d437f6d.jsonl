@@ -1,0 +1,1 @@
+{"v":1,"id":"evt-7a78b032e362413d","ts":"2026-12-09T07:04:31.462502+00:00","type":"grade_snapshot","session":"74712dea-d77b-44af-8292-56ee1c379759","grade":"A","score":99.2,"dirty":true,"lineage":"branch","branch":"iterate/triage-reader-parity","base":"54679d55fc2a5bba29db26a75eed72b0e68ec1f2","run":"_branch-iterate-triage-reader-parity"}

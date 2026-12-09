@@ -60,7 +60,7 @@
 
 import { statSync } from "node:fs";
 
-import type { TriageItem } from "../types/triage.js";
+import type { TriageItem, TriageStatus } from "../types/triage.js";
 import { AMENDED_AT_FIELD, AMENDED_BY_FIELD, tryApplyAmend } from "./triage-amend.js";
 import { applyDeferOverlay, utcToday } from "./triage-defer.js";
 import { readRawLines } from "./triage-raw.js";
@@ -135,6 +135,13 @@ export function resolveUnion(rawLines: Record<string, unknown>[]): TriageItem[] 
     for (const [k, v] of Object.entries(raw)) {
       if (k === "event") continue;
       item[k] = v;
+    }
+    // A missing, null or unknown `status` reads as `triage` (Python
+    // `triage_status_normalize.initial_record`): a malformed item is not a
+    // damaged file, and hiding it would make a card invisible. Python also
+    // warns on stderr; this reader never logs.
+    if (typeof item.status !== "string" || !STATUSES.has(item.status as TriageStatus)) {
+      item.status = "triage";
     }
     item.statusBy = null;
     item.statusReason = null;

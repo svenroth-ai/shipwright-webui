@@ -26,7 +26,10 @@
       "amendedBy": null,
       "amendedAt": null,
       "revisitDue": false,
-      "pendingDelivery": false
+      "pendingDelivery": false,
+      "pendingStatusDelivery": false,
+      "pendingAmendDelivery": false,
+      "originBranch": null
     },
     {
       "id": "trg-dup003",
@@ -52,7 +55,10 @@
       "amendedBy": null,
       "amendedAt": null,
       "revisitDue": false,
-      "pendingDelivery": false
+      "pendingDelivery": false,
+      "pendingStatusDelivery": false,
+      "pendingAmendDelivery": false,
+      "originBranch": null
     },
     {
       "id": "trg-park-due",
@@ -78,7 +84,10 @@
       "amendedBy": null,
       "amendedAt": null,
       "revisitDue": true,
-      "pendingDelivery": false
+      "pendingDelivery": false,
+      "pendingStatusDelivery": false,
+      "pendingAmendDelivery": false,
+      "originBranch": null
     },
     {
       "id": "trg-out201",
@@ -104,7 +113,10 @@
       "amendedBy": null,
       "amendedAt": null,
       "revisitDue": false,
-      "pendingDelivery": true
+      "pendingDelivery": true,
+      "pendingStatusDelivery": false,
+      "pendingAmendDelivery": false,
+      "originBranch": null
     },
     {
       "id": "trg-out199",
@@ -130,7 +142,10 @@
       "amendedBy": null,
       "amendedAt": null,
       "revisitDue": false,
-      "pendingDelivery": true
+      "pendingDelivery": true,
+      "pendingStatusDelivery": false,
+      "pendingAmendDelivery": false,
+      "originBranch": null
     }
   ],
   "deferred": [
@@ -158,7 +173,10 @@
       "amendedBy": null,
       "amendedAt": null,
       "revisitDue": false,
-      "pendingDelivery": false
+      "pendingDelivery": false,
+      "pendingStatusDelivery": false,
+      "pendingAmendDelivery": false,
+      "originBranch": null
     },
     {
       "id": "trg-park-undated",
@@ -184,7 +202,37 @@
       "amendedBy": null,
       "amendedAt": null,
       "revisitDue": false,
-      "pendingDelivery": false
+      "pendingDelivery": false,
+      "pendingStatusDelivery": false,
+      "pendingAmendDelivery": false,
+      "originBranch": null
     }
-  ]
+  ],
+  "corruption": {
+    "count": 1,
+    "truncated": false,
+    "spans": [
+      {
+        "path": "triage.outbox.jsonl",
+        "line": 3,
+        "bytes": 23
+      }
+    ]
+  },
+  "undeliveredDecisions": {
+    "count": 3,
+    "truncated": false,
+    "ids": [
+      "trg-cross002",
+      "trg-race005",
+      "trg-tie007"
+    ],
+    "originBranches": {}
+  },
+  "undeliveredAmends": {
+    "count": 0,
+    "truncated": false,
+    "ids": [],
+    "originBranches": {}
+  }
 }

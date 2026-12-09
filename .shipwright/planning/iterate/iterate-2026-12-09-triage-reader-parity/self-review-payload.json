@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Reader now agrees with Python on unusable first status, unknown status events and records behind a damaged prefix; FR-01.30 criterion added."},
+{"name":"Error Handling","verdict":"pass","note":"Resync is gated by a record predicate and a 64-candidate cap; without a predicate it fails closed as before."},
+{"name":"Security Basics","verdict":"pass","note":"Read path only. Predicate requires every writer key so a nested object cannot be forged into a record (test)."},
+{"name":"Test Quality","verdict":"pass","note":"Nine rule tests, regenerated Python parity fixtures, parity test that fails on any new unmirrored Python key."},
+{"name":"Performance Basics","verdict":"pass","note":"Resync runs only on an already damaged line, bounded by the existing decode budget plus 64 candidates."},
+{"name":"Naming & Structure","verdict":"pass","note":"Resync lives in jsonl-decode.ts; all touched files stay under 300 lines."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Producer triage.py JSONL, consumer triage-store.ts and the events readers (unchanged: no predicate, fail closed)."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"scan_test_hygiene --diff: no findings."}
+]}

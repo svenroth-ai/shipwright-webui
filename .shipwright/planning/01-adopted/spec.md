@@ -717,6 +717,7 @@ _Source legend per bullet: **(E)** = enrichment.json acceptance_draft; **(T)** =
 - (E) **(iterate-2026-11-13-triage-rows-round3, MODIFY)** Given the Triage page, when items are listed, then each item is its own bar with a small gap to the next one inside its project lane, and the In progress box shows only the state and the Open task link.
 - (E) **(iterate-2026-12-08-6-triage, MODIFY)** Given the Triage page, when it is shown, then the summary above the list is one row of compact filter pills (Open, Critical plus High, In progress, Parked) that scrolls sideways on a phone or tablet, one compact orange alert when any checkout is behind origin that lists which project and how many commits, and a key to the severity numbers which moves behind a question mark button when it does not fit; a phone shows the severity word on each row instead of the key.
 - (E) **(iterate-2026-12-08-triage-fixref, MODIFY)** Given a triage entry that was closed because its fix shipped, when the Command Center reads it, then it keeps the reference to that fix until the entry gets another status.
+- (E) **(iterate-2026-12-09-triage-reader-parity, MODIFY)** Given a triage store with a damaged line, an entry whose first status is unusable, or a status event with an unknown status, when the Command Center reads it, then it shows the same entries and statuses as the shared triage tool does.
 
 ### FR-01.31 Network access profile
 
