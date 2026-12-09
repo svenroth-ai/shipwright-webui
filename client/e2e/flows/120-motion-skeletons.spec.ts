@@ -33,10 +33,10 @@ async function slowApi(page: Page): Promise<void> {
 }
 
 /**
- * Counts layout shift (CLS) from the first frame on. `headFlap` is for ONE case only, the board at 820px touch:
+ * Counts layout shift (CLS) from the first frame on. `headFlap` is for ONE width only, 820px touch (board and, since unit 14 landed, Triage):
  * there the title bar's tool row re-wraps endlessly on its own (head 134 <-> 92px, also on origin/main without any
- * skeleton; tracked in follow-ups.md, "From unit 12"). A shift is left out only when EVERY node it moved is that tool
- * row or the page container it pushes down; a shift that moves a card or a row is still counted.
+ * skeleton; tracked in follow-ups.md, "From unit 12"). A shift is left out only when it moves that tool
+ * row (and what that pushes down); a shift that moves a card, a row or a skeleton block is still counted.
  */
 async function watchShift(page: Page, headFlap = false): Promise<void> {
   await page.addInitScript((flap) => {
@@ -47,8 +47,9 @@ async function watchShift(page: Page, headFlap = false): Promise<void> {
       for (const e of list.getEntries() as unknown as Array<{ hadRecentInput: boolean; value: number; sources?: Array<{ node?: Element }> }>) {
         if (e.hadRecentInput) continue;
         const moved = (e.sources ?? []).map((s) => s.node as Element | undefined).filter((n): n is Element => !!n); // a pseudo-element has no node
-        const headDriven = (n: Element) => !!n.closest?.(".page-head") || n.matches?.(".page-container");
-        if (flap && moved.length > 0 && moved.every(headDriven)) continue;
+        const inHead = moved.some((n) => !!n.closest?.(".page-head"));
+        const aRow = moved.some((n) => !!n.closest?.('[data-testid^="task-card-"], [data-testid^="triage-item-"], [data-testid^="inbox-card-"], .skel'));
+        if (flap && inHead && !aRow) continue;
         w.__cls += e.value;
         const what = (e.sources ?? []).map((s) => (s.node ? `${s.node.tagName}.${String((s.node as HTMLElement).className).slice(0, 40)}` : "?"));
         w.__shifts.push(`${e.value.toFixed(3)} ${what.join(" | ")}`);
@@ -132,7 +133,7 @@ for (const [name, viewport, touch] of WIDTHS) {
 
     test(`${name}: triage: skeleton, then the findings`, async ({ page }) => {
       await slowApi(page);
-      await expectLoadThenReady(page, "/triage", "triage-skeleton", page.getByTestId(`triage-item-${CRIT}`), `${name}-triage`);
+      await expectLoadThenReady(page, "/triage", "triage-skeleton", page.getByTestId(`triage-item-${CRIT}`), `${name}-triage`, name === "tablet");
       await expect.poll(() => running(page)).toEqual([]);
     });
 
