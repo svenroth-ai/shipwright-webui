@@ -1,21 +1,21 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-08T22:50:03.276559+00:00",
-  "provider": "codex",
-  "findings_count": 14,
+  "timestamp": "2026-12-09T10:17:17.654361+00:00",
+  "provider": null,
+  "findings_count": 2,
   "self_review_fallback_ran": false,
-  "reason": "All findings checked against source, none is a defect: session state as plain coloured word and tablet centred dialog follow the prototype; badge truncation renders as before; SwipeRow logic is already on main; confirm buttons keep 44px via sw-dialog-actions; tablet sheets are not draggable; data-active is absent when off; remaining points optional.",
+  "reason": "only some provider legs could be itemized \u2014 the count (2) may understate what was found",
   "review_mode": "code",
   "marker_schema": 4,
   "verdicts": {
-    "openai": "revise",
-    "glm": "revise"
+    "glm": "approve",
+    "openai": "approve"
   },
   "contradiction": {
     "detected": false,
     "comparable": true,
     "requires_resolution": false,
-    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+    "reason": "verdicts agree within one step: glm=approve, openai=approve"
   },
   "contradiction_resolution": null
 }

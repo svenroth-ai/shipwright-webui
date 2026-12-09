@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n- Category: test | Severity: low\n- File: `server/src/external/assistant-start/launch-spec-check.test.ts` (symlink test)\n- Finding: The link test does `catch { return; }` when symlink creation fails \u2014 on a Windows account without symlink privilege the test body is skipped and passes vacuously, so the \"refuses a link\" behavior may never actually be exercised on those machines.\n- Suggestion: At minimum log/annotate the skip explicitly (e.g. `return void console.warn(...)`), or fall back to testing the lstat-symlink branch via a junction/other means where possible. The in-code comment mitigates this, so it is minor.\n\n- Category: bug | Severity: low (verification, not a confirmed defect)\n- File: `server/src/external/assistant-start/launch-spec-check.ts` (~new line in the mcpConfigPath block)\n- Finding: `const mcpStat = await lstat(given).catch(() => refuse(...))` relies on `refuse` throwing. If `refuse` ever returned a value instead of throwing, `mcpStat.isSymbolicLink()` would crash on a non-object. This mirrors the existing `real(given, \"shimPath\")` pattern, so it is presumably safe, but worth confirming once.\n- Suggestion: No change needed if `refuse` is `never`-typed; if so, nothing to do.\n\n## Spec compliance check\n\n- Containment, symlink, regular-file, existence, string checks: implemented and match the settingsPath pattern (lstat \u2192 no symlink \u2192 regular file \u2192 realpath \u2192 dirname comparison). \u2705\n- `--mcp-config <path>` appended after all existing flags, `--strict-mcp-config` and pinned extraArgs unchanged: \u2705 (verified by the argv-ordering test).\n- Absent field \u2192 byte-identical argv and plan shape: \u2705 (spread-conditional keeps the key off the plan).\n- Never read/log content: \u2705 (only stat/realpath; the SENTINEL test guards it).\n- Contract documentation, no version bump (per the vendored rule), WebUI-first note: \u2705 in the JSON and covered by the contract test.\n- Tests-first coverage of absent / valid / each rejection: \u2705 all rejection classes covered, including non-string, empty, multiline, folder, missing, outside, nested, symlink.\n\n## Test quality\n\nThe tests are behavioral: the \"absent unchanged\" test asserts exact argv tail and absence of the flag; the \"valid\" test asserts real-path preservation and pinned extraArgs; rejection tests assert specific problem-message regexes, so a broken implementation that silently accepted would fail. Error paths are covered well.\n\n## Regressions\n\n`mcpConfigPath` is a new optional property on `LaunchPlan`; the argv array is only extended conditionally, so existing callers of `claudeArgv` and `checkLaunchSpec` see identical output when the field is absent. No renamed/removed exports.\n\n## Overall assessment\n\nThe change is a faithful, well-tested implementation of the spec; the only findings are minor test-skip hygiene and a pattern assumption shared with existing code. Ship-as-is.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "- **Category** test\n- **Severity** low\n- **File:line** `server/src/external/assistant-start/launch-spec-check.test.ts:220`\n- **Finding** The symlink test catches every fixture-creation error and returns successfully. On Windows accounts without symlink privileges, the test passes without calling `checkLaunchSpec`, so a regression that accepts symlinks could go undetected.\n- **Suggestion** Add a deterministic test that mocks `lstat` to report a symbolic link and asserts refusal. Keep the real-filesystem test and explicitly skip it for known privilege errors while rethrowing unexpected errors.\n\n**Overall assessment \u2014 ship-as-is.** The supplied diff implements the optional field, preserves the existing flags and contract version, and documents the WebUI-first rollout. Local repository access was blocked, so I reviewed the supplied diff and did not run the tests or verify callers outside it.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-09-mcp-config-path",
+    "at": "2026-12-09T10:16:52.934073+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "approve"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=approve"
+  }
+}

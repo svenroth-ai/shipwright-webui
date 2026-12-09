@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-09-mcp-config-path",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T10:08:33.340476+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T10:17:25.023034+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/assistant-start/launch-spec-check.ts",
+          "line": 196,
+          "finding": "Catalog D (duplication). The new mcpConfigPath block is the third copy of the same check sequence: plainString, then lstat (refusing a link or a non-file), then real(), then same(path.dirname(x), settingsDir). The other two copies are settingsPath at lines 175-179 and shimPath at 188-194. The spec asks for 'the exact same' checks as settingsPath. Three hand-copied blocks satisfy that by copying, not by construction, so the next change to one of them can quietly drift from the others.",
+          "suggestion": "Non-blocking. Extract a local `regularFileInSettingsDir(given, what)` next to `real` that returns the real path, and call it for settingsPath, shimPath (then add the .lwcli suffix check) and mcpConfigPath. It saves about 5 LOC. The refusal texts and all existing assertions stay the same, so the tests stay green.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/launch-spec-check.test.ts",
+          "line": 133,
+          "finding": "The relative-path case accepts either `/not an absolute path|does not exist/`. The cause: `lstat(given)` runs on the relative path, resolved against the server's working folder, before `real()` checks `path.isAbsolute`. So the refusal reason depends on whether a file named task.mcp.json happens to exist in the process cwd. The value is refused either way, but the test does not pin which rule refused it. The settingsPath code has the same ordering.",
+          "suggestion": "Optional. Check `path.isAbsolute(given)` before the lstat in the new block, then tighten the test to /not an absolute path/.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/launch-spec-check.test.ts",
+          "line": 144,
+          "finding": "The link-rejection test returns early and passes when the account cannot create symlinks, which is common on Windows dev machines without Developer Mode. On those machines the 'refuses a link' acceptance case is never exercised, and nothing in the output shows that.",
+          "suggestion": "Use `it.skipIf(!canSymlink)` with a probe done once in beforeAll, so a run without the privilege shows up as skipped and not as passed. Or inject the `lstat` dep (LaunchSpecFsDeps already allows that) and return isSymbolicLink()=true, which makes the case deterministic everywhere.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "server/src/vendor/leadwright/leadwright-cli-contract.json",
+          "line": 255,
+          "finding": "The vendored contract is edited ahead of upstream. It no longer matches the recorded VENDORED_LEADWRIGHT_REVISION (51c880e). This is deliberate: it is documented in leadwright-vendor-revision.ts, and the contract test fails if the next copy from Leadwright drops the field. Until the Leadwright side lands the same wording, though, the 'vendored from revision X' statement is only partly true, and a byte-diff against upstream will show drift.",
+          "suggestion": "Accepted as documented. Make sure a matching Leadwright iterate lands the identical field and wording (the contract test's regexes 'WebUI ships first' and 'ignores an unknown reply field silently' must match the upstream text), then re-vendor and bump the revision.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/assistant-start/launch-spec-check.test.ts",
+          "line": 168,
+          "finding": "The blank line between the last two `it` blocks is missing, unlike the rest of the describe block.",
+          "suggestion": "Add a blank line before `// @covers FR-01.10` at line 169.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T10:25:17.989114+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "Correctness against the spec: mcpConfigPath is optional and absent produces a byte-identical argv (tested). When present, it gets the same lstat link/regular-file check, realpath and direct-parent containment as settingsPath. Non-string, empty, multi-line, null and array values are refused through plainString with the same Refused error class. The file is never read. --mcp-config <path> is appended last, also in resume mode. --strict-mcp-config and the pinned extraArgs are unchanged. The contract documents the field, the WebUI-first rollout and the silent-ignore risk, with no contractVersion bump, which is consistent with the contract's own evolution rule. Security: the new trust surface (MCP servers in the file, and mcp__ tools named in allowedTools) is explicitly assigned to the launcher, and the code comment and contract text both say so. The check-then-launch TOCTOU window equals the existing settingsPath one, so it is not a new finding. All findings are low and non-bl […truncated]"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/external/assistant-start/launch-spec-check.ts",
+          "line": null,
+          "finding": "Claim under doubt: mcpConfigPath can only name a regular, non-link file directly inside the task settings folder — A hard link passes every check. `lstat(given).isSymbolicLink()` is false and `isFile()` is true for a hard link (server/src/external/assistant-start/launch-spec-check.ts:200), and `realpath` returns the path inside the folder, so the `dirname` containment check at :202 passes too. A hard link at `<leadsRoot>/.task-settings/x.mcp.json` whose second name sits in a folder a session can write (its work folder or a writeRoot) lets that session rewrite the MCP file later. Because an MCP file names stdio server commands, the rewrite runs code outside the shell gate at the next start or resume. The contract wording 'a regular file (no link)' in server/src/vendor/leadwright/leadwright-cli-contract.json:60 and the header at launch-spec-check.ts:41 therefore overstate the guarantee. Making the link needs write access to the settings folder, which is the launcher's, so this falls in the same trust class as settingsPath. The defect is only the wording, unless the fix below is cheap.",
+          "suggestion": "Either refuse `nlink > 1` (add `nlink` to the LaunchSpecFsDeps lstat shape and apply it to settingsPath, shimPath and mcpConfigPath alike), or change 'no link' to 'no symbolic link or junction; a hard link is not detected, same trust as settingsPath' in the header and in the contract text.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/external/assistant-start/launch-spec-check.ts",
+          "line": null,
+          "finding": "Claim under doubt: the file the WebUI checked is the file Claude Code loads, and checking reaches nothing outside the folder — (a) Time of check versus time of use: the check (launch-spec-check.ts:199-202) runs before `refreshRowFromDisk`, `claimStartSlot` and the pty spawn (start-route.ts:223-254). A writer in `.task-settings` can swap the file for a symbolic link to any file in that window, and Claude Code follows it. (b) `lstat(given)` runs before both the absolute-path check and the containment check, so a reply naming a `\\\\host\\share\\x.json` UNC path makes the server open an SMB connection, and send its Windows credentials, before the refusal. Both patterns already exist for settingsPath (:176) and shimPath (:190), and both need a compromised launcher or a writer in the settings folder, so this addition does not open them. It does carry them into a file that Claude Code executes rather than just reads.",
+          "suggestion": "A written rebuttal that cites the launcher-trust decision is enough. Optional hardening: test that the path, compared by text alone, lies inside the expected settings folder before any lstat or realpath call, for all three paths.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T10:25:54.880962+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "server/src/external/assistant-start/launch-spec-check.test.ts` (symlink test)",
+          "line": null,
+          "finding": "The link test does `catch { return; }` when symlink creation fails — on a Windows account without symlink privilege the test body is skipped and passes vacuously, so the \"refuses a link\" behavior may never actually be exercised on those machines.",
+          "suggestion": "At minimum log/annotate the skip explicitly (e.g. `return void console.warn(...)`), or fall back to testing the lstat-symlink branch via a junction/other means where possible. The in-code comment mitigates this, so it is minor.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug |",
+          "file": "server/src/external/assistant-start/launch-spec-check.ts` (~new line in the mcpConfigPath block)",
+          "line": null,
+          "finding": "const mcpStat = await lstat(given).catch(() => refuse(...))` relies on `refuse` throwing. If `refuse` ever returned a value instead of throwing, `mcpStat.isSymbolicLink()` would crash on a non-object. This mirrors the existing `real(given, \"shimPath\")` pattern, so it is presumably safe, but worth confirming once.",
+          "suggestion": "No change needed if `refuse` is `never`-typed; if so, nothing to do.",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T10:17:17.648783+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: test | Severity: low\n- File: `server/src/external/assistant-start/launch-spec-check.test.ts` (symlink test)\n- Finding: The link test does `catch { return; }` when symlink creation fails — on a Windows account without symlink privilege the test body is skipped and passes vacuously, so the \"refuses a link\" behavior may never actually be exercised on those machines.\n- Suggestion: At minimum log/annotate the skip explicitly (e.g. `return void console.warn(...)`), or fall back to testing the lstat-symlink branch via a junction/other means where possible. The in-code comment mitigates this, so it is minor.\n\n- Category: bug | Severity: low (verification, not a confirmed defect)\n- File: `server/src/external/assistant-start/launch-spec-check.ts` (~new line in the mcpConfigPath block)\n- Finding: `const mcpStat = await lstat(given).catch(() => refuse(...))` relies on `refuse` throwing. If `refuse` ever returned a value instead of throwing, `mcpStat.isSymbolicLink()` would crash on a non-object. This mirrors the existing `real(given, \"shimPath\")` pattern, so it is presumably safe, but worth confirming once.\n- Suggestion: No change needed if `refuse` is `never`-typed; if so, nothing to do.\n\n## Spec compliance check\n\n- Containment, symlink, regular-file, existence, string checks: implemented and match the settingsPath pattern (lstat → no symlink → regular file → realpath → dirname comparison). ✅\n- `--mcp-config <path>` appended after all existing flags, `--strict-mcp-config` and pinned extraArgs unchanged: ✅ (verified by the argv-ordering test).\n- Absent field → byte-identical argv and plan shape: ✅ (spread-conditional keeps the key off the plan).\n- Never read/log content: ✅ (only stat/realpath; the SENTINEL test guards it).\n- Contract documentation, no version bump (per the vendored rule), WebUI-first note: ✅ in the JSON and covered by the contract test.\n- Tests-first coverage of absent / valid / each rejection: ✅ all rejection classes cover […truncated]\n\n[openai] - **Category** test\n- **Severity** low\n- **File:line** `server/src/external/assistant-start/launch-spec-check.test.ts:220`\n- **Finding** The symlink test catches every fixture-creation error and returns successfully. On Windows accounts without symlink privileges, the test passes without calling `checkLaunchSpec`, so a regression that accepts symlinks could go undetected.\n- **Suggestion** Add a deterministic test that mocks `lstat` to report a symbolic link and asserts refusal. Keep the real-filesystem test and explicitly skip it for known privilege errors while rethrowing unexpected errors.\n\n**Overall assessment — ship-as-is.** The supplied diff implements the optional field, preserves the existing flags and contract version, and documents the WebUI-first rollout. Local repository access was blocked, so I reviewed the supplied diff and did not run the tests or verify callers outside it.\n\nSHIPWRIGHT_VERDICT: approve",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T10:24:52.454250+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T10:17:25.366785+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T10:17:25.711362+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

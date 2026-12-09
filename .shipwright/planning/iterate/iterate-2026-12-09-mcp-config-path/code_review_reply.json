@@ -1,0 +1,46 @@
+{
+  "section": "iterate-2026-12-09-mcp-config-path",
+  "review": [
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "server/src/external/assistant-start/launch-spec-check.ts",
+      "line": 196,
+      "finding": "Catalog D (duplication). The new mcpConfigPath block is the third copy of the same check sequence: plainString, then lstat (refusing a link or a non-file), then real(), then same(path.dirname(x), settingsDir). The other two copies are settingsPath at lines 175-179 and shimPath at 188-194. The spec asks for 'the exact same' checks as settingsPath. Three hand-copied blocks satisfy that by copying, not by construction, so the next change to one of them can quietly drift from the others.",
+      "suggestion": "Non-blocking. Extract a local `regularFileInSettingsDir(given, what)` next to `real` that returns the real path, and call it for settingsPath, shimPath (then add the .lwcli suffix check) and mcpConfigPath. It saves about 5 LOC. The refusal texts and all existing assertions stay the same, so the tests stay green."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "server/src/external/assistant-start/launch-spec-check.test.ts",
+      "line": 133,
+      "finding": "The relative-path case accepts either `/not an absolute path|does not exist/`. The cause: `lstat(given)` runs on the relative path, resolved against the server's working folder, before `real()` checks `path.isAbsolute`. So the refusal reason depends on whether a file named task.mcp.json happens to exist in the process cwd. The value is refused either way, but the test does not pin which rule refused it. The settingsPath code has the same ordering.",
+      "suggestion": "Optional. Check `path.isAbsolute(given)` before the lstat in the new block, then tighten the test to /not an absolute path/."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "server/src/external/assistant-start/launch-spec-check.test.ts",
+      "line": 144,
+      "finding": "The link-rejection test returns early and passes when the account cannot create symlinks, which is common on Windows dev machines without Developer Mode. On those machines the 'refuses a link' acceptance case is never exercised, and nothing in the output shows that.",
+      "suggestion": "Use `it.skipIf(!canSymlink)` with a probe done once in beforeAll, so a run without the privilege shows up as skipped and not as passed. Or inject the `lstat` dep (LaunchSpecFsDeps already allows that) and return isSymbolicLink()=true, which makes the case deterministic everywhere."
+    },
+    {
+      "severity": "low",
+      "category": "architecture",
+      "file": "server/src/vendor/leadwright/leadwright-cli-contract.json",
+      "line": 255,
+      "finding": "The vendored contract is edited ahead of upstream. It no longer matches the recorded VENDORED_LEADWRIGHT_REVISION (51c880e). This is deliberate: it is documented in leadwright-vendor-revision.ts, and the contract test fails if the next copy from Leadwright drops the field. Until the Leadwright side lands the same wording, though, the 'vendored from revision X' statement is only partly true, and a byte-diff against upstream will show drift.",
+      "suggestion": "Accepted as documented. Make sure a matching Leadwright iterate lands the identical field and wording (the contract test's regexes 'WebUI ships first' and 'ignores an unknown reply field silently' must match the upstream text), then re-vendor and bump the revision."
+    },
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "server/src/external/assistant-start/launch-spec-check.test.ts",
+      "line": 168,
+      "finding": "The blank line between the last two `it` blocks is missing, unlike the rest of the describe block.",
+      "suggestion": "Add a blank line before `// @covers FR-01.10` at line 169."
+    }
+  ],
+  "notes": "Correctness against the spec: mcpConfigPath is optional and absent produces a byte-identical argv (tested). When present, it gets the same lstat link/regular-file check, realpath and direct-parent containment as settingsPath. Non-string, empty, multi-line, null and array values are refused through plainString with the same Refused error class. The file is never read. --mcp-config <path> is appended last, also in resume mode. --strict-mcp-config and the pinned extraArgs are unchanged. The contract documents the field, the WebUI-first rollout and the silent-ignore risk, with no contractVersion bump, which is consistent with the contract's own evolution rule. Security: the new trust surface (MCP servers in the file, and mcp__ tools named in allowedTools) is explicitly assigned to the launcher, and the code comment and contract text both say so. The check-then-launch TOCTOU window equals the existing settingsPath one, so it is not a new finding. All findings are low and non-blocking. Architecture rules check: .shipwright/agent_docs/conventions.md exists but has no shipwright:architecture-rules block, so no rules were declared or checked. No external LLM review was run from this agent."
+}

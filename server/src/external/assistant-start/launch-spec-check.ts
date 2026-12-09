@@ -38,7 +38,7 @@
  *     required with the Bash rule; `extraArgs`
  *     is exactly `--strict-mcp-config --setting-sources user` (pinned: a
  *     Leadwright that widens the perimeter needs a WebUI change first);
- *     `mcpConfigPath` is optional: when present it is a regular file (no link)
+ *     `mcpConfigPath` is optional: when present it is a regular file (no symbolic link or junction; a hard link is not detected, the same trust as `settingsPath`)
  *     directly inside the task settings folder, checked like `settingsPath`, and
  *     is never read here; `--strict-mcp-config` stays, so it is the only MCP
  *     server file a session loads. The WebUI does NOT bound what the servers in that

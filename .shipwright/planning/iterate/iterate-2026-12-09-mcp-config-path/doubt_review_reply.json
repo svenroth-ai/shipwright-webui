@@ -1,0 +1,24 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "cross-plugin contract (vendored Leadwright CLI contract) + new process-argument surface (an MCP config file that names commands Claude Code will start)",
+  "doubts": [
+    {
+      "severity": "low",
+      "lens": "boundary & contract",
+      "claim_under_doubt": "mcpConfigPath can only name a regular, non-link file directly inside the task settings folder",
+      "disproof_attempt": "A hard link passes every check. `lstat(given).isSymbolicLink()` is false and `isFile()` is true for a hard link (server/src/external/assistant-start/launch-spec-check.ts:200), and `realpath` returns the path inside the folder, so the `dirname` containment check at :202 passes too. A hard link at `<leadsRoot>/.task-settings/x.mcp.json` whose second name sits in a folder a session can write (its work folder or a writeRoot) lets that session rewrite the MCP file later. Because an MCP file names stdio server commands, the rewrite runs code outside the shell gate at the next start or resume. The contract wording 'a regular file (no link)' in server/src/vendor/leadwright/leadwright-cli-contract.json:60 and the header at launch-spec-check.ts:41 therefore overstate the guarantee. Making the link needs write access to the settings folder, which is the launcher's, so this falls in the same trust class as settingsPath. The defect is only the wording, unless the fix below is cheap.",
+      "file": "server/src/external/assistant-start/launch-spec-check.ts",
+      "what_would_resolve_it": "Either refuse `nlink > 1` (add `nlink` to the LaunchSpecFsDeps lstat shape and apply it to settingsPath, shimPath and mcpConfigPath alike), or change 'no link' to 'no symbolic link or junction; a hard link is not detected, same trust as settingsPath' in the header and in the contract text."
+    },
+    {
+      "severity": "low",
+      "lens": "concurrency & ordering",
+      "claim_under_doubt": "the file the WebUI checked is the file Claude Code loads, and checking reaches nothing outside the folder",
+      "disproof_attempt": "(a) Time of check versus time of use: the check (launch-spec-check.ts:199-202) runs before `refreshRowFromDisk`, `claimStartSlot` and the pty spawn (start-route.ts:223-254). A writer in `.task-settings` can swap the file for a symbolic link to any file in that window, and Claude Code follows it. (b) `lstat(given)` runs before both the absolute-path check and the containment check, so a reply naming a `\\\\host\\share\\x.json` UNC path makes the server open an SMB connection, and send its Windows credentials, before the refusal. Both patterns already exist for settingsPath (:176) and shimPath (:190), and both need a compromised launcher or a writer in the settings folder, so this addition does not open them. It does carry them into a file that Claude Code executes rather than just reads.",
+      "file": "server/src/external/assistant-start/launch-spec-check.ts",
+      "what_would_resolve_it": "A written rebuttal that cites the launcher-trust decision is enough. Optional hardening: test that the path, compared by text alone, lies inside the expected settings folder before any lstat or realpath call, for all three paths."
+    }
+  ],
+  "summary": "2 low doubts, no high or medium. I tried to break the change along all four lenses and found no failure. Path tricks: a wrong-case, 8.3 or trailing-dot name either resolves into the folder or is refused, because fs/promises realpath returns the long canonical name and samePlace compares without regard to case on win32. A sub-folder, junction or symbolic link at the last component, a device name, a relative path and an empty or multi-line value are refused. Injection: the path cannot start with '-' because it is absolute after realpath, Windows filenames cannot contain a double quote, no shell is used because claude.exe is run directly with an argv array, and assertArgvSurvivesWindows covers the new elements. The variadic --mcp-config is the last argument in both start and resume, and the --plugin-dir and --setting-sources values before it stop at the flag. With the field absent, the spread adds nothing, the key is not in the plan, and the tests cover the identical command line. Contract: no version bump, consistent with the vendored evolution rule, and the coupling to the vendored copy is documented in server/src/types/leadwright-vendor-revision.ts. Remaining doubts: hard links are not caught by the 'no link' check, and the existing time-of-check and UNC-before-containment ordering now also applies to a file Claude Code executes. Both sit inside the decided launcher-trust class; fix the wording or rebut before commit."
+}
