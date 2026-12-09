@@ -142,7 +142,7 @@ test.describe("accessibility audit", { tag: ["@FR-01.38"] }, () => {
     test.describe(`@${size}`, () => {
       test.use({ ...SIZES[size], reducedMotion: "reduce" }); // the primary user's everyday state
       for (const base of SCREENS()) {
-        test(`${base.name}: axe finds nothing serious, every control is reachable with a visible focus`, async ({ page }) => {
+        test(`${base.name} @${size}: axe finds nothing serious, every control is reachable with a visible focus`, async ({ page }) => {
           test.setTimeout(120_000);
           const url = base.url.replace("TASK", task.taskId).replace("PROJECT", project.projectId);
           await page.goto(url);
@@ -174,7 +174,7 @@ test.describe("accessibility audit", { tag: ["@FR-01.38"] }, () => {
     });
   }
 
-  test("an open dialog holds focus and Escape closes it, returning focus to its trigger", async ({ page }) => {
+  test("an open dialog holds focus and Escape closes it", async ({ page }) => {
     await page.setViewportSize(SIZES["1440"].viewport);
     await page.goto("/");
     await main(page);
