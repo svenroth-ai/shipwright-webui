@@ -1,0 +1,89 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-09-mcp-config-path",
+    "date": "2026-12-09",
+    "unit": {
+      "skipped": 0,
+      "passed": 6113,
+      "status": "passed",
+      "total": 6113
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "not_run"
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "enumeration_basis": {
+        "covered_acs": 0,
+        "acs": 0
+      },
+      "status": "complete",
+      "behaviors": [
+        {
+          "disposition": "tested",
+          "evidence": "launch-spec-check.test.ts keeps-todays-plan and claude-launch.test.ts byte-identical PASSED",
+          "behavior": "absent mcpConfigPath leaves the plan and the claude command line unchanged"
+        },
+        {
+          "disposition": "tested",
+          "evidence": "launch-spec-check.test.ts accepts-a-regular-file and claude-launch.test.ts appends-after-every-flag PASSED",
+          "behavior": "a valid in-folder file is accepted and --mcp-config <real path> is appended last, also on resume, with --strict-mcp-config kept"
+        },
+        {
+          "disposition": "tested",
+          "evidence": "launch-spec-check.test.ts mcpConfigPath rejection cases PASSED (link case returns early where symlinks are not permitted)",
+          "behavior": "refusal of a file outside the folder, in a sub-folder, a folder, a missing file, a relative path and a link"
+        },
+        {
+          "disposition": "tested",
+          "evidence": "launch-spec-check.test.ts non-string rejection cases PASSED",
+          "behavior": "refusal of a value that is not a plain one-line string (number, null, array, object, boolean, empty, multi-line)"
+        },
+        {
+          "disposition": "tested",
+          "evidence": "launch-spec-check.test.ts sentinel cases (outside file and accepted in-folder file) PASSED",
+          "behavior": "the file content is never read or named in a plan or a refusal"
+        },
+        {
+          "disposition": "tested",
+          "evidence": "leadwright-cli-client.contract.test.ts mcpConfigPath contract case PASSED",
+          "behavior": "vendored contract documents the optional field and the WebUI-first rollout and keeps contractVersion 2"
+        }
+      ],
+      "counts": {
+        "tested": 6,
+        "untestable": 0,
+        "testable": 6,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "tests_run": 66,
+      "surface": "cli",
+      "runner": "node server/node_modules/vitest/vitest.mjs run --root server (the three affected test files)",
+      "timestamp": "2026-12-09T10:38:55Z",
+      "run_id": "iterate-2026-12-09-mcp-config-path",
+      "exit_code": 0,
+      "evidence_path": ".shipwright/runs/iterate-2026-12-09-mcp-config-path/surface_verification.log"
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-09-mcp-config-path",
+    "commit": "41d2e8da690566d12da5bd656617c58407676384",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

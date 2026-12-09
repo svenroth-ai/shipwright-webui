@@ -1,0 +1,1 @@
+A launcher reply may carry one optional mcpConfigPath (a regular file inside the task settings folder); the work session then starts with --mcp-config for that file and still loads no other MCP server.

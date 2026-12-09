@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-09-mcp-config-path",
+  "date": "2026-12-09",
+  "section": "Iterate - feature: optional mcpConfigPath in the launch reply",
+  "title": "Optional mcpConfigPath launch-reply field",
+  "context": "The start route pinned extraArgs and allowed no MCP server file; a launcher needs to pass one server file to a work session.",
+  "decision": "Add one optional reply field mcpConfigPath, checked like settingsPath (regular file, no link, directly inside the task settings folder, never read) and appended as --mcp-config after the existing flags; --strict-mcp-config stays.",
+  "consequences": "Absent field is byte-identical. contractVersion stays 2: an optional reply field does not bump it, and a bump would make this WebUI refuse every launcher reply. A launcher sending the field to an older WebUI is ignored silently, so the WebUI ships first. The WebUI does not bound MCP tool grants; the launcher does.",
+  "rationale": "Same trust class as the settings file the launcher already supplies.",
+  "rejected": "Bumping contractVersion to 3; refusing mcp__ tool names; binding the file name to the task.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}
