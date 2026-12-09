@@ -10,5 +10,7 @@
   "rejected": "A Leadwright-side counter (new write surface), a client-side count from the Inbox list (incomplete history), doing nothing.",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-05-9-trust-indicator.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-05-9-trust-indicator.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

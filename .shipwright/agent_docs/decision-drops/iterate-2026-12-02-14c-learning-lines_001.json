@@ -10,5 +10,7 @@
   "rejected": "A whole-list replace route (weaker conflict detection); keeping file writes for learnings; deleting the PUT (a contract break).",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-14c-learning-lines-learning-lines.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-14c-learning-lines-learning-lines.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"251 bullets, one ledger row each (127 rule, 120 model delete, 4 prepass delete); architecture.md 69653 bytes < 80000; no history bullet left; check --base HEAD~1 green."},
+{"name":"Error Handling","verdict":"n/a","note":"Documentation only, no code path."},
+{"name":"Security Basics","verdict":"pass","note":"No secrets or machine paths added; security invariants (sandbox, claim perimeter, session-file boundary) were kept as rules, not dropped."},
+{"name":"Test Quality","verdict":"n/a","note":"No code change; F0 suite runs unchanged and e2e only name architecture.md as a document."},
+{"name":"Performance Basics","verdict":"pass","note":"Always-loaded Layer-1 doc shrinks from 140147 to 69653 bytes."},
+{"name":"Naming & Structure","verdict":"pass","note":"Standing rules grouped under topic headings, one line per rule, no ADR or run-id anchored history line; See also and section 6 text updated to match."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Producer: the old distillation tool wrote the doc and 18 applied inbox records; consumers: ShipsLog docs panel and noted_runs read the doc as markdown; round trip probe: check_ledger plus rule-line presence green."},
+{"name":"Test Hygiene Probe","verdict":"n/a","note":"No tests added or edited."}
+]}

@@ -10,5 +10,7 @@
   "rejected": "An accordion on one page (keeps the long scroll); a sheet per card (no address, no browser Back); a second set of phone cards (two copies to keep equal).",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-08-9-settings-diag-more-phone-settings-list.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-08-9-settings-diag-more-phone-settings-list.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

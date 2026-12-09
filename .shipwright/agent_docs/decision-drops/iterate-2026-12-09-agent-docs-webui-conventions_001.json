@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-09-agent-docs-webui-conventions",
+  "date": "2026-12-09",
+  "section": "Iterate — change: distil conventions.md",
+  "title": "Distil conventions.md to current-state rules (agent-docs step 2)",
+  "context": "conventions.md was 128375 bytes, over the 80000-byte agent-doc ceiling, because 322 dated history bullets sat under Learnings and Convention Updates.",
+  "decision": "Each dated bullet got one disposition in a committed ledger (219 kept as one-line rules in a Distilled rules section, 103 deleted as duplicates, decision titles or tool quirks owned elsewhere); the doc is now about 63000 bytes.",
+  "consequences": "History lives in the decision log and git; the doc holds rules only, so every agent context load is smaller and no rule was dropped without a ledger row.",
+  "rationale": "",
+  "rejected": "",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

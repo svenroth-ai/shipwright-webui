@@ -1,0 +1,7 @@
+{"review":[
+{"severity":"high","category":"correctness","finding":"Kept rule on standalone projects contradicted the central-data rule","disposition":"accepted-and-fixed"},
+{"severity":"medium","category":"correctness","finding":"Paste path rule stated the old default","disposition":"accepted-and-fixed"},
+{"severity":"medium","category":"correctness","finding":"'regressed four times' changed a fact","disposition":"accepted-and-fixed"},
+{"severity":"low","category":"readability","finding":"One rule joins two lessons; some rules in a neighbouring group","disposition":"rejected-with-reason: grouping is cosmetic and keyword-derived; the single-line rule is kept 1:1 with its ledger row"},
+{"severity":"low","category":"correctness","finding":"ADR anchor and canary dropped from two rewrites","disposition":"accepted-and-fixed"}
+]}

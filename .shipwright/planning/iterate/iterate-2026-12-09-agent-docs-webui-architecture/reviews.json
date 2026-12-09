@@ -1,0 +1,211 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-09-agent-docs-webui-architecture",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T16:25:24.272883+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T16:39:08.502804+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "runner",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 9,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "correctness",
+          "file": ".shipwright/agent_docs/architecture.md",
+          "line": 156,
+          "finding": "Contradiction inside the doc: Data Flow section 4 still says the run mode is 'absent->`multi_session` via `resolveRunMode`', but the new rule line 272 says `DEFAULT_RUN_MODE` is `standalone`. The code agrees with line 272: server/src/types/run-config-v2.ts:82 has `DEFAULT_RUN_MODE = \"standalone\"`, and resolveRunMode (line 244) returns it for an absent or unrecognised mode. An agent reading section 4 gets the wrong fallback. R4 says rule lines must not contradict each other, and the distillation added the line that conflicts with this pre-existing text.",
+          "suggestion": "Fix section 4 to read 'absent or unrecognised -> `standalone` (`DEFAULT_RUN_MODE`, not a drivable run) via `resolveRunMode`'. Then remove the DEFAULT_RUN_MODE half of line 272, or move it next to section 4.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": ".shipwright/agent_docs/architecture.md",
+          "line": 162,
+          "finding": "The section 6 heading still says 'Write surfaces (the complete set)', but the edited intro (line 164) now calls the list a 'base write set' and sends the reader to 'the lines of the same name under Standing rules'. That pointer is vague: no lines are named 'Org' or 'Reminders'. The write lines sit in 6+ subsections (Write surfaces, Tasks and board, Reminders, Org and leads, Campaigns, Security and CI). The pointer also leaves out write surfaces the doc does name: `core/stack-profiles-create.ts` (line 289), `assistant-work-ledger.json` and `assistant-answer-items.jsonl` (section 1), `operator-route-audit.jsonl` (line 370), `task.missionContext` (line 336) and `decisions-rejected.md` (line 355). An agent checking whether a change adds a new write surface would miss these.",
+          "suggestion": "Drop '(the complete set)' from the heading. In the intro, name the Standing-rules subsections (Write surfaces, Tasks and board, Reminders, Org and leads, Campaigns, Security and CI, Preview and profiles), plus section 1 for the assistant ledgers. Alternatively, put one pointer line per extra write surface under '### Write surfaces' in Standing rules so that subsection becomes the full index.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "readability",
+          "file": ".shipwright/agent_docs/architecture.md",
+          "line": 361,
+          "finding": "This rule line cannot be understood without the history it replaced. 'Reject reuses this WebUI's own audit record under another reason' (reuses it how, and which reason?) and 'window rows key on (timestamp, lead, ordinal) with a digest-bound status' (no 'window' is defined anywhere in the doc) are unclear. The line also packs three unrelated rules: the reject audit, the confusables fold and the window keys. Line 370 has the same problem: 'refuses a daemon config whose `leadsRoot` or `sdkSessionsPath` disagree' does not say what they disagree with.",
+          "suggestion": "Split line 361 into one line per rule and name the subject of each (for example 'Reject of an entry that a countersign already audited reuses that audit record with reason X'). Say which window is meant. In line 370, name the comparison target (for example 'disagrees with the WebUI's own registryDir and sdk-sessions path').",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "readability",
+          "file": ".shipwright/agent_docs/architecture.md",
+          "line": 234,
+          "finding": "Several lines join unrelated rules with ';' or a second sentence, which breaks the 'one line per rule, grouped by area' promise in the preamble (line 209). Line 234 adds a Triage rule (`GET /api/triage/:projectId` open-only unless `?status=all`) to a task-states rule under 'Tasks and board'. Line 272 joins ListLoadErrorState with DEFAULT_RUN_MODE. Line 239 joins three rules: poFeedback, leadParentTaskId and ?tag=. Line 372 hides an Origin/Sec-Fetch-Site security rule at the end of an approvals line. Line 250 joins the teardown suffix with WS reconnect.",
+          "suggestion": "Split each into separate lines and move each to its area: the triage open-only filter to '### Triage', the DEFAULT_RUN_MODE rule to section 4, and the Sec-Fetch-Site/null-origin rule to its own line next to the operator-route-guard line (368).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": ".shipwright/agent_docs/architecture.md",
+          "line": 287,
+          "finding": "Duplicated rules. `POST /api/adopt/scan` is read-only is stated in both lines 287 and 288. The design-gate iframe sandboxing is stated at line 278 and again at line 283, and also in section 6 (line 174) and section 9. The draft->active flip and the campaign dismiss quittance (lines 307 and 311) repeat section 6 bullets 172-173. The win32 resolver is described at line 222 (Server and network) and again at line 292 (Preview and profiles).",
+          "suggestion": "Keep each rule once. Drop the adopt/scan clause from line 288. Merge lines 278 and 283. Shorten lines 307 and 311 to pointers or delete the restated part. Put lines 222 and 292 next to each other.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": ".shipwright/agent_docs/architecture.md",
+          "line": 222,
+          "finding": "Some rule lines are worded as history rather than current state, the style the distillation was meant to remove: 'their `nosemgrep` suppressions were deleted rather than registered' (222), 'replaced the claim chip' (246), 'Manual launches are unchanged' (243, unchanged compared to what?), 'so the earlier heals are kept but never relied on' (258), 'the legacy lead wizard ... are removed' (369). The preamble (209) also mentions 'the dated update history', a list that no longer exists.",
+          "suggestion": "Reword as current-state constraints, for example 'carries no `nosemgrep` suppression', 'Manual launches arm no tool allow-list', 'Do not re-add the legacy lead wizard routes'. Reduce the preamble to 'Current-state rules, one per line, grouped by area; reasoning in decision_log.md (keyed by Run-ID:)'.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": ".shipwright/agent_docs/architecture.md",
+          "line": 393,
+          "finding": "Stale references in See also. The decision_log range says 'DEC-001 … ADR-263', but decision_log.md has ADRs up to at least ADR-299. The guide.md entry (line 390) says '718 lines', but docs/guide.md has 1348 lines. These are not part of this diff, but the doc is loaded on every run and the cleanup was a good moment to fix them.",
+          "suggestion": "Remove the hard-coded counts ('full ADR catalogue, see the file for the latest number'; drop '(718 lines)') so they cannot go stale again.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": ".shipwright/agent_docs/architecture.md",
+          "line": 150,
+          "finding": "Section 3 still frames the aggregator as 'three' kinds plus 'a FOURTH kind'. server/src/external/inbox/_types.ts defines nine kinds (phase_gate, codex_watcher, codex_approval, codex_error, assistant_session among them), and only phase_gate gets a Standing rule (line 321). The diff's edit from 'future fifth kind' to 'future kind' shows the count is known to be stale, yet 'FOURTH' was left in.",
+          "suggestion": "Change it to 'layers further written or derived kinds on top, among them `lead_question`', and add one line under '### Inbox' that lists the current kind union with its source file (`external/inbox/_types.ts`).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": ".shipwright/agent_docs/architecture.md",
+          "line": 141,
+          "finding": "Markdown structure: the '### 2.' heading (line 142) comes straight after the paragraph on line 141 with no blank line. The diff touched this spot (it removed the double blank above line 141) but left the missing blank in place.",
+          "suggestion": "Insert one blank line before '### 2. Reading transcripts'.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T16:36:35.643068+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "Architecture-rules check: `.shipwright/agent_docs/conventions.md` in the project root has no `shipwright:architecture-rules` block, so the rules check did not run. The diff only edits documentation; reducibility and security axes do not apply. I spot-checked the named files (resolve{NetworkProfile,TailscaleIp,ProxyTarget}.ts, claude-bin-resolver.ts, core/win32-spawn.ts, bootstrapper/lib/win32-spawn.mjs, cascade-delete-project-tasks.ts, claim-record-lock.ts, doc-bullets.ts, event-log-assemble.ts, org-cli-read-gate.ts, skill-check-ledger.ts): all exist. Line 222 says 'lib/win32-spawn.mjs'; the file is at bootstrapper/lib/, and the sentence's 'the bootstrapper (...)' context makes that clear enough. I did not run the external LLM review."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "boundary and contract",
+          "file": null,
+          "line": null,
+          "finding": "architecture.md line 264 read as always reconnect without the ADR-117 exception; rule still held in conventions.md and code.",
+          "suggestion": "Add the exception to line 264 (done by the implementer).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "reversibility",
+          "file": null,
+          "line": null,
+          "finding": "Ledger reason wrongly said helper no longer in server code.",
+          "suggestion": "Correct the ledger reason (done by the implementer).",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T16:39:03.080590+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_run",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T16:39:09.054492+00:00",
+      "disposition": "closed by reason_code diff-below-threshold",
+      "recorded_by": "runner",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "diff-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T16:33:40.667042+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T16:39:08.676841+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "runner",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T16:39:08.865048+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "runner",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

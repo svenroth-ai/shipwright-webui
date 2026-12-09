@@ -10,5 +10,7 @@
   "rejected": "Folder rename swap; copy-aside and restore; one folder per build chosen by the server; only correcting the message.",
   "commit": "",
   "architecture_impact": "data-flow",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-08-10-build-staging-build-staging.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-08-10-build-staging-build-staging.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

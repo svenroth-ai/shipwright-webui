@@ -1,0 +1,22 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-09-agent-docs-webui-drop-kinds",
+    "date": "2026-12-09",
+    "unit": {"status": "passed", "passed": 6202, "skipped": 0, "total": 6202},
+    "integration": {"status": "not_run"},
+    "pgtap": {"status": "not_run"},
+    "e2e": {"status": "not_run", "skipped": 0},
+    "design_fidelity": {"status": "not_run"},
+    "smoke": {"status": "not_run"},
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {"behavior": "every waiting decision drop carries a valid kind and exactly one replace answer", "disposition": "tested", "evidence": "server/src/test/decision-drops-kind.test.ts: 62 cases passed under f0.py (WSL)"},
+        {"behavior": "the aggregator reads every drop (is_finished_work) without error", "disposition": "tested", "evidence": "adr_answers.is_finished_work run over all 62 drops: 62 decision, 0 finished-work"}
+      ],
+      "counts": {"testable": 2, "tested": 2, "untestable": 0, "untested_testable": 0},
+      "enumeration_basis": {"acs": 0, "covered_acs": 0}
+    }
+  }
+}

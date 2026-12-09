@@ -10,5 +10,7 @@
   "rejected": "A conditional column write (needs a new API field); Undo for reopen or close moves (a column move cannot restore session state).",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

@@ -10,5 +10,7 @@
   "rejected": "Hide the wizard only; write leadwright.json directly under a lock; let each later unit build its own CLI call and guard; add secret reader and guard with their first caller.",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

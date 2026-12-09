@@ -10,5 +10,7 @@
   "rejected": "Line-level diff3 (a rejoined paragraph cannot be paired); source positions on editor nodes (deep change to the editor schema).",
   "commit": "",
   "architecture_impact": "none",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

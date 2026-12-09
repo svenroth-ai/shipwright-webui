@@ -10,5 +10,7 @@
   "rejected": "Leadwright writes into the session itself; watcher answers as inbox proposals only; do nothing in this campaign.",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-11-answer-route-watcher-answer-route.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-11-answer-route-watcher-answer-route.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

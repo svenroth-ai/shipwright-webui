@@ -10,5 +10,7 @@
   "rejected": "Generate the contract from a schema library; refuse to rewrite any corrupt task list; trust every *.ts.net origin or loopback on any port without Sec-Fetch-Site; match on the Host header (the Vite proxy rewrites it); count VITE_PORT as an own origin on a production server (no Vite in front).",
   "commit": "",
   "architecture_impact": "convention",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-4a3-start-contract-live-start-contract-and-live-gate.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-4a3-start-contract-live-start-contract-and-live-gate.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

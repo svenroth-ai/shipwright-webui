@@ -10,5 +10,7 @@
   "rejected": "A standing 60 s sweep (dropped after the architecture reviews); interrupted derived only on read (other servers and the daemon could not see it); a separate starting phase; killing the operator's pre-claim shell.",
   "commit": "",
   "architecture_impact": "data-flow",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-01-4a2-launch-once-liveness.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-01-4a2-launch-once-liveness.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

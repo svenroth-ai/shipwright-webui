@@ -10,5 +10,7 @@
   "rejected": "A separate wake store (Leadwright reads the task file); client-only hiding (every list would repeat it; reviewers asked for the server rule); idempotency for wake only (spec says any kind); widening /close with a token (the in-session task done has none).",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-05-4-wake-task.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-05-4-wake-task.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

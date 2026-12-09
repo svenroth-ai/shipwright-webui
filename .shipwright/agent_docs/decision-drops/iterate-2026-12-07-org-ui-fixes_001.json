@@ -10,5 +10,7 @@
   "rejected": "Browser test of the one page only (both external architecture reviewers preferred it); moving the route sheets into the global stylesheet.",
   "commit": "",
   "architecture_impact": "convention",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

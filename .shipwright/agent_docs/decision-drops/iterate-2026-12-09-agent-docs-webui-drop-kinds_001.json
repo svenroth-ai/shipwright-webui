@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-09-agent-docs-webui-drop-kinds",
+  "date": "2026-12-09",
+  "section": "Iterate - change: kind on every waiting decision drop",
+  "title": "Every waiting decision drop carries an explicit kind and replace answer",
+  "context": "49 of 62 waiting drops had no kind and no supersedes answer; a missing kind counts as a decision silently, and 5 drops marked finished-work held rules.",
+  "decision": "Add kind and supersedes_none to every waiting drop as a data-only edit, a table with one reason per drop, and a vitest guard that fails on a drop without both. All 62 are decisions.",
+  "consequences": "An independent opus doubt review found a standing rule in all 7 drops first judged finished-work, so all moved to decision and none is retired. Drops written later must give both answers or the guard fails.",
+  "rationale": "In doubt = decision; the rule check reads the decision, consequences, rationale and rejected fields, not only the title.",
+  "rejected": "Retiring the 7 finished-work candidates; leaving kind implicit.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

@@ -10,5 +10,7 @@
   "rejected": "A second phone editor component; the html data-width attribute (absent on /preview).",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-08-4-md-editor-phone-layout.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-08-4-md-editor-phone-layout.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

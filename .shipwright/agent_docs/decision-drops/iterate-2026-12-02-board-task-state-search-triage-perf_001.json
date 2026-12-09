@@ -10,5 +10,7 @@
   "rejected": "Extra values in the session state (code-set, cannot be hand-edited); tags only (no ordered, coloured workflow list); a second column source (violates DO-NOT #23); polling only the selected project on Triage (page aggregates all projects).",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-board-task-state-search-triage-perf-board-task-state.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-board-task-state-search-triage-perf-board-task-state.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

@@ -10,5 +10,7 @@
   "rejected": "A maintained JSON-schema library (ajv): no runtime dependency today and the subset refuses every keyword or form it does not implement. Whole-document validation: couples the WebUI to parts of the file it never reads.",
   "commit": "",
   "architecture_impact": "data-flow",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

@@ -10,5 +10,7 @@
   "rejected": "Refusing Done in /column (couples it to the session); deriving on the client from liveSession (a plain shell would hide Resume).",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

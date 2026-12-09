@@ -1,0 +1,1 @@
+- (2026-12-09) docs - when distilling a dated history list, check each kept rule against the code first: later bullets supersede earlier ones (a removed claim chip, a removed charter PUT), so a rule copied from an old bullet can already be false. [→ iterate-2026-12-09-agent-docs-webui-architecture]

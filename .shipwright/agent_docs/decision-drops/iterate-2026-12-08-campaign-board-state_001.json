@@ -10,5 +10,7 @@
   "rejected": "Reading the worktree instead of the main checkout (takes back progress on real data); a webui-owned finished record.",
   "commit": "",
   "architecture_impact": "data-flow",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

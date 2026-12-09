@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-09-agent-docs-webui-ceiling-blocking",
+  "date": "2026-12-09",
+  "section": "Iterate - change: agent doc size ceiling is blocking",
+  "title": "The always-loaded doc size ceiling blocks in this project",
+  "context": "The five always-loaded docs were distilled under the 80000-byte ceiling, but the checker only reported by default, so they could grow back unnoticed.",
+  "decision": "The project's iterate config sets agent_doc_ceiling.blocking to true, and a repo test asserts the switch stays on and that the in-repo docs fit 80000 bytes.",
+  "consequences": "A doc past 80000 working-copy bytes now fails the checker (exit 1) and the CI guard, so a doc must be distilled before it can grow past the ceiling.",
+  "rationale": "A limit that only reports is not held; blocking is the setting Shipwright itself uses and the docs have headroom (largest 72293 bytes).",
+  "rejected": "Leaving it report-only: the ceiling would erode again. Deriving the limit from Shipwright's config in the test: Shipwright is not checked out in this repo's CI.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

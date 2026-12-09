@@ -10,5 +10,7 @@
   "rejected": "Mint FR-01.81 for the Intent view; keep U9a's proposed owners; a separate mapping file.",
   "commit": "",
   "architecture_impact": "none",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

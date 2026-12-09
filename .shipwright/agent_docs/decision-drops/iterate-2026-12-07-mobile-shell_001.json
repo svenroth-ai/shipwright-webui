@@ -10,5 +10,7 @@
   "rejected": "A new global header above all pages; replacing desktop dropdowns and the desktop palette with sheets.",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

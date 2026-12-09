@@ -34,6 +34,12 @@
 # literal string no longer appears in source, so no allowlist entry is
 # needed for it; this note stays only so a future report of the finding
 # isn't re-investigated as unresolved.
+# False positive 3 (iterate-2026-12-09-agent-docs-webui-architecture): the
+# built-in `generic-api-key` rule fires on the `"run_key": "<run id>"` line
+# of two tool-generated doc-inbox routing records under
+# `.shipwright/agent_docs/decision-drops/routing/`. The two strings below are
+# iterate run ids, not credentials. Confirmed with Sven 2026-12-09. Scoped to
+# these exact strings only, not the directory or the rule.
 title = "shipwright-webui gitleaks config"
 
 [extend]
@@ -46,6 +52,8 @@ regexes = [
   '''cafebabe:deadbeef''',
   '''trg-e2emsngmaykjb2h''',
   '''trg-e2emsnhw2r2hy88''',
+  '''iterate-2026-12-02-6-approval-route''',
+  '''iterate-2026-12-05-5-go-executes''',
 ]
 # Belt-and-suspenders: any finding whose secret contains these known
 # non-secret placeholders/fixture IDs is treated as a non-secret regardless
@@ -55,4 +63,6 @@ stopwords = [
   "deadbeef",
   "trg-e2emsngmaykjb2h",
   "trg-e2emsnhw2r2hy88",
+  "iterate-2026-12-02-6-approval-route",
+  "iterate-2026-12-05-5-go-executes",
 ]
