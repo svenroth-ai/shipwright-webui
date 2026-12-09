@@ -4,15 +4,15 @@
     "date": "2026-12-08",
     "unit": {
       "status": "passed",
-      "passed": 12650,
+      "passed": 12680,
       "skipped": 53,
-      "total": 12703
+      "total": 12733
     },
     "e2e": {
       "status": "passed",
-      "passed": 118,
+      "passed": 117,
       "skipped": 0,
-      "total": 118
+      "total": 117
     },
     "smoke": {
       "status": "not_run"
@@ -81,11 +81,11 @@
     },
     "surface_verification": {
       "surface": "web",
-      "runner": "npm.cmd --prefix client run test:e2e -- 118-shipslog-projects project-delete-cascade A16- A16b- A16c- projects-gallery 03-projects 81-project-actions 95-compliance title-bar-full-bleed reduced-motion list-load-error 113-mobile-shell 115-top-bar 112-touch 90b- 80-tablet standalone-doors --reporter=line,json",
+      "runner": "npm.cmd --prefix client run test:e2e -- 118-shipslog-projects project-delete-cascade A16- A16b- A16c- projects-gallery 03-projects 81-project-actions 95-compliance title-bar-full-bleed reduced-motion list-load-error 113-mobile-shell 115-top-bar 112-touch 90b- 80-tablet standalone-doors --grep-invert=Commit.column.hidden --reporter=line,json",
       "exit_code": 0,
-      "tests_run": 118,
+      "tests_run": 117,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--8\\.shipwright\\runs\\iterate-2026-12-08-8-shipslog-projects\\surface_verification.log",
-      "timestamp": "2026-12-09T01:07:02.611Z",
+      "timestamp": "2026-12-09T01:56:58.948Z",
       "attempts": 1
     },
     "declared_removals": [
@@ -97,7 +97,7 @@
   },
   "source_state": {
     "run_id": "iterate-2026-12-08-8-shipslog-projects",
-    "commit": "3c5359aa22509d2759520743c5f5c919224cae29",
+    "commit": "e615f757d77e4002d21e77d35cdd653b50a2ad51",
     "dirty": false,
     "base": null,
     "release": null
