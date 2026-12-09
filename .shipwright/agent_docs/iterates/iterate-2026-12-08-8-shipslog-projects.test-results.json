@@ -1,18 +1,18 @@
 {
   "iterate_latest": {
     "run_id": "iterate-2026-12-08-8-shipslog-projects",
-    "date": "2026-12-08",
+    "date": "2026-12-09",
     "unit": {
       "status": "passed",
-      "passed": 12680,
+      "passed": 12682,
       "skipped": 53,
-      "total": 12733
+      "total": 12735
     },
     "e2e": {
-      "status": "passed",
+      "status": "failed",
       "passed": 117,
       "skipped": 0,
-      "total": 117
+      "total": 118
     },
     "smoke": {
       "status": "not_run"
@@ -81,12 +81,12 @@
     },
     "surface_verification": {
       "surface": "web",
-      "runner": "npm.cmd --prefix client run test:e2e -- 118-shipslog-projects project-delete-cascade A16- A16b- A16c- projects-gallery 03-projects 81-project-actions 95-compliance title-bar-full-bleed reduced-motion list-load-error 113-mobile-shell 115-top-bar 112-touch 90b- 80-tablet standalone-doors --grep-invert=Commit.column.hidden --reporter=line,json",
-      "exit_code": 0,
-      "tests_run": 117,
-      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--8\\.shipwright\\runs\\iterate-2026-12-08-8-shipslog-projects\\surface_verification.log",
-      "timestamp": "2026-12-09T01:56:58.948Z",
-      "attempts": 1
+      "runner": "npm.cmd --prefix client run test:e2e -- 118-shipslog-projects project-delete-cascade A16- A16b- A16c- projects-gallery 03-projects 81-project-actions 95-compliance title-bar-full-bleed reduced-motion list-load-error 113-mobile-shell 115-top-bar 112-touch 90b- 80-tablet standalone-doors --reporter=line,json",
+      "exit_code": 1,
+      "tests_run": 118,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--8-a1\\.shipwright\\runs\\iterate-2026-12-08-8-shipslog-projects\\surface_verification.log",
+      "timestamp": "2026-12-09T06:07:01.415Z",
+      "attempts": 3
     },
     "declared_removals": [
       {
@@ -94,12 +94,5 @@
         "reason": "One line from PR 708 (the Sheet opening tag) is extended with describedBy; its fit and pinned arguments are unchanged, nothing of main's behaviour is removed."
       }
     ]
-  },
-  "source_state": {
-    "run_id": "iterate-2026-12-08-8-shipslog-projects",
-    "commit": "e615f757d77e4002d21e77d35cdd653b50a2ad51",
-    "dirty": false,
-    "base": null,
-    "release": null
   }
 }

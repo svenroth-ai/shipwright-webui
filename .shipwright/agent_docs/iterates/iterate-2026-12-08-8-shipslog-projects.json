@@ -1,13 +1,13 @@
 {
   "run_id": "iterate-2026-12-08-8-shipslog-projects",
-  "date": "2026-12-09T01:57:00.750376Z",
-  "event_at": "2026-12-09T01:07:55.671672+00:00",
+  "date": "2026-12-09T06:09:01.883050Z",
+  "event_at": "2026-12-09T04:05:16.379244+00:00",
   "type": "change",
   "complexity": "medium",
   "prior_source": "default",
   "branch": "iterate/campaign-mobile-app--8",
   "spec": ".shipwright/planning/iterate/campaigns/mobile-app/sub-iterates/8-shipslog-projects.md",
-  "tests_passed": true,
+  "tests_passed": false,
   "adr": "iterate-2026-12-08-8-shipslog-projects",
   "test_completeness": {
     "status": "complete",
@@ -72,12 +72,12 @@
   },
   "surface_verification": {
     "surface": "web",
-    "runner": "npm.cmd --prefix client run test:e2e -- 118-shipslog-projects project-delete-cascade A16- A16b- A16c- projects-gallery 03-projects 81-project-actions 95-compliance title-bar-full-bleed reduced-motion list-load-error 113-mobile-shell 115-top-bar 112-touch 90b- 80-tablet standalone-doors --grep-invert=Commit.column.hidden --reporter=line,json",
-    "exit_code": 0,
-    "tests_run": 117,
-    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--8\\.shipwright\\runs\\iterate-2026-12-08-8-shipslog-projects\\surface_verification.log",
-    "timestamp": "2026-12-09T01:56:58.948Z",
-    "attempts": 1
+    "runner": "npm.cmd --prefix client run test:e2e -- 118-shipslog-projects project-delete-cascade A16- A16b- A16c- projects-gallery 03-projects 81-project-actions 95-compliance title-bar-full-bleed reduced-motion list-load-error 113-mobile-shell 115-top-bar 112-touch 90b- 80-tablet standalone-doors --reporter=line,json",
+    "exit_code": 1,
+    "tests_run": 118,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--8-a1\\.shipwright\\runs\\iterate-2026-12-08-8-shipslog-projects\\surface_verification.log",
+    "timestamp": "2026-12-09T06:07:01.415Z",
+    "attempts": 3
   },
   "declared_removals": [
     {
