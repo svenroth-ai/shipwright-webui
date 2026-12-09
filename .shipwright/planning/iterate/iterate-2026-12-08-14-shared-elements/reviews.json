@@ -151,151 +151,76 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 9,
+      "findings_count": 4,
       "findings": [
         {
-          "severity": "medium",
+          "severity": "low",
           "category": "correctness",
-          "file": "client/src/components/external/PhoneCreateLead.tsx",
-          "line": null,
-          "finding": "Phone preview entry had no pending state and no guard against a second tap.",
-          "suggestion": "Pending flag per project; disable the entry while starting.",
+          "file": "client/src/styles/shell.css",
+          "line": 135,
+          "finding": "'Searching hides only the title' applies to every phone page header; on Ship's Log the open search shares the bar with two 44px icons; only the board is checked.",
+          "suggestion": "Add a 390px Ship's Log check in spec 119.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
-          "file": "client/src/components/common/Sheet.tsx",
-          "line": null,
-          "finding": "Grab handle on a pinned sheet has no drag.",
-          "suggestion": "Mark as decoration.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/external/PreviewButton.tsx",
-          "line": null,
-          "finding": "Lost finally around the loading flag.",
-          "suggestion": "Restore try/finally.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/styles/touch-elements.css",
-          "line": null,
-          "finding": "Touch field border hides an error border set without aria-invalid.",
-          "suggestion": "Add aria-invalid.",
+          "file": "client/src/styles/ships-log-logbook.css",
+          "line": 121,
+          "finding": "New touch session-row columns have the same specificity as the phone media query and come later, so they also win on the phone (title column 42px narrower).",
+          "suggestion": "Order the rule before the phone query or give the phone its own value; 390px title check.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "readability",
-          "file": "client/src/styles/settings-pages.css",
-          "line": null,
-          "finding": "Hardcoded colour literals.",
-          "suggestion": "Use tokens.",
+          "file": "client/src/components/external/TaskListStatePill.tsx",
+          "line": 17,
+          "finding": "useInputMode() called inside a JSX expression (also taskCardState.tsx:32).",
+          "suggestion": "Call it at the top of the function.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "readability",
-          "file": "client/src/components/external/TaskList.tsx",
-          "line": null,
-          "finding": "data-state on the className line.",
-          "suggestion": "Own line.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/external/ProjectCreatePhoneMenu.tsx",
-          "line": null,
-          "finding": "Plain Claude sub-list can be empty without a message.",
-          "suggestion": "Empty row.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/src/styles/touch-elements.css",
-          "line": null,
-          "finding": "Round 2: redundant 44px rule.",
-          "suggestion": "Drop it.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/src/components/external/ConfirmDeleteDialog.tsx",
-          "line": null,
-          "finding": "Round 2: fragment indentation.",
-          "suggestion": "Indent.",
+          "file": "client/src/styles/sharedElementsRound3.test.ts",
+          "line": 1,
+          "finding": "Tests match exact CSS source text, brittle on reformatting; behaviour is covered by spec 119 and touch-scope.test.ts.",
+          "suggestion": "Loosen to selector plus property.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T23:49:49.247573+00:00",
+      "completed_at": "2026-12-09T09:10:06.339197+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "62f8251f222be906211c18ecf21f04c2975e7d6c"
+      "reviewer_notes": "No blockers. Earlier aria-busy low resolved. Touch-only scoping checked."
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 4,
+      "findings_count": 1,
       "findings": [
         {
-          "severity": "medium",
-          "category": "boundary",
-          "file": "client/src/components/external/ConfirmDeleteDialog.tsx",
-          "line": null,
-          "finding": "Claim under doubt: The delete warning is never omitted for a task that can still run. — Warning was decided by state alone; an assistant session or open terminal outlives it.",
-          "suggestion": "Include both signals.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "concurrency",
-          "file": "client/src/components/external/PreviewButton.tsx",
-          "line": null,
-          "finding": "Claim under doubt: The preview-starting guard cannot misreport. — The desktop button did not read the shared guard.",
-          "suggestion": "Derive loading from the shared guard.",
-          "source": "doubt-reviewer"
-        },
-        {
           "severity": "low",
-          "category": "hidden coupling",
-          "file": "client/src/styles/touch-elements.css",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/styles/sheet.css",
           "line": null,
-          "finding": "Claim under doubt: Phone footer buttons are 48px. — A later rule of equal specificity won.",
-          "suggestion": "Exclude compact from the later rule.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "blast radius",
-          "file": "client/src/components/external/CreateMenuSplitButton.tsx",
-          "line": null,
-          "finding": "Claim under doubt: Mouse desktop unchanged. — Menu height cap and collision padding applied on desktop too.",
-          "suggestion": "Gate on the phone variant.",
+          "finding": "Claim under doubt: the new safe-area padding on .sw-sheet-cancel fixes the task menu sheet's bottom — sheet.css:26 already pads every bottom sheet with --safe-b; sheet.css:78 adds env(safe-area-inset-bottom) again inside .sw-sheet-cancel, so Cancel sits about 34px higher on an iPhone with a home indicator, on all 7 users of the shared class. Cosmetic only; no action lost or triggered.",
+          "suggestion": "Drop the env() from .sw-sheet-cancel, or rebut with a device screenshot.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T22:54:49.101612+00:00",
+      "completed_at": "2026-12-09T09:10:06.523347+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "99e201949cdfe5d1c05f7be01dc17d4f567e52c1"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -446,55 +371,53 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T22:43:28.421734+00:00",
+      "completed_at": "2026-12-09T09:10:06.186780+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "b28992e3f9438d7184c67c0a997a5b035a4d78b6",
       "ac_verdicts": [
         {
           "ac": "item-1",
           "verdict": "matches",
-          "diff_location": "client/src/styles/touch-elements.css:8",
-          "reason": "labelled buttons get 16px/600 on touch only; terminal key bar keeps its size",
+          "diff_location": "client/src/styles/touch-elements.css:8-11",
+          "reason": "Shared 16px/600 touch rule covers all buttons incl. Org; create dropdown rows 16px.",
           "weakens": false
         },
         {
           "ac": "item-2",
           "verdict": "matches",
-          "diff_location": "client/src/styles/touch-elements.css:26",
-          "reason": "grey pill with coloured dot on touch",
+          "diff_location": "client/src/components/external/TaskStateBadge.tsx:24",
+          "reason": "Grey pill with coloured dot; plain words for session state via sessionStateLabel.",
           "weakens": false
         },
         {
           "ac": "item-3",
           "verdict": "matches",
-          "diff_location": "client/src/styles/touch-elements.css:53",
-          "reason": "darker field border on touch",
+          "diff_location": "client/src/styles/touch-elements.css",
+          "reason": "Field frame unchanged.",
           "weakens": false
         },
         {
           "ac": "item-4",
           "verdict": "matches",
-          "diff_location": "client/src/styles/touch-chrome.css:8",
-          "reason": "back controls without tile; active bottom-bar entry accent",
+          "diff_location": "client/src/styles/touch-chrome.css:632-636",
+          "reason": "Task-detail back arrow bare white 22px on touch.",
           "weakens": false
         },
         {
           "ac": "item-5",
           "verdict": "matches",
-          "diff_location": "client/src/components/external/CreateControls.tsx",
-          "reason": "phone header with every create action in the plus menu",
+          "diff_location": "client/src/styles/shell.css:605-606",
+          "reason": "Open search hides only the title; '+' stays; aria-busy while preview starts.",
           "weakens": false
         },
         {
           "ac": "item-6",
           "verdict": "matches",
-          "diff_location": "client/src/components/external/ConfirmDeleteDialog.tsx",
-          "reason": "delete wording no longer claims a running tool without a session",
+          "diff_location": "client/src/components/external/ConfirmDeleteDialog.tsx:39-43",
+          "reason": "CLI sentence only when a session may be live; plain state words on touch.",
           "weakens": false
         }
       ]
