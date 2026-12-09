@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-09-11-pwa",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T08:15:31.390596+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "skipWaiting` + `clients.claim` + \"activate deletes caches of older builds\" breaks open tabs mid-session. An old tab still running old HTML will lazily request old hashed chunks (lazyPage.ts routes it hasn't loaded yet) — those live only in the old cache, which activate just deleted, and they no longer exist on the server. The tab throws a chunk-load error before the user ever clicks the \"Reload\" notice.",
+          "suggestion": "Keep the previous build's cache until no old clients remain: either delete the prior cache only when `self.registration.scope` has no controlled clients with an older `navigator.serviceWorker.controller.state` (e.g., delete on `client` unload / `activate` re-check), or simply retain the N-1 cache and delete N-2. The acceptance criterion (\"reaches the new version, not an old cached start page\") is still satisfied because navigations go network-first to the new shell; only old in-flight tabs need the old chunks.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Navigation fallback condition is \"network error or 502/503/504\" — but the app sits behind the project's own server; if it's up and returns 404/500 for a deep link (or a hard server error not in that list), the offline shell never renders and the user gets an error page instead of the offline notice. Conversely, if the proxy returns 502 for everything, precached navigations that should be cache-served aren't.",
+          "suggestion": "Simplify: fall back to the shell on any non-OK (non-2xx) navigation response or fetch rejection, not just 502/503/504. Fewer cases to enumerate, and the shell's router handles unknown paths anyway.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The kill switch only takes effect when the browser re-checks `/sw.js` (on navigation or registration's update check). A long-lived open tab that never navigates keeps the old worker controlling fetches indefinitely, with the new self-unregistering worker waiting. The plan's `visibilitychange` update polling exists for new builds — confirm it also runs in the kill-switch state and triggers `clients.claim`-free update, and that the unregistering worker posts a message so the tab can drop its \"offline\" expectations. Also: after unregister, the page-side registration code must not silently re-register the normal `/sw.js` on the next visibility tick — the kill flag must also suppress client-side registration (check a response header or the worker's unregister message), otherwise the switch toggles back on by itself.",
+          "suggestion": "Serve a marker (e.g., the kill worker sets a flag the client can read via a one-shot message, or `SHIPWRIGHT_SW_KILL` also causes the page's registration module to no-op), and cover this round-trip in a server test.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "over-production",
+          "file": null,
+          "line": null,
+          "finding": "\"Playwright ... through a small proxy that can serve another build\" is infrastructure built solely for one acceptance criterion. Two-build orchestration is exactly where these tests get flaky.",
+          "suggestion": "Test the update flow with the worker's fetch/install handlers unit-tested against two fabricated caches (old + new precache manifests), and keep Playwright to: installability on the real stack, offline deep link, kill switch. If end-to-end \"tab across a build\" coverage is demanded by the brief, the proxy is justified — otherwise cut it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Precache \"every file of the staging folder except compressed siblings, dot files, the worker and splash\" — this will sweep in anything stray that lands in staging (source maps, test artifacts, future files that shouldn't ship). Also index.html stored as `/` means the raw path `/index.html` is uncached, which is fine, but confirm the fallback responds for any deep-link path, not just `/` — the plan implies this but state it in the worker test.",
+          "suggestion": "Build the precache list from the Vite manifest's actual entry/chunk list plus a small explicit allowlist, or at minimum log the final list into the unit result (the spec already requires listing it) so drift is visible at review.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "controllerchange` after \"an earlier controller\" fires on initial claim too (activate's `clients.claim`), so every existing tab on first deploy of this unit gets a \"new version\" notice with Reload for an update they already have. Minor annoyance, but noisy at rollout.",
+          "suggestion": "Only show the notice when the registration had a previous controller and the controlling worker's build id differs from the one the page booted with (expose the build id via a message or the worker's versioned script URL).",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-09T08:04:06.797440+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n**Category: edge-case — Severity: high**\n**Finding:** `skipWaiting` + `clients.claim` + \"activate deletes caches of older builds\" breaks open tabs mid-session. An old tab still running old HTML will lazily request *old* hashed chunks (lazyPage.ts routes it hasn't loaded yet) — those live only in the old cache, which activate just deleted, and they no longer exist on the server. The tab throws a chunk-load error before the user ever clicks the \"Reload\" notice.\n**Suggestion:** Keep the previous build's cache until no old clients remain: either delete the prior cache only when `self.registration.scope` has no controlled clients with an older `navigator.serviceWorker.controller.state` (e.g., delete on `client` unload / `activate` re-check), or simply retain the N-1 cache and delete N-2. The acceptance criterion (\"reaches the new version, not an old cached start page\") is still satisfied because navigations go network-first to the new shell; only old in-flight tabs need the old chunks.\n\n**Category: edge-case — Severity: medium**\n**Finding:** Navigation fallback condition is \"network error or 502/503/504\" — but the app sits behind the project's own server; if it's up and returns 404/500 for a deep link (or a hard server error not in that list), the offline shell never renders and the user gets an error page instead of the offline notice. Conversely, if the proxy returns 502 for *everything*, precached navigations that should be cache-served aren't.\n**Suggestion:** Simplify: fall back to the shell on any non-OK (non-2xx) navigation response or fetch rejection, not just 502/503/504. Fewer cases to enumerate, and the shell's router handles unknown paths anyway.\n\n**Category: edge-case — Severity: medium**\n**Finding:** The kill switch only takes effect when the browser re-checks `/sw.js` (on navigation or registration's update check). A long-lived open tab that never navigates keeps the old worker controlling fetches indefinitely, with the new self-un […truncated]\n\n[openai] 1. **Category** risk · **Severity** high  \n   **Finding** Immediate activation can remove the old precache while open tabs still run old JavaScript. Network-first navigation already lets a reload fetch the new shell, even under a waiting worker. The unresolved issue is whether `lazyPage.ts` still has its one reload available when an old lazy chunk fails, and whether the transition works while the new worker is still installing.  \n   **Suggestion** Keep the existing one-time reload as the recovery path and define what happens if it has already been spent. Use the two-build test to open an unloaded screen both during installation and after activation. Assert that the tab reaches the new screen without a reload loop and receives at most one update notice.\n\n2. **Category** security · **Severity** high  \n   **Finding** The staging-folder denylist makes every future build output eligible for persistent storage. Source maps, deployment metadata, or an unexpected file would be precached by default. Fetching the shell through the normal credentialed request path also leaves room to store a sign-in redirect or a session-specific response.  \n   **Suggestion** Generate the precache from an explicit allowlist of public build outputs, including every emitted lazy chunk and a dedicated static shell. Fetch those URLs without credentials and reject redirects or unexpected responses before writing them to the cache. Check the final precache inventory in the delivery gate.\n\n3. **Category** edge-case · **Severity** high  \n   **Finding** Falling back to `index.html` does not by itself guarantee a usable offline deep link. Relative asset URLs can resolve beneath the deep link, and normal application startup can restore persisted user data or wait on an API call before rendering the notice. A 503 fallback also needs to work while `navigator.onLine` is still true.  \n   **Suggestion** Ensure the fallback shell uses base-correct asset URLs and can render the offline state withou […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/pages/InboxPage.tsx",
+          "line": 951,
+          "finding": "When the tab goes offline after entries loaded, header keeps '(N open)' but TabBar/SidebarNav zero the Inbox badge for any away state: the two counts can disagree. Tests pin each behaviour separately.",
+          "suggestion": "One rule in all three places (e.g. a shared useInboxAway(hasEntries)).",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T10:53:53.157341+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "Bloat splits resolved (all files under 300, InboxPage 299). Captive-portal removal resolved for redirects; same-URL HTML 2xx still removes, documented. Away note only when nothing loaded: resolved."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/hooks/useOnline.ts; TabBar.tsx; SidebarNav.tsx",
+          "line": null,
+          "finding": "Claim under doubt: While the server cannot be reached, the hidden Inbox badge and the banner never contradict the page. — useConnection stays 'unreachable' while the stored-shell marker is in the document; if the server returns in an open tab, live entries show but the badge stays hidden and the banner stays until Reload. Cosmetic.",
+          "suggestion": "Accept in the ADR, or drop the marker on the first successful /api answer.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T10:53:53.337325+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/build/sw-template.js` — `answerFile` fallback line: `return (await caches.match(path, ...)) || fetch(request);",
+          "line": null,
+          "finding": "On a 502/503/504 (UNREACHABLE) where the file has no stored copy, the fallback re-issues `fetch(request)`, so the proxy gets a second upstream request instead of returning the already-fetched non-2xx response. And when the network itself failed (the catch path), the second `fetch(request)` throws again — the rejection escapes `respondWith`, which browsers turn into a network error; fine in outcome but it's a double round-trip on the gateway-error path and an uncaught rejection rather than an explicit `Response.error()`.",
+          "suggestion": "Capture the fetched response and return it when there is no cached copy; in the catch branch return `Response.error()` explicitly instead of re-fetching.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/helpers/sw-proxy.ts` — `close()",
+          "line": null,
+          "finding": "server.close()` does not terminate keep-alive connections; a spec that ends while the page holds an open connection could make `close()` never resolve and hang the test run. Test-infrastructure only.",
+          "suggestion": "Track sockets on `server.on('connection')` and `socket.destroy()` them in `close()`, or use `server.closeAllConnections()` (Node ≥18.2).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/settings/useSettingsSummaries.ts",
+          "line": 35,
+          "finding": "The `install-app` summary line is added unconditionally even when the section is filtered out of the list — harmless today, but a future caller of `useSettingsSummaries` that renders summaries for all sections would show a summary for a hidden section.",
+          "suggestion": "Gate it the same way `visibleSettingsSections` does, or leave as-is given the current single consumer.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec ·",
+          "file": null,
+          "line": null,
+          "finding": "fetch(request)` can reuse a fresh immutable HTTP-cache entry without contacting the server. The worker itself puts old lazy chunks into the HTTP cache when it precaches them. After a deployment, a stale tab can therefore open a screen it has never visited, load the retired chunk successfully, and never trigger `lazyPage.ts` recovery. Both deployment tests assume the request reaches the proxy and simulate recovery by restoring the same old chunk after navigation.",
+          "suggestion": "Detect a stale document build when it requests a lazy screen and route it through the existing one-time reload. Test with two distinct builds, a warm HTTP cache for the retired chunk, and an assertion that the resulting page runs the second build.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug ·",
+          "file": null,
+          "line": null,
+          "finding": "The generator hashes each precache entry but drops those hashes from the worker. If build B is promoted while build A’s worker is installing, the worker can store B’s `/` shell alongside A’s chunks and activate successfully. Until a subsequent update repairs the cache, an offline deep link can receive a shell whose entry script is missing.",
+          "suggestion": "Include the expected digest for the shell and verify it before activation. Add a test that swaps the shell during installation and confirms the mixed build is rejected.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec ·",
+          "file": null,
+          "line": null,
+          "finding": "The precache generator enumerates the entire output directory with a short exclusion list. It does not enforce the requirement that only approved static assets and the shell are cached. A public file copied into the build under `/api/` would be fetched and stored during installation because the worker’s API exclusion applies only to fetch events. The cache-content test compares the cache with the same generated list, so it cannot catch an overly broad list.",
+          "suggestion": "Build the list from emitted versioned assets and an explicit list of approved public files. Reject excluded paths before making any install-time request and test that an extra `/api/` file is never fetched or stored.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test ·",
+          "file": null,
+          "line": null,
+          "finding": "The installed-mode test replaces `window.matchMedia` directly after the viewport helper captures it. The shown teardown calls the viewport helper’s restore function and `vi.restoreAllMocks()`, but the direct assignment has no independent restoration. This makes test isolation depend on the viewport helper restoring that global, and the later iPhone Settings assertion fails if the override survives because every render then reads as installed.",
+          "suggestion": "Use `vi.spyOn(window, \"matchMedia\")` or explicitly restore the saved function in `finally`.  Overall assessment: ship-with-fixes. The stale-tab requirement fails with a warm HTTP cache, and a deployment during installation can leave the offline shell unusable. Workspace access was blocked, so I could not verify the referenced brief, the isolated-stack results, the first-load budget, or the required visual PASS report from the supplied diff. SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-09T08:15:17.792343+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Review\n\nThis is a well-executed unit. The worker is precache-only, network-first with a shell fallback, `/api` and the worker script are excluded, the kill switch is env-driven and tested, and the e2e coverage exercises the hard acceptance criteria (installability errors, offline deep link with no user data, cache contents vs. the generated list, update takeover, stale-tab chunk reload, kill switch). I looked hard for spec gaps and correctness holes; the ones I found are minor.\n\n### Findings\n\n- Category: bug\n  - Severity: low\n  - File: `client/build/sw-template.js` — `answerFile` fallback line: `return (await caches.match(path, ...)) || fetch(request);`\n  - Finding: On a 502/503/504 (UNREACHABLE) where the file has no stored copy, the fallback re-issues `fetch(request)`, so the proxy gets a second upstream request instead of returning the already-fetched non-2xx response. And when the network itself failed (the catch path), the second `fetch(request)` throws again — the rejection escapes `respondWith`, which browsers turn into a network error; fine in outcome but it's a double round-trip on the gateway-error path and an uncaught rejection rather than an explicit `Response.error()`.\n  - Suggestion: Capture the fetched response and return it when there is no cached copy; in the catch branch return `Response.error()` explicitly instead of re-fetching.\n\n- Category: test\n  - Severity: low\n  - File: `client/e2e/helpers/sw-proxy.ts` — `close()`\n  - Finding: `server.close()` does not terminate keep-alive connections; a spec that ends while the page holds an open connection could make `close()` never resolve and hang the test run. Test-infrastructure only.\n  - Suggestion: Track sockets on `server.on('connection')` and `socket.destroy()` them in `close()`, or use `server.closeAllConnections()` (Node ≥18.2).\n\n- Category: edge-case\n  - Severity: low\n  - File: `client/src/components/settings/useSettingsSummaries.ts:35`\n  - Finding: The `install-app` summary line  […truncated]\n\n[openai] - **Category: spec · Severity: high · `client/build/sw-template.js:65`**  \n  **Finding:** `fetch(request)` can reuse a fresh immutable HTTP-cache entry without contacting the server. The worker itself puts old lazy chunks into the HTTP cache when it precaches them. After a deployment, a stale tab can therefore open a screen it has never visited, load the retired chunk successfully, and never trigger `lazyPage.ts` recovery. Both deployment tests assume the request reaches the proxy and simulate recovery by restoring the same old chunk after navigation.  \n  **Suggestion:** Detect a stale document build when it requests a lazy screen and route it through the existing one-time reload. Test with two distinct builds, a warm HTTP cache for the retired chunk, and an assertion that the resulting page runs the second build.\n\n- **Category: bug · Severity: medium · `client/build/serviceWorker.mjs:41`**  \n  **Finding:** The generator hashes each precache entry but drops those hashes from the worker. If build B is promoted while build A’s worker is installing, the worker can store B’s `/` shell alongside A’s chunks and activate successfully. Until a subsequent update repairs the cache, an offline deep link can receive a shell whose entry script is missing.  \n  **Suggestion:** Include the expected digest for the shell and verify it before activation. Add a test that swaps the shell during installation and confirms the mixed build is rejected.\n\n- **Category: spec · Severity: medium · `client/build/serviceWorker.mjs:26`**  \n  **Finding:** The precache generator enumerates the entire output directory with a short exclusion list. It does not enforce the requirement that only approved static assets and the shell are cached. A public file copied into the build under `/api/` would be fetched and stored during installation because the worker’s API exclusion applies only to fetch events. The cache-content test compares the cache with the same generated list, so it cannot catch […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T10:53:52.916194+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/lib/serviceWorker.ts:35-50",
+          "reason": "Registration and takeover unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/build/sw-template.js answerPage",
+          "reason": "Offline deep link gets the stored marked shell.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/build/sw-template.js isExcluded",
+          "reason": "API, WS, terminal, sw.js, non-GET, foreign origins not handled.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/lib/serviceWorker.ts",
+          "reason": "Network-first; one notice, no auto reload.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/build/sw-template.js answerFile",
+          "reason": "Real 404 passed on.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/core/static-delivery.ts:120-124",
+          "reason": "Kill switch no notice.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/core/static-delivery.ts:120-136",
+          "reason": "sw.js and manifest no-cache.",
+          "weakens": false
+        },
+        {
+          "ac": "item-8",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/MorePage.tsx:57-71",
+          "reason": "Apple install steps in More and Settings.",
+          "weakens": false
+        },
+        {
+          "ac": "item-9",
+          "verdict": "matches",
+          "diff_location": "InstallAppSheet.tsx:47-82",
+          "reason": "FormDialog sheet/dialog.",
+          "weakens": false
+        },
+        {
+          "ac": "item-10",
+          "verdict": "matches",
+          "diff_location": "sw-template.js answerPage",
+          "reason": "502/503/504 or network error serve marked shell with banner.",
+          "weakens": false
+        },
+        {
+          "ac": "item-11",
+          "verdict": "matches",
+          "diff_location": "InboxPage.tsx; TabBar.tsx",
+          "reason": "Note in card when nothing loaded; no badge offline.",
+          "weakens": false
+        },
+        {
+          "ac": "item-12",
+          "verdict": "matches",
+          "diff_location": "sw-template.js removeIfRetired",
+          "reason": "404/410/non-JS 2xx removes; network error, 5xx gateway, redirected or foreign answer does not.",
+          "weakens": false
+        },
+        {
+          "ac": "item-13",
+          "verdict": "matches",
+          "diff_location": "static-delivery.ts:135",
+          "reason": "JSON 404 without a worker file; refused prompt returns unavailable.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T08:05:10.801621+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T08:04:07.161908+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

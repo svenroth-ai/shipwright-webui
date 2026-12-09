@@ -35,12 +35,14 @@ import { TerminalSettingsCard } from "../components/settings/TerminalSettingsCar
 import { StandaloneViewCard } from "../components/settings/StandaloneViewCard";
 import { ReminderMailCard } from "../components/settings/ReminderMailCard";
 import { CodexSettingsCard } from "../components/settings/CodexSettingsCard";
+import { InstallAppCard } from "../components/settings/InstallAppCard";
 import { StackProfilesCard } from "../components/settings/StackProfilesCard";
 import { TaskStatesCard } from "../components/settings/TaskStatesCard";
 import { SettingsPhoneList } from "../components/settings/SettingsPhoneList";
 import { visibleSettingsSections, type SettingsSectionId } from "../components/settings/settingsSections";
 import { useWidthClass } from "../hooks/useWidthClass";
 import { useStandaloneView } from "../lib/standaloneView";
+import { useInstallMode } from "../lib/installApp";
 import { PageHead } from "../components/common/PageHead";
 import type { Project } from "../types";
 
@@ -59,6 +61,8 @@ const CARDS: Record<SettingsSectionId, (projects: Project[]) => ReactNode> = {
   "stack-profiles": (projects) => <StackProfilesCard projects={projects} />,
   // FR-01.27 — per-project actions.json upload + reset.
   actions: (projects) => <ActionsConfigCard projects={projects} />,
+  // Installing the app (unit pwa): offered only where the browser can install it.
+  "install-app": () => <InstallAppCard />,
 };
 
 export default function SettingsPage() {
@@ -66,7 +70,8 @@ export default function SettingsPage() {
   const standaloneView = useStandaloneView();
   const phone = useWidthClass() === "compact";
   const { section } = useParams();
-  const sections = visibleSettingsSections(standaloneView);
+  const installMode = useInstallMode();
+  const sections = visibleSettingsSections(standaloneView, installMode === "prompt" || installMode === "steps");
   // An unknown or hidden card id falls back to the phone's list.
   const open = phone ? sections.find((s) => s.id === section) : undefined;
   const list = phone && !open;

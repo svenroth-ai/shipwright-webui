@@ -1,7 +1,10 @@
 {
+  "id": "/",
   "name": "Shipwright Command Center",
   "short_name": "Shipwright",
+  "description": "Manage your Shipwright projects, tasks and assistants.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#23262c",
   "theme_color": "#23262c",

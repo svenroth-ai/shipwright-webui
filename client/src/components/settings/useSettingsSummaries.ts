@@ -32,6 +32,7 @@ export function useSettingsSummaries(
 
   const out: Partial<Record<SettingsSectionId, string>> = {
     terminal: `${APPEARANCE[getAppearancePref()]} · GPU ${isGpuAccelerationEnabled() ? "on" : "off"}`,
+    "install-app": "Add Shipwright to your Home Screen",
     "standalone-view": standaloneView ? "On: Triage and Ship's Log hidden" : "Off",
   };
   if (mail) out["reminder-mail"] = mail.enabled ? `On · ${MAIL_FORMAT[mail.format]}` : "Off";

@@ -12,6 +12,8 @@ export default defineConfig({
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     permissions: ["clipboard-read", "clipboard-write"],
+    // FR-01.38 (unit pwa): never let a service worker register on a stack this config drives (brief section 7).
+    serviceWorkers: "block",
   },
   projects: [
     {
