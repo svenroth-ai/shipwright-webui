@@ -46,7 +46,7 @@ import { useAssistantItems } from "./inbox/AssistantItems";
 import { InboxLateSources } from "./inbox/InboxLateSources";
 import { useLateSlot } from "./inbox/useLateSlot";
 import { AssistantItemDialog } from "../components/assistant-items/AssistantItemDialog";
-import { inboxListed, isWatcherItem, lateGroupsLast, placeWatcherItems, rowIdentity, watchersShownUnder, withWatcherCounts } from "./inbox/watcherPlacement";
+import { inboxListed, isWatcherItem, placeWatcherItems, rowIdentity, watchersShownUnder, withWatcherCounts } from "./inbox/watcherPlacement";
 import { itemKeys } from "../lib/itemsApi";
 import { ReminderStartDialog } from "./inbox/ReminderStartDialog";
 import { useInboxData } from "./inbox/useInboxData";
@@ -124,12 +124,17 @@ export default function InboxPage() {
     });
   }, [readAt]);
   // The groups follow the user's own project order (drag handle on a group).
-  const orderedGroups = useMemo(() => {
-    const placed = placeWatcherItems(filterGroups(projectGroups, activeFilter), watchersShownUnder(activeFilter) ? placeable : [], tasksById, projectsById, holdPlain);
-    const ordered = applyProjectOrder(placed.map((g) => ({ ...g, id: g.projectId })), view.projectOrder);
-    // A group only a late watcher created goes last for this mount, so it never pushes the rows (FR-01.64).
-    return slot === "below" ? lateGroupsLast(ordered, new Set(projectGroups.map((g) => g.projectId))) : ordered;
-  }, [projectGroups, activeFilter, placeable, tasksById, projectsById, holdPlain, view.projectOrder, slot]);
+  const orderedGroups = useMemo(
+    () =>
+      applyProjectOrder(
+        placeWatcherItems(filterGroups(projectGroups, activeFilter), watchersShownUnder(activeFilter) ? placeable : [], tasksById, projectsById, holdPlain).map((g) => ({
+          ...g,
+          id: g.projectId,
+        })),
+        view.projectOrder,
+      ),
+    [projectGroups, activeFilter, placeable, tasksById, projectsById, holdPlain, view.projectOrder],
+  );
   const hasGroups = projectGroups.length > 0 || placeable.length > 0;
   const showOfflineNote = away && !hasGroups && folds.reminders.length === 0 && lateItems.length === 0; // entries on screen keep their count
   // The Inbox reads every 3 s, the items every 30 s: when the question row a proposal sat under leaves or is replaced by
