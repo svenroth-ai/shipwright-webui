@@ -1845,11 +1845,11 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (Y) **(iterate-2026-12-07-org-ui-fixes)** Given the page of a task, when the operator looks for who watches the session, then a button names it in the row of the Mission and Files & Terminal tabs next to Shiplog, on a phone it is in the Info view instead, and choosing or stopping a watcher works by mouse, touch and keyboard.
 - (Y) **(iterate-2026-12-07-org-ui-fixes)** Given the page of an assistant is opened directly by its address, when it has loaded, then its cards have the same spacing and layout as after visiting the Ship's Log of a project.
 - (Y) **(iterate-2026-12-07-org-ui-fixes)** Given the Org page, when its title bar shows Activity, Last night and New assistant, then each of the three is readable with a contrast of at least 4.5 to 1.
-- (AB) **(iterate-2026-12-08-7-org)** On the Org page every section is a dark panel of the same width with light cards inside, no panel has a coloured top edge, and the org chart joins the You card to each assistant with lines.
-- (AB) **(iterate-2026-12-08-7-org)** On a wide screen the assistant cards on the Org page stand two to a row in one Assistants panel, and the cards of one row are equally high.
-- (AB) **(iterate-2026-12-08-7-org)** On an assistant's page every box is the same panel as on the Org page, each setting is one row with its own Edit button, and watches, proposes or acts is chosen with the same segmented switch used elsewhere in the app.
-- (AB) **(iterate-2026-12-08-7-org)** What an assistant waits for appears on its page as the same row as in the Inbox, with the same Approve, Decline and Discuss actions and the same details.
-- (AB) **(iterate-2026-12-08-7-org)** On a phone the Org page, an assistant's page, the Last night page and the new-assistant wizard show one column with a way back in the title bar, and documents, logs and edit forms open as sheets from the bottom.
+- (AB) **(iterate-2026-12-08-7-org)** Given the Org page, when the operator looks at it, then every section is a dark panel of the same width with light cards inside, no panel has a coloured top edge, and the org chart joins the You card to each assistant with lines.
+- (AB) **(iterate-2026-12-08-7-org)** Given a wide screen, when the operator looks at the assistant cards on the Org page, then they stand two to a row in one Assistants panel and the cards of one row are equally high.
+- (AB) **(iterate-2026-12-08-7-org)** Given the page of an assistant, when the operator looks at it, then every box is the same panel as on the Org page, each setting is one row with its own Edit button, and watches, proposes or acts is chosen with the same segmented switch used elsewhere in the app.
+- (AB) **(iterate-2026-12-08-7-org)** Given an assistant waits for the operator, when the operator opens its page, then the waiting item is the same row as in the Inbox, with the same Approve, Decline and Discuss actions and the same details.
+- (AB) **(iterate-2026-12-08-7-org)** Given a phone, when the operator uses the Org page, the page of an assistant, the Last night page or the new-assistant wizard, then each shows one column with a way back in the title bar, and documents, logs and edit forms open as sheets from the bottom.
 
 ### FR-01.74 Codex CLI as an alternate task runtime ("Codex Light")
 
