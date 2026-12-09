@@ -135,17 +135,8 @@ export function TriageProjectStatus({ statuses, nameOf, named }: Props) {
             </div>
           );
         }
-        if (s.isLoading) {
-          return (
-            <p
-              key={s.projectId}
-              className="m-0 basis-full text-sm text-[var(--muted)]"
-              data-testid={`triage-loading-${s.projectId}`}
-            >
-              {named ? `${nameOf(s.projectId)}: ` : ""}Loading…
-            </p>
-          );
-        }
+        // A project still loading has no line of its own: the page's skeleton says so (FR-01.64),
+        // and a line that comes and goes would move everything below it.
         return null;
       })}
       {behind.length > 0 && <BehindAlert behind={behind} nameOf={nameOf} named={named} />}
