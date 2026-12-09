@@ -41,6 +41,8 @@ async function expectPanel(page: Page): Promise<void> {
   const list = (await page.getByTestId("triage-summary").boundingBox())!;
   expect(Math.abs(panel.y - list.y), "panel level with the list").toBeLessThanOrEqual(1);
   expect(panel.x).toBeGreaterThan(list.x);
+  const tops = await page.locator(".inbox-panel .triage-foot > button").evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().top)));
+  expect(new Set(tops).size, `footer buttons on one line (${tops})`).toBe(1);
 }
 
 async function expectEscapeReturns(page: Page): Promise<void> {
