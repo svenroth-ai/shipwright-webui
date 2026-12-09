@@ -4,15 +4,15 @@
     "date": "2026-12-09",
     "unit": {
       "status": "passed",
-      "passed": 12632,
+      "passed": 12633,
       "skipped": 53,
-      "total": 12685
+      "total": 12686
     },
     "e2e": {
       "status": "passed",
-      "passed": 174,
+      "passed": 176,
       "skipped": 3,
-      "total": 177
+      "total": 179
     },
     "smoke": {
       "status": "not_run"
@@ -22,10 +22,10 @@
       "surface": "web",
       "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/119-org-devices flows/114-org flows/org-chart-archived flows/org-page flows/assistant- flows/105-org flows/106-new flows/111-wake flows/112-touch flows/113-mobile flows/118-inbox flows/lead-inventory flows/approvals-trust flows/delivery-performance flows/fold-learnings flows/leadwright-gate --reporter=list,json",
       "exit_code": 0,
-      "tests_run": 170,
+      "tests_run": 172,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--7\\.shipwright\\runs\\iterate-2026-12-08-7-org\\surface_verification.log",
-      "timestamp": "2026-12-09T00:43:08.876Z",
-      "attempts": 2
+      "timestamp": "2026-12-09T01:07:38.808Z",
+      "attempts": 1
     },
     "test_completeness": {
       "status": "complete",
@@ -76,11 +76,16 @@
           "behavior": "Side panel for a waiting item on wide screens, focus returns",
           "disposition": "tested",
           "evidence": "client/e2e/flows/119-org-devices.spec.ts panel details test PASSED"
+        },
+        {
+          "behavior": "Phone: an assistant name has its own row; a swipe on a waiting item sends nothing",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-org-devices.spec.ts name-row and swipe tests PASSED"
         }
       ],
       "counts": {
-        "testable": 9,
-        "tested": 9,
+        "testable": 10,
+        "tested": 10,
         "untestable": 0,
         "untested_testable": 0
       },
@@ -92,8 +97,8 @@
   },
   "source_state": {
     "run_id": "iterate-2026-12-08-7-org",
-    "commit": "42aa19ac7976a74e5935232fe2139c1dcdb24848",
-    "dirty": true,
+    "commit": "3bed791600813f7623120d565245b30148b06b68",
+    "dirty": false,
     "base": null,
     "release": null
   }
