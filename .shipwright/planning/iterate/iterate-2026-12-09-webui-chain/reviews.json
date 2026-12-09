@@ -124,15 +124,16 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "not_run",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-09T03:56:04.373898+00:00",
+      "disposition": "Stage-1 REJECTED: unit spec 'skip and list' - the skipped open-PR test files and their unbound tags were counted, not listed",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "stage-1-rejected"
     },
     "plan_internal": {
       "review_type": "plan_internal",

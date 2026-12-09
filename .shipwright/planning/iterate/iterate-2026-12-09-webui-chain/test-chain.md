@@ -57,7 +57,7 @@ None, so no panel vote was run. The reference and last-test conditions were chec
 - Criteria that no longer match the product: #107 (Codex implementation-model field; the test asserts the field is not shown), #153 (chunked replay; a browser test asserts it is never sent), #149 (terminal closed with the last viewer; U9c `terminal-lifetime`).
 - Four criteria about the file viewer (spec lines around 299 to 303) sit under FR-01.04 Inbox.
 - Browser tests that assert a replaced layout, kept: `client/e2e/flows/triage-restyle.spec.ts`, `triage-polish-r3.spec.ts` (both changed by open pull request 715; U9c `stale-e2e`).
-- Open pull requests 713, 715 and 716 change the FR-01.38 row, add criteria and (715) rewrite four FR-01.30 criteria. Their 56 test files were not edited. The criteria they add are not part of this audit, and verdicts that rest on their test files describe the state before they merge.
+- Open pull requests 713, 715 and 716 change the FR-01.38 row, add criteria and (715) rewrite four FR-01.30 criteria. Their test files were not edited and are listed at the end. The criteria they add are not part of this audit, and verdicts that rest on their test files describe the state before they merge.
 
 ## Clean-up done (tags, names and comments only)
 
@@ -2449,3 +2449,78 @@ A tagged test is `bound`; the untagged tests of a file share the class in the la
 | scripts/ci/tests/test_semgrep_ratchet_integrity.py | 7 | 0 | gate_or_hook |
 | scripts/ci/tests/test_semgrep_scan_scope.py | 3 | 0 | gate_or_hook |
 | scripts/ci/tests/test_workflow_token_permissions.py | 7 | 0 | gate_or_hook |
+
+## Test files skipped because an open pull request changes them
+
+56 test files, taken from the complete file lists of pull requests 713, 715 and 716 on 9 December 2026 (19 of them are new in a pull request and not yet in this tree, marked `new`). None of them was edited here.
+
+| test file | pull request |
+|---|---|
+| client/e2e/flows/113-mobile-shell.spec.ts | 716 |
+| client/e2e/flows/116-board-phone.spec.ts | 716 |
+| client/e2e/flows/117-board-desk.spec.ts | 716 |
+| client/e2e/flows/118-shipslog-projects.spec.ts (new) | 713 |
+| client/e2e/flows/118b-inbox-touch-type.spec.ts | 713 |
+| client/e2e/flows/119-shared-elements.spec.ts (new) | 716 |
+| client/e2e/flows/119-triage-devices.spec.ts (new) | 715 |
+| client/e2e/flows/119b-triage-phone-writes.spec.ts (new) | 715 |
+| client/e2e/flows/119c-triage-tablet-actions.spec.ts (new) | 715 |
+| client/e2e/flows/90-phone-responsive.spec.ts | 716 |
+| client/e2e/flows/A16-ships-log.spec.ts | 713 |
+| client/e2e/flows/A16b-shipslog-documents-panel.spec.ts | 713 |
+| client/e2e/flows/A20-mobile-visual-fixes.spec.ts | 716 |
+| client/e2e/flows/mobile-triage-spacing-filters.spec.ts | 715 |
+| client/e2e/flows/project-delete-cascade.spec.ts | 713 |
+| client/e2e/flows/tablet-mobile-polish.spec.ts | 716 |
+| client/e2e/flows/triage-card-block-display.spec.ts | 715 |
+| client/e2e/flows/triage-deferred-envelope.spec.ts | 715 |
+| client/e2e/flows/triage-fixnow-task.spec.ts | 715 |
+| client/e2e/flows/triage-polish-r3.spec.ts | 715 |
+| client/e2e/flows/triage-redesign.spec.ts | 715 |
+| client/e2e/flows/triage-restyle.spec.ts | 715 |
+| client/src/components/common/FormDialog.test.tsx | 713, 716 |
+| client/src/components/external/ConfirmDeleteDialog.test.tsx | 716 |
+| client/src/components/external/CreateControls.phone.test.tsx (new) | 716 |
+| client/src/components/external/CreateMenuSplitButton.test.tsx | 716 |
+| client/src/components/external/ProjectLogCard.test.tsx | 713 |
+| client/src/components/external/sharedTouchBehaviour.test.tsx (new) | 716 |
+| client/src/components/shipslog/CaptainsDrawer.test.tsx | 713 |
+| client/src/components/shipslog/LogEntryList.test.tsx | 713 |
+| client/src/components/shipslog/ScopedIteratePromptbox.test.tsx | 713 |
+| client/src/components/shipslog/ShipsLogSpecsTabs.test.tsx | 713 |
+| client/src/components/triage/TriageActionDialogs.test.tsx (new) | 715 |
+| client/src/components/triage/TriageDetailActions.test.tsx (new) | 715 |
+| client/src/components/triage/TriageDetailFileDialog.test.tsx (new) | 715 |
+| client/src/components/triage/TriageDetailHeader.test.tsx | 715 |
+| client/src/components/triage/TriageDetailModal.late-write.test.tsx (new) | 715 |
+| client/src/components/triage/TriageDetailModal.test.tsx | 715 |
+| client/src/components/triage/TriageDismissDialog.test.tsx (new) | 715 |
+| client/src/components/triage/TriageItemRow.test.tsx | 715 |
+| client/src/components/triage/TriagePills.test.tsx | 715 |
+| client/src/components/triage/TriageQuickEdit.test.tsx | 715 |
+| client/src/components/triage/TriageSnoozeSheet.test.tsx (new) | 715 |
+| client/src/components/triage/TriageViewSheet.test.tsx (new) | 715 |
+| client/src/components/triage/triageRowActions.test.ts (new) | 715 |
+| client/src/components/triage/triageRowFocus.test.ts (new) | 715 |
+| client/src/hooks/useTriage.pending.test.tsx (new) | 715 |
+| client/src/pages/ProjectsPage.remove.test.tsx (new) | 713 |
+| client/src/pages/ProjectsPage.test.tsx | 713 |
+| client/src/pages/ShipsLogPage.test.tsx | 713 |
+| client/src/pages/TriagePage.test.tsx | 715 |
+| client/src/styles/on-photo-legibility.test.ts | 715, 716 |
+| client/src/styles/touch-scope.test.ts (new) | 716 |
+| client/src/styles/triage-rows.css.test.ts | 715 |
+| client/src/test/create-cta-standard.test.ts | 713, 716 |
+| client/src/test/shell-scroll-invariant.test.ts | 715 |
+
+Tags in these files that the collector does not bind, left as they are (8):
+
+- `client/e2e/flows/90-phone-responsive.spec.ts:61: // @covers FR-01.38`
+- `client/e2e/flows/A20-mobile-visual-fixes.spec.ts:101: // @covers FR-01.38`
+- `client/e2e/flows/tablet-mobile-polish.spec.ts:222: // @covers FR-01.38`
+- `client/src/components/triage/TriageDetailHeader.test.tsx:1: // @covers FR-01.30`
+- `client/src/components/triage/TriagePills.test.tsx:1: // @covers FR-01.30`
+- `client/src/pages/ShipsLogPage.test.tsx:152: // @covers FR-01.51 — the guided front door + register-manually escape hatch`
+- `client/src/pages/ShipsLogPage.test.tsx:193: // @covers FR-01.01 — trg-0f040744 finding 1: a failed projects load must`
+- `client/src/pages/TriagePage.test.tsx:1: // @covers FR-01.30`
+
