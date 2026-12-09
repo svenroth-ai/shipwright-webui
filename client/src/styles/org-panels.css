@@ -1,0 +1,79 @@
+/*
+ * org-panels.css — the Org look shared by the Org page, the assistant page, the
+ * last-night page and the new-assistant wizard (FR-01.71, FR-01.38): a dark
+ * tinted panel (the Inbox group panel without its colour bar) with light cards
+ * inside, never a white card directly on the photo. Explicit colours: the panel
+ * is dark and the cards are light, whatever `.on-photo` does around them.
+ * Unlayered plain CSS, so the utility sorter cannot reorder it.
+ */
+
+/* ── page body: one column of panels, all the same width ─────────────────── */
+.org-stack { display: flex; flex-direction: column; gap: 24px; padding-top: 24px; padding-bottom: 40px; }
+.org-stack > * { flex-shrink: 0; min-width: 0; }
+html[data-width="compact"] .org-stack { gap: 16px; padding: 12px 12px 32px; color: #1c1917; }
+/* Phone: the light stone ground of the other list screens. */
+html[data-width="compact"] .org-ground { background: #e9e6e1; }
+
+/* A page state (loading, absent, error): an Org panel with text, never a white card on the photo. */
+.org-note {
+  margin: 0; padding: 16px; border-radius: var(--radius-card, 12px); font-size: 14px; line-height: 20px;
+  background: color-mix(in srgb, rgba(255, 255, 255, .35) 12%, var(--triage-lane-solid));
+  border: 1px solid color-mix(in srgb, rgba(255, 255, 255, .35) 32%, rgba(255, 255, 255, .18));
+  color: rgba(255, 255, 255, .92);
+  --ink: #fff; --color-text: #fff; --muted: rgba(255, 255, 255, .78); --color-muted: rgba(255, 255, 255, .78); --color-error: #ffb4ab;
+}
+.org-note[role="alert"] { color: #ffb4ab; }
+/* A phone has the light stone ground, so there the state is a light card. */
+html[data-width="compact"] .org-note { background: #fff; border-color: #d6d3d1; color: #57534e; --ink: #1c1917; --color-text: #1c1917; --muted: #57534e; --color-muted: #57534e; --color-error: #b42318; }
+html[data-width="compact"] .org-note[role="alert"] { color: #b42318; }
+
+/* ── the panel ───────────────────────────────────────────────────────────── */
+.org-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 12px 12px;
+  border-radius: var(--radius-card, 12px);
+  color: rgba(255, 255, 255, .95);
+  background: color-mix(in srgb, rgba(255, 255, 255, .35) 12%, var(--triage-lane-solid));
+  border: 1px solid color-mix(in srgb, rgba(255, 255, 255, .35) 32%, rgba(255, 255, 255, .18));
+  box-shadow: var(--sh-photo);
+}
+.org-panel-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding-inline: 4px; }
+.org-panel-h h2 { margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: rgba(255, 255, 255, .95); }
+.org-panel-sub { font-size: 12px; line-height: 16px; color: rgba(255, 255, 255, .7); overflow-wrap: anywhere; }
+html[data-input="touch"] .org-panel-sub { font-size: 13px; line-height: 18px; }
+.org-panel :focus-visible { outline-color: rgba(255, 255, 255, .85); }
+.org-card :focus-visible { outline-color: var(--color-primary); }
+
+/* ── light cards inside, with hairline rows ──────────────────────────────── */
+.org-card { min-width: 0; border: 1px solid #d6d3d1; border-radius: 12px; background: #fff; color: #1c1917; font-size: 14px; line-height: 20px; }
+.org-rows { display: flex; flex-direction: column; }
+.org-rows > * + * { border-top: 1px solid #e7e5e4; }
+.org-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; padding: 12px 16px; }
+.org-row-main { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.org-muted { color: #57534e; }
+.org-meta { font-size: 12px; line-height: 16px; color: #57534e; }
+html[data-input="touch"] .org-card { font-size: 16px; line-height: 22px; }
+html[data-input="touch"] .org-meta { font-size: 13px; line-height: 18px; }
+
+/* ── the shared small button, with its icon ──────────────────────────────── */
+html[data-input="touch"] .org-card .ax-btn2 { min-height: 44px; font-size: 14px; }
+html[data-input="touch"] :is(.org-card, .org-panel) .btn-primary { min-height: 44px; }
+
+/* A dialog body that is not a form, inside the shared sheet (phone). */
+.form-sheet > .org-sheet-body { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+/* The sheet scrolls as one: a filter bar taller than the screen must not cut off what follows it. */
+.form-sheet > .org-sheet-body > :first-child { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.form-sheet > .org-sheet-body > :first-child > * { flex: none; }
+html[data-input="touch"] .org-sheet-body :is(button, input:not([type="checkbox"]):not([type="radio"])) { min-height: 44px; }
+html[data-input="touch"] .org-sheet-body label:has(> input[type="checkbox"]) { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
+.form-sheet .org-restore-body { margin: 0; padding: 0 20px; font-size: 16px; line-height: 22px; }
+.form-sheet .org-restore-foot { margin: 0; padding: 12px 20px; }
+.form-sheet .org-restore-foot > button { flex: 1; }
+
+/* A segmented switch label is one word: it never breaks inside the word. */
+.org-card .sw-seg-item { white-space: nowrap; overflow-wrap: normal; }
+/* The assistant page shares the Inbox scroller; it starts as high as the other Org pages. */
+html[data-width="compact"] .inbox-scroll.org-ground { padding-top: 0; }

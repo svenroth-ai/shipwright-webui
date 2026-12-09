@@ -1,0 +1,25 @@
+/*
+ * org-assistant.css — the assistant page's own layout inside the Org panels
+ * (FR-01.71): two columns where there is room, and the settings as hairline
+ * rows with label, value and Edit; a phone shows each row as one column.
+ */
+.assistant-columns { container-type: inline-size; }
+.assistant-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+.assistant-col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+html[data-width="compact"] :is(.assistant-grid, .assistant-col) { gap: 16px; }
+@container (min-width: 56rem) {
+  .assistant-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+}
+
+/* Padding and hairlines come from the Settings page's rows (`.settings-rows`); this only aligns label, value and Edit. */
+.assistant-setting { display: grid; grid-template-columns: 7rem minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; }
+.assistant-setting-label { font-weight: 500; }
+.assistant-setting-value { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+html[data-width="compact"] .assistant-setting { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+html[data-width="compact"] .assistant-setting-value { max-width: 100%; }
+
+.assistant-skill-link { font-family: var(--font-mono, monospace); color: var(--accent); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; cursor: pointer; }
+html[data-input="touch"] .assistant-skill-link { min-height: 44px; min-width: 44px; }
+
+.assistant-line { padding: 12px 16px; list-style: none; overflow-wrap: anywhere; }
+html[data-width="compact"] .assistant-job-main { flex-basis: 100%; }

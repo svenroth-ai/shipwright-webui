@@ -1,0 +1,7 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "stage raise, archive, restore, item approve, wizard create",
+  "doubts": [],
+  "summary": "The three earlier doubts are fixed in code; no new failure found."
+}

@@ -61,7 +61,9 @@ test.describe("Org page tree and archived assistants (assistant-sessions WU 14A)
     await expect(node(page, "planner").getByTestId("org-chart-node-stage")).toHaveText("proposes");
 
     // The tree sits on the light grey surface (--g100 = #F5F5F4).
-    expect(await chart.locator(".ax-tree").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(245, 245, 244)");
+    // iterate-2026-12-08-7-org: the tree stands on the dark Org panel, its nodes are light cards.
+    await expect(chart).toHaveClass(/org-panel/);
+    await expect(chart.getByTestId("org-chart-you")).toHaveCSS("background-color", "rgb(255, 255, 255)");
 
     await node(page, "writer").click();
     await expect(page).toHaveURL(/\/org\/assistants\/writer$/);

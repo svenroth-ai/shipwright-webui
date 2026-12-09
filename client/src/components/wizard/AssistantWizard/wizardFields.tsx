@@ -6,6 +6,7 @@
  * keeps its own copy of the answers and the wizard keeps its reducer.
  */
 import type { UseQueryResult } from "@tanstack/react-query";
+import { SegmentedControl } from "../../common/SegmentedControl";
 
 import { wizardErrorText, type WakeOptionsView } from "../../../lib/assistantWizardApi";
 import { SCHEDULE_OPTIONS, type AssistantWizardAnswers, type Stage } from "./assistantWizardState";
@@ -115,21 +116,15 @@ export function OutputField({ answers, set }: { answers: AssistantWizardAnswers;
 
 export function StageField({ answers, set }: { answers: AssistantWizardAnswers; set: Set }) {
   return (
-    <div className="aw-row" role="radiogroup" aria-label="Stage">
+    <div className="aw-row">
       <span className="aw-label">Stage</span>
-      {STAGES.map((s) => (
-        <button
-          type="button"
-          key={s}
-          role="radio"
-          aria-checked={answers.stage === s}
-          className={answers.stage === s ? "aw-seg on" : "aw-seg"}
-          data-testid={`assistant-wizard-stage-${s}`}
-          onClick={() => set({ stage: s })}
-        >
-          {s}
-        </button>
-      ))}
+      <SegmentedControl
+        manual
+        label="Stage"
+        value={answers.stage}
+        onChange={(stage) => set({ stage })}
+        options={STAGES.map((s) => ({ value: s, label: s, testId: `assistant-wizard-stage-${s}` }))}
+      />
     </div>
   );
 }

@@ -133,7 +133,7 @@ export function LeadRegisterFinding({ leadId, register }: { leadId: string; regi
       </span>
       <button
         type="button"
-        className="register-finding-release"
+        className="ax-btn2 register-finding-release"
         data-testid="lead-register-release"
         disabled={releasing}
         onClick={handleRelease}

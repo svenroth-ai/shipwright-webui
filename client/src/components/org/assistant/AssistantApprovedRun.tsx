@@ -15,7 +15,7 @@ export function AssistantApprovedRun({ view }: { view: AssistantPageView }) {
   const count = view.approvedInARow;
   if (view.stage !== "proposes" || count === null || count < 1) return null;
   return (
-    <span className="text-[12px] text-[var(--muted)]" role="status" data-testid="assistant-approved-run">
+    <span className="org-meta" role="status" data-testid="assistant-approved-run">
       {approvedRunText(count)}
     </span>
   );

@@ -52,10 +52,10 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
   const n = line.line;
   const shown = line.text.replace(/^- /, "");
   const muted = line.folded || !line.valid;
-  const btn = "rounded border border-[var(--line)] px-2 py-0.5 text-[12px] pointer-coarse:min-h-[44px] disabled:opacity-50";
+  const btn = "ax-btn2";
 
   return (
-    <li className={muted ? "text-[var(--muted)]" : undefined} data-testid={`assistant-learned-line-${n}`} data-folded={line.folded ? "true" : "false"} data-valid={line.valid ? "true" : "false"}>
+    <li className={muted ? "assistant-line org-muted" : "assistant-line"} data-testid={`assistant-learned-line-${n}`} data-folded={line.folded ? "true" : "false"} data-valid={line.valid ? "true" : "false"}>
       {mode === "edit" ? (
         <div className="flex flex-col gap-1.5">
           <label className="text-[12px] text-[var(--muted)]" htmlFor={`assistant-learned-edit-${n}`}>
@@ -71,7 +71,7 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
           <div className="flex gap-2">
             <button
               type="button"
-              className={`${btn} btn-primary`}
+              className="btn-primary"
               disabled={disabled || draft.trim() === "" || draft.trim() === words}
               onClick={() => onEdit(line, draft.trim())}
               data-testid={`assistant-learned-save-${n}`}
@@ -87,12 +87,12 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span className="[overflow-wrap:anywhere]">{shown}</span>
           {line.folded && (
-            <span className="rounded border border-[var(--line)] px-1 text-[12px]" data-testid={`assistant-learned-folded-${n}`}>
+            <span className="ax-state is-idle" data-testid={`assistant-learned-folded-${n}`}>
               folded
             </span>
           )}
           {!line.valid && (
-            <span className="rounded border border-[var(--line)] px-1 text-[12px]" data-testid={`assistant-learned-unread-${n}`}>
+            <span className="ax-state is-idle" data-testid={`assistant-learned-unread-${n}`}>
               not read
             </span>
           )}

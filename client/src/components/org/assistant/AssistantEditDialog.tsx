@@ -12,10 +12,8 @@
  * (a lost reply may have saved), re-reads the page through `assistantKeys`.
  * While the CLI runs, Save says so and cannot be clicked twice (brief 4b).
  */
-import { useEffect, useState, type ReactNode } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
 
 import { assistantKeys, type AssistantPageView } from "../../../lib/assistantApi";
 import {
@@ -27,7 +25,10 @@ import {
   type AssistantEditGroup,
   type AssistantSettingsSnapshot,
 } from "../../../lib/assistantEditApi";
+import { DialogHeader } from "../../common/DialogHeader";
+import { FormDialog } from "../../common/FormDialog";
 import { ModalScrollBody } from "../../common/ModalScrollBody";
+import { useReturnFocus } from "../../common/useReturnFocus";
 import { useWakeOptions } from "../../wizard/AssistantWizard/useAssistantWizardQueries";
 import { ApproverField, BudgetField, OutputField, RootsFields, WakeFields } from "../../wizard/AssistantWizard/wizardFields";
 import type { AssistantWizardAnswers } from "../../wizard/AssistantWizard/assistantWizardState";
@@ -86,55 +87,34 @@ interface EditDialogFrameProps {
   footer: ReactNode;
 }
 
-/**
- * The button that opened the dialog, found again by its test id when the dialog goes: the dialog
- * unmounts with its Radix root, and a save re-reads the page, so the element itself may be gone.
- */
-function useReturnFocus(): void {
-  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement.dataset.testid : undefined));
-  useEffect(
-    () => () => {
-      if (opener === undefined) return;
-      setTimeout(() => document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(opener)}"]`)?.focus(), 0);
-    },
-    [opener],
-  );
-}
-
-/** The dialog shell: Radix (focus trap, Escape), focus back to the Edit button, Ship's Log card. */
+/** The dialog shell (phone: a sheet from the bottom), with focus back to the Edit button. */
 export function EditDialogFrame({ title, testId, onClose, children, footer }: EditDialogFrameProps) {
   useReturnFocus();
   return (
-    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          data-testid={testId}
-          className="fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[min(640px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
-        >
-          <div className="flex items-center gap-2 border-b border-[var(--color-border,#e0dbd4)] px-4 py-3">
-            <Dialog.Title className="min-w-0 flex-1 text-[14px] font-semibold text-[var(--color-text,#1a1a1a)]">{title}</Dialog.Title>
-            <Dialog.Close asChild>
-              <button type="button" aria-label="Close" className="rounded-[6px] p-1 text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)] pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]">
-                <X size={14} />
-              </button>
-            </Dialog.Close>
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col">
-            <ModalScrollBody className="max-h-full gap-2">{children}</ModalScrollBody>
-          </div>
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--color-border,#e0dbd4)] px-4 py-3">{footer}</div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <FormDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      testId={testId}
+      title={title}
+      subtitle="Saved through Leadwright."
+      ground="plain"
+      className="fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[min(640px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+      header={<DialogHeader title={title} description="Saved through Leadwright." />}
+    >
+      <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => e.preventDefault()}>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <ModalScrollBody className="max-h-full gap-2">{children}</ModalScrollBody>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--color-border,#e0dbd4)] px-4 py-3">{footer}</div>
+      </form>
+    </FormDialog>
   );
 }
 
 export function SaveButtons({ onCancel, onSave, disabled, pending, label = "Save" }: { onCancel: () => void; onSave: () => void; disabled: boolean; pending: boolean; label?: string }) {
   return (
     <>
-      <button type="button" className="sw-btn rounded-[var(--radius-button,8px)] border border-[var(--line)] px-3 py-1 text-[13px] pointer-coarse:min-h-[44px]" onClick={onCancel}>
+      <button type="button" className="ax-btn2" onClick={onCancel}>
         Cancel
       </button>
       <button
@@ -143,7 +123,7 @@ export function SaveButtons({ onCancel, onSave, disabled, pending, label = "Save
         disabled={disabled || pending}
         aria-busy={pending || undefined}
         onClick={onSave}
-        className="sw-btn rounded-[var(--radius-button,8px)] bg-[var(--accent)] px-3 py-1 text-[13px] font-medium text-white disabled:opacity-50 pointer-coarse:min-h-[44px]"
+        className="btn-primary"
       >
         {pending ? "Saving…" : label}
       </button>

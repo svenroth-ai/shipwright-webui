@@ -16,7 +16,7 @@ import { Check, Clock, ExternalLink, Play } from "lucide-react";
 import { DetailFrame } from "../../components/common/DetailFrame";
 import type { ReminderLink } from "../../lib/remindersApi";
 import { useDraft, useForgetDraftsWith } from "../../lib/useDraft";
-import { capitalised, DetailFact, DetailHero } from "./DetailParts";
+import { capitalised, DetailFact, DetailHero } from "../../components/common/DetailParts";
 import type { ReminderEntry, ReminderRowModel } from "./reminderModel";
 import { ReminderSnoozePanel } from "../../components/reminders/ReminderSnoozePanel";
 import type { ReminderUi } from "./useReminderActions";

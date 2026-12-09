@@ -4,7 +4,9 @@
  * the Leadwright CLI answers contract version 1 (the first assistant); the
  * check shows a pending state; a broken file is never treated as absent.
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render as rtlRender, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AssistantWizardPage from "./AssistantWizardPage";
@@ -25,6 +27,8 @@ vi.mock("./useAssistantWizardQueries", () => ({
     return availability;
   },
 }));
+
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 afterEach(() => {
   cleanup();

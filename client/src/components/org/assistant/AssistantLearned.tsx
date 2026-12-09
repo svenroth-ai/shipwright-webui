@@ -73,7 +73,7 @@ function RawLearnings({ id, reason }: { id: string; reason: string }) {
       {raw.isPending ? null : missing || (raw.data !== undefined && raw.data.trim() === "") ? (
         <SheetNote testId="assistant-learned-empty">Nothing learned yet.</SheetNote>
       ) : raw.data !== undefined ? (
-        <div className="max-h-[320px] overflow-y-auto px-4 pb-3 text-[13px]" data-testid="assistant-learned-text">
+        <div className="max-h-[320px] overflow-y-auto px-4 py-3" data-testid="assistant-learned-text">
           <DocumentMarkdown text={raw.data} />
         </div>
       ) : (
@@ -161,7 +161,7 @@ export function AssistantLearned({ id }: { id: string }) {
       ) : data.lines.length === 0 ? (
         <SheetNote testId="assistant-learned-empty">Nothing learned yet.</SheetNote>
       ) : (
-        <ul className="m-0 max-h-[320px] list-none space-y-1.5 overflow-y-auto px-4 py-3 text-[13px]" data-testid="assistant-learned-list">
+        <ul className="org-rows m-0 max-h-[320px] list-none overflow-y-auto p-0" data-testid="assistant-learned-list">
           {data.lines.map((line) => (
             <AssistantLearnedLine
               key={`${line.line}-${line.hash}`}
@@ -175,10 +175,10 @@ export function AssistantLearned({ id }: { id: string }) {
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] px-4 py-2.5 text-[12px] text-[var(--muted)]">
+      <div className="org-row org-meta">
         <button
           type="button"
-          className="btn-primary pointer-coarse:min-h-[44px]"
+          className="btn-primary"
           disabled={!canFold}
           aria-busy={fold.isPending || undefined}
           onClick={() => data !== undefined && fold.mutate({ listHash: data.listHash, count: data.unfolded })}
@@ -190,7 +190,7 @@ export function AssistantLearned({ id }: { id: string }) {
       </div>
       {(fold.isError || done !== null) && (
         <p
-          className="m-0 border-t border-[var(--line)] px-4 py-2 text-[12px]"
+          className="org-row org-meta m-0"
           role={fold.isError ? "alert" : "status"}
           data-testid={fold.isError ? "assistant-fold-error" : "assistant-fold-done"}
         >
@@ -199,7 +199,7 @@ export function AssistantLearned({ id }: { id: string }) {
       )}
       {(change.isError || lineDone !== null) && (
         <p
-          className="m-0 border-t border-[var(--line)] px-4 py-2 text-[12px]"
+          className="org-row org-meta m-0"
           role={change.isError ? "alert" : "status"}
           data-testid={change.isError ? "assistant-line-error" : "assistant-line-done"}
         >

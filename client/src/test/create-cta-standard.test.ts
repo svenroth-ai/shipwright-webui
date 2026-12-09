@@ -58,6 +58,8 @@ const CREATE_CTA_FILES = [
   // Ship's Log grew a `.btn-primary` "New ▾" launcher
   // (iterate-2026-07-23-intent-launcher-front-door).
   "pages/ShipsLogPage.tsx",
+  // Org "New assistant" (iterate-2026-12-08-7-org).
+  "pages/OrgPage.tsx",
 ];
 
 /**
