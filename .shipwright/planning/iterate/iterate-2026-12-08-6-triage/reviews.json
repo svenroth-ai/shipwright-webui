@@ -33,117 +33,62 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 11,
+      "findings_count": 5,
       "findings": [
         {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "client/src/components/triage/TriageDetailModal.tsx",
-          "line": null,
-          "finding": "A late write from finding A's form could close finding B's details (fixed: alive guard).",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "client/src/components/triage/triageRowActions.tsx",
-          "line": null,
-          "finding": "Row anchor and focus lookups use the item id only; duplicate ids across projects would focus the wrong row.",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "client/src/components/triage/TriageLegendButton.tsx",
-          "line": null,
-          "finding": "Severity key button is 32px wide on touch (fixed).",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
           "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/triage/TriageDismissDialog.tsx",
-          "line": null,
-          "finding": "Same-instance repeat before re-render relies on the batched pending notification.",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/triage/TriageDetailFileDialog.tsx",
-          "line": null,
-          "finding": "Focus lost when the details close while a file is open (fixed).",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "performance",
-          "file": "client/src/hooks/useSummaryFit.ts",
-          "line": null,
-          "finding": "Layout measured on every render.",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "architecture",
-          "file": "client/src/components/triage/TriageItemRow.tsx",
-          "line": null,
-          "finding": "Hover Promote used a row-owned dialog that a rebuilt row would lose (fixed: page-held).",
-          "suggestion": null,
+          "category": "readability",
+          "file": "client/src/styles/triage-detail.css",
+          "line": 53,
+          "finding": "Leftover comment above the new one: two comments describe one rule.",
+          "suggestion": "Delete line 53.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "readability",
-          "file": "client/src/components/triage/PromoteModal.tsx",
-          "line": null,
-          "finding": "Broken JSX indentation (fixed).",
-          "suggestion": null,
+          "file": "client/src/hooks/useSnoozePending.ts",
+          "line": 1,
+          "finding": "File is named after the removed hook useSnoozePending; it now exports useTriageWritePending.",
+          "suggestion": "Rename the file in a separate refactor.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
-          "file": "client/src/components/triage/TriageDetailFileDialog.test.tsx",
-          "line": null,
-          "finding": "Only the full-close focus path is tested. (optional, not changed)",
-          "suggestion": null,
+          "file": "client/src/components/common/DetailFrame.tsx",
+          "line": 1517,
+          "finding": "focusSurvivor fallback finds neighbour rows by unscoped title test id; with duplicate ids across projects focus can land on another project's row (focus only, nothing written).",
+          "suggestion": "Scope the order as (scope, testId) pairs.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "readability",
-          "file": "client/src/hooks/useTriage.pending.test.tsx",
-          "line": null,
-          "finding": "Real timers are restored only when the test passes. (optional, not changed)",
-          "suggestion": null,
+          "file": "client/src/styles/triage-detail.css",
+          "line": 32,
+          "finding": "Open from earlier round: global z-index !important for Radix poppers.",
+          "suggestion": "Scope or move to shared owner later.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
-          "category": "performance",
-          "file": "client/src/hooks/useTriage.ts",
-          "line": null,
-          "finding": "The 8 s timer is not cleared when the reload wins. (optional, not changed)",
-          "suggestion": null,
+          "category": "readability",
+          "file": "client/src/components/triage/TriageTiles.tsx",
+          "line": 49,
+          "finding": "Open from earlier round: PillRow dummy active=\"open\".",
+          "suggestion": "Readability only.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T23:25:51.565607+00:00",
+      "completed_at": "2026-12-09T06:13:45.756776+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "ea80549d016af34e1478a56427b7cb1865b5a61e"
+      "reviewer_notes": "No high or medium findings. The fix round resolves the earlier medium and five of eight lows."
     },
     "doubt": {
       "review_type": "doubt",
@@ -151,42 +96,40 @@
       "findings_count": 3,
       "findings": [
         {
-          "severity": "medium",
-          "category": null,
-          "file": null,
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/core/sdk-sessions-store.ts",
           "line": null,
-          "finding": "the pending guard always releases",
-          "suggestion": null,
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": null,
-          "file": null,
-          "line": null,
-          "finding": "the longer pending window only affects one finding",
-          "suggestion": null,
+          "finding": "Claim under doubt: server findByPromotedFromTriageId matches on triage id only, ignoring the project — sdk-sessions-store.ts:514 and routes/triage.ts:298 and :536 are unchanged; two projects holding the same triage id can still share a promoted task. Code is older than the unit; recorded as follow-up in follow-ups.md.",
+          "suggestion": "Follow-up: make the lookup project-aware (no server change allowed in this campaign).",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": null,
-          "file": null,
+          "category": "boundary & contract",
+          "file": "client/src/components/common/DetailFrame.tsx",
           "line": null,
-          "finding": "focus and anchors target the right finding with duplicate ids across projects",
-          "suggestion": null,
+          "finding": "Claim under doubt: after the details close, focus never lands on another project's row with the same id — DetailFrame.focusSurvivor fallback is not scoped; with duplicate ids across projects focus can land on the other project's row. Focus only, nothing is written.",
+          "suggestion": "Scope the fallback order by project, or accept: same-id rows across projects are rare and the effect is focus only.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/hooks/useSnoozePending.ts",
+          "line": null,
+          "finding": "Claim under doubt: narrowing the snooze lock from project to item loses no protection — Checked: per-item key still catches every write of the same item; the CLI cross-process lock serializes the rest and a timeout is a visible 503. No failure found.",
+          "suggestion": "Nothing.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T23:25:51.837516+00:00",
+      "completed_at": "2026-12-09T06:13:45.921520+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "ea80549d016af34e1478a56427b7cb1865b5a61e"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -319,14 +262,84 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T23:25:43.240072+00:00",
+      "completed_at": "2026-12-09T06:13:45.613450+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "ea80549d016af34e1478a56427b7cb1865b5a61e"
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/triage-rows.css:194",
+          "reason": "Unchanged in this round.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/triage/triageRowActions.tsx:5901",
+          "reason": "Menu now hangs at the dots of the right project's row and stays on screen.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/common/DetailFrame.tsx:1552",
+          "reason": "Escape returns focus within the project's rows.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/triage/TriageDetailModal.tsx:5687",
+          "reason": "Unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/components/triage/TriageDetailActions.tsx:5568",
+          "reason": "Dismiss on touch opens its form.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "client/src/components/triage/TriageDetailActions.tsx:5540",
+          "reason": "Only the icon changed.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.30.AC92",
+          "verdict": "matches",
+          "diff_location": "client/src/components/triage/TriageCardActions.tsx:5484",
+          "reason": "Buttons blocked per item while a write runs.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.30.AC97",
+          "verdict": "matches",
+          "diff_location": "client/src/hooks/useSummaryFit.ts:6487",
+          "reason": "Fit check reruns on count change.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.30.AC90",
+          "verdict": "matches",
+          "diff_location": "client/src/components/triage/TriageGroupList.tsx:5700",
+          "reason": "Phone shows two title lines; lane gap 16px.",
+          "weakens": true
+        },
+        {
+          "ac": "FR-01.30.AC46",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/triage-detail.css:6824",
+          "reason": "Details still use the Inbox frame; Metadata folded.",
+          "weakens": true
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",
