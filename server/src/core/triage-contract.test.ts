@@ -37,6 +37,7 @@ const MIRRORED_ENVELOPE_KEYS = ["contractVersion", "open", "deferred"];
 const UNMIRRORED_ENVELOPE_KEYS = ["corruption", "undeliveredDecisions", "undeliveredAmends"];
 const UNMIRRORED_ROW_FIELDS = ["pendingStatusDelivery", "pendingAmendDelivery", "originBranch"];
 
+// @covers FR-01.30
 describe("triage-contract: buildTriageListing — CLI PARITY GATE", () => {
   let workDir: string;
   let trackedPath: string;

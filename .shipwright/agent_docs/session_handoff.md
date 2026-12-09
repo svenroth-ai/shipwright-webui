@@ -8,28 +8,28 @@ timestamp: "2026-09-28T06:43:14.369756+00:00"
 
 # Session Handoff
 
-> Auto-generated 2026-09-28 06:43:14 UTC
+> Auto-generated 2026-12-09 07:04:31 UTC
 
 ## Session Info
 
-- **Session ID**: 5843ac45-1042-4a67-bcda-245e0e4874f9
-- **Timestamp**: 2026-09-28 06:43:14 UTC
-- **Reason**: iterate: verified codex-model-catalog dropdown already shipped; dismissed stale triage card
+- **Session ID**: 74712dea-d77b-44af-8292-56ee1c379759
+- **Timestamp**: 2026-12-09 07:04:31 UTC
+- **Reason**: iterate completion: iterate-2026-12-09-triage-reader-parity
 
 ## Last Iterate
 
-- **Run ID**: iterate-2026-09-26-agents-md-codex-sync
-- **Date**: 2026-09-26T14:25:16.740122Z
+- **Run ID**: iterate-2026-12-09-triage-reader-parity
+- **Date**: 2026-12-09T07:04:04.522660Z
 - **Type**: change
 - **Complexity**: small
-- **Branch**: iterate/agents-md-codex-sync
-- **ADR**: iterate-2026-09-26-agents-md-codex-sync
+- **Branch**: iterate/triage-reader-parity
+- **ADR**: iterate-2026-12-09-triage-reader-parity
 - **Tests passed**: True
 
 ## Current Iterate Progress
 
-- **Branch**: iterate/codex-model-catalog-dropdown
-- **External Review Marker**: completed (external_review_state.json @ 2026-09-26T12:41:38)
+- **Branch**: iterate/triage-reader-parity
+- **External Review Marker**: completed (external_review_state.json @ 2026-12-08T23:00:49)
 - **Review Cascade**: no run_id resolved
 
 ### Mandatory replay on Resume
@@ -65,40 +65,40 @@ Authoritative per-phase status from `shipwright_run_config.json` → `phase_task
 
 ## Git State
 
-- **Branch**: iterate/codex-model-catalog-dropdown
-- **Last Commit**: 93e1e9a1 chore(triage): sweep 4 outbox append(s) into branch
+- **Branch**: iterate/triage-reader-parity
+- **Last Commit**: d1ff2fa74 chore(events): absorb event drops
 - **Uncommitted Changes**: Yes
 
 ## Config Files to Read
 
-- `shipwright_run_config.json` — exists
-- `shipwright_project_config.json` — exists
-- `shipwright_plan_config.json` — exists
-- `shipwright_build_config.json` — exists
-- `shipwright_security_config.json` — missing
-- `shipwright_compliance_config.json` — exists
+- `.shipwright/config/shipwright_run_config.json` — exists
+- `.shipwright/config/shipwright_project_config.json` — exists
+- `.shipwright/config/shipwright_plan_config.json` — exists
+- `.shipwright/config/shipwright_build_config.json` — exists
+- `.shipwright/config/shipwright_security_config.json` — missing
+- `.shipwright/config/shipwright_compliance_config.json` — exists
 
 ## Last Events
 
 | Event | Type | Source | Date |
 |-------|------|--------|------|
-| evt-e487b665 | work_completed | iterate (Verified the codex-model-catalog-dropdown triage card (trg-3fd0953a) is already fully shipped via PR #477/#481/#485/#486; dismissed the card with citations, no source change needed.) | 2026-09-28 |
-| evt-617184ef | work_completed | iterate (Re-synced webui's root AGENTS.md to be byte-identical to the monorepo's current AGENTS.md (post PR #771/#772/#798 Codex model-axis rework), per the file's own shared-verbatim contract.) | 2026-09-26 |
-| evt-79668ae2 | work_completed | iterate (Mission tab: subrunner visibility (new feature) + 5 UX polish items (dedup, You-card styling, needs-attention pill removal, muted toggle color, session-start divider)) | 2026-09-26 |
-| evt-05f3dd7a | work_completed | iterate (Removed the free-text Codex Implementation-model override field from the task-creation dialog for both codexIntegrationMode values; the model that runs is now always each runtime own default, never a webui-supplied override.) | 2026-09-26 |
-| evt-9b1cbf8a | grade_snapshot | — | 2026-09-26 |
+| evt-7a78b032e362413d | grade_snapshot | — | 2026-12-09 |
+| evt-cc02d590010d454f | work_completed | iterate (Bring the TypeScript triage reader in line with the Python reader on damaged lines, unusable statuses and unknown status events; keep the two local agent views tracked) | 2026-12-09 |
+| evt-ee9b531b58d0442b | grade_snapshot | — | 2026-12-09 |
+| evt-466d96f069db4eff | work_completed | iterate (Record which test backs each acceptance criterion and repair broken requirement tags in test files) | 2026-12-09 |
+| evt-394878a39025450b | work_completed | iterate (Requirements and acceptance criteria brought in line with current behaviour) | 2026-12-09 |
 
 ## Recovery
 
-- **Pipeline**: 2 phases completed
-- **Total work events**: 503
-- **Last iterate**: change — Verified the codex-model-catalog-dropdown triage card (trg-3fd0953a) is already fully shipped via PR #477/#481/#485/#486; dismissed the card with citations, no source change needed. (2026-09-28)
+- **Pipeline**: 3 phases completed
+- **Total work events**: 678
+- **Last iterate**: change — Bring the TypeScript triage reader in line with the Python reader on damaged lines, unusable statuses and unknown status events; keep the two local agent views tracked (2026-12-09)
 - **Resume**: `/shipwright-iterate` for next change, or `/shipwright-run` for new pipeline
 
 ## Recent Decisions
 
-### ADR-309: Generalize the awaiting_external_start → active liveness flip to every Codex-runtime actionId
-- **Date:** 2026-09-20
-- **Section:** Iterate — bug: codex-liveness-transition
-- **Run-ID:** iterate-2026-09-20-codex-liveness-transition
-- **Context:** A Codex-runtime task launched under any `actionId` other than `new-plain` (i.e. `new-iterate`, `resume`, `fork`, `triage-promote` — the actual production usage) never left `awaiting_external_start`: the JSONL-transcript-poll transition path (`trans
+### ADR-464: Task create resolves a missing cwd from the project, never from the server's own directory
+- **Date:** 2026-11-30
+- **Section:** FR-01.01 / FR-01.08 task create
+- **Run-ID:** iterate-2026-11-30-task-cwd-project-path
+- **Context:** POST /api/external/tasks used cwd = body.cwd || process.cwd(). The server runs from its own server/ folder, so 25 API-created tasks stored the webui's server folder; launching them started Claude inside the webui repo and its SessionStart hooks wrote a stray serve
