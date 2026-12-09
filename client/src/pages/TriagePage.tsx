@@ -58,6 +58,7 @@ export default function TriagePage() {
   const view = useTriageViewState();
   const { entries: allEntries, statuses } = useAllTriageItems(projectIds);
   const [tile, setTile] = useState<TriageTileFilter>(null);
+  const listLoading = statuses.some((s) => s.isLoading); // the list waits for every project, so its rows never jump (FR-01.64)
   const taskLinks = useTriageTaskLinks(true);
   const linked = useMemo(() => new Set(taskLinks.keys()), [taskLinks]);
   const [search, setSearch] = useState("");
@@ -179,9 +180,8 @@ export default function TriagePage() {
                         setSearch("");
                       }}
                     />
-                    {allEntries.length === 0 && statuses.some((s) => s.isLoading) && (
-                      <Skeleton rows={4} label="Loading triage" testId="triage-skeleton" />
-                    )}
+                    {listLoading && <Skeleton rows={4} label="Loading triage" testId="triage-skeleton" />}
+                    {!listLoading && (<>
                     <TriageGroupList
                       groups={model.groups}
                       groupBy={view.groupBy}
@@ -216,6 +216,7 @@ export default function TriagePage() {
                         &ldquo;Show parked&rdquo; in the filter menu to see them.
                       </p>
                     )}
+                    </>)}
                     <TriageListStates
                       model={model}
                       statuses={scopedStatuses}
