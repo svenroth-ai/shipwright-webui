@@ -23,6 +23,7 @@
  * cross-surface flow is W4's capstone.
  */
 
+import { openPipeline } from "../helpers/lane-strip";
 import { seedLocalStorage } from "../helpers/fixtures";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import fs from "node:fs/promises";
@@ -105,6 +106,7 @@ async function openBoard(page: Page, projectId: string): Promise<void> {
   await expect(page.getByTestId("task-board-page")).toBeVisible();
 }
 
+// @covers FR-01.38
 test.describe("Flow 98 — single-session board representation (W3)", () => {
   const cleanups: Array<() => Promise<void>> = [];
   function track(fn: () => Promise<void>) {
@@ -141,9 +143,10 @@ test.describe("Flow 98 — single-session board representation (W3)", () => {
 
     // The pipelines lane + the campaign-like card render.
     await expect(page.getByTestId("task-board-pipelines-lane")).toBeVisible();
+    await openPipeline(page, RUN_ID);
     await expect(page.getByTestId(`single-session-run-card-${RUN_ID}`)).toBeVisible();
     // Steady 7-phase bar: project done, design in flight → 1/7 behind the frontier.
-    await expect(page.getByTestId(`single-session-progress-${RUN_ID}`)).toHaveText("1/7");
+    await expect(page.getByTestId(`single-session-progress-${RUN_ID}`)).toHaveText("1 of 7 phases done");
     // Phase checklist shows the real phase_tasks.
     await expect(page.getByTestId("single-session-phase-ptk-aaaa")).toBeVisible();
     await expect(page.getByTestId("single-session-phase-ptk-bbbb")).toBeVisible();
@@ -161,6 +164,7 @@ test.describe("Flow 98 — single-session board representation (W3)", () => {
   }) => {
     const projectId = await setup(request, "single_session");
     await openBoard(page, projectId);
+    await openPipeline(page, RUN_ID);
     await expect(page.getByTestId(`single-session-run-card-${RUN_ID}`)).toBeVisible();
 
     await page.getByTestId("create-menu-caret").click();
@@ -174,9 +178,10 @@ test.describe("Flow 98 — single-session board representation (W3)", () => {
     const projectId = await setup(request, "single_session", "complete");
     await openBoard(page, projectId);
 
+    await openPipeline(page, RUN_ID);
     await expect(page.getByTestId(`single-session-run-card-${RUN_ID}`)).toBeVisible();
     // A complete run pins the bar to full (7/7).
-    await expect(page.getByTestId(`single-session-progress-${RUN_ID}`)).toHaveText("7/7");
+    await expect(page.getByTestId(`single-session-progress-${RUN_ID}`)).toHaveText("7 of 7 phases done");
     // The single CTA is hidden for a terminal run (user decision).
     await expect(page.getByTestId(`master-run-launch-${RUN_ID}`)).toHaveCount(0);
   });
@@ -189,6 +194,7 @@ test.describe("Flow 98 — single-session board representation (W3)", () => {
     await openBoard(page, projectId);
 
     await expect(page.getByTestId("task-board-pipelines-lane")).toBeVisible();
+    await openPipeline(page, RUN_ID);
     await expect(page.getByTestId(`master-task-card-${RUN_ID}`)).toBeVisible();
     // The single-session card must NOT appear for a multi-session run.
     await expect(page.getByTestId(`single-session-run-card-${RUN_ID}`)).toHaveCount(0);

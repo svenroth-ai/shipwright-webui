@@ -71,7 +71,7 @@ export function LeadTagFilterMenu({ counts, total, active, onToggle, onReset }: 
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
-          aria-label="Filter by lead tag"
+          aria-label="Filter by assistant"
           data-testid="board-lead-filter-menu-trigger"
           data-active={hasActive || undefined}
           // pointer-coarse:min-h-[44px] — touch-target floor (height only; see
@@ -95,7 +95,7 @@ export function LeadTagFilterMenu({ counts, total, active, onToggle, onReset }: 
           className="z-50 min-w-[200px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
         >
           <DropdownMenu.Label className="px-2 py-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--color-muted)]">
-            Filter by lead tag
+            Assistants
           </DropdownMenu.Label>
           <DropdownMenu.Item
             onSelect={onReset}

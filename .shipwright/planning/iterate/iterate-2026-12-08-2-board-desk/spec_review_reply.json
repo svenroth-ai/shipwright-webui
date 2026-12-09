@@ -1,0 +1,65 @@
+{
+  "stage": "spec-compliance",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "PASS at 9081a3bd0. The design-gate card button reads Resume again (FR-01.45); a campaign step with a live task offers Open and shows as running. FR-01.33.AC10 weakens the 40vh cap for an opened campaign, confirmed by the operator on 8 December 2026. Optional: the pipeline rows still use a spinner for Running.",
+  "ac_verdicts": [
+    {
+      "ac": "FR-01.38.AC03",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/board-desk.css:29",
+      "reason": "Columns 300-400px, centred, no sideways scroll.",
+      "weakens": false
+    },
+    {
+      "ac": "FR-01.33.AC08",
+      "verdict": "matches",
+      "diff_location": "client/src/components/external/CampaignStrip.tsx:161",
+      "reason": "Closed line keeps name, state, progress and the action button; opened card has one row per step.",
+      "weakens": false
+    },
+    {
+      "ac": "item-3",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/board-desk.css:29",
+      "reason": "Column group centred to the lower edge."
+    },
+    {
+      "ac": "item-4",
+      "verdict": "matches",
+      "diff_location": "client/src/components/external/BoardLane.tsx:276",
+      "reason": "Lane collapse and hide remembered."
+    },
+    {
+      "ac": "item-5",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/board-desk.css:40",
+      "reason": "List ground and every column and sort unchanged."
+    },
+    {
+      "ac": "item-6",
+      "verdict": "matches",
+      "diff_location": "client/src/hooks/useDialogHandoff.ts:22",
+      "reason": "Create dialogs open after the menu returned focus."
+    },
+    {
+      "ac": "item-7",
+      "verdict": "matches",
+      "diff_location": "client/src/components/external/LeadTagFilter.tsx:98",
+      "reason": "Filter headed Assistants."
+    },
+    {
+      "ac": "FR-01.33.AC10",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/board-desk.css:30",
+      "reason": "Only an opened campaign lifts the 40vh cap.",
+      "weakens": true
+    },
+    {
+      "ac": "item-9",
+      "verdict": "matches",
+      "diff_location": "client/src/hooks/useCampaignStepSession.ts:330",
+      "reason": "A step with a live task offers Open and refuses a second launch."
+    }
+  ]
+}

@@ -16,12 +16,13 @@
  * present); the autonomous run stays a per-campaign action on the card.
  */
 
-import { Check, Circle, Loader2, Play } from "lucide-react";
+import { CheckCircle2, Circle, Lock, Play, Zap } from "lucide-react";
 
 import type { Campaign, CampaignStep } from "../../lib/campaignsApi";
 import { blockerSentence } from "../../lib/campaignReadinessCopy";
 import { unitFor, type CampaignReadiness, type UnitReadiness } from "../../lib/campaignReadinessApi";
 import type { Project } from "../../types";
+import { useCampaignStepSessions } from "../../hooks/useCampaignStepSession";
 import { CampaignStepLaunchButton } from "./CampaignStepLaunchButton";
 
 /** Loop-state statuses where an orchestrator/runner currently owns the unit. */
@@ -31,15 +32,16 @@ type Kind = "complete" | "in_progress" | "ready" | "waiting" | "next" | "other";
 
 function StepIcon({ kind }: { kind: Kind }) {
   if (kind === "complete") {
-    return <Check size={14} className="text-[var(--color-success-text,#16a34a)]" aria-label="complete" />;
+    return <CheckCircle2 size={16} className="shrink-0 text-[var(--color-success-text,#16a34a)]" aria-label="complete" />;
   }
   if (kind === "in_progress") {
-    return <Loader2 size={13} className="animate-spin text-[var(--color-warning-text,#b45309)]" aria-label="in progress" />;
+    return <Zap size={16} className="shrink-0 text-[var(--color-warning-text,#b45309)]" aria-label="in progress" />;
   }
   if (kind === "ready" || kind === "next") {
-    return <Play size={13} className="text-[var(--color-primary)]" aria-label={kind === "ready" ? "ready" : "next pending"} />;
+    return <Play size={16} className="shrink-0 text-[var(--ink)]" aria-label={kind === "ready" ? "ready" : "next pending"} />;
   }
-  return <Circle size={12} className="text-[var(--color-muted)]" aria-label={kind === "waiting" ? "waiting" : "pending"} />;
+  if (kind === "waiting") return <Lock size={16} className="shrink-0" aria-label="waiting" />;
+  return <Circle size={16} className="shrink-0" aria-label="pending" />;
 }
 
 function kindOf(s: CampaignStep, unit: UnitReadiness | undefined, nextId: string | undefined): Kind {
@@ -55,92 +57,102 @@ function kindOf(s: CampaignStep, unit: UnitReadiness | undefined, nextId: string
   return "other";
 }
 
+/** The state in words. Without a scheduler answer only the next step with
+ *  nothing unfinished before it is called ready. */
+function stateWord(s: CampaignStep, kind: Kind, depsDone: boolean): string {
+  if (s.status === "failed") return "Failed";
+  if (s.status === "escalated") return "Escalated";
+  if (kind === "complete") return "Done";
+  if (kind === "in_progress") return "Running";
+  if (kind === "ready") return "Ready";
+  if (kind === "waiting") return "Blocked";
+  if (kind === "next") return depsDone ? "Ready" : "Next";
+  return "Pending";
+}
+
 export function CampaignDagSteps({
   campaign,
   project,
   readiness,
   uncheckedNotice,
+  nextLaunch = null,
 }: {
   campaign: Campaign;
   project?: Project | null;
   readiness: CampaignReadiness | undefined;
   /** Passed to each per-unit launch dialog when the scheduler verdict is missing. */
   uncheckedNotice: string | null;
+  /** Set when the next-pending step is launched by hand (no per-unit verdict). */
+  nextLaunch?: { notice: string | null } | null;
 }) {
   const report = readiness?.status === "report" ? readiness.report : null;
   const nextId = campaign.nextPending?.id;
   // Campaign-level gates (finalized / unsupported strategy) have no blocking unit:
   // they're stated once in the banner, not repeated on every row.
+  const sessionOf = useCampaignStepSessions(project?.id, campaign.slug);
   const rowBlockers = (u: UnitReadiness) => u.blocked_by.filter((b) => b.id !== null);
 
   return (
     <ol className="flex flex-col gap-1" data-testid={`campaign-dag-${campaign.slug}`}>
       {campaign.steps.map((s) => {
         const unit = report ? unitFor(report, s.id) : undefined;
-        const kind = kindOf(s, unit, nextId);
+        const reported = kindOf(s, unit, nextId);
+        // a step with a live task is running, whatever the campaign files say yet
+        const live = reported !== "complete" && Boolean(sessionOf(s.id).openTaskId);
+        const kind: Kind = live ? "in_progress" : reported;
         const deps = s.dependsOn ?? [];
         const blockers = unit && kind === "waiting" ? rowBlockers(unit) : [];
-        const showStatusText = s.status === "failed" || s.status === "escalated" || s.status === "in_progress";
+        const depsDone = deps.every((d) => campaign.steps.some((o) => o.id === d && o.status === "complete"));
+        const launchHere = nextLaunch && s.id === nextId && kind !== "complete";
         // The scheduler's own state once a unit has left `pending` (running, built,
         // failed, held, …); a merged unit is already shown as complete.
         const flightState = unit && unit.state !== "pending" && unit.state !== "merged" ? unit.state : null;
         return (
           <li
             key={s.id}
-            className="flex min-w-0 flex-col gap-0.5 text-[12px]"
+            className="lane-step min-w-0"
             data-testid={`campaign-step-${s.id}`}
             data-step-status={s.status}
             data-next={kind === "next" || undefined}
             data-dag-kind={kind}
             data-unit-state={unit?.state}
           >
-            <div className="flex min-w-0 items-center gap-2">
-              <StepIcon kind={kind} />
-              <span className="font-mono text-[12px] text-[var(--color-muted)]">{s.id}</span>
-              <span className={"min-w-0 truncate " + (kind === "complete" ? "text-[var(--color-muted)] line-through" : "text-[var(--color-text,#111827)]")}>
-                {s.title}
+            <StepIcon kind={kind} />
+            <span className="font-mono text-[12px] text-[var(--muted)]">{s.id}</span>
+            <span className="min-w-0 truncate font-medium text-[var(--ink)]">{s.title}</span>
+            <span
+              className={!live && (s.status === "failed" || s.status === "escalated") ? "text-[var(--color-error,#dc2626)]" : "text-[var(--muted)]"}
+              data-testid={kind === "ready" ? `campaign-unit-ready-${s.id}` : undefined}
+            >
+              {live ? "Running" : stateWord(s, kind, depsDone)}
+            </span>
+            {flightState && (
+              <span
+                data-testid={`campaign-unit-state-${s.id}`}
+                className={IN_FLIGHT.has(unit!.state) ? "text-[var(--color-warning-text,#b45309)]" : "text-[var(--color-error,#dc2626)]"}
+              >
+                {flightState}
               </span>
-              {showStatusText && (
-                <span className={s.status === "in_progress" ? "text-[12px] text-[var(--color-warning-text,#b45309)]" : "text-[12px] text-[var(--color-error,#dc2626)]"}>
-                  {s.status}
-                </span>
-              )}
-              {flightState && (
-                <span
-                  data-testid={`campaign-unit-state-${s.id}`}
-                  className={"text-[12px] " + (IN_FLIGHT.has(unit!.state) ? "text-[var(--color-warning-text,#b45309)]" : "text-[var(--color-error,#dc2626)]")}
-                >
-                  {flightState}
-                </span>
-              )}
-              {kind === "ready" && (
-                <span
-                  data-testid={`campaign-unit-ready-${s.id}`}
-                  className="shrink-0 rounded-[6px] bg-[var(--color-success-bg,#e7f6ec)] px-1.5 py-[1px] text-[12px] font-semibold uppercase tracking-wide text-[var(--color-success-text,#16a34a)]"
-                >
-                  ready
-                </span>
-              )}
-              {kind === "ready" && (
-                <span className="ml-auto">
-                  <CampaignStepLaunchButton campaign={campaign} project={project} stepId={s.id} compact notice={uncheckedNotice} />
-                </span>
-              )}
-            </div>
-            {(deps.length > 0 || blockers.length > 0) && (
-              <div className="ml-[22px] flex min-w-0 flex-col gap-0.5 text-[12px] text-[var(--color-muted)]">
-                {deps.length > 0 && (
-                  <span data-testid={`campaign-unit-deps-${s.id}`}>
-                    after <span className="font-mono">{deps.join(", ")}</span>
-                  </span>
-                )}
-                {blockers.map((b, i) => (
-                  <span key={`${b.id}-${b.reason}-${i}`} data-testid={`campaign-unit-blocker-${s.id}`} className="text-[var(--color-warning-text,#b45309)]">
-                    {blockerSentence(b)}
-                  </span>
-                ))}
-              </div>
             )}
+            {deps.length > 0 && (
+              <span className="text-[var(--muted)]" data-testid={`campaign-unit-deps-${s.id}`}>
+                after <span className="font-mono">{deps.join(", ")}</span>
+              </span>
+            )}
+            {(launchHere || kind === "ready" || live) && (
+              <span className="ml-auto flex flex-col items-end">
+                {launchHere ? (
+                  <CampaignStepLaunchButton campaign={campaign} project={project} compact notice={nextLaunch.notice} />
+                ) : (
+                  <CampaignStepLaunchButton campaign={campaign} project={project} stepId={s.id} compact notice={uncheckedNotice} />
+                )}
+              </span>
+            )}
+            {blockers.map((b, i) => (
+              <span key={`${b.id}-${b.reason}-${i}`} data-testid={`campaign-unit-blocker-${s.id}`} className="basis-full text-[var(--color-warning-text,#b45309)]">
+                {blockerSentence(b)}
+              </span>
+            ))}
           </li>
         );
       })}

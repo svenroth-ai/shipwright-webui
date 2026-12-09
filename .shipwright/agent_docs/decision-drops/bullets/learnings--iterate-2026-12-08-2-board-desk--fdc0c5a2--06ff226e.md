@@ -1,0 +1,1 @@
+- (2026-12-08) iterate - inside the photo scene --ink/--body/--muted are white; a light surface that is not on the on-photo reset list must use --g700 and friends. [-> iterate-2026-12-08-2-board-desk]

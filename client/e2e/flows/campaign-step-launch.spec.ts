@@ -1,3 +1,4 @@
+import { openCampaign } from "../helpers/lane-strip";
 import { seedCampaigns } from "../helpers/campaign-fixture";
 import { cleanupProject, seedProject, setActiveProject, type SeededProject } from "../helpers/fixtures";
 import { test, expect } from "@playwright/test";
@@ -48,7 +49,7 @@ test.describe("Campaign single-step launch from the board", () => {
   });
 
   // @covers FR-01.33
-  test("expand → Launch (B1) → direct launch → navigates to a TaskDetail", async ({
+  test("expand → Launch on step B1 → direct launch → navigates to a TaskDetail", async ({
     page,
   }) => {
     await page.goto("/");
@@ -57,16 +58,17 @@ test.describe("Campaign single-step launch from the board", () => {
     const lane = page.getByTestId("task-board-campaigns-lane");
     await expect(lane).toBeVisible({ timeout: 15000 });
 
-    // Cards are collapsed by default — expand to reveal the launch row.
+    // Campaigns are one-line strips — open it to reveal the launch row.
     const card = page.getByTestId(`campaign-lane-card-${SLUG}`);
+    await openCampaign(page, SLUG);
     await expect(card).toBeVisible();
-    await page.getByTestId(`campaign-toggle-${SLUG}`).click();
 
     // The per-step action — labelled for the next-pending step, enabled
     // because B1 is pending with a resolved spec path + a resolved project.
     const launchBtn = page.getByTestId(`campaign-step-launch-${SLUG}`);
     await expect(launchBtn).toBeVisible();
-    await expect(launchBtn).toHaveText(/Launch \(B1\)/);
+    await expect(launchBtn).toHaveText("Launch");
+    await expect(page.getByTestId("campaign-step-B1").getByTestId(`campaign-step-launch-${SLUG}`)).toBeVisible();
     await expect(launchBtn).toBeEnabled();
 
     // Every campaign step is now confirmed before it creates a task.  The

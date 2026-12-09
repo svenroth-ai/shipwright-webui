@@ -72,7 +72,7 @@ test.describe("visual: launch states", () => {
 
     await page.goto("/");
     await expect(page.getByTestId("task-board-page")).toBeVisible();
-    await expect(page.getByTestId("campaign-status-2026-07-10-a17-visual")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("campaign-strip-2026-07-10-a17-visual")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId(`task-card-failure-${failed.taskId}`)).toBeVisible();
     await settle(page);
 

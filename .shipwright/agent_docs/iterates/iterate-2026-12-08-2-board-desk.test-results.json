@@ -1,0 +1,170 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-08-2-board-desk",
+    "date": "2026-12-08",
+    "unit": {
+      "status": "passed",
+      "passed": 12661,
+      "skipped": 53,
+      "total": 12714
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 123,
+      "skipped": 2,
+      "total": 125
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC1 at 1440 the three columns are 300 to 400 px wide and the group is centred within 2 px",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-board-desk.spec.ts PASSED"
+        },
+        {
+          "behavior": "AC2 a pipeline or campaign strip is one line until it is opened",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-board-desk.spec.ts, CampaignStrip.test.tsx and PipelineLaneCard.test.tsx PASSED"
+        },
+        {
+          "behavior": "AC3 at 1440 a lane collapses and hides through the board filter, the filter shows it, the choice survives a reload",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-board-desk.spec.ts PASSED"
+        },
+        {
+          "behavior": "AC4 New Task and Plain Claude open at 390, 820 and 1440 without a picker opening by itself",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-board-desk.spec.ts and useDialogHandoff.test.ts PASSED"
+        },
+        {
+          "behavior": "a closed pipeline line says that mockups wait for review",
+          "disposition": "tested",
+          "evidence": "PipelineLaneCard.test.tsx PASSED"
+        },
+        {
+          "behavior": "an unreadable stored value leaves a campaign strip closed",
+          "disposition": "tested",
+          "evidence": "CampaignStrip.test.tsx PASSED"
+        },
+        {
+          "behavior": "an opened strip is one card shown whole with its actions, and closes from its X at 390, 1180 and 1440",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-board-desk.spec.ts PASSED"
+        },
+        {
+          "behavior": "the list keeps the Commit column at 820 and uses the card Launch button",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-board-desk.spec.ts and TaskList.test.tsx PASSED"
+        },
+        {
+          "behavior": "a collapsed Pipelines lane names a waiting design gate and an opened run stays open",
+          "disposition": "tested",
+          "evidence": "PipelineLaneCard.test.tsx PASSED"
+        },
+        {
+          "behavior": "the closed campaign line carries the launch or start button, 44px to the finger, and does not open the line",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-board-desk.spec.ts and CampaignStripAction.test.tsx PASSED"
+        },
+        {
+          "behavior": "pressing a launch on the line and in the card starts only once (draft start, ready phase, single-session master)",
+          "disposition": "tested",
+          "evidence": "CampaignStripAction.test.tsx PASSED"
+        },
+        {
+          "behavior": "each step of an opened campaign is a bordered row with its state word",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-board-desk.spec.ts, CampaignLaneCard.test.tsx and CampaignDagSteps.test.tsx PASSED"
+        },
+        {
+          "behavior": "a campaign step launches once from line, card and after a remount, and a failure is kept",
+          "disposition": "tested",
+          "evidence": "CampaignStripLaunchGuard.test.tsx PASSED"
+        },
+        {
+          "behavior": "a closed campaign line asks the scheduler once and then every five minutes, not on focus; an open dialog keeps its step",
+          "disposition": "tested",
+          "evidence": "CampaignStripLaunchGuard.test.tsx PASSED"
+        },
+        {
+          "behavior": "the campaign list keeps its 40vh cap beside an opened pipeline and loses it for an opened campaign",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-board-desk.spec.ts PASSED"
+        },
+        {
+          "behavior": "a campaign step with a live task offers Open on line and row; a closed task offers Launch again",
+          "disposition": "tested",
+          "evidence": "CampaignStripLaunchGuard.test.tsx PASSED"
+        },
+        {
+          "behavior": "both pipeline cards show one header with the phase count in every state",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-board-desk.spec.ts and SingleSessionRunCard.test.tsx PASSED"
+        },
+        {
+          "behavior": "a named continuation is refused while an unnamed one runs; the button below a design gate reads Resume",
+          "disposition": "tested",
+          "evidence": "CampaignStripAction.test.tsx and SingleSessionRunCard.test.tsx PASSED"
+        },
+        {
+          "behavior": "a step with a live task reads Running on line and row; Launch waits for the task list; a running task moved to Done keeps Open",
+          "disposition": "tested",
+          "evidence": "CampaignStripLaunchGuard.test.tsx PASSED"
+        },
+        {
+          "behavior": "AC5 visual review of all changed screens passes",
+          "disposition": "untestable",
+          "reason_code": "requires-manual-visual-judgment",
+          "reason": "run by the campaign coordinator after this unit hands back"
+        },
+        {
+          "behavior": "no picker opens by itself on a real iPad",
+          "disposition": "untestable",
+          "reason_code": "requires-physical-device",
+          "reason": "Chromium touch emulation only on this host"
+        }
+      ],
+      "counts": {
+        "testable": 19,
+        "tested": 19,
+        "untestable": 2,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 5,
+        "covered_acs": 5
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- 117-board 116- 116b 113- 115- 112- 72-multi 82-campaign 98-single 99-single 80b- flows/campaign start-campaign 100-design --reporter=list,json",
+      "exit_code": 0,
+      "tests_run": 123,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--2\\.shipwright\\runs\\iterate-2026-12-08-2-board-desk\\surface_verification.log",
+      "timestamp": "2026-12-09T01:05:06.234Z",
+      "attempts": 1
+    },
+    "declared_removals": [
+      {
+        "path": ".shipwright/planning/01-adopted/spec.md",
+        "reason": "the FR-01.38 table row of main is kept word for word with one sentence of this unit appended (checked by string comparison), so only the line differs"
+      },
+      {
+        "path": "client/e2e/flows/campaign-worktree-state.spec.ts",
+        "reason": "assertions on the always-shown campaign card (added by 710) are rewritten to the one-line campaign strip that replaces it in this unit; every state it checked is still checked"
+      }
+    ]
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-08-2-board-desk",
+    "commit": "fdfac110e1697f1f8c6e0a3729a04cc693fdeca8",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

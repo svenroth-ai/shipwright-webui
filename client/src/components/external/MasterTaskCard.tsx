@@ -6,7 +6,7 @@
  *   1. Header: Run-<short> label + run-status pill + chips (security,
  *      splitMode, splits frozen)
  *   2. Diagnostics banner (when readers dropped phase_task rows)
- *   3. Body: collapsible phase_tasks list — phase[/splitId] · status pill
+ *   3. Body: phase_tasks list — phase[/splitId] · status pill
  *      · sessionUuid suffix · per-row Continue CTA on awaiting_launch
  *   4. Footer: state-conditional UX
  *      - failed         → red banner + recover snippets per failed task
@@ -21,14 +21,12 @@
 
 import { useMemo, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronDown, ChevronRight, AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 
 import type { Project } from "../../types";
 import {
-  formatRunLabel,
   isTerminalPhaseTaskStatus,
   type PhaseTask,
-  type PhaseTaskStatus,
   type RunConfigDiagnostics,
   type RunConfigV2,
   type RunStatus,
@@ -37,6 +35,9 @@ import { useContinuePipeline } from "../../hooks/useContinuePipeline";
 import { useExternalTasks } from "../../hooks/useExternalTasks";
 import type { ExternalTask } from "../../lib/externalApi";
 import { CopySnippet } from "./CopySnippet";
+import { launchPhaseLabel, PhaseName, PhaseStateIcon, PhaseWord } from "./PhaseRowState";
+import { RunStatusBadge } from "./SingleSessionRunCard";
+import { PipelineCardHeader } from "./PipelineCardHeader";
 
 const STALE_IN_PROGRESS_MS = 60 * 60 * 1000; // 1 hour
 
@@ -56,7 +57,6 @@ export function MasterTaskCard({
   const navigate = useNavigate();
   const continuePipeline = useContinuePipeline();
   const { data: tasks = [] } = useExternalTasks();
-  const [expanded, setExpanded] = useState(config.status === "in_progress");
   const [pendingPhaseTaskId, setPendingPhaseTaskId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -151,107 +151,96 @@ export function MasterTaskCard({
       className="rounded-[var(--radius-card,12px)] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#fff)] shadow-[var(--shadow-card,0_2px_6px_rgba(0,0,0,0.06))]"
       style={{ overflow: "hidden" }}
     >
-      {/* Header */}
-      <div className="flex items-center gap-3 border-b border-[var(--color-border,#e0dbd4)] px-4 py-3">
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          aria-label={expanded ? "Collapse phase tasks" : "Expand phase tasks"}
-          data-testid={`master-task-card-toggle-${config.runId}`}
-          className="rounded-[6px] p-1 text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)] hover:text-[var(--color-text,#1a1a1a)]"
-        >
-          {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        </button>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="font-semibold text-[14px] text-[var(--color-text,#1a1a1a)]">
-            {formatRunLabel(config.runId)}
-          </span>
-          <RunStatusBadge status={config.status} />
-          {config.runConditions.splitMode && (
-            <Chip data-testid={`master-card-chip-split-${config.runId}`}>
-              {config.runConditions.splitMode === "per_split"
-                ? `${config.splits_frozen.length} split${
-                    config.splits_frozen.length === 1 ? "" : "s"
-                  }`
-                : "single pass"}
-            </Chip>
-          )}
-          {config.runConditions.securityEnabled && (
-            <Chip data-testid={`master-card-chip-security-${config.runId}`}>security</Chip>
-          )}
-          {/*
-            iterate-2026-05-14 lead-foundation-task-schema — leadwright
-            badges. Sourced from the master-shadow ExternalTask (matched
-            by runId + parentRunMaster===true). All three are display-only.
-            Free-text fields render via React text-node interpolation —
-            no dangerouslySetInnerHTML anywhere (external review MED-5).
-          */}
-          {blockedSummary && (
-            <span
-              data-testid={`master-card-blocked-${config.runId}`}
-              data-state={blockedSummary.state}
-              className={
-                "inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide " +
-                (blockedSummary.state === "done"
-                  ? "bg-ok-tint text-ok"
-                  : blockedSummary.state === "failed"
-                    ? "bg-err-tint text-err"
-                    : "bg-warn-tint text-warn")
-              }
-              title={
-                blockedSummary.state === "done"
-                  ? `${blockedSummary.total} blocker${blockedSummary.total === 1 ? "" : "s"} all done`
-                  : blockedSummary.state === "failed"
-                    ? `${blockedSummary.failed} blocker${blockedSummary.failed === 1 ? "" : "s"} failed`
-                    : `${blockedSummary.pending} blocker${blockedSummary.pending === 1 ? "" : "s"} pending`
-              }
-            >
-              {blockedSummary.state === "done" ? (
-                <>
-                  <CheckCircle2 size={11} aria-hidden="true" />
-                  blocked
-                </>
-              ) : blockedSummary.state === "failed" ? (
-                <>
-                  <XCircle size={11} aria-hidden="true" />
-                  blocked
-                </>
-              ) : (
-                <>
-                  <AlertTriangle size={11} aria-hidden="true" />
-                  blocked {blockedSummary.pending}
-                </>
-              )}
-            </span>
-          )}
-          {masterShadow?.priority && (
-            <span
-              data-testid={`master-card-priority-${config.runId}`}
-              data-severity={masterShadow.priority}
-              className={
-                "inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide " +
-                (masterShadow.priority === "P0"
+      <PipelineCardHeader
+        config={config}
+        className="px-3 pb-1 pt-3"
+        progressTestId={`master-card-progress-${config.runId}`}
+        pill={<RunStatusBadge status={config.status} testId={`master-card-run-status-${config.status}`} />}
+      >
+        {config.runConditions.splitMode && (
+          <Chip data-testid={`master-card-chip-split-${config.runId}`}>
+            {config.runConditions.splitMode === "per_split"
+              ? `${config.splits_frozen.length} split${
+                  config.splits_frozen.length === 1 ? "" : "s"
+                }`
+              : "single pass"}
+          </Chip>
+        )}
+        {config.runConditions.securityEnabled && (
+          <Chip data-testid={`master-card-chip-security-${config.runId}`}>security</Chip>
+        )}
+        {/*
+          iterate-2026-05-14 lead-foundation-task-schema — leadwright
+          badges. Sourced from the master-shadow ExternalTask (matched
+          by runId + parentRunMaster===true). All three are display-only.
+          Free-text fields render via React text-node interpolation —
+          no dangerouslySetInnerHTML anywhere (external review MED-5).
+        */}
+        {blockedSummary && (
+          <span
+            data-testid={`master-card-blocked-${config.runId}`}
+            data-state={blockedSummary.state}
+            className={
+              "inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide " +
+              (blockedSummary.state === "done"
+                ? "bg-ok-tint text-ok"
+                : blockedSummary.state === "failed"
                   ? "bg-err-tint text-err"
-                  : masterShadow.priority === "P1"
+                  : "bg-warn-tint text-warn")
+            }
+            title={
+              blockedSummary.state === "done"
+                ? `${blockedSummary.total} blocker${blockedSummary.total === 1 ? "" : "s"} all done`
+                : blockedSummary.state === "failed"
+                  ? `${blockedSummary.failed} blocker${blockedSummary.failed === 1 ? "" : "s"} failed`
+                  : `${blockedSummary.pending} blocker${blockedSummary.pending === 1 ? "" : "s"} pending`
+            }
+          >
+            {blockedSummary.state === "done" ? (
+              <>
+                <CheckCircle2 size={11} aria-hidden="true" />
+                blocked
+              </>
+            ) : blockedSummary.state === "failed" ? (
+              <>
+                <XCircle size={11} aria-hidden="true" />
+                blocked
+              </>
+            ) : (
+              <>
+                <AlertTriangle size={11} aria-hidden="true" />
+                blocked {blockedSummary.pending}
+              </>
+            )}
+          </span>
+        )}
+        {masterShadow?.priority && (
+          <span
+            data-testid={`master-card-priority-${config.runId}`}
+            data-severity={masterShadow.priority}
+            className={
+              "inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide " +
+              (masterShadow.priority === "P0"
+                ? "bg-err-tint text-err"
+                : masterShadow.priority === "P1"
+                  ? "bg-warn-tint text-warn"
+                  : masterShadow.priority === "P2"
                     ? "bg-warn-tint text-warn"
-                    : masterShadow.priority === "P2"
-                      ? "bg-warn-tint text-warn"
-                      : "bg-inset text-[var(--color-text)]")
-              }
-            >
-              {masterShadow.priority}
-            </span>
-          )}
-          {typeof masterShadow?.domain === "string" && masterShadow.domain.length > 0 && (
-            <span
-              data-testid={`master-card-domain-${config.runId}`}
-              className="inline-flex items-center rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--color-muted,#6b7280)]"
-            >
-              {masterShadow.domain}
-            </span>
-          )}
-        </div>
-      </div>
+                    : "bg-inset text-[var(--color-text)]")
+            }
+          >
+            {masterShadow.priority}
+          </span>
+        )}
+        {typeof masterShadow?.domain === "string" && masterShadow.domain.length > 0 && (
+          <span
+            data-testid={`master-card-domain-${config.runId}`}
+            className="inline-flex items-center rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--color-muted,#6b7280)]"
+          >
+            {masterShadow.domain}
+          </span>
+        )}
+      </PipelineCardHeader>
 
       {diagnostics.droppedPhaseTaskIds.length > 0 && (
         <div
@@ -268,10 +257,9 @@ export function MasterTaskCard({
         </div>
       )}
 
-      {expanded && (
         <ul
           data-testid={`master-card-children-${config.runId}`}
-          className="divide-y divide-[var(--color-border,#e0dbd4)]"
+          className="flex flex-col gap-1 px-3 py-2"
         >
           {config.phase_tasks.map((pt) => {
             const shadow = shadowBySessionUuid.get(pt.sessionUuid);
@@ -301,22 +289,13 @@ export function MasterTaskCard({
                     ? `Open task detail for ${pt.phase}${pt.splitId ? ` / ${pt.splitId}` : ""}`
                     : undefined
                 }
-                className={
-                  "flex items-center gap-3 px-4 py-2 text-[13px] " +
-                  (navigable
-                    ? "cursor-pointer hover:bg-[var(--color-muted-bg,#ede8e1)] focus:bg-[var(--color-muted-bg,#ede8e1)] focus:outline-none"
-                    : "")
-                }
+                data-dag-kind={pt.status === "awaiting_launch" ? "ready" : undefined}
+                className={"lane-step " + (navigable ? "cursor-pointer hover:bg-[var(--g100)] focus-visible:bg-[var(--g100)]" : "")}
               >
-                <PhaseDot phase={pt.phase} />
-                <span className="font-medium text-[var(--color-text,#1a1a1a)]">
-                  {pt.phase}
-                  {pt.splitId ? (
-                    <span className="text-[var(--color-muted,#6b7280)]"> / {pt.splitId}</span>
-                  ) : null}
-                </span>
-                <PhaseTaskBadge status={pt.status} />
-                <span className="ml-auto font-mono text-[12px] text-[var(--color-muted,#6b7280)]">
+                <PhaseStateIcon status={pt.status} />
+                <PhaseName task={pt} />
+                <PhaseWord status={pt.status} />
+                <span className="master-row-hash ml-auto font-mono text-[12px] text-[var(--color-muted,#6b7280)]">
                   {pt.sessionUuid.slice(-8)}
                 </span>
                 {pt.status === "awaiting_launch" && (
@@ -331,13 +310,10 @@ export function MasterTaskCard({
                       void onContinue(pt.phaseTaskId);
                     }}
                     disabled={pendingPhaseTaskId === pt.phaseTaskId}
-                    className="rounded-[var(--radius-button,8px)] bg-[var(--color-success,#059669)] px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-ok disabled:cursor-not-allowed disabled:opacity-60"
+                    className="lane-body-btn lane-body-btn--row lane-body-btn--primary"
                   >
-                    {pendingPhaseTaskId === pt.phaseTaskId ? "…" : "Continue"}
+                    {pendingPhaseTaskId === pt.phaseTaskId ? "Launching…" : launchPhaseLabel(pt)}
                   </button>
-                )}
-                {pt.status === "failed" && (
-                  <span className="text-[12px] font-medium text-err">failed</span>
                 )}
               </li>
             );
@@ -350,7 +326,6 @@ export function MasterTaskCard({
               </li>
             )}
         </ul>
-      )}
 
       {/* State-conditional footer banners */}
       {config.status === "failed" && failedTasks.length > 0 && (
@@ -488,68 +463,6 @@ function reasonToMessage(reason: string, detail?: string): string {
 }
 
 // ---------- presentational sub-components ----------
-
-function RunStatusBadge({ status }: { status: RunStatus }) {
-  const palette = RUN_STATUS_PALETTE[status];
-  return (
-    <span
-      data-testid={`master-card-run-status-${status}`}
-      className="rounded-[4px] px-1.5 py-0.5 text-[12px] font-bold uppercase tracking-wide"
-      style={{ background: palette.bg, color: palette.fg }}
-    >
-      {status.replace(/_/g, " ")}
-    </span>
-  );
-}
-
-const RUN_STATUS_PALETTE: Record<RunStatus, { bg: string; fg: string }> = {
-  in_progress: { bg: "#dbeafe", fg: "#1e40af" },
-  complete: { bg: "#d1fae5", fg: "#065f46" },
-  failed: { bg: "#fee2e2", fg: "#991b1b" },
-  needs_validation: { bg: "#fef3c7", fg: "#78350f" },
-};
-
-function PhaseTaskBadge({ status }: { status: PhaseTaskStatus }) {
-  const palette = PHASE_TASK_STATUS_PALETTE[status];
-  return (
-    <span
-      className="rounded-[4px] px-1.5 py-0.5 text-[12px] font-medium uppercase tracking-wide"
-      style={{ background: palette.bg, color: palette.fg }}
-    >
-      {status.replace(/_/g, " ")}
-    </span>
-  );
-}
-
-const PHASE_TASK_STATUS_PALETTE: Record<PhaseTaskStatus, { bg: string; fg: string }> = {
-  backlog: { bg: "#ede8e1", fg: "#6b7280" },
-  awaiting_launch: { bg: "#fef3c7", fg: "#78350f" },
-  in_progress: { bg: "#dbeafe", fg: "#1e40af" },
-  done: { bg: "#d1fae5", fg: "#065f46" },
-  failed: { bg: "#fee2e2", fg: "#991b1b" },
-  skipped: { bg: "#e5e7eb", fg: "#374151" },
-};
-
-const PHASE_DOT_COLOR: Record<string, string> = {
-  project: "#6366f1",
-  design: "#ec4899",
-  plan: "#8b5cf6",
-  build: "#059669",
-  test: "#0ea5e9",
-  security: "#dc2626",
-  changelog: "#f59e0b",
-  deploy: "#1e40af",
-};
-
-function PhaseDot({ phase }: { phase: string }) {
-  return (
-    <span
-      aria-hidden
-      className="inline-block h-[10px] w-[10px] flex-shrink-0 rounded-[3px]"
-      style={{ background: PHASE_DOT_COLOR[phase] ?? "#9ca3af" }}
-    />
-  );
-}
 
 function Chip({
   children,

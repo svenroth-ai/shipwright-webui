@@ -90,7 +90,7 @@ export function CampaignAutonomousLaunchButton({
         onClick={() => canLaunch && setOpen(true)}
         disabled={!canLaunch}
         data-testid={`campaign-autonomous-launch-${slug}`}
-        className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--color-border)] px-2.5 py-1 text-[12px] font-medium text-[var(--color-text,#111827)] transition-colors enabled:hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-50"
+        className="lane-body-btn"
         title={
           attached
             ? "A run is already attached to this campaign — launching again would spawn a second orchestrator."
