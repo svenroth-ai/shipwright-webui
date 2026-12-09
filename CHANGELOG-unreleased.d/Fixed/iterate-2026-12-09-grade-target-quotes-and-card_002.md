@@ -1,0 +1,1 @@
+The Grade result card now lists what the report says left the machine, says nothing left only when the report lists nothing for a local folder, and says the report does not tell when it carries no such list.

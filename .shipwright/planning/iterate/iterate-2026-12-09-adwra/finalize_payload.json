@@ -1,0 +1,63 @@
+{
+  "run_id": "iterate-2026-12-09-adwra",
+  "decision": {
+    "section": "Iterate - change: retire old decision log entries",
+    "title": "Retire 33 old log entries that record finished work; narrow the gitleaks allowlist",
+    "context": "33 old entries recorded finished work (file splits, a baseline, wrap-ups, upkeep) and still held a line in the in-force index; the PR 727 gitleaks allowlist matched two run ids as bare strings plus stopwords.",
+    "decision": "Each of the 33 was cut to a stub and marked deprecated by the maintainer tool from a plan an opus doubt review checked (17 of 50 candidates kept); the gitleaks entries became one regex on the run_key line shape.",
+    "consequences": "decision_log.md drops from 932,183 to about 902,000 bytes; the stubs keep number, date, run id and links; the cut text stays in git history; the allowlist no longer excuses those strings elsewhere.",
+    "supersedes": "none",
+    "kind": "finished-work",
+    "architecture_impact": "none"
+  },
+  "changelog": [
+    {
+      "category": "Changed",
+      "bullet": "33 old decision log entries that only recorded finished work are shortened to a short note (number, date, links) and no longer appear in the list of decisions in force; their full text stays in git history."
+    },
+    {
+      "category": "Security",
+      "bullet": "The secret-scan allowlist for two run ids now matches only their run_key line instead of the bare strings anywhere."
+    }
+  ],
+  "iterate_entry": {
+    "type": "change",
+    "complexity": "small",
+    "prior_source": "history",
+    "branch": "iterate/adwra",
+    "spec": null,
+    "tests_passed": true,
+    "adr": "iterate-2026-12-09-adwra",
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {"behavior": "the tool applies the reviewed plan once and a second apply changes nothing", "disposition": "tested",
+         "evidence": "repair_decision_log.py --apply: 33 changed, then 0 would change"},
+        {"behavior": "every entry of the log is still listed in the in-force or the replaced index after the 33 stubs", "disposition": "tested",
+         "evidence": "index check script over the committed files: 463 entries, 0 missing from both indexes"},
+        {"behavior": "the narrowed gitleaks allowlist passes as CI runs it and the raw config does not", "disposition": "tested",
+         "evidence": "gitleaks 8.21.2 detect --no-git on a clean archive of the tree: 2 leaks without the entry, no leaks with the narrowed regex"},
+        {"behavior": "repository suites still pass with the data change", "disposition": "tested",
+         "evidence": "f0.py (WSL): client vitest 719 files 6202 tests passed, exit 0"}
+      ],
+      "counts": {"testable": 4, "tested": 4, "untestable": 0, "untested_testable": 0},
+      "enumeration_basis": {"acs": 0, "covered_acs": 0}
+    },
+    "declared_removals": [],
+    "exemptions": {"count": 0, "items": []},
+    "risk_flags": []
+  },
+  "finalize": {
+    "reason": "iterate: retire old decision log entries and narrow the gitleaks allowlist (agent-docs)",
+    "event_extras": {
+      "intent": "change",
+      "spec_impact": "none",
+      "spec_impact_justification": "Data classification of old decision log entries by the maintainer tool and a scanner allowlist narrowing; no product behaviour or requirement text changes.",
+      "spec_impact_reason_code": "behavior-preserving",
+      "change_type": "compliance",
+      "none_reason": "Cuts 33 decision log entries that record finished work to stubs, marks them deprecated and narrows a gitleaks allowlist",
+      "description": "Retire 33 old decision log entries that record finished work; narrow the gitleaks allowlist",
+      "summary": "Finished work in old decision records no longer takes a line in the list of decisions in force."
+    }
+  }
+}

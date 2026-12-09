@@ -176,7 +176,7 @@ export function isRemote(path: string | null): boolean {
 export const RECENT_PATHS = [
   "C:\\01_Development\\leadwright",
   "C:\\work\\api-server",
-  "github.com/acme/checkout",
+  "https://github.com/acme/checkout",
 ];
 
 export { ADOPT_SNAPSHOT, GRADE_REPORT } from "./stubReports";

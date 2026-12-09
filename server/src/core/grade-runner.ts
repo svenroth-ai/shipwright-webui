@@ -62,6 +62,7 @@ import {
   resolveComplianceRoot,
   resolveGradePluginRoot,
   resolveGradeScript,
+  normalizeGradeTarget,
   validateGradeTarget,
   type PluginResolveDeps,
 } from "./grade-target.js";
@@ -206,7 +207,7 @@ export async function runGrade(
   // 1 — validate the target (shape + existence) BEFORE any spawn.
   const v = validateGradeTarget(input.target, statDir);
   if (!v.ok) return { status: "grade-failed", reason: v.reason };
-  const target = input.target.trim();
+  const target = normalizeGradeTarget(input.target);
 
   // 2 — resolve the engine: grade.py + uv. Either missing is an honest
   //     "engine unavailable — run npx …" (reuse the readiness repair). uv

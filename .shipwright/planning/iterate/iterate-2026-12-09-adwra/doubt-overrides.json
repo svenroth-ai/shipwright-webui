@@ -1,0 +1,19 @@
+{
+  "124": "states the TanStack zero-arg wrapper contract and a rejected alternative that guards it; no Details link",
+  "125": "design constraints (imperative selection helper, test-only version pin) still apply; no Details link",
+  "182": "states a rule: fix the source not the generated artifact; historical records must not be rewritten",
+  "214": "only record of the reconcile doctrine and the amend-the-origin-event trap",
+  "306": "class wrong: CI gate output change plus raised baseline exception, safety posture (scrubbed, bounded)",
+  "436": "Rejected field states a size rule: do not trim lines to reach 300",
+  "414": "latest statement of the reconcile rule: extract rather than raise baselines, backfill rather than exclude",
+  "217": "dependency and security posture: no --force, no major bumps for dev-only advisories",
+  "119": "Rejected guards DO-NOT guard 22; Details link points at another ADR's file",
+  "126": "Rejected guards: no new memo boundaries; legacy primitives must stay (5+ consumers); no Details link",
+  "090": "holds a prohibition (no production instrumentation) and a deferred CI follow-up recorded nowhere else",
+  "132": "test-authoring rule: wait for the first ready before clicking (lazy-loaded terminal)",
+  "370": "Rejected guards: do not skip/quarantine failing specs; records deliberate coverage loss",
+  "179": "user decision on docs shape: compact README plus deep-link",
+  "337": "rule for spec.md authors: provenance notes go after the bullets (parser adjacency)",
+  "360": "sets convention: screens.md/user-flow.md are the durable UI reference; retroactive design event",
+  "198": "choice among options: YAML issue forms, blank issues off, locked Beta maturity"
+}

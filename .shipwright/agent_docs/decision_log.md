@@ -2112,15 +2112,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-128: Retroactively backfill work_completed events for 14 chore/docs commits
+- **Status:** deprecated
 - **Date:** 2026-05-23
 - **Section:** Iterate — change: reconcile B7 missing events
 - **Run-ID:** iterate-2026-05-23-reconcile-b7-missing-events
-- **Context:** B7 audit (2026-05-22, baseline v0.14.0) flagged 14 commits with no matching event. All 14 were docs/chore/launch-prep commits that bypassed the iterate flow, not regressions.
-- **Decision:** Backfill one work_completed event per missing commit via record_event.py, each tagged change_type=docs|compliance with spec_impact=none. Use source=iterate so the FR-gate applies and the format matches existing rows.
-- **Commit:** (assigned post-merge)
-- **Rationale:** Cheaper than changing B7's exclusion config; preserves audit trail for retro baselines; idempotent via --deduplicate-by-commit.
-- **Consequences:** Historical event log self-consistent; B7 trivially passes (v0.16.0 already moved the gate forward). 13 additional commits between v0.15.0 and v0.16.0 still lack events — flagged as triage follow-up, not in-scope for this run.
-- **Rejected:** Alt-A whitelist chore/docs commits in B7 config (framework-level change, scope creep). Alt-B no-op + close audit finding (loses historical event-log integrity).
 
 ---
 
@@ -2151,15 +2146,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-131: NewIssueModal split into ModalShell + 3 mode-specific modals
+- **Status:** deprecated
 - **Date:** 2026-05-26
 - **Section:** Campaign C — bloat cleanup C4
 - **Run-ID:** iterate-2026-05-26-campaign-C-C4-new-issue-modal-split
-- **Context:** NewIssueModal.tsx (1516 LOC) + NewIssueModal.test.tsx (1292 LOC) were both on the bloat baseline. Campaign C bloat-cleanup mandates splitting and removing the entries.
-- **Decision:** See ADR-102. Split into client/src/components/external/NewIssueModal/ directory (dispatcher + ModalShell + 5 body components + composer hook in 3 slices + extracted primitives). Both baseline entries removed (cleanup-invariant case b).
-- **Commit:** (assigned post-merge)
-- **Rationale:** Mode bodies separate naturally; centralised hook keeps payload-shape testable in one place; key={action.id} gives fresh-on-mode-switch without losing dispatcher ownership.
-- **Consequences:** Every new file ≤300 LOC. 84 vitest probes cover 5 modes × 2 POST bodies + sessionStorage handoff. Full 1124-test client suite passes. Step 3.7 external review caught 2 HIGH regressions (UNASSIGNED_PROJECT_ID constant + functional setState) — fixed inline. Latent duplicate-submit race fixed via inFlightRef.
-- **Rejected:** Swap Radix Dialog (hard constraint); per-body hook (loses state on mode-switch); leave NewIssueModal.tsx shim alongside directory (Windows file/dir collision).
 - **Details:** [102-campaign-c-c4-new-issue-modal-split.md](../planning/adr/102-campaign-c-c4-new-issue-modal-split.md)
 
 ---
@@ -2178,15 +2168,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-133: TaskDetailHeader split into stable-props sub-components
+- **Status:** deprecated
 - **Date:** 2026-05-26
 - **Section:** Campaign C / C6 — Bloat cleanup, webui
 - **Run-ID:** iterate-2026-05-26-campaign-C-C6-task-detail-header-split
-- **Context:** TaskDetailHeader.tsx was grandfathered at 1015 LOC (3.4x the 300-LOC ceiling). Campaign C cleanup-invariant: new sub-modules MUST be ≤300 LOC pre-commit.
-- **Decision:** Split into a 222-LOC composition-root shell plus 5 named sub-components (StateBadge, LaunchCTA, ResumeCTA, TitleEdit, HeaderMenu) and 2 internal helpers (HeaderMenuItems, ConfirmClearHistoryDialog). Behavior bit-perfect: 35-case integration suite passes UNMODIFIED + 43 new unit cases. Baseline entry for TaskDetailHeader.tsx REMOVED.
-- **Commit:** (assigned post-merge)
-- **Rationale:** External plan + code review (openrouter, openai+gemini) found 17+5 findings; all HIGH-priority ones (stale ctaError, ref ownership, no new wrapper DOM nodes, StateBadge fragment, delete-mutation ownership) accepted-and-fixed pre-commit. See ADR-102 for full table.
-- **Consequences:** Each concern testable in isolation; cleanup-invariant enforced; Resume label invariant regression-guarded; baseline count drops by 1. Trade-off: Playwright F0.5 partially blocked by pre-existing :3847 hardcodes in spec files (vitest integration is the empirical surface evidence).
-- **Rejected:** (a) 4-only sub-components (spec letter): rejected, shell would have stayed ~430 LOC. (b) Memoization: rejected, pre-split had none. (c) useContinuePipeline() re-instate: rejected, out-of-scope for refactor. See ADR-102 for full alternatives table.
 - **Details:** [102-campaign-c-c6-task-detail-header-split.md](../planning/adr/102-campaign-c-c6-task-detail-header-split.md)
 
 ---
@@ -2350,15 +2335,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-146: Campaign C, C1: CLAUDE.md verification (Phase-0f organic outcome)
+- **Status:** deprecated
 - **Date:** 2026-05-25
 - **Section:** Campaign C — sub-iterate C1
 - **Run-ID:** sub_iterate-20260525-213548
-- **Context:** Campaign-C source plan listed C1 as 'Split CLAUDE.md (1600 LOC into kern + references)'. On origin/main CLAUDE.md is 197 LOC and not in shipwright_bloat_baseline.json — the Phase-0f compliance-hygiene cleanup (PR #55, commit f4d52fd) already delivered the target outcome organically.
-- **Decision:** Reframe C1 as a Verification Iterate: empirically confirm both invariants (LOC <= 300, no baseline entry) via a 30-LOC pytest probe + run the existing client doc-sync vitest guard. Document the Phase-0f organic outcome in ADR-100 so future auditors don't re-open the C1 question. No edit to CLAUDE.md itself.
-- **Commit:** (assigned post-merge)
-- **Rationale:** The 1600-LOC premise was already false at planning time. Forcing a split for its own sake would churn the file without benefit; verifying + documenting protects against rediscovery.
-- **Consequences:** Campaign-C topology preserved (C1 remains first node in the stacked chain so C2 can base on C1). Future regression where CLAUDE.md crosses 300 LOC will be caught by this iterate's pytest probe at gate time.
-- **Rejected:** (a) Pure SKIP without verification — leaves no empirical artefact for the future auditor. (b) Drop C1 entirely from the campaign — breaks the stacked chain (C2..C7 base on C1).
 - **Details:** [100-campaign-c-c1-verification.md](../planning/adr/100-campaign-c-c1-verification.md)
 
 ---
@@ -2708,15 +2688,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-172: Condense agent_docs (architecture.md + conventions.md) to ADR-anchored pointers
+- **Status:** deprecated
 - **Date:** 2026-06-12
 - **Section:** Iterate — change: agent-docs condense
 - **Run-ID:** iterate-2026-06-12-agent-docs-condense
-- **Context:** The 'Architecture Updates' (architecture.md) and 'Convention Updates' (conventions.md) lists had grown into duplicated giant paragraphs that re-state detail already held, fully structured, in decision_log.md. Both docs are always-loaded Layer-1 context, so the bloat costs tokens on every run.
-- **Decision:** Collapse both Updates lists to one de-duplicated ADR-anchored line per change; tighten Data Flow (write surfaces to a scannable list); reduce the CLAUDE.md-mirrored Architecture-rules + DO-NOT blocks in conventions.md to a terse index pointing at CLAUDE.md/ADRs; condense Learnings (every lesson kept, tighter).
-- **Commit:** (assigned post-merge)
-- **Rationale:** decision_log.md is the SSoT (ADR-150..170 verified fully structured) and planning/iterate specs are git-tracked, so pointer-only entries lose no tracked detail; the cited ADR/spec carries the full Context/Decision/Rationale.
-- **Consequences:** architecture.md 358->249 LOC, conventions.md 224->184 LOC; doc-sync.test.ts stays green (every module token retained in the condensed entries). Also corrected a stale ADR-110->ADR-116 launchPayload mislabel, the 9->11 sub-router count, and a stale decision_log entry count.
-- **Rejected:** Aggressive cut that drops empirical Learnings lacking an ADR (rejected: balanced keeps hard-won why). Editing CLAUDE.md itself (out of scope: always-loaded normative copy stays canonical).
 
 ---
 
@@ -2761,41 +2736,26 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-176: Reconcile detective audit G2 + H1/H2
+- **Status:** deprecated
 - **Date:** 2026-06-12
 - **Section:** Iterate — change: compliance G2/H1/H2 bloat-baseline reconcile
 - **Run-ID:** iterate-2026-06-12-compliance-bloat-g2-reconcile
-- **Context:** The post-#128 /shipwright-compliance detective audit flagged G2 (commit 18cf09d scope='agent-docs' unmatched against the stoplist), H1 (two oversize files absent from the bloat baseline), and H2 (three baseline entries whose recorded current drifted above on-disk LOC).
-- **Decision:** G2: append 'agent-docs' to audit_config.json g2_stoplist. H1: grandfather MarkdownEditorModal.tsx (301, after deleting its dead default export) + triage-write.test.ts (373). H2: tighten SmartViewer.tsx 321->290, TaskCard.tsx 606->552, pty-manager.ts 1219->1217 to actual newlines.
-- **Commit:** (assigned post-merge)
-- **Rationale:** agent-docs is a legitimate cross-cutting scope post-dating the 2026-05-15 stoplist (same class as PR #127's actions/review). Grandfathering matches every repo precedent (test files to 2202 LOC are grandfathered); the dead default export was genuinely unused (lazy import maps the named export to default).
-- **Consequences:** All three detective checks flip FAIL->PASS when re-run against the worktree; anti-ratchet now locks the tightened sizes; no runtime/UI/API behavior change.
-- **Rejected:** Splitting the two H1 files (artificial fragmentation that moves complexity outward, rejected per the bloat-retirement convention); trimming MarkdownEditorModal under 300 (fragile at-limit dodge the next feature re-crosses).
 
 ---
 
 ### ADR-177: Reconcile post-v0.18.0 detective-audit findings B7/F5/G2
+- **Status:** deprecated
 - **Date:** 2026-06-12
 - **Section:** Iterate — change: compliance audit reconcile (B7/F5/G2)
 - **Run-ID:** iterate-2026-06-12-compliance-reconcile-b7-g2
-- **Context:** The post-v0.18.0 detective audit flagged B7 (a commit since the release tag with no matching event), F5 (an arch-impact decision-drop undocumented in architecture.md), and G2 (two conventional-commit scopes unmatched against the stoplist). Each was triaged for correctness vs false positive.
-- **Decision:** F5 is a stale-local-main FALSE POSITIVE (PASS on origin/main; fixed by git pull). B7 is REAL: backfilled PR #124's missing work_completed event carrying commit 8202109 so the B7 SHA match covers it. G2 is REAL: added 'actions' (PR #123) and 'review' (PR #125) to audit_config.json g2_stoplist.
-- **Commit:** (assigned post-merge)
-- **Rationale:** B7 and G2 are working-as-designed backstops that caught changes which escaped iterate finalization (PR #124 had no F5b event / F6 Run-ID footer) or post-dated the stoplist. F5 underscores re-running audits against an up-to-date origin/main before triage.
-- **Consequences:** All three detective checks now PASS on the worktree (verified before/after via run_audit group checks). audit_config.json now documents that new commit scopes must be appended in the PR that introduces them. No product (server/client) code touched.
-- **Rejected:** Treating F5 as a genuine arch-doc gap (would duplicate the bullet already merged on origin/main via PR #126). Leaving B7/G2 unreconciled (a permanently red detective audit).
 
 ---
 
 ### ADR-178: Document the automerge convention-impact drop in conventions.md (F5)
+- **Status:** deprecated
 - **Date:** 2026-06-13
 - **Section:** Iterate — change: compliance F5 reconcile
 - **Run-ID:** iterate-2026-06-13-compliance-f5-automerge
-- **Context:** Post-v0.18.0 detective audit raised B7/F5/G2. Re-triaged against fresh origin/main: B7 (commit 82021094) was already backfilled by PR #127 and G2 (scopes review/actions, then agent-docs) by PR #127/#129 — both PASS. F5 had migrated: the convention-impact drop iterate-2026-06-12-automerge-pr-review-alignment was documented only in architecture.md, not its required target doc conventions.md.
-- **Decision:** Add one bullet naming iterate-2026-06-12-automerge-pr-review-alignment under conventions.md '## Convention Updates' (the F5 target doc for architecture_impact=convention). No code, no architecture.md change.
-- **Commit:** (assigned post-merge)
-- **Rationale:** F5 selects conventions.md '## Convention Updates' for convention-impact drops; the run_id token must appear there. A minimal doc edit closes it without touching the more sensitive architecture.md or any code.
-- **Consequences:** F5 and the F11 check_architecture_documented gate now PASS for that drop; the full B/F/G detective group is green. The pre-existing architecture.md duplicate bullet is left as-is — F5 only checks the correct target doc (matches the agent-docs-condense precedent).
-- **Rejected:** Editing triage.jsonl by hand (producer auto-manages it — already marked complianceResolved); moving the architecture.md bullet (out of scope; F5 tolerates the duplicate); a webui code change (no behavior involved).
 
 ---
 
@@ -2826,15 +2786,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-181: Thorough guide.md correctness audit + package.json version align
+- **Status:** deprecated
 - **Date:** 2026-06-13
 - **Section:** Iterate — change: guide.md verification + version align
 - **Run-ID:** iterate-2026-06-13-guide-verify-version-align
-- **Context:** Iterate 1 (PR #132) only verified self-found drift, not the whole guide. User asked for a full cross-check of guide.md against code, latest commits/ADRs, and the RTM, plus aligning package.json version to the CHANGELOG.
-- **Decision:** Audited guide.md via 3 parallel sub-agents; fixed §6.1 menu location + Plain Claude sibling, §9.3 validation/placeholder/modal_fields drift; added §6.9 Campaigns lane + §6.10 file editor docs; bumped server+client package.json version 0.1.0 -> 0.18.0.
-- **Commit:** (assigned post-merge)
-- **Rationale:** User-facing v0.18.0 features (Campaigns lane, SmartViewer editor) were undocumented; the validation/placeholder tables had real drift; version 0.1.0 was stale vs the v0.18.0 release tag.
-- **Consequences:** guide.md now matches code (file:line-verified). §9.1 env table confirmed accurate (no change). package.json version is unread metadata; bump is cosmetic alignment, no runtime effect.
-- **Rejected:** Documenting the pending-delivery badge / slash_command field (SKIP: low value, would add noise); editing the RTM's stale .webui/ path (out of scope — compliance-generated artifact).
 
 ---
 
@@ -2866,15 +2821,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-184: Reconcile detective-audit D3/G2/H1 (responsive iterates)
+- **Status:** deprecated
 - **Date:** 2026-06-14
 - **Section:** Compliance / detective-audit
 - **Run-ID:** iterate-2026-06-14-compliance-d3-g2-h1-reconcile
-- **Context:** The tablet (FR-01.38, PR #139) and phone (FR-01.39, PR #140) responsive iterates introduced FRs via new_frs, but their own work_completed events omitted affected_frs (D3); the new feat(responsive) commit scope was unregistered (G2); EmbeddedTerminal.tsx crossed 300->311 from the phone TerminalKeyBar wiring without a baseline entry (H1).
-- **Decision:** G2: append 'responsive' to audit_config.json g2_stoplist. D3: amend the two responsive work_completed events via event_amended adding affected_frs (root-cause: their own events were incomplete). H1: grandfather EmbeddedTerminal.tsx in shipwright_bloat_baseline.json.
-- **Commit:** (assigned post-merge)
-- **Rationale:** Mirrors the established data/config reconcile pattern (iterate-2026-06-05-webui-data-config evt-1f7088ec): event_amended for promised-FR linkage + g2_stoplist append + grandfather.
-- **Consequences:** All three detective checks D3/G2/H1 re-run FAIL->PASS against the worktree. No product code or runtime behaviour changed; no webui runtime consumes the amended event fields.
-- **Rejected:** Splitting EmbeddedTerminal.tsx (moves complexity outward on a critical ADR-097 terminal path); reaffirming FRs via the reconcile's own affected_frs (less faithful than amending the originals).
 
 ---
 
@@ -2958,15 +2908,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-191: Tighten bloat baseline ceiling for terminal/routes.ts (620 to 509)
+- **Status:** deprecated
 - **Date:** 2026-06-14
 - **Section:** compliance / bloat anti-ratchet
 - **Run-ID:** iterate-2026-06-14-tighten-bloat-baseline-routes
-- **Context:** ADR-103 retirement #1 + #135 (commit 9b1ed5e) reduced server/src/terminal/routes.ts to 509 LOC at HEAD, but shipwright_bloat_baseline.json kept current=620. Group H2 detective audit flagged baseline.current (620) > actual (509): the file could silently re-grow 111 LOC without tripping the anti-ratchet gate.
-- **Decision:** Lower the routes.ts baseline entry current from 620 to 509 to match the measured newline-byte LOC. state stays exception (509 > 300 limit) under ADR-103; limit unchanged at 300.
-- **Commit:** (assigned post-merge)
-- **Rationale:** Anti-ratchet only ever ratchets DOWN; a stale-high current value silently defeats the mechanism. Tightening restores the intended floor.
-- **Consequences:** Anti-ratchet ceiling for routes.ts is now 509; future growth past it blocks pre-commit/CI until shrunk, split, or the ADR-103 exception is revised. Metadata-only edit: no app behavior, build, or test surface changes.
-- **Rejected:** Remove the entry (loses the ADR-103 exception linkage and re-exposes routes.ts to the 300-limit failure); raise the limit (300 is the global standard, not the thing that changed).
 - **Details:** [103-bloat-exception-terminal-routes.md](../planning/adr/103-bloat-exception-terminal-routes.md)
 
 ---
@@ -3210,28 +3155,18 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-210: BP-1 WebUI traceability backfill: classify all events + close NOT-VERIFIED FRs
+- **Status:** deprecated
 - **Date:** 2026-06-28
 - **Section:** 01-adopted
 - **Run-ID:** iterate-2026-06-28-bp1-webui-fr-backfill
-- **Context:** Control Grade was capped at B (85) solely by requirement traceability: 27/41 FRs covered, 110/245 changes FR-tagged. 69 work events were unclassified and 14 adopted endpoints/pages were NOT-VERIFIED (untraced), though most had real test coverage.
-- **Decision:** Classify all 245 work events (FR-tag by intent or explicit none_reason); close the 5 NOT-VERIFIED FRs with clean event evidence by amending the verifying event; verify the other 9 by re-running their existing route tests (3464/3464 green) and link that fresh verification. No webui code/tests changed.
-- **Commit:** (assigned post-merge)
-- **Rationale:** Traceability was a linking gap, not a verification gap; honest closure links real work/tests, never fabricated coverage.
-- **Consequences:** Control Grade B(85)->A(95); RTM NOT-VERIFIED 14->0; 41/41 FRs covered; every work event FR-classified. Change-reconciliation + Security stay n/a (BP-2 is monorepo/shared; security via CI gate).
-- **Rejected:** Force-cover via routes.ts file co-location (dishonest: co-located != exercised); leave Group B NOT-VERIFIED (real tests exist, verify-and-link is more accurate).
 
 ---
 
 ### ADR-211: WebUI compliance reformat + reconciliation to A (regenerate with current plugin)
+- **Status:** deprecated
 - **Date:** 2026-06-28
 - **Section:** 01-adopted
 - **Run-ID:** iterate-2026-06-28-webui-compliance-reformat
-- **Context:** The #178 dashboard was generated with the cache at #279 (pre cc1/cc2/cc3), carrying the old rendering and an inflated A95 — the old scorer never measured Change reconciliation. Regenerating with the current plugin showed the honest B89, capped by reconciliation (12/22 behavior-touched FRs never re-verified).
-- **Decision:** Regenerate all compliance docs with the current plugin; reconcile the 12 unreconciled FRs honestly by re-running the full suite (3464 green) and linking that re-verification on this iterate event (spec_impact=none). Defer AR-10 CI-security wiring.
-- **Commit:** (assigned post-merge)
-- **Rationale:** n/a-excluded Scorecard math means reconciliation alone reaches A; honest re-verification via the real suite run, never fabricated.
-- **Consequences:** Honest Control Grade B89 to A98; Change reconciliation 0/22; RTM gains the Reconciled? column. Security stays n/a (excluded from denominator, no grade impact) until the security.yml AR-10 upgrade.
-- **Rejected:** Keep the inflated A95 (dishonest, stale plugin); do the security CI overhaul now (not needed for A, sensitive-path Tier-3, separate scope).
 
 ---
 
@@ -3249,15 +3184,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-213: Light the Security dimension via AR-10 SARIF ingest (0 high/critical to A99)
+- **Status:** deprecated
 - **Date:** 2026-06-28
 - **Section:** 01-adopted
 - **Run-ID:** iterate-2026-06-28-webui-light-security
-- **Context:** After the dep-CVE fixes (#180), the WebUI main security.yml scan reports 0 high/critical. AR-10's SARIF-ingestion fallback (#291, now cache-synced) parses the SARIF the webui uploads.
-- **Decision:** Ingest the fresh scan via refresh_ci_security into the tracked ci-security.json + regenerate the dashboard, lighting the Security dimension (0 open high/critical to sec_score 1.0).
-- **Commit:** (assigned post-merge)
-- **Rationale:** Honest lighting - Security is genuinely clean because the CVEs were fixed (#180), not suppressed.
-- **Consequences:** WebUI Control Grade A98 to A99; the Security dimension is now measured + green (was n/a). All 7 measurable dimensions OK. Only the 24 none_reason-without-change_type events keep it off 100 (deferred micro-cleanup).
-- **Rejected:** Leave Security n/a (the posture is now genuinely clean + measurable, so n/a would understate it).
 
 ---
 
@@ -3275,15 +3205,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-215: Empirical Playwright coverage of both Grade render sites + absence
+- **Status:** deprecated
 - **Date:** 2026-06-30
 - **Section:** Iterate — change: compliance Grade E2E hardening
 - **Run-ID:** iterate-2026-06-30-compliance-grade-e2e-hardening
-- **Context:** The FR-01.43 E2E spec only drove the Projects-table badge; the Task-Board header pill + graceful-absence (no-dashboard project) were covered by jsdom component tests, not a real browser.
-- **Decision:** Extend 95-compliance-grade.spec.ts to seed a second project WITHOUT a dashboard (assert no badge) and to navigate the Task Board with the project selected (assert the header pill + modal). Test-only; no production change.
-- **Commit:** (assigned post-merge)
-- **Rationale:** User asked for clean empirical E2E coverage; the component tests proved the badge logic but not the header wiring or the absent-dashboard path through a real DOM.
-- **Consequences:** Both render sites + graceful absence are now empirically verified in a real browser; permanent regression guard. spec_impact none.
-- **Rejected:** Leaving the header pill on component-test-only coverage; an ad-hoc one-off check without a committed regression guard.
 
 ---
 
@@ -3379,15 +3304,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-223: Playwright browser E2E for project-delete cascade
+- **Status:** deprecated
 - **Date:** 2026-07-06
 - **Section:** Iterate — E2E regression guard for #200
 - **Run-ID:** iterate-2026-07-06-project-delete-cascade-e2e
-- **Context:** PR #200 fixed the phantom 'Unassigned' row on project delete with unit + in-process HTTP/integration coverage but NO real-browser E2E. A browser-level regression guard was requested to lock the delete → no-orphan-row flow.
-- **Decision:** Add client/e2e/flows/project-delete-cascade.spec.ts: seeds a project + a task, drives the ProjectsPage delete affordance + confirm dialog in Chromium, asserts the project row AND the synthesized Unassigned row are both absent afterwards, and confirms the task is deleted (not re-homed). Ran green (1/1) against an isolated single-process Hono stack serving the built SPA.
-- **Commit:** (assigned post-merge)
-- **Rationale:** In-process HTTP coverage proves the chain but not the browser click → TanStack invalidation → re-render; the guard closes that gap.
-- **Consequences:** Locks FR-01.25 delete-cascade at the browser layer; pre-#200 code would fail the Unassigned-row-absent assertion. Test-only — no product behavior change.
-- **Rejected:** Leave it at integration/unit coverage (user explicitly asked for a real browser E2E).
 
 ---
 
@@ -3497,15 +3417,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-232: Reconcile detective-audit B7/D3/G2/H1/H2 post-v0.21.0
+- **Status:** deprecated
 - **Date:** 2026-07-08
 - **Section:** compliance
 - **Run-ID:** iterate-2026-07-08-compliance-b7-d3-g2-h1-h2-reconcile
-- **Context:** The compliance dashboard flagged 5 detective-audit findings after v0.21.0 (B7, D3, G2, H1, H2). Re-auditing fresh origin/main showed a moving target: B7 grew to 3 commits (#210 joined once origin advanced) and H2 to 3 entries (EmbeddedTerminal.tsx settled at 314, not the dashboard's stale 315).
-- **Decision:** Data-only reconciliation. Backfill 3 work_completed events with the real SHAs (FR-01.30 / FR-01.28 / No-FR infra); amend evt-6482eb15 to add FR-01.44; append projects/conventions/external/launch to g2_stoplist; add TriagePage.tsx+triage-store.ts to the baseline (grandfathered) and tighten 3 current LOC to on-disk. Verified: detective audit B/D/G/H any_fail:False + anti-ratchet exit 0.
-- **Commit:** (assigned post-merge)
-- **Rationale:** B7/G2 are working-as-designed backstops; grandfathering barely-over files is the default (splitting a 302-line file moves complexity outward). Re-triaging fresh origin/main is mandatory — the audit chases its own tail.
-- **Consequences:** All five findings clear; the reconcile commit carries a Run-ID footer + adr_id==run_id so it does not self-flag under B7. Compliance-MD regen reverted per the webui iterate-PR convention.
-- **Rejected:** Splitting TriagePage.tsx/triage-store.ts (barely over 300, cohesive). Reaffirming FR-01.44 via the reconcile's own event (amend the original per D3). Trusting stale dashboard LOC (worktree is authoritative).
 
 ---
 
@@ -3575,15 +3490,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-238: Single-session pipeline cross-surface E2E capstone (flow 99)
+- **Status:** deprecated
 - **Date:** 2026-07-09
 - **Section:** Campaign webui-pipeline-convergence · W4 (Playwright cross-surface E2E)
 - **Run-ID:** iterate-2026-07-09-w4-playwright-e2e
-- **Context:** W2 (flow 97) proved the POST /launch {masterRun} endpoint and W3 (flow 98) proved the board card render; BOTH deferred the full board CTA -> pending-auto-launch sessionStorage handoff -> embedded-terminal WS hop to W4, the WebUI half of the SS7 capstone.
-- **Decision:** Added client/e2e/flows/99-single-session-cross-surface-capstone.spec.ts against the REAL isolated built stack: (1) the board single-session Launch CTA -> navigate -> the server-built '/shipwright-run' master reaches the terminal WS as a {type:data} frame (asserts claude --session-id + /shipwright-run, no campaign/resume/phase leak, CR-terminated) = cross-surface parity; (2) the card mirrors an on-disk run advancing 1/7 -> 4/7 -> 7/7, CTA hidden at completion. Reuses ws-capture.
-- **Commit:** (assigned post-merge)
-- **Rationale:** Full cross-surface depth proves the last unproven hop; the ws-capture predicate keys on the stable 'claude --session-id' marker so a dropped-/shipwright-run regression fails fast on a content assertion, not as an ambiguous awaitFrame timeout.
-- **Consequences:** Single-session convergence (W1-W3) is now verified end-to-end across board and terminal. No product code changed (spec_impact none); the capstone asserts the command REACHES the terminal, not that Claude executes it (isolated USERPROFILE has no auth).
-- **Rejected:** WS route-stub (fakes the hop under test); endpoint/handoff-only parity (leaves the terminal hop unproven).
 
 ---
 
@@ -3948,29 +3858,19 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-267: Assert the locked ProjectContextStrip, not a project select, on the phone drill-in New Task flow
+- **Status:** deprecated
 - **Date:** 2026-08-15
 - **Section:** Iterate — bug: fix phone new-task E2E test assertion
 - **Run-ID:** iterate-2026-08-15-phone-new-project-test-fix
-- **Context:** 90-phone-responsive.spec.ts 'phone + New drills project' asserted a project select that never renders once the phone drill-in cascade has already scoped the modal to a project (useNewIssueFormDerived.ts locks it; SimpleFields.tsx shows ProjectContextStrip instead). Full context: see spec_ref.
-- **Decision:** Fix the test, not the component. Asserts project-context-strip visibility + project-context-name text instead, matching the test's own stated 'scoped modal' intent. See spec_ref for full rationale.
-- **Commit:** (assigned post-merge)
-- **Rationale:** ProjectContextStrip.tsx's own docstring states the read-only-when-scoped contract; re-offering a select after the user already picked a project one step earlier would contradict the flow's own design. See spec_ref for full detail.
-- **Consequences:** Drill-in test passes with a stronger behavioral assertion. A textually-adjacent, unrelated test (touch-safe modal) independently times out on the same testid pattern; confirmed not a cascade, filed separately as trg-9435df9d. See spec_ref.
-- **Rejected:** Giving the strip an override select to change project without closing the modal — a genuine feature, declined for now, out of scope for a test-fix diff.
 - **Details:** [iterate-2026-08-15-phone-new-project-test-fix-phone-new-project-test-fix.md](../planning/adr/iterate-2026-08-15-phone-new-project-test-fix-phone-new-project-test-fix.md)
 
 ---
 
 ### ADR-268: Split 90-phone-responsive.spec.ts for bloat headroom; fix trg-9435df9d touch-safe hang
+- **Status:** deprecated
 - **Date:** 2026-08-16
 - **Section:** Iterate — change: phone E2E spec bloat headroom + touch-safe hang fix
 - **Run-ID:** iterate-2026-08-16-phone-spec-split-fix
-- **Context:** 90-phone-responsive.spec.ts was already split once (90b, iterate-2026-08-15) after a 307-line crossing whose baseline-registration PR (#369) was blocked as CI self-approval and reverted. That split already resolved the crossing (274 lines on main), leaving two follow-ups: trg-9435df9d's hang in the split-off touch-safe test, and one more clearly-separable block in the main file.
-- **Decision:** Extracted the up-band-guard test (9 lines, different viewport, no shared fixtures) into 90c-phone-up-band-guard.spec.ts and extended testMatch, mirroring the existing 90b split. Dropped new-issue-project-select from the touch-safe test's font-size loop: it never renders once the modal is scoped (ProjectContextStrip replaces it, #369), so evaluate() hung to the 30s timeout instead of failing fast.
-- **Commit:** (assigned post-merge)
-- **Rationale:** Surgical split beats grandfathering: the true crossing was already resolved by the prior 90b split, so a baseline entry would re-introduce the self-approval pattern PR #369's review caught, for a problem that no longer existed. A full 18-test reorg was unneeded for 26 lines of headroom.
-- **Consequences:** All three files are now well under the 300-line cap (266/63/26 lines) with headroom for future tests; no bloat-baseline entry needed. The touch-safe test completes in ~600ms instead of hanging 30s. 18/18 E2E tests verified passing against a real isolated stack.
-- **Rejected:** (a) Grandfather via baseline entry + ADR -- unnecessary, crossing already resolved. (c) Split all 18 tests into several files -- more churn than needed for 26 lines of headroom.
 
 ---
 
@@ -4281,15 +4181,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-292: Reconcile compliance findings B7/H1/H2/H6
+- **Status:** deprecated
 - **Date:** 2026-08-31
 - **Section:** Iterate — change: reconcile compliance findings B7/H1/H2/H6
 - **Run-ID:** iterate-2026-08-31-compliance-bloat-event-reconcile
-- **Context:** The detective compliance audit (Groups B/H) flagged 4 open findings: a commit missing its event-log entry (B7), 7 oversize files untracked in the bloat baseline (H1), 15 baseline entries with stale/inflated line counts (H2), and 3 baseline entries pointing at deleted files (H6).
-- **Decision:** Backfilled the missing B7 event via record_event.py, added the 7 H1 entries (state=grandfathered, matching existing convention), tightened the 15 H2 entries to their real on-disk line count, and removed the 3 H6 dead-file entries from shipwright_bloat_baseline.json.
-- **Commit:** (assigned post-merge)
-- **Rationale:** Reconciliation is mechanical and data-only, no application code changed, so a small CHANGE iterate with self-review plus the internal code-review cascade (diff over 100 lines) was sufficient; no external/medium+ process needed.
-- **Consequences:** All 4 findings now pass on re-audit (53/53 total checks green); the bloat ratchet is honest again and B7 commit-to-event coverage is complete for this window.
-- **Rejected:** Considered baselining a 7th flagged file, Spec/prototype/data.js (3861 lines), but it is gitignored/untracked local scratch content absent from every commit; tracking it would create a phantom H6 entry, so it was excluded instead.
 
 ---
 
@@ -4700,15 +4595,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-323: Tagging backfill: 32/32 FRs bound, coverage 15.75% -> 31.97%
+- **Status:** deprecated
 - **Date:** 2026-09-07
 - **Section:** F3
 - **Run-ID:** iterate-2026-09-07-w4-tagging-backfill-webui
-- **Context:** Base manifest: 1161/7372 tests bound (15.75%), 25/32 FRs with >=1 bound test, 100% covers_comment. Scope (w4): tag EXISTING tests proving an FR AC with no @covers binding; writing new tests is out of scope (REQ3.07/trg-58a3e32d).
-- **Decision:** Two comment-only passes. Pass1: automated sweep finds fully-untagged files naming exactly one FR-01.NN in their own text, fold-map-resolved to survivor IDs, describe-scoped (brace-depth), exclusion-phrase filtered -> 1093 tests/165 files. Pass2: manual, spec-verified backfill for the 7 zero-coverage FRs -> 103 tests/13 files. One pre-existing docstring typo fixed (FR-01.31->FR-01.33, campaigns.events.test.ts).
-- **Commit:** (assigned post-merge)
-- **Rationale:** Header/describe-title self-declared FR mentions are a strong, auditable signal already used as the repo's own documentation; fold-map resolution matches documented survivor-only @covers convention. Full detail + external review disposition tables in spec-ref.
-- **Consequences:** Coverage 15.75%->31.97%, 32/32 FRs now have >=1 bound test (was 25/32). 1196 unique tests newly tagged (1093 automated + 103 manual). Zero tests deleted/weakened. Manifest itself NOT regenerated/committed (push-only CI regen per repo convention). Full findings + review dispositions in spec-ref.
-- **Rejected:** Capping automated tagging to single-top-level-describe files only: discarded ~700 legitimate content-verified tests, rejected. Auditing pre-existing FR-01.37 tags on project-actions-loader.test.ts in this same run: out of mandate, deferred. Fixing collector's it.each multi-line-title blind spot: lives in a different repo, deferred.
 - **Details:** [iterate-2026-09-07-w4-tagging-backfill-webui.md](../planning/adr/iterate-2026-09-07-w4-tagging-backfill-webui.md)
 
 ---
@@ -4728,14 +4618,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-325: Reconcile B7/G2/H1/H2 compliance findings
+- **Status:** deprecated
 - **Date:** 2026-09-08
 - **Section:** compliance-reconciliation
 - **Run-ID:** iterate-2026-09-08-compliance-b7-g2-h1
-- **Context:** Detective audit flagged B7 (6 commits since v0.27.0 with no matching event, all traceability-regen auto-commits), G2 (14 commits with unrecognized conventional-commit scopes: main/org/tablet/w2/w4), H1 (5 files over the 300-line ceiling), and H2 (bloat baseline current values stale vs. disk).
-- **Decision:** B7/G2: restated audit_detector.py's full b7_exclusions default plus one new exclude_path_prefixes entry for the traceability-regen path, and added the 5 missing scopes to g2_stoplist with dated rationale. H1: cohesive file-level splits (fetchers out of orgApi.ts; test files split by concern) per this repo's established bloat-retirement convention, not line-merging. H2: corrected 10 stale current values in shipwright_bloat_baseline.json to match on-disk counts.
-- **Commit:** (assigned post-merge)
-- **Rationale:** Read the plugin's actual default config and retention-rule source rather than guessing at exclusions, so the fix is structurally correct and won't silently diverge from the plugin's own defaults on the next shallow-merge config load.
-- **Consequences:** All 4 findings verified fixed via a fresh detective-audit re-run (12 pass / 0 fail, was 4 fail). Full server (4054) and client (4005) suites stay green. I5 (33 malformed FR Basis values) is deliberately out of scope as a separate, larger spec-content concern.
 
 ---
 
@@ -4858,14 +4744,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-335: Reconcile B7/G2/I5 compliance findings
+- **Status:** deprecated
 - **Date:** 2026-09-11
 - **Section:** compliance-reconciliation
 - **Run-ID:** iterate-2026-09-11-compliance-b7-g2-i5
-- **Context:** Detective audit flagged B7 (commit 1a0cbc58, PR #456, no matching event), G2 (5ccd8165 scope=leadwright PR #457; 81cb38b5 scope=a11y PR #454), and I5 (all 33 spec.md FR rows carried a legacy provenance-trail Basis cell instead of the closed vocabulary).
-- **Decision:** B7: backfilled a work_completed event for 1a0cbc58. G2: added leadwright + a11y to g2_stoplist. I5: normalized every malformed Basis cell to the bare value code. See spec-ref for full rationale per finding.
-- **Commit:** (assigned post-merge)
-- **Rationale:** Followed the established per-run reconciliation pattern (record_event.py backfill, dated g2_stoplist entries). I5's code choice traces every row's real provenance -- adoption crawl/AST source-reading or later code-grounded iterate work -- to fr_basis.py's own vocabulary table.
-- **Consequences:** All 3 findings verified fixed via a fresh detective audit re-run scoped to B,G,I (17 checks, 0 fail, was 3 fail). No application code touched; server + client suites and typechecks re-verified green.
 - **Details:** [iterate-2026-09-11-compliance-b7-g2-i5.md](../planning/adr/iterate-2026-09-11-compliance-b7-g2-i5.md)
 
 ---
@@ -5086,13 +4968,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-352: Re-sync webui AGENTS.md with monorepo Codex operating contract
+- **Status:** deprecated
 - **Date:** 2026-09-26
 - **Section:** AGENTS.md
 - **Run-ID:** iterate-2026-09-26-agents-md-codex-sync
-- **Context:** Root AGENTS.md documents itself as shared verbatim with the monorepo's AGENTS.md. The monorepo (PRs #771/#772/#798) replaced hardcoded Codex model names with configurable codex_review/codex_plan_review keys, added an F11 verify_local mention, and referenced Spec/codex-light-webui.md; webui's copy had drifted (last synced 2026-08-09).
-- **Decision:** Replace webui's AGENTS.md content with the monorepo's current AGENTS.md verbatim, matching the file's own shared-verbatim contract.
-- **Commit:** (assigned post-merge)
-- **Consequences:** webui's Codex operating contract stays byte-identical to the monorepo source of truth; no code or runtime behavior changed.
 
 ---
 
@@ -5165,14 +5044,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-358: 35-no-chat-panel.spec.ts deletes its own fixture task; title-bar-full-bleed.spec.ts seeds its own
+- **Status:** deprecated
 - **Date:** 2026-09-28
 - **Section:** Iterate — bug: E2E fixture-task cleanup (35-no-chat-panel.spec.ts + title-bar-full-bleed.spec.ts)
 - **Run-ID:** iterate-2026-09-28-e2e-no-chat-fixture-cleanup
-- **Context:** 35-no-chat-panel.spec.ts leaked a fixture task, tripping isolated-stack.mjs's contamination guard. Fixing that leak surfaced a 2nd bug: title-bar-full-bleed.spec.ts's '.page-head' wait depended on that leaked task to avoid RootRoute's empty-registry '/first-contact' redirect. Confirmed via 2 real CI failures (PR #488). Full detail in spec_ref.
-- **Decision:** Wrap 35-no-chat-panel.spec.ts in try/finally + shared cleanupTask helper (matches other fixture specs). Give title-bar-full-bleed.spec.ts its own beforeAll/afterAll fixture task via the same helpers so it no longer depends on ambient state or run order. Detail in spec_ref.
-- **Commit:** (assigned post-merge)
-- **Rationale:** 35-no-chat-panel.spec.ts was the one outlier that never deleted its task. title-bar-full-bleed.spec.ts's ambient-state dependency was a latent pre-existing gap, masked by the leak since #321 shipped 2 days after this spec (#312) — the fix is self-sufficiency, not reintroducing the leak.
-- **Consequences:** Neither spec depends on ambient state from other specs; isolated-stack teardown clean; full local @smoke set (34 tests, CI file order) passes. No production code changed.
 - **Details:** [iterate-2026-09-28-e2e-no-chat-fixture-cleanup-e2e-fixture-cleanup.md](../planning/adr/iterate-2026-09-28-e2e-no-chat-fixture-cleanup-e2e-fixture-cleanup.md)
 
 ---
@@ -5294,28 +5169,18 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-368: Extract lane palette and splitter key handlers to clear H1 bloat drift
+- **Status:** deprecated
 - **Date:** 2026-10-09
 - **Section:** Iterate — change: split two oversize board/detail components (H1 bloat)
 - **Run-ID:** iterate-2026-10-09-bloat-split-taskboard-threepane
-- **Context:** TaskBoardColumns.tsx (302) and TaskDetailThreePane.tsx (317) crossed the 300-line limit without a baseline entry, raising compliance finding H/H1.
-- **Decision:** Move the static lane metadata and glass palette to external/boardColumnStyles.ts and the left/right splitter keydown handlers to external/useSplitterKeydown.ts; no baseline entry added.
-- **Commit:** (assigned post-merge)
-- **Rationale:** A cohesive file-level extraction of pure data and a self-contained hook retires the finding at the root instead of grandfathering the files into the baseline.
-- **Consequences:** TaskBoardColumns is 229 lines and TaskDetailThreePane 264; both new files are under 300. Behavior unchanged; toggleTabletViewer became a useCallback so memo deps stay stable.
-- **Rejected:** Adding both files to shipwright_bloat_baseline.json: it would ratchet the limit instead of fixing the drift.
 
 ---
 
 ### ADR-369: Specs 55/80/80b stop depending on, and leaking, shared E2E state
+- **Status:** deprecated
 - **Date:** 2026-10-09
 - **Section:** Iterate — change: E2E specs seed and clean up their own fixtures
 - **Run-ID:** iterate-2026-10-09-e2e-spec-fixture-hygiene
-- **Context:** Spec 55 created tasks on hardcoded C:/tmp cwds and never deleted them, so the isolated-stack contamination guard failed otherwise green runs; specs 80/80b assumed an earlier spec had left a project with a task, and failed when run alone.
-- **Decision:** Add helpers/board-fixture.ts (seedBoard/cleanupBoard: project plus one task, torn down task-first); spec 55 uses seedTask with a real temp cwd and deletes it; 80/80b seed a board per test. seedBoard removes its project if task seeding fails.
-- **Commit:** (assigned post-merge)
-- **Rationale:** Each spec owns the state it asserts on; the board renders columns only for a project with at least one task, so the fixture seeds exactly that.
-- **Consequences:** 55, 80 and 80b pass standalone with exit 0 and no leaked tasks. The full suite still ends non-zero because 25 unrelated specs fail on main and leak their own fixtures; that is a separate follow-up.
-- **Rejected:** Relaxing the contamination guard or ordering specs so a seeding spec runs first: both hide the missing fixture instead of providing it.
 
 ---
 
@@ -5333,15 +5198,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-371: Add pr-review to g2_stoplist
+- **Status:** deprecated
 - **Date:** 2026-10-09
 - **Section:** Iterate — change: allow pr-review commit scope in G2
 - **Run-ID:** iterate-2026-10-09-g2-stoplist-pr-review-scope
-- **Context:** 5c09c234 used feat(pr-review): and the G2 audit flagged the scope as unknown. B7 was stale: both flagged commits fall before the v0.28.0 tag.
-- **Decision:** Add pr-review to g2_stoplist in audit_config.json, as #498 did for config.
-- **Commit:** (assigned post-merge)
-- **Rationale:** pr-review names a real component (the PR-review gate); a stoplist entry is the established fix.
-- **Consequences:** G2 reports 0 failures. No product behavior changed.
-- **Rejected:** Rewriting the commit message; the commit is already merged on main.
 
 ---
 
@@ -5411,15 +5271,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-377: Reconcile four open compliance findings at their causes
+- **Status:** deprecated
 - **Date:** 2026-10-24
 - **Section:** Iterate — change: reconcile B7, D1, D-layer, H1 compliance findings
 - **Run-ID:** iterate-2026-10-24-compliance-reconcile-b7-d-h1
-- **Context:** The detective audit reported B7 (3 deps commits without events), H1 (xtermAddons.ts 308>300 after PR 532), D1 and D-layer (traceability manifest carried executed=not_run).
-- **Decision:** Backfill three work_completed events; extract openTerminalLink and the WebLinks addon factory into openTerminalLink.ts; regenerate the manifest from executed vitest and targeted Playwright evidence.
-- **Commit:** (assigned post-merge)
-- **Rationale:** Fix each finding where it originates instead of raising the baseline or suppressing the check.
-- **Consequences:** Audit shows no B/D/H fails; xtermAddons.ts at 299 lines; evidence reflects an actual run, not a stale manifest.
-- **Rejected:** Adding xtermAddons.ts to the bloat baseline (would ratchet a fresh crossing).
 
 ---
 
@@ -5463,15 +5318,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-381: Reconcile G2 and H1 by config and extraction; defer D1/D-layer to the refresh flow
+- **Status:** deprecated
 - **Date:** 2026-10-26
 - **Section:** Iterate — change: reconcile D1, D-layer, G2, H1 compliance findings
 - **Run-ID:** iterate-2026-10-26-compliance-reconcile-d-g-h
-- **Context:** Audit flagged two scopes (preview, settings), two oversize files (stubData.ts 321, custom-profile-loader.ts 305), and D1/D-layer evidence gaps.
-- **Decision:** Added the two scopes to g2_stoplist and split the files into stubReports.ts and custom-profile-command-policy.ts with re-exports. D1/D-layer are derived-manifest gaps cleared by the compliance refresh flow, not this PR.
-- **Commit:** (assigned post-merge)
-- **Rationale:** Iterate PRs carry zero derived snapshots; fabricating coverage would be dishonest.
-- **Consequences:** G2 and H1 pass. D1/D-layer stay open until the manifest is regenerated from executed suites.
-- **Rejected:** Raising the bloat baseline; hand-editing the traceability manifest.
 - **Details:** [iterate-2026-10-26-compliance-reconcile-d-g-h.md](../planning/adr/iterate-2026-10-26-compliance-reconcile-d-g-h.md)
 
 ---
@@ -5964,13 +5814,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-419: Condense re-export comment to stay at the size limit
+- **Status:** deprecated
 - **Date:** 2026-11-08
 - **Section:** Iterate — change: keep codex-task-watcher.ts at 300 lines
 - **Run-ID:** iterate-2026-11-08-codex-watcher-300-lines
-- **Context:** PR #584 left codex-task-watcher.ts at 301 lines, one over the 300-line limit it sat exactly at before.
-- **Decision:** Condense the re-export comment from three lines to two; no code change.
-- **Commit:** (assigned post-merge)
-- **Consequences:** File is back at 300 lines; no behavior change.
 
 ---
 
@@ -6106,15 +5953,10 @@ Add `POST /api/projects/:id/actions-upload` (replace) and `DELETE /api/projects/
 ---
 
 ### ADR-430: Reconcile D-layer, D1, H1, H2 compliance findings
+- **Status:** deprecated
 - **Date:** 2026-11-13
 - **Section:** Iterate — change: reconcile 4 compliance findings
 - **Run-ID:** iterate-2026-11-13-compliance-findings-reconcile
-- **Context:** The audit reported 15 required-layer gaps (D-layer), 12 uncovered FRs (D1), an oversize test file (H1) and a stale bloat baseline (H2).
-- **Decision:** Split the Fix-now tests out of TriageItemRow.test.tsx into TriageItemRow.fixnow.test.tsx, tighten the TriagePage baseline to 261, and clear D1/D-layer by staging real executed vitest + Playwright evidence.
-- **Commit:** (assigned post-merge)
-- **Rationale:** Splitting fixes the cause of H1; baselining an avoidable crossing would have hidden it. No tests were added for D findings because the tests already existed.
-- **Consequences:** Both triage test files are under 300 lines. D1 and D-layer were evidence gaps, not missing tests: the tagged tests existed but no executed report was staged.
-- **Rejected:** Adding the oversize file to the bloat baseline; writing new tests for FRs that already had tagged tests.
 
 ---
 

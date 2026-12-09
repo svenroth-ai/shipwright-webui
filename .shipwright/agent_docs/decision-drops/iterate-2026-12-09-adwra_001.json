@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-09-adwra",
+  "date": "2026-12-09",
+  "section": "Iterate - change: retire old decision log entries",
+  "title": "Retire 33 old log entries that record finished work; narrow the gitleaks allowlist",
+  "context": "33 old entries recorded finished work (file splits, a baseline, wrap-ups, upkeep) and still held a line in the in-force index; the PR 727 gitleaks allowlist matched two run ids as bare strings plus stopwords.",
+  "decision": "Each of the 33 was cut to a stub and marked deprecated by the maintainer tool from a plan an opus doubt review checked (17 of 50 candidates kept); the gitleaks entries became one regex on the run_key line shape.",
+  "consequences": "decision_log.md drops from 932,183 to about 902,000 bytes; the stubs keep number, date, run id and links; the cut text stays in git history; the allowlist no longer excuses those strings elsewhere.",
+  "rationale": "",
+  "rejected": "",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "finished-work",
+  "supersedes_none": true
+}
