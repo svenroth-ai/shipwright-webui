@@ -16,9 +16,9 @@
     },
     "e2e": {
       "status": "passed",
-      "passed": 81,
+      "passed": 116,
       "skipped": 4,
-      "total": 85
+      "total": 120
     },
     "smoke": {
       "status": "not_run"
@@ -73,16 +73,16 @@
       "surface": "web",
       "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/123-a11y-audit.spec.ts e2e/flows/119-org-devices.spec.ts e2e/flows/117-settings-diag-more.spec.ts",
       "exit_code": 0,
-      "tests_run": 81,
+      "tests_run": 116,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--13\\.shipwright\\runs\\iterate-2026-12-09-13-a11y-audit\\surface_verification.log",
-      "timestamp": "2026-12-09T20:49:23.208Z",
+      "timestamp": "2026-12-09T22:28:21.487Z",
       "attempts": 1,
       "run_id": "iterate-2026-12-09-13-a11y-audit"
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-09-13-a11y-audit",
-    "commit": "4fcf4a2f1abc53153ed32c5879224c62f44f38cf",
+    "commit": "4b91bef3be9e8fd16a756c83a1b66e80e60c99bc",
     "dirty": false,
     "base": null,
     "release": null
