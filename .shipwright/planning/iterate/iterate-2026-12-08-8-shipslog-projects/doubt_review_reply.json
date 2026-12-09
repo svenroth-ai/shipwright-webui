@@ -1,5 +1,16 @@
-{"stage":"doubt","gating":"advisory-must-address","trigger":"irreversible delete + async create-then-launch + shared FormDialog","doubts":[
-{"severity":"medium","lens":"hidden coupling & blast radius","claim_under_doubt":"describedBy on FormDialog is local to the remove dialog","disproof_attempt":"An explicit undefined overrides Radix's automatic description link in four other dialogs.","file":"client/src/components/common/FormDialog.tsx","what_would_resolve_it":"Pass the attribute only when asked for; add a test."},
-{"severity":"low","lens":"concurrency & ordering","claim_under_doubt":"a retry never leaves a second card","disproof_attempt":"Editing the brief after a failed launch creates a new task and leaves the old draft.","file":"client/src/components/shipslog/ScopedIteratePromptbox.tsx","what_would_resolve_it":"Accept: an edited brief is a new intent."},
-{"severity":"low","lens":"boundary & contract","claim_under_doubt":"the cascade warning reaches every user","disproof_attempt":"The phone sheet ignores describedBy.","file":"client/src/components/common/FormDialog.tsx","what_would_resolve_it":"Pass it through to Sheet."}
-],"summary":"1 medium and 2 low doubts; delete guard, launch guard and settings input hold up."}
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "iterate create and launch from the Ship's Log",
+  "doubts": [
+    {
+      "severity": "low",
+      "lens": "hidden coupling & blast radius",
+      "claim_under_doubt": "An abandoned launch leaves nothing the person needs to know.",
+      "disproof_attempt": "A card can remain on the board without a notice.",
+      "file": "client/src/components/shipslog/ScopedIteratePromptbox.tsx",
+      "what_would_resolve_it": "Rebutted: the card is visible and removable on the board, and a launched but not run task is a normal state in the external-launch model."
+    }
+  ],
+  "summary": "The 30 s close and late-answer handling hold; one low, rebutted."
+}

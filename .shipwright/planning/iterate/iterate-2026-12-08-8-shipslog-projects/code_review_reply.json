@@ -1,8 +1,38 @@
-{"section":"iterate-2026-12-08-8-shipslog-projects","review":[
-{"severity":"medium","category":"correctness","file":"client/src/components/common/FormDialog.tsx","line":64,"finding":"Desktop dialog has no description or aria-describedby opt-out: the remove warning is not read out and Radix warns on open (remove dialog and plan card).","suggestion":"Optional description id on FormDialog, default aria-describedby undefined; tie the warning to the remove dialog."},
-{"severity":"low","category":"correctness","file":"client/src/styles/ships-log-layout.css","line":40,"finding":"order:-1 on the search toggle makes Tab order differ from the screen.","suggestion":"Render the toggle first in the DOM through a PageHead option."},
-{"severity":"low","category":"correctness","file":"client/src/components/settings/ActionsConfigRow.tsx","line":185,"finding":"sr-only input inside a non-relative label can scroll away on focus.","suggestion":"Add relative to the label."},
-{"severity":"low","category":"readability","file":"client/src/components/shipslog/DrawerDetail.tsx","line":40,"finding":"Unknown dimension shows an empty word in details but 'unknown' collapsed; redundant slice.","suggestion":"One word in DIMENSION_WORD."},
-{"severity":"low","category":"readability","file":"client/src/pages/ProjectsPage.tsx","line":150,"finding":"New wrapper without re-indented child.","suggestion":"Re-indent."},
-{"severity":"low","category":"performance","file":"client/src/components/shipslog/ShipsLogSpecsTabs.tsx","line":50,"finding":"A background refetch during a search scrolls the page again.","suggestion":"Scroll once per search."}
-]}
+{
+  "section": "8-shipslog-projects",
+  "review": [
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "client/src/components/shipslog/ScopedIteratePromptbox.tsx",
+      "line": 146,
+      "finding": "The launch state machine fills most of the component.",
+      "suggestion": "Accepted; extract a hook when next touched."
+    },
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "client/src/components/shipslog/ShipsLogSpecsTabs.tsx",
+      "line": 2056,
+      "finding": "Scroll effect reaches for page layout classes.",
+      "suggestion": "Accepted."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "client/src/components/shipslog/ShipsLogHeadActions.tsx",
+      "line": 1930,
+      "finding": "Turning the phone closes the open New sheet.",
+      "suggestion": "Accepted; no input is lost."
+    },
+    {
+      "severity": "low",
+      "category": "architecture",
+      "file": "client/src/styles/projects-gallery.css",
+      "line": 3239,
+      "finding": "Reformat mixed with behaviour changes.",
+      "suggestion": "Accepted for this unit."
+    }
+  ],
+  "notes": "No high or medium findings at 29961c6a7."
+}

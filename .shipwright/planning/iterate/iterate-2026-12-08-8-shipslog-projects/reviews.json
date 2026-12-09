@@ -106,115 +106,76 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 6,
+      "findings_count": 4,
       "findings": [
         {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "client/src/components/common/FormDialog.tsx",
-          "line": 64,
-          "finding": "Desktop dialog has no description or aria-describedby opt-out: the remove warning is not read out and Radix warns on open (remove dialog and plan card).",
-          "suggestion": "Optional description id on FormDialog, default aria-describedby undefined; tie the warning to the remove dialog.",
-          "source": "code-reviewer"
-        },
-        {
           "severity": "low",
-          "category": "correctness",
-          "file": "client/src/styles/ships-log-layout.css",
-          "line": 40,
-          "finding": "order:-1 on the search toggle makes Tab order differ from the screen.",
-          "suggestion": "Render the toggle first in the DOM through a PageHead option.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/settings/ActionsConfigRow.tsx",
-          "line": 185,
-          "finding": "sr-only input inside a non-relative label can scroll away on focus.",
-          "suggestion": "Add relative to the label.",
+          "category": "readability",
+          "file": "client/src/components/shipslog/ScopedIteratePromptbox.tsx",
+          "line": 146,
+          "finding": "The launch state machine fills most of the component.",
+          "suggestion": "Accepted; extract a hook when next touched.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "readability",
-          "file": "client/src/components/shipslog/DrawerDetail.tsx",
-          "line": 40,
-          "finding": "Unknown dimension shows an empty word in details but 'unknown' collapsed; redundant slice.",
-          "suggestion": "One word in DIMENSION_WORD.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/src/pages/ProjectsPage.tsx",
-          "line": 150,
-          "finding": "New wrapper without re-indented child.",
-          "suggestion": "Re-indent.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "performance",
           "file": "client/src/components/shipslog/ShipsLogSpecsTabs.tsx",
-          "line": 50,
-          "finding": "A background refetch during a search scrolls the page again.",
-          "suggestion": "Scroll once per search.",
+          "line": 2056,
+          "finding": "Scroll effect reaches for page layout classes.",
+          "suggestion": "Accepted.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/shipslog/ShipsLogHeadActions.tsx",
+          "line": 1930,
+          "finding": "Turning the phone closes the open New sheet.",
+          "suggestion": "Accepted; no input is lost.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/styles/projects-gallery.css",
+          "line": 3239,
+          "finding": "Reformat mixed with behaviour changes.",
+          "suggestion": "Accepted for this unit.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T21:25:11.303472+00:00",
+      "completed_at": "2026-12-09T01:27:26.255994+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "66b2ad076af3856d74bcd25190c187ea5090d55e"
+      "reviewer_notes": "No high or medium findings at 29961c6a7."
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 3,
+      "findings_count": 1,
       "findings": [
         {
-          "severity": "medium",
-          "category": "hidden coupling & blast radius",
-          "file": "client/src/components/common/FormDialog.tsx",
-          "line": null,
-          "finding": "Claim under doubt: describedBy on FormDialog is local to the remove dialog — An explicit undefined overrides Radix's automatic description link in four other dialogs.",
-          "suggestion": "Pass the attribute only when asked for; add a test.",
-          "source": "doubt-reviewer"
-        },
-        {
           "severity": "low",
-          "category": "concurrency & ordering",
+          "category": "hidden coupling & blast radius",
           "file": "client/src/components/shipslog/ScopedIteratePromptbox.tsx",
           "line": null,
-          "finding": "Claim under doubt: a retry never leaves a second card — Editing the brief after a failed launch creates a new task and leaves the old draft.",
-          "suggestion": "Accept: an edited brief is a new intent.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "boundary & contract",
-          "file": "client/src/components/common/FormDialog.tsx",
-          "line": null,
-          "finding": "Claim under doubt: the cascade warning reaches every user — The phone sheet ignores describedBy.",
-          "suggestion": "Pass it through to Sheet.",
+          "finding": "Claim under doubt: An abandoned launch leaves nothing the person needs to know. — A card can remain on the board without a notice.",
+          "suggestion": "Rebutted: the card is visible and removable on the board, and a launched but not run task is a normal state in the external-launch model.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-08T21:29:36.826824+00:00",
+      "completed_at": "2026-12-09T01:27:26.460995+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "1c8ffd39dab3713ac0ccc7b229eaf22ffc99bad5"
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
@@ -284,48 +245,46 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-08T21:20:05.122647+00:00",
+      "completed_at": "2026-12-09T01:27:26.038778+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "ccc4fb3e752edb6813bc0a67fe2c9e51327290f5",
       "ac_verdicts": [
         {
           "ac": "item-1",
           "verdict": "matches",
-          "diff_location": "client/src/components/shipslog/CaptainsDrawer.tsx:827",
-          "reason": "Collapsed by default; the Why button toggles the details inside the card, which open the full control record.",
+          "diff_location": "client/src/components/shipslog/CaptainsDrawer.tsx:1026",
+          "reason": "Grade card collapsed by default and toggles in place.",
           "weakens": false
         },
         {
           "ac": "item-2",
           "verdict": "matches",
-          "diff_location": "client/src/styles/ships-log-logbook.css:3404",
-          "reason": "Same seven cells in every run row on one fixed-track grid; two lines below 720px.",
+          "diff_location": "client/src/styles/ships-log-logbook.css:150",
+          "reason": "Same column sizes per width; two-line entries below 720px card width.",
           "weakens": false
         },
         {
           "ac": "item-3",
           "verdict": "matches",
-          "diff_location": "client/src/pages/ShipsLogPage.tsx:2703",
-          "reason": "The header search switches to Iterate and filters the specs by name.",
+          "diff_location": "client/src/pages/ShipsLogPage.tsx:3068",
+          "reason": "Title-bar search filters the iterate specs.",
           "weakens": false
         },
         {
           "ac": "item-4",
           "verdict": "matches",
-          "diff_location": "client/src/styles/projects-gallery.css:2905",
-          "reason": "One column on a phone, settings and remove as sheets, every action rendered at 44px.",
+          "diff_location": "client/src/components/external/RemoveProjectDialog.tsx:101",
+          "reason": "Phone settings and remove are bottom sheets with every action.",
           "weakens": false
         },
         {
           "ac": "item-5",
           "verdict": "matches",
-          "diff_location": "client/src/components/external/RemoveProjectDialog.tsx:529",
-          "reason": "An in-app dialog asks first, names the task count and says the files stay.",
+          "diff_location": "client/src/components/external/RemoveProjectDialog.tsx:101",
+          "reason": "Remove asks first, names the task count, files stay.",
           "weakens": false
         }
       ]

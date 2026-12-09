@@ -2,12 +2,42 @@
   "stage": "spec-compliance",
   "verdict": "PASS",
   "spec_citations": [],
-  "summary": "Every requirement of the sanitized spec and the mini-plan is implemented as written: grade card collapsed with details in place and the control record one button further; all seven logbook cells in every run row on one fixed-track grid, two lines by container query at 719px; right column 320px from 1200 and 392px from 1440; title-bar search; Projects in one to three columns with an own remove dialog and settings as a sheet; plan fixes present; double send blocked by refs; rotation test present; no server file; files under 300 lines. The 720px instead of 760px threshold is documented and harmless. Visual review excluded as instructed.",
+  "summary": "PASS at 29961c6a7. The last delta only changes the launch card: closing is allowed after 30 s and a late answer no longer navigates. New and Plan it both stay primary, as in the prototype.",
   "ac_verdicts": [
-    {"ac": "item-1", "verdict": "matches", "diff_location": "client/src/components/shipslog/CaptainsDrawer.tsx:827", "reason": "Collapsed by default; the Why button toggles the details inside the card, which open the full control record.", "weakens": false},
-    {"ac": "item-2", "verdict": "matches", "diff_location": "client/src/styles/ships-log-logbook.css:3404", "reason": "Same seven cells in every run row on one fixed-track grid; two lines below 720px.", "weakens": false},
-    {"ac": "item-3", "verdict": "matches", "diff_location": "client/src/pages/ShipsLogPage.tsx:2703", "reason": "The header search switches to Iterate and filters the specs by name.", "weakens": false},
-    {"ac": "item-4", "verdict": "matches", "diff_location": "client/src/styles/projects-gallery.css:2905", "reason": "One column on a phone, settings and remove as sheets, every action rendered at 44px.", "weakens": false},
-    {"ac": "item-5", "verdict": "matches", "diff_location": "client/src/components/external/RemoveProjectDialog.tsx:529", "reason": "An in-app dialog asks first, names the task count and says the files stay.", "weakens": false}
+    {
+      "ac": "item-1",
+      "verdict": "matches",
+      "diff_location": "client/src/components/shipslog/CaptainsDrawer.tsx:1026",
+      "reason": "Grade card collapsed by default and toggles in place.",
+      "weakens": false
+    },
+    {
+      "ac": "item-2",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/ships-log-logbook.css:150",
+      "reason": "Same column sizes per width; two-line entries below 720px card width.",
+      "weakens": false
+    },
+    {
+      "ac": "item-3",
+      "verdict": "matches",
+      "diff_location": "client/src/pages/ShipsLogPage.tsx:3068",
+      "reason": "Title-bar search filters the iterate specs.",
+      "weakens": false
+    },
+    {
+      "ac": "item-4",
+      "verdict": "matches",
+      "diff_location": "client/src/components/external/RemoveProjectDialog.tsx:101",
+      "reason": "Phone settings and remove are bottom sheets with every action.",
+      "weakens": false
+    },
+    {
+      "ac": "item-5",
+      "verdict": "matches",
+      "diff_location": "client/src/components/external/RemoveProjectDialog.tsx:101",
+      "reason": "Remove asks first, names the task count, files stay.",
+      "weakens": false
+    }
   ]
 }
