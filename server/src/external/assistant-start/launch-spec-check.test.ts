@@ -240,4 +240,4 @@ describe("checkLaunchSpec: the optional mcpConfigPath", () => {
     const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: file }), expectation());
     expect(JSON.stringify(res)).not.toContain("SENTINEL-CONTENT");
   });
-});
+});
