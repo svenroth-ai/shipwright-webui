@@ -37,10 +37,10 @@ function renderPage() {
 
 // @covers FR-01.38
 describe("Inbox without a server", () => {
-  it("online and still loading, the page says Loading and shows its count", () => {
+  it("online and still loading, the page shows its skeleton and its count", () => {
     vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(true);
     renderPage();
-    expect(screen.getByText("Loading…")).toBeInTheDocument();
+    expect(screen.getByTestId("inbox-skeleton")).toBeInTheDocument(); // the skeleton (FR-01.64) is the loading state
     expect(screen.getByTestId("inbox-header-count")).toBeInTheDocument();
     expect(screen.queryByTestId("inbox-offline-note")).toBeNull();
   });
