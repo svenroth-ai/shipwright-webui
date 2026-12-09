@@ -113,8 +113,8 @@
           "category": "readability",
           "file": "client/src/components/shipslog/ScopedIteratePromptbox.tsx",
           "line": 146,
-          "finding": "The launch state machine fills most of the component.",
-          "suggestion": "Accepted; extract a hook when next touched.",
+          "finding": "Open advisory: launch state machine sits in a ~260 line rendering component.",
+          "suggestion": "Extract useScopedLaunch next time the file is touched.",
           "source": "code-reviewer"
         },
         {
@@ -122,8 +122,8 @@
           "category": "readability",
           "file": "client/src/components/shipslog/ShipsLogSpecsTabs.tsx",
           "line": 2056,
-          "finding": "Scroll effect reaches for page layout classes.",
-          "suggestion": "Accepted.",
+          "finding": "Open: scroll-into-view effect reaches into page layout classes.",
+          "suggestion": "Move the scroll into ShipsLogPage.",
           "source": "code-reviewer"
         },
         {
@@ -131,28 +131,28 @@
           "category": "correctness",
           "file": "client/src/components/shipslog/ShipsLogHeadActions.tsx",
           "line": 1930,
-          "finding": "Turning the phone closes the open New sheet.",
-          "suggestion": "Accepted; no input is lost.",
+          "finding": "Open optional: rotating the phone closes the New sheet; no input lost.",
+          "suggestion": "Pin the variant while the sheet is open.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "architecture",
           "file": "client/src/styles/projects-gallery.css",
-          "line": 3239,
-          "finding": "Reformat mixed with behaviour changes.",
-          "suggestion": "Accepted for this unit.",
+          "line": 3463,
+          "finding": "Open advisory: full-file reformat mixed with behaviour changes.",
+          "suggestion": "Accept; covered by the projects screenshot and visual review.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-09T01:27:26.255994+00:00",
+      "completed_at": "2026-12-09T07:09:56.688631+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
-      "reviewer_notes": "No high or medium findings at 29961c6a7."
+      "reviewer_notes": "No high or medium findings. FormDialog merge checked from the net diff; main's form-dialog-overlay class is kept."
     },
     "doubt": {
       "review_type": "doubt",
@@ -164,13 +164,13 @@
           "category": "hidden coupling & blast radius",
           "file": "client/src/components/shipslog/ScopedIteratePromptbox.tsx",
           "line": null,
-          "finding": "Claim under doubt: An abandoned launch leaves nothing the person needs to know. — A card can remain on the board without a notice.",
-          "suggestion": "Rebutted: the card is visible and removable on the board, and a launched but not run task is a normal state in the external-launch model.",
+          "finding": "Claim under doubt: a launch abandoned after 30 s leaves nothing behind the person needs to know about — Rebuttal: a late answer after the card was closed is dropped without notice; a stray draft card is visible and removable on the board, and a launched task that never ran is a normal state in the external-launch model. Nothing runs twice, nothing is lost. Also checked main's form-dialog-overlay CSS: its only rule (triage-detail.css:32-33) applies only while a detail sheet is open, so the Project Settings reset dialog is not covered.",
+          "suggestion": "Written rebuttal above (accepted); optional note when the card reopens.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-09T01:27:26.460995+00:00",
+      "completed_at": "2026-12-09T07:09:56.984075+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
@@ -245,7 +245,7 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-09T01:27:26.038778+00:00",
+      "completed_at": "2026-12-09T07:09:56.397981+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
@@ -256,35 +256,35 @@
           "ac": "item-1",
           "verdict": "matches",
           "diff_location": "client/src/components/shipslog/CaptainsDrawer.tsx:1026",
-          "reason": "Grade card collapsed by default and toggles in place.",
+          "reason": "Grade card unchanged by the merge.",
           "weakens": false
         },
         {
           "ac": "item-2",
           "verdict": "matches",
           "diff_location": "client/src/styles/ships-log-logbook.css:150",
-          "reason": "Same column sizes per width; two-line entries below 720px card width.",
+          "reason": "Logbook unchanged by the merge.",
           "weakens": false
         },
         {
           "ac": "item-3",
           "verdict": "matches",
           "diff_location": "client/src/pages/ShipsLogPage.tsx:3068",
-          "reason": "Title-bar search filters the iterate specs.",
+          "reason": "Title bar search still filters the iterate specs.",
           "weakens": false
         },
         {
           "ac": "item-4",
           "verdict": "matches",
-          "diff_location": "client/src/components/external/RemoveProjectDialog.tsx:101",
-          "reason": "Phone settings and remove are bottom sheets with every action.",
+          "diff_location": "client/src/components/common/FormDialog.tsx:82",
+          "reason": "Settings and remove still open as a bottom sheet on a phone.",
           "weakens": false
         },
         {
           "ac": "item-5",
           "verdict": "matches",
           "diff_location": "client/src/components/external/RemoveProjectDialog.tsx:101",
-          "reason": "Remove asks first, names the task count, files stay.",
+          "reason": "Remove dialog still asks first and names the task count.",
           "weakens": false
         }
       ]
