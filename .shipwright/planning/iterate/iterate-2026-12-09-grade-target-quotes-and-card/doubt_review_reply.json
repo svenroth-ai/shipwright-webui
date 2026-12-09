@@ -1,0 +1,13 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "doubts": [
+    {"severity": "medium", "claim_under_doubt": "changing the recent-path chip and the result header is local to the wizard code", "disproof_attempt": "RECENT_PATHS[2] now reads https://github.com/acme/checkout; wizard-adopt.png and wizard-grade.png baselines predate it and the Visual regression gate is required.", "what_would_resolve_it": "regenerate wizard-adopt.png and wizard-grade.png with visual-baselines.yml on the branch."},
+    {"severity": "low", "claim_under_doubt": "the server now accepts exactly the remote forms the plugin fetches", "disproof_attempt": "PLAUSIBLE_URL_RES has no end anchor, so a URL with internal whitespace passes webui but not clone.py _HTTPS_RE/_SCP_RE; fails safe with a late grade-failed.", "what_would_resolve_it": "anchor the checks or state the gap is accepted."},
+    {"severity": "low", "claim_under_doubt": "normalizeGradeTarget only refuses quote forms that would resolve differently in the plugin", "disproof_attempt": "A single-quoted path containing an apostrophe is not stripped and is rejected although the plugin would strip it; rare.", "what_would_resolve_it": "drop the inner-quote condition or rebut."},
+    {"severity": "low", "claim_under_doubt": "the remote-target fallback in the card covers a report without a path", "disproof_attempt": "target_display is the clone folder name, never a URL; unreachable today since path is non-null once a grade has run.", "what_would_resolve_it": "rebut or tighten the comment."},
+    {"severity": "low", "claim_under_doubt": "'Nothing left your machine' is true whenever the list is empty", "disproof_attempt": "uv may download the plugin dependencies on a cold run; not about the user's repository; wording predates this change.", "what_would_resolve_it": "judgement call: narrow the wording or rebut as out of scope."}
+  ],
+  "verified_fixes": ["empty list beside a remote target", "stale recent-path chip", "nested quotes", "comment about the plugin and the shorthand", "ssh://git@a@github.com"],
+  "summary": "Five doubts: 1 medium (visual baselines) and 4 low. All first-round fixes hold."
+}

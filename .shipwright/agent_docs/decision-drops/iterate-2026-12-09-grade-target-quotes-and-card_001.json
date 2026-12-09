@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-09-grade-target-quotes-and-card",
+  "date": "2026-12-09",
+  "section": "Iterate - bug: grade target quotes and the network receipt",
+  "title": "Grade door accepts a quoted target and the card states what the report says left the machine",
+  "context": "A pasted quoted path was rejected, validation accepted address forms the shipwright-grade plugin refuses, and the result card claimed nothing left the machine although a github.com target is fetched.",
+  "decision": "normalizeGradeTarget strips whitespace and one matching quote pair, the runner spawns that value, only https, ssh://git@ and git@host: addresses are accepted as remote, and the card follows the report's network_enrichments (unknown when absent or beside a remote target).",
+  "consequences": "A quoted Windows path or address grades as the same target; the old github.com/owner/repo form is refused up front with the full form named; older reports without the network fields still render and claim nothing false.",
+  "rationale": "The plugin is the authority on what it fetches and the report is the authority on what left the machine; the webui now mirrors both instead of assuming.",
+  "rejected": "Keeping the shorthand and rewriting it to https in the webui: that would make a fetch the user never typed, which is not their own first consent.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "finished-work",
+  "supersedes_none": true
+}

@@ -1,0 +1,76 @@
+{
+  "run_id": "iterate-2026-12-09-grade-target-quotes-and-card",
+  "date": "2026-12-09T21:20:05.113091Z",
+  "event_at": "2026-12-09T18:50:54.232526+00:00",
+  "type": "bug",
+  "complexity": "small",
+  "prior_source": "default",
+  "branch": "iterate/grade-target-quotes-and-card",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-09-grade-target-quotes-and-card",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "a quoted or space-padded target (single or double quotes) validates and spawns as the same unquoted target",
+        "disposition": "tested",
+        "evidence": "server/src/core/grade-target.test.ts quoted-target tests and grade-runner.test.ts quoted spawn test PASSED (F0 green)"
+      },
+      {
+        "behavior": "unmatched, mixed, doubled, nested or embedded quotes stay rejected",
+        "disposition": "tested",
+        "evidence": "grade-target.test.ts unmatched-quote test PASSED"
+      },
+      {
+        "behavior": "remote forms match what the plugin fetches: shorthand, http, git and ssh without git@ are refused with a message naming the full form",
+        "disposition": "tested",
+        "evidence": "grade-target.test.ts shorthand/http/git/ssh tests PASSED"
+      },
+      {
+        "behavior": "the receipt lists what the report says went out (non-empty list)",
+        "disposition": "tested",
+        "evidence": "client GradeResult.network.test.tsx non-empty list PASSED"
+      },
+      {
+        "behavior": "the receipt says nothing left only for an empty list on a local target, and unknown for a missing field or an empty list beside a remote target",
+        "disposition": "tested",
+        "evidence": "GradeResult.network.test.tsx empty/missing/remote-empty tests PASSED"
+      },
+      {
+        "behavior": "an older report without the network fields still parses",
+        "disposition": "tested",
+        "evidence": "reportShape.test.ts older-report test PASSED"
+      },
+      {
+        "behavior": "the grade wizard renders in a real browser after the change",
+        "disposition": "tested",
+        "evidence": "Playwright grade-pill-legibility.spec.ts 1 passed via surface_verification web"
+      }
+    ],
+    "counts": {
+      "testable": 7,
+      "tested": 7,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 2,
+      "covered_acs": 2
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "node client/e2e/isolated-stack.mjs --project=chromium client/e2e/flows/grade-pill-legibility.spec.ts",
+    "exit_code": 0,
+    "tests_run": 1,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\grade-target-quotes-and-card\\.shipwright\\runs\\iterate-2026-12-09-grade-target-quotes-and-card\\surface_verification.log",
+    "timestamp": "2026-12-09T21:19:24.204Z",
+    "attempts": 1
+  },
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": []
+}

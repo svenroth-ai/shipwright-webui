@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-09-grade-target-quotes-and-card",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T21:14:51.073865+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T21:15:02.078852+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/core/grade-target.ts",
+          "line": 114,
+          "finding": "When normalizeGradeTarget declines to strip (inner same-kind quote or still wrapped after one strip), the still-wrapped value is validated and spawned, but the plugin's strip_surrounding_quotes strips one balanced pair unconditionally. Only reachable when a directory with that literal quoted name exists (impossible on Windows, theoretical on POSIX). Not a regression.",
+          "suggestion": "Strip one balanced pair unconditionally, exactly like the plugin, then refuse when the result still starts or ends with a quote.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/components/wizard/IntentWizard/GradeResult.tsx",
+          "line": 149,
+          "finding": "D (duplication): a second inline remote regex next to stubData.isRemote(); the two disagree.",
+          "suggestion": "Update isRemote to the accepted forms and call it here. Non-blocking.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/wizard/IntentWizard/GradeResult.tsx",
+          "line": 248,
+          "finding": "File is at 299 of 300 lines.",
+          "suggestion": "Move the three-branch network receipt into a GradeNetworkReceipt component.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T21:15:00.817709+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "1ae0ebe858c06abea0490291d80611ad8e4559c7",
+      "reviewer_notes": "Verified against the plugin's clone.py, normalize_input.py and resolve_target.py: accepted address forms match; SSRF allowlist runs before the new checks and is not widened; spawn safety holds (fixed argv, shell:false, same normalized value validated and spawned)."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: changing the recent-path chip and the result header is local to the wizard code — RECENT_PATHS[2] now reads https://github.com/acme/checkout; wizard-adopt.png and wizard-grade.png baselines predate it and the Visual regression gate is required.",
+          "suggestion": "regenerate wizard-adopt.png and wizard-grade.png with visual-baselines.yml on the branch.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: the server now accepts exactly the remote forms the plugin fetches — PLAUSIBLE_URL_RES has no end anchor, so a URL with internal whitespace passes webui but not clone.py _HTTPS_RE/_SCP_RE; fails safe with a late grade-failed.",
+          "suggestion": "anchor the checks or state the gap is accepted.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: normalizeGradeTarget only refuses quote forms that would resolve differently in the plugin — A single-quoted path containing an apostrophe is not stripped and is rejected although the plugin would strip it; rare.",
+          "suggestion": "drop the inner-quote condition or rebut.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: the remote-target fallback in the card covers a report without a path — target_display is the clone folder name, never a URL; unreachable today since path is non-null once a grade has run.",
+          "suggestion": "rebut or tighten the comment.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: 'Nothing left your machine' is true whenever the list is empty — uv may download the plugin dependencies on a cold run; not about the user's repository; wording predates this change.",
+          "suggestion": "judgement call: narrow the wording or rebut as out of scope.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T21:15:01.399478+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "1ae0ebe858c06abea0490291d80611ad8e4559c7"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T21:15:02.078852+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T21:14:59.789750+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "1ae0ebe858c06abea0490291d80611ad8e4559c7"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T21:15:02.078852+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T21:15:02.078852+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}
