@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-08-6-triage",
-  "date": "2026-12-09T00:41:03.260607Z",
+  "date": "2026-12-09T01:15:42.709978Z",
   "event_at": "2026-12-08T23:45:55.042488+00:00",
   "type": "change",
   "complexity": "medium",
@@ -93,9 +93,9 @@
     "surface": "web",
     "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/119 e2e/flows/triage e2e/flows/mobile-triage e2e/flows/118 e2e/flows/inbox- e2e/flows/start-campaign-action --reporter=line,json",
     "exit_code": 0,
-    "tests_run": 118,
+    "tests_run": 120,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--6\\.shipwright\\runs\\iterate-2026-12-08-6-triage\\surface_verification.log",
-    "timestamp": "2026-12-09T00:40:57.938Z",
+    "timestamp": "2026-12-09T01:15:41.863Z",
     "attempts": 1
   },
   "declared_removals": [

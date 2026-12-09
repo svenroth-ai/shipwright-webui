@@ -4,15 +4,15 @@
     "date": "2026-12-09",
     "unit": {
       "status": "passed",
-      "passed": 12657,
+      "passed": 12660,
       "skipped": 53,
-      "total": 12710
+      "total": 12713
     },
     "e2e": {
       "status": "passed",
-      "passed": 131,
+      "passed": 135,
       "skipped": 2,
-      "total": 133
+      "total": 137
     },
     "smoke": {
       "status": "not_run"
@@ -102,9 +102,9 @@
       "surface": "web",
       "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/119 e2e/flows/triage e2e/flows/mobile-triage e2e/flows/118 e2e/flows/inbox- e2e/flows/start-campaign-action --reporter=line,json",
       "exit_code": 0,
-      "tests_run": 118,
+      "tests_run": 120,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--6\\.shipwright\\runs\\iterate-2026-12-08-6-triage\\surface_verification.log",
-      "timestamp": "2026-12-09T00:40:57.938Z",
+      "timestamp": "2026-12-09T01:15:41.863Z",
       "attempts": 1
     },
     "declared_removals": [
@@ -120,7 +120,7 @@
   },
   "source_state": {
     "run_id": "iterate-2026-12-08-6-triage",
-    "commit": "b146ccc5b2998721bcd5b82c1be319b338a85f04",
+    "commit": "d5873b8c4588e27d1b557666936606707f062451",
     "dirty": false,
     "base": null,
     "release": null
