@@ -234,6 +234,14 @@ describe("checkLaunchSpec: the optional mcpConfigPath", () => {
   });
 
   // @covers FR-01.10
+  it("accepts an in-folder file without keeping anything of its content in the plan", async () => {
+    const file = path.join(fx.settingsDir, "task-abc123.mcp.json");
+    writeFileSync(file, '{"token":"SENTINEL-CONTENT"}');
+    const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: file }), expectation());
+    expect(res.ok).toBe(true);
+    expect(JSON.stringify(res)).not.toContain("SENTINEL-CONTENT");
+  });
+  // @covers FR-01.10
   it("never names the file's content in a refusal", async () => {
     const file = path.join(fx.root, "secret.mcp.json");
     writeFileSync(file, '{"token":"SENTINEL-CONTENT"}');
