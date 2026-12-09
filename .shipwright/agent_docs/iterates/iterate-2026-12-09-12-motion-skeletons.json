@@ -62,11 +62,11 @@
   },
   "surface_verification": {
     "surface": "web",
-    "runner": "npm.cmd --prefix client run test:e2e:chromium -- 120-motion-skeletons --reporter=line,json",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- 120-motion-skeletons 122-late-sources --reporter=line,json",
     "exit_code": 0,
-    "tests_run": 26,
+    "tests_run": 27,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--12\\.shipwright\\runs\\iterate-2026-12-09-12-motion-skeletons\\surface_verification.log",
-    "timestamp": "2026-12-09T12:45:22.027Z",
+    "timestamp": "2026-12-09T13:05:57.571Z",
     "attempts": 1
   },
   "declared_removals": [
