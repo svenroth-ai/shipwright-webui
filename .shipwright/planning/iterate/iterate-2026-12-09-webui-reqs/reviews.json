@@ -1,0 +1,288 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-09-webui-reqs",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T02:18:27.991978+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 10,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Open-PR detection is done twice (start and \"before the final F0\"), but PRs can be merged between those checks, or new PRs opened during the work. A requirement skipped at the start may be stale by the end; one that seemed safe to rewrite may have an open PR touching it by F0.",
+          "suggestion": "Define the authoritative check as the final one before F0, and re-verify any `skipped (open PR)` verdicts then too — a PR merged mid-task means its rows should now be audited, not skipped. State explicitly which snapshot wins if verdicts conflict.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The plan asserts \"no test changes\", but criterion 3 of the change says tests pin spec text and carry `@covers` tags. A `rewrite` of requirement wording can break those pinned tests, forcing either a test edit (out of scope per the plan's own rule 5) or leaving the suite red — contradicting acceptance criterion 2 (\"tests green\").",
+          "suggestion": "Add an explicit resolution: if a justified rewrite breaks a pinned test, the verdict becomes `unsure` (question for the operator), or the change spec must be amended to allow mechanical test-reference updates for rewritten text. As written, the two acceptance criteria can be mutually unsatisfiable.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The \"Superseded <date> by:\" and FR-Fold-Map conventions are described but not verified against what the spec actually uses today. If the existing spec uses a different strike-through/fold format, the plan introduces a second convention and the audit tooling (\"no unknown id\") may flag it.",
+          "suggestion": "Step 1 should include extracting the spec's existing supersede/fold syntax and replicating it verbatim, rather than assuming the described format matches.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "Verdict `remove` says an id is \"never deleted or reused\" but the spec doesn't say where removed rows live — folded into the map, struck through in place, or moved to an appendix. Ambiguity invites inconsistent application across many rows.",
+          "suggestion": "Pick one mechanism (the one the spec already uses for prior removals) and state it in the mini-plan.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "\"Audit group P reports no requirement without a capability\" implies a capability-mapping tool/audit exists and is runnable. The plan doesn't confirm it runs on main before starting, or that new text added by rewrites will be picked up by it.",
+          "suggestion": "Run the audit once as a baseline before editing; any pre-existing failures get noted rather than attributed to this change.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "Rule 3 correctly guards safety/permission promises from weakening, but \"weakening\" is judged by the operator-less process. Rewriting a wording of a permission requirement could subtly narrow it while still looking evidence-backed.",
+          "suggestion": "Require that any requirement touching auth, permissions, data exposure, or safety is `unsure` by default unless the rewrite is purely editorial (typos, moved paths).  Overall assessment: Sound docs-only approach with good discipline (evidence-backed verdicts, never deleting ids, operator escalation). The two real gaps are the test-pinning conflict with \"tests green\" and open-PR staleness between checks; fix those and this is ready.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The plan rules out all test edits, but the specification requires scenario references, `@covers` tags, and tests that pin spec text to stay accurate. The plan has no way to complete a rewrite that requires one of those updates.",
+          "suggestion": "Allow narrowly scoped reference and pinned-text updates while preserving behavioral assertions. Run the repository tests and audit group P against the final diff.  2. Category risk · Severity high",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The plan says to skip items touched by an open PR, but omits both prescribed PR checks and the recovery path when a mobile-app PR starts touching an item during the audit.",
+          "suggestion": "Use `gh pr list` and `gh pr diff` at the start and immediately before final F0. Map changes to individual FR IDs and criteria. Restore any newly overlapping text and mark those items `skipped (open PR)`.  3. Category approach · Severity medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Editing requirement rows in place and retaining their IDs does not account for the spec’s required FR-Fold-Map and folded headings when a requirement is removed or merged.",
+          "suggestion": "Follow the existing fold convention for each removal or merge, then check the retired ID’s references and the surviving requirement’s scenario coverage.  4. Category edge-case · Severity medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The plan routes suspected defects to the operator but omits reviewer disagreements. It also leaves the evidence rule loose enough that a current-code citation could be used to justify removal without showing what replaced the behavior or where it was deleted.",
+          "suggestion": "Require replacement or deletion evidence for every removal. For any reviewer disagreement, restore the original text, mark the item `unsure`, record both views with `path:line` evidence, and give the operator a one-sentence question and a proposal.  The evidence-first approach is sound and proportionate, and the safeguard for safety and permission promises should stay. The plan needs explicit steps for PR overlap, folded IDs, reference updates, and disputed verdicts before implementation.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-09T02:18:27.366760+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] **Findings**\n\n- **Category: edge-case — Severity: medium**\n  Finding: Open-PR detection is done twice (start and \"before the final F0\"), but PRs can be merged *between* those checks, or new PRs opened during the work. A requirement skipped at the start may be stale by the end; one that seemed safe to rewrite may have an open PR touching it by F0.\n  Suggestion: Define the authoritative check as the *final* one before F0, and re-verify any `skipped (open PR)` verdicts then too — a PR merged mid-task means its rows should now be audited, not skipped. State explicitly which snapshot wins if verdicts conflict.\n\n- **Category: risk — Severity: medium**\n  Finding: The plan asserts \"no test changes\", but criterion 3 of the change says tests pin spec text and carry `@covers` tags. A `rewrite` of requirement wording can break those pinned tests, forcing either a test edit (out of scope per the plan's own rule 5) or leaving the suite red — contradicting acceptance criterion 2 (\"tests green\").\n  Suggestion: Add an explicit resolution: if a justified rewrite breaks a pinned test, the verdict becomes `unsure` (question for the operator), or the change spec must be amended to allow mechanical test-reference updates for rewritten text. As written, the two acceptance criteria can be mutually unsatisfiable.\n\n- **Category: edge-case — Severity: low**\n  Finding: The \"Superseded <date> by:\" and FR-Fold-Map conventions are described but not verified against what the spec *actually* uses today. If the existing spec uses a different strike-through/fold format, the plan introduces a second convention and the audit tooling (\"no unknown id\") may flag it.\n  Suggestion: Step 1 should include extracting the spec's existing supersede/fold syntax and replicating it verbatim, rather than assuming the described format matches.\n\n- **Category: approach — Severity: low**\n  Finding: Verdict `remove` says an id is \"never deleted or reused\" but the spec doesn't say where removed rows live — fo […truncated]\n\n[openai] 1. **Category** dependency · **Severity** high  \n   **Finding:** The plan rules out all test edits, but the specification requires scenario references, `@covers` tags, and tests that pin spec text to stay accurate. The plan has no way to complete a rewrite that requires one of those updates.  \n   **Suggestion:** Allow narrowly scoped reference and pinned-text updates while preserving behavioral assertions. Run the repository tests and audit group P against the final diff.\n\n2. **Category** risk · **Severity** high  \n   **Finding:** The plan says to skip items touched by an open PR, but omits both prescribed PR checks and the recovery path when a mobile-app PR starts touching an item during the audit.  \n   **Suggestion:** Use `gh pr list` and `gh pr diff` at the start and immediately before final F0. Map changes to individual FR IDs and criteria. Restore any newly overlapping text and mark those items `skipped (open PR)`.\n\n3. **Category** approach · **Severity** medium  \n   **Finding:** Editing requirement rows in place and retaining their IDs does not account for the spec’s required FR-Fold-Map and folded headings when a requirement is removed or merged.  \n   **Suggestion:** Follow the existing fold convention for each removal or merge, then check the retired ID’s references and the surviving requirement’s scenario coverage.\n\n4. **Category** edge-case · **Severity** medium  \n   **Finding:** The plan routes suspected defects to the operator but omits reviewer disagreements. It also leaves the evidence rule loose enough that a current-code citation could be used to justify removal without showing what replaced the behavior or where it was deleted.  \n   **Suggestion:** Require replacement or deletion evidence for every removal. For any reviewer disagreement, restore the original text, mark the item `unsure`, record both views with `path:line` evidence, and give the operator a one-sentence question and a proposal.\n\nThe evidence-first approach is sound and pr […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T02:42:46.425811+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "02d5ec5457f2cb409bc121655e3ab4983e7e6aa6",
+      "reviewer_notes": "Final round: no defects, spec and audit agree. Earlier rounds raised six findings and then two; each was corrected or left unchanged for the owner."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "hidden coupling (privacy)",
+          "file": "server/src/terminal/scrollback-store.ts:343",
+          "line": null,
+          "finding": "Claim under doubt: FR-01.28 one-day retention criterion is true — The replayed screen snapshot is never swept (scrollback-store.ts:343 matches only log files).",
+          "suggestion": "Addressed: marked unsure, question snapshot-retention.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary and contract (permission)",
+          "file": "server/src/routes/org-writes.ts:14-20",
+          "line": null,
+          "finding": "Claim under doubt: FR-01.71 (C): every remaining write checks assistant membership — countersign and reject carry no membership gate (org-writes.ts).",
+          "suggestion": "Addressed: marked unsure, question countersign-gate.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "reversibility / safety",
+          "file": "client/src/components/terminal/useAutoLaunch.ts:5-10",
+          "line": null,
+          "finding": "Claim under doubt: Resume-on-active rewrites are safe — They drop the older no-button / open-terminal guard and rest on an unspecified confirmation step.",
+          "suggestion": "Addressed: the three rewrites were reverted to unsure, question resume-on-live.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary and contract",
+          "file": "server/src/core/reminder-mail/ledger.ts:95-98",
+          "line": null,
+          "finding": "Claim under doubt: FR-01.77 at most 3 tries per day — Tries are reset when the operator fixes the mail settings.",
+          "suggestion": "Addressed: marked unsure, question mail-retry.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T02:42:04.079358+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "1cb7407e2124e74f22e8b3cacc7f39a4d01ad7bc"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "requirements-audit.md` — FR-01.01 and FR-01.75–FR-01.82 sections in the supplied summary",
+          "line": null,
+          "finding": "These sections contain headings without criterion verdicts, and the requirement-level table omits verdicts for many live FRs, including FR-01.07. U9c requires an explicit verdict for every live requirement and criterion, including `keep` and `skipped (open PR)`. The summary provides no skipped-item inventory from either required mobile PR check.",
+          "suggestion": "Include the full audit table and record the mobile PR exclusions from the initial and pre-F0 checks.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": ".shipwright/planning/01-adopted/spec.md:1500` — FR-01.71 (A)",
+          "line": null,
+          "finding": "The rewrite says a charter can no longer be edited while the FR-01.71 row marks charter editability and browser writes `unsure`. Applying the rewrite resolves the same disputed behavior in a criterion and can leave the spec internally contradictory.",
+          "suggestion": "Preserve the charter-editing clause, mark that part of the criterion `unsure`, and record the competing views and a proposal for the operator.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": ".shipwright/planning/01-adopted/spec.md:680` — FR-01.30 criterion 58",
+          "line": null,
+          "finding": "The original criterion checks TypeScript/Python union-reader parity against a tracked fixture. The replacement points to CLI write-route tests, which can pass even if the TypeScript reader drops or misinterprets fixture records. The writer’s removal does not establish that the reader parity check was replaced.",
+          "suggestion": "Cite a test that actually compares the readers over the fixture. If none exists, mark the criterion `unsure` and report the coverage gap.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": ".shipwright/planning/01-adopted/spec.md:547` — FR-01.28 criterion 9",
+          "line": null,
+          "finding": "The rewrite cites `appendFileSync` by symbol without a line number. Other entries cite a directory, a commit alone, or a spec heading. The required `path:line` evidence is missing for those verdicts.",
+          "suggestion": "Add precise source locations for each non-keep verdict and cite the deletion or replacement location for each removal.  Overall assessment: ship-with-fixes. The supplied summary leaves audit completeness and evidence gaps and changes behavior marked `unsure`. Workspace commands were blocked, so I could not independently verify the full patch, mobile PR exclusions, Audit Group P, or test results. Line numbers above are the original spec locations supplied in the summary.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-09T02:36:28.396107+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] Findings:\n\n- Category: spec | Severity: medium | File: diff (audit table, FR-01.07–FR-01.15, FR-01.17, FR-01.20, FR-01.25, FR-01.30, FR-01.31–FR-01.32, FR-01.34, FR-01.36–FR-01.42, FR-01.44–FR-01.58, FR-01.60–FR-01.65, FR-01.67–FR-01.69, FR-01.72–FR-01.73, FR-01.75+) — Many requirements appear only as bare headings with no verdict row. The spec's AC 1 requires \"Every live requirement and criterion has a verdict in `requirements-audit.md`\", including `keep`. If `keep` rows are being silently omitted from the table, the audit file does not satisfy AC 1. Suggestion: either list `keep` verdicts explicitly per requirement/criterion, or state in the audit file's header that absent rows mean `keep` — but as written, AC 1 is not demonstrably met.\n\n- Category: spec | Severity: medium | File: diff (entire table) — No `skipped (open PR)` verdicts appear anywhere, and there is no evidence the mobile-app open-PR check (`gh pr list` / `gh pr diff`) was run at the start and again before the final F0 as the spec's out-of-scope rule requires. Suggestion: record the PR-check result (even if \"no open PRs\") in the audit file, and add `skipped (open PR)` rows for any requirement/criterion touched by an open mobile-app PR.\n\n- Category: spec | Severity: medium | File: diff (FR-01.04, FR-01.05, FR-01.28, FR-01.33, FR-01.71 rows) — The `unsure` items carry only tag placeholders (`[Q:inbox-dismiss]`, `[Q:terminal-lifetime]`, `[Q:org-writes]`, etc.), but the spec requires each `unsure` to be \"listed for the operator with the question in one plain sentence and a proposal.\" No question sentence or proposal is visible in the diff. Suggestion: add the one-sentence question and concrete proposal for every `unsure` tag in the audit file.\n\n- Category: spec | Severity: low | File: diff (FR-01.28, FR-01.33 top-table rows) — \"rewrite, part unsure\" is not one of the four defined verdicts. The spec's rule set has no mixed verdict; a requirement that contains an unresolved point should either […truncated]\n\n[openai] - **Category: spec**  \n  **Severity: high**  \n  **File:line:** `requirements-audit.md` — FR-01.01 and FR-01.75–FR-01.82 sections in the supplied summary  \n  **Finding:** These sections contain headings without criterion verdicts, and the requirement-level table omits verdicts for many live FRs, including FR-01.07. U9c requires an explicit verdict for every live requirement and criterion, including `keep` and `skipped (open PR)`. The summary provides no skipped-item inventory from either required mobile PR check.  \n  **Suggestion:** Include the full audit table and record the mobile PR exclusions from the initial and pre-F0 checks.\n\n- **Category: spec**  \n  **Severity: high**  \n  **File:line:** `.shipwright/planning/01-adopted/spec.md:1500` — FR-01.71 (A)  \n  **Finding:** The rewrite says a charter can no longer be edited while the FR-01.71 row marks charter editability and browser writes `unsure`. Applying the rewrite resolves the same disputed behavior in a criterion and can leave the spec internally contradictory.  \n  **Suggestion:** Preserve the charter-editing clause, mark that part of the criterion `unsure`, and record the competing views and a proposal for the operator.\n\n- **Category: test**  \n  **Severity: medium**  \n  **File:line:** `.shipwright/planning/01-adopted/spec.md:680` — FR-01.30 criterion 58  \n  **Finding:** The original criterion checks TypeScript/Python union-reader parity against a tracked fixture. The replacement points to CLI write-route tests, which can pass even if the TypeScript reader drops or misinterprets fixture records. The writer’s removal does not establish that the reader parity check was replaced.  \n  **Suggestion:** Cite a test that actually compares the readers over the fixture. If none exists, mark the criterion `unsure` and report the coverage gap.\n\n- **Category: spec**  \n  **Severity: medium**  \n  **File:line:** `.shipwright/planning/01-adopted/spec.md:547` — FR-01.28 criterion 9  \n  **Finding:** The rewrite cites […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T02:28:34.776780+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "9eb995587649d8a02cdfc33556e94e95fa83a0a2"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T02:18:27.585885+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T02:18:27.801415+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
