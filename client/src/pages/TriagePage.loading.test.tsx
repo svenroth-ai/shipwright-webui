@@ -59,6 +59,8 @@ describe("TriagePage while its lists load", () => {
     aggregate.value = { entries: [], statuses: [status("a", true)] };
   });
 
+  // @covers FR-01.64
+
   it("stands the skeleton, with no empty state and no made-up counts", () => {
     render(ui());
     expect(screen.getByTestId("triage-skeleton")).toBeTruthy();
@@ -68,6 +70,8 @@ describe("TriagePage while its lists load", () => {
     expect(screen.queryByTestId("triage-loading-a")).toBeNull();
   });
 
+  // @covers FR-01.64
+
   it("answers the empty state, not the skeleton, once the project has answered", () => {
     aggregate.value = { entries: [], statuses: [status("a", false)] };
     render(ui());
@@ -75,6 +79,8 @@ describe("TriagePage while its lists load", () => {
     expect(screen.getByTestId("triage-empty-state")).toBeTruthy();
     expect(screen.getByTestId("triage-header-count").textContent).toBe("(0)");
   });
+
+  // @covers FR-01.64
 
   it("never brings the skeleton back once the list was shown (a project registered later)", () => {
     aggregate.value = { entries: [], statuses: [status("a", false)] };
@@ -84,6 +90,8 @@ describe("TriagePage while its lists load", () => {
     rerender(ui());
     expect(screen.queryByTestId("triage-skeleton")).toBeNull();
   });
+
+  // @covers FR-01.64
 
   it("waits for every project while all of them are in view", () => {
     projects.list = [project("a"), project("b")];

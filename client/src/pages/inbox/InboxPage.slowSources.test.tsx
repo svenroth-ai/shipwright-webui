@@ -31,6 +31,7 @@ vi.mock("../../hooks/useLaunchTask", () => ({ useLaunchTask: vi.fn(() => ({ muta
 const never = () => new Promise<never>(() => undefined);
 
 describe("Inbox with a slow assistant source", () => {
+  // @covers FR-01.64
   it("shows the session rows while Leadwright's items are still pending, with no skeleton and a neutral count", async () => {
     const tp = { kind: "terminal_prompt", taskId: "task-7", sessionUuid: "sess-7", taskTitle: "Weekly plan", promptText: "Continue? (y/n)", bestEffort: true };
     vi.mocked(useExternalInbox).mockImplementation(() => ({ data: [tp], isLoading: false }) as never);
@@ -44,6 +45,8 @@ describe("Inbox with a slow assistant source", () => {
     expect(screen.getByTestId("inbox-header-count").textContent).toBe("(– open)");
     expect(screen.queryByTestId("inbox-empty")).toBeNull(); // not "all clear" while an answer is outstanding
   });
+
+  // @covers FR-01.64
 
   it("puts the late answer below the rows, and counts once everything has answered", async () => {
     const tp = { kind: "terminal_prompt", taskId: "task-7", sessionUuid: "sess-7", taskTitle: "Weekly plan", promptText: "Continue? (y/n)", bestEffort: true };
