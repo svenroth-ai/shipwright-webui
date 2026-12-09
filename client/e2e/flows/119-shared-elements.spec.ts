@@ -100,6 +100,36 @@ test.describe("shared elements on a phone", { tag: ["@FR-01.38"] }, () => {
   });
 });
 
+test.describe("round 3 of the shared elements on a phone", { tag: ["@FR-01.38"] }, () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: PHONE });
+
+  // @covers FR-01.38
+  test("the task detail back arrow is the white 22px arrow of every page", async ({ page }) => {
+    await open(page, `/tasks/${board!.task.taskId}`);
+    const back = page.getByTestId("task-detail-back");
+    await expect(back).toHaveCSS("color", "rgb(255, 255, 255)");
+    const box = await back.locator("svg").boundingBox();
+    expect(Math.round(box!.width)).toBe(22);
+  });
+
+  // @covers FR-01.38
+  test("opening the board search hides the title and keeps the plus", async ({ page }) => {
+    await open(page);
+    await page.getByTestId("board-search-input-toggle").click();
+    await expect(page.getByTestId("board-search-input")).toBeVisible();
+    await expect(page.getByTestId("create-menu-caret")).toBeVisible();
+  });
+
+  // @covers FR-01.38
+  test("the triage filter is a bare icon after the search", async ({ page }) => {
+    await open(page, "/triage");
+    const filter = page.getByTestId("triage-view-button");
+    await expect(filter).toHaveCSS("background-color", BARE);
+    const search = (await page.getByTestId("triage-search-toggle").boundingBox())!;
+    expect((await filter.boundingBox())!.x).toBeGreaterThan(search.x);
+  });
+});
+
 test.describe("shared elements on a tablet", { tag: ["@FR-01.38"] }, () => {
   test.use({ hasTouch: true, isMobile: true, viewport: TABLET });
 

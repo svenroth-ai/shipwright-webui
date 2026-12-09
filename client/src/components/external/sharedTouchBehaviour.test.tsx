@@ -53,6 +53,17 @@ describe("yes/no questions on a touch screen", () => {
   });
 
   // @covers FR-01.38
+  it("names a task that never launched in plain words, never by its state id", () => {
+    const waiting = { ...TASK, state: "awaiting_external_start" } as unknown as ExternalTask;
+    render(<ConfirmDeleteDialog open task={waiting} onConfirm={vi.fn()} onOpenChange={vi.fn()} />);
+    const dialog = screen.getByTestId("confirm-delete-dialog");
+    const text = document.getElementById(dialog.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
+    expect(text).toContain("is currently awaiting launch.");
+    expect(text).not.toContain("awaiting_external_start");
+    expect(text).toContain("The CLI may");
+  });
+
+  // @covers FR-01.38
   it("ends a session only on confirm and lets no tap reach the card behind", () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();

@@ -33,6 +33,7 @@ import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   CheckCircle2,
+  Layers,
   ChevronDown,
   ChevronUp,
   Circle,
@@ -44,6 +45,7 @@ import {
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 
 import type { ExternalTask, ExternalTaskState } from "../../lib/externalApi";
+import { StatePill } from "./TaskListStatePill";
 import {
   compareTasksByLastModifiedDesc,
   taskLastModifiedMs,
@@ -428,50 +430,20 @@ function PhaseCell({ task }: { task: ExternalTask }) {
   const style = getPhaseStyle(phaseId);
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium ${style.cls}`}
+      className={`sw-phase-chip inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium ${style.cls}`}
       data-testid={`task-list-phase-${task.taskId}`}
       data-phase={phaseId}
       data-phase-source={task.phase ? "task" : "title-fallback"}
       title={`Phase: ${phaseLabel}`}
     >
       <span
-        className={`inline-block h-1.5 w-1.5 rounded-full ${style.dot}`}
+        className={`sw-phase-dot inline-block h-1.5 w-1.5 rounded-full ${style.dot}`}
         aria-hidden="true"
       />
+      <Layers size={13} className="sw-phase-ic hidden" aria-hidden="true" />
       {phaseLabel}
     </span>
   );
-}
-
-function StatePill({ state }: { state: ExternalTaskState }) {
-  const tone = statePillTone(state);
-  return (
-    <span
-      data-state={state}
-      className="sw-session-state inline-flex items-center gap-1 rounded-[10px] px-2 py-[2px] text-[12px] font-semibold"
-      style={{ background: tone.bg, color: tone.fg }}
-    >
-      <span className="sw-session-word">{state}</span>
-    </span>
-  );
-}
-
-function statePillTone(state: ExternalTaskState): { bg: string; fg: string } {
-  switch (state) {
-    case "active":
-    case "awaiting_external_start":
-      return { bg: "var(--color-warning-bg)", fg: "var(--color-warning-text)" };
-    case "idle":
-      return { bg: "var(--color-muted-bg)", fg: "var(--color-muted)" };
-    case "jsonl_missing":
-    case "launch_failed":
-      return { bg: "var(--color-error-bg)", fg: "var(--color-error)" };
-    case "done":
-      return { bg: "var(--color-info-bg)", fg: "#2563eb" };
-    case "draft":
-    default:
-      return { bg: "var(--color-muted-bg)", fg: "var(--color-muted)" };
-  }
 }
 
 function stateIcon(state: ExternalTaskState) {

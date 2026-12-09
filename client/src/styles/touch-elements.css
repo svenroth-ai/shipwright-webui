@@ -99,3 +99,15 @@ html[data-input="touch"] .swipe-act { flex: 0 1 auto; min-width: 0; white-space:
 html[data-width="compact"] .sw-confirm-text { padding-inline: 20px; }
 html[data-width="compact"] .sw-confirm-foot { padding-inline: 20px; }
 html[data-width="compact"] .sw-confirm-foot > button { min-height: 48px; }
+
+/* phase chip: a blue pill with the layers icon, like the prototype's info chip */
+html[data-input="touch"] .sw-phase-chip {
+  gap: 4px; height: 24px; padding: 0 8px; font-size: 13px; line-height: 18px;
+  background: var(--info-tint) !important; color: var(--info) !important; border: 1px solid var(--info-line);
+}
+html[data-input="touch"] .sw-phase-chip .sw-phase-dot { display: none; }
+html[data-input="touch"] .sw-phase-chip .sw-phase-ic { display: inline-block; flex: none; }
+
+/* tablet create dropdown: rows at least 44px, the label at the shared size */
+html[data-input="touch"] [data-testid="create-menu-dropdown"] [role="menuitem"] { min-height: 44px; align-items: center; font-size: 16px; }
+html[data-input="touch"] [data-testid="create-menu-dropdown"] [role="menuitem"] .font-medium { font-size: 16px; line-height: 22px; }

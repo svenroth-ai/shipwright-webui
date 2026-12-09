@@ -242,6 +242,7 @@ export function PhoneCreateSheet(props: Props) {
         aria-label={all ? "New — choose a project" : "Create"}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-busy={starting || props.isLoading ? true : undefined}
         disabled={props.isLoading}
         onClick={() => toggle(true)}
       >

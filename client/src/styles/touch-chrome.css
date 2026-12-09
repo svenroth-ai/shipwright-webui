@@ -45,3 +45,25 @@ html[data-width="compact"] .page-head .btn-primary--icon-only svg { width: 22px;
 /* ── Board / List: the current view in white on a lighter pill ───────────── */
 html[data-input="touch"] .page-head [data-testid="view-toggle-root"] button { font-size: 14px; }
 html[data-input="touch"] .page-head [data-testid="view-toggle-root"] button[aria-selected="true"] { background: rgba(255, 255, 255, .18); color: #fff; font-weight: 600; }
+
+/* ── task detail: the same white 22px back arrow as every other page ─────── */
+html[data-input="touch"] [data-testid="task-detail-back"] {
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: #fff;
+}
+html[data-input="touch"] [data-testid="task-detail-back"]:active { background: rgba(255, 255, 255, .13); }
+html[data-input="touch"] [data-testid="task-detail-back"] svg { width: 22px; height: 22px; }
+
+/* ── Triage "View and filters": a plain icon like the board's, no box ────── */
+html[data-input="touch"] .triage-view-button { border-color: transparent; background: transparent; }
+html[data-input="touch"] .triage-view-button:active { background: rgba(255, 255, 255, .13); }
+
+/* ── white-on-white: texts the photo scene turned white sit on a solid card ─ */
+html[data-input="touch"] :is([data-testid="triage-empty-state"], [data-testid="triage-all-filtered-out"]) {
+  margin: 16px 12px 0; padding: 16px; border-radius: 12px; background: #fff; color: #44403C; font-size: 16px; line-height: 22px;
+  --muted: #57534e; --body: #44403C;
+}
+/* the phone flight-plan chip: a solid light card with pinned dark text (same as the assistant wizard's) */
+html[data-width="compact"] .fp-chip {
+  background: #fff; border-color: #d6d3d1; -webkit-backdrop-filter: none; backdrop-filter: none;
+  --ink: #1c1917; --muted: #57534e; --line-strong: #d6d3d1;
+}

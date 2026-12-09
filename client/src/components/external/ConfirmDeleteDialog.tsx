@@ -14,6 +14,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Trash2 } from "lucide-react";
 
 import { useInputMode } from "../../hooks/useWidthClass";
+import { sessionStateLabel } from "../../lib/sessionStateLabel";
 import type { ExternalTask } from "../../lib/externalApi";
 import { ConfirmDialog } from "../common/ConfirmDialog";
 
@@ -38,7 +39,8 @@ export function ConfirmDeleteDialog({ open, onOpenChange, task, onConfirm }: Pro
       <span className="font-medium">{task.title}</span>{" "}
       {mayBeRunning(task) ? (
         <>
-          is currently <span className="font-mono text-xs">{task.state}</span>. The CLI may
+          is currently{" "}
+          {touch ? sessionStateLabel(task.state, true) : <span className="font-mono text-xs">{task.state}</span>}. The CLI may
           still be running in your terminal — webui stops tracking it, the terminal session
           continues.
         </>
