@@ -1,0 +1,1 @@
+- (2026-12-09) F0.5 - a layout-shift test needs a delayed API and a PerformanceObserver; the shifting node names show which late source (mail banner, assistant items) pushes the rows. [-> iterate-2026-12-09-12-motion-skeletons]
