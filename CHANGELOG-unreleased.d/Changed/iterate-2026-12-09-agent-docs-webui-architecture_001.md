@@ -1,0 +1,1 @@
+docs(agent-docs): architecture.md is distilled from 140 KB to 70 KB: the 251 dated update bullets are replaced by a Standing rules section of current-state rules, with a ledger of one disposition per bullet

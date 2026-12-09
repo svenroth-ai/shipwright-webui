@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-09-agent-docs-webui-architecture",
+  "date": "2026-12-09",
+  "section": "Iterate — change: architecture.md distilled to current-state rules",
+  "title": "architecture.md keeps current-state rules, not a dated update list",
+  "context": "architecture.md was 140147 bytes, 251 dated update bullets of it, over the 80000-byte agent-doc ceiling.",
+  "decision": "Each of the 251 bullets got one recorded disposition (127 rule, 124 delete); the rules that hold today stand as a Standing rules section and the Updates list is gone (now 69653 bytes).",
+  "consequences": "The history of a change lives in decision_log.md (Run-ID) and git; ADR-172's one-line-per-change Updates list no longer applies to architecture.md.",
+  "rationale": "",
+  "rejected": "",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "finished-work",
+  "supersedes_none": true
+}

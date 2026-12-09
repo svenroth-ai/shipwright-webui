@@ -1,0 +1,63 @@
+{
+  "run_id": "iterate-2026-12-09-agent-docs-webui-architecture",
+  "date": "2026-12-09T16:42:20.788969Z",
+  "event_at": "2026-12-09T16:42:03.028325+00:00",
+  "type": "change",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/agent-docs-webui-architecture",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-09-agent-docs-webui-architecture",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "every one of the 251 history bullets has exactly one disposition with a reason",
+        "disposition": "tested",
+        "evidence": "distil_agent_doc.py check: 251 bullets, one disposition each (green)"
+      },
+      {
+        "behavior": "every rule-disposition bullet's rule_text exists as a line in architecture.md",
+        "disposition": "tested",
+        "evidence": "distil_agent_doc.py check green"
+      },
+      {
+        "behavior": "every doc-sync required token is still present in the agent-facing docs",
+        "disposition": "tested",
+        "evidence": "client doc-sync.test.ts green in F0 (599 client files passed)"
+      },
+      {
+        "behavior": "architecture.md is below 80000 bytes",
+        "disposition": "tested",
+        "evidence": "wc -c: 72293 bytes"
+      }
+    ],
+    "counts": {
+      "testable": 4,
+      "tested": 4,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 4,
+      "covered_acs": 4
+    }
+  },
+  "surface_verification": {
+    "surface": "none",
+    "runner": "",
+    "exit_code": 0,
+    "tests_run": 0,
+    "evidence_path": "",
+    "timestamp": "2026-12-09T16:39:52.523Z",
+    "attempts": 0,
+    "justification": "Documentation-only change to an agent doc; no startable surface, no UI/API/contract file touched",
+    "reason_code": "docs-only-surface"
+  },
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": []
+}
