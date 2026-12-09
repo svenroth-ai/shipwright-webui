@@ -6,7 +6,7 @@ This is a one-time snapshot, not a maintained register. Spec checked: `.shipwrig
 
 Requirements (42): keep 24, rewrite 11, rewrite, part unsure 2, skipped (open PR) 1, unsure 4
 
-Criteria (617): keep 485, remove 19, rewrite 93, skipped (open PR) 4, unsure 16
+Criteria (617): keep 482, remove 19, rewrite 90, skipped (open PR) 4, unsure 22
 
 ## How deep a `keep` goes
 
@@ -31,21 +31,25 @@ Every row and criterion was read. Backticked file names and identifiers were che
 - `schema-version-upload` (possible code defect): Uploading an actions file with a newer format version is only warned about, not refused. Should it be refused? Proposal: Refuse it (code change); keep the criterion.
 - `terminal-lifetime`: A terminal shell now survives closing the last viewer and is closed only after 12 idle hours (48 for assistants), not 30 minutes. Is that the intended promise? Proposal: Accept 12 hours and reword the two criteria and the requirement.
 - `launch-cancel` (possible code defect): A pending automatic launch is no longer cancelled by leaving the task page; it is dropped when the page closes, but switching directly from one task to another keeps it pending for up to 30 seconds. Should a task switch cancel it? Proposal: Yes: cancel on task change (code change), then keep the criterion.
+- `resume-on-live` (possible code defect): An active task now offers Resume even while its terminal session is still running; the older criteria show Open terminal or no button there. A confirmation step stops the command from being typed blindly, but no requirement covers it. Is Resume on a live task intended? Proposal: Yes, and then add the confirmation step as a requirement; reword the three criteria (button hidden while an assistant work session runs).
 
 ### permission
 
 - `claude-in-terminal`: The spec says the embedded terminal never starts Claude itself, but starting an assistant session does start it. Reword the promise? Proposal: Say: only an explicit assistant start launches Claude directly.
 - `campaign-readonly`: The campaigns lane and one criterion say the app never writes a campaign's status, but 'Start campaign' does. Reword? Proposal: Say: read-only except starting a draft.
 - `org-writes`: The organization requirement still says a lead's charter is editable and the only browser write; both are outdated. Reword? Proposal: Say what the browser can write today (assistant creation, skills, settings, shared documents).
+- `countersign-gate` (possible code defect): The organization criterion says every browser write refuses an unknown assistant, but countersigning or rejecting a proposed decision does not check this. Add the check or narrow the sentence? Proposal: Add the check (code change).
 
 ### privacy
 
 - `disabled-history` (possible code defect): With terminal history switched off (max bytes 0) the screen snapshot is still written and replayed. Should 'off' write nothing? Proposal: Yes: fix the code, keep the criterion.
 - `clear-history` (possible code defect): 'Clear terminal history' deletes the log files but not the screen snapshot, so old content can reappear. Fix? Proposal: Yes: delete the snapshot too (code change).
+- `snapshot-retention` (possible code defect): Terminal history is promised to be deleted after one day, but the screen snapshot that is replayed is never swept and stays until the task is deleted. Should the sweep delete it too? Proposal: Yes (code change); keep the criterion.
 
 ### behaviour
 
 - `double-promote` (possible code defect): Promoting the same triage item a second time now returns the same task as success instead of a conflict. Intended? Proposal: Accept as safe to repeat and reword; confirm no duplicate task is wanted.
+- `mail-retry`: Reminder mails are promised at most 3 tries per day, but the count restarts when you fix the mail settings. Reword? Proposal: Say the count restarts after the settings are fixed.
 
 ### tests
 
@@ -138,7 +142,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 1 | 273 | (E) (iterate-2026-08-02-mobile-work-mode) Given Task Det | rewrite | on a phone, and wherever the four task tabs are used, the description is shown in the Info view and the task state sits on the title row (FR-01.38 (AN)). Evidence: spec.md FR-01.38 (AN); client/src/components/external/PhoneTaskTabs.tsx:15-20 |
 | 2 | 274 | (E) (iterate-2026-08-02-mobile-work-mode) Given Files  | keep |  |
 | 3 | 275 | (E) (iterate-2026-08-13-mission-mobile-visual) Given Fil | remove | replaced by the task tabs of FR-01.38 (Mission, Terminal, Files, Info on a phone; three panes on wider screens). Evidence: client/src/components/external/PhoneTaskTabs.tsx:15-20; spec.md FR-01.38 first and (H) criteria |
-| 4 | 276 | (E) (iterate-2026-05-04, ADR-068-A1) Given the user land | rewrite | the primary button is now: Open terminal while an assistant work session runs; Launch for a draft never run before; Resume for a draft that has run and for every active or idle task; no primary button otherwise (a failed launch shows its recovery panel instead, and a pending design gate hides the button). Stop terminal session and Clear terminal history are entries of the ⋯ menu. Evidence: client/src/components/external/mission/MissionTopRow.tsx:49; client/src/components/external/TaskDetailHeader/headerMenuModel.ts:66 |
+| 4 | 276 | (E) (iterate-2026-05-04, ADR-068-A1) Given the user land | unsure | [Q:resume-on-live] |
 | 5 | 277 | (E) Given a task exists with a JSONL on disk, when the user  | rewrite | the transcript is shown in the Mission tab, not in the centre pane, which shows the terminal. Evidence: client/src/pages/TaskDetailPage.tsx:348-376; client/src/hooks/useTaskDetailTabs.ts:22-23 |
 | 6 | 278 | (E) Given a tool-heavy session whose visible window contains | remove | the bubble transcript is no longer shown anywhere in the app (retired by iterate-2026-08-13-mission-mobile-visual), so this situation cannot occur. Evidence: client/src/pages/TaskDetailPage.tsx:368-376; no production import of BubbleTranscript |
 | 7 | 279 | (E) Given a virtualized BubbleTranscript (visible.length ≥ 2 | remove | the virtualized bubble transcript is no longer shown anywhere in the app, so this situation cannot occur. Evidence: client/src/pages/TaskDetailPage.tsx:368-376 |
@@ -231,7 +235,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 3 | 343 | (E) Given the user clicks the Launch (or Resume / Relau | rewrite | the readiness wait is 250 ms of quiet after first output, or 1.5 s with no output at all, and gives up after 15 s (not 3 s); there is no Relaunch button any more, and a failed launch offers Retry or Resume in its recovery panel. Evidence: client/src/components/terminal/useAutoLaunch.ts:25-27; client/src/components/external/TaskDetailHeader/LaunchFailureRecovery.tsx:5-6 |
 | 4 | 344 | (E) Given a Launch click triggers a pending auto-launch, w | unsure | [Q:launch-cancel] |
 | 5 | 345 | (E) Given a Launch click is in flight (launchMut.isLoadin | keep |  |
-| 6 | 346 | (E) Given the click is on a Resume CTA (state=active\|idle, | rewrite | Resume is offered for every active or idle task and for a draft that has run before; scrollback and an earlier Stop are no longer conditions. Evidence: client/src/components/external/mission/MissionTopRow.tsx:49-54 |
+| 6 | 346 | (E) Given the click is on a Resume CTA (state=active\|idle, | unsure | [Q:resume-on-live] |
 | 7 | 347 | (E) Given a Launch (or Resume) is about to inject, when  | unsure | [Q:about-to-run] |
 | 8 | 348 | (E) (iterate-2026-05-14 lead-foundation-task-schema, amend | keep |  |
 | 9 | 349 | (T) emits three shell forms with session-id + cwd — core/la | keep |  |
@@ -419,7 +423,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 12 | 550 | (E) Given SHIPWRIGHT_TERMINAL_SCROLLBACK_MAX_BYTES === 0 ( | unsure | [Q:disabled-history] |
 | 13 | 551 | (E) Given the user clicks Stop session in TaskDetailHeader | rewrite | the action is Stop terminal session in the ⋯ menu; a later attach restores the screen from the snapshot, with no separator banner. Evidence: client/src/components/external/TaskDetailHeader/headerMenuModel.ts:66; server/src/terminal/routes.ts:248 |
 | 14 | 552 | (E) Given the user clicks Clear history in the ... overf | unsure | [Q:clear-history] |
-| 15 | 553 | (E) Given the server boots OR 24 hours elapse, when the peri | keep |  |
+| 15 | 553 | (E) Given the server boots OR 24 hours elapse, when the peri | unsure | [Q:snapshot-retention] |
 | 16 | 554 | (E) Given a malicious actor swaps <scrollback-dir>/<taskId> | keep |  |
 | 17 | 555 | (E) Given graceful server shutdown (SIGINT / SIGTERM / proce | rewrite | shutdown waits at most 2 s; there are no write streams left to drain because appends are synchronous. Evidence: server/src/index.ts:835 |
 | 18 | 556 | (E) Given the Terminal tab is open on a task with scrollback | unsure | [Q:clear-shortcut] |
@@ -429,7 +433,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 22 | 560 | (E) (iterate-2026-05-06 v0.8.2 AC-1) Given the user open | keep |  |
 | 23 | 561 | (E) (iterate-2026-05-08 v0.8.5 AC-3) Given a replay_sta | rewrite | there is no `replay_start`; the client calls `term.reset()` before it writes the snapshot. Evidence: client/src/components/terminal/useReplayDrainGate.ts:212 |
 | 24 | 562 | (E) (iterate-2026-05-08 v0.8.5 AC-4) Given a task in aw | rewrite | the same immediate change to `active` now also applies to Codex tasks that do not run through Codextender, whatever their action (ADR-309). Evidence: server/src/terminal/ws-upgrade-handler.ts:468-479 |
-| 25 | 563 | (E) (iterate-2026-05-08 v0.8.5 AC-6) Given a task in aw | rewrite | active and idle tasks show Resume, and the Transcript tab no longer exists; see the header button rule under FR-01.02. Evidence: client/src/components/external/mission/MissionTopRow.tsx:49-54 |
+| 25 | 563 | (E) (iterate-2026-05-08 v0.8.5 AC-6) Given a task in aw | unsure | [Q:resume-on-live] |
 | 26 | 564 | (E) (iterate-2026-05-07 v0.8.3 AC-2 — superseded by v0.8.5 | rewrite | the wrapper is `bg-[#1a1a1a] p-2` without rounded corners, and the banners meet its edges squarely. Evidence: client/src/components/terminal/EmbeddedTerminal.tsx:271 |
 | 27 | 565 | (E) (iterate-2026-05-07 v0.8.3 AC-3) Given the privacy d | rewrite | the shell-prompt paste path is the project's data folder, or `<task.cwd>/.shipwright-webui/pastes/` only for a project that keeps Web UI data in the repository. Evidence: server/src/terminal/data-target.ts:14-27 |
 | 28 | 566 | (E) (iterate-2026-05-08 v0.8.7 AC-2) Given a live pty en | unsure | [Q:terminal-lifetime] |
@@ -786,7 +790,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 |---|---|---|---|---|
 | 1 | 1500 | (A) (iterate-2026-08-26-org-page) The Org page renders,  | rewrite | assistants come from Leadwright's state file (not `org-chart.json`), the chart has no add-lead ghost card (a New assistant link replaces it), the first shared-document tile is `leadwright.json`, and a charter can no longer be edited (see (C)). Evidence: client/src/components/org/OrgSharedDocs.tsx:31-36; client/src/pages/OrgPage.tsx:2-20 |
 | 2 | 1513 | (B) (iterate-2026-11-30-b1-bridge-read) Given Leadwright | rewrite | one exception: with no state file but a Leadwright command that answers, the not-set-up state offers to create the first assistant (FR-01.73). Evidence: client/src/pages/OrgPage.tsx:12-14 |
-| 3 | 1524 | (C) (iterate-2026-08-26-org-page, iterate-2026-11-30-b2-br | keep |  |
+| 3 | 1524 | (C) (iterate-2026-08-26-org-page, iterate-2026-11-30-b2-br | unsure | [Q:countersign-gate] |
 | 4 | 1532 | (D) (iterate-2026-09-01-org-thread-view, iterate-2026-09-0 | keep |  |
 | 5 | 1543 | (E) (iterate-2026-09-06-org-lead-staleness-register, leadw | keep |  |
 | 6 | 1560 | (F) (iterate-2026-09-06-decisions-proposed-countersign)  | keep |  |
@@ -916,7 +920,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 2 | 1993 | (E) (iterate-2026-11-22-w4-mail-timer) Given mail is on, | keep |  |
 | 3 | 1994 | (E) (iterate-2026-11-22-w4-mail-timer) Given a reminder  | keep |  |
 | 4 | 1995 | (E) (iterate-2026-11-22-w4-mail-timer) Given an SMTP pas | keep |  |
-| 5 | 1996 | (E) (iterate-2026-11-22-w4-mail-timer) Given the mail se | keep |  |
+| 5 | 1996 | (E) (iterate-2026-11-22-w4-mail-timer) Given the mail se | unsure | [Q:mail-retry] |
 
 ### FR-01.78
 
@@ -981,5 +985,6 @@ Left unchanged:
 - FR-01.06 settings: GPT disputed restating the two-tabs promise without proof.
 - FR-01.33 lane visibility: Opus and GLM agreed; GPT found the wording could include dismissed or history-only drafts and asked for the exact rule.
 - FR-01.10 launch cancel: the code may be the defect.
+- Doubt review: Resume on a live task (three criteria), snapshot retention, countersign check and the mail retry count are left unchanged for the owner.
 
 The external code review was sent a compact summary of the changes only, so its notes about missing `keep` verdicts and test results do not apply to this file. Open pull requests checked at the start and before the test run: #716, #715, #713; skipped items are listed above.
