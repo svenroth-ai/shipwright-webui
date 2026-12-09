@@ -71,14 +71,18 @@ export function parseReportModel(raw: unknown): ShapeResult {
     "mode",
     "routing_reason",
     "verified_from",
-    "network_note",
     "static_test_inventory",
   ];
   for (const k of requiredStrings) {
     if (typeof raw[k] !== "string") return { ok: false, reason: `field "${k}" must be a string` };
   }
-  if (typeof raw.network_enabled !== "boolean") {
+  // Network receipt fields: optional (an older plugin lacks them), but when
+  // present they must have the shape the card reads.
+  if (raw.network_enabled !== undefined && typeof raw.network_enabled !== "boolean") {
     return { ok: false, reason: `"network_enabled" must be a boolean` };
+  }
+  if (raw.network_note !== undefined && typeof raw.network_note !== "string") {
+    return { ok: false, reason: `"network_note" must be a string` };
   }
   if (typeof raw.gradeable !== "boolean") {
     return { ok: false, reason: `"gradeable" must be a boolean` };
@@ -94,8 +98,11 @@ export function parseReportModel(raw: unknown): ShapeResult {
   if (!Array.isArray(raw.controls_shipwright_would_light)) {
     return { ok: false, reason: `"controls_shipwright_would_light" must be an array` };
   }
-  if (!Array.isArray(raw.network_enrichments)) {
-    return { ok: false, reason: `"network_enrichments" must be an array` };
+  if (
+    raw.network_enrichments !== undefined &&
+    (!Array.isArray(raw.network_enrichments) || raw.network_enrichments.some((e) => typeof e !== "string"))
+  ) {
+    return { ok: false, reason: `"network_enrichments" must be an array of strings` };
   }
 
   // Each dimension: EVERY field the row renders + the bidirectional score

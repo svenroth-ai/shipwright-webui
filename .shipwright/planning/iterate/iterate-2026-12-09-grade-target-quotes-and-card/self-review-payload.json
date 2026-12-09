@@ -1,0 +1,10 @@
+{"items":[
+{"name":"AC met (quote strip, plugin-aligned forms, card follows report)","verdict":"pass","note":"tests in grade-target.test.ts, grade-runner.test.ts, GradeResult.network.test.tsx, reportShape.test.ts"},
+{"name":"Tests first, red then green","verdict":"pass","note":"5 server and 3 client tests were red before the implementation"},
+{"name":"No regression of the SSRF allowlist","verdict":"pass","note":"new refusals run after the unchanged allowlist gate"},
+{"name":"Older reports do not crash the card","verdict":"pass","note":"network fields optional, tested"},
+{"name":"Scope / size","verdict":"pass","note":"files under 300 lines; no new dependency"},
+{"name":"Docs and changelog","verdict":"pass","note":"changelog drop added at finalization"},
+{"name":"Lint and types","verdict":"pass","note":"tsc --noEmit clean in client and server; oxlint only pre-existing warnings"},
+{"name":"Affected boundaries","verdict":"n/a","note":"no serialized format written; the report JSON is read tolerantly"}
+]}

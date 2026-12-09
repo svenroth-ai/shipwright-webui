@@ -138,10 +138,16 @@ export function GradeResult({
 
   const M = report.model;
   const target = path || M.target_display;
-  // The network receipt is driven by the MODEL's own `network_enabled`, not an
-  // inference from the entered path — so the receipt cannot disagree with the
-  // report it claims to render (a local grade sends nothing; a remote clone does).
-  const remote = M.network_enabled;
+  // The network receipt is driven by the report's own `network_enrichments` (the
+  // list of what was fetched or asked), not by `network_enabled` and not by the
+  // entered path: a github.com address is fetched and asked about before any
+  // enrichment flag matters. A report without the list is "unknown".
+  const sent = M.network_enrichments;
+  // "Nothing left" is claimed only when the list is empty AND nothing contradicts
+  // it: a remote address is fetched, and an older plugin may not list that fetch,
+  // so an empty list beside a remote target (or network_enabled) reads as unknown.
+  const remoteTarget = /^\s*["']?(?:(?:https?|ssh):\/\/|git@)/i.test(target);
+  const nothingSent = sent !== undefined && sent.length === 0 && !M.network_enabled && !remoteTarget;
 
   return (
     <div className="wz-left wz-block" data-testid="wizard-grade-result" style={{ overflow: "auto" }}>
@@ -240,13 +246,15 @@ export function GradeResult({
       ) : null}
 
       {/* network receipt — sized to what actually happened */}
-      {remote ? (
+      {sent && sent.length > 0 ? (
         <div className="iw-card pad" data-testid="wizard-grade-network" style={{ maxWidth: CARD_MAX, marginTop: 12 }}>
           <div className="eyebrow" style={{ marginBottom: 5 }}>
             <Eye size={13} style={{ verticalAlign: "-2px" }} /> What left your machine
           </div>
-          <div style={{ fontSize: 12.5, color: "var(--body)", lineHeight: 1.55, marginBottom: 7 }}>{M.network_note}</div>
-          {M.network_enrichments.map((e) => (
+          {M.network_note ? (
+            <div style={{ fontSize: 12.5, color: "var(--body)", lineHeight: 1.55, marginBottom: 7 }}>{M.network_note}</div>
+          ) : null}
+          {sent.map((e) => (
             <div key={e} className="mono" style={{ fontSize: 12, color: "var(--muted)", padding: "2px 0" }}>
               → {e}
             </div>
@@ -255,7 +263,7 @@ export function GradeResult({
             Verified from: {M.verified_from}
           </div>
         </div>
-      ) : (
+      ) : nothingSent ? (
         <div
           data-testid="wizard-grade-network-local"
           style={{ display: "flex", alignItems: "center", gap: 8, maxWidth: CARD_MAX, marginTop: 14, fontSize: 12.5 }}
@@ -264,6 +272,14 @@ export function GradeResult({
           <span style={{ color: "var(--body)" }}>
             Nothing left your machine — it was read where it lies. Nothing was written.
           </span>
+        </div>
+      ) : (
+        <div
+          data-testid="wizard-grade-network-unknown"
+          style={{ display: "flex", alignItems: "center", gap: 8, maxWidth: CARD_MAX, marginTop: 14, fontSize: 12.5 }}
+        >
+          <Eye size={14} style={{ color: "var(--muted)" }} />
+          <span style={{ color: "var(--body)" }}>This report does not say what left your machine.</span>
         </div>
       )}
 

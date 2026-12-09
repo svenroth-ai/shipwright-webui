@@ -89,15 +89,40 @@ const PLAUSIBLE_URL_RES = [
   /^ssh:\/\/[^\s]+\/[^\s/]+\/[^\s]+/i, // ssh://host/owner/repo
   /^git:\/\/[^\s]+\/[^\s/]+\/[^\s]+/i, // git://host/owner/repo
   /^git@[^\s:]+:[^\s/]+\/[^\s]+/i, // git@host:owner/repo
-  /^(?:www\.)?(?:(?:github|gitlab)\.com|bitbucket\.org)\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+/i, // host/owner/repo
+  /^(?:www\.)?(?:(?:github|gitlab)\.com|bitbucket\.org)\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+/i, // host/owner/repo (recognised, then refused with a hint)
 ];
+
+/**
+ * What the user typed, minus the decoration a paste carries: surrounding
+ * whitespace and ONE matching pair of surrounding quotes (a Windows path copied
+ * as "C:\x\y", a quoted address). The pair is stripped only when the text
+ * between holds no further quote of the same kind, so an unmatched, mixed, doubled
+ * or embedded quote stays in place and the target stays rejected as before; an
+ * apostrophe inside a double-quoted path is part of the path. The runner spawns
+ * with THIS value, so what was validated is what is passed on.
+ */
+export function normalizeGradeTarget(raw: string): string {
+  const t = raw.trim();
+  if (t.length >= 2) {
+    const q = t[0];
+    if ((q === '"' || q === "'") && t[t.length - 1] === q) {
+      const inner = t.slice(1, -1).trim();
+      // The plugin strips quotes once more itself, so a value that is STILL
+      // wrapped after one strip ("'x'") would be a different folder over there
+      // than the one validated here: leave it as typed and let it be rejected.
+      const rewrapped = inner.length >= 2 && /^["']/.test(inner) && inner[inner.length - 1] === inner[0];
+      if (!t.slice(1, -1).includes(q) && !rewrapped) return inner;
+    }
+  }
+  return t;
+}
 
 export function validateGradeTarget(
   target: unknown,
   statDir: (p: string) => boolean,
 ): TargetValidation {
   if (typeof target !== "string") return { ok: false, reason: "No repo was given." };
-  const t = target.trim();
+  const t = normalizeGradeTarget(target);
   if (t.length === 0) return { ok: false, reason: "No repo was given." };
   if (t.length > 400) return { ok: false, reason: "That path or URL is too long." };
   if (t.includes("\0")) return { ok: false, reason: "That path or URL is not valid." };
@@ -121,6 +146,29 @@ export function validateGradeTarget(
       return {
         ok: false,
         reason: "Only public GitHub, GitLab or Bitbucket repository URLs are supported.",
+      };
+    }
+    // The plugin fetches only an address written in full: https://, ssh://git@
+    // or git@host:. The scheme-less `github.com/owner/repo` shorthand (the plugin
+    // reads it as a relative local path, never fetches it) and the http:// / git://
+    // schemes would pass the checks above, so say so here instead of failing late.
+    if (HOST_SHORTHAND_RE.test(t)) {
+      return {
+        ok: false,
+        reason:
+          "Only a repository address written in full is fetched, for example https://github.com/owner/repo — the short form without https:// is not.",
+      };
+    }
+    if (/^ssh:\/\//i.test(t) && !/^ssh:\/\/git@[A-Za-z0-9][\w.-]*[:/]/i.test(t)) {
+      return {
+        ok: false,
+        reason: "An ssh address must be written ssh://git@host/owner/repo (or use https://github.com/owner/repo).",
+      };
+    }
+    if (/^(?:http|git):\/\//i.test(t)) {
+      return {
+        ok: false,
+        reason: "Use an https:// address, for example https://github.com/owner/repo (http:// and git:// are not fetched).",
       };
     }
     return { ok: true, kind: "remote" };

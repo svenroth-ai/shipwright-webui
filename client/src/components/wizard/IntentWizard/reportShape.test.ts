@@ -51,6 +51,7 @@ describe("parseReportModel", () => {
     expect(parseReportModel({ ...GRADE_REPORT, dimensions: {} }).ok).toBe(false);
   });
 
+  // @covers FR-01.51
   it("rejects a payload missing `reasons` — GradeResult .map()s it, so an absent array would THROW (A09b)", () => {
     const { reasons: _drop, ...noReasons } = GRADE_REPORT;
     void _drop;
@@ -58,12 +59,24 @@ describe("parseReportModel", () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toMatch(/reasons/i);
     // The other consumed scalars are guarded too (drift → shape-unrecognised, not a crash).
-    for (const field of ["mode", "routing_reason", "verified_from", "network_note", "static_test_inventory"]) {
+    for (const field of ["mode", "routing_reason", "verified_from", "static_test_inventory"]) {
       const { [field]: _o, ...missing } = GRADE_REPORT as unknown as Record<string, unknown>;
       void _o;
       expect(parseReportModel(missing).ok, `missing ${field} must be rejected`).toBe(false);
     }
     expect(parseReportModel({ ...GRADE_REPORT, network_enabled: "yes" }).ok).toBe(false);
+  });
+
+  // @covers FR-01.51
+  it("accepts an older report without the network fields (unknown, not an error), rejects them when present but mistyped", () => {
+    const raw = { ...(GRADE_REPORT as unknown as Record<string, unknown>) };
+    delete raw.network_enrichments;
+    delete raw.network_enabled;
+    delete raw.network_note;
+    expect(parseReportModel(raw).ok).toBe(true);
+    expect(parseReportModel({ ...GRADE_REPORT, network_enrichments: "oops" }).ok).toBe(false);
+    expect(parseReportModel({ ...GRADE_REPORT, network_enrichments: [1] }).ok).toBe(false);
+    expect(parseReportModel({ ...GRADE_REPORT, network_note: 5 }).ok).toBe(false);
   });
 
   it("rejects a dimension missing its provenance object", () => {

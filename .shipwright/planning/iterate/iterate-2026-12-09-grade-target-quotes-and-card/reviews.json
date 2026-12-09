@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-09-grade-target-quotes-and-card",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T21:14:51.073865+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T21:15:02.078852+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T21:26:25.027815+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "e3ad7f1406e39560edb39759cbcc25269dd4c933",
+      "reviewer_notes": "Verdict: APPROVE with no new findings. Only change since the approved round: two // @covers FR-01.51 comments in reportShape.test.ts. SSRF allowlist unchanged and before the new checks; spawn safety holds (same normalizeGradeTarget value validated and spawned); quote stripping, crash risk, tests and file size re-checked. The earlier low items stay dispositioned in review-dispositions.md."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "low",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: older plugins read as unknown — The guard covers only an EMPTY list beside a remote target; a plugin predating record_fetch could list gh requests but not the clone, rendered as a complete receipt.",
+          "suggestion": "mark the receipt incomplete for a remote target without a fetch entry, or a plugin version floor.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: the server accepts exactly the forms the plugin fetches — Browser URLs such as https://github.com/o/r/tree/main/src pass both layers and then fail in git clone with a 'private' hint; 'exactly' overclaims.",
+          "suggestion": "tighten the https form or drop 'exactly' and record the gap.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: RECENT_PATHS[2] only affects chip text and baselines — grade-pill-legibility.spec.ts clicks chip nth(2) with an empty list and now renders the unknown receipt; it asserts nothing about the receipt, so it stays green.",
+          "suggestion": "nothing blocking.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: regenerating the baselines closes the visual doubt — The baseline commit lands after the final commit; the PNG diff must be inspected and the merge pin must cover it.",
+          "suggestion": "inspect the PNG diff and pin the merge to the head including the baseline commit.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T21:26:25.330648+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "e3ad7f1406e39560edb39759cbcc25269dd4c933"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T21:15:02.078852+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T21:26:24.737333+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "e3ad7f1406e39560edb39759cbcc25269dd4c933"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T21:15:02.078852+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T21:15:02.078852+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}
