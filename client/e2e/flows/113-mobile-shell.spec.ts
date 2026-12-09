@@ -201,12 +201,12 @@ test.describe("title bar", { tag: ["@FR-01.38"] }, () => {
         await expect(toggle).toBeFocused();
       }
       // unit 14: the phone board header is name, search, plus, so there the
-      // magnifier sits left of the board's plus instead of at the edge.
+      // magnifier sits left of the board's plus, and left of Triage's filter.
       if (width < 600) {
         expect(places[0]!.y).toBe(places[1]!.y);
-        // Triage did not change: its magnifier stays at the edge.
-        expect(width - places[1]!.right).toBeLessThanOrEqual(20);
-        expect(places[0]!.right).toBeLessThan(places[1]!.right);
+        // Triage has the same order: its magnifier sits before its filter button.
+        expect(Math.abs(places[0]!.right - places[1]!.right)).toBeLessThanOrEqual(8);
+        expect(width - places[1]!.right).toBeGreaterThan(20);
       } else expect(places[0]).toEqual(places[1]);
     });
   }
