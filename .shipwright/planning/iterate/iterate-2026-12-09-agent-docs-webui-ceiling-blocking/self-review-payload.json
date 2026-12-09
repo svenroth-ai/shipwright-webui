@@ -1,0 +1,10 @@
+{"items": [
+  {"name": "Spec Compliance", "verdict": "pass", "note": "Config key added exactly as specified, other keys and CRLF kept; guard test added where the project keeps its repo guards."},
+  {"name": "Error Handling", "verdict": "pass", "note": "The test fails loudly with the doc name when a file is missing; the checker itself fails closed on an unreadable config."},
+  {"name": "Security Basics", "verdict": "pass", "note": "No secrets, no network, read-only file access inside the repo."},
+  {"name": "Test Quality", "verdict": "pass", "note": "Asserts the outcome (switch on, docs fit), one test per doc plus one for the switch; no internal state."},
+  {"name": "Performance Basics", "verdict": "pass", "note": "Five small file reads."},
+  {"name": "Naming & Structure", "verdict": "pass", "note": "Same folder and style as decision-drops-kind.test.ts; ceiling constant mirrors the shipped conventions value with a comment."},
+  {"name": "Affected Boundaries", "verdict": "pass", "note": "shipwright_iterate_config.json read back by the real checker (blocking_source reads the config, exit 0); LF index vs CRLF working copy measured as working-copy bytes."},
+  {"name": "Test Hygiene Probe", "verdict": "pass", "note": "No skips, no sleeps, no shared mutable state; the test does not write files."}
+]}
