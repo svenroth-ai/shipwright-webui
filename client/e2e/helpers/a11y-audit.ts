@@ -9,7 +9,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { appendFileSync, mkdirSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
+import { measure } from "./touch-measure";
 
 /** Why `.xterm` is excluded from the scan (written into the audit report too). */
 export const XTERM_EXCLUSION_REASON =
@@ -64,22 +66,30 @@ const IN_PAGE = `
     const ids = new WeakMap(); let next = 0;
     const idOf = (el) => { if (!ids.has(el)) ids.set(el, ++next); return ids.get(el); };
     const hasAlpha = (c) => { const m = c.match(/rgba?\\(([^)]*)\\)/); if (!m) return c !== 'transparent'; const p = m[1].split(/[ ,\\/]+/); return p.length < 4 || parseFloat(p[3]) > 0; };
-    const sig = (el) => { const s = getComputedStyle(el); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow, s.borderColor, s.backgroundColor].join('|'); };
     /* a ring counts only when focusing CHANGES the outline or shadow against the resting look taken before the walk
-       (a resting card shadow is not a focus mark); no blur, so hover-revealed controls are not disturbed */
-    const sg = (e) => { const c = getComputedStyle(e); return [c.outlineStyle, c.outlineWidth, c.outlineColor, c.boxShadow, c.borderColor, c.backgroundColor].join('|'); };
-    const rest = new WeakMap();
-    const held = document.activeElement; // an autofocused field must be measured without its focus
+       (a resting card shadow is not a focus mark); no blur, so hover-revealed controls are not disturbed.
+       A control with no resting entry (it appeared after the snapshot) is UNMARKED, never auto-marked. */
+    const os = (e) => { const c = getComputedStyle(e); return [c.outlineStyle, c.outlineWidth, c.outlineColor, c.boxShadow].join('|'); };
+    const full = (e) => { const c = getComputedStyle(e); return os(e) + '|' + c.borderColor + '|' + c.backgroundColor; };
+    const restOs = new WeakMap(); const restFull = new WeakMap();
+    // Transitions off, so a focus mark is read in the frame it appears (no waiting for a frame, which would also let a
+    // dialog's focus scope pull focus back before the resting look is taken).
+    const off = document.createElement('style');
+    off.textContent = '*, *::before, *::after { transition: none !important; }';
+    document.head.append(off);
+    // an autofocused field must be measured without its focus
+    const held = document.activeElement;
     if (held && held !== document.body) held.blur();
-    document.querySelectorAll(INTERACTIVE).forEach((e) => rest.set(e, sg(e)));
+    document.querySelectorAll('*').forEach((e) => { restOs.set(e, os(e)); restFull.set(e, full(e)); });
     if (held && held !== document.body) held.focus();
-    const focusMark = (el) => !rest.has(el) || rest.get(el) !== sg(el);
     const ring = (el) => {
       const s = getComputedStyle(el);
       const outline = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0 && hasAlpha(s.outlineColor);
       const shadow = s.boxShadow !== 'none' && /\\d/.test(s.boxShadow);
-      return outline || shadow;
+      return (outline || shadow) && restOs.has(el) && restOs.get(el) !== os(el);
     };
+    const fieldMark = (el) => restFull.has(el) && restFull.get(el) !== full(el);
+    const GROUP = '[role=tablist], [role=radiogroup], [role=listbox], [role=menu]';
     const shown = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 1;
     return {
       /** the element that holds focus right now, and whether a ring is drawn on it or on a wrapper */
@@ -90,13 +100,13 @@ const IN_PAGE = `
         const wrapper = el.closest('[class*="focus"], label, [role=group], [role=tablist]');
         const r = el.getBoundingClientRect();
         const inView = r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
-        return { label: label(el), ring: (ring(el) && focusMark(el)) || (el.getAttribute('role') === 'separator' && [...el.children].some(ring)) || (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && focusMark(el)) || (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !!el.closest(':focus-within') && [el.parentElement, el.parentElement && el.parentElement.parentElement].some((w) => w && w.matches(':focus-within') && ring(w))) || (!!wrapper && wrapper !== el && wrapper.matches(':focus-within') && /^(LABEL)$/.test(wrapper.tagName) && ring(wrapper)), inView, xterm: !!el.closest('.xterm'), key: idOf(el) };
+        return { label: label(el), ring: ring(el) || (el.getAttribute('role') === 'separator' && [...el.children].some(ring)) || (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && fieldMark(el)) || (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !!el.closest(':focus-within') && [el.parentElement, el.parentElement && el.parentElement.parentElement].some((w) => w && w.matches(':focus-within') && ring(w))) || (!!wrapper && wrapper !== el && wrapper.matches(':focus-within') && /^(LABEL)$/.test(wrapper.tagName) && ring(wrapper)), inView, xterm: !!el.closest('.xterm'), key: idOf(el), group: el.closest(GROUP) ? idOf(el.closest(GROUP)) : null };
       },
       /** every visible control that Tab should be able to reach */
       actions: () => [...document.querySelectorAll(INTERACTIVE)]
         .filter((el) => !el.closest('.xterm, [aria-hidden="true"], [inert]') && !el.disabled && shown(el) && getComputedStyle(el).pointerEvents !== 'none')
         .filter((el) => !(el.tabIndex < 0 && !/^(tab|radio|option|menuitem)$/.test(el.getAttribute('role') || '')))
-        .map((el) => ({ label: label(el), tabIndex: el.tabIndex, role: el.getAttribute('role'), key: idOf(el) })),
+        .map((el) => ({ label: label(el), tabIndex: el.tabIndex, role: el.getAttribute('role'), key: idOf(el), group: el.closest(GROUP) ? idOf(el.closest(GROUP)) : null })),
     };
   })();
 `;
@@ -114,9 +124,9 @@ export interface KeyboardWalk {
   terminalTrap: boolean;
 }
 
-type Stop = { label: string; ring: boolean; inView: boolean; xterm: boolean; key: number; skip?: boolean } | null;
+type Stop = { label: string; ring: boolean; inView: boolean; xterm: boolean; key: number; group: number | null; skip?: boolean } | null;
 type KbWindow = {
-  __kb: { stop(): Stop; actions(): Array<{ label: string; role: string | null; key: number; tabIndex: number }> };
+  __kb: { stop(): Stop; actions(): Array<{ label: string; role: string | null; key: number; group: number | null; tabIndex: number }> };
 };
 
 /**
@@ -127,9 +137,11 @@ type KbWindow = {
 export async function walkKeyboard(page: Page, maxStops = 150): Promise<KeyboardWalk> {
   await page.evaluate(IN_PAGE);
   const seen = new Set<number>();
+  const seenGroups = new Set<number>();
   const out: KeyboardWalk = { stops: [], noRing: [], offscreen: [], unreachable: [], terminalTrap: false };
 
   for (const direction of ["Tab", "Shift+Tab"] as const) {
+    const thisWalk = new Set<number>();
     await page.evaluate((fromEnd) => {
       // Start the sequential order at the very top (or end) of the document, whatever held focus before.
       const start = document.createElement("span");
@@ -148,8 +160,13 @@ export async function walkKeyboard(page: Page, maxStops = 150): Promise<Keyboard
         out.terminalTrap = true;
         break;
       }
-      if (seen.has(stop.key)) break;
+      // Stop on a cycle within THIS direction only: a control the forward walk saw does not end the backward walk
+      // (a hover/focus-revealed button zone is reached from one side only).
+      if (thisWalk.has(stop.key)) break;
+      thisWalk.add(stop.key);
+      if (seen.has(stop.key)) continue;
       seen.add(stop.key);
+      if (stop.group !== null) seenGroups.add(stop.group);
       out.stops.push(stop.label);
       if (!stop.ring) out.noRing.push(stop.label);
       if (!stop.inView) out.offscreen.push(stop.label);
@@ -159,8 +176,43 @@ export async function walkKeyboard(page: Page, maxStops = 150): Promise<Keyboard
   const roving = new Set(["tab", "radio", "option", "menuitem"]);
   for (const a of actions) {
     if (seen.has(a.key)) continue;
-    if (a.role && roving.has(a.role) && out.stops.length > 0) continue; // reached by arrow keys inside its group
+    // reached by arrow keys inside its group, but only when a sibling of the same group was a Tab stop
+    if (a.role && roving.has(a.role) && a.group !== null && seenGroups.has(a.group)) continue;
     out.unreachable.push(a.label);
   }
   return out;
+}
+
+/**
+ * The whole check one screen gets: axe, the touch measures on touch widths, the keyboard walk (written to
+ * keyboard-<screen>-<size>.json beside $A11Y_REPORT), and every walk expectation except the terminal trap,
+ * which the caller states because only the terminal screen has it.
+ */
+export async function checkScreen(page: Page, screen: string, size: string, touch: boolean, popup = false): Promise<KeyboardWalk> {
+  await auditScreen(page, screen, size);
+  if (touch) {
+    expect(await measure(page, "smallText(12)"), "text below 12px").toEqual([]);
+    expect(await measure(page, "smallFields(16)"), "fields below 16px").toEqual([]);
+    if (popup) {
+      // An open (non-modal) menu overlaps the page behind it on purpose; what must reach 44px are the menu's own items.
+      const small = await page.evaluate(() =>
+        [...document.querySelectorAll('[role=menu] [role=menuitem], [role=menu] [role=menuitemradio], [role=menu] [role=menuitemcheckbox]')]
+          .map((e) => ({ r: e.getBoundingClientRect(), t: (e.textContent ?? "").trim().slice(0, 30) }))
+          .filter((x) => x.r.width > 0 && x.r.height < 44)
+          .map((x) => `${Math.round(x.r.width)}x${Math.round(x.r.height)} menuitem "${x.t}"`),
+      );
+      expect(small, "menu items below 44px").toEqual([]);
+    } else expect(await measure(page, "smallTargets(44)"), "targets below 44px").toEqual([]);
+  }
+  const walk = await walkKeyboard(page);
+  const dir = process.env.A11Y_REPORT ? path.dirname(process.env.A11Y_REPORT) : "";
+  if (dir) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, `keyboard-${screen}-${size}.json`), JSON.stringify(walk, null, 2));
+  }
+  expect(walk.stops.length, "Tab reaches at least one control").toBeGreaterThan(0);
+  expect(walk.noRing, "stops without a visible focus ring").toEqual([]);
+  expect(walk.offscreen, "stops outside the viewport").toEqual([]);
+  expect(walk.unreachable, "controls Tab does not reach").toEqual([]);
+  return walk;
 }

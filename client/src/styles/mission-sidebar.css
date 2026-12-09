@@ -17,7 +17,7 @@
    past its edge (clipped values, horizontal scrollbar). */
 .env-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; }
 .env-sec { min-width: 0; background: var(--card); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: var(--sh-elev); padding: 12px 14px 8px; }
-.env-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--body); }
+.env-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; line-height: inherit; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--body); }
 .env-h .env-count, .env-refresh { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .env-count { color: var(--muted); }
 .env-refresh { border: 0; background: transparent; color: var(--accent); cursor: pointer; min-height: 32px; padding: 0 6px; border-radius: 6px; font-family: inherit; }

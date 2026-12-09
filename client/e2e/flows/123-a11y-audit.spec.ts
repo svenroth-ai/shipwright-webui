@@ -12,12 +12,11 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { auditScreen, walkKeyboard } from "../helpers/a11y-audit";
+import { auditScreen, checkScreen, walkKeyboard } from "../helpers/a11y-audit";
 import { cleanupProject, cleanupTaskCwd, seedProject, seedTask, setActiveProject, type SeededProject, type SeededTask } from "../helpers/fixtures";
 import { mockInbox } from "../helpers/inbox-fixture";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
 import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
-import { measure } from "../helpers/touch-measure";
 import { seedTriageDevices } from "../helpers/triage-devices-fixture";
 
 const LEADS_ROOT = guardedLeadsRoot();
@@ -59,6 +58,8 @@ interface Screen {
   ready: (page: Page) => Promise<void>;
   /** an overlay or a tab opened from the screen; the audit runs after it */
   open?: (page: Page, size: Size) => Promise<void>;
+  /** a menu is open over the page: touch targets are measured on its items only */
+  popup?: boolean;
 }
 
 const byId = (id: string) => (page: Page) => page.getByTestId(id).first().waitFor({ state: "visible", timeout: 20_000 });
@@ -96,8 +97,63 @@ const SCREENS = (): Screen[] => [
       await page.getByRole("dialog").first().waitFor({ state: "visible", timeout: 10_000 });
     },
   },
-  { name: "task-mission", url: `/tasks/${"TASK"}`, ready: byId("task-detail-page"), open: async (page) => void (await page.getByRole("tab", { name: "Mission" }).first().click({ timeout: 5000 }).catch(() => {})) },
-  { name: "task-terminal", url: `/tasks/${"TASK"}`, ready: byId("task-detail-page"), open: async (page) => void (await page.getByRole("tab", { name: "Terminal" }).first().click({ timeout: 5000 }).catch(() => {})) },
+  {
+    name: "task-mission",
+    url: `/tasks/${"TASK"}`,
+    ready: byId("task-detail-page"),
+    // MissionSegmented / the phone task tabs are role=radio, not role=tab.
+    open: async (page) => {
+      const radio = page.getByTestId("mission-tab-mission");
+      await radio.click({ timeout: 10_000 });
+      await expect(radio).toHaveAttribute("aria-checked", "true");
+      // The Mission view's own heading; the terminal pane is not on screen.
+      await page.getByText(/where it stands/i).first().waitFor({ state: "visible", timeout: 10_000 });
+    },
+  },
+  {
+    name: "task-terminal",
+    url: `/tasks/${"TASK"}`,
+    ready: byId("task-detail-page"),
+    open: async (page) => {
+      // Phone and tablet: the Terminal radio; desktop: the "Files & Terminal" segment (also the default view).
+      const phone = page.getByTestId("pane-tab-terminal");
+      const radio = (await phone.isVisible()) ? phone : page.getByTestId("mission-tab-files");
+      await radio.click({ timeout: 10_000 });
+      await expect(radio).toHaveAttribute("aria-checked", "true");
+    },
+  },
+  {
+    name: "board-create-menu",
+    url: "/",
+    ready: main,
+    popup: true,
+    open: async (page) => {
+      // Phone and tablet open the create sheet from the primary button; the caret menu is the desktop one.
+      const caret = page.getByTestId("create-menu-caret");
+      test.skip(!(await caret.isVisible()), "no caret menu at this width");
+      await caret.click();
+      await page.locator('[role=menuitem], [role=dialog]').first().waitFor({ state: "visible", timeout: 10_000 });
+    },
+  },
+  {
+    name: "board-project-switcher",
+    url: "/",
+    ready: main,
+    popup: true,
+    open: async (page) => {
+      await page.getByTestId("project-filter-dropdown").first().click();
+      await page.getByRole("menuitem").first().waitFor({ state: "visible", timeout: 10_000 });
+    },
+  },
+  {
+    name: "board-offline",
+    url: "/",
+    ready: main,
+    open: async (page) => {
+      await page.context().setOffline(true);
+      await page.getByTestId("offline-banner").waitFor({ state: "visible", timeout: 10_000 });
+    },
+  },
   { name: "inbox", url: "/inbox", ready: main },
   { name: "triage", url: "/triage", ready: main },
   { name: "projects", url: "/projects", ready: main },
@@ -109,11 +165,11 @@ const SCREENS = (): Screen[] => [
   { name: "settings", url: "/settings", ready: main },
   { name: "diagnostics", url: "/diagnostics", ready: main },
   { name: "more", url: "/more", ready: byId("more-page") },
-  {
-    name: "install-steps",
-    url: "/settings/install-app",
-    ready: main,
-  },
+  { name: "install-steps", url: "/settings/install-app", ready: main },
+  // The other Settings sub-pages (phone: one page per card; the desktop shows them as sections of /settings/<id>).
+  ...["reminder-mail", "task-states", "terminal", "standalone-view", "codex", "stack-profiles", "actions"].map(
+    (id): Screen => ({ name: `settings-${id}`, url: `/settings/${id}`, ready: main }),
+  ),
 ];
 
 test.describe("accessibility audit", { tag: ["@FR-01.38"] }, () => {
@@ -140,7 +196,7 @@ test.describe("accessibility audit", { tag: ["@FR-01.38"] }, () => {
 
   for (const size of Object.keys(SIZES) as Size[]) {
     test.describe(`@${size}`, () => {
-      test.use({ ...SIZES[size], reducedMotion: "reduce" }); // the primary user's everyday state
+      test.use({ ...SIZES[size], contextOptions: { reducedMotion: "reduce" } }); // the primary user's everyday state
       for (const base of SCREENS()) {
         test(`${base.name} @${size}: axe finds nothing serious, every control is reachable with a visible focus`, async ({ page }) => {
           test.setTimeout(120_000);
@@ -150,25 +206,11 @@ test.describe("accessibility audit", { tag: ["@FR-01.38"] }, () => {
           await page.waitForLoadState("networkidle").catch(() => {});
           await base.open?.(page, size);
           await page.waitForTimeout(400);
-          await auditScreen(page, base.name, size);
-
-          if (SIZES[size].hasTouch) {
-            expect(await measure(page, "smallText(12)"), "text below 12px").toEqual([]);
-            expect(await measure(page, "smallFields(16)"), "fields below 16px").toEqual([]);
-            expect(await measure(page, "smallTargets(44)"), "targets below 44px").toEqual([]);
-          }
-
-          const walk = await walkKeyboard(page);
-          const dir = process.env.A11Y_REPORT ? path.dirname(process.env.A11Y_REPORT) : "";
-          if (dir) {
-            mkdirSync(dir, { recursive: true });
-            writeFileSync(path.join(dir, `keyboard-${base.name}-${size}.json`), JSON.stringify(walk, null, 2));
-          }
-          expect(walk.stops.length, "Tab reaches at least one control").toBeGreaterThan(0);
-          expect(walk.terminalTrap, "only the task screens hold the terminal, which takes Tab for the shell (recorded finding)").toBe(base.name.startsWith("task-"));
-          expect(walk.noRing, "stops without a visible focus ring").toEqual([]);
-          expect(walk.offscreen, "stops outside the viewport").toEqual([]);
-          expect(walk.unreachable, "controls Tab does not reach").toEqual([]);
+          const walk = await checkScreen(page, base.name, size, SIZES[size].hasTouch, base.popup);
+          // WCAG 2.1.2 (No Keyboard Trap), RECORDED FINDING, NOT FIXED: xterm sends Tab and Shift+Tab to the shell and the app
+          // offers no other key that leaves the terminal, so there is no escape path. Controls after the terminal are
+          // reached by Shift+Tab from the end of the page. This assertion pins the gap; it does not claim a fix.
+          expect(walk.terminalTrap, "the terminal takes Tab for the shell and the app has no keyboard escape (WCAG 2.1.2 gap, see audit-report.md)").toBe(base.name === "task-terminal");
         });
       }
     });
@@ -225,15 +267,30 @@ test.describe("accessibility audit", { tag: ["@FR-01.38"] }, () => {
     await expect(trigger).toBeFocused();
   });
 
-  test("the inbox, with questions and reminders, passes axe", async ({ page }) => {
-    for (const size of ["390", "1440"] as const) {
-      await page.setViewportSize(SIZES[size].viewport);
-      await mockInbox(page);
-      await page.goto("/inbox");
-      await main(page);
-      await page.waitForLoadState("networkidle").catch(() => {});
-      await auditScreen(page, "inbox-filled", size);
-    }
-  });
-});
+  for (const size of Object.keys(SIZES) as Size[]) {
+    test.describe(`filled inbox and empty board @${size}`, () => {
+      test.use({ ...SIZES[size], contextOptions: { reducedMotion: "reduce" } });
+      test(`the inbox, with questions and reminders @${size}: axe and the keyboard walk`, async ({ page }) => {
+        await mockInbox(page);
+        await page.goto("/inbox");
+        await main(page);
+        await page.waitForLoadState("networkidle").catch(() => {});
+        await checkScreen(page, "inbox-filled", size, SIZES[size].hasTouch);
+      });
 
+      test(`a board with no task @${size}: axe and the keyboard walk`, async ({ page, request }) => {
+        const empty = await seedProject(request, { name: "Spec 123 empty", adopted: true });
+        try {
+          await setActiveProject(page, empty.projectId);
+          await page.goto("/");
+          await main(page);
+          await page.waitForLoadState("networkidle").catch(() => {});
+          await page.waitForTimeout(400);
+          await checkScreen(page, "board-empty", size, SIZES[size].hasTouch);
+        } finally {
+          await cleanupProject(request, empty);
+        }
+      });
+    });
+  }
+});

@@ -91,7 +91,7 @@ export function CreateMenuSplitButton({
         {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
         <span className="fit-label">{primaryLabel}</span>
       </button>
-      <DropdownMenu.Root open={open} onOpenChange={setOpen}>
+      <DropdownMenu.Root open={open} onOpenChange={setOpen} modal={false}>
         <DropdownMenu.Trigger asChild>
           <button
             type="button"

@@ -25,3 +25,7 @@
   .vtb-hit { min-height: 44px; }
   .vtb-close { width: 44px; height: 44px; min-height: 44px; opacity: 0.7; }
 }
+
+/* The active pill keeps its resting shadow through `.on-photo .mc-tab.active` (0,3,0), which outranks the focus rule on
+   `.mc-tab`; without this the selected segment shows no focus mark at all (WCAG 2.4.7). */
+.on-photo .mc-tab.active:focus-visible { outline: none; box-shadow: var(--focus); }

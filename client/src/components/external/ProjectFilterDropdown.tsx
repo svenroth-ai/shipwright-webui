@@ -113,7 +113,7 @@ export function ProjectFilterDropdown({
     : "var(--color-muted)";
 
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
