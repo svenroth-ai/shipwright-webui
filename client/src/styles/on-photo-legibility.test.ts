@@ -46,6 +46,7 @@ const TOUCHED = [
   "pages/InboxPage.tsx",
   "pages/TriagePage.tsx",
   "components/triage/TriageGroupList.tsx",
+  "components/triage/TriageListBody.tsx",
   "components/triage/TriageLane.tsx",
   "components/triage/TriageItemRow.tsx",
   "components/triage/TriageProjectStatus.tsx",
@@ -104,7 +105,7 @@ describe("on-photo legibility — AC1 flipping-token fence", () => {
   });
 
   it("the Parked lane's hidden-parked hint (bare on-photo) uses the flipping tokens", () => {
-    const src = read("pages/TriagePage.tsx");
+    const src = read("components/triage/TriageListBody.tsx");
     const hint = src.match(/<p className="([^"]*)" data-testid="triage-parked-hidden-hint"/);
     expect(hint).not.toBeNull();
     expect(hint?.[1]).toMatch(/--muted/);
