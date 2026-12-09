@@ -1,5 +1,5 @@
 /*
- * Spec 49 — project filter persists across reload (FR-03.03..05).
+ * Spec 49 — project filter persists across reload.
  *
  * Iterate 3 section 02, refreshed in iterate 3.8a after the chip-bar UI
  * was replaced by <ProjectFilterDropdown> (iterate 3 remediation Phase B1).

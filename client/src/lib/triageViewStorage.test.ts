@@ -1,4 +1,3 @@
-// @covers FR-01.30
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   TRIAGE_VIEW_STORAGE_KEY,

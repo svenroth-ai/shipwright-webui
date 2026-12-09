@@ -194,9 +194,10 @@ describe("ProjectCreateMenu / ProjectPlainPicker triggers", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
   });
 
-  // @covers FR-01.51 — the All-Projects trigger stays ENABLED at zero projects:
+  // FR-01.51 — the All-Projects trigger stays ENABLED at zero projects:
   // the menu now hosts the guided front door + register-manually, which need no
   // project (iterate-2026-07-23-intent-launcher-front-door). Was disabled-at-zero.
+  // @covers FR-01.51
   it("create-menu cascade trigger stays enabled with zero projects (front door)", () => {
     const qc = makeQc();
     wrap(qc, <ProjectCreateMenu projects={[]} onSelect={vi.fn()} />);

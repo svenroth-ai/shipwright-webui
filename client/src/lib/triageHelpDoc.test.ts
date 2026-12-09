@@ -1,4 +1,3 @@
-// @covers FR-01.30
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";

@@ -1,5 +1,5 @@
 /*
- * Flow H — /api/external/projects/:id/actions endpoint contract (FR-03.07/08).
+ * Flow H — /api/external/projects/:id/actions endpoint contract.
  *
  *   1. GET returns { actions, phases, preview, defaults, diagnostics }.
  *   2. actions[] contains 3 items with ids new-task / new-pipeline / new-iterate.

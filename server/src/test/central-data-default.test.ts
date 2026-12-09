@@ -1,4 +1,3 @@
-// @covers FR-01.03
 /**
  * iterate-2026-10-30-central-data-default — the webui keeps its OWN files
  * (actions.json, pasted screenshots, .code-workspace) in the central data dir

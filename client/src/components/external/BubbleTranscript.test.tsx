@@ -212,7 +212,7 @@ describe("BubbleTranscript — virtualization toggle", () => {
   });
 });
 
-describe("BubbleTranscript — iterate-3 chip variants (FR-03.52)", () => {
+describe("BubbleTranscript — iterate-3 chip variants", () => {
   // These chips are now treated as system-message noise and hidden by
   // default; the tests below opt-in via the system-visibility toggle.
   beforeEach(() => {
@@ -260,7 +260,7 @@ describe("BubbleTranscript — iterate-3 chip variants (FR-03.52)", () => {
   });
 });
 
-describe("BubbleTranscript — system visibility toggle (FR-03.51)", () => {
+describe("BubbleTranscript — system visibility toggle", () => {
   beforeEach(() => {
     window.localStorage.removeItem(SYSTEM_VISIBILITY_KEY);
   });
@@ -386,7 +386,7 @@ describe("BubbleTranscript — system visibility toggle (FR-03.51)", () => {
   });
 });
 
-describe("BubbleTranscript — attachment rendering (FR-03.53)", () => {
+describe("BubbleTranscript — attachment rendering", () => {
   it("renders filename via AttachmentCard when attachment payload provides one", () => {
     // 2026-04-23 — iterate-20260423-chat-rendering-polish AC-4: the inline
     // thumbnail <img> was replaced with a lucide mime-icon. We assert on

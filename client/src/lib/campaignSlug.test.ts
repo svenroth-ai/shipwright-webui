@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 
 import { parseCampaignSlug } from "./campaignSlug";
 
-describe("parseCampaignSlug (FR-01.67 AC3)", () => {
+describe("parseCampaignSlug (FR-01.66)", () => {
   // @covers FR-01.66
   it("parses a `campaign: <slug>` orchestrator title to its slug", () => {
     expect(parseCampaignSlug("campaign: mission-stages-campaign")).toBe(

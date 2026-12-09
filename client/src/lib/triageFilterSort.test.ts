@@ -1,4 +1,3 @@
-// @covers FR-01.30
 import { describe, it, expect, vi } from "vitest";
 import {
   DEFAULT_SORT_STATE,

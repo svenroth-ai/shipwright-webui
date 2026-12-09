@@ -40,7 +40,7 @@ describe("MarkdownRenderer — pop-out trigger", () => {
   });
 });
 
-describe("MarkdownRenderer — Edit button (FR-01.34 AC1)", () => {
+describe("MarkdownRenderer — Edit button (FR-01.35)", () => {
   // @covers FR-01.35
   it("renders the Edit button when projectId + path + onSaved are all provided", () => {
     render(

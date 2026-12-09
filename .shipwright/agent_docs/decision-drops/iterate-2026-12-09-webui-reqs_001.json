@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-09-webui-reqs",
+  "date": "2026-12-09",
+  "section": "Iterate — change: requirements brought up to date",
+  "title": "Requirements text matches current behaviour (U9c)",
+  "context": "Requirement rows and criteria described behaviour that had since changed.",
+  "decision": "Rewrite or strike only with code evidence; anything touching safety, privacy, permission or a possible code defect stays unchanged as an owner question. Architecture reviews (internal and both external) approved; plan reviews asked for revisions, which were adopted.",
+  "consequences": "The adopted spec is corrected in place; open questions and per-item verdicts are in requirements-audit.md.",
+  "rationale": "History stays readable through struck-through text.",
+  "rejected": "Regenerating requirements from code; leaving the spec stale. Confidence: criteria count and FR ids unchanged, audit group P passes.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "finished-work",
+  "supersedes_none": true
+}

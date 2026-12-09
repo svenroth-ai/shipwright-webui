@@ -1,0 +1,15 @@
+{
+ "stage": "doubt",
+ "gating": "advisory-must-address",
+ "doubts": [
+  {
+   "severity": "low",
+   "lens": "boundary and contract",
+   "claim_under_doubt": "both Codex probe tags back FR-01.74",
+   "disproof_attempt": "Only the first binds; the second is above a multi-line comment.",
+   "file": "server/src/external/launch/runtime-chokepoint.probe.test.ts",
+   "what_would_resolve_it": "Addressed: the record now says only the first binds."
+  }
+ ],
+ "summary": "No high-severity doubt on the final state."
+}

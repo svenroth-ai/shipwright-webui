@@ -86,7 +86,6 @@ describe("shipwright-config-path", () => {
   });
 
   // @covers FR-01.03
-  // @covers FR-01.03
   it("isSymlinkedConfig sees a link at the file, the config folder or .shipwright, and nothing else", () => {
     const root = mkdtempSync(join(tmpdir(), "shipwright-config-link-"));
     try {

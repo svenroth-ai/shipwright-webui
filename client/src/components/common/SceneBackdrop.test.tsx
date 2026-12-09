@@ -53,8 +53,9 @@ describe('SceneBackdrop — applyScene() DOM contract', () => {
     expect(board.container.querySelector('.scene-bg')?.className).not.toContain('well-left');
   });
 
-  // @covers FR-01.51 — First Contact's own hero plate: the lighthouse (exempt from
+  // FR-01.51 — First Contact's own hero plate: the lighthouse (exempt from
   // the deck-golden signature backdrop) with the left-weighted well scrim.
+  // @covers FR-01.51
   it('the /first-contact route carries the lighthouse plate + well-left scrim', () => {
     const fc = renderAt('/first-contact');
     const img = fc.container.querySelector('.scene-bg > img') as HTMLImageElement;

@@ -167,8 +167,7 @@ test.describe("106 - terminal file and web links", () => {
       await expect(page.getByTestId("smart-viewer-outside-tag")).toHaveText("Outside project");
     });
 
-    // @covers FR-01.28
-    // @covers FR-01.66
+    // @covers FR-01.28, FR-01.66
     test("an outside file the session does NOT evidence is not a link: the probe says no, a click opens nothing and shows no hint", async ({ page, request }) => {
       // Since the probe (#565) a path the Viewer cannot open is never offered as a link, so the old
       // "Not part of this session" notice is no longer reachable by clicking it: the server answers

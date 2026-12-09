@@ -143,7 +143,7 @@ async function openTask(page: Page, projectId: string, taskId: string): Promise<
   await page.getByTestId("mission-tab-mission").click();
 }
 
-test.describe("Flow 100 — design gate as the Mission view (FR-01.58)", () => {
+test.describe("Flow 100 — design gate as the Mission view (FR-01.45)", () => {
   const cleanups: Array<() => Promise<void>> = [];
   test.afterEach(async () => {
     for (const fn of cleanups.splice(0).reverse()) {

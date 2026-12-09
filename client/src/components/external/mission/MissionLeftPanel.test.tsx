@@ -58,7 +58,7 @@ function completedModel(): MissionLiveModel {
 }
 
 // @covers FR-01.66
-describe("MissionLeftPanel — stage labels (FR-01.67 AC1)", () => {
+describe("MissionLeftPanel — stage labels (FR-01.66)", () => {
   it("renders the SIX stage labels EXACTLY, in order (Analyze…Merge)", () => {
     render(<MissionLeftPanel model={liveModel("Build")} activeNodeKey={null} onNodeClick={vi.fn()} />);
     const stage = screen.getByTestId("mission-stage");
@@ -169,7 +169,7 @@ describe("MissionLeftPanel — no lifecycle claim for a plain session (S4 AC5)",
 });
 
 // @covers FR-01.66
-describe("MissionLeftPanel — campaign progress line (FR-01.67 AC3)", () => {
+describe("MissionLeftPanel — campaign progress line (FR-01.66)", () => {
   function campaignModel(): MissionLiveModel {
     return deriveMissionLive({
       missionState: "live",

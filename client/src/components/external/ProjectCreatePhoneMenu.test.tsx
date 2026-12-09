@@ -59,9 +59,10 @@ function renderMenu(projects: Project[], onSelect = vi.fn()) {
 }
 
 describe("ProjectCreatePhoneMenu (phone #1)", () => {
-  // @covers FR-01.51 — the phone trigger stays ENABLED at zero projects too: the
+  // FR-01.51 — the phone trigger stays ENABLED at zero projects too: the
   // guided front door + register-manually need no project (iterate-2026-07-23-
   // intent-launcher-front-door). Was disabled-at-zero.
+  // @covers FR-01.51
   it("trigger stays enabled with zero projects (front door)", () => {
     renderMenu([]);
     expect((screen.getByTestId("create-menu-cascade-trigger") as HTMLButtonElement).disabled).toBe(false);

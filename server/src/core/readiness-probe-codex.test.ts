@@ -67,9 +67,10 @@ describe("probeReadiness — AC8 combined engine gate", () => {
     expect(r.ready).toBe(false);
   });
 
-  // @covers FR-01.51 — codex, like the other toolchain checks, gets an
+  // FR-01.51 — codex, like the other toolchain checks, gets an
   // OS-aware install hint when absent (never fabricated, per readiness-
   // install-hints.ts's own doc comment on the "codex" case).
+  // @covers FR-01.51
   it("Codex CLI absent → carries an install hint", async () => {
     const run: RunFn = async (cmd) => (cmd === "codex" ? NOT_FOUND : allToolsRun(cmd));
     const r = await probeReadiness({ run, homeDir: HOME, claude: { supported: true, raw: "2.1.9", minSupported: "2.0.0" }, ...healthyFs() });

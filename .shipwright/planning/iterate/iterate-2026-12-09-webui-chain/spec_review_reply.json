@@ -1,0 +1,6 @@
+{
+ "stage": "spec-compliance",
+ "verdict": "PASS",
+ "spec_citations": [],
+ "summary": "Final state 7a937e66: report has every list AC1 asks for; the Codex probe tag is retagged to FR-01.74; the nine weak FR-01.38 tags are kept and honestly reported because the tag gate refuses dropping them; no test removed."
+}

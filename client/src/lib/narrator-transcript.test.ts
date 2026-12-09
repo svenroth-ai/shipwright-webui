@@ -32,7 +32,7 @@ const slashCommand = (name: string) => ({
 });
 
 // @covers FR-01.66
-describe("narrator-transcript — STAGE_LABELS (FR-01.67 AC1)", () => {
+describe("narrator-transcript — STAGE_LABELS (FR-01.66)", () => {
   it("pins the SIX stage labels verbatim, in order (Analyze…Merge)", () => {
     expect(STAGE_LABELS).toEqual(["Analyze", "Spec", "Build", "Test", "Finalize", "Merge"]);
   });
@@ -160,7 +160,7 @@ describe("summarizeTranscript — stage inference (AC2, honest)", () => {
   });
 
   // @covers FR-01.66
-  it("a push / PR link / gh pr merge / gh run → Merge, NOT Finalize (FR-01.67 AC1)", () => {
+  it("a push / PR link / gh pr merge / gh run → Merge, NOT Finalize (FR-01.66)", () => {
     // Finalize NARROWED: it no longer swallows push/PR — those are the Merge stage.
     expect(
       stageOf(
@@ -176,7 +176,7 @@ describe("summarizeTranscript — stage inference (AC2, honest)", () => {
   });
 
   // @covers FR-01.66
-  it("the leading scout cluster (reads/searches/todo, no edits) → Analyze (FR-01.67 AC1)", () => {
+  it("the leading scout cluster (reads/searches/todo, no edits) → Analyze (FR-01.66)", () => {
     expect(
       stageOf(toolUse("Read", { file_path: "/a.ts" }), toolUse("Grep", { pattern: "x" })),
     ).toBe("Analyze");
@@ -185,7 +185,7 @@ describe("summarizeTranscript — stage inference (AC2, honest)", () => {
   });
 
   // @covers FR-01.66
-  it("the `/shipwright-iterate` kickoff (incl. --campaign --autonomous) → Analyze (FR-01.67 AC1)", () => {
+  it("the `/shipwright-iterate` kickoff (incl. --campaign --autonomous) → Analyze (FR-01.66)", () => {
     expect(stageOf(slashCommand("shipwright-iterate"))).toBe("Analyze");
     expect(
       stageOf(slashCommand("shipwright-iterate --campaign wow-usability --autonomous")),
