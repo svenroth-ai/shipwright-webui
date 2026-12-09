@@ -22,7 +22,7 @@ describe("isCodexCliAvailable — the real (unmocked) probe", () => {
   // there. `process.platform` is stubbed the same way win32-spawn.test.ts
   // stubs it, so this holds on every host — same executable-extension
   // technique as `defaultRunShim`'s own host-independent test.
-  // @covers FR-01.51
+  // @covers FR-01.74
   it("under a forced win32 platform, finds and runs a real codex PATH match", async () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "codex-exe-probe-"));
     const tool = path.join(dir, "codex.exe");
@@ -43,7 +43,7 @@ describe("isCodexCliAvailable — the real (unmocked) probe", () => {
     }
   });
 
-  // @covers FR-01.51 — regression proof for the codex_cli_not_found Windows
+  // @covers FR-01.74 — regression proof for the codex_cli_not_found Windows
   // bug (iterate-2026-09-16-codex-probe-win32-shim): Codex CLI installs as a
   // `.cmd` PATH shim on Windows (no `codex.exe`); the real probe must find
   // and run it, not just a mocked seam. Runs the ACTUAL function (no

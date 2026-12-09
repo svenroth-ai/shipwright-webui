@@ -10,8 +10,8 @@ Of the 538 backed criteria, 411 have a claiming test and 127 are asserted only b
 
 | class | tests | files holding tests of that class |
 |---|---|---|
-| bound | 6695 | 892 fully bound |
-| module_anchored | 3840 | 442 |
+| bound | 6686 | 892 fully bound |
+| module_anchored | 3849 | 442 |
 | uncertain | 1247 | 217 |
 | gate_or_hook | 753 | 88 |
 | candidate | 284 | 26 |
@@ -26,7 +26,7 @@ Of the 538 backed criteria, 411 have a claiming test and 127 are asserted only b
 - **Compared with a real run** on 9 December 2026 (client 6,018 passed; server 6,645 passed, 53 skipped; installer 292 passed, 2 skipped; repository scripts 785 passed, 65 skipped): every `B` criterion that does not rest on browser tests alone has at least one listed test that ran and passed. Browser tests were not run (the test environment lacks the browser libraries).
 - **The doubt review found four more verdicts that claimed too much** (#47, #131, #517 now `P`; #521 now lists the unit test that runs in CI). All four are server or safety criteria that a test covers only in part. The list of criteria resting on browser tests only is the weakest figure here: those tests often fake the server, and a CI unit test may also cover a criterion on that list; its count is an upper bound. Tags that bind for the first time after this clean-up (about 20, mostly FR-01.51 on tests that sat below a prose comment) were looked at for fit; the readiness-probe tests fit the requirement's readiness check, and the one loose fit (the empty-state New task button in `TaskBoardPage`) was turned back into a plain comment.
 - A script checked that every `B` criterion has at least one listed test containing an assertion; the one exception delegates it to a shared helper.
-- No requirement lost a claiming test through the clean-up: the traceability collector was run on the base commit and on this tree (6,314 bindings before, 6,338 after; the gain comes from tags that now bind).
+- No requirement lost a claiming test through the clean-up: the traceability collector was run on the base commit and on this tree (6,314 bindings before, 6,337 after; the gain comes from tags that now bind).
 - Classes of untagged tests are assigned per file: `gate_or_hook` = build, deploy, repository-invariant and sync tests; `uncertain` = browser tests, tests that read files, start processes or import dynamically; `module_anchored` = reaches a module a bound test reaches; `candidate` = none of these. `orphan` is empty: no test imports a module that no longer exists.
 
 ## Removed tests and votes
@@ -51,9 +51,9 @@ None, so no panel vote was run. The reference and last-test conditions were chec
 
 - Eleven live requirements have no acceptance criterion at all, although tests claim them: FR-01.37, 01.45, 01.47, 01.48, 01.49, 01.50, 01.51, 01.64, 01.65, 01.72, 01.73.
 - Installer (FR-01.49): the `bootstrapper` tests protect what the user sees on install and update (prerequisite refusal, attach or swap of a running app, version check). The requirement row describes this; no criterion does.
-- The task form's surface colour and the contrast of its secondary text are pinned by `client/src/components/external/NewIssueModal/ModalShell.test.tsx` and stated by no criterion (a tag naming the responsive-layout requirement was removed from that test).
+- The task form's surface colour and the contrast of its secondary text are pinned by `client/src/components/external/NewIssueModal/ModalShell.test.tsx` and stated by no criterion (the tags naming the responsive-layout requirement were removed from all ten tests of that file, because no criterion of that requirement states them; the file is now untagged).
 - Resume on a live session asks for confirmation before the command is typed; no requirement states it (also noted by U9c, question `resume-on-live`).
-- Only the behaviour of candidate tests and what surfaced while judging criteria was looked at; the 3840 module-anchored tests were not read for unstated behaviour.
+- Only the behaviour of candidate tests and what surfaced while judging criteria was looked at; the 3849 module-anchored tests were not read for unstated behaviour.
 
 ## Observations for the operator (nothing changed)
 
@@ -69,6 +69,7 @@ None, so no panel vote was run. The reference and last-test conditions were chec
 - Of the 23 left, 8 sit in files of an open pull request; 15 sit above forms the collector cannot bind (`describe.runIf`, `it.skipIf(...)(`, `it(name)` with a variable title, `it.each` over lines): a collector limit in the framework, not a wrong tag.
 - Folded requirement ids in test names now name the surviving requirement (for example FR-01.44 to FR-01.28, FR-01.36 to FR-01.33, FR-01.63 to FR-01.04, as the spec's fold map says; one title and four file-header comments said FR-01.34 for markdown-editor tests, a misused id, corrected to FR-01.35); ids of an older numbering (`FR-03.*`) that resolve to nothing were removed from names and comments.
 - Left on purpose: folded ids in comments (the spec's fold map says they stay), `FR-04.*` (another tool's requirement ids), fixture ids, and the fold-map test.
+- The two FR-01.51 tags in `server/src/external/launch/runtime-chokepoint.probe.test.ts` (Codex CLI not on PATH) were moved to FR-01.74, whose criteria state that case; the empty-state New task test in `TaskBoardPage.test.tsx` stays untagged.
 - No tag was added to give an untagged test a home.
 - The generated ledger `.shipwright/compliance/test-traceability.json` still carries seven old test titles until it is next regenerated from a test run; it is not edited by hand.
 
@@ -1188,7 +1189,7 @@ A tagged test is `bound`; the untagged tests of a file share the class in the la
 | client/src/components/external/MockupReviewOverlay.test.tsx | 8 | 8 | - |
 | client/src/components/external/NewIssueModal/LeadwrightFields.test.tsx | 4 | 4 | - |
 | client/src/components/external/NewIssueModal/ModalShell.layout.test.tsx | 1 | 1 | - |
-| client/src/components/external/NewIssueModal/ModalShell.test.tsx | 10 | 9 | module_anchored |
+| client/src/components/external/NewIssueModal/ModalShell.test.tsx | 10 | 0 | module_anchored |
 | client/src/components/external/NewIssueModal/ModelTierOverrideFields.codextender.test.tsx | 6 | 0 | module_anchored |
 | client/src/components/external/NewIssueModal/MoreOptionsDisclosure.test.tsx | 6 | 0 | module_anchored |
 | client/src/components/external/NewIssueModal/NewGenericModal.test.tsx | 2 | 0 | module_anchored |
