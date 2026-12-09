@@ -1,0 +1,1 @@
+{"stage": "spec-compliance", "verdict": "PASS", "spec_citations": [], "summary": "Round 2 after a Stage-1 REJECT in round 1 (a stale tab answered from the old cache); fixed in commit 4570600, no new divergence."}

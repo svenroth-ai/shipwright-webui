@@ -1,0 +1,1 @@
+{"stage": "doubt", "doubts": [{"severity": "medium", "lens": "reversibility", "claim_under_doubt": "installed worker removable after revert"}, {"severity": "low", "lens": "ordering"}, {"severity": "low", "lens": "blast radius"}]}

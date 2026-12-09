@@ -1,0 +1,1 @@
+- (2026-12-09) iterate — Playwright specs that mock the network need serviceWorkers:'block' once the app ships a worker; the pwa spec re-enables it and fakes a new build through e2e/helpers/sw-proxy.ts. [-> iterate-2026-12-09-11-pwa]

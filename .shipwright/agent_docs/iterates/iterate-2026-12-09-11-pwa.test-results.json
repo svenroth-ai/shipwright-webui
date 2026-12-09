@@ -1,0 +1,97 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-09-11-pwa",
+    "date": "2026-12-09",
+    "unit": {
+      "status": "passed",
+      "passed": 12758,
+      "skipped": 53,
+      "total": 12811
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 96,
+      "skipped": 0,
+      "total": 96
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC1 installability errors none and the worker controls the page",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/120-pwa.spec.ts (installability via the browser's own check, worker controls the page) PASSED"
+        },
+        {
+          "behavior": "AC2 offline deep link opens the shell with a notice and no user data",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/120-pwa.spec.ts and client/src/components/common/OfflineBanner.test.tsx PASSED"
+        },
+        {
+          "behavior": "AC3 no API response is ever cached",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/120-pwa.spec.ts (cache content equals the worker list) and client/build/serviceWorker.test.ts PASSED"
+        },
+        {
+          "behavior": "AC4 a new build runs on the next visit and a tab open across it is told once",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/120-pwa.spec.ts and client/src/lib/serviceWorker.test.ts PASSED"
+        },
+        {
+          "behavior": "AC5 a stale tab reaches the new version when its screen file is gone",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/120-pwa.spec.ts (both proxy cases) and client/build/serviceWorker.test.ts PASSED"
+        },
+        {
+          "behavior": "AC6 kill switch removes the worker and every cache it made",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/120-pwa.spec.ts and server/src/test/static-delivery.sw.test.ts PASSED"
+        },
+        {
+          "behavior": "AC7 sw.js and manifest are no-cache and the first-load budget passes",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/120-pwa.spec.ts, server/src/test/static-delivery.sw.test.ts and the delivery budget gate of the build PASSED"
+        },
+        {
+          "behavior": "install entry on More and Settings with the Share steps on Apple devices, hidden when installed",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/120-pwa.spec.ts, client/src/pages/MoreInstall.test.tsx and client/src/lib/installApp.test.ts PASSED"
+        },
+        {
+          "behavior": "a build without a worker answers sw.js with 404 and a refused install prompt is handled",
+          "disposition": "tested",
+          "evidence": "server/src/test/static-delivery.sw.test.ts and client/src/lib/installApp.test.ts PASSED"
+        },
+        {
+          "behavior": "AC8 the visual review against the prototype returns PASS",
+          "disposition": "untestable",
+          "reason_code": "requires-manual-visual-judgment",
+          "reason": "the campaign coordinator runs the visual review on the PR head"
+        }
+      ],
+      "counts": {
+        "testable": 9,
+        "tested": 9,
+        "untestable": 1,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 8,
+        "covered_acs": 8
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e -- 120-pwa 04-settings 117-settings-diag-more 113-mobile-shell 115-top-bar 112-touch 108-standalone-view standalone-doors-and-settings 80-tablet --reporter=line,json",
+      "exit_code": 0,
+      "tests_run": 96,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--11\\.shipwright\\runs\\iterate-2026-12-09-11-pwa\\surface_verification.log",
+      "timestamp": "2026-12-09T08:26:22.000Z",
+      "attempts": 1
+    }
+  }
+}

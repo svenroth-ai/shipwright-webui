@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** Yes \u2014 a minimal, hand-written service worker should exist, because Chromium's install prompt requires one; the brief's option 2 (smallest worker, no runtime caching) is the right shape, though the offline-shell scope is wider than the problem strictly needs.\n\n2. **The smallest thing that would do.** A generated worker that precaches only the versioned static assets and an empty shell, plus the manifest and install entries in the two screens. That is essentially what is proposed; the trims are: no runtime cache (already specified \u2014 good), and consider whether the offline deep-link behavior (rendering a notice on a route you have no cached chunk for) needs anything beyond \"the shell opens and says offline\" \u2014 it does not, and the acceptance criterion wording (\"renders an offline notice\") should be read narrowly so it doesn't pull in route-level fallbacks.\n\n3. **What it costs to keep.** Every future change to asset delivery, chunking, or the reload mechanism (`lazyPage.ts`) must reason about what the worker has cached and when a new worker takes control. The kill switch is a second standing piece: a branch in static delivery plus documentation that must stay true, and \u2014 the real cost \u2014 nothing tells anyone when the switch is left on or stops working.\n\n4. **What it forecloses.** A worker controlling the page makes future changes to the load/reload flow harder to reason about, since the worker intercepts fetches before any code change can. The \"never cache /api\" rule must survive every future refactor of the worker generation. Otherwise: none identified.\n\n5. **Findings**\n\n- Category: proportionality\n- Severity: low\n- Finding: The offline deep-link criterion could be read as requiring per-route offline rendering, which would pull lazy chunks and user-data-free variants of screens into the worker's responsibility \u2014 a much larger standing mechanism than the problem needs.\n- Suggestion: Define the offline behavior as exactly one thing: the start shell with an offline notice. Any deep link that lacks a cached chunk gets the same shell, not a route-specific fallback.\n\n- Category: existence\n- Severity: low\n- Finding: The kill switch (a swappable self-unregistering worker in static delivery) is a second permanent mechanism added on day one for a failure that has not occurred and is recoverable by clearing site data on a device the user owns.\n- Suggestion: Ship it only if it is one branch on a single constant in `static-delivery.ts` with no config surface; if it wants more than that, defer it until a release ever needs it.\n\n- Category: proportionality\n- Severity: low\n- Finding: Option 3 (workbox with runtime caching defaults) is rejected for the right reason from this pass's view too: runtime caching of unlisted responses is precisely the standing mechanism that would eventually hold user data on the device.\n- Suggestion: Option 2 as scoped, with the worker generated to an explicit file list per build.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "Yes. I would choose option 2 because the offline start page needs a service worker, and the existing manifest can continue to handle app metadata.\n\n**Smallest thing that would do**  \nUse one small worker whose precache list comes from the production build and includes only the data-free shell and versioned assets, including lazy chunks. Serve the self-unregistering worker through existing static delivery and share one install action across More and Settings.\n\n**What it costs to keep**  \nThe release process owns the precache list and its coordination with the existing one-time reload. Whoever operates static delivery owns the rollback switch.\n\n**What it forecloses**  \nThe shell and precached assets must remain independent of user data. Personalizing the initial HTML would require a separate offline shell.\n\nNo findings.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-09-11-pwa",
+    "at": "2026-12-09T08:03:20.904064+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "approve"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=approve"
+  }
+}
