@@ -11,6 +11,7 @@ import { useExternalTasks } from "../../hooks/useExternalTasks";
 import { useProjects } from "../../hooks/useProjects";
 import { items, folds, watcherItem, qcOf, renderInbox, task7, projA, board } from "./AssistantItems.watcher.fixtures";
 
+vi.mock("../../hooks/useReminderMail", () => { const r = { isPending: false, data: undefined }; return { useReminderMail: () => r }; });
 vi.mock("../../lib/itemsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/itemsApi")>();
   return { ...actual, fetchAssistantItems: vi.fn(), approveItem: vi.fn(), declineItem: vi.fn() };
@@ -52,7 +53,7 @@ describe("a watcher's proposed answer (WU 12) - reads", () => {
     items.mockResolvedValue({ items: [watcherItem()] });
     renderInbox();
     await waitFor(() => expect(items).toHaveBeenCalled());
-    await screen.findByTestId("inbox-empty");
+    await screen.findByTestId("inbox-skeleton"); // FR-01.64: the page waits for the task list; it does not claim "clear"
     expect(screen.queryByTestId("inbox-assistant-item-item-w")).toBeNull();
     expect(screen.getByTestId("inbox-header-count").textContent).toBe("(0 open)");
   });

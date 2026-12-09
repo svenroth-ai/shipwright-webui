@@ -17,6 +17,7 @@
  * the action forms (TriageActionDialogs). The body reuses the Inbox's layout.
  */
 
+import { Skeleton } from "../components/common/Skeleton";
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -47,7 +48,7 @@ import { useForgetDraftsOnLeave } from "../lib/useDraft";
 const TILE_LABEL = { none: null, attn: "Critical + High", prog: "In progress" } as const;
 
 export default function TriagePage() {
-  const { data: projects = [], isSuccess: projectsLoaded } = useProjects();
+  const { data: projects = [], isSuccess: projectsLoaded, isLoading: projectsLoading } = useProjects();
   const navigate = useNavigate();
   const [activeProjectId, setScopeProjectId] = useState<string | null>(null); // own scope, not the Board's
   const { setActiveProjectId } = useProjectFilter();
@@ -148,7 +149,9 @@ export default function TriagePage() {
           <div className="inbox-body flex min-h-0 flex-1">
             <div className="inbox-scroll sb-on-dark min-w-0 flex-1 overflow-y-auto pt-4 pb-10 md:pt-6">
               <div className="page-container density-surface inbox-column triage-column">
-                {realProjects.length === 0 ? (
+                {projectsLoading ? (
+                  <Skeleton rows={4} label="Loading triage" testId="triage-skeleton" />
+                ) : realProjects.length === 0 ? (
                   <p className="text-sm text-[var(--muted)]" data-testid="triage-no-projects">
                     No projects registered. Add a project on the Projects page first.
                   </p>
@@ -176,6 +179,9 @@ export default function TriagePage() {
                         setSearch("");
                       }}
                     />
+                    {allEntries.length === 0 && statuses.some((s) => s.isLoading) && (
+                      <Skeleton rows={4} label="Loading triage" testId="triage-skeleton" />
+                    )}
                     <TriageGroupList
                       groups={model.groups}
                       groupBy={view.groupBy}

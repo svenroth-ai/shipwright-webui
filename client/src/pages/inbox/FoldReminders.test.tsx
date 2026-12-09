@@ -15,6 +15,7 @@ import { useFoldReminders } from "./FoldReminders";
 import { fetchFoldReminders, learningKeys } from "../../lib/learningsApi";
 import { ApiError } from "../../lib/externalApi";
 
+vi.mock("../../hooks/useReminderMail", () => { const r = { isPending: false, data: undefined }; return { useReminderMail: () => r }; });
 vi.mock("../../lib/learningsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/learningsApi")>();
   return { ...actual, fetchFoldReminders: vi.fn() };

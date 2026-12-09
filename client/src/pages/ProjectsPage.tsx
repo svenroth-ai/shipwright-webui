@@ -19,6 +19,7 @@
  * DO-NOT #12 (never write run_config), rule 1 (never spawn Claude), rule 23
  * (never touch state/boardColumn): this page is a pure read-only observer.
  */
+import { Skeleton } from "../components/common/Skeleton";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
@@ -154,19 +155,7 @@ export default function ProjectsPage() {
         <div className={compact ? "board-stone projects-ground" : "contents"}>
           <div className="page-container projects-container w-full">
             {isLoading ? (
-              <div className="log-gallery">
-                {[1, 2, 3, 4].map((i) => (
-                  <div
-                    key={i}
-                    className="animate-pulse"
-                    style={{
-                      height: "168px",
-                      background: "var(--color-muted-bg)",
-                      borderRadius: "16px",
-                    }}
-                  />
-                ))}
-              </div>
+              <Skeleton rows={4} kind="tile" className="log-gallery" label="Loading projects" testId="projects-skeleton" />
             ) : projectsError ? (
               // FR-01.01 triage trg-0f040744 finding 1 — a failed load is not
               // the same claim as "you have zero projects".

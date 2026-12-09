@@ -31,9 +31,10 @@ function baseProps() {
 
 describe("TaskBoardBody", () => {
   // @covers FR-01.01
-  it("shows Loading… while isLoading, before any other branch", () => {
+  it("shows the board skeleton while isLoading, before any other branch", () => {
     render(<TaskBoardBody {...baseProps()} isLoading tasksError />);
-    expect(screen.getByText("Loading…")).toBeInTheDocument();
+    expect(screen.getByTestId("board-skeleton")).toBeInTheDocument();
+    expect(screen.queryByTestId("task-board-load-error")).toBeNull();
   });
 
   // @covers FR-01.01 — trg-0f040744 finding 1

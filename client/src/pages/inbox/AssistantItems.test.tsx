@@ -15,6 +15,7 @@ import { approveItem, fetchAssistantItems, type AssistantItemView } from "../../
 import { fetchFoldReminders } from "../../lib/learningsApi";
 import { ApiError } from "../../lib/externalApi";
 
+vi.mock("../../hooks/useReminderMail", () => { const r = { isPending: false, data: undefined }; return { useReminderMail: () => r }; });
 vi.mock("../../lib/itemsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/itemsApi")>();
   return { ...actual, fetchAssistantItems: vi.fn(), approveItem: vi.fn(), declineItem: vi.fn() };

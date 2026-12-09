@@ -13,6 +13,7 @@ import InboxPage from "../InboxPage";
 import { approveItem, declineItem, fetchAssistantItems, type AssistantItemView } from "../../lib/itemsApi";
 import { installViewport } from "../../test/viewport";
 
+vi.mock("../../hooks/useReminderMail", () => { const r = { isPending: false, data: undefined }; return { useReminderMail: () => r }; });
 vi.mock("../../lib/itemsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/itemsApi")>();
   return { ...actual, fetchAssistantItems: vi.fn(), approveItem: vi.fn(), declineItem: vi.fn() };

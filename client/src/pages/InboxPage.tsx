@@ -29,6 +29,7 @@
  * groups foldable + reorderable (remembered in localStorage), same body box as
  * the Triage page.
  */
+import { Skeleton } from "../components/common/Skeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Plus } from "lucide-react";
@@ -44,6 +45,7 @@ import { countByFilter, filterGroups, type InboxFilter } from "./inbox/inboxRowM
 import { NewReminderDialog } from "../components/reminders/NewReminderDialog";
 import { ReminderBanners } from "./inbox/ReminderBanners";
 import { MailFailedBanner } from "./inbox/MailFailedBanner";
+import { useReminderMail } from "../hooks/useReminderMail";
 import { FoldReminders, useFoldReminders } from "./inbox/FoldReminders";
 import { AssistantItems, useAssistantItems } from "./inbox/AssistantItems";
 import { AssistantItemDialog } from "../components/assistant-items/AssistantItemDialog";
@@ -84,6 +86,7 @@ export default function InboxPage() {
   );
   // Assistant learnings waiting for a fold (assistant-sessions WU 10): not tied to a project, shown above the groups.
   const folds = useFoldReminders();
+  const mail = useReminderMail(); // the failed-mail banner sits above the rows: the skeleton waits for it too
   // What assistants wait on (assistant-sessions WU 6): Leadwright's open items, never the fold reminders counted above.
   const assistantItems = useAssistantItems();
   // A watcher's proposed answer (WU 12 rework) is not in the "Your assistants" group: it is placed in the session's
@@ -93,7 +96,8 @@ export default function InboxPage() {
   // Watchers are placed (and counted) once the task list is known: an unknown task would put them in Unassigned for one read.
   const placeable = useMemo(() => (tasksLoading || watchers.length === 0 ? NO_WATCHERS : watchers), [tasksLoading, watchers]);
   const openCount = sessionCount + reminders.entries.length + folds.reminders.length + otherItems.length + placeable.length;
-  const isLoading = sessionsLoading || reminders.isLoading;
+  // Every source that renders above or among the rows: the skeleton stands until all have answered, so the rows never jump (FR-01.64).
+  const isLoading = sessionsLoading || tasksLoading || reminders.isLoading || assistantItems.isPending || folds.isPending || mail.isPending;
   const nameOf = (id: string): string => projectsById.get(id)?.name ?? id;
   const { ui: reminderUi, startModal } = useReminderActions();
   const [newOpen, setNewOpen] = useState(false);
@@ -223,12 +227,8 @@ export default function InboxPage() {
         <div className="inbox-body flex min-h-0 flex-1">
           <div className="inbox-scroll sb-on-dark min-w-0 flex-1 overflow-y-auto pt-4 pb-10 md:pt-6">
             <div className="page-container density-surface inbox-column" data-testid="inbox-list-column" data-stack={withPanel ? undefined : ""}>
-              {isLoading && (
-                // on-photo-legibility: rides bare on the photo → flipping `--muted`.
-                <div className="text-sm" style={{ color: "var(--muted)" }}>
-                  Loading…
-                </div>
-              )}
+              {isLoading && <Skeleton rows={3} label="Loading inbox" testId="inbox-skeleton" />}
+              {!isLoading && (<>
 
               {/* What is wrong with the reminder answer, never as "nothing due" (mockup page 06). */}
               <ReminderBanners problems={reminders.problems} nameOf={nameOf} onRetry={reminders.refetch} />
@@ -272,6 +272,7 @@ export default function InboxPage() {
                   onOpenWatcher={(id) => setSelected(`a:${id}`)}
                 />
               )}
+              </>)}
               {/* A sibling of the rows: a portal bubbles React events up the tree, and a row's click would reopen it. */}
               {openWatcher !== undefined && <AssistantItemDialog item={openWatcher} onClose={() => setSelected(null)} />}
             </div>

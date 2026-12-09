@@ -19,6 +19,9 @@ import {
   makeTask,
 } from "./inbox/__fixtures__/inbox-fixtures";
 
+vi.mock("../components/assistant-items/useAssistantItems", () => { const r = { items: [], error: null, isPending: false, unread: false, readAt: 0 }; return { useAssistantItems: () => r }; });
+vi.mock("./inbox/FoldReminders", async (o) => { const r = { reminders: [], error: null, isPending: false }; return { ...(await o<typeof import("./inbox/FoldReminders")>()), useFoldReminders: () => r }; });
+vi.mock("../hooks/useReminderMail", () => { const r = { isPending: false, data: undefined }; return { useReminderMail: () => r }; });
 vi.mock("../hooks/useExternalInbox", () => ({ useExternalInbox: vi.fn() }));
 vi.mock("../hooks/useExternalTasks", () => ({ useExternalTasks: vi.fn() }));
 // reminders-webui W3: the page also reads what is due; these tests are about the session entries, so nothing is due.

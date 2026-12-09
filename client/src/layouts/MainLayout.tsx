@@ -15,6 +15,7 @@ import { useInputMode, useWidthClass } from '../hooks/useWidthClass';
 import { useDensity } from '../hooks/useDensity';
 import { useListKeyboardNav } from '../hooks/useListKeyboardNav';
 import { useKeyboardViewportFit } from '../hooks/useKeyboardViewportFit';
+import { useRouteEnterMotion } from '../hooks/useRouteEnterMotion';
 
 export function MainLayout() {
   const { data: inbox = [] } = useExternalInbox();
@@ -39,6 +40,8 @@ export function MainLayout() {
   // mounted; rows opt in with `data-nav-item`. No per-page binder needed.
   const { density } = useDensity();
   const contentRef = useRef<HTMLElement | null>(null);
+  // FR-01.64: the one page transition - phone, into / out of a pushed screen; none under reduced motion.
+  useRouteEnterMotion(location.pathname, isPhone, () => contentRef.current?.querySelector<HTMLElement>('.scene-fore') ?? null);
   useListKeyboardNav({ containerRef: contentRef, itemSelector: '[data-nav-item]' });
 
   // The alert: waiting entries PLUS due reminders and expired parked triage (reminders-webui W3).

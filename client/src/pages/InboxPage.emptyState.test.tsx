@@ -25,9 +25,12 @@ vi.mock("../hooks/useReminders", async (orig) => ({
   ...(await orig<typeof import("../hooks/useReminders")>()),
   useRemindersDue: vi.fn(() => ({ data: { projects: [] }, isLoading: false, isError: false, refetch: vi.fn() })),
 }));
+vi.mock("../hooks/useReminderMail", () => { const r = { isPending: false, data: undefined }; return { useReminderMail: () => r }; });
 vi.mock("../hooks/useProjects", () => ({
   useProjects: vi.fn(() => ({ data: [], isLoading: false })),
 }));
+vi.mock("../components/assistant-items/useAssistantItems", () => { const r = { items: [], error: null, isPending: false, unread: false, readAt: 0 }; return { useAssistantItems: () => r }; }); // FR-01.64: the Inbox waits for every source
+vi.mock("./inbox/FoldReminders", async (o) => { const r = { reminders: [], error: null, isPending: false }; return { ...(await o<typeof import("./inbox/FoldReminders")>()), useFoldReminders: () => r }; });
 vi.mock("../hooks/useLaunchTask", () => ({
   useLaunchTask: vi.fn(() => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false })),
 }));

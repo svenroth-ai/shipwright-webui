@@ -2,6 +2,7 @@
 @import "highlight.js/styles/github-dark.css";
 @import "./styles/weather-deck.css"; /* Weather-Deck tokens + @theme + scene (A03) */
 @import "./styles/motion.css";       /* motion tokens + reduced-motion floor + earned keyframes (A20) */
+@import "./styles/skeleton.css";     /* loading placeholders for the network lists (FR-01.64) */
 @import "./styles/on-photo.css";     /* glass surfaces + .on-photo flip/reset (A03) */
 @import "./styles/type-scale.css";   /* 6-step type scale + PageHead/.mc-top chrome (A05) */
 @import "./styles/md-editor.css";    /* SmartViewer markdown editor elements: table / task list / mermaid (FR-01.35) */
