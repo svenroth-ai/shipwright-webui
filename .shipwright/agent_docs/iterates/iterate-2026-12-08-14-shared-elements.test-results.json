@@ -143,6 +143,10 @@
       {
         "path": "client/src/styles/org-panels.css",
         "reason": "The Org card secondary button keeps its 44px minimum height and drops only its own 14px font size, so the shared touch size applies (operator decision 10: same element, same UI)."
+      },
+      {
+        "path": "client/src/components/shipslog/LogEntryRows.tsx",
+        "reason": "The Ship's Log session state chip keeps its lb-chip line and gains the shared session-state class and word span, so a phone or tablet shows the state like the board (spec item 2)."
       }
     ]
   }

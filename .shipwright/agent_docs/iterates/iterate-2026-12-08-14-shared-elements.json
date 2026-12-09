@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-08-14-shared-elements",
-  "date": "2026-12-09T08:48:41.116463Z",
+  "date": "2026-12-09T08:52:31.814693Z",
   "event_at": "2026-12-09T07:04:31.462502+00:00",
   "type": "change",
   "complexity": "medium",
@@ -117,6 +117,10 @@
     {
       "path": "client/src/styles/org-panels.css",
       "reason": "The Org card secondary button keeps its 44px minimum height and drops only its own 14px font size, so the shared touch size applies (operator decision 10: same element, same UI)."
+    },
+    {
+      "path": "client/src/components/shipslog/LogEntryRows.tsx",
+      "reason": "The Ship's Log session state chip keeps its lb-chip line and gains the shared session-state class and word span, so a phone or tablet shows the state like the board (spec item 2)."
     }
   ],
   "exemptions": {
