@@ -63,3 +63,12 @@ External (glm, openai): approve. Internal architecture reviewer: revise (not rej
 | Hardcoded colour fallback in the install steps | accepted-and-fixed |
 | Test for missing worker support did not test the guard | accepted-and-fixed |
 | Two over-long comment lines | accepted-and-fixed |
+
+## External-Code-Review-Findings (glm approve, openai revise)
+
+| Finding | Disposition |
+|---|---|
+| A stale tab can load a retired immutable screen file from the browser's HTTP cache (warm because the old worker precached it) and never reload | rejected-with-reason: this is how a stale tab behaved before the worker (it keeps running its own, coherent old version); the tab is told once when the new worker installs and offers Reload, and the next visit is network-first. Revalidating every file on each visit was judged the worse trade |
+| Shell hash is not checked against the asset list while an install overlaps a promote | deferred (low in practice, same as the internal finding) |
+| The precache list must not contain /api files | accepted-and-fixed: files under api/ are skipped, unit test added |
+| matchMedia override in a test not restored | accepted-and-fixed |

@@ -60,9 +60,13 @@ describe("Install as app", () => {
     renderMore();
     const real = window.matchMedia;
     window.matchMedia = ((q: string) => ({ ...real(q), matches: q === "(display-mode: standalone)" })) as typeof window.matchMedia;
-    cleanup();
-    render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><MorePage /></QueryClientProvider></MemoryRouter>);
-    expect(screen.queryByRole("button", { name: "Install as app" })).toBeNull();
+    try {
+      cleanup();
+      render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><MorePage /></QueryClientProvider></MemoryRouter>);
+      expect(screen.queryByRole("button", { name: "Install as app" })).toBeNull();
+    } finally {
+      window.matchMedia = real;
+    }
   });
 
   it("where the browser has a prompt, More and Settings ask the browser", async () => {

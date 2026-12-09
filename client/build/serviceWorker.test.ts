@@ -22,6 +22,7 @@ beforeEach(() => {
   put('icon-192.png', 'i');
   put('manifest.json', '{}');
   put('splash/390x844x3-p.png', 's');
+  put('api/leak.json', '{}');
   put('.delivery.json', '{}');
 });
 afterEach(() => fs.rmSync(dist, { recursive: true, force: true }));

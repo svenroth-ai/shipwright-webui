@@ -24,7 +24,7 @@ export async function listPrecache(distDir) {
   for (const file of await listFiles(distDir)) {
     const rel = path.relative(distDir, file).split(path.sep).join('/');
     if (SKIP.test(rel) || rel === SW_NAME || rel.split('/').some((seg) => seg.startsWith('.'))) continue;
-    if (rel.startsWith('splash/')) continue;
+    if (rel.startsWith('splash/') || rel === 'api' || rel.startsWith('api/')) continue; // the worker never answers /api, so it never stores it
     const hash = createHash('sha256').update(await fsp.readFile(file)).digest('hex');
     if (rel === 'index.html') entries.push({ url: '/', revalidate: true, hash });
     else entries.push({ url: `/${rel}`, revalidate: !rel.startsWith('assets/'), hash });
