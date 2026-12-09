@@ -114,7 +114,7 @@ describe("askUserQuestionSummary — safe getter", () => {
   });
 });
 
-describe("parseSessionJsonl — iterate-3 new variants (FR-03.50)", () => {
+describe("parseSessionJsonl — iterate-3 new variants", () => {
   it("parses system event as kind='system' with content + subtype", () => {
     const raw = {
       type: "system",

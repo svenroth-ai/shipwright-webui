@@ -1,5 +1,5 @@
 /*
- * markdownTiptap.test.ts — the serialization SPIKE (FR-01.34).
+ * markdownTiptap.test.ts — the serialization SPIKE (FR-01.35).
  *
  * Proves the tiptap-markdown init/serialize wiring works in jsdom and that the
  * round-trip is STABLE (idempotent) for StarterKit prose, plus the lossy-construct

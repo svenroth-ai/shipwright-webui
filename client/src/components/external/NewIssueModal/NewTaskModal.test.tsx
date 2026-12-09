@@ -6,7 +6,7 @@
  *   - Phase dropdown renders with first phase as default.
  *   - AutonomyToggle gating (supports_autonomy phase only).
  *   - Adopt-phase gate (adopted project hides Adopt option).
- *   - FR-03.21 baseline: no priority/domain/etc. fields when modal_fields omits them.
+ *   - Baseline: no priority/domain/etc. fields when modal_fields omits them.
  *   - Required + Advanced parameter sections layout (P2: required outside collapsible).
  */
 
@@ -77,7 +77,7 @@ describe("NewTaskModal — rendering", () => {
     expect(screen.queryByTestId("autonomy-toggle")).toBeNull();
   });
 
-  it("no priority field when modal_fields omits leadwright (FR-03.21 baseline)", () => {
+  it("no priority field when modal_fields omits leadwright (baseline)", () => {
     renderModal({ action: TASK_ACTION });
     expect(screen.queryByTestId("new-issue-priority-select")).toBeNull();
     expect(screen.queryByTestId("new-issue-domain-input")).toBeNull();

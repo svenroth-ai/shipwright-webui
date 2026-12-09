@@ -132,7 +132,7 @@ describe("EMBEDDED_TERMINAL_PALETTE — TUI escape-sequence fixtures (AC-2 fixtu
 });
 
 // @covers FR-01.28
-describe("LIGHT_PALETTE — WCAG AA contrast (light-mode readability, FR-01.44)", () => {
+describe("LIGHT_PALETTE — WCAG AA contrast (light-mode readability, FR-01.28)", () => {
   const p = LIGHT_PALETTE;
 
   it("foreground vs background ≥ AA (4.5:1) — primary legibility on the light bg", () => {

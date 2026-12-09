@@ -62,7 +62,7 @@ function themeBg(page: Page): Promise<string | undefined> {
   );
 }
 
-test.describe("FR-01.44 — terminal appearance", () => {
+test.describe("FR-01.28 — terminal appearance", () => {
   // Playwright gives each test a fresh browser context → localStorage starts
   // empty → default appearance is `auto`, which (with no Claude light theme
   // in the isolated E2E home) resolves to dark. No per-test reset needed; an

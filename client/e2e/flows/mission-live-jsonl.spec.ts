@@ -143,7 +143,7 @@ test.describe("FR-01.66 — Mission tab live from the JSONL", () => {
   });
 
   // @covers FR-01.66
-  test("a campaign orchestrator session: windowed stage + progress line (FR-01.67 AC2/AC3)", async ({
+  test("a campaign orchestrator session: windowed stage + progress line (FR-01.66)", async ({
     page,
   }) => {
     const slug = `wow-usability-${Date.now()}`;

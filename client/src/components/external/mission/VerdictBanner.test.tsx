@@ -34,7 +34,6 @@ describe("VerdictBanner", () => {
     expect(banner).toHaveAttribute("aria-label", expect.stringContaining("GATE HOLD"));
   });
 
-  // @covers FR-01.66
   // There is deliberately no `neutral` variant to test — retired
   // iterate-2026-08-13-mission-mobile-visual. OperationCard renders no
   // banner at all for a neutral verdict; see OperationCard.test.tsx.

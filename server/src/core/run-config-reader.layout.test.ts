@@ -60,7 +60,6 @@ describe("readRunConfig - where the run config lives (release 0.38.0)", () => {
   });
 
   // @covers FR-01.03
-  // @covers FR-01.03
   it("serves the last-good read of the old place when the new place is briefly busy right after a migration", async () => {
     expect((await readRunConfig(ROOT, fsWith({ [OLD_PATH]: FIXTURE_RAW }).deps)).status).toBe("ok");
     const { deps } = fsWith({ [NEW_PATH]: FIXTURE_RAW, [OLD_PATH]: STUB }, NEW_PATH);

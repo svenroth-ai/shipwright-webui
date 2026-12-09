@@ -110,7 +110,7 @@ describe("campaignsApi: launchCampaignRun", () => {
 });
 
 // @covers FR-01.33
-describe("campaignsApi: launchCampaignStepRun (FR-01.36)", () => {
+describe("campaignsApi: launchCampaignStepRun (FR-01.33)", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("POSTs { campaignStep: { slug, stepId } } to the task launch endpoint", async () => {
