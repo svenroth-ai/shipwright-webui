@@ -131,6 +131,10 @@
     },
     "declared_removals": [
       {
+        "path": ".shipwright/planning/01-adopted/spec.md",
+        "reason": "the FR-01.38 table row of main is kept word for word with one sentence of this unit appended (checked by string comparison), so only the line differs"
+      },
+      {
         "path": "client/e2e/flows/campaign-worktree-state.spec.ts",
         "reason": "assertions on the always-shown campaign card (added by 710) are rewritten to the one-line campaign strip that replaces it in this unit; every state it checked is still checked"
       }
@@ -138,7 +142,7 @@
   },
   "source_state": {
     "run_id": "iterate-2026-12-08-2-board-desk",
-    "commit": "138cafb115d71fd8d4220e89e0dbb5e7f35e8083",
+    "commit": "ad8be29503eb65d06c5e8d3e83d63baaae5bcad3",
     "dirty": false,
     "base": null,
     "release": null
