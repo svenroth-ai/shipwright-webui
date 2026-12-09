@@ -105,7 +105,6 @@ describe("ModalShell", () => {
   // (New Task / Plain "pure Claude" / Iterate / Pipeline / Generic) renders through
   // THIS shell, so pinning the surface here is what covers all of them. The
   // secondary copy must be --body (>=4.5:1), never the old --color-muted (~4.0:1).
-  // @covers FR-01.38
   it("renders the grey-beige form surface and dark secondary copy (not the yellow beige)", () => {
     render(
       <ModalShell
