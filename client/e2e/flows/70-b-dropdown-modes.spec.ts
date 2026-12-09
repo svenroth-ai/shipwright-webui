@@ -52,7 +52,7 @@ test.describe("Flow B — Create-menu dropdown and mode switching", () => {
     // AutonomyToggle is visible (guided + autonomous radios).
     const autonomyGroup = modal.getByRole("radiogroup", { name: "Autonomy" });
     await expect.soft(autonomyGroup).toBeVisible();
-    // Phase select is absent in pipeline mode (FR-03.72).
+    // Phase select is absent in pipeline mode.
     await expect(page.getByTestId("new-issue-phase-select")).toHaveCount(0);
 
     // Close the modal.

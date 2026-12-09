@@ -1,4 +1,3 @@
-// @covers FR-01.30
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 

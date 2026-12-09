@@ -40,7 +40,7 @@ beforeEach(() => {
 });
 
 // @covers FR-01.66
-describe("useMissionLive — campaign poll enablement (FR-01.67 AC3)", () => {
+describe("useMissionLive — campaign poll enablement (FR-01.66)", () => {
   it("a `campaign: <slug>` title ENABLES useCampaigns and threads the payload in", () => {
     const { result } = renderHook(() =>
       useMissionLive(task({ title: "campaign: wow-usability" }), ""),

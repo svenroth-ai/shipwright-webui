@@ -51,8 +51,9 @@ function renderPage() {
 
 describe("TaskBoardPage", () => {
 
-  // @covers FR-01.51 — the empty board's "New task" opens the New Task dialog
+  // FR-01.51 — the empty board's "New task" opens the New Task dialog
   // (the plain-session action), never the Intent Wizard.
+  // @covers FR-01.51
   it("empty-state New task opens the New Task dialog", async () => {
     server.use(
       http.get("/api/external/tasks", () => HttpResponse.json({ tasks: [] })),
@@ -89,8 +90,9 @@ describe("TaskBoardPage", () => {
     expect(screen.queryByTestId("task-board-load-error")).toBeNull();
   });
 
-  // @covers FR-01.01 — trg-0f040744 finding 1: "broken" and "nothing here"
+  // FR-01.01 — trg-0f040744 finding 1: "broken" and "nothing here"
   // must not look identical.
+  // @covers FR-01.01
   it("renders a distinct load-error state (not the onboarding empty state) when the tasks fetch fails", async () => {
     server.use(http.get("/api/external/tasks", () => HttpResponse.json({ error: "boom" }, { status: 500 })));
     renderPage();
@@ -122,11 +124,12 @@ describe("TaskBoardPage", () => {
     expect(await screen.findByTestId("task-board-empty")).toBeInTheDocument();
   });
 
-  // @covers FR-01.01 — external plan review finding
+  // FR-01.01 — external plan review finding
   // (iterate-2026-09-26-runtime-badge-and-leads-gate): the Claim filter
   // toggle disappears on a confirmed absent org-chart presence, but its own
   // filter state must not silently keep applying with no visible control
   // left to turn it off.
+  // @covers FR-01.01
   it("clears an already-active claim filter the moment org-chart presence resolves to absent, instead of leaving it stuck", async () => {
     server.use(
       http.get("/api/external/tasks", () =>

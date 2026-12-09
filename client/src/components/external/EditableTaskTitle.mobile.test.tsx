@@ -63,7 +63,7 @@ describe("EditableTaskTitle — compact (tablet + phone) disclosure", () => {
     expect(content.querySelector("script")).toBeNull();
   });
 
-  // @covers iterate-2026-09-06-tablet-ipad-ux-pass — the same tap-to-expand
+  // 2026-09-06-tablet-ipad-ux-pass — the same tap-to-expand
   // disclosure now covers iPad-width viewports (768-1023px), not only phone.
   it("tablet (compact but not phone-width): also truncates and opens the tap-to-expand popover", async () => {
     setViewport(true, false);
@@ -95,7 +95,7 @@ describe("EditableTaskTitle — compact (tablet + phone) disclosure", () => {
     expect(screen.getByTestId("task-title-input-edit")).toBeInTheDocument();
   });
 
-  // @covers iterate-2026-09-06-tablet-ipad-ux-pass
+  // 2026-09-06-tablet-ipad-ux-pass
   it("desktop also single-line truncates a long title instead of wrapping unbounded", () => {
     setViewport(false);
     render(<EditableTaskTitle task={task} />);

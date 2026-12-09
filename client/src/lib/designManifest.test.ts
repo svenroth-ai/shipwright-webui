@@ -23,7 +23,7 @@ const MANIFEST = [
   "",
 ].join("\n");
 
-describe("parseDesignManifest — the Screens table (A14, FR-01.58)", () => {
+describe("parseDesignManifest — the Screens table (A14, FR-01.45)", () => {
   // @covers FR-01.45
   it("parses each screen row: number, name, file, status, FRs", () => {
     const screens = parseDesignManifest(MANIFEST);

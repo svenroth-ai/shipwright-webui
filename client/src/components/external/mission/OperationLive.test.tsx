@@ -14,7 +14,7 @@ const story: Paragraph[] = [
   ],
 ];
 
-describe("OperationLive — the middle card tells a story (FR-01.68 AC1)", () => {
+describe("OperationLive — the middle card tells a story (FR-01.66)", () => {
   // @covers FR-01.66
   it("renders paragraphs of prose, not a list of activity lines", () => {
     const { container } = render(<OperationLive paragraphs={story} />);

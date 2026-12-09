@@ -1,4 +1,3 @@
-// @covers FR-01.30
 import { describe, expect, it } from "vitest";
 import { buildBoardModel, type BoardInput } from "./triageBoardModel";
 import { DEFAULT_SORT_STATE } from "./triageFilterSort";

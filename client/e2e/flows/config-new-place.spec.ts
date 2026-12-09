@@ -23,7 +23,6 @@ async function adoptedFlags(request: Parameters<typeof seedProject>[0]): Promise
 
 // @covers FR-01.03
 test.describe("Shipwright settings at the old and the new place", () => {
-  // @covers FR-01.03
   test.afterEach(async ({ request }) => {
     for (const p of seeded) await cleanupProject(request, p);
     seeded = [];

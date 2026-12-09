@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-09-webui-chain",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T03:54:59.571956+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "\"Skip files an open pull request changes\" needs a concrete detection method. The mini-plan never says how the set of open-PR-touched files is obtained (gh CLI? a list supplied by the operator?). If this is done by hand from memory, files will be missed and clean-ups will collide with in-flight PRs, causing merge conflicts or — worse — reverts of tag fixes that another PR already fixed differently.",
+          "suggestion": "Add an explicit step: fetch the open-PR file list via `gh pr list`/`gh pr view --json files` (or take the list from the operator) and save it to the iterate folder as the authoritative skip list, dated.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "Step 5 references a \"traceability collector\" as the verification tool for unbound tags, but the plan doesn't check that it reflects the tag semantics this change uses (e.g., how `@covers` maps to requirement ids, whether renamed tests break its indexing). If the collector keys tests by file/test names, renaming tests in step 3 could make the before/after comparison look like tags were removed rather than renamed.",
+          "suggestion": "Run the collector before any edits, note its output format, and verify renames show up as renames (or accept name churn and compare on criterion coverage rather than raw test identity).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The removal rule requires three independent AI votes (Opus, GPT, GLM) and \"a missing or unclear voice means keep.\" The plan says nothing about when votes are collected, whether the voters see the same evidence packet (the test's source, its reach, the skip/freeze state), or how a \"no\" from one voter is recorded. Inconsistent evidence packets make the votes non-comparable, and `test-chain.md` must show all three votes per removal or the acceptance criterion isn't met.",
+          "suggestion": "Specify: per candidate, assemble an evidence packet (source, imports, grep results for name references), query all three, record each verbatim verdict in `test-chain.md`. Only proceed on 3× remove.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Step 3 edits tags and names in test files. The repo's own tooling (coverage gates, test filters, CI reporters) may key off test names or `@covers` annotations; a rename or tag correction could break a workflow filter or coverage-mapping silently until CI runs.",
+          "suggestion": "After edits, run not just the test suite but the coverage/traceability gates locally before declaring done (the plan implies this in step 5 — make it explicit that name-keyed gates are included, not just green tests).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Classification rule ordering isn't pinned. `uncertain` (reads data/prose files) can overlap `gate_or_hook` and `module_anchored`; two auditors could assign different classes to the same test, which changes removal eligibility (only orphan/candidate are removable — `uncertain` tests are kept). An `uncertain` misread as `candidate` with three remove votes is a wrong deletion.",
+          "suggestion": "State the evaluation order explicitly (orphan → bound → gate_or_hook → uncertain → module_anchored → candidate) in `test-chain.md` so the classification is reproducible.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The plan is appropriately light — static reading, one report, no code changes. The only over-production risk is in scope item 1: \"Report every claim the test does not back\" could tempt a deep rewrite of assertions. Judging \"mostly by title; bodies where doubtful\" is the right proportion; keep it.",
+          "suggestion": "None — the restraint is correct; just note any test where you had to read the body, so the report shows which title↔body mismatches were actually verified rather than skimmed.",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T03:54:59.682935+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n**Category: edge-case — Severity: medium**\n**Finding:** \"Skip files an open pull request changes\" needs a concrete detection method. The mini-plan never says how the set of open-PR-touched files is obtained (gh CLI? a list supplied by the operator?). If this is done by hand from memory, files will be missed and clean-ups will collide with in-flight PRs, causing merge conflicts or — worse — reverts of tag fixes that another PR already fixed differently.\n**Suggestion:** Add an explicit step: fetch the open-PR file list via `gh pr list`/`gh pr view --json files` (or take the list from the operator) and save it to the iterate folder as the authoritative skip list, dated.\n\n**Category: dependency — Severity: medium**\n**Finding:** Step 5 references a \"traceability collector\" as the verification tool for unbound tags, but the plan doesn't check that it reflects the tag semantics this change uses (e.g., how `@covers` maps to requirement ids, whether renamed tests break its indexing). If the collector keys tests by file/test names, renaming tests in step 3 could make the before/after comparison look like tags were removed rather than renamed.\n**Suggestion:** Run the collector before any edits, note its output format, and verify renames show up as renames (or accept name churn and compare on criterion coverage rather than raw test identity).\n\n**Category: edge-case — Severity: medium**\n**Finding:** The removal rule requires three independent AI votes (Opus, GPT, GLM) and \"a missing or unclear voice means keep.\" The plan says nothing about *when* votes are collected, whether the voters see the same evidence packet (the test's source, its reach, the skip/freeze state), or how a \"no\" from one voter is recorded. Inconsistent evidence packets make the votes non-comparable, and `test-chain.md` must show all three votes per removal or the acceptance criterion isn't met.\n**Suggestion:** Specify: per candidate, assemble an evidence packet (source, import […truncated]\n\n[openai] 1. **Approach · High**  \n   **Finding** — Reviewing mostly by title cannot establish whether a test asserts the behavior it claims. A test can name the right criterion and still check only a prerequisite or the happy path.  \n   **Suggestion** — Read the assertions for every claimed criterion and follow shared helpers where the assertion is delegated. Record which parts of the criterion are supported and list unsupported claims explicitly.\n\n2. **Risk · High**  \n   **Finding** — The plan invokes the removal rule but leaves its checks implicit. Two deletions can each appear safe in isolation while together removing the last running test of a module. A green run can also miss an indirect script or configuration reference.  \n   **Suggestion** — Evaluate the full proposed deletion set together. For each deletion, record the reference and lock checks, any source-local paths or globs, and the running tests left for each module reached. Record all three explicit votes for each candidate and keep it if any vote is missing or unclear.\n\n3. **Dependency · Medium**  \n   **Finding** — The verification step omits the required diff coverage gate. The traceability collector also cannot establish which tests actually executed.  \n   **Suggestion** — Run the repository suite, reconcile its execution results with the audit, and run the repository’s diff coverage gate against the intended base. Use the collector to verify tag resolution.\n\n4. **Edge-case · Medium**  \n   **Finding** — “Skip files an open pull request changes” misses the impact on audit conclusions. If an excluded mobile-app PR changes a test, an otherwise eligible criterion may appear uncovered because its claimant was excluded.  \n   **Suggestion** — Identify the open mobile-app campaign PRs and list their affected requirement IDs and tests. Mark conclusions that depend on excluded items as deferred.\n\n5. **Approach · Medium**  \n   **Finding** — The classification step leaves out the required check for kept test […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T03:54:59.826027+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T03:54:59.936995+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

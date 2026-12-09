@@ -71,10 +71,11 @@ describe("RootRoute — board vs First Contact at /", () => {
     expect(screen.queryByTestId("first-contact-stub")).not.toBeInTheDocument();
   });
 
-  // @covers FR-01.51 — the doubt-review case: zero REGISTERED projects, but the
+  // FR-01.51 — the doubt-review case: zero REGISTERED projects, but the
   // user owns genuinely-unassigned tasks (only the synthesized bucket is present).
   // Those tasks are reachable only on the board's "All projects" view, so "/" must
   // stay the board — never strand them on First Contact.
+  // @covers FR-01.51
   it("zero registered projects but unassigned tasks exist → the Task Board", () => {
     mockUseProjects.mockReturnValue(
       projectsState([{ id: UNASSIGNED_PROJECT_ID, synthesized: true }]),
@@ -85,8 +86,9 @@ describe("RootRoute — board vs First Contact at /", () => {
     expect(screen.queryByTestId("first-contact-stub")).not.toBeInTheDocument();
   });
 
-  // @covers FR-01.51 — only the synthesized Unassigned bucket AND no tasks → First
+  // FR-01.51 — only the synthesized Unassigned bucket AND no tasks → First
   // Contact (a stale empty bucket with nothing in it is still a fresh install).
+  // @covers FR-01.51
   it("only the synthesized bucket, no tasks → First Contact", () => {
     mockUseProjects.mockReturnValue(
       projectsState([{ id: UNASSIGNED_PROJECT_ID, synthesized: true }]),
@@ -96,8 +98,9 @@ describe("RootRoute — board vs First Contact at /", () => {
     expect(screen.getByTestId("first-contact-stub")).toBeInTheDocument();
   });
 
-  // @covers FR-01.51 — while the registry is loading, "/" renders the board (its
+  // FR-01.51 — while the registry is loading, "/" renders the board (its
   // own skeleton) — an existing user is NEVER blanked behind the projects fetch.
+  // @covers FR-01.51
   it("loading → the Task Board (no blank for the existing user)", () => {
     mockUseProjects.mockReturnValue(projectsState(undefined));
     mockUseTasks.mockReturnValue(tasksState(undefined));
@@ -106,8 +109,9 @@ describe("RootRoute — board vs First Contact at /", () => {
     expect(screen.queryByTestId("first-contact-stub")).not.toBeInTheDocument();
   });
 
-  // @covers FR-01.51 — a transient fetch error (undefined data) falls back to the
+  // FR-01.51 — a transient fetch error (undefined data) falls back to the
   // board, never redirects an existing user to First Contact.
+  // @covers FR-01.51
   it("errored/undefined registry → the Task Board (no redirect)", () => {
     mockUseProjects.mockReturnValue(projectsState(undefined));
     mockUseTasks.mockReturnValue(tasksState([]));
