@@ -4,9 +4,9 @@
     "date": "2026-12-09",
     "unit": {
       "status": "passed",
-      "passed": 12648,
+      "passed": 12653,
       "skipped": 53,
-      "total": 12701
+      "total": 12706
     },
     "integration": {
       "status": "not_run",
@@ -111,8 +111,8 @@
       "exit_code": 0,
       "tests_run": 143,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--14\\.shipwright\\runs\\iterate-2026-12-08-14-shared-elements\\surface_verification.log",
-      "timestamp": "2026-12-09T00:32:46.269Z",
-      "attempts": 1
+      "timestamp": "2026-12-09T00:51:11.981Z",
+      "attempts": 2
     },
     "declared_removals": [
       {

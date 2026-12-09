@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-08-14-shared-elements",
-  "date": "2026-12-09T00:32:49.114556Z",
+  "date": "2026-12-09T00:57:13.501157Z",
   "event_at": "2026-12-08T23:24:24.599702+00:00",
   "type": "change",
   "complexity": "medium",
@@ -85,8 +85,8 @@
     "exit_code": 0,
     "tests_run": 143,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--14\\.shipwright\\runs\\iterate-2026-12-08-14-shared-elements\\surface_verification.log",
-    "timestamp": "2026-12-09T00:32:46.269Z",
-    "attempts": 1
+    "timestamp": "2026-12-09T00:51:11.981Z",
+    "attempts": 2
   },
   "declared_removals": [
     {
