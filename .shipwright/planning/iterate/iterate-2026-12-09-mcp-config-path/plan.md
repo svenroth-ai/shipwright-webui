@@ -1,0 +1,1 @@
+Goal: A launcher can pass one optional MCP server file, checked like the settings file and added to the session command line; without it nothing changes. | Reason: Assistant work sessions need exactly one named MCP server while every other server stays blocked. | Reference: iterate branch iterate/mcp-config-path

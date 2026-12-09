@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-09-11-pwa",
+  "date": "2026-12-09",
+  "section": "Iterate — feature: installable app",
+  "title": "Installable app: precache-only service worker with kill switch",
+  "context": "The app must install and open its start page offline without ever keeping API answers or user data on the device.",
+  "decision": "A generated worker precaches only the build's own files; no runtime cache; network-first pages; self-removing worker via SHIPWRIGHT_SW_KILL.",
+  "consequences": "A new build replaces the worker on the next visit; a stuck worker is removable from the server; one more cache layer to reason about when delivery or lazyPage changes.",
+  "rationale": "Offline start page and installability need a worker; a hand-written one keeps the cache boundary reviewable.",
+  "rejected": "No worker (no offline page); vite-plugin-pwa/workbox (runtime caching defaults); waiting worker (breaks the one-time reload).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-09-11-pwa-installable-app-service-worker.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

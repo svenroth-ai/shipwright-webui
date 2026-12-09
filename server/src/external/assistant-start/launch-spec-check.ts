@@ -38,6 +38,13 @@
  *     required with the Bash rule; `extraArgs`
  *     is exactly `--strict-mcp-config --setting-sources user` (pinned: a
  *     Leadwright that widens the perimeter needs a WebUI change first);
+ *     `mcpConfigPath` is optional: when present it is an absolute path to a regular file with exactly one name (no symbolic link or junction and no hard link; `settingsPath` keeps its looser check)
+ *     directly inside the task settings folder, checked like `settingsPath`, and
+ *     is never read here; `--strict-mcp-config` stays, so it is the only MCP
+ *     server file a session loads. The WebUI does NOT bound what the servers in that
+ *     file may do or which of their tools `allowedTools` names (`mcp__<server>__<tool>`
+ *     is an admitted plain name): that fence is the launcher's, which is why the file
+ *     must come from the launcher's own settings folder;
  *     every plugin folder is an existing absolute folder;
  *   - `kind` is the task's own kind (a task of the row's kind `wake` is
  *     launched only as `wake`, never as another kind's perimeter);
@@ -78,6 +85,8 @@ export interface LaunchPlan {
   permissionMode: "default" | "dontAsk";
   /** The launch's `lwcli` shim; the session's shell gate rewrites to it, so no PATH entry is set. */
   shimPath?: string;
+  /** Optional MCP server file inside the task settings folder; the CLI gets `--mcp-config <path>` after every other flag. */
+  mcpConfigPath?: string;
   extraArgs: string[];
   pluginDirs: string[];
   env: Record<string, string>;
@@ -89,7 +98,7 @@ export type LaunchSpecCheck = { ok: true; plan: LaunchPlan } | { ok: false; prob
 
 export interface LaunchSpecFsDeps {
   realpath?: (p: string) => Promise<string>;
-  lstat?: (p: string) => Promise<{ isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }>;
+  lstat?: (p: string) => Promise<{ isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean; nlink?: number }>;
   stat?: (p: string) => Promise<{ isDirectory(): boolean }>;
   platform?: NodeJS.Platform;
 }
@@ -183,6 +192,18 @@ export async function checkLaunchSpec(reply: Record<string, unknown>, expect: La
       shimPath = await real(given, "shimPath");
       if (!same(path.dirname(shimPath), settingsDir) || !shimPath.endsWith(".lwcli")) refuse(`shimPath '${shimPath}' is not an .lwcli file inside Leadwright's task settings folder`);
     }
+    // Optional (a launcher older than this field never sends it): one MCP server file, checked like settingsPath. Never read here.
+    let mcpConfigPath: string | undefined;
+    if (reply.mcpConfigPath !== undefined) {
+      const given = plainString(reply.mcpConfigPath, "mcpConfigPath");
+      if (!path.isAbsolute(given)) refuse(`mcpConfigPath '${given}' is not an absolute path`);
+      const mcpStat = await lstat(given).catch(() => refuse(`mcpConfigPath '${given}' does not exist`));
+      if (mcpStat.isSymbolicLink() || !mcpStat.isFile()) refuse(`mcpConfigPath '${given}' is not a regular file`);
+      // A second name (hard link) could let a writer elsewhere rewrite a file Claude Code runs servers from; only this field is held to it.
+      if (mcpStat.nlink !== undefined && mcpStat.nlink > 1) refuse(`mcpConfigPath '${given}' has more than one name (a hard link)`);
+      mcpConfigPath = await real(given, "mcpConfigPath");
+      if (!same(path.dirname(mcpConfigPath), settingsDir)) refuse(`mcpConfigPath '${mcpConfigPath}' is outside Leadwright's task settings folder`);
+    }
     if (allowedTools.includes(BASH_RULE) && shimPath === undefined) refuse("allowedTools has the shell rule, but the reply names no shimPath");
     const extra = reply.extraArgs;
     if (!Array.isArray(extra) || extra.length !== PINNED_EXTRA_ARGS.length || extra.some((v, i) => v !== PINNED_EXTRA_ARGS[i])) {
@@ -237,6 +258,7 @@ export async function checkLaunchSpec(reply: Record<string, unknown>, expect: La
         allowedTools,
         permissionMode: reply.permissionMode as LaunchPlan["permissionMode"],
         ...(shimPath === undefined ? {} : { shimPath }),
+        ...(mcpConfigPath === undefined ? {} : { mcpConfigPath }),
         extraArgs: [...PINNED_EXTRA_ARGS],
         pluginDirs,
         env,

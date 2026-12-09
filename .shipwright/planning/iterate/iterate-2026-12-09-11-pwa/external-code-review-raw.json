@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category: spec \u00b7 Severity: high \u00b7 `client/build/sw-template.js:65`**  \n  **Finding:** `fetch(request)` can reuse a fresh immutable HTTP-cache entry without contacting the server. The worker itself puts old lazy chunks into the HTTP cache when it precaches them. After a deployment, a stale tab can therefore open a screen it has never visited, load the retired chunk successfully, and never trigger `lazyPage.ts` recovery. Both deployment tests assume the request reaches the proxy and simulate recovery by restoring the same old chunk after navigation.  \n  **Suggestion:** Detect a stale document build when it requests a lazy screen and route it through the existing one-time reload. Test with two distinct builds, a warm HTTP cache for the retired chunk, and an assertion that the resulting page runs the second build.\n\n- **Category: bug \u00b7 Severity: medium \u00b7 `client/build/serviceWorker.mjs:41`**  \n  **Finding:** The generator hashes each precache entry but drops those hashes from the worker. If build B is promoted while build A\u2019s worker is installing, the worker can store B\u2019s `/` shell alongside A\u2019s chunks and activate successfully. Until a subsequent update repairs the cache, an offline deep link can receive a shell whose entry script is missing.  \n  **Suggestion:** Include the expected digest for the shell and verify it before activation. Add a test that swaps the shell during installation and confirms the mixed build is rejected.\n\n- **Category: spec \u00b7 Severity: medium \u00b7 `client/build/serviceWorker.mjs:26`**  \n  **Finding:** The precache generator enumerates the entire output directory with a short exclusion list. It does not enforce the requirement that only approved static assets and the shell are cached. A public file copied into the build under `/api/` would be fetched and stored during installation because the worker\u2019s API exclusion applies only to fetch events. The cache-content test compares the cache with the same generated list, so it cannot catch an overly broad list.  \n  **Suggestion:** Build the list from emitted versioned assets and an explicit list of approved public files. Reject excluded paths before making any install-time request and test that an extra `/api/` file is never fetched or stored.\n\n- **Category: test \u00b7 Severity: medium \u00b7 `client/src/pages/MoreInstall.test.tsx:61`**  \n  **Finding:** The installed-mode test replaces `window.matchMedia` directly after the viewport helper captures it. The shown teardown calls the viewport helper\u2019s restore function and `vi.restoreAllMocks()`, but the direct assignment has no independent restoration. This makes test isolation depend on the viewport helper restoring that global, and the later iPhone Settings assertion fails if the override survives because every render then reads as installed.  \n  **Suggestion:** Use `vi.spyOn(window, \"matchMedia\")` or explicitly restore the saved function in `finally`.\n\n**Overall assessment: ship-with-fixes.** The stale-tab requirement fails with a warm HTTP cache, and a deployment during installation can leave the offline shell unusable. Workspace access was blocked, so I could not verify the referenced brief, the isolated-stack results, the first-load budget, or the required visual PASS report from the supplied diff.\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Review\n\nThis is a well-executed unit. The worker is precache-only, network-first with a shell fallback, `/api` and the worker script are excluded, the kill switch is env-driven and tested, and the e2e coverage exercises the hard acceptance criteria (installability errors, offline deep link with no user data, cache contents vs. the generated list, update takeover, stale-tab chunk reload, kill switch). I looked hard for spec gaps and correctness holes; the ones I found are minor.\n\n### Findings\n\n- Category: bug\n  - Severity: low\n  - File: `client/build/sw-template.js` \u2014 `answerFile` fallback line: `return (await caches.match(path, ...)) || fetch(request);`\n  - Finding: On a 502/503/504 (UNREACHABLE) where the file has no stored copy, the fallback re-issues `fetch(request)`, so the proxy gets a second upstream request instead of returning the already-fetched non-2xx response. And when the network itself failed (the catch path), the second `fetch(request)` throws again \u2014 the rejection escapes `respondWith`, which browsers turn into a network error; fine in outcome but it's a double round-trip on the gateway-error path and an uncaught rejection rather than an explicit `Response.error()`.\n  - Suggestion: Capture the fetched response and return it when there is no cached copy; in the catch branch return `Response.error()` explicitly instead of re-fetching.\n\n- Category: test\n  - Severity: low\n  - File: `client/e2e/helpers/sw-proxy.ts` \u2014 `close()`\n  - Finding: `server.close()` does not terminate keep-alive connections; a spec that ends while the page holds an open connection could make `close()` never resolve and hang the test run. Test-infrastructure only.\n  - Suggestion: Track sockets on `server.on('connection')` and `socket.destroy()` them in `close()`, or use `server.closeAllConnections()` (Node \u226518.2).\n\n- Category: edge-case\n  - Severity: low\n  - File: `client/src/components/settings/useSettingsSummaries.ts:35`\n  - Finding: The `install-app` summary line is added unconditionally even when the section is filtered out of the list \u2014 harmless today, but a future caller of `useSettingsSummaries` that renders summaries for all sections would show a summary for a hidden section.\n  - Suggestion: Gate it the same way `visibleSettingsSections` does, or leave as-is given the current single consumer.\n\n### Things checked and found sound\n\n- `/api`, cross-origin, non-GET, the worker itself, and query-string requests are never handled or stored \u2014 covered both in the template and by the vm-based unit test and the e2e cache-contents assertion.\n- The stale-tab-across-a-new-build criterion is properly handled: precached files are network-first, so an old tab gets the server's 404 and `lazyPage.ts`'s one-time reload; there is a dedicated e2e test for the stale (no update-check) case.\n- `showNotice`'s signature change is backward compatible (optional options object), so existing callers aren't broken.\n- The kill switch worker deletes only `shipwright-precache-*` caches, has no fetch handler, and both the server routing and the worker script are unit-tested; the re-registration-while-kill-on behavior is documented in the guide.\n- `createStaticDelivery`'s new second parameter has a default, so existing callers keep working.\n\nThe deferred items (offline banner tied to `navigator.onLine` rather than server reachability, no network timeout on the network-first fetch) are already recorded in the ADR with dispositions and are acceptable to ship without.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-09-11-pwa",
+    "at": "2026-12-09T08:13:55.477112+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

@@ -43,6 +43,7 @@
 @import "./styles/board.css";          /* Task Board on phone and tablet (FR-01.38) */
 @import "./styles/board-strips.css";   /* pipeline and campaign strips (FR-01.38) */
 @import "./styles/board-desk.css";     /* Task Board on the desktop (FR-01.38) */
+@import "./styles/install-app.css";    /* "Install as app" steps in More and Settings (FR-01.38) */
 @import "./styles/touch-elements.css"; /* phone/tablet buttons, state labels, fields, form sheets (FR-01.38) */
 @import "./styles/touch-chrome.css";   /* phone/tablet back arrow, bars, rail, board header (FR-01.38) */
 @import "./styles/touch.css";          /* pointer: coarse - 16px fields, 44px hit areas (FR-01.38) */

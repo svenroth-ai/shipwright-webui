@@ -1,6 +1,6 @@
 /*
  * Undo toast store (FR-01.38). A move happens at once; the toast offers to take
- * it back. A notice is the same toast without Undo. Rendered once by
+ * it back. A notice is the same toast without Undo (it may carry one action button of its own). Rendered once by
  * <ToastRegion/> in the shell.
  */
 export interface UndoToast {
@@ -8,7 +8,14 @@ export interface UndoToast {
   message: string;
   /** Absent on a notice: there is nothing to take back. */
   onUndo?: () => void;
+  /** A notice may carry one button of its own (e.g. "Reload"); it is not an undo. */
+  action?: ToastAction;
   duration: number;
+}
+
+export interface ToastAction {
+  label: string;
+  run: () => void;
 }
 
 export const UNDO_TOAST_MS = 6000;
@@ -27,11 +34,11 @@ export function showUndoToast(options: { message: string; onUndo: () => void; du
   return add(options);
 }
 
-export function showNotice(message: string): number {
-  return add({ message });
+export function showNotice(message: string, options: { action?: ToastAction; duration?: number } = {}): number {
+  return add({ message, ...options });
 }
 
-function add(options: { message: string; onUndo?: () => void; duration?: number }): number {
+function add(options: { message: string; onUndo?: () => void; action?: ToastAction; duration?: number }): number {
   const id = nextId++;
   publish([...toasts, { ...options, id, duration: options.duration ?? UNDO_TOAST_MS }].slice(-MAX_TOASTS));
   return id;

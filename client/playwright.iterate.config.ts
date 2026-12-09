@@ -27,6 +27,8 @@ export default defineConfig({
     baseURL: process.env.BASE_URL || "http://localhost:3848",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
+    // FR-01.38 (unit pwa): never let a service worker register on a stack this config drives (brief section 7).
+    serviceWorkers: "block",
   },
   projects: [
     {

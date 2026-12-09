@@ -1,15 +1,15 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-08T22:50:03.276559+00:00",
-  "provider": "codex",
-  "findings_count": 14,
+  "timestamp": "2026-12-09T10:55:03.982623+00:00",
+  "provider": "openrouter",
+  "findings_count": 5,
   "self_review_fallback_ran": false,
-  "reason": "All findings checked against source, none is a defect: session state as plain coloured word and tablet centred dialog follow the prototype; badge truncation renders as before; SwipeRow logic is already on main; confirm buttons keep 44px via sw-dialog-actions; tablet sheets are not draggable; data-active is absent when off; remaining points optional.",
+  "reason": null,
   "review_mode": "code",
   "marker_schema": 4,
   "verdicts": {
-    "openai": "revise",
-    "glm": "revise"
+    "glm": "revise",
+    "openai": "revise"
   },
   "contradiction": {
     "detected": false,

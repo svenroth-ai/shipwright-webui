@@ -1,0 +1,125 @@
+{
+  "run_id": "iterate-2026-12-09-11-pwa",
+  "date": "2026-12-09T10:33:30.159035Z",
+  "event_at": "2026-12-09T08:26:36.397684+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "prior_source": "history",
+  "branch": "iterate/campaign-mobile-app--11",
+  "spec": ".shipwright/planning/iterate/campaigns/mobile-app/sub-iterates/11-pwa.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-09-11-pwa",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC1 installability errors none and the worker controls the page",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-pwa.spec.ts (installability via the browser's own check, worker controls the page) PASSED"
+      },
+      {
+        "behavior": "AC2 offline deep link opens the shell with a notice and no user data",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-pwa.spec.ts and client/src/components/common/OfflineBanner.test.tsx PASSED"
+      },
+      {
+        "behavior": "AC3 no API response is ever cached",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-pwa.spec.ts (cache content equals the worker list) and client/build/serviceWorker.test.ts PASSED"
+      },
+      {
+        "behavior": "AC4 a new build runs on the next visit and a tab open across it is told once",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-pwa.spec.ts and client/src/lib/serviceWorker.test.ts PASSED"
+      },
+      {
+        "behavior": "AC5 a stale tab reaches the new version when its screen file is gone",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-pwa.spec.ts (both proxy cases) and client/build/serviceWorker.test.ts PASSED"
+      },
+      {
+        "behavior": "AC6 kill switch removes the worker and every cache it made",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-pwa.spec.ts and server/src/test/static-delivery.sw.test.ts PASSED"
+      },
+      {
+        "behavior": "AC7 sw.js and manifest are no-cache and the first-load budget passes",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-pwa.spec.ts, server/src/test/static-delivery.sw.test.ts and the delivery budget gate of the build PASSED"
+      },
+      {
+        "behavior": "install entry on More and Settings with the Share steps on Apple devices, hidden when installed",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-pwa.spec.ts, client/src/pages/MoreInstall.test.tsx and client/src/lib/installApp.test.ts PASSED"
+      },
+      {
+        "behavior": "a build without a worker answers sw.js with 404 and a refused install prompt is handled",
+        "disposition": "tested",
+        "evidence": "server/src/test/static-delivery.sw.test.ts and client/src/lib/installApp.test.ts PASSED"
+      },
+      {
+        "behavior": "AC8 the visual review against the prototype returns PASS",
+        "disposition": "untestable",
+        "reason_code": "requires-manual-visual-judgment",
+        "reason": "the campaign coordinator runs the visual review on the PR head"
+      },
+      {
+        "behavior": "the install steps open as a centred dialog on a tablet and a bottom sheet on a phone",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-pwa.spec.ts (box width, centring, right-aligned Got it) PASSED"
+      },
+      {
+        "behavior": "online but the server answers 502: the stored shell opens and says the server cannot be reached; the Inbox shows one calm line",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-pwa.spec.ts, client/src/components/common/OfflineBanner.test.tsx and client/src/pages/InboxPage.offline.test.tsx PASSED"
+      },
+      {
+        "behavior": "the worker removes itself when /sw.js is gone or a page, and the kill switch's worker is not announced as a new version",
+        "disposition": "tested",
+        "evidence": "client/build/serviceWorker.test.ts, client/src/lib/serviceWorker.test.ts and client/e2e/flows/120-pwa.spec.ts PASSED"
+      },
+      {
+        "behavior": "every Playwright config blocks service workers",
+        "disposition": "tested",
+        "evidence": "client/src/test/playwright-service-worker-block.test.ts PASSED"
+      },
+      {
+        "behavior": "offline or unreachable: the Inbox note sits in a card and the Inbox entry shows no number and no warning mark; entries already loaded keep their count",
+        "disposition": "tested",
+        "evidence": "client/src/pages/InboxPage.offline.test.tsx, client/src/components/shell/TabBar.offline.test.tsx and client/e2e/flows/120-pwa.spec.ts PASSED"
+      },
+      {
+        "behavior": "a redirected or foreign answer to the worker check (captive portal) never removes the worker",
+        "disposition": "tested",
+        "evidence": "client/build/serviceWorker.retire.test.ts PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 15,
+      "tested": 15,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 8,
+      "covered_acs": 8
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e -- 120-pwa 121-pwa-updates 04-settings 117-settings-diag-more 113-mobile-shell 115-top-bar 112-touch 108-standalone-view standalone-doors-and-settings 80-tablet --reporter=line,json",
+    "exit_code": 0,
+    "tests_run": 95,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--11\\.shipwright\\runs\\iterate-2026-12-09-11-pwa\\surface_verification.log",
+    "timestamp": "2026-12-09T10:33:28.000Z",
+    "attempts": 1
+  },
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_shared_infra"
+  ]
+}

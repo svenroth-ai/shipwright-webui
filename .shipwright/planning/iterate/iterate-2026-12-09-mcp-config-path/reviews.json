@@ -1,0 +1,224 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-09-mcp-config-path",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T10:08:33.340476+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T10:17:25.023034+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/assistant-start/launch-spec-check.ts",
+          "line": 196,
+          "finding": "Catalog D (duplication). The new mcpConfigPath block is the third copy of the same check sequence: plainString, then lstat (refusing a link or a non-file), then real(), then same(path.dirname(x), settingsDir). The other two copies are settingsPath at lines 175-179 and shimPath at 188-194. The spec asks for 'the exact same' checks as settingsPath. Three hand-copied blocks satisfy that by copying, not by construction, so the next change to one of them can quietly drift from the others.",
+          "suggestion": "Non-blocking. Extract a local `regularFileInSettingsDir(given, what)` next to `real` that returns the real path, and call it for settingsPath, shimPath (then add the .lwcli suffix check) and mcpConfigPath. It saves about 5 LOC. The refusal texts and all existing assertions stay the same, so the tests stay green.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/launch-spec-check.test.ts",
+          "line": 133,
+          "finding": "The relative-path case accepts either `/not an absolute path|does not exist/`. The cause: `lstat(given)` runs on the relative path, resolved against the server's working folder, before `real()` checks `path.isAbsolute`. So the refusal reason depends on whether a file named task.mcp.json happens to exist in the process cwd. The value is refused either way, but the test does not pin which rule refused it. The settingsPath code has the same ordering.",
+          "suggestion": "Optional. Check `path.isAbsolute(given)` before the lstat in the new block, then tighten the test to /not an absolute path/.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/launch-spec-check.test.ts",
+          "line": 144,
+          "finding": "The link-rejection test returns early and passes when the account cannot create symlinks, which is common on Windows dev machines without Developer Mode. On those machines the 'refuses a link' acceptance case is never exercised, and nothing in the output shows that.",
+          "suggestion": "Use `it.skipIf(!canSymlink)` with a probe done once in beforeAll, so a run without the privilege shows up as skipped and not as passed. Or inject the `lstat` dep (LaunchSpecFsDeps already allows that) and return isSymbolicLink()=true, which makes the case deterministic everywhere.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "server/src/vendor/leadwright/leadwright-cli-contract.json",
+          "line": 255,
+          "finding": "The vendored contract is edited ahead of upstream. It no longer matches the recorded VENDORED_LEADWRIGHT_REVISION (51c880e). This is deliberate: it is documented in leadwright-vendor-revision.ts, and the contract test fails if the next copy from Leadwright drops the field. Until the Leadwright side lands the same wording, though, the 'vendored from revision X' statement is only partly true, and a byte-diff against upstream will show drift.",
+          "suggestion": "Accepted as documented. Make sure a matching Leadwright iterate lands the identical field and wording (the contract test's regexes 'WebUI ships first' and 'ignores an unknown reply field silently' must match the upstream text), then re-vendor and bump the revision.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/assistant-start/launch-spec-check.test.ts",
+          "line": 168,
+          "finding": "The blank line between the last two `it` blocks is missing, unlike the rest of the describe block.",
+          "suggestion": "Add a blank line before `// @covers FR-01.10` at line 169.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T10:25:17.989114+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "Correctness against the spec: mcpConfigPath is optional and absent produces a byte-identical argv (tested). When present, it gets the same lstat link/regular-file check, realpath and direct-parent containment as settingsPath. Non-string, empty, multi-line, null and array values are refused through plainString with the same Refused error class. The file is never read. --mcp-config <path> is appended last, also in resume mode. --strict-mcp-config and the pinned extraArgs are unchanged. The contract documents the field, the WebUI-first rollout and the silent-ignore risk, with no contractVersion bump, which is consistent with the contract's own evolution rule. Security: the new trust surface (MCP servers in the file, and mcp__ tools named in allowedTools) is explicitly assigned to the launcher, and the code comment and contract text both say so. The check-then-launch TOCTOU window equals the existing settingsPath one, so it is not a new finding. All findings are low and non-bl […truncated]"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/external/assistant-start/launch-spec-check.ts",
+          "line": null,
+          "finding": "Claim under doubt: mcpConfigPath can only name a regular, non-link file directly inside the task settings folder — A hard link passes every check. `lstat(given).isSymbolicLink()` is false and `isFile()` is true for a hard link (server/src/external/assistant-start/launch-spec-check.ts:200), and `realpath` returns the path inside the folder, so the `dirname` containment check at :202 passes too. A hard link at `<leadsRoot>/.task-settings/x.mcp.json` whose second name sits in a folder a session can write (its work folder or a writeRoot) lets that session rewrite the MCP file later. Because an MCP file names stdio server commands, the rewrite runs code outside the shell gate at the next start or resume. The contract wording 'a regular file (no link)' in server/src/vendor/leadwright/leadwright-cli-contract.json:60 and the header at launch-spec-check.ts:41 therefore overstate the guarantee. Making the link needs write access to the settings folder, which is the launcher's, so this falls in the same trust class as settingsPath. The defect is only the wording, unless the fix below is cheap.",
+          "suggestion": "Either refuse `nlink > 1` (add `nlink` to the LaunchSpecFsDeps lstat shape and apply it to settingsPath, shimPath and mcpConfigPath alike), or change 'no link' to 'no symbolic link or junction; a hard link is not detected, same trust as settingsPath' in the header and in the contract text.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/external/assistant-start/launch-spec-check.ts",
+          "line": null,
+          "finding": "Claim under doubt: the file the WebUI checked is the file Claude Code loads, and checking reaches nothing outside the folder — (a) Time of check versus time of use: the check (launch-spec-check.ts:199-202) runs before `refreshRowFromDisk`, `claimStartSlot` and the pty spawn (start-route.ts:223-254). A writer in `.task-settings` can swap the file for a symbolic link to any file in that window, and Claude Code follows it. (b) `lstat(given)` runs before both the absolute-path check and the containment check, so a reply naming a `\\\\host\\share\\x.json` UNC path makes the server open an SMB connection, and send its Windows credentials, before the refusal. Both patterns already exist for settingsPath (:176) and shimPath (:190), and both need a compromised launcher or a writer in the settings folder, so this addition does not open them. It does carry them into a file that Claude Code executes rather than just reads.",
+          "suggestion": "A written rebuttal that cites the launcher-trust decision is enough. Optional hardening: test that the path, compared by text alone, lies inside the expected settings folder before any lstat or realpath call, for all three paths.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T10:25:54.880962+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec |",
+          "file": "server/src/external/assistant-start/launch-spec-check.ts:203 (`mcpStat.nlink !== undefined && mcpStat.nlink > 1`)",
+          "line": null,
+          "finding": "The spec says \"apply the exact same path containment, link and regular-file checks as settingsPath\", but this adds a hard-link (`nlink > 1`) refusal that settingsPath does not have. A launcher that legitimately produces its MCP config via a hard link would be refused even though the spec's acceptance criteria only require the settingsPath-identical checks. The contract text in the vendored JSON was likewise widened beyond what the spec asked for.",
+          "suggestion": "Either drop the nlink check to match settingsPath exactly, or get the spec amended to include it. As written, a spec-conforming launcher reply can be rejected.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "server/src/external/assistant-start/launch-spec-check.test.ts (symlink test and hard-link test)",
+          "line": null,
+          "finding": "Both tests `return` early when `symlinkSync`/`linkSync` throws (e.g. no symlink privilege on Windows), silently passing with zero assertions. The injected-lstat test later does pin the rule, so the symlink case is covered, but the first hard-link test (`refuses a file that has a second name`) has no lstat-injection fallback — if `linkSync` fails on the platform, a broken implementation that never checks nlink would pass. Also, an implementation that never refuses anything would pass the early-return path on those platforms.",
+          "suggestion": "Replace the early `return` with an injected-lstat fake for the nlink case (the code already supports `{ lstat }` in the third arg), or at least `console.warn`-skip so CI on such platforms visibly notes the gap.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug |",
+          "file": "server/src/external/assistant-start/launch-spec-check.ts:198–203 — ordering of refusals",
+          "line": null,
+          "finding": "A nonexistent path outside the settings folder is refused with \"does not exist\" (lstat catch) before the containment check, whereas an existing outside path gets \"outside the task settings folder\". The spec's rejection criteria are the same either way (rejected), so this is only a minor inconsistency; but note `lstat(given).catch(() => refuse(...))` returns a value of type `never | undefined`-ish and relies entirely on `refuse` throwing — if `refuse` ever becomes non-throwing, `mcpStat.isFile()` would crash on undefined. The existing shimPath code has the same pattern, so this is consistent, not a new defect — flagged only to confirm it was considered.",
+          "suggestion": "None required; the pattern matches the pre-existing code.  Positives: the absent-case byte-identity is tested (`argv.slice(0,-2)` equals the old argv), the `--strict-mcp-config` pin is asserted, the sentinel tests confirm content is never read or logged, the contract test pins the field, and the no-version-bump rationale is documented. The plan omits `mcpConfigPath` when absent, preserving old callers.  Overall: works and is well tested, but the hard-link check exceeds the spec's \"exact same checks as settingsPath\" and can reject spec-conforming launcher replies — decide to drop it or amend the spec before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/external/assistant-start/launch-spec-check.ts",
+          "line": 203,
+          "finding": "mcpConfigPath` rejects files with more than one hard link, while `settingsPath` accepts them. An absolute path to a regular file directly inside `.task-settings` therefore fails validation if the file has a second name. The specification requires the same checks for both fields, and the new tests and contract text explicitly encode the difference.",
+          "suggestion": "Remove the MCP-only link-count check and update the contract and tests to require the same validation as `settingsPath`. Keep the existing symbolic-link rejection.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/external/assistant-start/launch-spec-check.test.ts",
+          "line": 230,
+          "finding": "The sentinel test only checks the serialized result. It would still pass if the validator read the MCP file and discarded its contents or logged them, violating the explicit no-read and no-log requirement.",
+          "suggestion": "Assert that validation attempts no content reads and that captured logs contain no sentinel content, while still verifying that the valid path is accepted.  Ship-with-fixes. The optional field is wired into the launch command and the rollout is documented, but the extra hard-link restriction needs to match the specified `settingsPath` behavior. SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-09T10:55:03.961415+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Findings:\n\n- Category: spec | Severity: medium\n  File: server/src/external/assistant-start/launch-spec-check.ts:203 (`mcpStat.nlink !== undefined && mcpStat.nlink > 1`)\n  Finding: The spec says \"apply the exact same path containment, link and regular-file checks as settingsPath\", but this adds a hard-link (`nlink > 1`) refusal that settingsPath does not have. A launcher that legitimately produces its MCP config via a hard link would be refused even though the spec's acceptance criteria only require the settingsPath-identical checks. The contract text in the vendored JSON was likewise widened beyond what the spec asked for.\n  Suggestion: Either drop the nlink check to match settingsPath exactly, or get the spec amended to include it. As written, a spec-conforming launcher reply can be rejected.\n\n- Category: test | Severity: low\n  File: server/src/external/assistant-start/launch-spec-check.test.ts (symlink test and hard-link test)\n  Finding: Both tests `return` early when `symlinkSync`/`linkSync` throws (e.g. no symlink privilege on Windows), silently passing with zero assertions. The injected-lstat test later does pin the rule, so the symlink case is covered, but the first hard-link test (`refuses a file that has a second name`) has no lstat-injection fallback — if `linkSync` fails on the platform, a broken implementation that never checks nlink would pass. Also, an implementation that never refuses anything would pass the early-return path on those platforms.\n  Suggestion: Replace the early `return` with an injected-lstat fake for the nlink case (the code already supports `{ lstat }` in the third arg), or at least `console.warn`-skip so CI on such platforms visibly notes the gap.\n\n- Category: bug | Severity: low\n  File: server/src/external/assistant-start/launch-spec-check.ts:198–203 — ordering of refusals\n  Finding: A nonexistent path outside the settings folder is refused with \"does not exist\" (lstat catch) before the containment check, whereas an exi […truncated]\n\n[openai] - **Category:** spec\n- **Severity:** medium\n- **File:** `server/src/external/assistant-start/launch-spec-check.ts:203`\n- **Finding:** `mcpConfigPath` rejects files with more than one hard link, while `settingsPath` accepts them. An absolute path to a regular file directly inside `.task-settings` therefore fails validation if the file has a second name. The specification requires the same checks for both fields, and the new tests and contract text explicitly encode the difference.\n- **Suggestion:** Remove the MCP-only link-count check and update the contract and tests to require the same validation as `settingsPath`. Keep the existing symbolic-link rejection.\n\n- **Category:** test\n- **Severity:** low\n- **File:** `server/src/external/assistant-start/launch-spec-check.test.ts:230`\n- **Finding:** The sentinel test only checks the serialized result. It would still pass if the validator read the MCP file and discarded its contents or logged them, violating the explicit no-read and no-log requirement.\n- **Suggestion:** Assert that validation attempts no content reads and that captured logs contain no sentinel content, while still verifying that the valid path is accepted.\n\nShip-with-fixes. The optional field is wired into the launch command and the rollout is documented, but the extra hard-link restriction needs to match the specified `settingsPath` behavior.\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T10:24:52.454250+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T10:17:25.366785+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T10:17:25.711362+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

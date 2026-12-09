@@ -1,15 +1,8 @@
 /*
  * Inbox — the entries that wait for the operator (awaiting your reply).
  *
- * C7 split (2026-05-26): page reduced to a thin shell. The logical concerns
- * extracted to client/src/pages/inbox/:
- *   - useInboxData        — session/project grouping + openCount derivation.
- *   - InboxFilterBar      — the filter chips (Open / Awaiting reply / Notices).
- *   - InboxProjectSection — one card per project, foldable + reorderable.
- *   - InboxCard           — one entry: InboxRow (compact Triage row) + the
- *                           InboxDetailDialog it opens (full text, actions).
- *   - InboxResumeButton   — "Answer in the terminal" navigation CTA (A19:
- *                           replaced the clipboard-copy path — writes nothing).
+ * C7 split (2026-05-26): a thin shell; the concerns live in client/src/pages/inbox/ (useInboxData, InboxFilterBar,
+ * InboxProjectSection, InboxCard, InboxResumeButton, and since FR-01.64 useLateSlot + InboxLateSources).
  *
  * Row contract (FR-01.38): one row per entry; its actions appear on hover or
  * focus with a mouse, behind a three-dot button and a swipe on a phone or tablet.
@@ -44,6 +37,8 @@ import { InboxEmptyState } from "./inbox/InboxEmptyState";
 import { countByFilter, filterGroups, type InboxFilter } from "./inbox/inboxRowModel";
 import { NewReminderDialog } from "../components/reminders/NewReminderDialog";
 import { ReminderBanners } from "./inbox/ReminderBanners";
+import { InboxOfflineNote } from "./inbox/InboxOfflineNote";
+import { useConnection } from "../hooks/useOnline";
 import { MailFailedBanner } from "./inbox/MailFailedBanner";
 import { useReminderMail } from "../hooks/useReminderMail";
 import { useFoldReminders } from "./inbox/FoldReminders";
@@ -89,10 +84,11 @@ export default function InboxPage() {
   const folds = useFoldReminders(); // learnings waiting for a fold (WU 10); Leadwright's open items below (WU 6)
   const mail = useReminderMail(); // its failed-mail warning stays on top: the skeleton waits for it (a local, fast read)
   const assistantItems = useAssistantItems();
-  // The skeleton waits for what places ROWS (sessions, tasks, reminders) and the mail warning; Leadwright's answers can
-  // take seconds and never hold the rows (FR-01.64).
-  const isLoading = sessionsLoading || tasksLoading || reminders.isLoading || mail.isPending;
-  const latePending = assistantItems.isPending || folds.isPending;
+  // No server: no skeleton, "Loading…" or dash. Else the skeleton waits for what places ROWS (sessions, tasks, reminders)
+  // and the mail warning; Leadwright's answers can take seconds and never hold the rows (FR-01.64).
+  const away = useConnection() !== "online";
+  const isLoading = !away && (sessionsLoading || tasksLoading || reminders.isLoading || mail.isPending);
+  const latePending = !away && (assistantItems.isPending || folds.isPending);
   const slot = useLateSlot(isLoading, latePending);
   const below = slot === "below";
   // A watcher's proposed answer (WU 12 rework) is placed under the question it answers; one whose question was answered
@@ -142,6 +138,7 @@ export default function InboxPage() {
     [projectGroups, activeFilter, placeable, tasksById, projectsById, holdPlain, view.projectOrder],
   );
   const hasGroups = projectGroups.length > 0 || placeable.length > 0;
+  const showOfflineNote = away && !hasGroups && folds.reminders.length === 0 && lateItems.length === 0; // entries on screen keep their count
   // The Inbox reads every 3 s, the items every 30 s: when the question row a proposal sat under leaves or is replaced by
   // another question (answered in the terminal), the proposal's own status is stale. Read the items again at once, and
   // until that read lands show a proposal that would move under ANOTHER question plain, never as that question's answer.
@@ -194,7 +191,7 @@ export default function InboxPage() {
           its load-bearing testid and its real data source (openCount). */}
       <PageHead
         title="Inbox"
-        small={<span data-testid="inbox-header-count">({isLoading || latePending ? "–" : openCount} open)</span>}
+        small={showOfflineNote ? undefined : <span data-testid="inbox-header-count">({isLoading || latePending ? "–" : openCount} open)</span>}
         testId="inbox-header"
         actions={
           <>
@@ -239,7 +236,8 @@ export default function InboxPage() {
                 <>
 
                   {/* What is wrong with the reminder answer, never as "nothing due" (mockup page 06). */}
-                  <ReminderBanners problems={reminders.problems} nameOf={nameOf} onRetry={reminders.refetch} />
+                  {showOfflineNote && <InboxOfflineNote />}
+                  {!away && <ReminderBanners problems={reminders.problems} nameOf={nameOf} onRetry={reminders.refetch} />}
                   <MailFailedBanner />
                   <InboxLateSources {...late} at="top" part="folds" />
                   {created && (
@@ -260,7 +258,7 @@ export default function InboxPage() {
                   )}
                   <InboxLateSources {...late} at="top" part="items" />
 
-                  {!latePending && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && lateItems.length === 0 && (
+                  {!away && !latePending && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && lateItems.length === 0 && (
                     <InboxEmptyState />
                   )}
 

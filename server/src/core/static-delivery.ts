@@ -9,6 +9,7 @@
  *   `/assets/` is content-hashed and cached for a year, everything else
  *   (the shell, manifest, icons) is revalidated on each visit.
  * - A missing `/assets/*` file is a 404, never the HTML shell.
+ * - `/sw.js` is the build's service worker, revalidated like the shell; the kill switch (core/sw-kill.ts) swaps it.
  * - ONE shell handler serves `index.html` (with its compressed variants) for
  *   `/`, `/index.html` and every client route.
  */
@@ -17,6 +18,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import type { Context, MiddlewareHandler } from "hono";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { isServiceWorkerKilled, KILL_WORKER_SOURCE } from "./sw-kill.js";
 
 export const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 export const REVALIDATE_CACHE = "no-cache";
@@ -75,7 +77,8 @@ function notFound(c: Context): Response {
   return c.json({ error: "Not found" }, 404);
 }
 
-export function createStaticDelivery(root: string): StaticDelivery {
+/** `killed` is read on every request, so a changed environment (after a server restart) is seen without rebuilding the delivery. */
+export function createStaticDelivery(root: string, killed: () => boolean = () => isServiceWorkerKilled()): StaticDelivery {
   const indexPath = path.join(root, "index.html");
 
   async function sendShell(c: Context): Promise<Response | undefined> {
@@ -114,6 +117,11 @@ export function createStaticDelivery(root: string): StaticDelivery {
     if (c.req.path === "/" || c.req.path === "/index.html") {
       return (await sendShell(c)) ?? next();
     }
+    if (c.req.path === "/sw.js" && killed()) {
+      c.header("Content-Type", "text/javascript; charset=UTF-8");
+      c.header("Cache-Control", REVALIDATE_CACHE);
+      return c.req.method === "HEAD" ? c.body(null, 200) : c.body(KILL_WORKER_SOURCE, 200);
+    }
     if (isBlockedPath(c.req.path)) return notFound(c);
     let passed = false;
     const res = await inner(c, async () => {
@@ -124,12 +132,14 @@ export function createStaticDelivery(root: string): StaticDelivery {
       ensureVaryOnResponse(res);
       return res;
     }
-    if (isAssetPath(c.req.path)) return notFound(c);
+    // A build without a worker answers 404, never the shell as HTML. A browser alone does not drop an installed worker for
+    // that; the worker checks `/sw.js` itself (client/build/sw-template.js removeIfRetired) and removes itself.
+    if (isAssetPath(c.req.path) || c.req.path === "/sw.js") return notFound(c);
     return next();
   };
 
   const fallback: MiddlewareHandler = async (c, next) => {
-    if (c.req.path.startsWith("/api/") || isAssetPath(c.req.path) || isBlockedPath(c.req.path)) return next();
+    if (c.req.path.startsWith("/api/") || c.req.path === "/sw.js" || isAssetPath(c.req.path) || isBlockedPath(c.req.path)) return next();
     return (await sendShell(c)) ?? next();
   };
 
