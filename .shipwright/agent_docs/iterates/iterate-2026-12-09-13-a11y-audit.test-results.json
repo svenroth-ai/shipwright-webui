@@ -75,14 +75,14 @@
       "exit_code": 0,
       "tests_run": 81,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--13\\.shipwright\\runs\\iterate-2026-12-09-13-a11y-audit\\surface_verification.log",
-      "timestamp": "2026-12-09T20:39:24.150Z",
+      "timestamp": "2026-12-09T20:49:23.208Z",
       "attempts": 1,
       "run_id": "iterate-2026-12-09-13-a11y-audit"
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-09-13-a11y-audit",
-    "commit": "287798602ab19ca905e483afb2962cce3fe8e9a1",
+    "commit": "4fcf4a2f1abc53153ed32c5879224c62f44f38cf",
     "dirty": false,
     "base": null,
     "release": null
