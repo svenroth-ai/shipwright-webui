@@ -34,13 +34,18 @@ function isExcluded(path) {
 
 async function precache() {
   const cache = await caches.open(CACHE);
-  await Promise.all(
-    PRECACHE.map(async ({ url, revalidate }) => {
-      const response = await fetch(url, revalidate ? { cache: "reload" } : undefined);
-      if (!response.ok || response.redirected) throw new Error("precache: " + url + " answered " + response.status);
-      await cache.put(url, response);
-    }),
-  );
+  try {
+    await Promise.all(
+      PRECACHE.map(async ({ url, revalidate }) => {
+        const response = await fetch(url, revalidate ? { cache: "reload" } : undefined);
+        if (!response.ok || response.redirected) throw new Error("precache: " + url + " answered " + response.status);
+        await cache.put(url, response);
+      }),
+    );
+  } catch (error) {
+    await caches.delete(CACHE); // a half-filled cache must not stay behind
+    throw error;
+  }
 }
 
 async function dropOldCaches() {

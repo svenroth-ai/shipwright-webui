@@ -132,12 +132,13 @@ export function createStaticDelivery(root: string, killed: () => boolean = () =>
       ensureVaryOnResponse(res);
       return res;
     }
-    if (isAssetPath(c.req.path)) return notFound(c);
+    // A build without a worker answers 404 (never the shell as HTML): browsers drop a registration whose script is gone.
+    if (isAssetPath(c.req.path) || c.req.path === "/sw.js") return notFound(c);
     return next();
   };
 
   const fallback: MiddlewareHandler = async (c, next) => {
-    if (c.req.path.startsWith("/api/") || isAssetPath(c.req.path) || isBlockedPath(c.req.path)) return next();
+    if (c.req.path.startsWith("/api/") || c.req.path === "/sw.js" || isAssetPath(c.req.path) || isBlockedPath(c.req.path)) return next();
     return (await sendShell(c)) ?? next();
   };
 

@@ -89,3 +89,22 @@ describe("service worker delivery", () => {
     expect(unregistered).toBe(true);
   });
 });
+
+describe("a build without a worker", () => {
+  // @covers FR-01.38
+  it("answers /sw.js with a 404, never the shell, so an installed worker is dropped by the browser", async () => {
+    const bare = fs.mkdtempSync(path.join(os.tmpdir(), "static-nosw-"));
+    try {
+      fs.writeFileSync(path.join(bare, "index.html"), "<!doctype html><div id=root></div>");
+      const delivery = createStaticDelivery(bare, () => false);
+      const a = new Hono();
+      a.use("/*", delivery.files);
+      a.get("*", delivery.fallback);
+      const res = await a.request("/sw.js");
+      expect(res.status).toBe(404);
+      expect(res.headers.get("content-type") ?? "").not.toContain("text/html");
+    } finally {
+      fs.rmSync(bare, { recursive: true, force: true });
+    }
+  });
+});

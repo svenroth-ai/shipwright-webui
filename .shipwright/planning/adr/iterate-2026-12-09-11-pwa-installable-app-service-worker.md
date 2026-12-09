@@ -72,3 +72,11 @@ External (glm, openai): approve. Internal architecture reviewer: revise (not rej
 | Shell hash is not checked against the asset list while an install overlaps a promote | deferred (low in practice, same as the internal finding) |
 | The precache list must not contain /api files | accepted-and-fixed: files under api/ are skipped, unit test added |
 | matchMedia override in a test not restored | accepted-and-fixed |
+
+## Doubt-review objections (doubt-reviewer)
+
+| Objection | Disposition |
+|---|---|
+| Medium: a build with no worker answered /sw.js with the HTML shell, so an installed worker could never be dropped after a revert or on a stale dist | accepted-and-fixed: /sw.js without a file is a 404 (browsers drop a registration whose script is gone); unit test added. A rollback should still keep SHIPWRIGHT_SW_KILL available while old browsers remain |
+| Low: a hard-reloaded tab (no controller) gets no update notice; a second deploy into one long-lived tab is silent | accepted: a missed notice, not a broken tab; lazyPage covers a gone file |
+| Low: a failed install left a half-filled cache | accepted-and-fixed: the install deletes its own cache before failing |
