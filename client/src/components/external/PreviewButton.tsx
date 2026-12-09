@@ -54,9 +54,17 @@ function alertToast(m: string, sev: "info" | "error") {
   }
 }
 
+// The start can take long enough for the browser to block the new tab: then
+// show the address. (`noopener` in the feature string would make open() return
+// null even on success, so the opener is cut on the returned window instead.)
 function openInNewTab(url: string) {
-  if (typeof window !== "undefined") window.open(url, "_blank", "noopener,noreferrer");
+  if (typeof window === "undefined") return;
+  const tab = window.open(url, "_blank");
+  if (tab) tab.opener = null;
+  else window.alert(`The dev server is running at ${url}`);
 }
+
+const DEFAULT_READY_TIMEOUT_S = 120;
 
 const starting = new Set<string>();
 const startingListeners = new Set<() => void>();
@@ -66,15 +74,14 @@ function setStarting(projectId: string, on: boolean) {
   startingListeners.forEach((l) => l());
 }
 
+function subscribeStarting(listener: () => void) {
+  startingListeners.add(listener);
+  return () => void startingListeners.delete(listener);
+}
+
 /** True while a start for this project is under way, also after a remount. */
 export function usePreviewStarting(projectId: string): boolean {
-  return useSyncExternalStore(
-    (l) => {
-      startingListeners.add(l);
-      return () => startingListeners.delete(l);
-    },
-    () => starting.has(projectId),
-  );
+  return useSyncExternalStore(subscribeStarting, () => starting.has(projectId));
 }
 
 /** Start the dev server and open it; a repeat call while starting does nothing. */
@@ -86,12 +93,16 @@ export async function runPreview(
 ): Promise<void> {
   if (starting.has(projectId)) return;
   setStarting(projectId, true);
+  // A request that never answers must not leave the entry "starting" for good.
+  const seconds = readyTimeoutSeconds ?? DEFAULT_READY_TIMEOUT_S;
+  const stuck = setTimeout(() => setStarting(projectId, false), (seconds + 5) * 1000);
   try {
     const { url } = await startPreview(projectId);
     onOpenUrl(url);
   } catch (err) {
     onToast(previewErrorToToast(err, { readyTimeoutSeconds }), "error");
   } finally {
+    clearTimeout(stuck);
     setStarting(projectId, false);
   }
 }

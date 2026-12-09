@@ -10,7 +10,7 @@ import { MemoryRouter } from "react-router-dom";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 import { ConfirmEndSessionDialog } from "./ConfirmEndSessionDialog";
 import { PreviewButton, runPreview } from "./PreviewButton";
-import { ProjectCreatePhoneMenu } from "./ProjectCreatePhoneMenu";
+import { PhoneCreateSheet } from "./PhoneCreateSheet";
 import type { ExternalTask } from "../../lib/externalApi";
 import type { Project } from "../../types";
 
@@ -72,11 +72,41 @@ describe("yes/no questions on a touch screen", () => {
 
 describe("preview start", () => {
   // @covers FR-01.38
-  it("opens the started server in a new tab", async () => {
+  it("opens the started server in a new tab that cannot reach back", async () => {
     startPreview.mockResolvedValue({ url: "http://127.0.0.1:1/" });
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const tab = { opener: window } as unknown as Window;
+    const open = vi.spyOn(window, "open").mockReturnValue(tab);
+    const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
     await act(() => runPreview("p-open"));
-    expect(open).toHaveBeenCalledWith("http://127.0.0.1:1/", "_blank", "noopener,noreferrer");
+    expect(open).toHaveBeenCalledWith("http://127.0.0.1:1/", "_blank");
+    expect(tab.opener).toBeNull();
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.38
+  it("shows the address when the browser blocks the new tab", async () => {
+    startPreview.mockResolvedValue({ url: "http://127.0.0.1:1/" });
+    vi.spyOn(window, "open").mockReturnValue(null);
+    const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+    await act(() => runPreview("p-blocked"));
+    expect(alert).toHaveBeenCalledWith(expect.stringContaining("http://127.0.0.1:1/"));
+  });
+
+  // @covers FR-01.38
+  it("stops showing 'starting' when the ready timeout has passed without an answer", () => {
+    vi.useFakeTimers();
+    startPreview.mockReturnValue(new Promise(() => {}));
+    render(<PreviewButton projectId="p-stuck" enabled readyTimeoutSeconds={10} />);
+    const button = screen.getByTestId("preview-button") as HTMLButtonElement;
+    act(() => {
+      fireEvent.click(button);
+    });
+    expect(button.disabled).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(16_000);
+    });
+    expect(button.disabled).toBe(false);
+    vi.useRealTimers();
   });
 
   // @covers FR-01.38
@@ -101,11 +131,11 @@ describe("plain Claude from the all-projects plus", () => {
     render(
       <MemoryRouter>
         <QueryClientProvider client={new QueryClient()}>
-          <ProjectCreatePhoneMenu projects={[project]} onSelect={onSelect} withPlain />
+          <PhoneCreateSheet scope="all" projects={[project]} onSelect={onSelect} />
         </QueryClientProvider>
       </MemoryRouter>,
     );
-    fireEvent.keyDown(screen.getByTestId("create-menu-cascade-trigger"), { key: "Enter" });
+    fireEvent.click(screen.getByTestId("create-menu-cascade-trigger"));
     fireEvent.click(screen.getByTestId("plain-cascade-trigger"));
     fireEvent.click(screen.getByTestId("create-menu-phone-back"));
     fireEvent.click(screen.getByTestId("plain-cascade-trigger"));

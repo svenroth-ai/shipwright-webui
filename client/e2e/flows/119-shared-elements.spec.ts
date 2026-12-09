@@ -14,6 +14,8 @@ const DESKTOP = { width: 1440, height: 900 };
 const ACCENT = "rgb(65, 201, 176)";
 const FIELD_FRAME = "rgb(168, 162, 158)";
 const BARE = "rgba(0, 0, 0, 0)";
+const PILL_TEXT = "rgb(68, 64, 60)";
+const QUIET_TEXT = "rgb(121, 113, 107)";
 
 let board: BoardFixture | undefined;
 test.beforeEach(async ({ page, request }) => {
@@ -56,8 +58,18 @@ test.describe("shared elements on a phone", { tag: ["@FR-01.38"] }, () => {
     const menu = page.getByTestId("create-menu-dropdown");
     await expect(menu.getByTestId("plain-claude-button")).toBeVisible();
     await expect(menu.getByTestId("create-menu-item-new-task")).toBeVisible();
+    // the "Create" bottom sheet: every entry in view, 48px rows, names on one line
+    await expect(menu.getByRole("heading", { name: "Create" })).toBeVisible();
+    await expect(menu.locator(".sw-sheet-grab")).toBeVisible();
+    // the sheet slides in first
+    await expect.poll(async () => { const b = (await menu.boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(PHONE.height + 0.5);
     const box = (await menu.boundingBox())!;
-    expect(box.y + box.height).toBeLessThanOrEqual(PHONE.height);
+    expect(box.width).toBe(PHONE.width);
+    for (const id of ["plain-claude-button", "create-menu-item-new-task", "create-menu-register-manually"]) {
+      expect((await menu.getByTestId(id).boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+    }
+    const guided = menu.getByTestId("create-menu-guided").getByText("Guided — Intent Wizard");
+    expect((await guided.boundingBox())!.height).toBeLessThanOrEqual(26);
     await menu.getByTestId("plain-claude-button").click();
     await expect(page.getByRole("dialog")).toBeVisible();
   });
@@ -105,6 +117,36 @@ test.describe("shared elements on a tablet", { tag: ["@FR-01.38"] }, () => {
     expect(await noSideScroll(page)).toBe(true);
   });
 });
+
+for (const viewport of [TABLET, { width: 1180, height: 820 }]) {
+  test.describe(`on the photo at ${viewport.width}px`, { tag: ["@FR-01.38"] }, () => {
+    test.use({ hasTouch: true, isMobile: true, viewport });
+
+    // @covers FR-01.38
+    test("state labels render dark and the tapped split button keeps its fill", async ({ page }) => {
+      await open(page);
+      await expect(page.getByTestId("session-state").first()).toHaveCSS("color", QUIET_TEXT);
+      const primary = page.getByTestId("create-menu-primary");
+      await primary.hover();
+      await expect(primary).not.toHaveCSS("background-color", BARE);
+      await expect(page.getByTestId("create-menu-caret")).not.toHaveCSS("background-color", BARE);
+
+      await open(page, "/settings/task-states");
+      const chips = page.locator(".sw-chip");
+      await expect(chips.first()).toBeVisible();
+      for (const chip of await chips.all()) await expect(chip).toHaveCSS("color", PILL_TEXT);
+    });
+
+    // @covers FR-01.38
+    test("wizard buttons have the shared 16px label", async ({ page }) => {
+      await page.goto("/wizard");
+      await page.getByTestId("wizard-door-new").click();
+      const buttons = page.locator("button.sw-btn");
+      await expect(buttons.first()).toBeVisible();
+      for (const button of await buttons.all()) await expect(button).toHaveCSS("font-size", "16px");
+    });
+  });
+}
 
 test.describe("the mouse desktop keeps its look", { tag: ["@FR-01.38"] }, () => {
   test.use({ viewport: DESKTOP });

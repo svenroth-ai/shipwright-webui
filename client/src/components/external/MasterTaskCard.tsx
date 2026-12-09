@@ -28,7 +28,6 @@ import {
   formatRunLabel,
   isTerminalPhaseTaskStatus,
   type PhaseTask,
-  type PhaseTaskStatus,
   type RunConfigDiagnostics,
   type RunConfigV2,
   type RunStatus,
@@ -37,6 +36,7 @@ import { useContinuePipeline } from "../../hooks/useContinuePipeline";
 import { useExternalTasks } from "../../hooks/useExternalTasks";
 import type { ExternalTask } from "../../lib/externalApi";
 import { CopySnippet } from "./CopySnippet";
+import { PhaseLead, PhaseTaskBadge } from "./PhaseTaskState";
 
 const STALE_IN_PROGRESS_MS = 60 * 60 * 1000; // 1 hour
 
@@ -308,8 +308,8 @@ export function MasterTaskCard({
                     : "")
                 }
               >
-                <PhaseDot phase={pt.phase} />
-                <span className="font-medium text-[var(--color-text,#1a1a1a)]">
+                <PhaseLead phase={pt.phase} status={pt.status} />
+                <span className="sw-phase-name font-medium text-[var(--color-text,#1a1a1a)]">
                   {pt.phase}
                   {pt.splitId ? (
                     <span className="text-[var(--color-muted,#6b7280)]"> / {pt.splitId}</span>
@@ -508,48 +508,6 @@ const RUN_STATUS_PALETTE: Record<RunStatus, { bg: string; fg: string }> = {
   failed: { bg: "#fee2e2", fg: "#991b1b" },
   needs_validation: { bg: "#fef3c7", fg: "#78350f" },
 };
-
-function PhaseTaskBadge({ status }: { status: PhaseTaskStatus }) {
-  const palette = PHASE_TASK_STATUS_PALETTE[status];
-  return (
-    <span
-      className="rounded-[4px] px-1.5 py-0.5 text-[12px] font-medium uppercase tracking-wide"
-      style={{ background: palette.bg, color: palette.fg }}
-    >
-      {status.replace(/_/g, " ")}
-    </span>
-  );
-}
-
-const PHASE_TASK_STATUS_PALETTE: Record<PhaseTaskStatus, { bg: string; fg: string }> = {
-  backlog: { bg: "#ede8e1", fg: "#6b7280" },
-  awaiting_launch: { bg: "#fef3c7", fg: "#78350f" },
-  in_progress: { bg: "#dbeafe", fg: "#1e40af" },
-  done: { bg: "#d1fae5", fg: "#065f46" },
-  failed: { bg: "#fee2e2", fg: "#991b1b" },
-  skipped: { bg: "#e5e7eb", fg: "#374151" },
-};
-
-const PHASE_DOT_COLOR: Record<string, string> = {
-  project: "#6366f1",
-  design: "#ec4899",
-  plan: "#8b5cf6",
-  build: "#059669",
-  test: "#0ea5e9",
-  security: "#dc2626",
-  changelog: "#f59e0b",
-  deploy: "#1e40af",
-};
-
-function PhaseDot({ phase }: { phase: string }) {
-  return (
-    <span
-      aria-hidden
-      className="inline-block h-[10px] w-[10px] flex-shrink-0 rounded-[3px]"
-      style={{ background: PHASE_DOT_COLOR[phase] ?? "#9ca3af" }}
-    />
-  );
-}
 
 function Chip({
   children,

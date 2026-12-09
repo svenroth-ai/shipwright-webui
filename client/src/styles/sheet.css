@@ -126,6 +126,11 @@ html[data-width="compact"][data-kbd-open] .sw-toasts { bottom: calc(var(--app-bo
 .sw-seg--dark .sw-seg-item { color: rgba(255, 255, 255, .68); }
 .sw-seg--dark .sw-seg-item[aria-checked="true"] { background: #2C3038; color: #fff; box-shadow: none; }
 .sw-seg--dark .sw-seg-item:focus-visible { outline-color: #5ED6C1; }
+/* the chosen segment stays visible when the system forces its own colours */
+@media (forced-colors: active) {
+  .sw-seg-item[aria-checked="true"],
+  .sw-seg-item[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
 @media (pointer: coarse) {
   .sw-seg-item { min-height: 44px; min-width: 44px; font-size: 16px; line-height: 22px; }
 }

@@ -292,7 +292,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
             <Icon className={iconClass(task.state)} size={14} />
             <span
               className={
-                "truncate font-medium " +
+                "sw-list-title truncate font-medium " +
                 (isDone
                   ? "text-[var(--color-muted)]"
                   : "text-[var(--color-text)]")

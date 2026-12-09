@@ -124,8 +124,6 @@ export interface ProjectCascadeProps {
   projects: Project[];
   onSelect: (action: ActionDefinition, projectId: string) => void;
   isLoading?: boolean;
-  /** Phone: the "+" is the only create button, so it offers plain Claude too. */
-  withPlain?: boolean;
 }
 
 /** `+ New ▾` two-level cascade for All-Projects mode. On phones (≤767px) the
@@ -143,7 +141,6 @@ export function ProjectCreateMenu({
   projects,
   onSelect,
   isLoading = false,
-  withPlain = false,
 }: ProjectCascadeProps) {
   const isPhone = useIsPhoneViewport();
   if (isPhone) {
@@ -152,7 +149,6 @@ export function ProjectCreateMenu({
         projects={projects}
         onSelect={onSelect}
         isLoading={isLoading}
-        withPlain={withPlain}
       />
     );
   }

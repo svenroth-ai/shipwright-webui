@@ -1026,7 +1026,7 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (AU) Given a phone or tablet, when a task carries a task state such as Paused, then its card on the board shows it as a grey pill with a dot in the colour of that state.
 - (AV) Given a phone or tablet, when a form shows a text field or a drop-down, then its border is clearly darker than the lines between rows.
 - (AW) Given a phone, when a person looks at the title bar and the bottom bar, then the back arrow has no dark square behind it and the current bottom bar entry is shown in the teal accent colour.
-- (AX) Given a phone, when the task board opens, then its title bar holds the project name, the search and a plus button, and the menu behind the plus offers every way to start something, including a plain Claude chat.
+- (AX) Given a phone, when the task board opens, then its title bar holds the project name, the search and a plus button, and the Create panel that the plus opens offers every way to start something, including a plain Claude chat.
 - (AY) Given a task without a running session, when a person asks to delete it, then the confirmation does not claim that the command line tool may still be running.
 
 ### FR-01.43 Compliance Grade surface (badge + detail modal)

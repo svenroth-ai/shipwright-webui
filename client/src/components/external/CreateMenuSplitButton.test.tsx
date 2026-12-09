@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -109,41 +109,10 @@ describe("CreateMenuSplitButton", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  // iterate-2026-09-09-phone-touch-targets-plus-cta — mirrors the
-  // `mockCompact`/`mockPhone` matchMedia-stub pattern used by
-  // TaskDetailHeader.phone.test.tsx; `useWidthClass()` reads
-  // `(max-width: 599px)`.
+  // The phone has its own "+" (PhoneCreateSheet); this button is always split.
   // @covers FR-01.38
-  describe("icon-only on phone (useWidthClass)", () => {
-    function mockPhone(matches: boolean) {
-      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-        matches: query === "(max-width: 599px)" ? matches : false,
-        media: query,
-        onchange: null,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      })) as unknown as typeof window.matchMedia;
-    }
-    afterEach(() => {
-      delete (window as { matchMedia?: unknown }).matchMedia;
-      vi.restoreAllMocks();
-    });
-
-    it("is one named '+' that opens the menu, on phone", () => {
-      mockPhone(true);
-      render(<CreateMenuSplitButton actions={SAMPLE_ACTIONS} onSelect={() => {}} />);
-      expect(screen.queryByTestId("create-menu-primary")).toBeNull();
-      const plus = screen.getByTestId("create-menu-caret");
-      expect(plus).toHaveClass("btn-primary", "btn-primary--icon-only");
-      expect(plus).toHaveTextContent("");
-      expect(plus).toHaveAccessibleName("Create");
-    });
-
-    it("keeps the visible label as the accessible name off phone", () => {
-      mockPhone(false);
+  describe("accessible name", () => {
+    it("keeps the visible label as the accessible name", () => {
       render(<CreateMenuSplitButton actions={SAMPLE_ACTIONS} onSelect={() => {}} />);
       const primary = screen.getByTestId("create-menu-primary");
       expect(primary).toHaveAccessibleName("New task");
@@ -152,7 +121,6 @@ describe("CreateMenuSplitButton", () => {
     });
 
     it("falls back to a real accessible name even when the action label is an empty string", () => {
-      mockPhone(false);
       const blankLabelActions: ActionDefinition[] = [
         { ...SAMPLE_ACTIONS[0], label: "" },
       ];

@@ -9,6 +9,10 @@ html[data-input="touch"] .page-head :is([data-testid="page-back"], [data-testid=
 html[data-input="touch"] .page-head :is([data-testid="page-back"], [data-testid="assistant-back"]):active { background: rgba(255, 255, 255, .13); }
 html[data-input="touch"] .page-head :is([data-testid="page-back"], [data-testid="assistant-back"]) svg { width: 22px; height: 22px; }
 
+/* ── task header: the menu is a bare icon, like the back arrow ───────────── */
+html[data-input="touch"] [data-testid="task-detail-menu-trigger"] { border-color: transparent; background: transparent; }
+html[data-input="touch"] [data-testid="task-detail-menu-trigger"]:active { background: rgba(255, 255, 255, .13); }
+
 /* ── bottom bar: the current entry in the accent colour ──────────────────── */
 html[data-input="touch"] .tab-bar-item[aria-current="page"] { color: var(--nav-active-rail); }
 
@@ -41,9 +45,3 @@ html[data-width="compact"] .page-head .btn-primary--icon-only svg { width: 22px;
 /* ── Board / List: the current view in white on a lighter pill ───────────── */
 html[data-input="touch"] .page-head [data-testid="view-toggle-root"] button { font-size: 14px; }
 html[data-input="touch"] .page-head [data-testid="view-toggle-root"] button[aria-selected="true"] { background: rgba(255, 255, 255, .18); color: #fff; font-weight: 600; }
-
-/* the chosen segment stays visible when the system forces its own colours */
-@media (forced-colors: active) {
-  html[data-input="touch"] .sw-seg-item[aria-checked="true"],
-  html[data-input="touch"] .sw-seg-item[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
-}

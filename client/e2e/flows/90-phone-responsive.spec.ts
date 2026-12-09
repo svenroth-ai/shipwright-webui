@@ -80,7 +80,7 @@ test.describe("Phone responsive (<768px, touch)", () => {
       await expect(page.getByTestId("board-filter-sheet")).toBeVisible();
       await page.getByTestId("filter-sheet-done").click();
       // the button marks that a filter is on (the old dot element is gone)
-      await expect(page.getByTestId("phone-board-filter")).toHaveAttribute("data-active", /.*/);
+      await expect(page.getByTestId("phone-board-filter")).toHaveAttribute("data-active", "true");
     } finally {
       await cleanupTaskCwd(request, task);
       await cleanupProject(request, project);

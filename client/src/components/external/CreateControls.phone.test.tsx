@@ -1,6 +1,6 @@
 /*
- * On a phone the board header offers ONE "+": plain Claude, preview and every
- * other way to start sit in its menu (FR-01.38).
+ * On a phone the board header offers ONE "+": it opens the Create sheet with
+ * plain Claude, preview and every other way to start (FR-01.38).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -12,7 +12,12 @@ import type { ActionDefinition } from "../../lib/externalApi";
 import type { Project } from "../../types";
 
 vi.mock("../../hooks/useWidthClass", () => ({ useWidthClass: () => "compact" }));
-vi.mock("../../hooks/useIsCompactViewport", () => ({ useIsPhoneViewport: () => true }));
+let standalone = false;
+vi.mock("../../lib/standaloneView", () => ({ useStandaloneView: () => standalone }));
+let projectActions: unknown[] = [];
+vi.mock("../../hooks/useProjectActions", () => ({
+  useProjectActions: () => ({ data: { actions: projectActions }, isLoading: false }),
+}));
 const startPreview = vi.fn(() => new Promise<{ url: string }>(() => {}));
 vi.mock("../../lib/externalApi", async (orig) => ({
   ...(await orig<typeof import("../../lib/externalApi")>()),
@@ -43,11 +48,16 @@ const wrap = (ui: React.ReactNode) =>
     </MemoryRouter>,
   );
 
-const openMenu = (testId: string) =>
-  fireEvent.keyDown(screen.getByTestId(testId), { key: "Enter" });
+const openMenu = (testId: string) => fireEvent.click(screen.getByTestId(testId));
+const entries = () => [...screen.getByRole("dialog").querySelectorAll(".sw-actions button")].map((b) => b.getAttribute("data-testid"));
+const separators = () => screen.getByRole("dialog").querySelectorAll('[role="separator"]').length;
 
 describe("CreateControls on a phone", () => {
-  beforeEach(() => onSelect.mockClear());
+  beforeEach(() => {
+    onSelect.mockClear();
+    standalone = false;
+    projectActions = ACTIONS;
+  });
   afterEach(() => cleanup());
 
   // @covers FR-01.38
@@ -57,10 +67,47 @@ describe("CreateControls on a phone", () => {
     expect(screen.queryByTestId("plain-claude-button")).toBeNull();
     expect(screen.queryByTestId("preview-button")).toBeNull();
     openMenu("create-menu-caret");
-    expect(screen.getByTestId("preview-button")).toBeTruthy();
-    expect(screen.getByTestId("create-menu-item-new-task")).toBeTruthy();
+    expect(screen.getByRole("dialog").textContent).toContain("Create");
+    expect(entries()).toEqual(["plain-claude-button", "preview-button", "create-menu-guided", "create-menu-item-new-task", "create-menu-register-manually"]);
+    expect(screen.getByTestId("plain-claude-button").textContent).toContain("no skill");
+    expect(separators()).toBe(3);
     fireEvent.click(screen.getByTestId("plain-claude-button"));
     expect(onSelect).toHaveBeenCalledWith(ACTIONS[1]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  // @covers FR-01.38
+  it("starts a listed action", () => {
+    wrap(<CreateControls {...base} activeProjectId="p1" />);
+    openMenu("create-menu-caret");
+    fireEvent.click(screen.getByTestId("create-menu-item-new-task"));
+    expect(onSelect).toHaveBeenCalledWith(ACTIONS[0]);
+  });
+
+  // @covers FR-01.38
+  it.each(["create-menu-guided", "create-menu-register-manually"])("closes the sheet when %s leaves the board", (id) => {
+    wrap(<CreateControls {...base} activeProjectId="p1" />);
+    openMenu("create-menu-caret");
+    fireEvent.click(screen.getByTestId(id));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  // @covers FR-01.38
+  it("offers in Standalone what the desktop offers, without a doubled separator", () => {
+    standalone = true;
+    wrap(<CreateControls {...base} previewEnabled={false} activeProjectId="p1" />);
+    openMenu("create-menu-caret");
+    expect(entries()).toEqual(["plain-claude-button", "create-menu-item-new-task", "create-menu-register-manually"]);
+    expect(separators()).toBe(2);
+  });
+
+  // @covers FR-01.38
+  it("offers in Standalone with only plain Claude just that", () => {
+    standalone = true;
+    wrap(<CreateControls {...base} previewEnabled={false} actionsList={[ACTIONS[1]]} activeProjectId="p1" />);
+    openMenu("create-menu-caret");
+    expect(entries()).toEqual(["plain-claude-button"]);
+    expect(separators()).toBe(0);
   });
 
   // @covers FR-01.38
@@ -75,8 +122,29 @@ describe("CreateControls on a phone", () => {
     // not a second header button: the entry appears only inside the opened menu
     expect(screen.queryByTestId("plain-cascade-trigger")).toBeNull();
     openMenu("create-menu-cascade-trigger");
+    expect(entries()).toEqual(["plain-cascade-trigger", "create-menu-guided", "create-menu-cascade-project-p1", "create-menu-register-manually"]);
     fireEvent.click(screen.getByTestId("plain-cascade-trigger"));
     expect(screen.getByTestId("create-menu-phone-back")).toBeTruthy();
+  });
+
+  // @covers FR-01.38
+  it("lists a chosen project's actions and starts one in that project", () => {
+    wrap(<CreateControls {...base} activeProjectId={null} />);
+    openMenu("create-menu-cascade-trigger");
+    fireEvent.click(screen.getByTestId("create-menu-cascade-project-p1"));
+    expect(screen.queryByTestId("create-menu-cascade-action-p1-new-plain")).toBeNull();
+    fireEvent.click(screen.getByTestId("create-menu-cascade-action-p1-new-task"));
+    expect(onSelect).toHaveBeenCalledWith(ACTIONS[0], "p1");
+    openMenu("create-menu-cascade-trigger");
+    expect(screen.getByTestId("create-menu-cascade-project-p1")).toBeTruthy();
+  });
+
+  // @covers FR-01.38
+  it("says so when there is no project yet", () => {
+    wrap(<CreateControls {...base} realProjects={[]} activeProjectId={null} />);
+    openMenu("create-menu-cascade-trigger");
+    expect(screen.getByRole("dialog").textContent).toContain("No projects yet");
+    expect(entries()).toEqual(["create-menu-guided", "create-menu-register-manually"]);
   });
 
   // @covers FR-01.38
@@ -96,8 +164,8 @@ describe("CreateControls on a phone", () => {
     openMenu("create-menu-caret");
     fireEvent.click(screen.getByTestId("preview-button"));
     openMenu("create-menu-caret");
-    const item = screen.getByTestId("preview-button");
-    expect(item.getAttribute("aria-disabled")).toBe("true");
+    const item = screen.getByTestId("preview-button") as HTMLButtonElement;
+    expect(item.disabled).toBe(true);
     expect(item.textContent).toContain("Starting preview");
     fireEvent.click(item);
     expect(startPreview).toHaveBeenCalledTimes(1);

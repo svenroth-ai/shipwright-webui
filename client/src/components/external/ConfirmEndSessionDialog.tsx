@@ -4,6 +4,7 @@
  * them out of the portal to the card, which would open the task or start a drag.
  */
 import * as Dialog from "@radix-ui/react-dialog";
+import { createPortal } from "react-dom";
 
 import { useInputMode } from "../../hooks/useWidthClass";
 import { ConfirmDialog } from "../common/ConfirmDialog";
@@ -25,7 +26,8 @@ export function ConfirmEndSessionDialog({ title, onConfirm, onCancel }: Props) {
     </>
   );
   if (touch) {
-    return (
+    // Portalled so the event guard never lands inside a table row's markup.
+    return createPortal(
       <div className="contents" onClick={stop} onKeyDown={stop} onPointerDown={stop} onMouseDown={stop} onTouchStart={stop}>
         <ConfirmDialog
           open
@@ -38,7 +40,8 @@ export function ConfirmEndSessionDialog({ title, onConfirm, onCancel }: Props) {
           testId="confirm-end-session"
           testIds={{ dialog: "confirm-end-session-dialog", keep: "confirm-end-session-cancel", confirm: "confirm-end-session-confirm" }}
         />
-      </div>
+      </div>,
+      document.body,
     );
   }
   return (

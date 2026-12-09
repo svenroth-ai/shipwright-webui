@@ -188,12 +188,12 @@ test.describe("title bar", { tag: ["@FR-01.38"] }, () => {
   for (const width of [390, 820, 1440]) {
     test(`search sits in the same place on Board and Triage at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      const places: Array<{ x: number; y: number }> = [];
+      const places: Array<{ x: number; y: number; right: number }> = [];
       for (const [url, id] of [["/", "board-search-input"], ["/triage", "triage-search"]]) {
         await open(page, url);
         const toggle = page.getByTestId(`${id}-toggle`);
         const box = (await toggle.boundingBox())!;
-        places.push({ x: Math.round(box.x), y: Math.round(box.y) });
+        places.push({ x: Math.round(box.x), y: Math.round(box.y), right: Math.round(box.x + box.width) });
         await toggle.click();
         await expect(page.getByTestId(id)).toBeFocused();
         await page.keyboard.press("Escape");
@@ -202,8 +202,12 @@ test.describe("title bar", { tag: ["@FR-01.38"] }, () => {
       }
       // unit 14: the phone board header is name, search, plus, so there the
       // magnifier sits left of the board's plus instead of at the edge.
-      if (width < 600) expect(places[0]!.y).toBe(places[1]!.y);
-      else expect(places[0]).toEqual(places[1]);
+      if (width < 600) {
+        expect(places[0]!.y).toBe(places[1]!.y);
+        // Triage did not change: its magnifier stays at the edge.
+        expect(width - places[1]!.right).toBeLessThanOrEqual(20);
+        expect(places[0]!.right).toBeLessThan(places[1]!.right);
+      } else expect(places[0]).toEqual(places[1]);
     });
   }
 

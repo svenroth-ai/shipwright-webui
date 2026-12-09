@@ -22,7 +22,7 @@
 
 import { useWidthClass } from "../../hooks/useWidthClass";
 import { CreateMenuSplitButton } from "./CreateMenuSplitButton";
-import { PhoneCreateLead } from "./PhoneCreateLead";
+import { PhoneCreateSheet } from "./PhoneCreateSheet";
 import { PlainClaudeButton } from "./PlainClaudeButton";
 import { PreviewButton } from "./PreviewButton";
 import { ProjectCreateMenu } from "./ProjectCreateCascade";
@@ -71,7 +71,7 @@ export function CreateControls({
   const standalone = useStandaloneView();
   const menuActions = actionsList.filter((a) => a.id !== "new-plain");
   const showMenu = !standalone || actionsLoading || menuActions.length > 0;
-  // Phone: ONE "+" — plain Claude and Preview are entries of its menu.
+  // Phone: ONE "+" that opens the Create sheet with every way to start.
   const compact = useWidthClass() === "compact";
   const plain = actionsList.find((a) => a.id === "new-plain");
   const preview =
@@ -80,33 +80,34 @@ export function CreateControls({
       : null;
   return (
     <div className="flex items-center gap-2">
-      {allProjects ? (
-        <>
-          {!compact && (
-            <ProjectPlainPicker
-              projects={realProjects}
-              onSelect={onSelect}
+      {compact ? (
+        allProjects ? (
+          <PhoneCreateSheet scope="all" projects={realProjects} onSelect={onSelect} isLoading={actionsLoading} />
+        ) : (
+          (showMenu || plain || preview) && (
+            <PhoneCreateSheet
+              scope="project"
+              actions={menuActions}
+              plain={plain}
+              preview={preview}
+              onSelect={(a) => onSelect(a)}
               isLoading={actionsLoading}
             />
-          )}
+          )
+        )
+      ) : allProjects ? (
+        <>
+          <ProjectPlainPicker
+            projects={realProjects}
+            onSelect={onSelect}
+            isLoading={actionsLoading}
+          />
           <ProjectCreateMenu
             projects={realProjects}
             onSelect={onSelect}
             isLoading={actionsLoading}
-            withPlain={compact}
           />
         </>
-      ) : compact ? (
-        (showMenu || plain || preview) && (
-          <CreateMenuSplitButton
-            actions={menuActions}
-            onSelect={(a) => onSelect(a)}
-            isLoading={actionsLoading}
-            compactLead={
-              (plain || preview) && <PhoneCreateLead plain={plain} onSelect={(a) => onSelect(a)} preview={preview} />
-            }
-          />
-        )
       ) : (
         <>
           {/* iterate-2026-08-09-triage-filter-styling: Preview spawns a dev

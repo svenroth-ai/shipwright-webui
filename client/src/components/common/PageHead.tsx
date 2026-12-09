@@ -56,6 +56,8 @@ interface PageHeadProps {
   back?: PageBackTarget;
   /** Opt into the header search. */
   search?: HeaderSearchApi;
+  /** Phone: the magnifier sits before the actions (the board's "+"). */
+  searchFirst?: boolean;
   /** testid on the `<header>` element. */
   testId?: string;
   /** testid on the title `<h1>`. */
@@ -77,6 +79,7 @@ export function PageHead({
   toolsClassName,
   toolsAlign = 'start',
   search,
+  searchFirst = false,
   back,
 }: PageHeadProps) {
   const ref = useRef<HTMLElement>(null);
@@ -117,7 +120,7 @@ export function PageHead({
         ) : null}
         {(hasActions || search) && (
           <div className={`page-head-end flex shrink-0 items-center gap-3${actionsClassName ? ` ${actionsClassName}` : ''}`}>
-            {!compact && <Fragment key="actions">{actions}</Fragment>}
+            {!(compact && searchFirst) && <Fragment key="actions">{actions}</Fragment>}
             {search && (
               <button
                 key="search"
@@ -139,7 +142,7 @@ export function PageHead({
                 <Search size={16} aria-hidden="true" />
               </button>
             )}
-            {compact && <Fragment key="actions">{actions}</Fragment>}
+            {compact && searchFirst && <Fragment key="actions">{actions}</Fragment>}
           </div>
         )}
       </div>

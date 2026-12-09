@@ -40,15 +40,12 @@ import { useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   ChevronDown,
-  CheckSquare,
   Loader2,
   Plus,
-  RotateCw,
-  Workflow,
 } from "lucide-react";
 
+import { actionVisual } from "./createActionVisuals";
 import type { ActionDefinition } from "../../lib/externalApi";
-import { useWidthClass } from "../../hooks/useWidthClass";
 import {
   CreateMenuSeparator,
   GuidedWizardSection,
@@ -61,109 +58,47 @@ interface CreateMenuSplitButtonProps {
   onSelect: (action: ActionDefinition) => void;
   /** True while `useProjectActions` is loading. Disables the whole button. */
   isLoading?: boolean;
-  /** Phone: entries drawn at the top of the single "+" menu. */
-  compactLead?: React.ReactNode;
 }
-
-interface ActionVisual {
-  bg: string;
-  fg: string;
-  icon: React.ComponentType<{ size?: number }>;
-  subtitle: string;
-}
-
-// Per-action visual slot — amber/purple/emerald tiles per mockup
-// .new-option-icon.{task,pipeline,iterate} (lines 345–347).
-//
-// Subtitle copy locked per kanban-with-projects.html mockup lines 926-950:
-//   - new-task:     "Standalone task — no pipeline, no copy-command."
-//   - new-pipeline: "Full SDLC from brief to deploy."
-//   - new-iterate:  "Lightweight change on a finished project."
-// We trimmed the mockup's code-literal hints ("Generates claude /shipwright-run …")
-// since those leak implementation into a UI tooltip. The trimmed forms still
-// carry the same semantic distinctions (standalone vs. pipeline vs. iterate).
-const ACTION_VISUALS: Record<string, ActionVisual> = {
-  "new-task": {
-    bg: "#FEF3C7", // amber-100
-    fg: "#92400E", // amber-800 ≈ --color-warning-text
-    icon: CheckSquare,
-    subtitle: "Quick ad-hoc session — no pipeline, no copy-command.",
-  },
-  "new-pipeline": {
-    bg: "#F3E8FF", // purple-100 ≈ --color-purple-bg
-    fg: "#6B21A8", // purple-800 ≈ --color-purple-text
-    icon: Workflow,
-    subtitle: "Full SDLC from brief to deploy.",
-  },
-  "new-iterate": {
-    bg: "#D1FAE5", // emerald-100 ≈ --color-success-bg
-    fg: "#065F46", // emerald-800 ≈ --color-success-text
-    icon: RotateCw,
-    subtitle: "Change after the initial pipeline.",
-  },
-  // iterate/multi-session-run-orchestrator-v2 — synthetic entry injected
-  // by TaskBoardPage when the active project's run-config has a ready
-  // phase_task. Routed to ContinuePipelineModal (NOT NewIssueModal).
-  "continue-pipeline": {
-    bg: "#dbeafe", // blue-100
-    fg: "#1e40af", // blue-800
-    icon: RotateCw,
-    subtitle: "Resume the next phase of an in-progress pipeline.",
-  },
-};
-
-const DEFAULT_VISUAL: ActionVisual = {
-  bg: "var(--color-muted-bg)",
-  fg: "var(--color-muted)",
-  icon: Plus,
-  subtitle: "",
-};
 
 export function CreateMenuSplitButton({
   actions,
   onSelect,
   isLoading = false,
-  compactLead,
 }: CreateMenuSplitButtonProps) {
   const [open, setOpen] = useState(false);
-  // Phone: ONE square "+" that opens the menu — the same shape as
-  // ProjectCreatePhoneMenu; both must move together.
-  const iconOnly = useWidthClass() === "compact";
 
   const primary = actions[0];
-  const disabled = isLoading || (!primary && !(iconOnly && compactLead));
+  const disabled = isLoading || !primary;
   // `||`, not `??` — an empty-string label (malformed .shipwright-webui/
   // actions.json) must not survive as an empty button.
   const primaryLabel = primary?.label || "New";
 
   return (
     <div
-      className={iconOnly ? "inline-flex" : "btn-primary-split shadow-sm"}
+      className="btn-primary-split shadow-sm"
       data-testid="create-menu-split-button"
     >
-      {!iconOnly && (
-        <button
-          type="button"
-          onClick={() => primary && onSelect(primary)}
-          disabled={disabled}
-          data-testid="create-menu-primary"
-          aria-label={primaryLabel}
-          className="bps-main"
-        >
-          {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
-          <span className="fit-label">{primaryLabel}</span>
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => primary && onSelect(primary)}
+        disabled={disabled}
+        data-testid="create-menu-primary"
+        aria-label={primaryLabel}
+        className="bps-main"
+      >
+        {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
+        <span className="fit-label">{primaryLabel}</span>
+      </button>
       <DropdownMenu.Root open={open} onOpenChange={setOpen}>
         <DropdownMenu.Trigger asChild>
           <button
             type="button"
             disabled={disabled}
             data-testid="create-menu-caret"
-            aria-label={iconOnly ? "Create" : "More create options"}
-            className={iconOnly ? "btn-primary btn-primary--icon-only" : "bps-caret"}
+            aria-label="More create options"
+            className="bps-caret"
           >
-            {!iconOnly ? <ChevronDown size={12} /> : isLoading ? <Loader2 size={22} className="animate-spin" /> : <Plus size={22} />}
+            <ChevronDown size={12} />
           </button>
         </DropdownMenu.Trigger>
 
@@ -171,11 +106,10 @@ export function CreateMenuSplitButton({
           <DropdownMenu.Content
             align="end"
             sideOffset={6}
-            collisionPadding={iconOnly ? 8 : undefined}
             // Iterate 3.7e-b1: min + max pinned to 280 px so subtitles
             // wrap onto two lines instead of expanding the menu. Mockup
             // reference: 10-kanban-board.html new-dropdown (~280 px).
-            className={`${iconOnly ? "max-h-[var(--radix-dropdown-menu-content-available-height,70vh)] overflow-y-auto " : ""}z-50 rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-card)]`}
+            className="z-50 rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-card)]"
             style={{ minWidth: "280px", maxWidth: "280px" }}
             data-testid="create-menu-dropdown"
           >
@@ -183,10 +117,9 @@ export function CreateMenuSplitButton({
                 (iterate-2026-07-23-intent-launcher-front-door). It leads; the
                 direct pipeline/task/iterate actions follow; register-manually is
                 the escape hatch. */}
-            {iconOnly && compactLead}
             <GuidedWizardSection />
             {actions.map((a) => {
-              const v = ACTION_VISUALS[a.id] ?? DEFAULT_VISUAL;
+              const v = actionVisual(a.id);
               const Icon = v.icon;
               // Subtitle: prefer the mockup-locked copy; fall back to whatever
               // the server-provided action description is (keeps custom

@@ -207,3 +207,13 @@ describe("on-photo legibility — AC4 no text-shadow on the touched surfaces", (
     });
   }
 });
+
+// @covers FR-01.38
+describe("on-photo legibility — state labels on phone and tablet", () => {
+  it("pins the tokens of the state pill and the session state to dark values", () => {
+    const css = strip(readFileSync(path.join(SRC, "styles/touch-elements.css"), "utf8"));
+    const rule = css.match(/html\[data-input="touch"\] :is\(\.sw-chip, \.sw-session-state\)\s*\{([^}]*)\}/);
+    expect(rule?.[1]).toMatch(/--body:\s*#44403C/);
+    expect(rule?.[1]).toMatch(/--muted:\s*#79716B/);
+  });
+});
