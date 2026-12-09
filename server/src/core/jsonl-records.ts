@@ -43,6 +43,12 @@
  *      never writes a recovered record back. If a WebUI repair path is ever
  *      added, this becomes a correctness bug and must be revisited.
  *
+ *   4. Two bounds that Python does not have, both in the safe direction (the
+ *      span is reported as a fragment, never mis-read): a line over
+ *      MAX_RECOVERY_LINE_BYTES gets no forward decode, resync is refused past
+ *      64 KB of damaged remainder, and an object holding more than 1024 `}`
+ *      characters in its strings exhausts the decode budget.
+ *
  * KNOWN CROSS-LANGUAGE BOUNDARY: Python's default `JSONDecoder` accepts `NaN` /
  * `Infinity` / `-Infinity`; `JSON.parse` rejects them. Verified by probe. The
  * triage record schema carries only strings and null (no float fields), so this
@@ -57,6 +63,7 @@ import {
   CH_LF,
   decodeObjectAt,
   MAX_RECOVERY_LINE_BYTES,
+  resync,
   skipJsonWs,
   tryParseObject,
 } from "./jsonl-decode.js";
@@ -95,14 +102,18 @@ export interface RecordRead {
  *     corruption.
  *   - Only JSON objects count as records; a bare scalar is a fragment.
  *   - Recovery is PARTIAL: records decoded before the bad byte are returned.
- *   - A malformed record does NOT resync — the entire rest of the line becomes
- *     the remainder, matching `raw_decode`.
+ *   - Behind an undecodable span the next record is found by `resync` — only
+ *     when the caller passes `isRecord` (triage does), else the rest of the
+ *     line is the remainder (fail closed). Mirrors Python `split_records`.
  *
  * Cost: the fast path is a single native `JSON.parse` and covers essentially
  * every real line. The candidate walk runs only on an already-corrupt line,
  * where lines are short and correctness matters more than throughput.
  */
-export function splitRecords(line: string): {
+export function splitRecords(
+  line: string,
+  isRecord?: (obj: Record<string, unknown>) => boolean,
+): {
   records: Record<string, unknown>[];
   remainder: string;
 } {
@@ -130,9 +141,16 @@ export function splitRecords(line: string): {
     if (idx >= line.length) break;
     // Only `{` can start a record. Anything else (a bare scalar, an array, or
     // outright garbage) is handed back verbatim.
-    if (line.charCodeAt(idx) !== CH_LBRACE) return { records, remainder: line.slice(idx) };
-    const decoded = decodeObjectAt(line, idx);
-    if (decoded === null) return { records, remainder: line.slice(idx) };
+    const decoded = line.charCodeAt(idx) === CH_LBRACE ? decodeObjectAt(line, idx) : null;
+    if (decoded === null) {
+      // Undecodable, or not an object. Look for the next record BEHIND it: a
+      // damaged prefix must not discard the valid records after it (mirrors
+      // Python `split_records`; needs the caller's `isRecord`, else fails closed).
+      const found = resync(line, idx, isRecord);
+      if (found === null) return { records, remainder: line.slice(idx) };
+      for (const r of found.records) records.push(r);
+      return { records, remainder: line.slice(idx, found.resume) };
+    }
     records.push(decoded.value);
     idx = decoded.end;
   }
@@ -160,14 +178,17 @@ export function splitRecords(line: string): {
  * Noted so an operator correlating a WebUI warning against the monorepo repair
  * CLI's output is not misled.
  */
-export function parseJsonlRecords(raw: string): RecordRead {
+export function parseJsonlRecords(
+  raw: string,
+  isRecord?: (obj: Record<string, unknown>) => boolean,
+): RecordRead {
   const records: Record<string, unknown>[] = [];
   const corrupt: CorruptFragment[] = [];
   const lines = raw.split("\n");
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i].trim();
     if (!line) continue;
-    const split = splitRecords(line);
+    const split = splitRecords(line, isRecord);
     for (const record of split.records) records.push(record);
     if (split.remainder) {
       corrupt.push({ lineNo: i + 1, text: split.remainder });

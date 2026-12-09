@@ -1,0 +1,107 @@
+/* Ship's Log: the logbook (one grid with fixed columns) and the documents
+   column (FR-01.38). Every logbook row renders every cell, so a column starts at
+   the same place in each row; a narrow logbook gives each entry two lines. */
+
+div.sl-page .sheet { border-radius: 12px; }
+div.sl-page .sheet-h { flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 20px; }
+div.sl-page .sheet-h .heading { font-size: 16px; line-height: 24px; }
+html[data-width="compact"] div.sl-page .sheet-h { padding-inline: 16px; }
+html[data-width="compact"] div.sl-page .sl-gates-legend { flex: 1 1 100%; }
+html[data-input="touch"] div.sl-page .sheet-h .heading { font-size: 17px; }
+html[data-input="touch"] div.sl-page .sheet-h .caption { font-size: 13px; }
+
+div.sl-page .sl-logbook { container-type: inline-size; }
+div.sl-page .lb-row {
+  display: grid;
+  grid-template-columns: 52px 76px minmax(0, 1fr) 96px 176px 56px 20px;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 36px;
+  padding: 8px 20px;
+}
+div.sl-page .lb-row:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.lb-date { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lb-kind { min-width: 0; }
+.lb-chip {
+  display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  vertical-align: middle; padding: 1px 8px; border: 1px solid var(--info-line); border-radius: 999px;
+  background: var(--info-tint); color: var(--info); font-size: 12px; font-weight: 500; line-height: 18px;
+}
+.lb-chip--plain { border-color: var(--line-strong); background: var(--inset); color: var(--body); }
+.lb-title { min-width: 0; font-size: 14px; line-height: 20px; color: var(--ink); overflow-wrap: anywhere; }
+.lb-fr { min-width: 0; text-align: right; }
+.lb-pill {
+  display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  vertical-align: middle; height: 24px; padding: 0 8px; border-radius: 999px; background: var(--inset); color: var(--body);
+  font-family: var(--mono); font-size: 12px; line-height: 24px; text-align: center;
+}
+.lb-gates { display: flex; gap: 8px; min-width: 0; }
+.lb-gate { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.lb-gate > i { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.lb-gate[data-state="pass"] > i { background: var(--ok); }
+.lb-gate[data-state="fail"] { color: var(--err); }
+.lb-gate[data-state="fail"] > i { background: var(--err); }
+.lb-commit { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+.lb-chev { display: flex; justify-content: flex-end; color: var(--muted); }
+div.sl-page .lb-row.lb-row--session { grid-template-columns: 52px 76px minmax(0, 1fr) 20px; }
+div.sl-page .le-intent { padding-left: 20px; }
+
+html[data-input="touch"] div.sl-page .lb-row { grid-template-columns: 52px 76px minmax(0, 1fr) 96px 192px 56px 20px; min-height: 44px; }
+html[data-input="touch"] div.sl-page .lb-row.lb-row--session { grid-template-columns: 52px 76px minmax(0, 1fr) 20px; }
+html[data-input="touch"] .lb-date,
+html[data-input="touch"] .lb-chip,
+html[data-input="touch"] .lb-gate { font-size: 13px; }
+html[data-input="touch"] .lb-title { font-size: 16px; line-height: 22px; }
+
+/* `html … .sl-logbook` outranks the touch column widths above. */
+@container (max-width: 719px) {
+  html div.sl-page .sl-logbook .lb-row:not(.lb-row--session) {
+    grid-template-columns: 52px 76px minmax(0, 1fr) 96px 56px 20px;
+    grid-template-areas:
+      "date kind title title title chev"
+      "gates gates gates fr commit commit";
+    row-gap: 8px;
+    padding: 12px 16px;
+  }
+  div.sl-page .le-intent { padding-left: 16px; }
+  .lb-row:not(.lb-row--session) > .lb-date { grid-area: date; }
+  .lb-row:not(.lb-row--session) > .lb-kind { grid-area: kind; }
+  .lb-row:not(.lb-row--session) > .lb-title { grid-area: title; }
+  .lb-row:not(.lb-row--session) > .lb-chev { grid-area: chev; }
+  .lb-row:not(.lb-row--session) > .lb-gates { grid-area: gates; }
+  .lb-row:not(.lb-row--session) > .lb-fr { grid-area: fr; }
+  .lb-row:not(.lb-row--session) > .lb-commit { grid-area: commit; }
+}
+@container (max-width: 520px) {
+  /* the commit spans its column and the chevron's: 32 + 6 + 20 fits 7 characters */
+  html div.sl-page .sl-logbook .lb-row:not(.lb-row--session) {
+    grid-template-columns: 46px 68px minmax(0, 1fr) 96px 32px 20px;
+    column-gap: 6px;
+    padding-inline: 12px;
+  }
+  html div.sl-page .sl-logbook .lb-row.lb-row--session { grid-template-columns: 46px 68px minmax(0, 1fr) 20px; column-gap: 6px; padding-inline: 12px; }
+  html div.sl-page .sl-logbook :is(.lb-gate, .lb-commit, .lb-pill) { font-size: 12px; }
+  html div.sl-page .sl-logbook .lb-gates { gap: 6px; }
+  html div.sl-page .sl-logbook .lb-gate { gap: 3px; }
+  div.sl-page .le-intent { padding-left: 12px; }
+}
+
+/* ── documents column ────────────────────────────────────────────────────── */
+div.sl-page .sl-docs { gap: 16px; }
+div.sl-page .doc-seg { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+div.sl-page .doc-seg .sw-seg-item { flex: 0 0 auto; }
+div.sl-page .doc-list-scroll { max-height: 320px; }
+html[data-width="compact"] div.sl-page .doc-list-scroll,
+html[data-width="medium"][data-input="touch"] div.sl-page .doc-list-scroll { max-height: min(60dvh, 480px); }
+div.sl-page .sl-docs .logentry {
+  display: grid; grid-template-columns: 72px minmax(0, 1fr) 20px; align-items: center; gap: 12px;
+  min-height: 36px; padding: 6px 16px;
+}
+div.sl-page .sl-docs .le-date { width: auto; }
+div.sl-page .sl-docs .le-title { grid-column: 2; font-size: 14px; line-height: 20px; white-space: normal; overflow-wrap: anywhere; }
+div.sl-page .sl-docs .le-chev { grid-column: 3; justify-self: end; }
+div.sl-page .doc-empty { font-size: 14px; line-height: 20px; }
+html[data-input="touch"] div.sl-page .sl-docs .logentry { min-height: 44px; }
+html[data-input="touch"] div.sl-page .sl-docs .le-date { font-size: 13px; }
+html[data-input="touch"] div.sl-page .sl-docs .le-title,
+html[data-input="touch"] div.sl-page .doc-empty { font-size: 16px; line-height: 22px; }

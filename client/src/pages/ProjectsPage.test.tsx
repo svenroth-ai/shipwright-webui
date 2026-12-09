@@ -249,47 +249,4 @@ describe('ProjectsPage', () => {
     await waitFor(() => expect(screen.queryByTestId('wizard-modal')).toBeNull());
     expect(screen.getByTestId('url').textContent).toBe('/projects');
   });
-
-  // -------------------------------------------------------------------------
-  // iterate-2026-07-06-project-delete-cascades-tasks — the confirm must warn
-  // how many tasks the cascade removes (and stay silent when there are none).
-  // -------------------------------------------------------------------------
-
-  it('delete confirm warns how many tasks will be removed when the project has tasks', async () => {
-    server.use(
-      http.get('/api/external/tasks', () =>
-        HttpResponse.json({
-          tasks: [
-            { taskId: 't1', projectId: 'proj-1' },
-            { taskId: 't2', projectId: 'proj-1' },
-          ],
-        }),
-      ),
-    );
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    renderPage();
-    await waitFor(() => {
-      expect(
-        screen.getByTestId('projects-card-proj-1-tasks'),
-      ).toHaveTextContent('2 tasks');
-    });
-    await userEvent.click(screen.getByTestId('projects-delete-proj-1'));
-    expect(confirmSpy).toHaveBeenCalledTimes(1);
-    const msg = confirmSpy.mock.calls[0][0] as string;
-    expect(msg).toContain('2 tasks belonging to this project will also be removed');
-    confirmSpy.mockRestore();
-  });
-
-  it('delete confirm omits the task warning when the project has no tasks', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    renderPage();
-    await waitFor(() => {
-      expect(screen.getByTestId('projects-delete-proj-1')).toBeInTheDocument();
-    });
-    await userEvent.click(screen.getByTestId('projects-delete-proj-1'));
-    expect(confirmSpy).toHaveBeenCalledTimes(1);
-    const msg = confirmSpy.mock.calls[0][0] as string;
-    expect(msg).not.toContain('belonging to this project');
-    confirmSpy.mockRestore();
-  });
 });

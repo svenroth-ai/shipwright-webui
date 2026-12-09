@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-08-8-shipslog-projects",
+  "date": "2026-12-08",
+  "section": "Iterate — change: Ship's Log and Projects as an app",
+  "title": "One logbook grid, grade details in place, own remove dialog",
+  "context": "Ship's Log and Projects broke on a phone: uneven logbook columns, an always open grade card, a browser confirm box for removing a project (FR-01.38, campaign mobile-app unit 8).",
+  "decision": "One fixed-track grid with a 720px container query; grade details open inside the card; header search filters loaded iterate specs; remove and settings use FormDialog (a sheet on a phone).",
+  "consequences": "Columns align at every width. No new route or field. FormDialog takes describedBy (left out keeps Radix's own link, null means none).",
+  "rationale": "A fixed grid is the only way every row shares column edges; reusing FormDialog keeps typed input on rotation.",
+  "rejected": "A table element (no two-line layout), a second request for search, a percentage per grade dimension (it is a verdict, not a measurement).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-08-8-shipslog-projects-shipslog-and-projects.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

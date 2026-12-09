@@ -6,7 +6,8 @@
  *
  * Tolerance contract (matches Python `_iter_raw_lines_at`):
  *   - RECOVERS concatenated records — a line holding several records (an
- *     unterminated predecessor) yields ALL of them, not none.
+ *     unterminated predecessor) yields ALL of them, not none, also the ones
+ *     BEHIND a damaged prefix (resync, gated by `isTriageRecord`).
  *   - undecodable text goes to the optional `onCorrupt` side channel — never
  *     thrown, never logged here (reporting belongs at the command boundary)
  *   - skips non-object lines + lines without an "event" key (header)
@@ -16,6 +17,32 @@ import { readFileSync } from "node:fs";
 
 import { type CorruptFragment, parseJsonlRecords } from "./jsonl-records.js";
 import { outboxPathFor } from "./triage-paths.js";
+
+/**
+ * Keys each writer ALWAYS emits, per event kind. Port of
+ * `lib/triage_integrity.py _REQUIRED_KEYS`, read off the three Python writers.
+ */
+const REQUIRED_KEYS: Record<string, readonly string[]> = {
+  append: ["id", "ts", "source", "severity", "kind", "title", "status"],
+  status: ["id", "ts", "newStatus", "by"],
+  amend: ["id", "ts", "by"],
+};
+const AMEND_CONTENT_KEYS = ["title", "detail", "severity", "kind"];
+
+/**
+ * What a record of THIS store looks like, for boundary resync (port of Python
+ * `is_triage_record`). Syntax alone cannot tell a genuine appended record from
+ * an object nested inside a damaged prefix, so a candidate must be a COMPLETE
+ * triage record: every key its writer always emits, and an amend must also
+ * name at least one content field. The schema header carries no `event`.
+ */
+export function isTriageRecord(obj: Record<string, unknown>): boolean {
+  const event = obj.event;
+  if (typeof event !== "string" || !Object.hasOwn(REQUIRED_KEYS, event)) return false;
+  const required = REQUIRED_KEYS[event];
+  if (typeof obj.id !== "string" || !required.every((k) => Object.hasOwn(obj, k))) return false;
+  return event !== "amend" || AMEND_CONTENT_KEYS.some((k) => Object.hasOwn(obj, k));
+}
 
 /**
  * Tolerant string→objects parser — splits a raw JSONL blob into plain objects,
@@ -34,7 +61,7 @@ export function parseRawLines(
   raw: string,
   onCorrupt?: (fragment: CorruptFragment) => void,
 ): Record<string, unknown>[] {
-  const { records, corrupt } = parseJsonlRecords(raw);
+  const { records, corrupt } = parseJsonlRecords(raw, isTriageRecord);
   if (onCorrupt) for (const fragment of corrupt) onCorrupt(fragment);
   return records;
 }

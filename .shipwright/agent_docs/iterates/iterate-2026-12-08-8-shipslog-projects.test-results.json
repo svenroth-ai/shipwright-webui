@@ -1,0 +1,98 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-08-8-shipslog-projects",
+    "date": "2026-12-09",
+    "unit": {
+      "status": "passed",
+      "passed": 12711,
+      "skipped": 53,
+      "total": 12764
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 118,
+      "skipped": 0,
+      "total": 118
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC1 logbook cells of every row share one left edge per column at 1440, 820 and 390",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-shipslog-projects.spec.ts PASSED"
+        },
+        {
+          "behavior": "AC2 grade details stay hidden until Why an A? is pressed",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-shipslog-projects.spec.ts and client/src/components/shipslog/CaptainsDrawer.test.tsx PASSED"
+        },
+        {
+          "behavior": "AC3 every desktop project action is reachable at 390 touch",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-shipslog-projects.spec.ts (open, settings, remove, Grade it, create, density, upload and reset) PASSED"
+        },
+        {
+          "behavior": "AC4 the visual review against the prototype returns PASS",
+          "disposition": "untestable",
+          "reason_code": "requires-manual-visual-judgment",
+          "reason": "the campaign coordinator runs the visual review on the PR head"
+        },
+        {
+          "behavior": "header search filters the iterate specs",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-shipslog-projects.spec.ts and client/src/components/shipslog/ShipsLogSpecsTabs.test.tsx PASSED"
+        },
+        {
+          "behavior": "removing a project sends one request and keeps its state per project",
+          "disposition": "tested",
+          "evidence": "client/src/pages/ProjectsPage.remove.test.tsx PASSED"
+        },
+        {
+          "behavior": "a retry after a failed launch reuses the created task",
+          "disposition": "tested",
+          "evidence": "client/src/components/shipslog/ScopedIteratePromptbox.test.tsx PASSED"
+        },
+        {
+          "behavior": "typed input survives turning the phone",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-shipslog-projects.spec.ts PASSED"
+        },
+        {
+          "behavior": "dialog descriptions stay linked",
+          "disposition": "tested",
+          "evidence": "client/src/components/common/FormDialog.test.tsx PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 8,
+        "tested": 8,
+        "untestable": 1,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 4,
+        "covered_acs": 4
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e -- 118-shipslog-projects project-delete-cascade A16- A16b- A16c- projects-gallery 03-projects 81-project-actions 95-compliance title-bar-full-bleed reduced-motion list-load-error 113-mobile-shell 115-top-bar 112-touch 90b- 80-tablet standalone-doors --reporter=line,json",
+      "exit_code": 0,
+      "tests_run": 118,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--8-a1\\.shipwright\\runs\\iterate-2026-12-08-8-shipslog-projects\\surface_verification.log",
+      "timestamp": "2026-12-09T06:38:26.244Z",
+      "attempts": 1
+    },
+    "declared_removals": [
+      {
+        "path": "client/src/components/common/FormDialog.tsx",
+        "reason": "One line from PR 708 (the Sheet opening tag) is extended with describedBy; its fit and pinned arguments are unchanged, nothing of main's behaviour is removed."
+      }
+    ]
+  }
+}

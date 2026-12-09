@@ -19,14 +19,15 @@ export function applyStatusEvent(
   raw: Record<string, unknown>,
 ): void {
   const newStatus = raw.newStatus;
-  if (typeof newStatus === "string" && STATUSES.has(newStatus as TriageStatus)) {
-    item.status = newStatus;
-    // The reference of the fixing change belongs to the dismissal that named
-    // it: every other status clears it. An unknown status leaves it alone.
-    // (Python skips such an event as a whole; the fields below still apply it.)
-    item.fixRef =
-      newStatus === "dismissed" && typeof raw.fixRef === "string" ? raw.fixRef : null;
-  }
+  // Tolerant means skip a damaged event, not apply half of it: an unknown
+  // status must not rewrite a valid park or overwrite who decided (mirrors
+  // Python, which `continue`s past the whole event).
+  if (typeof newStatus !== "string" || !STATUSES.has(newStatus as TriageStatus)) return;
+  item.status = newStatus;
+  // The reference of the fixing change belongs to the dismissal that named
+  // it: every other status clears it.
+  item.fixRef =
+    newStatus === "dismissed" && typeof raw.fixRef === "string" ? raw.fixRef : null;
   // Per-field overlay is byte-identical to the pre-union single-pass port. The
   // typeof guards keep the webui's stricter `TriageItem` type contract (ts:
   // string; promotedTaskId: string | null) intact for malformed-but-tolerated

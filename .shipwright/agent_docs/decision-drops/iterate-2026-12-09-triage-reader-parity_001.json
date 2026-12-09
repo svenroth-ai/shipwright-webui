@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-09-triage-reader-parity",
+  "date": "2026-12-09",
+  "section": "Iterate - change: triage reader parity",
+  "title": "WebUI triage reader follows the shared tool on damaged input",
+  "context": "The TypeScript reader hid cards with an unusable first status, half-applied unknown status events and dropped valid records behind a damaged prefix, unlike the Python reader.",
+  "decision": "Port the Python rules (status default, whole-event skip, bidirectional resync gated by a record predicate); pin the Python list envelope keys the mirror does not build as an explicit allowlist.",
+  "consequences": "Reader and Python agree on the fixtures. The delivery and cross-tree envelope fields stay unmirrored; any other new Python key fails the parity test.",
+  "rationale": "",
+  "rejected": "",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "finished-work",
+  "supersedes_none": true
+}

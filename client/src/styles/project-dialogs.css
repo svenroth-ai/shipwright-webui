@@ -1,0 +1,65 @@
+/* Project settings and Remove project (FR-01.38): one dialog on a desktop, the
+   same form inside a bottom sheet on a phone. */
+
+.ps-head { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px 0; }
+.ps-title { min-width: 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; color: var(--color-text); overflow-wrap: anywhere; }
+.ps-close {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 8px; color: var(--color-muted);
+}
+.ps-close:hover { background: var(--color-muted-bg); color: var(--color-text); }
+.ps-form { display: flex; flex-direction: column; min-height: 0; }
+.ps-body { display: flex; flex-direction: column; gap: 20px; overflow-y: auto; padding: 20px 24px; }
+.ps-body > * { flex-shrink: 0; }
+.ps-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ps-label, .ps-body [data-testid="project-color-picker"] > label {
+  display: block; margin-bottom: 0; font-size: 14px; font-weight: 600; line-height: 20px; color: var(--color-text);
+}
+.ps-body [data-testid="project-color-picker"] > label { margin-bottom: 6px; }
+.ps-input {
+  width: 100%; height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px;
+  background: var(--color-surface); color: var(--color-text); font-size: 14px;
+}
+.ps-input:focus { outline: none; border-color: var(--color-primary); box-shadow: var(--focus); }
+.ps-path {
+  display: flex; align-items: center; overflow: hidden; background: var(--color-muted-bg); color: var(--color-muted);
+  font-family: var(--mono);
+}
+.ps-path > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-hint { display: block; font-size: 12px; line-height: 18px; color: var(--color-muted); }
+.ps-body [data-testid^="project-settings-color-"] { width: 36px !important; height: 36px !important; font-size: 14px; }
+.ps-body [data-testid^="project-settings-color-"][data-selected="true"] {
+  border-color: var(--color-text) !important; box-shadow: 0 0 0 2px var(--color-surface) inset !important;
+}
+.ps-shared { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 8px; background: var(--inset); cursor: pointer; }
+/* touch draws the box as a switch (switch.css): size it for a mouse only */
+@media (pointer: fine) {
+  .ps-shared > input[type="checkbox"] { flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; }
+}
+.ps-migrate { margin-top: 8px; min-height: 36px; font-size: 14px; font-weight: 600; text-decoration: underline; color: var(--color-text); }
+.ps-error { padding: 12px; border: 1px solid var(--err-line); border-radius: 8px; background: var(--err-tint); color: var(--err); font-size: 14px; }
+.ps-foot {
+  display: flex; flex-shrink: 0; justify-content: flex-end; gap: 12px; padding: 12px 24px 16px;
+  border-top: 1px solid var(--color-border);
+}
+.ps-foot > button { min-height: var(--btn-h); font-size: 14px; }
+.ps-foot > .ps-danger { border-color: var(--err-line); background: var(--err-tint); color: var(--err); }
+.ps-foot > button:disabled { opacity: .5; }
+.ps-remove-text { gap: 8px; font-size: 14px; line-height: 20px; color: var(--color-text); }
+.ps-remove-text > .ps-muted { color: var(--color-muted); }
+
+@media (pointer: coarse) {
+  .ps-close { width: 44px; height: 44px; }
+  .ps-input { height: 44px; font-size: 16px; }
+  .ps-label, .ps-body [data-testid="project-color-picker"] > label,
+  .ps-remove-text, .ps-error { font-size: 16px; line-height: 22px; }
+  .ps-hint { font-size: 13px; }
+  .ps-body [data-testid^="project-settings-color-"] { width: 44px !important; height: 44px !important; }
+  .ps-migrate { min-height: 44px; width: 100%; font-size: 16px; }
+  .ps-foot > button { font-size: 16px; }
+  .ps-body [data-testid="project-settings-actions"] :is(button, label, .actions-state) { font-size: 13px !important; }
+}
+
+[class*="form-sheet"] > .ps-form .ps-body { padding: 4px 20px 20px; }
+[class*="form-sheet"] > .ps-form .ps-foot { padding: 12px 20px; }
+[class*="form-sheet"] > .ps-form .ps-foot > button { flex: 1; min-width: 0; padding-inline: 8px; white-space: nowrap; }

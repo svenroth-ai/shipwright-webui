@@ -19,7 +19,7 @@
  */
 
 import { Search } from 'lucide-react';
-import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import { useWidthClass } from '../../hooks/useWidthClass';
 import { HeaderSearchField, type HeaderSearchApi } from '../shell/HeaderSearch';
@@ -56,8 +56,8 @@ interface PageHeadProps {
   back?: PageBackTarget;
   /** Opt into the header search. */
   search?: HeaderSearchApi;
-  /** Phone: the magnifier sits before the actions (the board's "+"). */
-  searchFirst?: boolean;
+  /** `start` puts the magnifier before the actions, on screen and in Tab order. */
+  searchPlacement?: 'start' | 'end';
   /** testid on the `<header>` element. */
   testId?: string;
   /** testid on the title `<h1>`. */
@@ -79,7 +79,7 @@ export function PageHead({
   toolsClassName,
   toolsAlign = 'start',
   search,
-  searchFirst = false,
+  searchPlacement = 'end',
   back,
 }: PageHeadProps) {
   const ref = useRef<HTMLElement>(null);
@@ -120,10 +120,9 @@ export function PageHead({
         ) : null}
         {(hasActions || search) && (
           <div className={`page-head-end flex shrink-0 items-center gap-3${actionsClassName ? ` ${actionsClassName}` : ''}`}>
-            {!(compact && searchFirst) && <Fragment key="actions">{actions}</Fragment>}
+            {searchPlacement === 'end' && actions}
             {search && (
               <button
-                key="search"
                 ref={toggleRef}
                 type="button"
                 className="page-head-search-toggle chrome-dark-controls"
@@ -142,7 +141,7 @@ export function PageHead({
                 <Search size={16} aria-hidden="true" />
               </button>
             )}
-            {compact && searchFirst && <Fragment key="actions">{actions}</Fragment>}
+            {searchPlacement === 'start' && actions}
           </div>
         )}
       </div>

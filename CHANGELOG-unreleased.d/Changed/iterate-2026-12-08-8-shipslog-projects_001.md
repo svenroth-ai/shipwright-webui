@@ -1,0 +1,1 @@
+Ship's Log and Projects on phone, tablet and desktop: grade details open on "Why an A?", the logbook keeps its columns, search sits in the title bar, and removing a project asks in the app itself (FR-01.38)

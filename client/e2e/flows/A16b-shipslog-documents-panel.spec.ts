@@ -42,6 +42,7 @@ test.describe("A16b — Ship's-Log Documents panel", () => {
     await cleanupProject(request, project);
   });
 
+  // @covers FR-01.38
   test("Specs tabs, Agent Docs and Compliance rows each open the real overlay; Edit reaches the TipTap editor with the uncommitted-changes notice", async ({ page }) => {
     await page.goto(`/projects/${project.projectId}/log`);
 
@@ -59,8 +60,10 @@ test.describe("A16b — Ship's-Log Documents panel", () => {
     await expect(page.getByTestId("smart-viewer-modal")).toBeHidden();
 
     // 2 — Iterate tab: search narrows the ~1-file seeded list, and the match opens.
-    await page.getByTestId("shipslog-specs-tab-iterate").click();
+    // The search lives in the title bar and switches to Iterate (FR-01.38).
+    await page.getByTestId("shipslog-iterate-search-toggle").click();
     await page.getByTestId("shipslog-iterate-search").fill("documents-panel");
+    await expect(page.getByTestId("shipslog-specs-tab-iterate")).toHaveAttribute("aria-checked", "true");
     const iterateRow = page.getByTestId(`shipslog-doc-${ITERATE_PATH}`);
     await expect(iterateRow).toBeVisible();
     await iterateRow.click();

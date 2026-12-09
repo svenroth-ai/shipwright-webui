@@ -97,3 +97,59 @@ export function decodeObjectAt(
   }
   return null;
 }
+
+/** Resync candidates tried per physical line (mirrors Python `_MAX_RESYNC_ATTEMPTS`). */
+const MAX_RESYNC_ATTEMPTS = 64;
+/** Resync is refused on a longer damaged remainder: 64 probes x the decode walk would be too much work on the request thread. */
+const MAX_RESYNC_LINE_CHARS = 65_536;
+
+/**
+ * Decode consecutive objects from `start` to end of line. `complete` is true
+ * only when the run consumed everything with no leftover, which is what makes a
+ * resync candidate trustworthy (mirrors Python `_decode_run`).
+ */
+function decodeRun(
+  line: string,
+  start: number,
+): { objs: Record<string, unknown>[]; complete: boolean } {
+  const objs: Record<string, unknown>[] = [];
+  let idx = start;
+  while (idx < line.length) {
+    idx = skipJsonWs(line, idx);
+    if (idx >= line.length) break;
+    if (line.charCodeAt(idx) !== CH_LBRACE) return { objs, complete: false };
+    const decoded = decodeObjectAt(line, idx);
+    if (decoded === null) return { objs, complete: false };
+    objs.push(decoded.value);
+    idx = decoded.end;
+  }
+  return { objs, complete: true };
+}
+
+/**
+ * Find the next record start behind a damaged span beginning at `badFrom`
+ * (mirrors Python `_resync`). Returns the records recovered and the offset the
+ * recovered run began at; `null` means nothing trustworthy follows, which is
+ * also the answer when the caller supplied no `isRecord` predicate: syntax
+ * alone cannot tell a genuine record from an object nested in the wreckage, so
+ * without one this fails closed. EVERY object of a run must satisfy the
+ * predicate, otherwise a nested object from the wreckage gets in.
+ */
+export function resync(
+  line: string,
+  badFrom: number,
+  isRecord: ((obj: Record<string, unknown>) => boolean) | undefined,
+): { records: Record<string, unknown>[]; resume: number } | null {
+  if (!isRecord || line.length - badFrom > MAX_RESYNC_LINE_CHARS) return null;
+  let probe = line.indexOf("{", badFrom + 1);
+  let attempts = 0;
+  while (probe !== -1 && attempts < MAX_RESYNC_ATTEMPTS) {
+    const { objs, complete } = decodeRun(line, probe);
+    if (complete && objs.length > 0 && objs.every((o) => isRecord(o))) {
+      return { records: objs, resume: probe };
+    }
+    probe = line.indexOf("{", probe + 1);
+    attempts += 1;
+  }
+  return null;
+}

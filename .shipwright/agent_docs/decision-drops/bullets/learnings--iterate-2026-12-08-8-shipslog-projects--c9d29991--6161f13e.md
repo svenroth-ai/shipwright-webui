@@ -1,0 +1,1 @@
+- (2026-12-08) iterate — Passing aria-describedby={undefined} to a Radix Dialog.Content cuts the automatic link to Dialog.Description; spread the attribute only when set. [-> iterate-2026-12-08-8-shipslog-projects]

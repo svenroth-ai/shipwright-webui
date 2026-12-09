@@ -46,6 +46,8 @@ interface Props {
   /** A bottom sheet at any width (a wide screen in the phone layout). */
   bottom?: boolean;
   testId?: string;
+  /** Id of an element read out with the title. */
+  describedBy?: string;
   pinned?: boolean;
   /** As high as its content, never switched to a detent (a short form). */
   fit?: boolean;
@@ -80,6 +82,7 @@ export function Sheet({
   anchorRef,
   bottom = false,
   testId,
+  describedBy,
   pinned = false,
   fit = false,
   onOpenAutoFocus,

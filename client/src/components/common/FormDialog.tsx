@@ -32,6 +32,11 @@ interface Props {
   ground?: "form" | "plain";
   /** The sheet is as high as its content, not the full screen. */
   fit?: boolean;
+  /**
+   * Id of an element in `children` read out with the title; `null` = no
+   * description. Left out, Radix links the header's own Dialog.Description.
+   */
+  describedBy?: string | null;
   children: ReactNode;
 }
 
@@ -65,6 +70,7 @@ export function FormDialog({
   header,
   ground = "form",
   fit = false,
+  describedBy,
   children,
 }: Props) {
   const narrow = useWidthClass() === "compact";
@@ -73,7 +79,7 @@ export function FormDialog({
   if (atOpen.open !== open) setAtOpen({ open, compact: compactNow });
   if (open ? atOpen.compact : compactNow) {
     return (
-      <Sheet open={open} onOpenChange={onOpenChange} title={title} initialDetent="full" fit={fit} pinned testId={testId}>
+      <Sheet open={open} onOpenChange={onOpenChange} title={title} initialDetent="full" fit={fit} pinned testId={testId} describedBy={describedBy ?? undefined}>
         <div className={`form-sheet form-sheet--${ground}`}>
           <p className="form-sheet-subtitle">{subtitle}</p>
           {children}
@@ -85,7 +91,12 @@ export function FormDialog({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="form-dialog-overlay fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
-        <Dialog.Content className={className} data-testid={testId}>
+        <Dialog.Content
+          className={className}
+          data-testid={testId}
+          // an explicit `undefined` would cut the link to the header's description
+          {...(describedBy === undefined ? {} : { "aria-describedby": describedBy ?? undefined })}
+        >
           {header === undefined ? <DefaultHeader title={title} subtitle={subtitle} /> : header}
           {children}
         </Dialog.Content>

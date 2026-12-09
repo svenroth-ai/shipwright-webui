@@ -6,8 +6,8 @@
  * board of many mixed projects never becomes a wall of empty cards.
  *
  * The page owns: the title bar (count + Create), the teaching empty state, the
- * per-project task-count join, the wizard + settings dialog, and delete (with
- * the task-cascade confirm). It fans out one A02 run query per project via
+ * per-project task-count join, the wizard + settings dialog, and the remove
+ * dialog (which names the task cascade). It fans out one A02 run query per project via
  * `useQueries` so cards fetch once and the gallery can sort graded-first.
  *
  * Load-bearing testids preserved: projects-page, projects-create-button,
@@ -25,11 +25,12 @@ import { useQueries } from "@tanstack/react-query";
 import { Plus, FolderOpen } from "lucide-react";
 
 import { useProjects } from "../hooks/useProjects";
-import { useDeleteProject } from "../hooks/useDeleteProject";
+import { useWidthClass } from "../hooks/useWidthClass";
 import { useExternalTasks } from "../hooks/useExternalTasks";
 import { projectRunsQueryOptions } from "../hooks/useRunData";
 import { ProjectWizard } from "../components/wizard/ProjectWizard";
 import { ProjectSettingsDialog } from "../components/wizard/ProjectSettingsDialog";
+import { RemoveProjectDialog } from "../components/external/RemoveProjectDialog";
 import { PageHead } from "../components/common/PageHead";
 import { DensityToggle } from "../components/command/DensityToggle";
 import { ProjectLogCard } from "../components/external/ProjectLogCard";
@@ -44,7 +45,8 @@ export default function ProjectsPage() {
   const { data: tasks = [] } = useExternalTasks({ projectId: null });
   const [showWizard, setShowWizard] = useState(false);
   const [settingsFor, setSettingsFor] = useState<Project | null>(null);
-  const deleteProject = useDeleteProject();
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const compact = useWidthClass() === "compact";
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -110,25 +112,9 @@ export default function ProjectsPage() {
       .map((x) => x.p);
   }, [projects, runsByProject]);
 
-  function handleDelete(
-    e: React.MouseEvent,
-    projectId: string,
-    projectName: string,
-  ) {
+  function handleDelete(e: React.MouseEvent, projectId: string, projectName: string) {
     e.stopPropagation();
-    // iterate-2026-07-06 — warn how many tasks the server-side cascade removes.
-    const n = taskCountByProject.get(projectId) ?? 0;
-    const note =
-      n > 0
-        ? `\n\n${n} task${n === 1 ? "" : "s"} belonging to this project will also be removed from the board.`
-        : "";
-    if (
-      confirm(
-        `Remove "${projectName}" from the WebUI?${note}\n\nProject files on disk (and Claude transcripts) are NOT deleted.`,
-      )
-    ) {
-      deleteProject.mutate(projectId);
-    }
+    setRemoving({ id: projectId, name: projectName });
   }
 
   return (
@@ -141,111 +127,117 @@ export default function ProjectsPage() {
         title="Projects"
         small={
           projects.length > 0 ? (
-            <span data-testid="projects-header-count">
+            <span data-testid="projects-header-count" className={compact ? "sr-only" : undefined}>
               ({projects.length} total)
             </span>
           ) : undefined
         }
         testId="projects-header"
+        actionsClassName="chrome-dark-controls"
         actions={
           <>
-            <DensityToggle />
+            <DensityToggle className={compact ? "pointer-coarse:w-11" : undefined} />
             <button
               type="button"
-              className="btn-primary"
+              className={compact ? "btn-primary btn-primary--icon-only" : "btn-primary"}
               onClick={() => navigate("/wizard")}
               data-testid="projects-create-button"
+              aria-label={compact ? "Create Project" : undefined}
             >
-              <Plus size={16} /> Create Project
+              <Plus size={compact ? 20 : 16} aria-hidden="true" /> {compact ? null : "Create Project"}
             </button>
           </>
         }
       />
 
-      <div className="flex-1 overflow-y-auto">
-        <div
-          className="page-container"
-          style={{ paddingTop: "24px", paddingBottom: "24px" }}
-        >
-          {isLoading ? (
-            <div className="log-gallery">
-              {[1, 2, 3, 4].map((i) => (
-                <div
-                  key={i}
-                  className="animate-pulse"
-                  style={{
-                    height: "168px",
-                    background: "var(--color-muted-bg)",
-                    borderRadius: "16px",
-                  }}
-                />
-              ))}
-            </div>
-          ) : projectsError ? (
-            // FR-01.01 triage trg-0f040744 finding 1 — a failed load is not
-            // the same claim as "you have zero projects".
-            <ListLoadErrorState
-              testId="projects-load-error"
-              label="projects"
-              onRetry={() => void refetchProjects()}
-            />
-          ) : projects.length === 0 ? (
-            // The page sits on the photo backdrop: bare dark text over sky/sails
-            // was unreadable. A dark glass panel + the .on-photo flipped
-            // (light) tokens give it a reading ground.
-            <div
-              className="glass-d flex flex-col items-center text-center"
-              style={{
-                padding: "40px 32px",
-                margin: "64px auto",
-                maxWidth: 520,
-                borderRadius: 16,
-                color: "var(--muted)",
-              }}
-              data-testid="projects-empty"
-            >
-              <FolderOpen size={48} className="mb-3 opacity-60" />
-              <p className="text-lg" style={{ color: "var(--ink)" }}>
-                No projects yet
-              </p>
-              {/* A07 teaching empty state — one sentence + exactly one action. */}
-              <p className="text-sm mb-4" data-testid="projects-empty-sentence">
-                Each project&rsquo;s logbook — the accumulated proof between runs.
-              </p>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => navigate("/wizard")}
-              >
-                <Plus size={16} /> Create Project
-              </button>
-            </div>
-          ) : (
-            <div className="log-gallery density-surface" data-testid="projects-gallery">
-              {ordered.map((project) => {
-                const rq = runsByProject.get(project.id);
-                return (
-                  <ProjectLogCard
-                    key={project.id}
-                    project={project}
-                    runs={rq?.data}
-                    runsResolved={rq?.resolved ?? false}
-                    runsError={rq?.error ?? false}
-                    taskCount={taskCountByProject.get(project.id) ?? 0}
-                    color={
-                      getProjectColor(project.id, project.settings?.color).hsl
-                    }
-                    onOpenSettings={setSettingsFor}
-                    onDelete={handleDelete}
+      <div className="flex flex-1 flex-col overflow-y-auto [&>*]:shrink-0">
+        <div className={compact ? "board-stone projects-ground" : "contents"}>
+          <div className="page-container projects-container w-full">
+            {isLoading ? (
+              <div className="log-gallery">
+                {[1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    className="animate-pulse"
+                    style={{
+                      height: "168px",
+                      background: "var(--color-muted-bg)",
+                      borderRadius: "16px",
+                    }}
                   />
-                );
-              })}
-            </div>
-          )}
+                ))}
+              </div>
+            ) : projectsError ? (
+              // FR-01.01 triage trg-0f040744 finding 1 — a failed load is not
+              // the same claim as "you have zero projects".
+              <ListLoadErrorState
+                testId="projects-load-error"
+                label="projects"
+                onRetry={() => void refetchProjects()}
+              />
+            ) : projects.length === 0 ? (
+              // The page sits on the photo backdrop: bare dark text over sky/sails
+              // was unreadable. A dark glass panel + the .on-photo flipped
+              // (light) tokens give it a reading ground.
+              <div
+                className="glass-d flex flex-col items-center text-center"
+                style={{
+                  padding: "40px 32px",
+                  margin: "64px auto",
+                  maxWidth: 520,
+                  borderRadius: 16,
+                  color: "var(--muted)",
+                }}
+                data-testid="projects-empty"
+              >
+                <FolderOpen size={48} className="mb-3 opacity-60" />
+                <p className="text-lg" style={{ color: "var(--ink)" }}>
+                  No projects yet
+                </p>
+                {/* A07 teaching empty state — one sentence + exactly one action. */}
+                <p className="text-sm mb-4" data-testid="projects-empty-sentence">
+                  Each project&rsquo;s logbook — the accumulated proof between runs.
+                </p>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => navigate("/wizard")}
+                >
+                  <Plus size={16} /> Create Project
+                </button>
+              </div>
+            ) : (
+              <div className="log-gallery density-surface" data-testid="projects-gallery">
+                {ordered.map((project) => {
+                  const rq = runsByProject.get(project.id);
+                  return (
+                    <ProjectLogCard
+                      key={project.id}
+                      project={project}
+                      runs={rq?.data}
+                      runsResolved={rq?.resolved ?? false}
+                      runsError={rq?.error ?? false}
+                      taskCount={taskCountByProject.get(project.id) ?? 0}
+                      color={
+                        getProjectColor(project.id, project.settings?.color).hsl
+                      }
+                      onOpenSettings={setSettingsFor}
+                      onDelete={handleDelete}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       <ProjectWizard open={showWizard} onOpenChange={handleWizardOpenChange} />
+      <RemoveProjectDialog
+        project={removing}
+        taskCount={removing ? (taskCountByProject.get(removing.id) ?? 0) : 0}
+        onClose={() => setRemoving(null)}
+      />
       <ProjectSettingsDialog
         project={settingsFor}
         open={settingsFor !== null}

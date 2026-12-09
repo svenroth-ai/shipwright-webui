@@ -311,7 +311,7 @@ export default function TaskBoardPage() {
           shows for one selected project only — a grade cannot be aggregated. */}
       <PageHead
         testId="task-board-header"
-        searchFirst
+        searchPlacement={isPhone ? "start" : "end"}
         leftClassName="chrome-dark-controls"
         toolsClassName="chrome-dark-controls"
         actionsClassName="chrome-dark-controls"
