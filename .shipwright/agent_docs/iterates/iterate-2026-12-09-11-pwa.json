@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-09-11-pwa",
-  "date": "2026-12-09T08:27:05.333372Z",
+  "date": "2026-12-09T08:37:44.180277Z",
   "event_at": "2026-12-09T08:26:36.397684+00:00",
   "type": "feature",
   "complexity": "medium",
@@ -79,7 +79,7 @@
     "surface": "web",
     "runner": "npm.cmd --prefix client run test:e2e -- 120-pwa 04-settings 117-settings-diag-more 113-mobile-shell 115-top-bar 112-touch 108-standalone-view standalone-doors-and-settings 80-tablet --reporter=line,json",
     "exit_code": 0,
-    "tests_run": 96,
+    "tests_run": 94,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--11\\.shipwright\\runs\\iterate-2026-12-09-11-pwa\\surface_verification.log",
     "timestamp": "2026-12-09T08:26:22.000Z",
     "attempts": 1
