@@ -133,6 +133,12 @@ client/e2e/.poc-screenshots/
 /.shipwright/planning/iterate/**/reviews.json.lock
 # === END Shipwright canonical .shipwright artifact-ignore (managed) ===
 
+# Tracked on purpose: the PR-review selftest (scripts/ci/tests/test_pr_review_generated.py)
+# requires these regenerated agent docs to exist in the repo. Without this line the
+# iterate setup un-tracks them and that required check turns red.
+!/.shipwright/agent_docs/session_handoff.md
+!/.shipwright/agent_docs/triage_inbox.md
+
 # Triage Inbox (shipwright)
 .shipwright/triage.jsonl.lock
 .shipwright/triage.jsonl.bak
