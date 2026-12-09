@@ -161,7 +161,7 @@ export function ActionsConfigRow({
             // pointer-coarse:min-h-[44px] — touch-target floor (iterate-2026-
             // 09-09-phone-touch-targets-plus-cta audit; the inline `style`
             // padding stays, min-height just adds headroom on top of it).
-            className="inline-flex items-center pointer-coarse:min-h-[44px]"
+            className="relative inline-flex items-center pointer-coarse:min-h-[44px] focus-within:ring-2 focus-within:ring-[var(--color-primary)]"
             style={{
               fontSize: "12px",
               fontWeight: 600,
@@ -182,7 +182,8 @@ export function ActionsConfigRow({
               onChange={handleFile}
               data-testid={`actions-config-file-${project.id}`}
               disabled={upload.isPending}
-              style={{ display: "none" }}
+              // visually hidden, not display:none: the keyboard must reach it
+              className="sr-only"
             />
           </label>
 

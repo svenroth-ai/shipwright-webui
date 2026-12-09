@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Every spec item and AC is implemented; spec-reviewer passed; deviations are listed in the mini-plan and result."},
+{"name":"Error Handling","verdict":"pass","note":"Remove and launch failures are shown in place and retriable without a duplicate task."},
+{"name":"Security Basics","verdict":"pass","note":"Client only; framework escaping, no new route, field or secret."},
+{"name":"Test Quality","verdict":"pass","note":"Behaviour tests for happy and error paths; E2E 118 checks column edges, tap targets, rotation and double send."},
+{"name":"Performance Basics","verdict":"pass","note":"No new request or polling; search filters the loaded list."},
+{"name":"Naming & Structure","verdict":"pass","note":"New files follow the folder conventions and every touched file is under 300 lines."},
+{"name":"Affected Boundaries","verdict":"n/a","note":"No serialized format changed."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"scan_test_hygiene --diff reports no findings."}
+]}

@@ -176,4 +176,16 @@ describe("LogEntryList", () => {
     renderList();
     expect(screen.queryByTestId("shipslog-gates-r-nogate")).toBeNull();
   });
+
+  // @covers FR-01.38 — the columns line up because every row has every cell.
+  it("renders the same seven cells in a full row and in a row without FR, gates or task", () => {
+    runsMock.mockReturnValue({
+      data: okRuns([run(), run({ runId: "run-2", affectedFrs: [], gates: null, commit: null })]),
+    });
+    tasksMock.mockReturnValue({ data: [task("run-1")] });
+    renderList();
+    const cells = (id: string) => [...screen.getByTestId(`shipslog-entry-${id}`).children].map((c) => c.className);
+    expect(cells("run-1")).toEqual(["lb-date", "lb-kind", "lb-title", "lb-fr", "lb-gates", "lb-commit", "lb-chev"]);
+    expect(cells("run-2")).toEqual(cells("run-1"));
+  });
 });

@@ -1,183 +1,89 @@
 /* ============================================================================
-   PROJECTS → Ship's-Log gallery (A15, FR-01.59).
-   Ported in VALUES from the clickable prototype
-   (Spec/prototype/styles.css .log-gallery / .log-card / .lc-* ~492-505) onto
-   the shipped Weather-Deck tokens. Cards are `.glass-card` — on-photo.css
-   already RESETS + darkens their text tokens for AA legibility on the
-   deck-golden backdrop, so bare `var(--ink|body|muted|accent)` here resolve to
-   the dark-on-white ladder values inside a card.
+   PROJECTS → Ship's-Log gallery (A15, FR-01.59; app design FR-01.38).
+   Solid white cards: one column on a phone, two on a medium width, three when
+   wide. Cards keep `.glass-card` only for its on-photo token reset, so bare
+   `var(--ink|body|muted)` resolve to dark-on-white inside a card.
    ============================================================================ */
-.log-gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-  gap: 16px;
-}
-.log-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 18px 20px;
-  border-radius: 16px;
+div.projects-container { width: 100%; padding-block: 24px; }
+html[data-width="compact"] div.projects-container { padding: 16px; }
+html[data-width="medium"] div.projects-container { padding-inline: 24px; }
+
+.log-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+html[data-width="medium"] .log-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-width="compact"] .log-gallery { grid-template-columns: minmax(0, 1fr); }
+
+.log-gallery .log-card {
+  display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 20px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
   transition: transform 0.12s, box-shadow 0.14s;
 }
-.log-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 22px 48px -16px rgba(28, 22, 14, 0.5);
+html[data-width="compact"] .log-gallery .log-card { padding: 16px; }
+@media (hover: hover) {
+  .log-gallery .log-card:hover { transform: translateY(-3px); box-shadow: 0 22px 48px -16px rgba(28, 22, 14, 0.5); }
 }
-.log-card:focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
-}
-.lc-top {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.lc-top .dot {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.lc-top .grow {
-  flex: 1;
-  min-width: 0;
-}
-.lc-name {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.lc-synth {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--muted);
-}
-.lc-path {
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-family: var(--mono);
-  margin-top: -3px;
-}
-.lc-spark {
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 32px;
-  margin: 2px 0;
-}
-.lc-spark i {
-  flex: 1;
-  background: var(--accent);
-  opacity: 0.5;
-  border-radius: 2px 2px 0 0;
-  min-height: 3px;
-}
-.lc-stats {
-  font-size: 12.5px;
-  color: var(--body);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.lc-proof {
-  font-size: 13px;
-  color: var(--body);
-  line-height: 1.5;
-  border-left: 2px solid var(--accent-line);
-  padding-left: 10px;
-}
-.lc-empty {
-  font-size: 13px;
-  color: var(--muted);
-  padding: 14px 0;
-}
-/* Neutral placeholder while the A02 read is still in flight — NOT a claim of
-   "no runs" (that would be dishonest before the reader answers). */
-.lc-loading {
-  height: 44px;
-  border-radius: 8px;
-  background: var(--inset);
-  opacity: 0.5;
-  animation: lc-pulse 1.4s ease-in-out infinite;
-}
-@keyframes lc-pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  50% {
-    opacity: 0.6;
-  }
-}
-.lc-foot {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 4px;
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-}
-.lc-foot .grow {
-  flex: 1;
-}
-.lc-count {
-  font-size: 12px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.lc-open {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--accent);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: 8px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-}
-.log-card:hover .lc-open {
-  gap: 7px;
+.log-gallery .log-card:focus-visible { outline: none; box-shadow: var(--focus); }
+
+.lc-top { display: flex; align-items: center; gap: 12px; min-height: 32px; }
+.lc-top .dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; }
+.lc-top .grow { flex: 1; min-width: 0; }
+.lc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; color: var(--ink); }
+.lc-synth { font-size: 12px; font-weight: 500; color: var(--muted); }
+.lc-top [data-testid^="compliance-grade-"] {
+  flex-shrink: 0; justify-content: center; min-width: 32px; height: 32px; padding: 0 6px; font-size: 14px; font-weight: 700;
 }
 .lc-gradeit {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 12px;
-  background: none;
-  border: none;
-  padding: 0;
+  display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px;
+  border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); color: var(--ink);
+  font-size: 13px; font-weight: 600; cursor: pointer;
 }
-.lc-gradeit:hover {
-  color: var(--accent);
+.lc-gradeit:hover { background: var(--inset); }
+.lc-gradeit:focus-visible, .lc-open:focus-visible, .lc-icon-btn:focus-visible { outline: none; box-shadow: var(--focus); }
+
+.lc-path { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+.lc-path > svg { flex-shrink: 0; }
+.lc-path > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-spark { display: flex; align-items: flex-end; gap: 4px; height: 32px; }
+.lc-spark i { flex: 1; min-height: 3px; border-radius: 2px 2px 0 0; background: var(--g300); }
+.lc-spark i:last-child { background: var(--g700); }
+.lc-stats { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lc-proof {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  padding-left: 12px; border-left: 2px solid var(--line-strong); font-size: 14px; line-height: 20px; color: var(--body);
 }
+.lc-empty { padding: 12px 0; font-size: 14px; line-height: 20px; color: var(--muted); }
+/* Neutral placeholder while the run read is still in flight — NOT a claim of
+   "no runs" (that would be dishonest before the reader answers). */
+.lc-loading { height: 44px; border-radius: 8px; background: var(--inset); opacity: 0.5; animation: lc-pulse 1.4s ease-in-out infinite; }
+@keyframes lc-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.6; }
+}
+
+.lc-foot { display: flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); }
+.lc-foot .grow { flex: 1; }
+.lc-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lc-open {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 36px; margin-left: 12px; padding: 0;
+  border: none; border-radius: 6px; background: none; color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.lc-open > span { text-decoration: underline; text-underline-offset: 3px; }
 .lc-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px;
-  border-radius: var(--r-btn);
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0;
+  border: none; border-radius: var(--r-btn); background: transparent; color: var(--muted); cursor: pointer;
   transition: background 0.12s, color 0.12s;
 }
-.lc-icon-btn:hover {
-  background: var(--inset);
-  color: var(--ink);
-}
-.lc-icon-btn.danger:hover {
-  background: var(--err-tint);
-  color: var(--err);
-}
+.lc-icon-btn:hover { background: var(--inset); color: var(--ink); }
+.lc-icon-btn.danger:hover { background: var(--err-tint); color: var(--err); }
+
+html[data-input="touch"] .lc-name { font-size: 17px; }
+html[data-input="touch"] :is(.lc-path, .lc-stats, .lc-count) { font-size: 13px; }
+html[data-input="touch"] :is(.lc-proof, .lc-empty, .lc-open) { font-size: 16px; line-height: 22px; }
+html[data-input="touch"] .lc-gradeit { min-height: 44px; font-size: 16px; }
+/* a grade badge or "Grade it": every card's top row is as high as the button */
+html[data-input="touch"] .lc-top { min-height: 44px; }
+html[data-input="touch"] :is(.lc-open, .lc-icon-btn) { min-height: 44px; }
+html[data-input="touch"] .lc-icon-btn { width: 44px; height: 44px; }
+
+/* the phone stone ground grows with the list instead of stopping at one screen */
+html .projects-ground { flex: 1 0 auto; }

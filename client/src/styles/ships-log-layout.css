@@ -1,0 +1,104 @@
+/* Ship's Log page: columns, title bar, promptbox, graduation line and the plan
+   card (FR-01.38). Everything on the page is scoped under `.sl-page`: the
+   assistant page shares ships-log.css and must not change. */
+
+div.sl-container { width: 100%; padding: 24px 32px 32px; }
+html[data-width="medium"] div.sl-container { padding-inline: 24px; }
+
+div.sl-page { gap: 24px; }
+html[data-width="expanded"] div.sl-page { grid-template-columns: minmax(0, 1fr) 320px; }
+@media (min-width: 1440px) {
+  html[data-width="expanded"] div.sl-page { grid-template-columns: minmax(0, 1fr) 392px; }
+}
+div.sl-page .sl-main { gap: 24px; }
+
+/* Phone and touch tablet in portrait: one column, one scroller. */
+html[data-width="compact"] div.sl-container,
+html[data-width="medium"][data-input="touch"] div.sl-container { max-width: none; padding: 0; }
+html[data-width="compact"] div.sl-page,
+html[data-width="medium"][data-input="touch"] div.sl-page {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 16px;
+}
+html[data-width="medium"][data-input="touch"] div.sl-page { padding: 24px; }
+html[data-width="compact"] div.sl-page > *,
+html[data-width="medium"][data-input="touch"] div.sl-page > * {
+  flex: none;
+  height: auto;
+  overflow: visible;
+}
+
+/* ── title bar ───────────────────────────────────────────────────────────── */
+.sl-title { display: inline-flex; max-width: 100%; align-items: center; gap: 12px; }
+.sl-title-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-title-pill {
+  flex-shrink: 0; padding: 2px 9px; border-radius: 999px; background: var(--card); color: var(--ink-fixed);
+  font-size: 12px; font-weight: 600; line-height: 18px;
+}
+.sl-head-btn {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 6px;
+  height: var(--btn-h); min-width: var(--btn-h); padding: 0 16px; border-radius: 8px;
+  border: 1.5px solid var(--color-border); background: var(--color-surface); color: var(--color-text);
+  font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.sl-head-btn:focus-visible { outline: none; box-shadow: var(--focus); }
+html[data-width="compact"] .sl-head-btn { width: 44px; height: 44px; padding: 0; border-color: transparent; background: transparent; }
+.sl-action-note { flex-shrink: 0; font-size: 13px; font-weight: 400; color: var(--color-muted); }
+
+/* ── start the next change ───────────────────────────────────────────────── */
+div.sl-page .sl-next { display: flex; flex-direction: column; gap: 8px; }
+div.sl-page .sl-lead { margin: 0; letter-spacing: .04em; color: var(--card); text-shadow: 0 1px 3px rgba(0, 0, 0, .65); }
+html[data-width="compact"] div.sl-page .sl-lead { color: var(--muted); text-shadow: none; }
+div.sl-page .promptbox {
+  gap: 12px; padding: 8px 8px 8px 16px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+div.sl-page .promptbox .pb-icon { color: var(--muted); }
+div.sl-page .promptbox input { height: var(--btn-h); text-overflow: ellipsis; }
+div.sl-page .promptbox:not([data-quiet]):focus-within { box-shadow: var(--focus); }
+html[data-width="compact"] div.sl-page .promptbox { flex-wrap: wrap; padding: 12px; }
+html[data-width="compact"] div.sl-page .promptbox input { flex: 1 1 calc(100% - 40px); }
+html[data-width="compact"] div.sl-page .sl-plan-btn { flex: 1 1 100%; }
+html[data-input="touch"] div.sl-page .promptbox input,
+html[data-input="touch"] .sl-plan-btn { font-size: 16px; }
+
+/* ── graduation ──────────────────────────────────────────────────────────── */
+div.sl-page .sl-grad {
+  gap: 8px; margin: 0; padding: 4px 4px 4px 16px; border: 1px solid var(--ok-line); border-radius: 12px;
+  background: var(--ok-tint); color: var(--ok); font-size: 14px; line-height: 20px;
+}
+div.sl-page .sl-grad > svg { flex-shrink: 0; }
+div.sl-page .sl-grad > span { flex: 1; min-width: 0; }
+div.sl-page .sl-grad .sl-grad-x {
+  flex-shrink: 0; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px;
+  color: var(--ink-fixed);
+}
+div.sl-page .sl-grad .sl-grad-x:focus-visible { outline: none; box-shadow: var(--focus); }
+html[data-input="touch"] div.sl-page .sl-grad { font-size: 16px; line-height: 22px; }
+html[data-input="touch"] div.sl-page .sl-grad .sl-grad-x { width: 44px; height: 44px; }
+
+/* ── scoped plan card (a dialog, or a sheet on a phone) ──────────────────── */
+.sl-icon-btn {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 8px; color: var(--color-muted);
+}
+.sl-icon-btn:hover { color: var(--color-text); }
+.sl-plan { display: flex; flex-direction: column; }
+.sl-plan-body { overflow-y: auto; padding: 8px 24px 16px; font-size: 14px; line-height: 20px; color: var(--color-muted); }
+.sl-plan-body dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 16px 0 0; }
+.sl-plan-body dt { font-weight: 600; }
+.sl-plan-body dd { margin: 0; color: var(--color-text); }
+.sl-plan-error { margin-top: 12px; color: var(--err); }
+.sl-plan-foot { display: flex; justify-content: flex-end; gap: 12px; padding: 12px 24px 24px; }
+.sl-plan-foot .btn-outline { min-height: var(--btn-h); font-size: 13px; }
+html[data-input="touch"] .sl-icon-btn { width: 44px; height: 44px; }
+html[data-input="touch"] .sl-plan-body { font-size: 16px; line-height: 22px; }
+html[data-input="touch"] .sl-plan-foot > button { font-size: 16px; }
+[class*="form-sheet"] > .sl-plan .sl-plan-body { padding: 0 20px 16px; }
+[class*="form-sheet"] > .sl-plan .sl-plan-foot { padding: 12px 16px; border-top: 1px solid var(--color-border); }
+[class*="form-sheet"] > .sl-plan .sl-plan-foot > button { flex: 1; min-width: 0; padding-inline: 8px; white-space: nowrap; }
+[class*="form-sheet"] > .sl-plan .sl-plan-foot > .btn-primary { flex: 2; }
+/* the sheet's subtitle is the person's own sentence: body size */
+[class*="form-sheet"]:has(> .sl-plan) > p { font-size: 16px; line-height: 22px; font-weight: 600; }

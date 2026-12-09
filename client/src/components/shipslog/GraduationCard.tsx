@@ -35,7 +35,7 @@ export function GraduationCard({
 
   return (
     <div className="sl-grad" data-testid="shipslog-graduation">
-      <Check size={14} style={{ color: "var(--ok)" }} aria-hidden="true" />
+      <Check size={16} aria-hidden="true" />
       <span>Baseline set {label} — small changes now take minutes.</span>
       <button
         type="button"
@@ -44,7 +44,7 @@ export function GraduationCard({
         data-testid="shipslog-graduation-dismiss"
         onClick={() => setDismissed(true)}
       >
-        <X size={14} />
+        <X size={16} aria-hidden="true" />
       </button>
     </div>
   );

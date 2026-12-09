@@ -144,9 +144,22 @@ describe("ShipsLogPage", () => {
   });
 
   // @covers FR-01.59
-  it("'Open board' uses the standard .btn-primary button (Sven 2026-07-17, AC8)", () => {
+  // The app design (FR-01.38) has ONE primary action in this title bar, "New";
+  // "Open board" is the outlined secondary one.
+  // @covers FR-01.38
+  it("'Open board' is the secondary button next to the primary New", () => {
     renderPage();
-    expect(screen.getByTestId("ships-log-open-board")).toHaveClass("btn-primary");
+    expect(screen.getByTestId("ships-log-open-board")).not.toHaveClass("btn-primary");
+    expect(screen.getByTestId("ships-log-open-board")).toHaveTextContent("Open board");
+  });
+
+  // @covers FR-01.38
+  it("has a way back to Projects and a header search for the iterate specs", async () => {
+    renderPage();
+    expect(screen.getByRole("button", { name: "Back to Projects" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Search iterate specs" }));
+    expect(screen.getByTestId("shipslog-iterate-search")).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "Search iterate specs" })).toBeInTheDocument();
   });
 
   // @covers FR-01.51 — the guided front door + register-manually escape hatch

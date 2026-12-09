@@ -155,11 +155,14 @@ test.describe("Tablet responsive — compact (≤1023px)", () => {
     }
   });
 
-  test("list view fits at tablet width (no page overflow; Commit column hidden)", async ({ page }) => {
+  test("list view fits at tablet width (no page overflow; Commit column kept from md)", async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("view-toggle-list").click();
     await expect(page.getByTestId("task-list-header-state")).toBeVisible();
-    await expect(page.getByTestId("task-list-header-commit")).toBeHidden();
+    // FR-01.38 / #709: the board list keeps the Commit column from the md
+    // breakpoint (768px) up, so it is visible at 820px - the guarantee that
+    // remains here is that the wider table still does not overflow the page.
+    await expect(page.getByTestId("task-list-header-commit")).toBeVisible();
     expect(await pageOverflowPx(page)).toBeLessThanOrEqual(1);
   });
 

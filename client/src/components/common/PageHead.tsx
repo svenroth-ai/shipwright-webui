@@ -56,6 +56,8 @@ interface PageHeadProps {
   back?: PageBackTarget;
   /** Opt into the header search. */
   search?: HeaderSearchApi;
+  /** `start` puts the magnifier before the actions, on screen and in Tab order. */
+  searchPlacement?: 'start' | 'end';
   /** testid on the `<header>` element. */
   testId?: string;
   /** testid on the title `<h1>`. */
@@ -77,6 +79,7 @@ export function PageHead({
   toolsClassName,
   toolsAlign = 'start',
   search,
+  searchPlacement = 'end',
   back,
 }: PageHeadProps) {
   const ref = useRef<HTMLElement>(null);
@@ -117,7 +120,7 @@ export function PageHead({
         ) : null}
         {(hasActions || search) && (
           <div className={`page-head-end flex shrink-0 items-center gap-3${actionsClassName ? ` ${actionsClassName}` : ''}`}>
-            {actions}
+            {searchPlacement === 'end' && actions}
             {search && (
               <button
                 ref={toggleRef}
@@ -138,6 +141,7 @@ export function PageHead({
                 <Search size={16} aria-hidden="true" />
               </button>
             )}
+            {searchPlacement === 'start' && actions}
           </div>
         )}
       </div>

@@ -41,59 +41,6 @@
   flex-shrink: 0;
 }
 
-.ships-log .doc-tabs-list {
-  display: flex;
-  gap: 4px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--line);
-}
-.ships-log .doc-tab {
-  appearance: none;
-  border: none;
-  background: none;
-  padding: 8px 10px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--muted);
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  cursor: pointer;
-}
-.ships-log .doc-tab:hover {
-  color: var(--ink);
-}
-.ships-log .doc-tab[data-state="active"] {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-}
-.ships-log .doc-tab:focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
-  border-radius: 4px;
-}
-
-.ships-log .doc-search-wrap {
-  padding: 10px 16px 0;
-}
-.ships-log .doc-search {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 6px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ink);
-  font-size: 12.5px;
-  outline: none;
-}
-.ships-log .doc-search::placeholder {
-  color: var(--muted);
-}
-.ships-log .doc-search:focus-visible {
-  box-shadow: var(--focus);
-  border-color: var(--accent);
-}
-
 .ships-log .doc-list-scroll {
   max-height: 280px;
   overflow-y: auto;

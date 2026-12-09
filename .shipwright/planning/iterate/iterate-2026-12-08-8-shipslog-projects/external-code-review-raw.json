@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category** spec \u00b7 **Severity** medium \u00b7 `client/src/components/shipslog/ShipsLogHeadActions.tsx:109`  \n  **Finding** \u2014 On desktop, \u201cOpen board\u201d changes from the established primary button to a secondary control. The diff also rewrites the existing test that identifies the primary styling as a signed-off desktop requirement. The supplied spec calls for a search icon in the title bar and limits other desktop changes.  \n  **Suggestion** \u2014 Keep the existing desktop button styling and scope the icon-only treatment to the phone layout.\n\n- **Category** bug \u00b7 **Severity** medium \u00b7 `client/src/components/external/RemoveProjectDialog.tsx:36`  \n  **Finding** \u2014 Closing the dialog during a delete resets the mutation observer while the request stays in flight. If the user reopens the same project, Remove appears enabled but silently ignores presses because the ID is still in `sending`. If the original request fails, the reopened dialog also misses the error because its pending and error states come from the reset observer.  \n  **Suggestion** \u2014 Keep pending and error state per project until the request settles, and use that same state to drive the button and error message when the dialog reopens.\n\n- **Category** test \u00b7 **Severity** medium \u00b7 `client/src/pages/ProjectsPage.remove.test.tsx:115`  \n  **Finding** \u2014 The slow-delete test claims to verify that the next removal works, but it reopens the same project and expects a second DELETE after the first succeeds. The mock returns success while leaving the project in the list, so the test depends on a state the real cascade flow should eliminate. It never verifies that a different project can be removed while the first request is pending.  \n  **Suggestion** \u2014 Seed two projects, hold the first DELETE, and confirm removal of the second project before releasing the first. Assert that each ID is sent once and that the first request\u2019s completion leaves the second dialog alone.\n\n- **Category** test \u00b7 **Severity** medium \u00b7 `client/e2e/flows/118-shipslog-projects.spec.ts:179`  \n  **Finding** \u2014 The phone test\u2019s claim that every desktop action is reachable exceeds what it checks. Create is only checked for an accessible name, and the test never exercises Density, Grade it, or the settings upload and reset controls. Its touch-target measurement runs before either dialog opens, leaving sheet controls outside that check.  \n  **Suggestion** \u2014 Exercise those actions at 390 px with fixtures that expose them, and measure touch targets inside both open sheets.\n\n**Overall assessment** \u2014 Ship-with-fixes. Fix the reopened Remove dialog and preserve the signed-off desktop control, then complete the phone action coverage and confirm the required visual review against the prototype before merge.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Findings\n\n- Category: edge-case\n  Severity: medium\n  File: client/src/components/shipslog/ScopedIteratePromptbox.tsx (~line 70\u201395, the `go()` retry logic)\n  Finding: The retry cache is keyed on the *exact* brief text. If a launch fails and the user edits even one character of the brief before retrying, `created.current.brief !== text` and a *second* task is created while the first (created but never launched) task is orphaned on the board. Conversely, re-submitting the identical brief later in the same mount re-launches the cached taskId rather than starting a fresh iterate \u2014 the ref is never cleared after a terminal failure or success-within-mount.\n  Suggestion: Clear `created.current` when the brief changes (via the input's onChange) rather than comparing strings inside `go()`, so an edited brief always means a new task and the orphan is at least not silently reused.\n\n- Category: test\n  Severity: low\n  File: client/e2e/flows/118-shipslog-projects.spec.ts (the `unexpected` filter, and the phone \"Projects\" test)\n  Finding: Two coverage gaps against the ACs. (1) `unexpected()` filters out *any* error containing \"status of 404\", which could mask a real 404 regression introduced by this change (e.g. a newly-added read). (2) \"Every project action of the desktop page is reachable at 390\" is only exercised for settings/remove/open/create \u2014 the \"Grade it\" button (ungraded project) and the DensityToggle in the header are never tapped at 390.\n  Suggestion: Scope the 404 filter to the org-chart request (by URL substring) and add taps for \"Grade it\" and the density toggle at 390.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/components/shipslog/ShipsLogSpecsTabs.tsx (scroll `useEffect`, ~line 44\u201355)\n  Finding: The auto-scroll to results only runs on the `searching` boolean transition. If the documents bundle (and thus the specs card) finishes loading *after* the user has already typed a query, `ref.current.closest(\".sheet\")` may not resolve or the layout has shifted, and the results are never brought into view on a phone. Also, refining the query while already searching doesn't re-adjust the scroll.\n  Suggestion: Add the docs query status (or `requirements/iterateSpecs.length`) to the effect's dependency array so the scroll re-runs once results actually render.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/components/shipslog/CaptainsDrawer.tsx / DrawerDetail.tsx (trend spark)\n  Finding: The spark bar height maps `(score - 40) / 60`, clamped at 12%\u2013100%. Scores below 40 all render identically at 12%, so a project that improved from F(20) to B(81) looks like it improved from an arbitrary floor; the aria-label also only narrates first/last score, hiding that the mapping is non-linear below 40.\n  Suggestion: Either clamp against the real grade floor (0\u2013100) or state the clamp in the aria-label; low visual stakes but it is a (mild) fabricated-looking encoding, which this codebase's provenance rules care about.\n\n- Category: regression\n  Severity: low\n  File: client/src/styles/projects-gallery.css (`.log-gallery` grid change)\n  Finding: The desktop gallery switches from `repeat(auto-fill, minmax(330px, 1fr))` to a fixed 3-column grid. On very wide desktops (>~1300px container) the old layout produced 4+ columns; now it's capped at 3 with wider cards. The spec says \"the desktop does not change beyond what is asked\" \u2014 the Projects page is granted \"general improvements\", but this is a visible desktop layout change beyond the phone/tablet ask.\n  Suggestion: If the prototype's 3-column cap is the signed-off reference, keep it and note it; otherwise restore `auto-fill` for non-medium/compact widths.\n\nPositives worth noting: the double-send guards (sending `ref` in both the promptbox and RemoveProjectDialog) are genuinely race-proof (ref, not state), the column-alignment e2e asserts both shared left edges *and* no cell overflow, and the remove-dialog tests cover the slow-request/cancel-then-reopen race. No security issues found; the removed `window.confirm` is replaced by an app dialog with equivalent task-cascade warnings.\n\nOverall: ship-with-fixes \u2014 the work is sound and matches the spec's ACs; the promptbox retry/brief interaction and the e2e coverage gaps are worth addressing first.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-08-8-shipslog-projects",
+    "at": "2026-12-08T21:19:02.885483+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "revise"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

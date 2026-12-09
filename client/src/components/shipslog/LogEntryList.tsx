@@ -22,39 +22,14 @@
 
 import { Fragment, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
 
 import { useProjectRuns } from "../../hooks/useRunData";
 import { useExternalTasks } from "../../hooks/useExternalTasks";
-import { staggerStyle } from "../../lib/motion";
-import type { RunDataJoin, RunGates } from "../../lib/runDataApi";
 import type { IntentReport } from "../../lib/intentReportApi";
 import { intentLabelsForRun } from "../../lib/intentLabels";
 import type { ExternalTask } from "../../lib/externalApi";
 import { buildTaskMissionDeepLink } from "../../lib/taskDeepLink";
-
-const GATE_ORDER: Array<keyof Pick<RunGates, "review" | "test" | "security">> = [
-  "review",
-  "test",
-  "security",
-];
-
-/** ISO ts → "Jul 12"; "—" when absent/unparseable. */
-function fmtDate(ts: string | null): string {
-  if (!ts) return "—";
-  const d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
-
-function intentOf(run: RunDataJoin): string {
-  return run.intent || run.changeType || "change";
-}
-
-/** Best available timestamp for ordering a session most-recent-first. */
-function sessionTs(t: ExternalTask): string | null {
-  return t.launchedAt ?? t.firstJsonlObservedAt ?? t.createdAt ?? null;
-}
+import { LogEntry, SessionEntry, sessionTs } from "./LogEntryRows";
 
 export function LogEntryList({
   projectId,
@@ -92,9 +67,9 @@ export function LogEntryList({
 
   if (!hasRuns && sessions.length > 0) {
     return (
-      <div className="sheet" data-testid="shipslog-sessions">
+      <div className="sheet sl-logbook" data-testid="shipslog-sessions">
         <div className="sheet-h">
-          <span className="heading">Recent sessions</span>
+          <h2 className="heading">Recent sessions</h2>
           <span className="caption">every session on this project</span>
         </div>
         <div className="sheet-body">
@@ -112,12 +87,12 @@ export function LogEntryList({
   }
 
   return (
-    <div className="sheet" data-testid="shipslog-logbook">
+    <div className="sheet sl-logbook" data-testid="shipslog-logbook">
       <div className="sheet-h">
-        <span className="heading">The logbook</span>
+        <h2 className="heading">The logbook</h2>
         <span className="caption">every run is an entry</span>
         <span className="grow" />
-        <span className="caption">gates: review · tests · security</span>
+        <span className="caption sl-gates-legend">gates: review · tests · security</span>
       </div>
       <div className="sheet-body">
         {!hasRuns ? (
@@ -152,86 +127,6 @@ export function LogEntryList({
           })
         )}
       </div>
-    </div>
-  );
-}
-
-function SessionEntry({
-  task,
-  onOpen,
-  index,
-}: {
-  task: ExternalTask;
-  onOpen: () => void;
-  index: number;
-}) {
-  // A20: rows stagger-fade in from a visible resting state (reduced motion shows
-  // every entry, final, immediately).
-  const motion = staggerStyle(index);
-  return (
-    <button
-      type="button"
-      className="logentry motion-stagger-item"
-      style={motion}
-      data-testid={`shipslog-session-${task.taskId}`}
-      data-clickable="true"
-      onClick={onOpen}
-    >
-      <span className="le-date">{fmtDate(sessionTs(task))}</span>
-      <span className="le-badge">{task.state}</span>
-      <span className="le-title">{task.title || task.taskId}</span>
-      <ChevronRight className="le-chev" size={15} />
-    </button>
-  );
-}
-
-function LogEntry({ run, onOpen, index }: { run: RunDataJoin; onOpen?: () => void; index: number }) {
-  const frs = run.affectedFrs ?? [];
-  const fr = frs[0];
-  const commit = (run.commit ?? "").slice(0, 7);
-  const clickable = Boolean(onOpen);
-  // A20: entries stagger-fade in (the earned Ship's-Log moment). The row rests
-  // visible; staggerStyle only delays the layered entrance, so reduced motion
-  // shows every entry, final, immediately.
-  const motion = staggerStyle(index);
-
-  const body = (
-    <>
-      <span className="le-date">{fmtDate(run.ts)}</span>
-      <span className="le-badge" data-intent={intentOf(run)}>
-        {intentOf(run)}
-      </span>
-      <span className="le-title">{run.summary || run.runId}</span>
-      {fr && (
-        <span className="le-pill">
-          {fr}
-          {frs.length > 1 ? ` +${frs.length - 1}` : ""}
-        </span>
-      )}
-      {run.gates && (
-        <span className="gates" data-testid={`shipslog-gates-${run.runId}`}>
-          {GATE_ORDER.map((g) => (
-            <span key={g} className="gate-dot" data-state={run.gates![g]} title={`${g}: ${run.gates![g]}`} />
-          ))}
-        </span>
-      )}
-      {commit && <span className="le-commit">{commit}</span>}
-      {clickable && <ChevronRight className="le-chev" size={15} />}
-    </>
-  );
-
-  const testid = `shipslog-entry-${run.runId}`;
-  if (clickable) {
-    return (
-      <button type="button" className="logentry motion-stagger-item" style={motion} data-testid={testid} data-clickable="true" onClick={onOpen}>
-        {body}
-      </button>
-    );
-  }
-  // AC3 — a run with no joined task is NOT a dead click.
-  return (
-    <div className="logentry motion-stagger-item" style={motion} data-testid={testid} data-clickable="false" title="No Mission linked to this run yet">
-      {body}
     </div>
   );
 }
