@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- Category: spec\n- Severity: medium\n- File: `client/src/components/org/assistant/AssistantSettings.tsx:53`\n- Finding: Assistant settings rows use a new `assistant-setting` class and a separate layout in `org-assistant.css`. The scope requires the same row component or class used on the Settings page.\n- Suggestion: Reuse the Settings page\u2019s row component or class and apply the compact layout through that shared implementation.\n\n- Category: spec\n- Severity: medium\n- File: `client/src/styles/org-panels.css:58`\n- Finding: The 44 px minimum height for Edit buttons depends on `data-input=\"touch\"`. A 390 px viewport with mouse input stacks the rows but does not receive the 44 px sizing required by the acceptance criterion.\n- Suggestion: Apply the 44 px minimum to Edit buttons at the compact breakpoint while retaining the touch sizing at wider widths.\n\n- Category: spec\n- Severity: medium\n- File: `client/src/components/org/assistant/AssistantSettings.tsx:99`\n- Finding: Stage escalation and archive confirmations still render inline on phones. The scope calls for phone actions to open in a sheet.\n- Suggestion: Use the shared sheet for those confirmations at compact widths, with the existing confirmation text and handlers.\n\n- Category: spec\n- Severity: medium\n- File: `client/src/pages/AssistantPage.tsx:53`\n- Finding: The assistant page renders loading and error states as `.org-note` directly in the page stack. That class gives the note a white background, border, padding, and rounded corners, producing a white card directly on the photo at 1440 in those states.\n- Suggestion: Place these states inside an Org panel or render the status text without the white card treatment.\n\n**Overall assessment: ship-with-fixes.** The supplied diff includes neither test changes nor the required section 9 PASS report, and workspace access was blocked, so I could not verify the visual review, direct-load styling, or test coverage.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Findings\n\n- Category: test\n  Severity: medium\n  File: entire diff\n  Finding: The change introduces new shared behavior with zero tests: `SegmentedControl`'s `manual`/`disabled` modes, `DialogHeader`, `useReturnFocus`, `OrgViewerDialog`, the reworked `AssistantWaiting` Inbox-row integration, and the `LeadCard` `threads` prop. Existing tests may pin old class names/structure (e.g. `logentry`, the removed \"View \u00b7 lead writes\" doc buttons, the old `assistant-back` Link) and could break \u2014 or pass without validating the new manual-activation keyboard contract (arrow moves focus, Enter/Space commits).\n  Suggestion: Add tests for the manual segmented control (arrow does not call `onChange`, Enter does), and for `AssistantWaiting`'s row\u2192dialog open/close; verify existing LeadCard/AssistantPage suites against the new DOM.\n\n- Category: bug\n  Severity: medium\n  File: client/src/components/org/OrgViewerDialog.tsx:14-16 (BOX), also OrgArchivedList.tsx RestoreConfirm `className`, AssistantEditDialog.tsx EditDialogFrame, AssistantFinished.tsx FinishedDialog\n  Finding: Every dialog hardcodes the centred-box positioning (`fixed left-1/2 top-1/2 -translate-\u2026`) into the `className` passed to `FormDialog`. If `FormDialog` applies caller `className` in its phone sheet form too, these dialogs stay centred on a phone instead of becoming the bottom sheet the spec demands (\"actions in a sheet on the phone\"). This depends on FormDialog internals not visible in the diff; if FormDialog's own sheet classes lose to the passed utilities (Tailwind ordering is a real risk here, and `org-panels.css` deliberately fights the sorter), the phone form is wrong for all four dialog families.\n  Suggestion: Verify FormDialog's phone branch ignores or is not overridden by caller `className`; if it isn't guaranteed, scope the centring to the non-sheet form (e.g. a wrapper class FormDialog toggles) rather than raw utilities.\n\n- Category: bug\n  Severity: low\n  File: client/src/components/common/SegmentedControl.tsx:35-41\n  Finding: With `disabled`, arrow keys still run `radios[next]?.focus()`; browsers silently refuse to focus disabled buttons, so `e.preventDefault()` fires but focus never moves \u2014 acceptable, but worse, in `manual` mode the fallback `options.findIndex(o => o.value === value)` is used when no radio is focused, so the first arrow press can move focus relative to the checked item even though the whole control is disabled and clicking is impossible. Keyboard behaviour and pointer behaviour disagree while a save is in flight.\n  Suggestion: Early-return from `onKeyDown` when `disabled` is true.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/components/org/OrgArchivedList.tsx (RestoreConfirm)\n  Finding: `FormDialog` receives `title`, `subtitle`, and a `header` that itself renders a `Dialog.Title` with the same text. If FormDialog renders its own title in addition to (rather than instead of) a custom `header`, the dialog name is announced twice and two elements share the labelling role. Same pattern in EditDialogFrame/FinishedDialog \u2014 consistent, so likely intentional, but worth confirming FormDialog skips its default header when `header` is provided.\n  Suggestion: Confirm FormDialog's contract; drop the redundant `title`/`subtitle` props if `header` supersedes them.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/styles/org-panels.css:34-37 (.org-panel)\n  Finding: `.org-panel` depends on `var(--triage-lane-solid)`, `var(--sh-photo)`, and `var(--radius-card)` being defined wherever these panels render. If any of the four pages (assistant page on direct URL load, wizard, inventory) renders outside the shell that defines these tokens, the panel background/border collapses to transparent/none \u2014 a white card look on the photo, which the spec explicitly forbids and the direct-load criterion exercises.\n  Suggestion: Give the `color-mix`/`box-shadow` fallbacks (e.g. `var(--triage-lane-solid, #2c3038)`) and exercise a direct URL load of `/org/assistants/:id` in the visual review.\n\n- Category: spec\n  Severity: medium\n  File: acceptance criteria (visual review report)\n  Finding: The AC requires a section-9 visual review PASS with a report in the unit's screenshot folder; nothing in the diff evidences that report, and the spec forbids marking complete without it. Not verifiable from the diff alone, but it must be confirmed before merge.\n  Suggestion: Attach the section-9 review report/screenshots (1440 / tablet / 390) to the PR; specifically cover: no coloured panel top border, equal panel widths at 1440, 44px Edit targets at 390, and the stage segmented control at all three widths.\n\nEverything else in the diff reads as a faithful implementation of the brief: shared `SegmentedControl` on the wizard and stage switch, Org panels/cards on all four surfaces, Inbox row reuse in \"Waiting for you\", PageHead back control, and the direct-load CSS imports via global `index.css`.\n\nOverall: the approach is sound and spec coverage is broad, but the phone-sheet override risk, the absent tests, and the unverified visual-review report need to be closed before merging.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-08-7-org",
+    "at": "2026-12-08T23:53:10.986719+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "revise"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

@@ -1,0 +1,294 @@
+/*
+ * Org, an assistant's page, Last night and the new-assistant wizard on a phone,
+ * a tablet and a desktop (FR-01.71 (AB), mobile-app unit 7). Runs through the
+ * isolated stack; `<leads>/leadwright.json` is this file's own fixture.
+ *
+ * SW_SHOT_DIR=<dir> additionally writes the review screenshots there (never
+ * inside the repository).
+ */
+import { test, expect, type Browser, type Page } from "@playwright/test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
+import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
+import { touchSwipe } from "../helpers/inbox-swipe";
+import { measure } from "../helpers/touch-measure";
+
+const LEADS_ROOT = guardedLeadsRoot();
+const SHOTS = process.env.SW_SHOT_DIR;
+const AT = "2026-12-02T10:00:00Z";
+
+const SIZES = {
+  "390": { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+  "820": { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true },
+  "1180": { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true },
+  "1440": { viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false },
+} as const;
+type Size = keyof typeof SIZES;
+
+function seed() {
+  removeLeadsPath(LEADS_ROOT);
+  mkdirSync(LEADS_ROOT, { recursive: true });
+  const doc = JSON.parse(
+    leadwrightStateJson({
+      planner: { name: "Content planner", stage: "proposes", schedule: "0 8 * * 1-5" },
+      writer: { name: "Content writer", stage: "acts", reports_to: "planner" },
+      publisher: { name: "Content publisher", stage: "watches", reports_to: "planner", status: "inactive" },
+      ops: { name: "Operations assistant", stage: "acts" },
+    }),
+  );
+  doc.outputs = {
+    "out-1": { rev: 2, assistant: "planner", name: "Content plan, week 49", ref: "plans/week-49.md", status: "proposed", at: AT },
+    "out-2": { rev: 1, assistant: "planner", name: "Content plan, week 48", ref: "plans/week-48.md", status: "approved", approvedBy: "you", at: "2026-11-25T10:00:00Z" },
+  };
+  doc.items = { "item-1": { rev: 1, kind: "output_approval", assistant: "planner", ref: "out-1", at: AT, state: "open" } };
+  writeFileSync(path.join(LEADS_ROOT, LEADWRIGHT_STATE_FILE), JSON.stringify(doc, null, 2), "utf8");
+  mkdirSync(path.join(LEADS_ROOT, "planner"), { recursive: true });
+  writeFileSync(path.join(LEADS_ROOT, "planner", "learnings.md"), "- 2026-12-01: Short posts read better → plans/week-48.md\n", "utf8");
+}
+
+const PAGES = {
+  org: { url: "/org", ready: "org-lead-list" },
+  assistant: { url: "/org/assistants/planner", ready: "assistant-waiting" },
+  "last-night": { url: "/org/inventory", ready: "lead-inventory-list" },
+  wizard: { url: "/org/new-lead", ready: "lead-setup-wizard" },
+} as const;
+
+async function open(browser: Browser, size: Size, name: keyof typeof PAGES) {
+  const context = await browser.newContext(SIZES[size]);
+  const page = await context.newPage();
+  await page.goto(PAGES[name].url);
+  await expect(page.getByTestId(PAGES[name].ready)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  return { context, page };
+}
+
+const overflow = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>(".org-panel, .org-card, .page-container")]
+      .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1)
+      .map((el) => el.className),
+  );
+
+/** Clipped single-line labels: a control whose text is wider than its box. */
+const clippedLabels = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>(".org-stack button, .org-stack .ax-state, .org-stack .badge")]
+      .filter((el) => el.checkVisibility() && (el.textContent ?? "").trim() !== "" && el.scrollWidth > el.clientWidth + 1)
+      .map((el) => el.textContent ?? ""),
+  );
+
+/** Light cards that stand on the photo without a dark panel around them. */
+const loneCards = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>(".org-stack .org-card, .org-stack .rowc")]
+      .filter((el) => !el.closest(".org-panel"))
+      .map((el) => el.className),
+  );
+
+test.describe("org on phone, tablet and desktop", () => {
+  test.beforeEach(seed);
+  test.afterEach(() => removeLeadsPath(LEADS_ROOT));
+
+  for (const size of Object.keys(SIZES) as Size[]) {
+    // @covers FR-01.71
+    test(`${size}: the four pages fit, keep every card inside a panel and are readable by finger @smoke`, async ({ browser }) => {
+      test.setTimeout(120_000);
+      for (const name of Object.keys(PAGES) as (keyof typeof PAGES)[]) {
+        const { context, page } = await open(browser, size, name);
+        expect(await overflow(page), `${name} overflow`).toEqual([]);
+        expect(await clippedLabels(page), `${name} clipped`).toEqual([]);
+        expect(await loneCards(page), `${name} cards on the photo`).toEqual([]);
+        if (SIZES[size].hasTouch) {
+          expect(await measure(page, "smallText(12)"), `${name} text`).toEqual([]);
+          expect(await measure(page, "smallFields(16)"), `${name} fields`).toEqual([]);
+          // The shell's "no claude CLI" banner (DiagnosticsBanner) shows on machines without the CLI; it is not part of these pages.
+          const small = ((await measure(page, "smallTargets(44)")) as string[]).filter((t) => !t.includes('"Diagnostics →"'));
+          expect(small, `${name} targets`).toEqual([]);
+        }
+        await context.close();
+      }
+    });
+  }
+
+  // @covers FR-01.71
+  test("1440: all Org panels share one width, none has a coloured top edge, cards of a row are equally high", async ({ browser }) => {
+    const { context, page } = await open(browser, "1440", "org");
+    const panels = await page.locator(".org-stack > .org-panel").evaluateAll((els) =>
+      els.map((el) => {
+        const s = getComputedStyle(el);
+        return { width: Math.round(el.getBoundingClientRect().width), radius: s.borderTopLeftRadius, top: s.borderTopColor, left: s.borderLeftColor, topWidth: s.borderTopWidth };
+      }),
+    );
+    expect(panels).toHaveLength(3);
+    expect(new Set(panels.map((p) => `${p.width}/${p.radius}`)).size).toBe(1);
+    for (const p of panels) expect([p.top, p.topWidth]).toEqual([p.left, "1px"]);
+    const cards = await page.getByTestId("lead-card").evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), height: Math.round(r.height) })));
+    expect(cards[0]!.top).toBe(cards[1]!.top);
+    expect(cards[0]!.height).toBe(cards[1]!.height);
+    await context.close();
+  });
+
+  // @covers FR-01.71
+  test("phone: an assistant's name has its own row above its line, also over two lines", async ({ browser }) => {
+    const { context, page } = await open(browser, "390", "org");
+    const heads = await page.getByTestId("lead-card-header").evaluateAll((els) =>
+      els.map((el) => {
+        const box = (s: string) => el.querySelector(s)!.getBoundingClientRect();
+        const link = box(".nm2 a");
+        const line = box('[data-testid="lead-reports-to"]');
+        return { overlap: link.bottom - line.top, clear: box(".ctl").top - box(".id").bottom };
+      }),
+    );
+    expect(heads).toHaveLength(4);
+    for (const h of heads) {
+      expect(h.overlap).toBeLessThanOrEqual(0.5);
+      expect(h.clear).toBeGreaterThanOrEqual(0);
+    }
+    await context.close();
+  });
+
+  // @covers FR-01.71
+  test("phone: a swipe on a waiting item shows its actions and sends nothing", async ({ browser }) => {
+    const { context, page } = await open(browser, "390", "assistant");
+    const writes: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() !== "GET") writes.push(`${r.method()} ${r.url()}`);
+    });
+    const row = page.getByTestId("inbox-assistant-item-item-1");
+    await touchSwipe(page, row, 234);
+    await expect(row.locator(".swipe-act").first()).toBeVisible();
+    await touchSwipe(page, row, -234);
+    await expect(row.locator(".swipe-act")).toHaveCount(0);
+    await touchSwipe(page, row, -234);
+    await expect(row.locator(".swipe-act").first()).toBeVisible();
+    expect(writes).toEqual([]);
+    await context.close();
+  });
+
+  // @covers FR-01.71
+  test("phone: settings rows are one column, the stage is the shared switch and arrow keys send nothing", async ({ browser }) => {
+    const { context, page } = await open(browser, "390", "assistant");
+    const writes: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() !== "GET") writes.push(`${r.method()} ${r.url()}`);
+    });
+    const rows = await page.getByTestId("assistant-setting").evaluateAll((els) =>
+      els.map((el) => [...el.children].map((c) => Math.round(c.getBoundingClientRect().left))),
+    );
+    for (const lefts of rows) expect(new Set(lefts).size).toBe(1);
+    await expect(page.getByTestId("assistant-stage")).toHaveClass(/sw-seg/);
+    await page.getByTestId("assistant-stage-proposes").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("assistant-stage-acts")).toBeFocused();
+    await expect(page.getByTestId("assistant-stage-proposes")).toHaveAttribute("aria-checked", "true");
+    expect(writes).toEqual([]);
+    await context.close();
+  });
+
+  // @covers FR-01.71
+  test("phone: back arrows, a document and an edit form as sheets, typed input kept when turned", async ({ browser }) => {
+    const { context, page } = await open(browser, "390", "org");
+    await page.getByTestId("org-shared-doc-view-conventions.md").tap();
+    await expect(page.getByTestId("org-doc-viewer-modal")).toHaveClass(/sw-sheet/);
+    await page.keyboard.press("Escape");
+    await page.getByTestId("org-chart-node").first().tap();
+    await expect(page.getByTestId("assistant-waiting")).toBeVisible();
+    const edit = page.getByTestId("assistant-setting").locator('[data-testid^="assistant-edit-"]').first();
+    await edit.tap();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toHaveClass(/sw-sheet/);
+    const field = dialog.locator("input[type=text], input:not([type]), textarea").first();
+    await field.fill("typed before turning");
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(field).toHaveValue("typed before turning");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.keyboard.press("Escape");
+    await page.getByTestId("assistant-back").tap();
+    await expect(page).toHaveURL(/\/org$/);
+    await page.getByTestId("page-back").tap();
+    await expect(page).toHaveURL(/\/more$/);
+    await context.close();
+  });
+
+  // @covers FR-01.71
+  test("tablet sideways and desktop: a waiting item opens beside the page, as in the Inbox", async ({ browser }) => {
+    for (const size of ["1180", "1440"] as const) {
+      const { context, page } = await open(browser, size, "assistant");
+      await page.getByTestId("inbox-assistant-item-title-item-1").click();
+      await expect(page.getByTestId("assistant-detail-panel")).toContainText("Content plan, week 49");
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("inbox-assistant-item-title-item-1")).toBeFocused();
+      await context.close();
+    }
+  });
+
+  // @covers FR-01.71
+  test("1440: a page state is a panel, not a white card on the photo; settings rows are the Settings page's rows", async ({ browser }) => {
+    const { context, page } = await open(browser, "1440", "assistant");
+    await expect(page.getByTestId("assistant-settings").locator(".org-card")).toHaveClass(/settings-rows/);
+    await expect(page.getByTestId("assistant-setting").nth(1)).toHaveCSS("border-top-width", "1px");
+    await expect(page.getByTestId("assistant-setting").nth(1)).toHaveCSS("padding-left", "16px");
+    await page.goto("/org/assistants/nobody");
+    const note = page.locator(".org-note");
+    await expect(note).toBeVisible();
+    await expect(note).not.toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(note).not.toHaveCSS("color", "rgb(28, 25, 23)");
+    await context.close();
+  });
+
+  // @covers FR-01.71
+  test("phone: Back from an assistant returns to Org in the history, not to a second Org entry", async ({ browser }) => {
+    const { context, page } = await open(browser, "390", "org");
+    const before = await page.evaluate(() => history.length);
+    await page.getByTestId("org-chart-node").first().tap();
+    await expect(page.getByTestId("assistant-back")).toBeVisible();
+    await page.getByTestId("assistant-back").tap();
+    await expect(page.getByTestId("org-chart-node").first()).toBeVisible();
+    // A real step back keeps the assistant entry ahead; a replace would have overwritten it.
+    await page.goForward();
+    await expect(page).toHaveURL(/\/org\/assistants\//);
+    expect(await page.evaluate(() => history.length)).toBe(before + 1);
+    await context.close();
+  });
+
+  // @covers FR-01.71
+  test("review screenshots @review-shots", async ({ browser }) => {
+    test.skip(!SHOTS, "SW_SHOT_DIR not set");
+    test.setTimeout(240_000);
+    mkdirSync(SHOTS!, { recursive: true });
+    const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS!, `${name}.png`) });
+    for (const size of Object.keys(SIZES) as Size[]) {
+      for (const name of Object.keys(PAGES) as (keyof typeof PAGES)[]) {
+        const { context, page } = await open(browser, size, name);
+        await shot(page, `${size}-${name}`);
+        // The same page with its scroller unrolled, so the whole content is on one picture.
+        const height = await page.evaluate(() => {
+          const s = [...document.querySelectorAll<HTMLElement>(".org-ground")][0];
+          return s ? s.scrollHeight - s.clientHeight : 0;
+        });
+        if (height > 0) {
+          await page.setViewportSize({ width: SIZES[size].viewport.width, height: SIZES[size].viewport.height + height });
+          await page.waitForTimeout(300);
+          await shot(page, `${size}-${name}-full`);
+        }
+        await context.close();
+      }
+      const { context, page } = await open(browser, size, "org");
+      await page.getByTestId("org-shared-doc-view-conventions.md").click();
+      await page.waitForTimeout(500);
+      await shot(page, `${size}-org-document`);
+      await context.close();
+      const a = await open(browser, size, "assistant");
+      await a.page.getByTestId("inbox-assistant-item-title-item-1").click();
+      await a.page.waitForTimeout(500);
+      await shot(a.page, `${size}-assistant-item`);
+      await a.context.close();
+      const e = await open(browser, size, "assistant");
+      await e.page.getByTestId("assistant-setting").locator('[data-testid^="assistant-edit-"]').first().click();
+      await e.page.waitForTimeout(500);
+      await shot(e.page, `${size}-assistant-edit`);
+      await e.context.close();
+    }
+  });
+});

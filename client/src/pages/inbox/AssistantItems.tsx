@@ -26,139 +26,16 @@
  * (broken is not absent). A request that never reached the server adds no
  * banner of its own.
  */
-import { useId, useState } from "react";
-import { Link } from "react-router-dom";
-import { AlertTriangle, Check, ChevronDown, ChevronRight, CornerDownRight, MessageSquare, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight } from "lucide-react";
 
-import { AssistantItemActions, useDiscuss } from "../../components/assistant-items/AssistantItemActions";
-import { approveLabel, canApprove, canDecline, canDiscuss, hasActions, itemChip, itemSentence, itemTitle, showsReason } from "../../components/assistant-items/assistantItemModel";
-import { DeclineDialog, useSeeDecline } from "../../components/assistant-items/DeclineReason";
-import { ItemDecisionNotes } from "../../components/assistant-items/ItemDecisionNotes";
-import { useItemDecision } from "../../components/assistant-items/useItemDecision";
-import { useDetailHost } from "../../components/common/detailSelection";
-import type { RowAction } from "../../components/common/RowMoreMenu";
-import { ConsentLine } from "../../components/assistant-items/ConsentLine";
-import { WatcherItemLines, watcherQuestionId } from "../../components/assistant-items/WatcherItemLines";
+import { AssistantItemDialog } from "../../components/assistant-items/AssistantItemDialog";
+import { AssistantItemRow, useOpenAssistantItem } from "../../components/assistant-items/AssistantItemRow";
 import { ApiError } from "../../lib/externalApi";
-import { formatRelativeTime } from "../../lib/formatTime";
 import type { AssistantItemView } from "../../lib/itemsApi";
-import { useDraft, useForgetDraftsWith } from "../../lib/useDraft";
-import { AssistantItemDialog } from "./AssistantItemDialog";
-import { RowCard } from "../../components/common/RowCard";
 
-// The Inbox reads the shared hook through this module (its tests replace it here).
+// The Inbox reads the shared hook, row and open state through this module (its tests replace the hook here).
 export { useAssistantItems } from "../../components/assistant-items/useAssistantItems";
-
-/**
- * Where a row stands: in the "Your assistants" group (`group`), right under the Inbox row of the question it answers
- * (`pair`, mockup 01-inbox `ax-pair`: indented, a hook icon, aria-describedby = that row's id), or as a row of its own
- * in a project group (`plain`: its own question line names the session and is its aria-describedby target).
- */
-export type AssistantRowPlacement = { kind: "group" } | { kind: "pair"; describedBy: string } | { kind: "plain" };
-
-export function AssistantItemRow({ item, onOpen, selected = false, placement = { kind: "group" } }: { item: AssistantItemView; onOpen: () => void; selected?: boolean; placement?: AssistantRowPlacement }) {
-  const key = item.itemId;
-  const pair = placement.kind === "pair";
-  const describedBy = pair ? placement.describedBy : (watcherQuestionId(item) ?? undefined);
-  const actionsBase = `inbox-assistant-item-actions-${key}`;
-  const decision = useItemDecision(item);
-  const discuss = useDiscuss(item);
-  const [declineOpen, setDeclineOpen] = useDraft(`decline-open:row:${key}`, false);
-  // A filter that hides the row ends its open form: it must not pop up again later.
-  useForgetDraftsWith([`decline-open:row:${key}`]);
-  const [zoneDecline, setZoneDecline] = useState(false);
-  const seeDecline = useSeeDecline(item);
-  const noteId = useId();
-  const blocked = decision.pending || decision.held;
-  const actions: RowAction[] = hasActions(item)
-    ? [
-        { id: "approve", label: approveLabel(item), icon: <Check size={18} />, tone: "strong", disabled: blocked || !canApprove(item), onSelect: () => decision.approve(item.rev) },
-        {
-          id: "decline",
-          label: "Decline…",
-          icon: <X size={18} />,
-          disabled: blocked || !canDecline(item),
-          onSelect: () => {
-            decision.reset();
-            seeDecline();
-            setDeclineOpen(true);
-          },
-        },
-        { id: "discuss", label: "Discuss", icon: <MessageSquare size={18} />, disabled: decision.pending || !canDiscuss(item), onSelect: discuss },
-      ]
-    : [];
-
-  return (
-    <>
-      <RowCard
-        idPrefix="inbox-row"
-        rowKey={key}
-        testId={`inbox-assistant-item-${key}`}
-        className={`inbox-row is-ax${pair ? " ax-pair" : ""}`}
-        dataAttrs={{ "data-kind": item.kind, "data-placement": placement.kind }}
-        describedBy={describedBy}
-        selected={selected}
-        onOpen={onOpen}
-        menuLabel={`Actions for ${itemTitle(item)}`}
-        actions={actions}
-        leading={["approve"]}
-        zone={<AssistantItemActions item={item} tone="dark" testIdBase={actionsBase} decision={decision} noteId={noteId} onDeclineOpenChange={setZoneDecline} />}
-        main={
-          <>
-            {pair && (
-              <span className="ax-pair-hook" aria-hidden="true" data-testid={`inbox-assistant-item-hook-${key}`}>
-                <CornerDownRight size={16} />
-              </span>
-            )}
-            <div className="rowc-head">
-              <span className="inbox-chip is-assistant">{itemChip(item)}</span>
-              <h3 className="rowc-title">
-                <button type="button" onClick={onOpen} aria-describedby={describedBy} data-nav-item data-testid={`inbox-assistant-item-title-${key}`} className="inbox-row-title">
-                  <span className="inbox-row-clamp">{itemTitle(item)}</span>
-                </button>
-              </h3>
-            </div>
-            <p className="rowc-excerpt">
-              <Link to={`/org/assistants/${encodeURIComponent(item.assistantId)}`} className="rowc-who" data-testid={`inbox-assistant-item-open-${key}`}>
-                {item.assistantName}
-              </Link>{" "}
-              {itemSentence(item, { above: pair })}
-              {showsReason(item) && item.watcher == null && <span> {item.reason?.slice(0, 300)}</span>}
-            </p>
-            <WatcherItemLines item={item} tone="dark" testIdBase={`inbox-assistant-item-${key}`} question={!pair} />
-            <ConsentLine item={item} tone="dark" testIdBase={`inbox-assistant-item-${key}`} />
-            {item.messageText !== null && (
-              <p className="rowc-message" data-testid={`inbox-assistant-item-message-${key}`}>
-                {item.messageText}
-              </p>
-            )}
-          </>
-        }
-        meta={
-          <span className="rowc-age" title={item.at}>
-            {formatRelativeTime(item.at)}
-          </span>
-        }
-        foot={hasActions(item) ? <ItemDecisionNotes item={item} decision={decision} tone="dark" testIdBase={actionsBase} noteId={noteId} hideError={declineOpen || zoneDecline || selected} /> : null}
-      />
-      <DeclineDialog item={item} decision={decision} testIdBase={`inbox-row-decline-${key}`} open={declineOpen} onOpenChange={setDeclineOpen} />
-    </>
-  );
-}
-
-/** Which assistant item has its details open; shared by this group and the watcher rows in the project groups. */
-export function useOpenAssistantItem(): { openId: string | null; setOpenId: (id: string | null) => void } {
-  const host = useDetailHost();
-  const [local, setLocal] = useState<string | null>(null);
-  if (!host) return { openId: local, setOpenId: setLocal };
-  return {
-    openId: host.selected?.startsWith("a:") ? host.selected.slice(2) : null,
-    setOpenId: (id) => {
-      if (id !== null) host.open(`a:${id}`);
-      else if (host.selected !== null) host.close(host.selected);
-    },
-  };
-}
+export { AssistantItemRow, useOpenAssistantItem, type AssistantRowPlacement } from "../../components/assistant-items/AssistantItemRow";
 
 export function AssistantItems({
   items,

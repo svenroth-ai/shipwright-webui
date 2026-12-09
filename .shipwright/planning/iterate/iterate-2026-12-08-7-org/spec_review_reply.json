@@ -1,0 +1,43 @@
+{
+  "stage": "spec-compliance",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "PASS at 8ed6be0a3. The back arrow on Org sub-pages shows on the phone only, as in the prototype; Org stays reachable from the sidebar and rail. No server route, API field or existing criterion changed.",
+  "ac_verdicts": [
+    {
+      "ac": "item-1",
+      "verdict": "matches",
+      "diff_location": "client/src/pages/OrgPage.tsx:3089",
+      "reason": "Chart, documents and Assistants are same-width dark panels with tree connectors.",
+      "weakens": false
+    },
+    {
+      "ac": "item-2",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/org-cards.css:3224",
+      "reason": "Two equal-height cards per row on wide screens.",
+      "weakens": false
+    },
+    {
+      "ac": "item-3",
+      "verdict": "matches",
+      "diff_location": "client/src/components/common/SegmentedControl.tsx:293",
+      "reason": "Every box is the Org panel, each editable setting has its Edit, stage is the shared control.",
+      "weakens": false
+    },
+    {
+      "ac": "item-4",
+      "verdict": "matches",
+      "diff_location": "client/src/components/org/assistant/AssistantSections.tsx:374",
+      "reason": "Waiting uses the Inbox row and dialog.",
+      "weakens": false
+    },
+    {
+      "ac": "item-5",
+      "verdict": "matches",
+      "diff_location": "client/src/pages/AssistantPage.tsx:125",
+      "reason": "Phone pages have a way back and dialogs open as sheets.",
+      "weakens": false
+    }
+  ]
+}

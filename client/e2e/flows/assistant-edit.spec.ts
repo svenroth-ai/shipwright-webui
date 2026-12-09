@@ -104,8 +104,13 @@ test.describe("Assistant page Edit dialogs (assistant-sessions WU 9B)", () => {
     await page.getByTestId("assistant-edit-wakes").click();
     const dialog = page.getByTestId("assistant-edit-dialog-wake-output");
     await expect(dialog).toBeVisible();
-    const box = await dialog.boundingBox();
-    expect(box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844).toBeTruthy();
+    // iterate-2026-12-08-7-org: on a phone it is a sheet that slides up, so wait for it to settle.
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        return box !== null && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844;
+      })
+      .toBe(true);
     await expect(dialog.getByTestId("assistant-wizard-output")).toHaveValue("planner output");
     await expect(dialog.getByTestId("assistant-edit-save")).toBeInViewport();
   });

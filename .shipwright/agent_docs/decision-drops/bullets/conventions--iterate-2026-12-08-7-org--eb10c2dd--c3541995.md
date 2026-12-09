@@ -1,0 +1,1 @@
+- **iterate-2026-12-08-7-org** (2026-12-09): Convention — Org pages (Org, assistant, Last night, new assistant) draw dark .org-panel boxes with light .org-card rows (styles/org-panels.css); reading dialogs use org/OrgViewerDialog, and a link into a pushed page passes state.from so Back steps back. → decision_log (ADR via Run-ID: iterate-2026-12-08-7-org)

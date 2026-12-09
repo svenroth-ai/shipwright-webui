@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-08-7-org",
+  "date": "2026-12-09",
+  "section": "Iterate — change: Org pages on phone, tablet and desktop",
+  "title": "One shared Org panel look and one dialog shell for the Org pages",
+  "context": "The Org, assistant, Last night and wizard pages each drew their own boxes and dialogs, which did not match the mobile app prototype or fit a phone.",
+  "decision": "All four use one panel and card style; dialogs go through FormDialog (bottom sheet on a phone); the assistant page reuses the Inbox row, the shared segmented control (manual activation) and the Settings row class.",
+  "consequences": "No route or API change. Last night stays a page (prototype shows a dialog) and is renamed from Lead Inventory. The visual review is run by the coordinator before merge.",
+  "rationale": "Reusing the elements of earlier units keeps one look and one rotation-safe dialog behaviour. Internal and external architecture reviews approved.",
+  "rejected": "Page-own variants of rows and chips; a separate sheet component for reading dialogs.",
+  "commit": "",
+  "architecture_impact": "convention",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

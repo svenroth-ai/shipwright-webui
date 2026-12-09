@@ -29,14 +29,14 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as Dialog from "@radix-ui/react-dialog";
-import { AlertCircle, CheckCircle2, FileQuestion, Inbox, Loader2, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, FileQuestion, Inbox, Loader2 } from "lucide-react";
 
 import { fetchProposedDecisions, type ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
 import { fetchRejectedKeys } from "../../lib/orgRejectApi";
 import { decisionKeyOf } from "../../lib/orgDecisionKey";
 import { ApiError } from "../../lib/externalApi";
 import { DecisionEntryRow } from "./DecisionEntryRow";
+import { OrgViewerDialog } from "./OrgViewerDialog";
 import { SkippedEntriesNotice } from "./SkippedEntriesNotice";
 import { blockDigest } from "../../lib/orgBlockDigest";
 import { useDecisionActions, entryKeys } from "./useDecisionActions";
@@ -90,31 +90,16 @@ export function OrgDecisionsProposedModal({ open, onOpenChange }: Props) {
   const settledExtras = Object.values(settled).filter((s) => liveDigest.get(s.key) !== s.digest);
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className="fixed left-1/2 top-1/2 z-50 flex h-[80vh] w-[min(900px,92vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
-          data-testid="org-decisions-proposed-modal"
-        >
-          <div className="flex items-center gap-2 border-b border-[var(--color-border,#e0dbd4)] px-4 py-2.5">
-            <Inbox size={14} className="shrink-0 text-[var(--color-accent,#857568)]" aria-hidden="true" />
-            <Dialog.Title className="min-w-0 flex-1 truncate font-mono text-[12px] text-[var(--color-text,#1a1a1a)]">
-              decisions-proposed.md
-            </Dialog.Title>
-            <Dialog.Close asChild>
-              <button
-                type="button"
-                aria-label="Close"
-                data-testid="org-decisions-proposed-close"
-                className="rounded-[6px] p-1 text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)] hover:text-[var(--color-text,#1a1a1a)]"
-              >
-                <X size={14} />
-              </button>
-            </Dialog.Close>
-          </div>
-
+    <OrgViewerDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      testId="org-decisions-proposed-modal"
+      closeTestId="org-decisions-proposed-close"
+      title="decisions-proposed.md"
+      subtitle="Waiting decisions."
+      mono
+      icon={<Inbox size={14} className="shrink-0 text-[var(--color-accent,#857568)]" aria-hidden="true" />}
+    >
           <div className="min-h-0 flex-1 overflow-auto p-4">
             <div role="status" aria-live="polite" className="text-[12px]" data-testid="org-decisions-proposed-notice">{notice}</div>
             {!error && <SkippedEntriesNotice skipped={result?.skipped} />}
@@ -169,8 +154,6 @@ export function OrgDecisionsProposedModal({ open, onOpenChange }: Props) {
               </ul>
             )}
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    </OrgViewerDialog>
   );
 }
