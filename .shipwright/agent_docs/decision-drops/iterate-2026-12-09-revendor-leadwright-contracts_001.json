@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-09-revendor-leadwright-contracts",
+  "date": "2026-12-09",
+  "section": "Iterate - change: re-vendor the Leadwright contract files",
+  "title": "Re-vendor the Leadwright contract files from its main and keep older state files readable",
+  "context": "PR 724 hand-edited the vendored CLI contract to add the optional mcpConfigPath reply field. Leadwright then published the field itself and removed the allowed_tools setting from its closed assistant schema, so a state file written earlier would have failed validation in the WebUI reader.",
+  "decision": "Copy all eight contract files byte for byte from Leadwright main (7c2375c), record that revision, and drop the single removed assistant key before validation so older state files still read; every other unknown field is still refused. FR-01.71 gets one criterion for it.",
+  "consequences": "The vendored copies carry no local edits any more, the contract test pins upstream wording, and a later re-vendor that restores allowed_tools fails a test so the shim is removed on purpose.",
+  "rationale": "The reader validates a closed schema; dropping one named retired key is the narrowest change that keeps old files readable and mirrors what Leadwright's own store does.",
+  "rejected": "Loosening the vendored schema (breaks byte-for-byte vendoring) or ignoring unknown assistant fields in general (hides real drift).",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

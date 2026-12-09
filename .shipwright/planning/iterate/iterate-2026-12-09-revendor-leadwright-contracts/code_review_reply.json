@@ -1,0 +1,22 @@
+{
+  "section": "iterate-2026-12-09-revendor-leadwright-contracts",
+  "review": [
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "server/src/core/leadwright-state-reader.test.ts",
+      "line": 68,
+      "finding": "The __proto__ test does prove its point: if a plain `out[id] = record` assignment replaced Object.fromEntries, the key would turn into a prototype, the entry would vanish, and the file would wrongly be valid. But the refusal actually comes from the key itself. The vendored schema closes `assistants` with patternProperties `^(?!you$)[a-z0-9][a-z0-9-]*$` plus additionalProperties:false, so `__proto__` is refused whatever its record holds. The `invented_field: 1` payload (and the id \"x\") suggests the record content is what gets refused, which misleads the next reader about what is being tested.",
+      "suggestion": "Use a plain `makeAssistant(\"x\")` for the __proto__ entry, or add a one-line comment that the key pattern refuses it. The assertion then rests only on the key staying an own property."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "server/src/core/leadwright-state-reader.ts",
+      "line": 185,
+      "finding": "`allowed_tools` is stripped on every read, whatever the vendored schema says. If a later re-vendor brings back a field with that name (with a new meaning), the reader would silently hide it from validation and from the returned state, and no test would flag it.",
+      "suggestion": "Optional: add a test that asserts the vendored Assistant definition has no `allowed_tools` property. A future re-vendor that brings the field back then fails loudly, and this shim gets removed on purpose."
+    }
+  ],
+  "notes": "Architecture rules check: .shipwright/agent_docs/conventions.md in the worktree has no shipwright:architecture-rules block, so no rules are declared and none were checked. Verified: the vendored leadwright-state.schema.json no longer has `allowed_tools` (the shim is needed, and the Assistant record stays closed so the 'other unknown field refused' test holds). The shim returns a new object, and the returned slice is deep-frozen afterwards, so the parsed input is never mutated. Object.fromEntries and object-rest spread both create own data properties, so a `__proto__` id or field stays visible to validation. The comment in leadwright-vendor-revision.ts correctly drops the earlier 'local edit' exception. The vendored CLI contract carries contractVersion 2 and the strings the updated contract test pins. Old mentions of 'WebUI ships first' / 51c880e are only in historical iterate records and the ADR, which is correct. Diff size: about 70 lines outside the vendor files, one concern. No blocking findings."
+}
