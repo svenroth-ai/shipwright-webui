@@ -36,6 +36,7 @@ export function TriagePageHead({ openCount, scopeId, onScopeChange, search, onSe
             <ProjectFilterDropdown showCounts={false} value={scopeId} onChange={onScopeChange} fluid />
           </>
         }
+        searchPlacement="start"
         actions={<TriageViewSheet {...viewProps} />}
         search={triageSearch(search, onSearch)}
       />

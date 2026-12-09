@@ -90,7 +90,7 @@ export function TaskStatesCard() {
           {builtins.map((b) => (
             <li key={b.id} className="ts-row ts-row--fixed" data-testid={`task-state-builtin-${b.id}`}>
               <Lock size={13} aria-hidden className="text-[var(--color-muted)]" />
-              <span className="rounded-full px-2 py-0.5 text-[12px] font-semibold" style={taskStateBadgeStyle(b.color)}>
+              <span className="sw-chip rounded-full px-2 py-0.5 text-[12px] font-semibold" style={{ ...taskStateBadgeStyle(b.color), ["--dot-c" as string]: taskStateHex(b.color) }}>
                 {b.label}
               </span>
               <span className="text-xs text-[var(--color-muted)]">board column — fixed</span>
@@ -156,7 +156,7 @@ export function TaskStatesCard() {
             type="button"
             disabled={rows.length >= MAX_CUSTOM_TASK_STATES}
             onClick={() => edit([...rows, { id: `new-${crypto.randomUUID().slice(0, 8)}`, label: "", color: "slate" }])}
-            className="inline-flex items-center justify-center gap-1 rounded-[var(--radius-button,8px)] border border-[var(--color-border)] px-3 py-1 text-sm disabled:opacity-40"
+            className="sw-btn inline-flex items-center justify-center gap-1 rounded-[var(--radius-button,8px)] border border-[var(--color-border)] px-3 py-1 text-sm disabled:opacity-40"
             data-testid="task-state-add"
           >
             <Plus size={14} /> Add state

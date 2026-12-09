@@ -75,7 +75,7 @@ html[data-kbd-open] .sw-sheet--bottom[data-detent="full"] { height: calc(var(--a
 .sw-action--danger .sw-action-icon { color: inherit; }
 .sw-action-label { flex: 1; min-width: 0; }
 .sw-action-rule { height: 1px; margin: 4px 12px; background: var(--color-border); }
-.sw-sheet-cancel { display: flex; flex-direction: column; padding: 0 16px 12px; }
+.sw-sheet-cancel { display: flex; flex-direction: column; padding: 0 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
 @media (pointer: coarse) {
   .sw-action { font-size: 16px; }
 }
@@ -127,6 +127,11 @@ html[data-width="compact"][data-kbd-open] .sw-toasts { bottom: calc(var(--app-bo
 .sw-seg--dark .sw-seg-item { color: rgba(255, 255, 255, .68); }
 .sw-seg--dark .sw-seg-item[aria-checked="true"] { background: #2C3038; color: #fff; box-shadow: none; }
 .sw-seg--dark .sw-seg-item:focus-visible { outline-color: #5ED6C1; }
+/* the chosen segment stays visible when the system forces its own colours */
+@media (forced-colors: active) {
+  .sw-seg-item[aria-checked="true"],
+  .sw-seg-item[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
 @media (pointer: coarse) {
   .sw-seg-item { min-height: 44px; min-width: 44px; font-size: 16px; line-height: 22px; }
 }
@@ -153,3 +158,5 @@ html[data-width="compact"][data-kbd-open] .sw-toasts { bottom: calc(var(--app-bo
 }
 .sw-confirm--dialog .sw-sheet-bar { min-height: 60px; padding: 0 8px 0 20px; }
 .sw-confirm--dialog .sw-confirm-text { padding-inline: 20px; }
+/* a dialog opened by a tap focuses its close button on its own: no ring until a key is pressed */
+html[data-input="touch"]:not([data-modality="keyboard"]) [role="dialog"] :is(.sw-sheet-close, [aria-label="Close"]):focus-visible { outline: none; }

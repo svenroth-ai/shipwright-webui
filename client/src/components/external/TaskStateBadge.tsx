@@ -8,7 +8,7 @@
  * raw id (`data-unknown`) — a deleted state never makes a task vanish.
  */
 import { useTaskStates } from "../../hooks/useTaskStates";
-import { resolveTaskState, taskStateBadgeStyle } from "../../lib/taskStates";
+import { resolveTaskState, taskStateBadgeStyle, taskStateHex } from "../../lib/taskStates";
 
 interface Props {
   taskStateId: string | undefined;
@@ -21,13 +21,13 @@ export function TaskStateBadge({ taskStateId, taskId }: Props) {
   if (!state) return null;
   return (
     <span
-      className="inline-flex max-w-[140px] items-center truncate rounded-full px-2 py-0.5 text-[12px] font-semibold leading-4"
-      style={taskStateBadgeStyle(state.color)}
+      className="sw-chip inline-flex max-w-[140px] items-center truncate rounded-full px-2 py-0.5 text-[12px] font-semibold leading-4"
+      style={{ ...taskStateBadgeStyle(state.color), ["--dot-c" as string]: taskStateHex(state.color) }}
       data-testid={taskId ? `task-state-badge-${taskId}` : "task-state-badge"}
       data-unknown={state.unknown || undefined}
       title={state.unknown ? `"${state.id}" is no longer in the task-state list` : `Task state: ${state.label}`}
     >
-      {state.label}
+      <span>{state.label}</span>
     </span>
   );
 }

@@ -50,6 +50,8 @@ interface Props {
   /** As high as its content, never switched to a detent (a short form). */
   fit?: boolean;
   onOpenAutoFocus?: (e: Event) => void;
+  /** Called as the closed sheet hands the focus back (useDialogHandoff). */
+  onCloseAutoFocus?: () => void;
 }
 
 /** Assumed until the popover's own height is measured. */
@@ -81,6 +83,7 @@ export function Sheet({
   pinned = false,
   fit = false,
   onOpenAutoFocus,
+  onCloseAutoFocus,
 }: Props) {
   const narrow = useWidthClass() === "compact";
   const compact = pinned || bottom || narrow;
@@ -152,6 +155,7 @@ export function Sheet({
             onOpenAutoFocus?.(e);
           }}
           onCloseAutoFocus={(e) => {
+            onCloseAutoFocus?.();
             if (!returnFocus.current?.isConnected) return;
             e.preventDefault();
             returnFocus.current.focus();
@@ -162,7 +166,8 @@ export function Sheet({
           }}
         >
           <div className="sw-sheet-head" data-testid="sheet-drag-handle" {...dragHandlers}>
-            {draggable && <div className="sw-sheet-grab" aria-hidden="true" />}
+            {/* On a pinned sheet the handle is decoration only: it has no drag. */}
+            {compact && <div className="sw-sheet-grab" aria-hidden="true" />}
             <div className={hideTitle ? "sr-only" : "sw-sheet-bar"}>
               <Dialog.Title className="sw-sheet-title">{title}</Dialog.Title>
               {!hideTitle && (

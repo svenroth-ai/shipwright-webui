@@ -71,7 +71,7 @@ export function SidebarNav({ inboxCount, inboxProblem = false, triageCount }: Si
           items stack at the top and the unused flex-1 space is simply blank
           below them, inside `<nav>` rather than in a sibling div. */}
       <nav aria-label="Primary" className={`sb-on-dark flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-2 [&>*]:shrink-0 ${railed ? 'px-2' : 'px-3'}`}>
-        <SidebarNavItem icon={LayoutDashboard} label="Task Board" to="/" collapsed={railed} />
+        <SidebarNavItem icon={LayoutDashboard} label="Task Board" short="Board" to="/" collapsed={railed} />
         <SidebarNavItem icon={FolderOpen} label="Projects" to="/projects" collapsed={railed} />
         {showOrg && (
           <SidebarNavItem icon={Users} label="Org" to="/org" collapsed={railed} />

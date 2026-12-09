@@ -10,6 +10,8 @@
  * taskEditability.ts's isFieldEditable("runtime")).
  */
 
+import { useInputMode } from "../../hooks/useWidthClass";
+
 export type RuntimeValue = "claude" | "codex";
 
 /* Brand marks (Simple Icons, MIT) — inlined so the toggle shows the real
@@ -65,11 +67,13 @@ interface RuntimeToggleProps {
 }
 
 export function RuntimeToggle({ value, onChange, availability = "both" }: RuntimeToggleProps) {
+  // Phone and tablet: the app's grey segmented control.
+  const touch = useInputMode() === "touch";
   if (availability !== "both") return null;
 
   return (
     <div
-      className="inline-flex overflow-hidden rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--color-border,#e0dbd4)]"
+      className={touch ? "sw-seg" : "inline-flex overflow-hidden rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--color-border,#e0dbd4)]"}
       role="radiogroup"
       aria-label="Runtime"
       data-testid="runtime-toggle"
@@ -80,6 +84,7 @@ export function RuntimeToggle({ value, onChange, availability = "both" }: Runtim
         label="Claude"
         icon={<ClaudeLogo size={12} />}
         testId="runtime-claude"
+        touch={touch}
       />
       <SegmentButton
         active={value === "codex"}
@@ -87,6 +92,7 @@ export function RuntimeToggle({ value, onChange, availability = "both" }: Runtim
         label="Codex"
         icon={<OpenAILogo size={12} />}
         testId="runtime-codex"
+        touch={touch}
       />
     </div>
   );
@@ -98,12 +104,14 @@ function SegmentButton({
   label,
   icon,
   testId,
+  touch,
 }: {
   active: boolean;
   onClick: () => void;
   label: string;
   icon: React.ReactNode;
   testId: string;
+  touch: boolean;
 }) {
   return (
     <button
@@ -113,7 +121,7 @@ function SegmentButton({
       data-active={active ? "true" : undefined}
       data-testid={testId}
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 border-0 px-3 py-1.5 pointer-coarse:min-h-[44px] text-[12px] font-medium transition-colors first:border-r-[1.5px] first:border-[var(--color-border,#e0dbd4)] ${
+      className={touch ? "sw-seg-item" : `inline-flex items-center gap-1.5 border-0 px-3 py-1.5 pointer-coarse:min-h-[44px] text-[12px] font-medium transition-colors first:border-r-[1.5px] first:border-[var(--color-border,#e0dbd4)] ${
         active
           ? "bg-[var(--color-primary,#6b5e56)] text-white"
           : "bg-white text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)] hover:text-[var(--color-text,#1a1a1a)]"

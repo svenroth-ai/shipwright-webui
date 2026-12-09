@@ -79,7 +79,8 @@ test.describe("Phone responsive (<768px, touch)", () => {
       await page.getByTestId("filter-sheet-session-active").click();
       await expect(page.getByTestId("board-filter-sheet")).toBeVisible();
       await page.getByTestId("filter-sheet-done").click();
-      await expect(page.getByTestId("phone-board-filter-dot")).toBeVisible();
+      // the button marks that a filter is on (the old dot element is gone)
+      await expect(page.getByTestId("phone-board-filter")).toHaveAttribute("data-active", "true");
     } finally {
       await cleanupTaskCwd(request, task);
       await cleanupProject(request, project);
@@ -143,7 +144,7 @@ test.describe("Phone responsive (<768px, touch)", () => {
   });
 
   // @covers FR-01.38
-  test("list view hides the Phase column at phone width; no page overflow (AC-5)", async ({ page, request }) => {
+  test("list view is a list of rows at phone width; no page overflow (AC-5)", async ({ page, request }) => {
     const project = await seedProject(request, { name: "phone-list" });
     let task: SeededTask | undefined;
     try {
@@ -153,8 +154,9 @@ test.describe("Phone responsive (<768px, touch)", () => {
       await page.getByTestId("phone-board-filter").click();
       await page.getByTestId("filter-sheet-view").getByRole("radio", { name: "List" }).click();
       await page.getByTestId("filter-sheet-done").click();
-      await expect(page.getByTestId("task-list-header-state")).toBeVisible();
-      await expect(page.getByTestId("task-list-header-phase")).toBeHidden();
+      // a phone has rows, not the table with its column headers
+      await expect(page.getByTestId(`task-list-row-${task.taskId}`)).toBeVisible();
+      await expect(page.getByTestId("task-list-header-state")).toHaveCount(0);
       expect(await pageOverflowPx(page)).toBeLessThanOrEqual(1);
     } finally {
       await cleanupTaskCwd(request, task);

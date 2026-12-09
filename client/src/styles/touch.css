@@ -66,3 +66,15 @@
   /* icon buttons that sit closer together than 44px */
   .lc-icon-btn { min-width: 44px; min-height: 44px; }
 }
+
+/* dialogs, app-wide: controls too close together for the halo get a real size */
+html[data-input="touch"] [data-testid$="-modal-close"] {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; min-width: 32px; min-height: 32px;
+}
+/* a tag's remove button is a real 44px, so it never reaches into its neighbour */
+html[data-input="touch"] [role="dialog"] [aria-label^="Remove tag "] {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;
+}
+html[data-input="touch"] [role="dialog"] [data-testid="tag-chip"] { padding-block: 0; padding-right: 0; gap: 0; font-size: 13px; }
+html[data-input="touch"] [role="dialog"] [data-testid^="autonomy-"] { min-height: 32px; }
+html[data-input="touch"] [data-testid="new-issue-phase-override"] { display: inline-flex; align-items: center; min-height: 32px; }

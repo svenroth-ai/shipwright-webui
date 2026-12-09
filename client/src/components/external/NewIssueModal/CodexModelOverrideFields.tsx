@@ -180,6 +180,7 @@ function CodexModelField({
         }}
         placeholder={placeholder}
         disabled={disabled}
+        aria-invalid={isInvalidShape ? "true" : undefined}
         className={`w-full rounded-[var(--radius-button,8px)] border-[1.5px] bg-[var(--color-surface,#fff)] px-3 py-2 text-[13px] outline-none focus:border-[var(--color-primary,#6b5e56)] disabled:cursor-not-allowed disabled:opacity-60 ${
           isInvalidShape
             ? "border-[var(--color-error,#DC2626)]"

@@ -229,7 +229,7 @@ export function NewReminderDialog({ open, onOpenChange, projects, scopedProject,
               <Dialog.Close asChild>
                 <button
                   type="button"
-                  className="inline-flex h-9 items-center rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--surface-form-line,#847a75)] bg-white px-4 text-[13px] font-semibold text-[var(--ink,#1c1917)] hover:bg-[var(--surface-form-sunken-strong,#d9d3cc)] pointer-coarse:min-h-[44px]"
+                  className="sw-btn inline-flex h-9 items-center rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--surface-form-line,#847a75)] bg-white px-4 text-[13px] font-semibold text-[var(--ink,#1c1917)] hover:bg-[var(--surface-form-sunken-strong,#d9d3cc)] pointer-coarse:min-h-[44px]"
                 >
                   Cancel
                 </button>

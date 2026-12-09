@@ -21,7 +21,7 @@ export const MENU_CHECK = "flex h-4 w-4 items-center justify-center text-[var(--
 
 /** Text trigger in the PageHead (Group / Sort), same shell as the icon funnel. */
 export const TOOLBAR_BUTTON =
-  "relative inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-button)] pointer-coarse:min-h-[44px] border-[1.5px] border-[var(--color-border)] px-2.5 text-xs font-medium text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-text)] data-[active]:border-[var(--color-primary)] data-[active]:text-[var(--color-primary)]";
+  "sw-btn relative inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-button)] pointer-coarse:min-h-[44px] border-[1.5px] border-[var(--color-border)] px-2.5 text-xs font-medium text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-text)] data-[active]:border-[var(--color-primary)] data-[active]:text-[var(--color-primary)]";
 
 export const TOOLBAR_ICON_BUTTON =
   "relative inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-button)] pointer-coarse:min-h-[44px] border-[1.5px] border-[var(--color-border)] text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-text)] data-[active]:border-[var(--color-primary)] data-[active]:text-[var(--color-primary)]";

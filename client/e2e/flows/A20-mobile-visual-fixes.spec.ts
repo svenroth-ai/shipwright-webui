@@ -133,52 +133,47 @@ test.describe("Mobile visual fixes — Board toolbar", () => {
     }
   });
 
-  test("the single-project '+ New' split button's primary half is also a square icon-only 44px button, with an accessible name", async ({ page, request }) => {
+  // iterate-2026-12-08-14-shared-elements: a phone has ONE "+" for a single
+  // project too; the labelled half and the caret are gone.
+  // @covers FR-01.38
+  test("the single-project '+' is a square icon-only 44px button with an accessible name", async ({ page, request }) => {
     const project = await seedProject(request, { name: "a20-split-icon-only", adopted: true });
     try {
       await page.goto(`/?projectId=${encodeURIComponent(project.projectId)}`);
       await expect(page.getByTestId("task-board-page")).toBeVisible();
       await expect(page.getByTestId("create-menu-split-button")).toBeVisible();
 
-      const primary = page.getByTestId("create-menu-primary");
-      await expect(primary).toHaveText("");
-      await expect(primary.getAttribute("aria-label")).resolves.toBeTruthy();
-      const primaryBox = (await primary.boundingBox())!;
-      expect(primaryBox.width).toBeGreaterThanOrEqual(44);
-      expect(primaryBox.height).toBeGreaterThanOrEqual(44);
-      expect(Math.abs(primaryBox.width - primaryBox.height)).toBeLessThanOrEqual(2);
-
-      // The caret half (opens task/pipeline/iterate) is a SEPARATE touch
-      // target and must clear the floor too — it doesn't lose its label (it
-      // never had one, only the ChevronDown glyph + aria-label), only its
-      // desktop-only 30px width.
-      const caret = page.getByTestId("create-menu-caret");
-      const caretBox = (await caret.boundingBox())!;
-      expect(caretBox.width).toBeGreaterThanOrEqual(44);
-      expect(caretBox.height).toBeGreaterThanOrEqual(44);
+      await expect(page.getByTestId("create-menu-primary")).toHaveCount(0);
+      const plus = page.getByTestId("create-menu-caret");
+      await expect(plus).toHaveText("");
+      await expect(plus).toHaveAccessibleName("Create");
+      const box = (await plus.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(2);
     } finally {
       await cleanupProject(request, project);
     }
   });
 
-  test("Plain Claude's project-scoped triggers clear the 44px floor on a coarse pointer", async ({ page, request }) => {
+  // iterate-2026-12-08-14-shared-elements: plain Claude moved from the phone
+  // title bar into the "+" menu; its entry keeps the 44px floor.
+  // @covers FR-01.38
+  test("Plain Claude's entry in the phone '+' menu clears the 44px floor", async ({ page, request }) => {
     const project = await seedProject(request, { name: "a20-plain-claude-touch", adopted: true });
     try {
-      // All-Projects: ProjectPlainPicker (38x38 base size).
-      await page.goto("/");
-      await expect(page.getByTestId("task-board-page")).toBeVisible();
-      const plainPicker = page.getByTestId("plain-cascade-trigger");
-      const plainPickerBox = (await plainPicker.boundingBox())!;
-      expect(plainPickerBox.width).toBeGreaterThanOrEqual(44);
-      expect(plainPickerBox.height).toBeGreaterThanOrEqual(44);
-
-      // Single-project scope: PlainClaudeButton (same base size).
-      await page.goto(`/?projectId=${encodeURIComponent(project.projectId)}`);
-      await expect(page.getByTestId("task-board-page")).toBeVisible();
-      const plainButton = page.getByTestId("plain-claude-button");
-      const plainButtonBox = (await plainButton.boundingBox())!;
-      expect(plainButtonBox.width).toBeGreaterThanOrEqual(44);
-      expect(plainButtonBox.height).toBeGreaterThanOrEqual(44);
+      for (const [url, plus, entry] of [
+        ["/", "create-menu-cascade-trigger", "plain-cascade-trigger"],
+        [`/?projectId=${encodeURIComponent(project.projectId)}`, "create-menu-caret", "plain-claude-button"],
+      ] as const) {
+        await page.goto(url);
+        await expect(page.getByTestId("task-board-page")).toBeVisible();
+        await expect(page.getByTestId(entry)).toHaveCount(0);
+        await page.getByTestId(plus).click();
+        await expect(page.getByTestId(entry)).toBeVisible();
+        expect((await page.getByTestId(entry).boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+        await page.keyboard.press("Escape");
+      }
     } finally {
       await cleanupProject(request, project);
     }

@@ -1,0 +1,452 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-08-14-shared-elements",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T22:31:26.390495+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 13,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "scope / risk",
+          "file": null,
+          "line": null,
+          "finding": "Add a table mapping every carried item to \"fixed here\" or \"deferred to unit X, why\", so nothing silently falls out.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "State the intended merge order and which of the new global rules take precedence rules that units 2/4/5 must not re-declare.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "Prefer scoping by explicit marker classes (the plan already introduces these for chips/state labels) rather than element-wide attribute selectors, or at minimum lint/review the global selectors against the full component inventory before merge.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Fix or skip-mark the three failing specs in a separate first commit within this unit, then do the visual work.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Add an explicit sub-criterion: plus menu is fully keyboard-navigable and the search input keeps focus when the layout switches.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Verify the final CSS bundle order in a production build, not just dev.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Confirm the existing input-detection logic is primary-pointer based, and test one hybrid scenario.  No security concerns specific to this change.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "risk ·",
+          "file": null,
+          "line": null,
+          "finding": "data-input=\"touch\"` and `data-width=\"compact\"` describe different things. Using either as a general gate can apply shared styling to a narrow desktop window or collapse the header on a compact mouse layout. The plan also leaves hybrid devices undefined.",
+          "suggestion": "Use the app’s existing phone, tablet, and input rules explicitly. Gate shared styling to the approved phone and tablet scope, gate the plus-only header to the phone layout, and gate hover styling to mouse-capable input. Verify a compact mouse layout alongside the touch cases.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "The plus-menu plan names Plain Claude and preview, but leaves the rest of the create-action mapping implicit. The new “plain Claude in” step adds a project-selection path where an action could lose its project context or bypass its existing availability checks.",
+          "suggestion": "Reuse the existing action handlers and availability logic. Map each former create action in both project and all-projects views, then test that each opens the expected flow with the correct project and that cancelling the picker creates nothing.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency ·",
+          "file": null,
+          "line": null,
+          "finding": "Several named carryovers have no implementation step or owner. These include the three existing mobile test failures, the opened-lane button sizing and card Launch alignment, and the SwipeRow measurement and text-scaling fixes. The tablet’s three-column layout and two-line titles also have no explicit verification.",
+          "suggestion": "Reproduce the three test failures on main and address them separately from assertions changed by the new header. Assign the remaining carryovers to this unit or name the prerequisite unit and merge order. Check the board and icon rail at both 820 and 1180.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach ·",
+          "file": null,
+          "line": null,
+          "finding": "Two late-loaded stylesheets introduce a second place to look for component behavior while the plan also moves dialog sizing into `touch.css`. The split makes cascade ownership unclear for components that already have touch overrides.",
+          "suggestion": "Extend the existing shared component stylesheets for component-owned rules and use `touch.css` for cross-component touch sizing. Reserve a new stylesheet for a group of rules that has no existing owner.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "“States that may have” a running command is too broad for the delete confirmation. A state that permits CLI activity can also contain tasks with no active command, so the revised warning could still mislead.",
+          "suggestion": "Use an existing reliable run signal if the dialog has access to one. Otherwise use state-appropriate delete copy and omit the CLI claim for states where it cannot be substantiated. Cover draft, done, and the running-command case in tests.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency ·",
+          "file": null,
+          "line": null,
+          "finding": "The browser matrix does not include the required brief section 9 visual review, its saved PASS report, or a comparison against the existing mouse desktop baselines.",
+          "suggestion": "Make section 9 and its saved report explicit completion steps. Use the brief’s screen list to verify every surface that renders the shared elements, and compare the affected desktop surfaces against their current mouse baselines.  The shared-component approach is sound, and reusing the existing create-action guards addresses the main security consideration in this change. The plan needs explicit input and layout gates, ownership for the carryovers, and the required visual sign-off. This review is based on the supplied specification and mini-plan because workspace access to the referenced brief was blocked.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T22:16:55.056785+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: scope / risk — severity: high**\n  The mini-plan covers the four shared elements plus *some* carried items, but many carried review items from units 2, 4 and 5 are not addressed anywhere in the plan: sheet grab handle, uppercase field labels, 48px sheet footer buttons, sheet title-bar/footer spacing, amber→blue \"awaiting reply\" pill, primary-button sticky hover on touch, `.btn-outline--danger` adoption, lane-strip 32px buttons, card Launch button height, Board/List active segment pill, SwipeRow caps. The spec says these carried items are part of the unit. If the intent is to defer them, the plan must say so explicitly and list where each item lands — otherwise the review will bounce again.\n  **Suggestion:** Add a table mapping every carried item to \"fixed here\" or \"deferred to unit X, why\", so nothing silently falls out.\n\n- **Category: dependency — severity: medium**\n  The plan acknowledges units 2, 4, 5 are still open, but this unit will edit the same files (buttons, sheet, inbox, board styles). Without a stated merge order or coordination note, expect conflicts or one unit silently overriding the other's touch rules — especially since the new stylesheets are loaded *last*, so they win specificity ties and could clobber in-flight unit 5 fixes.\n  **Suggestion:** State the intended merge order and which of the new global rules take precedence rules that units 2/4/5 must not re-declare.\n\n- **Category: approach — severity: medium**\n  Two catch-all stylesheets loaded after all component styles is a recipe for unintentional wins: a broad selector like `[data-input=\"touch\"] .btn` will also hit dialogs, destructive buttons, and any button a future unit adds, and per-component overrides become a specificity arms race. Excluding \"focus, invalid, borderless, terminal fields\" suggests the selectors are indeed broad.\n  **Suggestion:** Prefer scoping by explicit marker classes (the plan already introduces these for chips/state labels) rathe […truncated]\n\n[openai] 1. **Category:** risk · **Severity:** high  \n   **Finding:** `data-input=\"touch\"` and `data-width=\"compact\"` describe different things. Using either as a general gate can apply shared styling to a narrow desktop window or collapse the header on a compact mouse layout. The plan also leaves hybrid devices undefined.  \n   **Suggestion:** Use the app’s existing phone, tablet, and input rules explicitly. Gate shared styling to the approved phone and tablet scope, gate the plus-only header to the phone layout, and gate hover styling to mouse-capable input. Verify a compact mouse layout alongside the touch cases.\n\n2. **Category:** edge-case · **Severity:** medium  \n   **Finding:** The plus-menu plan names Plain Claude and preview, but leaves the rest of the create-action mapping implicit. The new “plain Claude in” step adds a project-selection path where an action could lose its project context or bypass its existing availability checks.  \n   **Suggestion:** Reuse the existing action handlers and availability logic. Map each former create action in both project and all-projects views, then test that each opens the expected flow with the correct project and that cancelling the picker creates nothing.\n\n3. **Category:** dependency · **Severity:** medium  \n   **Finding:** Several named carryovers have no implementation step or owner. These include the three existing mobile test failures, the opened-lane button sizing and card Launch alignment, and the SwipeRow measurement and text-scaling fixes. The tablet’s three-column layout and two-line titles also have no explicit verification.  \n   **Suggestion:** Reproduce the three test failures on main and address them separately from assertions changed by the new header. Assign the remaining carryovers to this unit or name the prerequisite unit and merge order. Check the board and icon rail at both 820 and 1180.\n\n4. **Category:** approach · **Severity:** medium  \n   **Finding:** Two late-loaded stylesheets introduce a se […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/styles/shell.css",
+          "line": 135,
+          "finding": "'Searching hides only the title' applies to every phone page header; on Ship's Log the open search shares the bar with two 44px icons; only the board is checked.",
+          "suggestion": "Add a 390px Ship's Log check in spec 119.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/styles/ships-log-logbook.css",
+          "line": 121,
+          "finding": "New touch session-row columns have the same specificity as the phone media query and come later, so they also win on the phone (title column 42px narrower).",
+          "suggestion": "Order the rule before the phone query or give the phone its own value; 390px title check.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/external/TaskListStatePill.tsx",
+          "line": 17,
+          "finding": "useInputMode() called inside a JSX expression (also taskCardState.tsx:32).",
+          "suggestion": "Call it at the top of the function.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/styles/sharedElementsRound3.test.ts",
+          "line": 1,
+          "finding": "Tests match exact CSS source text, brittle on reformatting; behaviour is covered by spec 119 and touch-scope.test.ts.",
+          "suggestion": "Loosen to selector plus property.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T09:10:06.339197+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "No blockers. Earlier aria-busy low resolved. Touch-only scoping checked."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/styles/sheet.css",
+          "line": null,
+          "finding": "Claim under doubt: the new safe-area padding on .sw-sheet-cancel fixes the task menu sheet's bottom — sheet.css:26 already pads every bottom sheet with --safe-b; sheet.css:78 adds env(safe-area-inset-bottom) again inside .sw-sheet-cancel, so Cancel sits about 34px higher on an iPhone with a home indicator, on all 7 users of the shared class. Cosmetic only; no action lost or triggered.",
+          "suggestion": "Drop the env() from .sw-sheet-cancel, or rebut with a device screenshot.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T09:10:06.523347+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 14,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "regression |",
+          "file": "client/src/components/common/Sheet.tsx",
+          "line": 148,
+          "finding": "The grab handle's condition changed from `draggable` to `compact`. A tablet (touch, not compact) sheet that is still draggable now renders with no grab handle while keeping its drag behaviour — the affordance for the very gesture the sheet supports disappears on tablet, and a non-draggable compact sheet shows a purely decorative handle with `data-testid=\"sheet-drag-handle\"` and drag handlers attached, which is misleading.",
+          "suggestion": "Render the handle when `draggable || compact` (or at minimum keep `draggable` in the condition) so touch tablets keep the affordance.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression |",
+          "file": "client/src/styles/board.css:145-150` (removed) vs `client/src/styles/touch.css:70-81",
+          "line": null,
+          "finding": "The migration from `board.css` to `touch.css` re-adds the modal-close, remove-tag, autonomy and phase-override rules, but the removed rule `button[data-testid^=\"confirm-delete-\"], button[data-testid^=\"confirm-end-session-\"] { min-height: 44px; padding-inline: 16px; }` is not re-added anywhere. It is only incidentally covered for the dialogs that happened to gain `.sw-dialog-actions` in this diff; any other dialog using those testid prefixes silently loses its 44px touch floor.",
+          "suggestion": "Either re-add the testid-based rule in `touch.css` (carried item: \"Move the app-wide dialog touch sizes from board.css to touch.css\" — this one was moved out and dropped), or confirm every confirm-delete/confirm-end-session caller now sits under `.sw-dialog-actions`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test |",
+          "file": "client/e2e/flows/90-phone-responsive.spec.ts",
+          "line": 82,
+          "finding": "toHaveAttribute(\"data-active\", /./)` matches the empty string, so a button that renders `data-active=\"\"` when no filter is set — exactly the broken case the old visible-dot test guarded against — passes. The test no longer distinguishes \"filter on\" from \"filter off\".",
+          "suggestion": "Assert a truthy value, e.g. `toHaveAttribute(\"data-active\", \"true\")`, or set the attribute only when a filter is active and assert its presence unconditionally-regex-free.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": "client/src/styles/touch-elements.css:8-10",
+          "line": null,
+          "finding": "html[data-input=\"touch\"] .sw-btn[style] { font-size: 16px !important; font-weight: 600 !important; }` applies to every element carrying both `sw-btn` and any `style` attribute on any touch device — including small inline controls (e.g. `ReminderMailCard`'s test button, `StackProfilesCard`'s Create, `LaunchCTA`) whose authors set a `style` for background only, never expecting the font to be forced. This is a blanket `!important` that will keep silently capturing future `style`-bearing buttons and can break tight rows (text wrapping/overflow at 390px).",
+          "suggestion": "Scope it to the known footer/form contexts (`.sw-dialog-actions > button[style]`, sheet footers) or use a dedicated class instead of the `[style]` selector.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "client/src/styles/touch-chrome.css:20-26",
+          "line": null,
+          "finding": "The rail rules key on bare `[data-railed=\"true\"]` (not scoped to `[data-testid=\"sidebar-inline\"]`), so any other component that ever uses `data-railed` on touch gets column-flex, 88px-wide item styling applied to it. The width rule is correctly scoped; the item/icon/label rules are not.",
+          "suggestion": "Prefix those selectors with `[data-testid=\"sidebar-inline\"]` like the first two rules.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression |",
+          "file": "client/src/components/external/TaskStateBadge.tsx:11` and `TaskStatesCard.tsx",
+          "line": 93,
+          "finding": "Both now import `taskStateHex` from `../../lib/taskStates`, but that export is not part of this diff. If `taskStateHex` doesn't already exist there, the build breaks; if it exists but returns something other than a CSS colour (e.g. a token name), the `--dot-c` var silently falls back to `var(--muted)` and every state dot is the same grey — the new 119/e2e tests don't assert dot colours, so this would ship broken.",
+          "suggestion": "Add a unit assertion that `taskStateHex(\"amber\")` (etc.) yields a colour, or an e2e check of the dot's computed background for at least one non-default state.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec |",
+          "file": "client/src/styles/settings-pages.css",
+          "line": 205,
+          "finding": "The reminder-mail banner fix hardcodes `#f97066` while the codebase's own comments elsewhere state a \"no-hardcoded-colors guard stays green\" (tokens required).",
+          "suggestion": "Use the existing error token (`var(--err)` / `var(--color-danger)`).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "client/src/styles/touch-scope.test.ts",
+          "line": 19,
+          "finding": "selectors()` strips `@media ... {` prefixes, so rules inside the `forced-colors` block in `touch-chrome.css` are checked — good — but the stripping leaves the media block's closing `}` attached to the following rule text; a malformed file (selector glued to a stray `}`) would still parse to a passing selector. The guard is weaker than it looks, though it does catch the main risk.",
+          "suggestion": "Also assert the raw CSS has no unbalanced braces, or drop the `}`-carrying fragments before matching.  Not defects, verified: the plus-menu logic (disabled state with `compactLead`, plain-Claude drill-down reset on close, preview double-start guard via the `starting` set) is correct and covered by real behavioural tests; the `PageHead` compact reorder matches the 119/113 expectations; the delete-dialog copy split is state-correct and tested for all states; the hover-reset and state-pill rules are correctly touch-scoped.  Overall: solid, well-tested implementation of the spec with genuinely behavioural tests; the dropped confirm-button touch rule, the unscoped `[data-railed]` selectors, the blank `data-active` assertion and the `!important` font blanket should be fixed first. Ship-with-fixes.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/styles/touch-elements.css",
+          "line": 33,
+          "finding": "Touch session-state labels on board cards and in the task list lose both their background and their dot. The detail header still uses a tinted pill for idle and awaiting-start states, and campaign and run statuses retain their coloured fills without a dot. The grey-pill treatment is therefore limited to some state labels.",
+          "suggestion": "Use a shared state-pill treatment with a grey surface and a state-coloured dot across the card, list, and detail variants on touch.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/styles/touch-elements.css",
+          "line": 70,
+          "finding": "The full-width, 48px form footer layout applies only at compact width. Tablet forms keep their compact, right-aligned actions. The shared `FormDialog` surface also receives no white background rule here. The explicit white surface applies only to `.sw-sheet`, leaving tablet dialogs that use `--color-bg` on the beige surface.",
+          "suggestion": "Apply the white surface and footer layout through the shared form dialog component on both touch layouts.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "client/src/components/external/TaskStateBadge.tsx",
+          "line": 30,
+          "finding": "Wrapping the label in a child `<span>` changes desktop truncation. The outer `inline-flex` badge still owns `truncate`, but the text now lives in a flex item, so a long custom state label can be clipped at the badge’s 140px cap without an ellipsis. The child truncation rule applies only on touch.",
+          "suggestion": "Put `min-width: 0`, `overflow: hidden`, `text-overflow: ellipsis`, and `white-space: nowrap` on the label child for all inputs.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/styles/touch-elements.css",
+          "line": 82,
+          "finding": "The SwipeRow changes only cap and wrap the rendered action strip. The diff contains no change to SwipeRow’s measurement or gesture logic, leaving the explicit requirements to measure the uncapped width, cap it at use time, and return early when neither side is open unimplemented.",
+          "suggestion": "Update SwipeRow’s measurement and gesture logic alongside the CSS. Verify the closed-row path and a row whose intrinsic action width exceeds the available width under text scaling.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/119-shared-elements.spec.ts",
+          "line": 52,
+          "finding": "The phone header test checks that two menu entries are visible and invokes only Plain Claude. It would pass if pipeline, iterate, guided creation, or manual registration disappeared from the phone menu. The all-projects unit test also stops at the plain-project picker without selecting a project or checking the callback.",
+          "suggestion": "Exercise each former create action from the plus menu in the project scopes where it was available. Assert the destination, opened dialog, or selected action and project.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/e2e/flows/119-shared-elements.spec.ts",
+          "line": 1,
+          "finding": "The supplied change contains no brief §9 PASS report in the unit’s screenshot folder. The browser assertions cover selected properties, so they cannot establish that acceptance criterion. Workspace reads were blocked, which also prevented independent verification of the brief, prototype, and any report stored outside the diff.",
+          "suggestion": "Include the §9 PASS report in the unit’s screenshot folder so the prototype comparison can be verified.  Overall assessment: ship-with-fixes. The shared-component approach is viable, but state labels, tablet forms, and SwipeRow still have concrete gaps, and visual acceptance remains unverified.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-08T22:50:03.261730+00:00",
+      "disposition": "All findings checked against source, none is a defect: session state as plain coloured word and tablet centred dialog follow the prototype; badge truncation renders as before; SwipeRow logic is already on main; confirm buttons keep 44px via sw-dialog-actions; tablet sheets are not draggable; data-active is absent when off; remaining points optional.",
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: regression | Severity: medium\n  File: `client/src/components/common/Sheet.tsx:148`\n  Finding: The grab handle's condition changed from `draggable` to `compact`. A **tablet** (touch, not compact) sheet that is still draggable now renders with no grab handle while keeping its drag behaviour — the affordance for the very gesture the sheet supports disappears on tablet, and a non-draggable compact sheet shows a purely decorative handle with `data-testid=\"sheet-drag-handle\"` and drag handlers attached, which is misleading.\n  Suggestion: Render the handle when `draggable || compact` (or at minimum keep `draggable` in the condition) so touch tablets keep the affordance.\n\n- Category: regression | Severity: medium\n  File: `client/src/styles/board.css:145-150` (removed) vs `client/src/styles/touch.css:70-81`\n  Finding: The migration from `board.css` to `touch.css` re-adds the modal-close, remove-tag, autonomy and phase-override rules, but the removed rule `button[data-testid^=\"confirm-delete-\"], button[data-testid^=\"confirm-end-session-\"] { min-height: 44px; padding-inline: 16px; }` is **not** re-added anywhere. It is only incidentally covered for the dialogs that happened to gain `.sw-dialog-actions` in this diff; any other dialog using those testid prefixes silently loses its 44px touch floor.\n  Suggestion: Either re-add the testid-based rule in `touch.css` (carried item: \"Move the app-wide dialog touch sizes from board.css to touch.css\" — this one was moved out and dropped), or confirm every confirm-delete/confirm-end-session caller now sits under `.sw-dialog-actions`.\n\n- Category: test | Severity: medium\n  File: `client/e2e/flows/90-phone-responsive.spec.ts:82`\n  Finding: `toHaveAttribute(\"data-active\", /.*/)` matches the empty string, so a button that renders `data-active=\"\"` when no filter is set — exactly the broken case the old visible-dot test guarded against — passes. The test no longer distinguishes \"filter on\" from \"filter off […truncated]\n\n[openai] - **Category:** spec  \n  **Severity:** medium  \n  **File:line:** `client/src/styles/touch-elements.css:33`  \n  **Finding:** Touch session-state labels on board cards and in the task list lose both their background and their dot. The detail header still uses a tinted pill for idle and awaiting-start states, and campaign and run statuses retain their coloured fills without a dot. The grey-pill treatment is therefore limited to some state labels.  \n  **Suggestion:** Use a shared state-pill treatment with a grey surface and a state-coloured dot across the card, list, and detail variants on touch.\n\n- **Category:** spec  \n  **Severity:** medium  \n  **File:line:** `client/src/styles/touch-elements.css:70`  \n  **Finding:** The full-width, 48px form footer layout applies only at compact width. Tablet forms keep their compact, right-aligned actions. The shared `FormDialog` surface also receives no white background rule here. The explicit white surface applies only to `.sw-sheet`, leaving tablet dialogs that use `--color-bg` on the beige surface.  \n  **Suggestion:** Apply the white surface and footer layout through the shared form dialog component on both touch layouts.\n\n- **Category:** regression  \n  **Severity:** medium  \n  **File:line:** `client/src/components/external/TaskStateBadge.tsx:30`  \n  **Finding:** Wrapping the label in a child `<span>` changes desktop truncation. The outer `inline-flex` badge still owns `truncate`, but the text now lives in a flex item, so a long custom state label can be clipped at the badge’s 140px cap without an ellipsis. The child truncation rule applies only on touch.  \n  **Suggestion:** Put `min-width: 0`, `overflow: hidden`, `text-overflow: ellipsis`, and `white-space: nowrap` on the label child for all inputs.\n\n- **Category:** spec  \n  **Severity:** medium  \n  **File:line:** `client/src/styles/touch-elements.css:82`  \n  **Finding:** The SwipeRow changes only cap and wrap the rendered action strip. The diff contains no change  […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T09:10:06.186780+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/touch-elements.css:8-11",
+          "reason": "Shared 16px/600 touch rule covers all buttons incl. Org; create dropdown rows 16px.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/TaskStateBadge.tsx:24",
+          "reason": "Grey pill with coloured dot; plain words for session state via sessionStateLabel.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/touch-elements.css",
+          "reason": "Field frame unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/touch-chrome.css:632-636",
+          "reason": "Task-detail back arrow bare white 22px on touch.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/shell.css:605-606",
+          "reason": "Open search hides only the title; '+' stays; aria-busy while preview starts.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/ConfirmDeleteDialog.tsx:39-43",
+          "reason": "CLI sentence only when a session may be live; plain state words on touch.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T22:17:10.203849+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T22:16:43.352216+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

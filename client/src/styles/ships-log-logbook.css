@@ -105,3 +105,7 @@ html[data-input="touch"] div.sl-page .sl-docs .logentry { min-height: 44px; }
 html[data-input="touch"] div.sl-page .sl-docs .le-date { font-size: 13px; }
 html[data-input="touch"] div.sl-page .sl-docs .le-title,
 html[data-input="touch"] div.sl-page .doc-empty { font-size: 16px; line-height: 22px; }
+
+/* The session state in "Recent sessions" is the shared touch style: the word in its colour, no box, never cut off. */
+html[data-input="touch"] .lb-chip.sw-session-state { max-width: none; overflow: visible; border: 0; white-space: normal; font-weight: 600; line-height: 18px; }
+html[data-input="touch"] div.sl-page .lb-row.lb-row--session { grid-template-columns: 52px 104px minmax(0, 1fr) 20px; }

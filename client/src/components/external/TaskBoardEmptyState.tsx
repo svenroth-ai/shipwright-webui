@@ -46,7 +46,7 @@ export function TaskBoardEmptyState({ onCreate, canCreate }: TaskBoardEmptyState
           disabled={!canCreate}
           onClick={onCreate}
           data-testid="task-board-empty-cta"
-          className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="sw-btn inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
           style={{ background: "var(--color-primary)" }}
         >
           <Plus size={16} /> New task

@@ -161,7 +161,7 @@ export function StackProfilesCard({ projects }: { projects: Array<{ id: string; 
                 <option value="project" disabled={projectId === ""}>The project chosen above</option>
               </select>
             </label>
-            <button type="button" disabled={!canCreate} onClick={() => void create()} data-testid="stack-profiles-create-btn" style={{ ...field, opacity: canCreate ? 1 : 0.5 }}>Create</button>
+            <button type="button" className="sw-btn" disabled={!canCreate} onClick={() => void create()} data-testid="stack-profiles-create-btn" style={{ ...field, opacity: canCreate ? 1 : 0.5 }}>Create</button>
           </div>
           {phone ? null : nameHint}
           {message ? <span role="status" data-testid="stack-profiles-message" style={{ ...muted, color: message.tone === "ok" ? "var(--color-success, #1a7f37)" : "var(--color-danger, #b3261e)" }}>{message.text}</span> : null}
