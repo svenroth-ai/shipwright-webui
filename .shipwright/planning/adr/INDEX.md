@@ -99,3 +99,4 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [Markdown editor on the phone: a CSS layout over one component tree](iterate-2026-12-08-4-md-editor-phone-layout.md)
 - [Ship's Log and Projects as an app: one logbook grid, grade details in place](iterate-2026-12-08-8-shipslog-projects-shipslog-and-projects.md)
 - [Phone Settings is a list of cards at their own addresses](iterate-2026-12-08-9-settings-diag-more-phone-settings-list.md)
+- [Installable app: a precache-only service worker with a kill switch](iterate-2026-12-09-11-pwa-installable-app-service-worker.md)

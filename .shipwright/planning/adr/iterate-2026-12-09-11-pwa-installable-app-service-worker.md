@@ -1,0 +1,55 @@
+# Installable app: a precache-only service worker with a kill switch
+
+Run: iterate-2026-12-09-11-pwa (campaign mobile-app, unit 11). FR-01.38.
+
+## Decision
+
+- The build writes `sw.js` from `client/build/sw-template.js`: one cache per build, filled at install from the
+  build's own files (hashed assets, icons, manifest, backdrops) and the start page `/`. Nothing is added to a
+  cache afterwards (no runtime cache). `/api`, the worker script itself, every non-GET and every other origin
+  are never handled. Source maps and compressed siblings are not precached; a redirected or non-OK answer
+  aborts the install.
+- A page is answered network-first and falls back to the stored shell only when the server is unreachable
+  (network error, 502, 503, 504). A 404 or 500 of a running server is shown as it is.
+- The new worker calls `skipWaiting` and `clients.claim`, and activation deletes caches of older builds. An open
+  tab that asks for a screen file of the old build gets the network's 404; `lazyPage.ts`'s one-time reload then
+  loads the new shell (pages are network-first). Taking over at once makes the next visit use the new precache and
+  offline shell without waiting for every tab to close.
+- The page registers only in a production build on a secure origin. It tells an open tab once (notice with a
+  Reload button) and never reloads by itself.
+- `SHIPWRIGHT_SW_KILL=1` makes static delivery answer `/sw.js` with a worker that deletes the build caches and
+  unregisters itself. The script and manifest stay `no-cache`.
+
+## Architecture Review
+
+External (glm, openai): approve. Internal architecture reviewer: revise (not reject).
+
+| Finding | Disposition |
+|---|---|
+| Smallest option is no worker at all (manifest, iOS tags, install entries) | rejected-with-reason: the spec requires an offline start page and an installability check that the worker controls the page; the owner's origin is HTTPS |
+| Transport must be named | accepted-and-fixed: registration needs a secure origin; dev server and plain LAN HTTP never register |
+| Start page must be static | accepted-and-fixed: it is the plain build output, precached from the build folder |
+| Kill switch must be operable | accepted-and-fixed: environment variable, documented in the guide, covered by a server test and an end-to-end test |
+
+## External-Plan-Review-Findings
+
+| Finding | Disposition |
+|---|---|
+| Activation deletes the old cache while an old tab lazily loads old chunks | rejected-with-reason: the old chunks are gone from the server too, so the one-time reload to the new shell is the designed recovery; end-to-end test "gone chunk reloads once" |
+| Fall back on any non-2xx navigation | rejected-with-reason: would hide a real server error as "offline" |
+| Kill switch must not be re-registered by the page; must skipWaiting | accepted-and-fixed for skipWaiting; the page re-registers the same URL on each visit, which re-installs the self-removing worker while the variable is set (documented) |
+| Precache by allowlist, no source maps, reject redirects, no credentials | accepted-and-fixed: maps skipped, redirect or non-OK aborts the install; the list is a plain build output and is asserted equal to the cache content |
+| Cold offline deep link must not need API or state | accepted-and-fixed: end-to-end offline deep link test with the notice and no user data |
+| Also run one ordinary spec with the worker on | rejected-with-reason: the worker is on in the pwa spec; other specs mock the network and stay blocked |
+
+## Internal-Plan-Review-Findings (opus)
+
+| Finding | Disposition |
+|---|---|
+| Offline banner follows the browser's online flag, the worker falls back on an unreachable server (502, 503, 504) | deferred, reported to the operator: the shell opens without the banner when the phone is online but the server is down; a reachability signal needs a client-side change beyond this unit |
+| Wrong reason given for taking over at once | accepted-and-fixed: wording corrected here and in the worker header |
+| Stored shell not checked against the build's asset list | deferred (low): a promote during an install is rare and the next visit retries |
+| Kill switch shows the update notice; doc said no restart needed | accepted-and-fixed for the doc (restart needed); the notice is harmless and documented |
+| Large backdrops re-downloaded on every build | deferred (low) |
+| Precache list in the unit result, FOLD reasoning | accepted-and-fixed: both are in the result and handback; FOLD into FR-01.38 because the requirement already owns app delivery on phone and tablet |
+| Scope `/` assumes the origin serves only this app | accepted: assumption noted |
