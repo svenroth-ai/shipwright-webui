@@ -6,9 +6,10 @@
  * - install: downloads every versioned static file of this build (every lazy chunk, the fonts, the icons) and the
  *   shell `/` into ONE cache named after the build. A file that cannot be fetched fails the install: the old worker
  *   keeps serving, the next visit tries again.
- * - activate: deletes the caches of older builds and takes over open tabs. A new worker does not wait: the start page
- *   and the files it names must come from the same build, and a tab that reloads itself after a lost chunk
- *   (src/lib/lazyPage.ts) has to reach the NEW shell.
+ * - activate: deletes the caches of older builds and takes over open tabs. A new worker does not wait: the next visit
+ *   uses the new precache and the new offline shell, and the old cache goes without waiting for every tab to close.
+ *   A tab that reloads itself after a lost chunk (src/lib/lazyPage.ts) reaches the new shell because pages are
+ *   answered network-first, not because of this.
  * - fetch: a page (navigation) is answered by the NETWORK first and only falls back to the stored shell when the
  *   server cannot be reached, so a visit online always runs the newest version. A precached file is answered from
  *   the cache. Every other request is left alone: `/api`, WebSocket and terminal traffic are never touched, and

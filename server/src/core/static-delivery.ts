@@ -77,7 +77,7 @@ function notFound(c: Context): Response {
   return c.json({ error: "Not found" }, 404);
 }
 
-/** `killed` is read on every request, so the switch takes effect without a restart of the delivery. */
+/** `killed` is read on every request, so a changed environment (after a server restart) is seen without rebuilding the delivery. */
 export function createStaticDelivery(root: string, killed: () => boolean = () => isServiceWorkerKilled()): StaticDelivery {
   const indexPath = path.join(root, "index.html");
 
