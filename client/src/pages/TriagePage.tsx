@@ -190,6 +190,7 @@ export default function TriagePage() {
                     <TriageListBody
                       loading={listLoading}
                       busy={busy}
+                      nameOf={nameOf}
                       model={model}
                       statuses={scopedStatuses}
                       groupBy={view.groupBy}

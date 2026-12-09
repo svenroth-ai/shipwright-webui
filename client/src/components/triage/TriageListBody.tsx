@@ -17,6 +17,7 @@ import type { FixNowIntent } from "./fixNowIntent";
 
 interface Props {
   loading: boolean;
+  nameOf: (projectId: string) => string;
   busy: boolean; // some project in view is still loading (after the first load: a scope switch)
   model: BoardModel;
   statuses: readonly TriageProjectStatus[];
@@ -33,7 +34,7 @@ interface Props {
   onClear: () => void;
 }
 
-export function TriageListBody({ loading, busy, model, statuses, showParked, onClear, ...lane }: Props) {
+export function TriageListBody({ loading, busy, nameOf, model, statuses, showParked, onClear, ...lane }: Props) {
   if (loading) return <Skeleton rows={4} label="Loading triage" testId="triage-skeleton" />;
   const rowless = model.visibleOpen.length === 0 && model.visibleParked.length === 0;
   const loadingIds = statuses.filter((s) => s.isLoading).map((s) => s.projectId);
@@ -41,9 +42,11 @@ export function TriageListBody({ loading, busy, model, statuses, showParked, onC
   return (
     <>
       {busy && rowless && (
-        <p className="text-sm text-[var(--muted)]" role="status" data-testid="triage-loading-scope">
-          Loading {loadingIds.length === 1 ? (projectLabel(loadingIds[0]!) ?? "project") : "projects"}…
-        </p>
+        <div className="inbox-card inbox-empty-card flex !max-w-[600px] flex-col items-start p-6 text-left" role="status" data-testid="triage-loading-scope">
+          <p className="m-0 text-sm" style={{ color: "var(--color-muted)" }}>
+            Loading {loadingIds.length === 1 ? nameOf(loadingIds[0]!) : "projects"}…
+          </p>
+        </div>
       )}
       <TriageGroupList
         groups={model.groups}

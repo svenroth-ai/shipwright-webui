@@ -46,7 +46,7 @@ import { useAssistantItems } from "./inbox/AssistantItems";
 import { InboxLateSources } from "./inbox/InboxLateSources";
 import { useLateSlot } from "./inbox/useLateSlot";
 import { AssistantItemDialog } from "../components/assistant-items/AssistantItemDialog";
-import { inboxListed, isWatcherItem, placeWatcherItems, rowIdentity, watchersShownUnder, withWatcherCounts } from "./inbox/watcherPlacement";
+import { inboxListed, isWatcherItem, lateGroupsLast, placeWatcherItems, rowIdentity, watchersShownUnder, withWatcherCounts } from "./inbox/watcherPlacement";
 import { itemKeys } from "../lib/itemsApi";
 import { ReminderStartDialog } from "./inbox/ReminderStartDialog";
 import { useInboxData } from "./inbox/useInboxData";
@@ -58,7 +58,8 @@ import { useProjectFilter } from "../hooks/useProjectFilter";
 import { useProjects } from "../hooks/useProjects";
 import { applyProjectOrder, moveProject } from "../lib/triageProjectOrder";
 
-/** One stable empty list, so the placement memos do not recompute on every render while nothing waits. */
+/** One stable empty list, so the placement memos do not recompute on every render while the task list loads. */
+const NO_WATCHERS: never[] = [];
 
 /** Fold key of the "Your assistants" panel, kept with the project folds. */
 const ASSISTANTS_GROUP = "_assistants";
@@ -92,7 +93,8 @@ export default function InboxPage() {
   // A watcher's proposed answer (WU 12 rework) is ALWAYS placed per FR-01.71: under the question it answers, else a plain row
   // at the end of its project group (also when Leadwright answers late); one whose question was answered is not listed or counted.
   // Only the other late Leadwright content goes to the late slot below the rows.
-  const placeable = useMemo(() => assistantItems.items.filter((i) => isWatcherItem(i) && inboxListed(i)), [assistantItems.items]);
+  // Not placed while the task list loads (a watcher would land in Unassigned, then move).
+  const placeable = useMemo(() => (tasksLoading ? NO_WATCHERS : assistantItems.items.filter((i) => isWatcherItem(i) && inboxListed(i))), [tasksLoading, assistantItems.items]);
   const lateItems = useMemo(() => assistantItems.items.filter((i) => !isWatcherItem(i)), [assistantItems.items]);
   const openCount = sessionCount + reminders.entries.length + folds.reminders.length + lateItems.length + placeable.length;
   const nameOf = (id: string): string => projectsById.get(id)?.name ?? id;
@@ -122,17 +124,12 @@ export default function InboxPage() {
     });
   }, [readAt]);
   // The groups follow the user's own project order (drag handle on a group).
-  const orderedGroups = useMemo(
-    () =>
-      applyProjectOrder(
-        placeWatcherItems(filterGroups(projectGroups, activeFilter), watchersShownUnder(activeFilter) ? placeable : [], tasksById, projectsById, holdPlain).map((g) => ({
-          ...g,
-          id: g.projectId,
-        })),
-        view.projectOrder,
-      ),
-    [projectGroups, activeFilter, placeable, tasksById, projectsById, holdPlain, view.projectOrder],
-  );
+  const orderedGroups = useMemo(() => {
+    const placed = placeWatcherItems(filterGroups(projectGroups, activeFilter), watchersShownUnder(activeFilter) ? placeable : [], tasksById, projectsById, holdPlain);
+    const ordered = applyProjectOrder(placed.map((g) => ({ ...g, id: g.projectId })), view.projectOrder);
+    // A group only a late watcher created goes last for this mount, so it never pushes the rows (FR-01.64).
+    return slot === "below" ? lateGroupsLast(ordered, new Set(projectGroups.map((g) => g.projectId))) : ordered;
+  }, [projectGroups, activeFilter, placeable, tasksById, projectsById, holdPlain, view.projectOrder, slot]);
   const hasGroups = projectGroups.length > 0 || placeable.length > 0;
   const showOfflineNote = away && !hasGroups && folds.reminders.length === 0 && lateItems.length === 0; // entries on screen keep their count
   // The Inbox reads every 3 s, the items every 30 s: when the question row a proposal sat under leaves or is replaced by
@@ -250,7 +247,7 @@ export default function InboxPage() {
 
                   {/* Filter pills (above the banners on a phone), then one dark panel per group. */}
                   {hasGroups && (
-                    <InboxFilterBar counts={counts} active={activeFilter} onChange={setFilter} damagedLines={reminders.problems.corruptLines} />
+                    <InboxFilterBar counts={counts} active={activeFilter} onChange={setFilter} damagedLines={reminders.problems.corruptLines} pending={latePending} />
                   )}
                   <InboxLateSources {...late} at="top" part="items" />
 

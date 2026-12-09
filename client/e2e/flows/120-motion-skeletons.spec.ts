@@ -265,6 +265,90 @@ test.describe("the shift counter works (820px touch: a shell sibling above the b
   });
 });
 
+const LATE_MS = 3000;
+const MEASURED_LATE_WATCHER_CLS_BOUND = 0.1; // measured 0.0001 (390x844, reduced motion): the one inserted row barely moves anything
+const WATCHER_ITEM = {
+  itemId: "item-w", rev: 1, kind: "watcher_answer", assistantId: "watcher", assistantName: "Campaign assistant", at: "2026-12-08T07:30:00Z",
+  reason: "a watcher in stage proposes asks to answer the watched session", outputName: null, sessionTaskId: "task-a", messageText: null,
+  messageToName: null, work: null, decidedBy: null, consentText: null,
+  watcher: {
+    stage: "acts", form: "answer", proposedAnswer: "Yes, count refunded orders too.", why: "a watcher in stage proposes asks to answer the watched session",
+    question: "open", questionText: "Should the summary count refunded orders as well?", sessionTitle: "Export: add the yearly summary",
+    answerLength: null, answerSha256: null, fullAnswer: null,
+  },
+};
+
+/** Leadwright answers LATE_MS after the rows are on screen. */
+async function lateAssistantItems(page: Page, items: unknown[]): Promise<void> {
+  await page.route("**/api/org/assistant-items", async (route) => {
+    await new Promise((r) => setTimeout(r, LATE_MS));
+    await route.fulfill({ json: { items } });
+  });
+}
+
+test.describe("late sources on the phone (Inbox)", { tag: ["@FR-01.64", "@FR-01.71"] }, () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true, contextOptions: { reducedMotion: "reduce" } });
+
+  // Measured on a real browser (390x844, reduced motion): the proposal is paired under the question the rows already show.
+  // The shift of that ONE inserted row is the known trade-off of FR-01.71 (pairing) against zero shift; the bound is asserted.
+  test("a watcher proposal that arrives after the rows is paired under its question; the shift is measured", async ({ page }, info) => {
+    await mockInbox(page);
+    await lateAssistantItems(page, [WATCHER_ITEM]);
+    await watchShift(page);
+    await page.goto("/inbox");
+    await expect(page.getByTestId("inbox-card-q-a")).toBeVisible({ timeout: 35_000 });
+    await page.waitForTimeout(400);
+    const before = await shift(page);
+    expect(before, `rows before the late answer\n${await shifts(page)}`).toBeLessThan(0.1);
+    await expect(page.getByTestId("inbox-assistant-item-item-w")).toBeVisible({ timeout: 35_000 });
+    await page.waitForTimeout(400);
+    const after = await shift(page);
+    info.annotations.push({ type: "measured-cls-late-watcher", description: String(after) });
+    console.log(`MEASURED late-watcher CLS (phone 390x844, reduced motion): ${after.toFixed(4)}\n${await shifts(page)}`);
+    expect(after, `late watcher\n${await shifts(page)}`).toBeLessThan(MEASURED_LATE_WATCHER_CLS_BOUND);
+    await shot(page, "phone-inbox-late-watcher");
+  });
+
+  test("with no rows and an answer out, the Checking card stands in its own plate", async ({ page }) => {
+    await mockInbox(page);
+    await page.route("**/api/external/inbox", (r) => r.fulfill({ json: { items: [] } }));
+    await page.route("**/api/external/tasks*", (r) => r.fulfill({ json: { tasks: [] } }));
+    await page.route("**/api/reminders/**", (r) => r.fulfill({ json: { projects: [] } }));
+    await page.route("**/api/org/learning-fold-reminders", (r) => r.fulfill({ json: { reminders: [] } }));
+    await lateAssistantItems(page, []);
+    await page.goto("/inbox");
+    await expect(page.getByTestId("inbox-late-checking")).toBeVisible({ timeout: 35_000 });
+    await shot(page, "phone-inbox-checking");
+  });
+});
+
+for (const [name, viewport, touch] of [["phone", PHONE, true], ["desktop", DESKTOP, false]] as const) {
+  test.describe(`triage scope switch (${name})`, { tag: ["@FR-01.64"] }, () => {
+    test.use({ viewport, hasTouch: touch, isMobile: name === "phone", contextOptions: { reducedMotion: "reduce" } });
+    test(`${name}: triage: switching to a project that is still loading shows the Loading card, not a blank body`, async ({ page, request }) => {
+      const [harbor, docs] = triage;
+      // Docs answers late: the first load waits for it (skeleton). Scoping to Harbor ends that wait, the list shows; scoping to docs then loads.
+      await page.route(`**/api/triage/${docs!.projectId}`, async (route) => {
+        await new Promise((r) => setTimeout(r, 25_000));
+        await route.fallback();
+      });
+      await page.goto("/triage");
+      await expect(page.getByTestId("triage-skeleton")).toBeVisible();
+      await page.getByTestId("project-filter-dropdown").first().click();
+      await page.getByTestId(`project-filter-dropdown-item-${harbor!.projectId}`).click();
+      await expect(page.getByTestId(`triage-item-${CRIT}`)).toBeVisible({ timeout: 35_000 });
+      await page.getByTestId("project-filter-dropdown").first().click();
+      await page.getByTestId(`project-filter-dropdown-item-${docs!.projectId}`).click();
+      const card = page.getByTestId("triage-loading-scope");
+      await expect(card).toBeVisible();
+      await expect(card).toHaveText("Loading Lighthouse docs…");
+      await expect(card).toHaveClass(/inbox-card/);
+      await expect(page.getByTestId("triage-skeleton")).toHaveCount(0);
+      await shot(page, `${name}-triage-scope-loading`);
+    });
+  });
+}
+
 test.describe("an error is not a skeleton", { tag: ["@FR-01.64"] }, () => {
   test.use({ viewport: PHONE, hasTouch: true, isMobile: true, contextOptions: { reducedMotion: "reduce" } });
   test("a failed task list shows the error state in full, no skeleton left", async ({ page }) => {

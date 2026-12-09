@@ -47,7 +47,7 @@ describe("Inbox with a slow assistant source", () => {
   });
 
   // @covers FR-01.64
-  it("a watcher's proposal that arrives late is paired under its question (FR-01.71); rows above do not move", async () => {
+  it("a watcher's proposal that arrives late is paired under its question (FR-01.71)", async () => {
     const tp = { kind: "terminal_prompt", taskId: "task-7", sessionUuid: "sess-7", taskTitle: "Weekly plan", promptText: "Continue? (y/n)", bestEffort: true };
     vi.mocked(useExternalInbox).mockImplementation(() => ({ data: [tp], isLoading: false }) as never);
     vi.mocked(useExternalTasks).mockImplementation(() => ({ data: [task7], isLoading: false }) as never);
@@ -57,12 +57,12 @@ describe("Inbox with a slow assistant source", () => {
     items.mockImplementation(() => new Promise((r) => { release = r as typeof release; }));
     renderInbox();
     const row = await screen.findByTestId("inbox-session-sess-7");
-    const before = row.getBoundingClientRect().top;
+    expect(screen.getByTestId("inbox-filter-all").textContent).toContain("–"); // Open and Awaiting wait for the watchers
+    expect(screen.getByTestId("inbox-filter-awaiting").textContent).toContain("–");
     release({ items: [watcherItem()] });
     const late = await screen.findByTestId("inbox-assistant-item-item-w");
     expect(late.getAttribute("data-placement")).toBe("pair");
     expect(row.parentElement?.contains(late)).toBe(true); // in the session's group, under its question
-    expect(row.getBoundingClientRect().top).toBe(before); // the row above did not move
     await waitFor(() => expect(screen.getByTestId("inbox-header-count").textContent).toBe("(2 open)"));
   });
 
@@ -84,6 +84,25 @@ describe("Inbox with a slow assistant source", () => {
       release({ items: [{ ...watcherItem({ itemId: "item-o", kind: "card_proposal", reason: "proposed card: X" }), watcher: null }] });
       const late = await screen.findByTestId("inbox-assistant-item-item-o");
       expect(row.compareDocumentPosition(late) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // below the rows
+    } finally {
+      online.mockRestore();
+    }
+  });
+
+  // @covers FR-01.64
+  it("while the task list loads (offline) a watcher is not placed into Unassigned", async () => {
+    vi.mocked(useExternalInbox).mockImplementation(() => ({ data: [], isLoading: false }) as never);
+    vi.mocked(useExternalTasks).mockImplementation(() => ({ data: undefined, isLoading: true }) as never);
+    vi.mocked(useProjects).mockImplementation(() => ({ data: [projA], isLoading: false }) as never);
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [watcherItem()] });
+    const online = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      renderInbox();
+      await waitFor(() => expect(items).toHaveBeenCalled());
+      await new Promise((r) => setTimeout(r, 50));
+      expect(screen.queryByTestId("inbox-assistant-item-item-w")).toBeNull();
+      expect(screen.queryByTestId("inbox-project-group-unassigned")).toBeNull();
     } finally {
       online.mockRestore();
     }

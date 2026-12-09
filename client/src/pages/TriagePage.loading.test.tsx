@@ -1,6 +1,6 @@
 // @covers FR-01.64
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
@@ -20,7 +20,9 @@ const projects = vi.hoisted(() => ({ list: [] as unknown[], loading: false }));
 vi.mock("../hooks/useProjects", () => ({
   useProjects: () => ({ data: projects.list, isLoading: projects.loading, isSuccess: !projects.loading }),
 }));
-vi.mock("../components/external/ProjectFilterDropdown", () => ({ ProjectFilterDropdown: () => <div /> }));
+vi.mock("../components/external/ProjectFilterDropdown", () => ({
+  ProjectFilterDropdown: ({ onChange }: { onChange?: (id: string | null) => void }) => <button type="button" data-testid="scope-b" onClick={() => onChange?.("b")} />,
+}));
 vi.mock("../hooks/useProjectActions", () => ({ useProjectActions: () => ({ isLoading: false, data: undefined }) }));
 vi.mock("../hooks/useStartCampaign", () => ({ useStartCampaign: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
 vi.mock("../hooks/useTriageTaskLinks", () => ({ useTriageTaskLinks: () => new Map() }));
@@ -121,6 +123,7 @@ describe("TriagePage while its lists load", () => {
     projects.list = [project("a"), project("b")];
     aggregate.value = { entries: [], statuses: [status("a", false), status("b", false)] };
     const { rerender } = render(ui());
+    fireEvent.click(screen.getAllByTestId("scope-b")[0]!); // scope: project b only
     aggregate.value = { entries: [], statuses: [status("a", false), status("b", true)] };
     rerender(ui());
     expect(screen.queryByTestId("triage-skeleton")).toBeNull();

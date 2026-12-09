@@ -47,6 +47,11 @@ export function withWatcherCounts(counts: Record<InboxFilter, number>, watchers:
  */
 export const rowIdentity = (sessionUuid: string, row: InboxItem): string => `${sessionUuid}\n${inboxItemKey(row)}\n${inboxRowModel(row).text}`;
 
+/** Groups that only a late watcher created go last: the saved project order is not applied to them for this mount. */
+export function lateGroupsLast<G extends { projectId: string }>(groups: readonly G[], known: ReadonlySet<string>): G[] {
+  return [...groups.filter((g) => known.has(g.projectId)), ...groups.filter((g) => !known.has(g.projectId))];
+}
+
 /** A menu question the server read (`watcher.questionText`) that is not the row's own question: the proposal is not its answer. */
 function otherQuestion(item: AssistantItemView, row: InboxItem): boolean {
   const asked = item.watcher?.questionText ?? null;
