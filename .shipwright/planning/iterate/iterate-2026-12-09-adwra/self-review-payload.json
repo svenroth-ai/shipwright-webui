@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"33 entries became stubs marked deprecated by the maintainer tool from the reviewed plan; .gitleaks.toml carries one run_key-line regex instead of two regexes and two stopwords; decision_log.md was changed only by the tool."},
+{"name":"Error Handling","verdict":"pass","note":"Dry run first (50 would change), then 33 after the doubt overrides; a second apply changes nothing (0 would change); gitleaks 8.21.2 found 2 leaks without the allowlist entry and none with the narrowed one."},
+{"name":"Security Basics","verdict":"pass","note":"The allowlist got narrower (a line shape instead of two bare strings plus stopwords); no secret handled; no external call except the gitleaks release download, checked against the sha256 CI pins."},
+{"name":"Test Quality","verdict":"pass","note":"No new test; the full client suite (719 files, 6202 tests) ran green in F0 via f0.py on the committed state; the tool's own idempotence and the gitleaks before/after runs are the evidence for the two changes."},
+{"name":"Performance Basics","verdict":"n/a","note":"No runtime code changed; the log shrinks and the in-force index drops rows."},
+{"name":"Naming & Structure","verdict":"pass","note":"Only the log, its generated indexes, .gitleaks.toml and this run's records changed."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Of the 33 retired numbers only ADR-131 and ADR-133 are cited outside the log, in touch-scroll code comments that mean a different, older numbering; component_inventory.md cites 124/125/126, which stay decisions; no test cites any of them; the gitleaks allowlist consumer was run for real."},
+{"name":"Test Hygiene Probe","verdict":"n/a","note":"No test added or edited."}]}
