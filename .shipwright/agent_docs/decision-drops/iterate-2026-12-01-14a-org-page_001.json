@@ -10,5 +10,7 @@
   "rejected": "Folding archived into /org-chart (chart consumers assume chart-only); wake as a boolean (the line needs schedule/event/from); merging preview and restore; a client isSecureContext gate (contradicts the plain-http decision); re-vendoring the schema here (9A owns it).",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

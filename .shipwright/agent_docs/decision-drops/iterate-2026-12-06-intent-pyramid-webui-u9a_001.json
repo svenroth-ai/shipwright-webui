@@ -10,5 +10,7 @@
   "rejected": "Showing the JSON as a plain document row (no view, no labels); doing nothing.",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

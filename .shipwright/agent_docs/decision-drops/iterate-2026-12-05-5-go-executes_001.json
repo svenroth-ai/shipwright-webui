@@ -10,5 +10,7 @@
   "rejected": "Trusting the Leadwright pre-post mark alone (no restart-safe already_sent); an item-transaction through the CLI.",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-05-5-go-executes.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-05-5-go-executes.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

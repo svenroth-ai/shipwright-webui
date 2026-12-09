@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"62 drops carry kind and one replace answer; table and test added"},
+{"name":"Error Handling","verdict":"n/a","note":"data-only edit; the test fails with the file name"},
+{"name":"Security Basics","verdict":"pass","note":"no code path, no secrets, no new input"},
+{"name":"Test Quality","verdict":"pass","note":"guard test reads real files; 62 cases green, empty folder passes"},
+{"name":"Performance Basics","verdict":"n/a","note":"no runtime code"},
+{"name":"Naming & Structure","verdict":"pass","note":"test sits beside sibling repo-data tests in server/src/test"},
+{"name":"Affected Boundaries","verdict":"pass","note":"consumer is aggregate_decisions via is_finished_work; run on all 62 files, CRLF and key order kept"}
+]}

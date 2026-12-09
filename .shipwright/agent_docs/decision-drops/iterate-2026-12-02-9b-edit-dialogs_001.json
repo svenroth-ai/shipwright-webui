@@ -10,5 +10,7 @@
   "rejected": "A whole-settings write split into several updates; passing Leadwright's raw change through; re-running the wizard; client-only check-first; a check receipt bound to assistant and rev.",
   "commit": "",
   "architecture_impact": "data-flow",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-9b-edit-dialogs-assistant-edit-dialogs.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-9b-edit-dialogs-assistant-edit-dialogs.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

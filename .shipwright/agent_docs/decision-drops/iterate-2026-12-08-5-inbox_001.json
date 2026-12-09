@@ -10,5 +10,7 @@
   "rejected": "Dialogs restyled with CSS only; a swipe that runs the action; a pushed detail page on the phone.",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

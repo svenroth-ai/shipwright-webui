@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-09-agent-docs-webui-drop-kinds",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T17:39:39.663181+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T17:40:04.504445+00:00",
+      "disposition": "small data-only change; plan and architecture reviews apply at medium and above",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "correctness",
+          "file": "server/src/test/decision-drops-kind.test.ts",
+          "line": 34,
+          "finding": "describe() registers tests only inside the dropFiles loop; with an empty drops folder vitest fails the suite (no test found), contradicting 'an empty folder passes'",
+          "suggestion": "fixed: one always-present test added",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/test/decision-drops-kind.test.ts",
+          "line": 43,
+          "finding": "supersedes is checked for presence only",
+          "suggestion": "fixed: requires a non-empty array of ADR-N ids",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": ".shipwright/planning/iterate/iterate-2026-12-09-agent-docs-webui-drop-kinds/drop-kinds-table.md",
+          "line": 33,
+          "finding": "Judgement call: compliance-b7-g2-h1 is a pure file split yet classified decision",
+          "suggestion": "kept as decision: in doubt = decision, doubt review found a standing invariant",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T17:40:33.757019+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ade6cce3344faea912bdf729a5bffb2b5b840638"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "high",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: compliance-b7-g2-h1 is finished-work — consequences state the answer route keeps checks, audit append and pty write in one synchronous block (ordering invariant); rationale states the reconcile convention",
+          "suggestion": "fixed: moved to decision",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: webui-layout-diagnostics is finished-work — adds a warning behaviour; rejected option fixes the rule that the project list keeps rendering",
+          "suggestion": "fixed: moved to decision",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: triage-fixref is finished-work — adds a field to the typed reader contract; no-UI choice has a stated condition",
+          "suggestion": "fixed: moved to decision",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: agent-docs-webui-conventions is finished-work — states the lasting rule that the doc holds rules only and history lives in the log and git",
+          "suggestion": "fixed: moved to decision",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "high",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: triage-reader-parity is finished-work — changes reader behaviour on damaged input; pins an allowlist guard that fails on any new Python key",
+          "suggestion": "fixed: moved to decision",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: webui-chain is finished-work — records the choice against binding every test to an id, a removal rule and how to read a B verdict",
+          "suggestion": "fixed: moved to decision",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: webui-reqs is finished-work — states the standing edit rule for requirements (code evidence only; safety, privacy, permission stay an owner question; strike, do not delete)",
+          "suggestion": "fixed: moved to decision",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T17:39:39.321612+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ade6cce3344faea912bdf729a5bffb2b5b840638"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_run",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T17:40:05.548723+00:00",
+      "disposition": "diff_loc 54, no risk flag; external code review applies above 100 lines",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "diff-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T17:40:04.197121+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ade6cce3344faea912bdf729a5bffb2b5b840638"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T17:40:04.765400+00:00",
+      "disposition": "small data-only change; plan and architecture reviews apply at medium and above",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T17:40:05.047269+00:00",
+      "disposition": "small data-only change; plan and architecture reviews apply at medium and above",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

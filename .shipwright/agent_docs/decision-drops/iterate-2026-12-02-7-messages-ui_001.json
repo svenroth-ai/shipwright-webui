@@ -10,5 +10,7 @@
   "rejected": "Keeping message bodies in the state reader; a link without text in the Inbox; dropping the in-flight set in favour of Leadwright alone.",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-7-messages-ui.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-7-messages-ui.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

@@ -10,5 +10,7 @@
   "rejected": "A new /api/org/assistants/:id namespace; forwarding the CLI's lines, skillDir or refusal text; extending the B2 client in parallel with 4A1; validating outputs inside the assistants verdict; an Open SKILL.md button.",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

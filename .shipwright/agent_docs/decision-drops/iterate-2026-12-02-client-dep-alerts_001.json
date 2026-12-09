@@ -10,5 +10,7 @@
   "rejected": "mermaid 12 major bump (diagram look and visual baselines could shift); leaving the two low findings open. Remove the katex override once mermaid declares katex >=0.18.2.",
   "commit": "",
   "architecture_impact": "none",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

@@ -1,0 +1,9 @@
+{"stage":"doubt","gating":"advisory-must-address","doubts":[
+{"severity":"high","claim_under_doubt":"compliance-b7-g2-h1 is finished-work","disproof_attempt":"consequences state the answer route keeps checks, audit append and pty write in one synchronous block (ordering invariant); rationale states the reconcile convention","what_would_resolve_it":"fixed: moved to decision"},
+{"severity":"medium","claim_under_doubt":"webui-layout-diagnostics is finished-work","disproof_attempt":"adds a warning behaviour; rejected option fixes the rule that the project list keeps rendering","what_would_resolve_it":"fixed: moved to decision"},
+{"severity":"medium","claim_under_doubt":"triage-fixref is finished-work","disproof_attempt":"adds a field to the typed reader contract; no-UI choice has a stated condition","what_would_resolve_it":"fixed: moved to decision"},
+{"severity":"medium","claim_under_doubt":"agent-docs-webui-conventions is finished-work","disproof_attempt":"states the lasting rule that the doc holds rules only and history lives in the log and git","what_would_resolve_it":"fixed: moved to decision"},
+{"severity":"high","claim_under_doubt":"triage-reader-parity is finished-work","disproof_attempt":"changes reader behaviour on damaged input; pins an allowlist guard that fails on any new Python key","what_would_resolve_it":"fixed: moved to decision"},
+{"severity":"medium","claim_under_doubt":"webui-chain is finished-work","disproof_attempt":"records the choice against binding every test to an id, a removal rule and how to read a B verdict","what_would_resolve_it":"fixed: moved to decision"},
+{"severity":"medium","claim_under_doubt":"webui-reqs is finished-work","disproof_attempt":"states the standing edit rule for requirements (code evidence only; safety, privacy, permission stay an owner question; strike, do not delete)","what_would_resolve_it":"fixed: moved to decision"}
+]}

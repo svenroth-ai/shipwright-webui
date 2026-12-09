@@ -10,5 +10,7 @@
   "rejected": "A separate phone page (second terminal); a collapsed or overlaid right column on an upright tablet (operator decision).",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-08-3-task-detail-layouts.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-08-3-task-detail-layouts.md",
+  "kind": "decision",
+  "supersedes_none": true
 }
