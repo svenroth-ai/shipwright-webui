@@ -1,21 +1,19 @@
 /*
- * PipelineStrip — the project's pipeline run as one line (FR-01.38). Opening it
- * shows the full run card, which keeps every action.
+ * PipelineStrip — the project's pipeline run as one line with the button for its
+ * next step (FR-01.38). Opening it shows the full run card, which keeps every
+ * action. Whether it is open is remembered per run.
  */
 import type { ReactNode } from "react";
+import { Layers } from "lucide-react";
 
-import { formatRunLabel, type RunConfigV2 } from "../../lib/run-config-v2";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
+
+import { formatRunLabel, type PhaseTask, type RunConfigV2 } from "../../lib/run-config-v2";
+import type { Project } from "../../types";
 import { derivePhaseProgress } from "../../lib/pipelineProgress";
 import { LaneStrip, type StripSegment } from "../common/LaneStrip";
+import { PipelineStripAction } from "./PipelineStripAction";
 import { RunStatusBadge } from "./SingleSessionRunCard";
-
-/** The phase that is running, else the one waiting to be launched. */
-export function pipelineNextStep(config: RunConfigV2): string {
-  const running = config.phase_tasks.find((t) => t.status === "in_progress");
-  if (running) return `Now: ${running.phase}`;
-  const waiting = config.phase_tasks.find((t) => t.status === "awaiting_launch");
-  return waiting ? `Next: ${waiting.phase}` : "";
-}
 
 /** One segment per phase; "done" matches the count beside it. */
 export function pipelineSegments(config: RunConfigV2): StripSegment[] {
@@ -29,16 +27,42 @@ export function pipelineSegments(config: RunConfigV2): StripSegment[] {
   });
 }
 
-export function PipelineStrip({ config, children }: { config: RunConfigV2; children: ReactNode }) {
+export function PipelineStrip({
+  config,
+  project,
+  ready,
+  atDesignGate = false,
+  children,
+}: {
+  config: RunConfigV2;
+  project: Project;
+  /** The first phase the server reports as ready to launch. */
+  ready?: PhaseTask;
+  /** The run waits for the mockup review; the closed line has to say so. */
+  atDesignGate?: boolean;
+  children: ReactNode;
+}) {
   const progress = derivePhaseProgress(config);
+  const [collapsed, setCollapsed] = useLocalStorage<boolean>(`webui:pipeline-card-collapsed:${config.runId}`, true);
   return (
     <LaneStrip
+      open={collapsed === false}
+      onOpenChange={(open) => setCollapsed(!open)}
       testId={`pipeline-strip-${config.runId}`}
       name={formatRunLabel(config.runId)}
+      icon={<Layers size={16} />}
       state={<RunStatusBadge status={config.status} />}
       progress={`${progress.donePhases} of ${progress.totalPhases}`}
       segments={pipelineSegments(config)}
-      next={pipelineNextStep(config)}
+      action={
+        <PipelineStripAction
+          project={project}
+          config={config}
+          ready={ready}
+          atDesignGate={atDesignGate}
+          onReview={() => setCollapsed(false)}
+        />
+      }
     >
       {children}
     </LaneStrip>

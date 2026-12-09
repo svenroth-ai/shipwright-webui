@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect, vi, beforeAll, afterEach } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -95,7 +95,7 @@ describe("ProjectCreatePhoneMenu (phone #1)", () => {
     await user.click(screen.getByTestId("create-menu-cascade-trigger"));
     await user.click(await screen.findByTestId("create-menu-cascade-project-p1"));
     await user.click(await screen.findByTestId("create-menu-cascade-action-p1-new-task"));
-    expect(onSelect).toHaveBeenCalledWith(TASK, "p1");
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(TASK, "p1"));
   });
 
   // @covers FR-01.51 — the guided front door + register-manually frame the list.

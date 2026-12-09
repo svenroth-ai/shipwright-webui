@@ -1,3 +1,4 @@
+import { openCampaign } from "../helpers/lane-strip";
 import { seedCampaigns } from "../helpers/campaign-fixture";
 import { cleanupProject, seedProject, setActiveProject, type SeededProject } from "../helpers/fixtures";
 import { test, expect } from "@playwright/test";
@@ -49,7 +50,7 @@ test.describe("Campaign launch dialog — runtime picker", () => {
   async function openDialog(page: import("@playwright/test").Page) {
     await page.goto("/");
     await expect(page.getByTestId("task-board-campaigns-lane")).toBeVisible({ timeout: 15000 });
-    await page.getByTestId(`campaign-toggle-${SLUG}`).click();
+    await openCampaign(page, SLUG);
     await page.getByTestId(`campaign-autonomous-launch-${SLUG}`).click();
     await expect(page.getByTestId(`campaign-autonomous-dialog-${SLUG}`)).toBeVisible();
   }

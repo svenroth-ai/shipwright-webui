@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Every unit criterion except the visual review (run by the coordinator) has a browser test; deviations are listed in the iterate spec."},
+{"name":"Error Handling","verdict":"pass","note":"A hidden lane does not poll campaigns; unreadable browser storage falls back to open and shown; no new network call."},
+{"name":"Security Basics","verdict":"pass","note":"Client only, existing routes, no markup injection, no new stored data."},
+{"name":"Test Quality","verdict":"pass","note":"Unit tests for the hand-off and strip; browser spec at 390, 820 and 1180 touch and 1440 mouse against the real server."},
+{"name":"Performance Basics","verdict":"pass","note":"Campaign readiness is fetched only for an opened card; hidden campaigns lane stops polling."},
+{"name":"Naming & Structure","verdict":"pass","note":"New code in new files under 300 lines; TaskList did not grow."},
+{"name":"Affected Boundaries","verdict":"n/a","note":"No serialized format changes; existing browser keys keep their shape."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"scan_test_hygiene --diff: no findings."}
+]}

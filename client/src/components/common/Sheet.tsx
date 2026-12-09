@@ -50,6 +50,8 @@ interface Props {
   /** As high as its content, never switched to a detent (a short form). */
   fit?: boolean;
   onOpenAutoFocus?: (e: Event) => void;
+  /** Called as the closed sheet hands the focus back (useDialogHandoff). */
+  onCloseAutoFocus?: () => void;
 }
 
 function popoverStyle(anchor: HTMLElement): CSSProperties {
@@ -74,6 +76,7 @@ export function Sheet({
   pinned = false,
   fit = false,
   onOpenAutoFocus,
+  onCloseAutoFocus,
 }: Props) {
   const narrow = useWidthClass() === "compact";
   const compact = pinned || bottom || narrow;
@@ -138,6 +141,7 @@ export function Sheet({
             onOpenAutoFocus?.(e);
           }}
           onCloseAutoFocus={(e) => {
+            onCloseAutoFocus?.();
             if (!returnFocus.current?.isConnected) return;
             e.preventDefault();
             returnFocus.current.focus();

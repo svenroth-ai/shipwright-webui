@@ -192,16 +192,26 @@ export async function startMasterRun(
   return { ok: true, taskId, commands, reused, resume };
 }
 
+/** One launch per run at a time: the closed pipeline line and the card both
+ *  carry the button, so a second press shares the first launch (never a second
+ *  master). */
+const launching = new Map<string, Promise<LaunchMasterRunResult>>();
+
 /** React hook — preferred form. Injects the real deps + invalidates task lists. */
 export function useLaunchMasterRun() {
   const qc = useQueryClient();
   return async function launchMasterRunFromHook(
     args: LaunchMasterRunArgs,
   ): Promise<LaunchMasterRunResult> {
-    const result = await startMasterRun(args, {
-      create: createTask,
-      launch: launchMasterRun,
-    });
+    const key = `${args.project.id}:${args.config.runId}`;
+    let running = launching.get(key);
+    if (!running) {
+      running = startMasterRun(args, { create: createTask, launch: launchMasterRun }).finally(() =>
+        launching.delete(key),
+      );
+      launching.set(key, running);
+    }
+    const result = await running;
     if (result.ok) {
       void qc.invalidateQueries({ queryKey: ["external-tasks"] });
     }

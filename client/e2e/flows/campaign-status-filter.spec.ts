@@ -22,6 +22,7 @@ import { test, expect } from "@playwright/test";
  * a stale `active` (the 2026-06-05 bug: such a campaign rendered forever).
  */
 
+// @covers FR-01.33
 test.describe("Campaigns lane status filter", () => {
   // A00 — this spec assumed a project already existed on the machine.
   // Without one the board renders no create-menu, no columns, no chip.
@@ -67,15 +68,15 @@ test.describe("Campaigns lane status filter", () => {
     await expect(page.getByTestId("task-board-page")).toBeVisible();
     await expect(page.getByTestId("task-board-campaigns-lane")).toBeVisible({ timeout: 15000 });
 
-    await expect(page.getByTestId("campaign-lane-card-2026-06-03-active")).toBeVisible();
-    await expect(page.getByTestId("campaign-lane-card-2026-06-03-legacy")).toBeVisible();
-    await expect(page.getByTestId("campaign-lane-card-2026-06-03-draft")).toBeVisible();
-    await expect(page.getByTestId("campaign-lane-card-2026-06-03-complete")).toHaveCount(0);
+    await expect(page.getByTestId("campaign-strip-2026-06-03-active")).toBeVisible();
+    await expect(page.getByTestId("campaign-strip-2026-06-03-legacy")).toBeVisible();
+    await expect(page.getByTestId("campaign-strip-2026-06-03-draft")).toBeVisible();
+    await expect(page.getByTestId("campaign-strip-2026-06-03-complete")).toHaveCount(0);
     // Regression guard (2026-06-05): an `active` campaign at done==total is hidden.
     // The fixture must seed `2026-06-03-active-done` (status "active", 2/2).
-    await expect(page.getByTestId("campaign-lane-card-2026-06-03-active-done")).toHaveCount(0);
+    await expect(page.getByTestId("campaign-strip-2026-06-03-active-done")).toHaveCount(0);
 
-    await expect(page.getByTestId(/^campaign-lane-card-/)).toHaveCount(3);
+    await expect(page.getByTestId(/^campaign-strip-.+-toggle$/)).toHaveCount(3);
     await page.screenshot({ path: test.info().outputPath("campaign-filter.png") });
     expect(browserErrors).toEqual([]);
   });

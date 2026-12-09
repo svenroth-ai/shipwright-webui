@@ -3,7 +3,7 @@
  * on a touch screen, the preview start and the phone's plain Claude list.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
@@ -125,7 +125,7 @@ describe("preview start", () => {
 
 describe("plain Claude from the all-projects plus", () => {
   // @covers FR-01.38
-  it("starts plain Claude in the chosen project", () => {
+  it("starts plain Claude in the chosen project", async () => {
     const onSelect = vi.fn();
     const project: Project = { id: "p1", name: "Webui", path: "/p1", profile: "x", status: "active", lastActive: "2026-06-01", createdAt: "2026-01-01" };
     render(
@@ -140,6 +140,6 @@ describe("plain Claude from the all-projects plus", () => {
     fireEvent.click(screen.getByTestId("create-menu-phone-back"));
     fireEvent.click(screen.getByTestId("plain-cascade-trigger"));
     fireEvent.click(screen.getByTestId("plain-cascade-project-p1"));
-    expect(onSelect).toHaveBeenCalledWith(PLAIN, "p1");
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(PLAIN, "p1"));
   });
 });

@@ -1,0 +1,7 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "campaign step and pipeline launches",
+  "doubts": [],
+  "summary": "No new doubts at 9081a3bd0. Follow-up recorded: the step to task link is the task title (rename, cross-tab draft window, task dragged back to Backlog)."
+}

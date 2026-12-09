@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, FolderPlus, Loader2, Play, Plus, Sparkles, Terminal } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
+import { useDialogHandoff } from "../../hooks/useDialogHandoff";
 import type { ActionDefinition } from "../../lib/externalApi";
 import { useStandaloneView } from "../../lib/standaloneView";
 import type { Project } from "../../types";
@@ -108,6 +109,12 @@ export function PhoneCreateSheet(props: Props) {
     close();
     run();
   };
+  // An entry that opens a dialog opens it after the sheet has closed.
+  const handoff = useDialogHandoff();
+  const pickDialog = (open: () => void) => () => {
+    handoff.later(open);
+    close();
+  };
 
   const back = (title: string) => (
     <button
@@ -135,7 +142,7 @@ export function PhoneCreateSheet(props: Props) {
       const { plain, onSelect } = props;
       if (plain) {
         lead.push(
-          <Entry key="plain" testId="plain-claude-button" lead={<Tile><Terminal size={16} /></Tile>} label="Plain Claude" sub="A chat in this project’s folder, no skill." onClick={pick(() => onSelect(plain))} />,
+          <Entry key="plain" testId="plain-claude-button" lead={<Tile><Terminal size={16} /></Tile>} label="Plain Claude" sub="A chat in this project’s folder, no skill." onClick={pickDialog(() => onSelect(plain))} />,
         );
       }
       if (preview) {
@@ -171,7 +178,7 @@ export function PhoneCreateSheet(props: Props) {
           ];
     } else {
       const { actions, onSelect } = props;
-      main = actions.map((a) => <ActionEntry key={a.id} action={a} testId={`create-menu-item-${a.id}`} onClick={pick(() => onSelect(a))} />);
+      main = actions.map((a) => <ActionEntry key={a.id} action={a} testId={`create-menu-item-${a.id}`} onClick={pickDialog(() => onSelect(a))} />);
     }
 
     // As on the desktop: Standalone without any action has no "New" menu at all.
@@ -202,7 +209,7 @@ export function PhoneCreateSheet(props: Props) {
             {projects.map((p) => (
               <ProjectActionsLoader key={p.id} projectId={p.id} filter={(a) => a.id === "new-plain"} hideWhenEmpty>
                 {(actions) => (
-                  <Entry testId={`plain-cascade-project-${p.id}`} lead={<ProjectDot project={p} />} label={p.name} onClick={pick(() => onSelect(actions[0], p.id))} />
+                  <Entry testId={`plain-cascade-project-${p.id}`} lead={<ProjectDot project={p} />} label={p.name} onClick={pickDialog(() => onSelect(actions[0], p.id))} />
                 )}
               </ProjectActionsLoader>
             ))}
@@ -218,7 +225,7 @@ export function PhoneCreateSheet(props: Props) {
         <ProjectActionsLoader projectId={project.id} filter={(a) => a.id !== "new-plain"} emptyLabel="No actions configured">
           {(actions) =>
             actions.map((a) => (
-              <ActionEntry key={a.id} action={a} testId={`create-menu-cascade-action-${project.id}-${a.id}`} onClick={pick(() => onSelect(a, project.id))} />
+              <ActionEntry key={a.id} action={a} testId={`create-menu-cascade-action-${project.id}-${a.id}`} onClick={pickDialog(() => onSelect(a, project.id))} />
             ))
           }
         </ProjectActionsLoader>
@@ -240,7 +247,7 @@ export function PhoneCreateSheet(props: Props) {
       >
         {props.isLoading ? <Loader2 size={22} className="animate-spin" /> : <Plus size={22} />}
       </button>
-      <Sheet open={open} onOpenChange={toggle} title="Create" initialDetent="full" testId={all ? "create-menu-cascade-content" : "create-menu-dropdown"}>
+      <Sheet open={open} onOpenChange={toggle} onCloseAutoFocus={handoff.onCloseAutoFocus} title="Create" initialDetent="full" testId={all ? "create-menu-cascade-content" : "create-menu-dropdown"}>
         <div className="sw-actions">{content()}</div>
       </Sheet>
     </div>

@@ -3,7 +3,7 @@
  * plain Claude, preview and every other way to start (FR-01.38).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
@@ -61,7 +61,7 @@ describe("CreateControls on a phone", () => {
   afterEach(() => cleanup());
 
   // @covers FR-01.38
-  it("shows only the plus for one project and offers plain Claude and preview inside it", () => {
+  it("shows only the plus for one project and offers plain Claude and preview inside it", async () => {
     wrap(<CreateControls {...base} activeProjectId="p1" />);
     expect(screen.queryByTestId("create-menu-primary")).toBeNull();
     expect(screen.queryByTestId("plain-claude-button")).toBeNull();
@@ -72,16 +72,16 @@ describe("CreateControls on a phone", () => {
     expect(screen.getByTestId("plain-claude-button").textContent).toContain("no skill");
     expect(separators()).toBe(3);
     fireEvent.click(screen.getByTestId("plain-claude-button"));
-    expect(onSelect).toHaveBeenCalledWith(ACTIONS[1]);
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(ACTIONS[1]));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   // @covers FR-01.38
-  it("starts a listed action", () => {
+  it("starts a listed action", async () => {
     wrap(<CreateControls {...base} activeProjectId="p1" />);
     openMenu("create-menu-caret");
     fireEvent.click(screen.getByTestId("create-menu-item-new-task"));
-    expect(onSelect).toHaveBeenCalledWith(ACTIONS[0]);
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(ACTIONS[0]));
   });
 
   // @covers FR-01.38
@@ -128,13 +128,13 @@ describe("CreateControls on a phone", () => {
   });
 
   // @covers FR-01.38
-  it("lists a chosen project's actions and starts one in that project", () => {
+  it("lists a chosen project's actions and starts one in that project", async () => {
     wrap(<CreateControls {...base} activeProjectId={null} />);
     openMenu("create-menu-cascade-trigger");
     fireEvent.click(screen.getByTestId("create-menu-cascade-project-p1"));
     expect(screen.queryByTestId("create-menu-cascade-action-p1-new-plain")).toBeNull();
     fireEvent.click(screen.getByTestId("create-menu-cascade-action-p1-new-task"));
-    expect(onSelect).toHaveBeenCalledWith(ACTIONS[0], "p1");
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(ACTIONS[0], "p1"));
     openMenu("create-menu-cascade-trigger");
     expect(screen.getByTestId("create-menu-cascade-project-p1")).toBeTruthy();
   });

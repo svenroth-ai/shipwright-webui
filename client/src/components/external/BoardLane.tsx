@@ -1,5 +1,5 @@
 /*
- * BoardLane — a phone/tablet lane above the board: a heading line that
+ * BoardLane — a lane above the board: a heading line that
  * collapses the whole lane, and its strips below (FR-01.38). Renders nothing
  * when the lane is hidden through the board filter.
  */
@@ -15,9 +15,11 @@ interface Props {
   count: number;
   testId: string;
   children: ReactNode;
+  /** Said on the heading while the lane is collapsed: something waits inside. */
+  collapsedNote?: string;
 }
 
-export function BoardLane({ lane, title, count, testId, children }: Props) {
+export function BoardLane({ lane, title, count, testId, children, collapsedNote }: Props) {
   const { collapsed, hidden } = useBoardLanePrefs()[lane];
   const { ref, more } = useScrollHint();
   if (hidden) return null;
@@ -34,6 +36,7 @@ export function BoardLane({ lane, title, count, testId, children }: Props) {
         <Chevron size={16} aria-hidden="true" />
         <span>{title}</span>
         <span className="board-lane-count">{count}</span>
+        {collapsed && collapsedNote && <span className="board-lane-note pill">{collapsedNote}</span>}
       </button>
       {!collapsed && (
         <div className="board-lane-body" ref={ref} data-more={more || undefined}>

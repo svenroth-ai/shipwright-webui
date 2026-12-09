@@ -57,11 +57,19 @@ test.describe("Desktop non-regression (≥1024px)", () => {
     await expect(page.getByRole("button", { name: /expand sidebar/i })).toHaveCount(0);
   });
 
-  test("board columns keep desktop justify-between (P3)", async ({ page }) => {
+  // @covers FR-01.38
+  test("board columns stand centred as a group on desktop (FR-01.38)", async ({ page }) => {
     await page.goto("/");
     const cols = page.getByTestId("task-board-columns");
     await expect(cols).toBeVisible();
-    expect(await cols.evaluate((el) => getComputedStyle(el).justifyContent)).toBe("space-between");
+    expect(await cols.evaluate((el) => getComputedStyle(el).justifyContent)).toBe("flex-start");
+    const skew = await cols.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const first = el.firstElementChild!.getBoundingClientRect();
+      const last = el.lastElementChild!.getBoundingClientRect();
+      return Math.abs(first.left - r.left - (r.right - last.right));
+    });
+    expect(skew).toBeLessThanOrEqual(2);
   });
 
   test("list view shows the Commit column on desktop (lg:table-cell)", async ({ page }) => {

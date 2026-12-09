@@ -1,0 +1,1 @@
+Task Board on the desktop: the three columns are 300 to 400 pixels wide and centred, pipelines and campaigns are one-line strips whose lanes collapse and hide, list rows sit on a darker ground, and the lead-tag filter is headed Assistants

@@ -44,16 +44,6 @@ html[data-input="touch"] .sw-session-word::first-letter { text-transform: upperc
 html[data-input="touch"] .sw-list-title {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere;
 }
-
-/* opened pipeline: icon, name and a quiet word, no tinted box */
-html[data-input="touch"] .sw-phase-dot { display: none; }
-html[data-input="touch"] .sw-phase-icon { display: block; }
-html[data-input="touch"] .sw-phase-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-html[data-input="touch"] .sw-phase-state {
-  display: inline-block; flex: none; padding: 0; background: none !important; color: var(--color-muted) !important;
-  font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; white-space: nowrap;
-}
-html[data-input="touch"] .sw-phase-state::first-letter { text-transform: uppercase; }
 html[data-input="touch"] .sw-session-state:is([data-state="awaiting_external_start"], [data-state="idle"]) { color: var(--info) !important; }
 html[data-input="touch"] .sw-session-state[data-state="active"] { color: var(--color-warning-text) !important; }
 html[data-input="touch"] .sw-session-state[data-state="done"] { color: var(--ok) !important; }

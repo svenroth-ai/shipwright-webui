@@ -53,6 +53,7 @@ import {
 } from "../../hooks/useExternalTasks";
 import { getPhaseStyle, derivePhaseFromTitle } from "../../lib/phaseStyle";
 import { LaunchOrOpenTerminal } from "./LaunchOrOpenTerminal";
+import { taskPrimaryAction } from "./useTaskActions";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 import { useDoneGuard } from "./useDoneGuard";
 
@@ -149,7 +150,7 @@ export function TaskList({ tasks }: Props) {
               </th>
               <th
                 data-testid="task-list-header-commit"
-                className="hidden whitespace-nowrap px-4 py-2 lg:table-cell"
+                className="hidden whitespace-nowrap px-4 py-2 md:table-cell"
               >
                 Commit
               </th>
@@ -241,6 +242,7 @@ function SortableTh({
 function TaskListRow({ task }: { task: ExternalTask }) {
   const navigate = useNavigate();
   const done = useDoneGuard();
+  const primary = taskPrimaryAction(task);
   const deleteMut = useDeleteExternalTask();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -289,7 +291,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
           data-testid={`task-list-cell-${task.taskId}-title`}
         >
           <div className="flex min-w-0 items-center gap-2">
-            <Icon className={iconClass(task.state)} size={14} />
+            <Icon className={"shrink-0 " + iconClass(task.state)} size={14} />
             <span
               className={
                 "sw-list-title truncate font-medium " +
@@ -320,7 +322,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
           <PhaseCell task={task} />
         </td>
         <td
-          className="hidden whitespace-nowrap px-4 py-3 font-mono text-[12px] text-[var(--color-muted)] opacity-75 lg:table-cell"
+          className="hidden whitespace-nowrap px-4 py-3 font-mono text-[12px] text-[var(--color-muted)] md:table-cell"
           data-testid={`task-list-cell-${task.taskId}-commit`}
         >
           {isDraft ? "—" : commitMarker}
@@ -341,14 +343,12 @@ function TaskListRow({ task }: { task: ExternalTask }) {
           <div className="flex shrink-0 items-center justify-end gap-1">
             {(isDraft || isInProgress) && (
               <span
+                className="task-card-actions"
                 data-testid={`task-list-launch-${task.taskId}`}
                 data-nav-action="l"
               >
-                <LaunchOrOpenTerminal
-                  task={task}
-                  variant="compact"
-                  showLabel
-                />
+                {/* the card's own button; a session still starting keeps its Launch */}
+                {primary ?? <LaunchOrOpenTerminal task={task} variant="solid" color="green" size="xs" />}
               </span>
             )}
             <DropdownMenu.Root>
