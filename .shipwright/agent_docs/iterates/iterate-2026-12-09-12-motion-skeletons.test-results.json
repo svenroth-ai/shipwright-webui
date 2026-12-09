@@ -73,9 +73,9 @@
       "surface": "web",
       "runner": "npm.cmd --prefix client run test:e2e:chromium -- 120-motion-skeletons --reporter=line,json",
       "exit_code": 0,
-      "tests_run": 22,
+      "tests_run": 26,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--12\\.shipwright\\runs\\iterate-2026-12-09-12-motion-skeletons\\surface_verification.log",
-      "timestamp": "2026-12-09T11:59:19.823Z",
+      "timestamp": "2026-12-09T12:25:18.361Z",
       "attempts": 1
     },
     "declared_removals": [
