@@ -11,8 +11,9 @@
  *   A tab that reloads itself after a lost chunk (src/lib/lazyPage.ts) reaches the new shell because pages are
  *   answered network-first, not because of this.
  * - fetch: a page (navigation) is answered by the NETWORK first and only falls back to the stored shell when the
- *   server cannot be reached, so a visit online always runs the newest version. A precached file is answered from
- *   the cache. Every other request is left alone: `/api`, WebSocket and terminal traffic are never touched, and
+ *   server cannot be reached, so a visit online always runs the newest version. A precached file is answered the same way (network first, so a tab that
+ *   was open across a new build reaches for its screen files on the server and, when they are gone, reloads itself
+ *   once via lazyPage.ts), with the stored copy as the fallback. Every other request is left alone: `/api`, WebSocket and terminal traffic are never touched, and
  *   nothing is ever added to a cache after the install. No user data is stored.
  */
 const VERSION = "__VERSION__";
@@ -58,7 +59,14 @@ async function answerPage(request) {
   return (await caches.match(SHELL, { cacheName: CACHE })) || Response.error();
 }
 
+/** Same rule as a page: the network first (a hashed file is mostly answered by the HTTP cache), the stored copy only when the server cannot be reached. */
 async function answerFile(request, path) {
+  try {
+    const response = await fetch(request);
+    if (!UNREACHABLE.has(response.status)) return response;
+  } catch {
+    /* server not reachable: fall through to the stored copy */
+  }
   return (await caches.match(path, { cacheName: CACHE })) || fetch(request);
 }
 

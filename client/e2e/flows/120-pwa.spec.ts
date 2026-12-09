@@ -192,6 +192,22 @@ test.describe("worker on the desktop", { tag: ["@FR-01.38"] }, () => {
       expect(await page.evaluate(() => sessionStorage.getItem("shipwright:chunk-reload-at"))).not.toBeNull();
     });
 
+    test("a stale tab that has not yet got the new worker still reloads itself once when its screen file is gone", async ({ page }) => {
+      await controlled(page, `${proxy.url}/`);
+      const chunk = (await cachedUrls(page)).find((u) => /^\/assets\/SettingsPage-.*\.js$/.test(u))!;
+      // no update check ran: the old worker still controls the tab and still holds the old file in its cache
+      let gone = true;
+      proxy.hits.delete(chunk);
+      proxy.override(chunk, ({ body }) => (gone ? { status: 404, headers: { "content-type": "application/json", "cache-control": "no-store" }, body: '{"error":"Not found"}' } : { body }));
+      page.on("framenavigated", (f) => {
+        if (f === page.mainFrame() && (proxy.hits.get(chunk) ?? 0) > 0) gone = false;
+      });
+      await page.getByTestId("sidebar-inline").getByRole("link", { name: "Settings" }).click();
+      await expect(page.getByTestId("settings-page")).toBeVisible({ timeout: 30_000 });
+      expect(proxy.hits.get(chunk)).toBeGreaterThanOrEqual(2);
+      expect(await page.evaluate(() => sessionStorage.getItem("shipwright:chunk-reload-at"))).not.toBeNull();
+    });
+
     test("the kill switch: the next visit removes the worker and its caches", async ({ page }) => {
       await controlled(page, `${proxy.url}/`);
       expect(await cacheKeys(page)).toHaveLength(1);

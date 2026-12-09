@@ -162,13 +162,19 @@ describe('the worker', () => {
   });
 
   // @covers FR-01.38
-  it('a precached file comes from the cache, one that is not precached goes to the network', async () => {
+  it('a precached file comes from the network first and from the cache only when the server cannot be reached; one that is not precached goes to the network', async () => {
     const w = await boot();
     await w.run('install', {});
-    w.fetched.length = 0;
+    w.network.set('/assets/index-AAAAAAAA.js', new Response('server', { status: 200 }));
+    expect(await (await w.request('/assets/index-AAAAAAAA.js'))!.text()).toBe('server');
+    // a file the server no longer has is shown as missing, never answered from the old build's cache
+    w.network.set('/assets/index-AAAAAAAA.js', new Response('gone', { status: 404 }));
+    expect((await w.request('/assets/index-AAAAAAAA.js'))!.status).toBe(404);
+    // offline or behind a stopped server the stored copy answers
     w.network.set('/assets/index-AAAAAAAA.js', 'fail');
     expect(await (await w.request('/assets/index-AAAAAAAA.js'))!.text()).toBe('net:/assets/index-AAAAAAAA.js');
-    expect(w.fetched).toHaveLength(0);
+    w.network.set('/assets/index-AAAAAAAA.js', new Response('bad gateway', { status: 502 }));
+    expect(await (await w.request('/assets/index-AAAAAAAA.js'))!.text()).toBe('net:/assets/index-AAAAAAAA.js');
     expect(await w.request('/assets/Old-CCCCCCCC.js')).toBeUndefined();
   });
 

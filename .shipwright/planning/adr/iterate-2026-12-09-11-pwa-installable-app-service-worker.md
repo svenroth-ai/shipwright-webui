@@ -10,7 +10,7 @@ Run: iterate-2026-12-09-11-pwa (campaign mobile-app, unit 11). FR-01.38.
   are never handled. Source maps and compressed siblings are not precached; a redirected or non-OK answer
   aborts the install.
 - A page is answered network-first and falls back to the stored shell only when the server is unreachable
-  (network error, 502, 503, 504). A 404 or 500 of a running server is shown as it is.
+  (network error, 502, 503, 504). A 404 or 500 of a running server is shown as it is. A precached file follows the same rule (network first, stored copy when unreachable): a stale tab that has not yet got the new worker would otherwise be answered with an old screen file from the old cache and never reload (found by the Stage-1 spec review).
 - The new worker calls `skipWaiting` and `clients.claim`, and activation deletes caches of older builds. An open
   tab that asks for a screen file of the old build gets the network's 404; `lazyPage.ts`'s one-time reload then
   loads the new shell (pages are network-first). Taking over at once makes the next visit use the new precache and
