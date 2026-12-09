@@ -105,27 +105,27 @@ for (const [name, viewport, touch] of WIDTHS) {
   test.describe(`${name}, reduced motion`, { tag: ["@FR-01.64"] }, () => {
     test.use({ viewport, hasTouch: touch, isMobile: touch && name === "phone", reducedMotion: "reduce" });
 
-    test("board: skeleton, then the board; nothing moves", async ({ page }) => {
+    test(`${name}: board: skeleton, then the board; nothing moves`, async ({ page }) => {
       await slowApi(page);
       await expectLoadThenReady(page, "/", "board-skeleton", page.getByTestId(/^task-card-|task-board-columns|phone-board-pane/).first(), `${name}-board`);
       await expect.poll(() => running(page)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     });
 
-    test("inbox: skeleton, then the rows", async ({ page }) => {
+    test(`${name}: inbox: skeleton, then the rows`, async ({ page }) => {
       await mockInbox(page);
       await slowApi(page);
       await expectLoadThenReady(page, "/inbox", "inbox-skeleton", page.getByTestId("inbox-card-q-a"), `${name}-inbox`);
       await expect.poll(() => running(page)).toEqual([]);
     });
 
-    test("triage: skeleton, then the findings", async ({ page }) => {
+    test(`${name}: triage: skeleton, then the findings`, async ({ page }) => {
       await slowApi(page);
       await expectLoadThenReady(page, "/triage", "triage-skeleton", page.getByTestId(`triage-item-${CRIT}`), `${name}-triage`);
       await expect.poll(() => running(page)).toEqual([]);
     });
 
-    test("projects: skeleton, then the gallery", async ({ page }) => {
+    test(`${name}: projects: skeleton, then the gallery`, async ({ page }) => {
       await slowApi(page);
       await page.goto("/projects");
       await expect(page.getByTestId("projects-skeleton")).toBeVisible();
