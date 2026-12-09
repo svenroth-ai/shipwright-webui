@@ -1,0 +1,26 @@
+/*
+ * skeleton.css — loading placeholders (FR-01.64). Sized like the rows they stand
+ * in for (card 112px as in the prototype: two 48px steps and a 16px step), so the data
+ * arriving moves nothing. The sweep runs ONLY when motion is welcome, on the
+ * pulse token; reduced motion shows the same blocks, still.
+ */
+.skel-stack { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+/* The light centre is part of the still picture too (the prototype keeps the gradient and stops only the animation):
+   a flat base would nearly vanish on the phone ground. */
+.skel {
+  display: block; flex: none; border-radius: 6px;
+  background: linear-gradient(90deg, var(--skel-base) 0%, var(--skel-hi) 50%, var(--skel-base) 100%);
+  background-size: 200% 100%;
+}
+.skel-stack { --skel-base: var(--g200); --skel-hi: var(--g100); }
+.skel--card { height: 112px; border-radius: 12px; }
+.skel--line { height: 12px; }
+.skel--tile { height: 168px; border-radius: 16px; }
+/* Projects: the placeholder IS the gallery grid (3 / 2 / 1 columns from projects-gallery.css) */
+.skel-stack.log-gallery { display: grid; gap: 24px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .skel {
+    animation: motion-shimmer var(--motion-pulse) linear infinite;
+  }
+}

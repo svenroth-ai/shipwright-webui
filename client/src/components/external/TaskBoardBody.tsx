@@ -6,6 +6,7 @@
  * triage trg-0f040744 finding 1 — the load-error branch is the reason this
  * chain grew past the file's headroom in the first place.
  */
+import { BoardSkeleton } from "./BoardSkeleton";
 import type { ExternalTask } from "../../lib/externalApi";
 import type { TaskBoardView } from "./ViewToggle";
 import { TaskBoardColumns } from "./TaskBoardColumns";
@@ -42,7 +43,7 @@ export function TaskBoardBody({
   canCreate = true,
 }: TaskBoardBodyProps) {
   if (isLoading) {
-    return <div className="p-6 text-sm text-[var(--color-muted)]">Loading…</div>;
+    return <BoardSkeleton />;
   }
 
   // FR-01.01 triage trg-0f040744 finding 1 — a failed load is not the same

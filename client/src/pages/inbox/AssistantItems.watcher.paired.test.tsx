@@ -9,8 +9,9 @@ import InboxPage from "../InboxPage";
 import { useExternalInbox } from "../../hooks/useExternalInbox";
 import type { AskToolInboxItem } from "../../lib/externalApi";
 import { type AssistantItemView } from "../../lib/itemsApi";
-import { items, folds, watcherItem, qcOf, renderInbox, askRow, board, A } from "./AssistantItems.watcher.fixtures";
+import { items, folds, watcherItem, qcOf, renderInbox, renderInboxSettled, askRow, board, A } from "./AssistantItems.watcher.fixtures";
 
+vi.mock("../../hooks/useReminderMail", () => { const r = { isPending: false, data: undefined }; return { useReminderMail: () => r }; });
 vi.mock("../../lib/itemsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/itemsApi")>();
   return { ...actual, fetchAssistantItems: vi.fn(), approveItem: vi.fn(), declineItem: vi.fn() };
@@ -34,7 +35,7 @@ describe("a watcher's proposed answer (WU 12) - paired", () => {
     board({ withRow: true });
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem()] });
-    renderInbox();
+    await renderInboxSettled();
     const row = await screen.findByTestId("inbox-assistant-item-item-w");
     expect(row.getAttribute("data-placement")).toBe("pair");
     expect(row.className).toContain("ax-pair");

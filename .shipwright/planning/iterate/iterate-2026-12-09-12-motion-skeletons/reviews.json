@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-09-12-motion-skeletons",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T08:09:23.349261+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_run",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T08:09:24.774344+00:00",
+      "disposition": "the orchestrator owns the review cascade of this campaign unit (operator instruction); it runs it on the PR head",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "delegated-to-orchestrator"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/e2e/flows/120-motion-skeletons.spec.ts",
+          "line": 125,
+          "finding": "Triage negative control moves tiles and all rows below them, so it cannot catch a loosening of the .triage-tile rule; no shift<0.1 check before the insertion.",
+          "suggestion": "Move only the tiles, or assert an entry with only .triage-tile sources was counted.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/pages/InboxPage.tsx",
+          "line": 426,
+          "finding": "A late watcher falling back to a plain row in a not-yet-shown project group creates a new group placed by saved order, possibly above shown groups; not measured (only the paired case, 0.052).",
+          "suggestion": "Measure the new-group case and record the bound, or restore a last-placement with a test.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T13:26:12.869352+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "Bloat resolved (120: 231, 122: 136, helper 69; InboxPage 296). Honest measurement 0.052."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "client/e2e/flows/122-late-sources.spec.ts",
+          "line": null,
+          "finding": "Claim under doubt: A late watcher stays under the 0.1 layout-shift bound in real use (measured 0.052) — Measured on a sparse Inbox with one row below; working back, a phone Inbox full down to the tab bar could reach about 0.14 (estimate, unmeasured), up to about 10 s after the rows appear.",
+          "suggestion": "Assert a full-Inbox case or record the overshoot as an accepted operator trade-off. DISPOSITION (orchestrator): FR-01.71 pairing vs zero shift is an operator judgement call, recorded in the ADR and the campaign follow-ups; reported to Sven; not code-gating.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/e2e/helpers/motion-measure.ts",
+          "line": null,
+          "finding": "Claim under doubt: The Triage negative control proves the .triage-tile exclusion is tight — The control also moves the rows below, so it counts regardless of the tile rule.",
+          "suggestion": "Tile-only control or width-stable tiles. DISPOSITION: follow-up.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/pages/InboxPage.tsx",
+          "line": null,
+          "finding": "Claim under doubt: No group-order jump is undocumented — A group created only by a late watcher is placed by the saved order, possibly on top; not named in the trade-off.",
+          "suggestion": "Name it in the trade-off. DISPOSITION: named in the campaign follow-ups and the final report.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T13:26:13.010321+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_run",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T08:09:25.133842+00:00",
+      "disposition": "the orchestrator owns the review cascade of this campaign unit (operator instruction); it runs it on the PR head",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "delegated-to-orchestrator"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T13:26:12.738672+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/hooks/useRouteEnterMotion.ts",
+          "reason": "Reduced motion complete states.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/e2e/flows/122-late-sources.spec.ts",
+          "reason": "Measured 0.052 under 0.1.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "Skeleton.tsx",
+          "reason": "Grey token blocks.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "routeMotion.ts",
+          "reason": "push/pop only into/out of /tasks.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_run",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T08:09:25.478609+00:00",
+      "disposition": "the orchestrator owns the review cascade of this campaign unit (operator instruction)",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "no-spawn-site"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_run",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T08:09:25.841892+00:00",
+      "disposition": "the orchestrator owns the review cascade of this campaign unit (operator instruction)",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "no-spawn-site"
+    }
+  }
+}

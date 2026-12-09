@@ -15,6 +15,7 @@ import { useFoldReminders } from "./FoldReminders";
 import { fetchFoldReminders, learningKeys } from "../../lib/learningsApi";
 import { ApiError } from "../../lib/externalApi";
 
+vi.mock("../../hooks/useReminderMail", () => { const r = { isPending: false, data: undefined }; return { useReminderMail: () => r }; });
 vi.mock("../../lib/learningsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/learningsApi")>();
   return { ...actual, fetchFoldReminders: vi.fn() };
@@ -52,7 +53,7 @@ describe("Inbox fold reminder (WU 10)", () => {
     const row = await screen.findByTestId("inbox-fold-reminder-planner");
     expect(row.textContent).toContain("Content planner has learned five or more things that are not folded into its skill yet.");
     expect(screen.getByTestId("inbox-fold-reminder-open-planner").getAttribute("href")).toBe("/org/assistants/planner");
-    expect(screen.getByTestId("inbox-header-count").textContent).toBe("(1 open)");
+    await waitFor(() => expect(screen.getByTestId("inbox-header-count").textContent).toBe("(1 open)"));
     expect(screen.queryByTestId("inbox-empty")).toBeNull();
   });
 

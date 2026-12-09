@@ -1,0 +1,83 @@
+{
+  "run_id": "iterate-2026-12-09-12-motion-skeletons",
+  "date": "2026-12-09T08:10:42.355521Z",
+  "event_at": "2026-12-09T07:04:31.462502+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "prior_source": "default",
+  "branch": "iterate/campaign-mobile-app--12",
+  "spec": ".shipwright/planning/iterate/campaigns/mobile-app/sub-iterates/12-motion-skeletons.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-09-12-motion-skeletons",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC1 under reduced motion nothing is mid-transition after a navigation and each screen shows loading, ready or error in full",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-motion-skeletons.spec.ts and client/src/components/common/Skeleton.test.tsx PASSED"
+      },
+      {
+        "behavior": "AC2 layout shift stays under 0.1 on board, inbox and triage when the data arrives (390, 820, 1180, 1440)",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-motion-skeletons.spec.ts PASSED"
+      },
+      {
+        "behavior": "skeleton placeholders stand in the four network lists and stay still under reduced motion",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-motion-skeletons.spec.ts and client/src/components/common/Skeleton.test.tsx and client/src/components/external/TaskBoardBody.test.tsx PASSED"
+      },
+      {
+        "behavior": "the phone slides a task in and out; tab switches, wide screens and first load do not move",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-motion-skeletons.spec.ts and client/src/hooks/useRouteEnterMotion.test.tsx and client/src/lib/routeMotion.test.ts PASSED"
+      },
+      {
+        "behavior": "the Inbox shows no empty state while any of its sources is still loading",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/AssistantItems.watcher.reads.test.tsx PASSED"
+      },
+      {
+        "behavior": "a failed task list shows the error state, not a skeleton",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-motion-skeletons.spec.ts PASSED"
+      },
+      {
+        "behavior": "AC3 the visual review of brief section 9 returns PASS",
+        "disposition": "untestable",
+        "reason_code": "requires-manual-visual-judgment",
+        "reason": "the campaign orchestrator runs the visual review on the PR head"
+      }
+    ],
+    "counts": {
+      "testable": 6,
+      "tested": 6,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 4,
+      "covered_acs": 4
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- 120-motion-skeletons 122-late-sources --reporter=line,json",
+    "exit_code": 0,
+    "tests_run": 27,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--12\\.shipwright\\runs\\iterate-2026-12-09-12-motion-skeletons\\surface_verification.log",
+    "timestamp": "2026-12-09T13:05:57.571Z",
+    "attempts": 1
+  },
+  "declared_removals": [
+    {
+      "path": "client/src/pages/InboxPage.tsx",
+      "reason": "FR-01.64 reshapes the loading lines of the Inbox: unit 11's `away` gate now also covers the skeleton (isLoading) and the late-source flag, the offline note reads the late items too, and the header count shows a dash while loading; every behaviour of unit 11 is kept (InboxPage.offline.test.tsx unchanged and green)."
+    }
+  ],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": []
+}

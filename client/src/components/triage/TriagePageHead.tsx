@@ -11,7 +11,8 @@ import { TriageHeaderTools, triageSearch } from "./TriageHeaderTools";
 import { TriageViewSheet } from "./TriageViewSheet";
 
 interface Props extends TriageFilterMenuProps {
-  openCount: number;
+  /** null while the list is still loading: a dash, never a made-up 0. */
+  openCount: number | null;
   scopeId: string | null;
   onScopeChange: (projectId: string | null) => void;
   search: string;
@@ -22,7 +23,7 @@ interface Props extends TriageFilterMenuProps {
 
 export function TriagePageHead({ openCount, scopeId, onScopeChange, search, onSearch, legendHidden, view, facets, parkedCount }: Props) {
   const phone = useWidthClass() === "compact";
-  const count = <span data-testid="triage-header-count">({openCount})</span>;
+  const count = <span data-testid="triage-header-count">({openCount ?? "–"})</span>;
   const viewProps = { view, facets, parkedCount };
 
   if (phone) {

@@ -8,7 +8,8 @@ import type { ReactNode } from "react";
 export interface Pill<T extends string> {
   id: T;
   label: string;
-  count: number;
+  /** A neutral dash stands for a count that is not known yet. */
+  count: number | null;
 }
 
 interface Props<T extends string> {
@@ -38,7 +39,7 @@ export function PillRow<T extends string>({ pills, active, isPressed, onPress, l
           onClick={() => onPress(p.id)}
           data-testid={pillTestId(p.id)}
         >
-          <b className="toggle-pill-count">{p.count}</b> <span>{p.label}</span>
+          <b className="toggle-pill-count">{p.count ?? "–"}</b> <span>{p.label}</span>
         </button>
       ))}
       {children}

@@ -1,15 +1,8 @@
 /*
  * Inbox — the entries that wait for the operator (awaiting your reply).
  *
- * C7 split (2026-05-26): page reduced to a thin shell. The logical concerns
- * extracted to client/src/pages/inbox/:
- *   - useInboxData        — session/project grouping + openCount derivation.
- *   - InboxFilterBar      — the filter chips (Open / Awaiting reply / Notices).
- *   - InboxProjectSection — one card per project, foldable + reorderable.
- *   - InboxCard           — one entry: InboxRow (compact Triage row) + the
- *                           InboxDetailDialog it opens (full text, actions).
- *   - InboxResumeButton   — "Answer in the terminal" navigation CTA (A19:
- *                           replaced the clipboard-copy path — writes nothing).
+ * C7 split (2026-05-26): a thin shell; the concerns live in client/src/pages/inbox/ (useInboxData, InboxFilterBar,
+ * InboxProjectSection, InboxCard, InboxResumeButton, and since FR-01.64 useLateSlot + InboxLateSources).
  *
  * Row contract (FR-01.38): one row per entry; its actions appear on hover or
  * focus with a mouse, behind a three-dot button and a swipe on a phone or tablet.
@@ -29,6 +22,7 @@
  * groups foldable + reorderable (remembered in localStorage), same body box as
  * the Triage page.
  */
+import { Skeleton } from "../components/common/Skeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Plus } from "lucide-react";
@@ -46,11 +40,14 @@ import { ReminderBanners } from "./inbox/ReminderBanners";
 import { InboxOfflineNote } from "./inbox/InboxOfflineNote";
 import { useConnection } from "../hooks/useOnline";
 import { MailFailedBanner } from "./inbox/MailFailedBanner";
-import { FoldReminders, useFoldReminders } from "./inbox/FoldReminders";
-import { AssistantItems, useAssistantItems } from "./inbox/AssistantItems";
+import { useReminderMail } from "../hooks/useReminderMail";
+import { useFoldReminders } from "./inbox/FoldReminders";
+import { useAssistantItems } from "./inbox/AssistantItems";
+import { InboxLateSources } from "./inbox/InboxLateSources";
+import { useLateSlot } from "./inbox/useLateSlot";
 import { AssistantItemDialog } from "../components/assistant-items/AssistantItemDialog";
 import { inboxListed, isWatcherItem, placeWatcherItems, rowIdentity, watchersShownUnder, withWatcherCounts } from "./inbox/watcherPlacement";
-import { itemKeys, type AssistantItemView } from "../lib/itemsApi";
+import { itemKeys } from "../lib/itemsApi";
 import { ReminderStartDialog } from "./inbox/ReminderStartDialog";
 import { useInboxData } from "./inbox/useInboxData";
 import { mergeReminders, useInboxReminders } from "./inbox/useInboxReminders";
@@ -61,8 +58,8 @@ import { useProjectFilter } from "../hooks/useProjectFilter";
 import { useProjects } from "../hooks/useProjects";
 import { applyProjectOrder, moveProject } from "../lib/triageProjectOrder";
 
-/** One stable empty list, so the placement memos do not recompute on every render while nothing waits. */
-const NO_WATCHERS: AssistantItemView[] = [];
+/** One stable empty list, so the placement memos do not recompute on every render while the task list loads. */
+const NO_WATCHERS: never[] = [];
 
 /** Fold key of the "Your assistants" panel, kept with the project folds. */
 const ASSISTANTS_GROUP = "_assistants";
@@ -84,19 +81,22 @@ export default function InboxPage() {
     () => mergeReminders(sessionGroups, reminders.entries, projectsById),
     [sessionGroups, reminders.entries, projectsById],
   );
-  // Assistant learnings waiting for a fold (assistant-sessions WU 10): not tied to a project, shown above the groups.
-  const folds = useFoldReminders();
-  // What assistants wait on (assistant-sessions WU 6): Leadwright's open items, never the fold reminders counted above.
+  const folds = useFoldReminders(); // learnings waiting for a fold (WU 10); Leadwright's open items below (WU 6)
+  const mail = useReminderMail(); // its failed-mail warning stays on top: the skeleton waits for it (a local, fast read)
   const assistantItems = useAssistantItems();
-  // A watcher's proposed answer (WU 12 rework) is not in the "Your assistants" group: it is placed in the session's
-  // project group, under the question it answers. One whose question was answered is not listed or counted at all.
-  const watchers = useMemo(() => assistantItems.items.filter((i) => isWatcherItem(i) && inboxListed(i)), [assistantItems.items]);
-  const otherItems = useMemo(() => assistantItems.items.filter((i) => !isWatcherItem(i)), [assistantItems.items]);
-  // Watchers are placed (and counted) once the task list is known: an unknown task would put them in Unassigned for one read.
-  const placeable = useMemo(() => (tasksLoading || watchers.length === 0 ? NO_WATCHERS : watchers), [tasksLoading, watchers]);
-  const openCount = sessionCount + reminders.entries.length + folds.reminders.length + otherItems.length + placeable.length;
-  const away = useConnection() !== "online"; // no server: no "Loading...", banners or retry; "unreachable" ends by reload only
-  const isLoading = !away && (sessionsLoading || reminders.isLoading);
+  // No server: no skeleton, "Loading…" or dash. Else the skeleton waits for what places ROWS (sessions, tasks, reminders)
+  // and the mail warning; Leadwright's answers can take seconds and never hold the rows (FR-01.64).
+  const away = useConnection() !== "online";
+  const isLoading = !away && (sessionsLoading || tasksLoading || reminders.isLoading || mail.isPending);
+  const latePending = !away && (assistantItems.isPending || folds.isPending);
+  const slot = useLateSlot(isLoading, latePending, away);
+  // A watcher's proposed answer (WU 12 rework) is ALWAYS placed per FR-01.71: under the question it answers, else a plain row
+  // at the end of its project group (also when Leadwright answers late); one whose question was answered is not listed or counted.
+  // Only the other late Leadwright content goes to the late slot below the rows.
+  // Not placed while the task list loads (a watcher would land in Unassigned, then move).
+  const placeable = useMemo(() => (tasksLoading ? NO_WATCHERS : assistantItems.items.filter((i) => isWatcherItem(i) && inboxListed(i))), [tasksLoading, assistantItems.items]);
+  const lateItems = useMemo(() => assistantItems.items.filter((i) => !isWatcherItem(i)), [assistantItems.items]);
+  const openCount = sessionCount + reminders.entries.length + folds.reminders.length + lateItems.length + placeable.length;
   const nameOf = (id: string): string => projectsById.get(id)?.name ?? id;
   const { ui: reminderUi, startModal } = useReminderActions();
   const [newOpen, setNewOpen] = useState(false);
@@ -136,7 +136,7 @@ export default function InboxPage() {
     [projectGroups, activeFilter, placeable, tasksById, projectsById, holdPlain, view.projectOrder],
   );
   const hasGroups = projectGroups.length > 0 || placeable.length > 0;
-  const showOfflineNote = away && !hasGroups && folds.reminders.length === 0 && otherItems.length === 0; // entries on screen keep their count
+  const showOfflineNote = away && !hasGroups && folds.reminders.length === 0 && lateItems.length === 0; // entries on screen keep their count
   // The Inbox reads every 3 s, the items every 30 s: when the question row a proposal sat under leaves or is replaced by
   // another question (answered in the terminal), the proposal's own status is stale. Read the items again at once, and
   // until that read lands show a proposal that would move under ANOTHER question plain, never as that question's answer.
@@ -166,7 +166,7 @@ export default function InboxPage() {
   // One open entry for the whole page. A watcher item's details live here, keyed by item id, so a proposal that moves
   // between pair and plain keeps them.
   const [selected, setSelected] = useState<string | null>(null);
-  const openWatcher = watchers.find((w) => `a:${w.itemId}` === selected);
+  const openWatcher = placeable.find((w) => `a:${w.itemId}` === selected);
   const withPanel = useDetailPanel();
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   const phone = useWidthClass() === "compact";
@@ -176,6 +176,8 @@ export default function InboxPage() {
     const full = [...view.projectOrder, ...visible.filter((id) => !view.projectOrder.includes(id))];
     view.setProjectOrder(moveProject(full, movedId, overId));
   };
+
+  const late = { slot, folds, items: lateItems, itemsError: assistantItems.error, collapsed: view.collapsed.has(ASSISTANTS_GROUP), onToggle: () => view.toggleCollapsed(ASSISTANTS_GROUP) };
 
   return (
     <div
@@ -187,7 +189,7 @@ export default function InboxPage() {
           its load-bearing testid and its real data source (openCount). */}
       <PageHead
         title="Inbox"
-        small={showOfflineNote ? undefined : <span data-testid="inbox-header-count">({openCount} open)</span>}
+        small={showOfflineNote ? undefined : <span data-testid="inbox-header-count">({isLoading || latePending ? "–" : openCount} open)</span>}
         testId="inbox-header"
         actions={
           <>
@@ -227,55 +229,50 @@ export default function InboxPage() {
         <div className="inbox-body flex min-h-0 flex-1">
           <div className="inbox-scroll sb-on-dark min-w-0 flex-1 overflow-y-auto pt-4 pb-10 md:pt-6">
             <div className="page-container density-surface inbox-column" data-testid="inbox-list-column" data-stack={withPanel ? undefined : ""}>
-              {isLoading && (
-                // on-photo-legibility: rides bare on the photo → flipping `--muted`.
-                <div className="text-sm" style={{ color: "var(--muted)" }}>
-                  Loading…
-                </div>
-              )}
+              {isLoading && <Skeleton rows={4} label="Loading inbox" text="Loading…" testId="inbox-skeleton" />}
+              {!isLoading && (
+                <>
 
-              {/* What is wrong with the reminder answer, never as "nothing due" (mockup page 06). */}
-              {showOfflineNote && <InboxOfflineNote />}
-              {!away && <ReminderBanners problems={reminders.problems} nameOf={nameOf} onRetry={reminders.refetch} />}
-              <MailFailedBanner />
-              <FoldReminders reminders={folds.reminders} error={folds.error} />
-              {created && (
-                <div className="inbox-banner is-ok" role="status" data-testid="inbox-reminder-created">
-                  <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-                  <div className="inbox-banner-body">
-                    <b>Reminder created for {created.due}.</b> It shows up in the Inbox on that day.
-                  </div>
-                  <button type="button" onClick={() => setCreated(null)} aria-label="Dismiss">
-                    OK
-                  </button>
-                </div>
-              )}
+                  {/* What is wrong with the reminder answer, never as "nothing due" (mockup page 06). */}
+                  {showOfflineNote && <InboxOfflineNote />}
+                  {!away && <ReminderBanners problems={reminders.problems} nameOf={nameOf} onRetry={reminders.refetch} />}
+                  <MailFailedBanner />
+                  <InboxLateSources {...late} at="top" part="folds" />
+                  {created && (
+                    <div className="inbox-banner is-ok" role="status" data-testid="inbox-reminder-created">
+                      <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                      <div className="inbox-banner-body">
+                        <b>Reminder created for {created.due}.</b> It shows up in the Inbox on that day.
+                      </div>
+                      <button type="button" onClick={() => setCreated(null)} aria-label="Dismiss">
+                        OK
+                      </button>
+                    </div>
+                  )}
 
-              {/* Filter pills (above the banners on a phone), then one dark panel per group. */}
-              {hasGroups && (
-                <InboxFilterBar counts={counts} active={activeFilter} onChange={setFilter} damagedLines={reminders.problems.corruptLines} />
-              )}
-              <AssistantItems
-                items={otherItems}
-                error={assistantItems.error}
-                isCollapsed={view.collapsed.has(ASSISTANTS_GROUP)}
-                onToggle={() => view.toggleCollapsed(ASSISTANTS_GROUP)}
-              />
+                  {/* Filter pills (above the banners on a phone), then one dark panel per group. */}
+                  {hasGroups && (
+                    <InboxFilterBar counts={counts} active={activeFilter} onChange={setFilter} damagedLines={reminders.problems.corruptLines} pending={latePending} />
+                  )}
+                  <InboxLateSources {...late} at="top" part="items" />
 
-              {!away && !isLoading && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && otherItems.length === 0 && (
-                <InboxEmptyState />
-              )}
+                  {!away && !latePending && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && lateItems.length === 0 && (
+                    <InboxEmptyState />
+                  )}
 
-              {orderedGroups.length > 0 && (
-                <InboxGroupList
-                  groups={orderedGroups}
-                  tasksById={tasksById}
-                  collapsed={view.collapsed}
-                  onToggle={view.toggleCollapsed}
-                  onReorderProject={onReorderProject}
-                  reminderUi={reminderUi}
-                  onOpenWatcher={(id) => setSelected(`a:${id}`)}
-                />
+                  {orderedGroups.length > 0 && (
+                    <InboxGroupList
+                      groups={orderedGroups}
+                      tasksById={tasksById}
+                      collapsed={view.collapsed}
+                      onToggle={view.toggleCollapsed}
+                      onReorderProject={onReorderProject}
+                      reminderUi={reminderUi}
+                      onOpenWatcher={(id) => setSelected(`a:${id}`)}
+                    />
+                  )}
+                  <InboxLateSources {...late} at="below" part="all" checking={latePending && !hasGroups && !reminders.problems.any && folds.reminders.length === 0} />
+                </>
               )}
               {/* A sibling of the rows: a portal bubbles React events up the tree, and a row's click would reopen it. */}
               {openWatcher !== undefined && <AssistantItemDialog item={openWatcher} onClose={() => setSelected(null)} />}

@@ -17,7 +17,8 @@
  * the action forms (TriageActionDialogs). The body reuses the Inbox's layout.
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { Skeleton } from "../components/common/Skeleton";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useDetailPanel } from "../hooks/useDetailPanel";
@@ -31,11 +32,9 @@ import { DetailProvider } from "../components/common/detailSelection";
 import { TriageActionDialogs } from "../components/triage/TriageActionDialogs";
 import { TriageActiveFilters } from "../components/triage/TriageActiveFilters";
 import { TriageDetailModal } from "../components/triage/TriageDetailModal";
-import { TriageGroupList } from "../components/triage/TriageGroupList";
 import { useFixNowDialog } from "../components/triage/TriageFixNowDialog";
 import { TriagePageHead } from "../components/triage/TriagePageHead";
-import { TriageLane } from "../components/triage/TriageLane";
-import { TriageListStates } from "../components/triage/TriageListStates";
+import { TriageListBody } from "../components/triage/TriageListBody";
 import { TriageProjectStatus } from "../components/triage/TriageProjectStatus";
 import { TriageTiles, type TriageTile } from "../components/triage/TriageTiles";
 import { applyProjectOrder, moveProject } from "../lib/triageProjectOrder";
@@ -47,7 +46,7 @@ import { useForgetDraftsOnLeave } from "../lib/useDraft";
 const TILE_LABEL = { none: null, attn: "Critical + High", prog: "In progress" } as const;
 
 export default function TriagePage() {
-  const { data: projects = [], isSuccess: projectsLoaded } = useProjects();
+  const { data: projects = [], isSuccess: projectsLoaded, isLoading: projectsLoading } = useProjects();
   const navigate = useNavigate();
   const [activeProjectId, setScopeProjectId] = useState<string | null>(null); // own scope, not the Board's
   const { setActiveProjectId } = useProjectFilter();
@@ -80,6 +79,16 @@ export default function TriagePage() {
     () => (scopeId === null ? statuses : statuses.filter((s) => s.projectId === scopeId)),
     [statuses, scopeId],
   );
+  // The skeleton stands for the FIRST load of the projects in view (and of the project list itself), so the rows never
+  // jump (FR-01.64). Once rows have been on screen it never comes back: a project registered later swaps in its rows.
+  const busy = projectsLoading || scopedStatuses.some((s) => s.isLoading);
+  const [listedOnce, setListedOnce] = useState(false);
+  const listLoading = !listedOnce && busy;
+  useEffect(() => {
+    if (!busy && projectsLoaded && projectIds.length > 0) setListedOnce(true);
+  }, [busy, projectsLoaded, projectIds.length]);
+  // A count is a dash while anything in view still loads (also after a scope switch), never a made-up 0.
+  const counted = (n: number): number | null => (busy ? null : n);
 
   // The lanes follow the user's own project order (drag handle on a lane).
   const groupProjects = useMemo(
@@ -137,7 +146,7 @@ export default function TriagePage() {
         <div className="flex h-full flex-col" style={{ background: "var(--color-bg)" }} data-testid="triage-page">
           <TriagePageHead
             {...viewProps}
-            openCount={model.openAll.length}
+            openCount={counted(model.openAll.length)}
             scopeId={scopeId}
             onScopeChange={setScopeProjectId}
             search={search}
@@ -148,17 +157,19 @@ export default function TriagePage() {
           <div className="inbox-body flex min-h-0 flex-1">
             <div className="inbox-scroll sb-on-dark min-w-0 flex-1 overflow-y-auto pt-4 pb-10 md:pt-6">
               <div className="page-container density-surface inbox-column triage-column">
-                {realProjects.length === 0 ? (
+                {projectsLoading ? (
+                  <Skeleton rows={4} label="Loading triage" testId="triage-skeleton" />
+                ) : realProjects.length === 0 ? (
                   <p className="text-sm text-[var(--muted)]" data-testid="triage-no-projects">
                     No projects registered. Add a project on the Projects page first.
                   </p>
                 ) : (
                   <>
                     <TriageTiles
-                      open={model.openAll.length}
-                      attention={model.attention}
-                      inProgress={model.inProgress}
-                      parked={model.parkedAll.length}
+                      open={counted(model.openAll.length)}
+                      attention={counted(model.attention)}
+                      inProgress={counted(model.inProgress)}
+                      parked={counted(model.parkedAll.length)}
                       selected={tile}
                       showParked={view.filters.showParked}
                       onSelect={onTile}
@@ -176,44 +187,22 @@ export default function TriagePage() {
                         setSearch("");
                       }}
                     />
-                    <TriageGroupList
-                      groups={model.groups}
+                    <TriageListBody
+                      loading={listLoading}
+                      busy={busy}
+                      nameOf={nameOf}
+                      model={model}
+                      statuses={scopedStatuses}
                       groupBy={view.groupBy}
                       collapsed={view.collapsed}
                       onToggle={view.toggleCollapsed}
+                      showParked={view.filters.showParked}
                       projectLabel={projectLabel}
                       selectedKey={selectedKey}
                       onOpen={setSelected}
                       onFixNow={onFixNow}
                       onNavigateToBoard={onNavigateToBoard}
                       onReorderProject={onReorderProject}
-                    />
-                    {model.visibleParked.length > 0 && (
-                      <div className="mt-9" data-testid="triage-parked-section">
-                        <TriageLane
-                          group={{ key: "parked", label: "Parked", entries: model.visibleParked }}
-                          showHeader
-                          isCollapsed={false}
-                          collapsible={false}
-                          onToggle={() => undefined}
-                          projectLabel={projectLabel}
-                          selectedKey={selectedKey}
-                          onOpen={setSelected}
-                          onFixNow={onFixNow}
-                          onNavigateToBoard={onNavigateToBoard}
-                        />
-                      </div>
-                    )}
-                    {model.hiddenParked > 0 && !view.filters.showParked && (
-                      <p className="mt-3 text-xs text-[var(--muted)]" data-testid="triage-parked-hidden-hint">
-                        {model.hiddenParked} parked item{model.hiddenParked === 1 ? "" : "s"} hidden — switch on
-                        &ldquo;Show parked&rdquo; in the filter menu to see them.
-                      </p>
-                    )}
-                    <TriageListStates
-                      model={model}
-                      statuses={scopedStatuses}
-                      showParked={view.filters.showParked}
                       onClear={() => {
                         view.clearFilters();
                         setTile(null);

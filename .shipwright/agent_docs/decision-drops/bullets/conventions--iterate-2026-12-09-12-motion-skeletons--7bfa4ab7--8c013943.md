@@ -1,0 +1,1 @@
+- **iterate-2026-12-09-12-motion-skeletons** (2026-12-09): Convention — a list that loads over the network shows the shared Skeleton (components/common/Skeleton.tsx, still under reduced motion) and holds its rows back until every source above or among them has answered; page motion is one hook at the shell (useRouteEnterMotion), never per link. → decision_log

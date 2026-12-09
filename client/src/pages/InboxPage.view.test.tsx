@@ -23,8 +23,12 @@ import { useProjects } from "../hooks/useProjects";
 import { INBOX_VIEW_STORAGE_KEY } from "../lib/inboxViewStorage";
 import { makeAskItem, makeProject, makeTask } from "./inbox/__fixtures__/inbox-fixtures";
 
+vi.mock("../components/assistant-items/useAssistantItems", () => { const r = { items: [], error: null, isPending: false, unread: false, readAt: 0 }; return { useAssistantItems: () => r }; });
+vi.mock("./inbox/FoldReminders", async (o) => { const r = { reminders: [], error: null, isPending: false }; return { ...(await o<typeof import("./inbox/FoldReminders")>()), useFoldReminders: () => r }; });
+vi.mock("../hooks/useReminderMail", () => { const r = { isPending: false, data: undefined }; return { useReminderMail: () => r }; });
 vi.mock("../hooks/useExternalInbox", () => ({ useExternalInbox: vi.fn() }));
 vi.mock("../hooks/useExternalTasks", () => ({ useExternalTasks: vi.fn() }));
+vi.mock("../hooks/useReminders", async (o) => ({ ...(await o<typeof import("../hooks/useReminders")>()), useRemindersDue: vi.fn(() => ({ data: { projects: [] }, isLoading: false, isError: false, refetch: vi.fn() })) }));
 vi.mock("../hooks/useProjects", () => ({ useProjects: vi.fn() }));
 
 const mockedInbox = vi.mocked(useExternalInbox);

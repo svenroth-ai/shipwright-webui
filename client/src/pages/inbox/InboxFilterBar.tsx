@@ -22,18 +22,21 @@ export function InboxFilterBar({
   active,
   onChange,
   damagedLines = 0,
+  pending = false,
 }: {
   counts: Record<InboxFilter, number>;
   active: InboxFilter;
   onChange: (f: InboxFilter) => void;
   /** Damaged lines in the reminder file (a notice pill, not a toggle); shown only above 0. */
   damagedLines?: number;
+  /** Leadwright has not answered: its watchers count under Open and Awaiting, so those two show a dash. */
+  pending?: boolean;
 }) {
   const kinds = (["awaiting", "reminders", "parked", "notices"] as const).filter((k) => counts[k] > 0);
   const chips: InboxFilter[] = ["all", ...kinds];
   return (
     <PillRow
-      pills={chips.map((id) => ({ id, label: LABEL[id], count: counts[id] }))}
+      pills={chips.map((id) => ({ id, label: LABEL[id], count: pending && (id === "all" || id === "awaiting") ? null : counts[id] }))}
       active={active}
       onPress={(f) => onChange(f === active ? "all" : f)}
       label="Filter the Inbox"

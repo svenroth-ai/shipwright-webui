@@ -97,7 +97,7 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
               value: c,
               label: (
                 <>
-                  {LABEL[c]} <span className="phone-board-count">{columns[c].length}</span>
+                  {LABEL[c]} <span className="phone-board-count">{body.isLoading ? "–" : columns[c].length}</span>
                 </>
               ),
             }))}
