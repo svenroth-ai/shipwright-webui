@@ -4,9 +4,9 @@
     "date": "2026-12-08",
     "unit": {
       "status": "passed",
-      "passed": 12656,
+      "passed": 12661,
       "skipped": 53,
-      "total": 12709
+      "total": 12714
     },
     "e2e": {
       "status": "passed",
@@ -107,9 +107,14 @@
           "evidence": "client/e2e/flows/117-board-desk.spec.ts and SingleSessionRunCard.test.tsx PASSED"
         },
         {
-          "behavior": "a named continuation is refused while an unnamed one runs; the button below a design gate reads Review mockups",
+          "behavior": "a named continuation is refused while an unnamed one runs; the button below a design gate reads Resume",
           "disposition": "tested",
           "evidence": "CampaignStripAction.test.tsx and SingleSessionRunCard.test.tsx PASSED"
+        },
+        {
+          "behavior": "a step with a live task reads Running on line and row; Launch waits for the task list; a running task moved to Done keeps Open",
+          "disposition": "tested",
+          "evidence": "CampaignStripLaunchGuard.test.tsx PASSED"
         },
         {
           "behavior": "AC5 visual review of all changed screens passes",
@@ -125,8 +130,8 @@
         }
       ],
       "counts": {
-        "testable": 18,
-        "tested": 18,
+        "testable": 19,
+        "tested": 19,
         "untestable": 2,
         "untested_testable": 0
       },
@@ -141,7 +146,7 @@
       "exit_code": 0,
       "tests_run": 123,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--2\\.shipwright\\runs\\iterate-2026-12-08-2-board-desk\\surface_verification.log",
-      "timestamp": "2026-12-09T00:36:30.168Z",
+      "timestamp": "2026-12-09T01:05:06.234Z",
       "attempts": 1
     },
     "declared_removals": [
@@ -157,7 +162,7 @@
   },
   "source_state": {
     "run_id": "iterate-2026-12-08-2-board-desk",
-    "commit": "a2fa25bc8e359c489fdc443bbd665ecd12629763",
+    "commit": "fdfac110e1697f1f8c6e0a3729a04cc693fdeca8",
     "dirty": false,
     "base": null,
     "release": null
