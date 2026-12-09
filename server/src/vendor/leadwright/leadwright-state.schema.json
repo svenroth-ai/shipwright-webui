@@ -333,15 +333,8 @@
             "max_concurrent_tasks": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 8
-            },
-            "allowed_tools": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              },
-              "default": []
+              "maximum": 8,
+              "description": "accepted, no effect: an assistant has one live session at a time"
             },
             "model": {
               "type": "string",
@@ -349,7 +342,8 @@
                 "fast",
                 "balanced",
                 "deep"
-              ]
+              ],
+              "description": "accepted, no effect: a session runs the model of the operator's own Claude Code settings"
             },
             "actionId": {
               "type": "string",
@@ -383,7 +377,8 @@
             "beatTimeoutMs": {
               "type": "integer",
               "minimum": 10000,
-              "maximum": 900000
+              "maximum": 900000,
+              "description": "accepted, no effect: the time limit of the removed background run"
             },
             "status": {
               "type": "string",
@@ -643,15 +638,8 @@
             "max_concurrent_tasks": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 8
-            },
-            "allowed_tools": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              },
-              "default": []
+              "maximum": 8,
+              "description": "accepted, no effect: an assistant has one live session at a time"
             },
             "model": {
               "type": "string",
@@ -659,7 +647,8 @@
                 "fast",
                 "balanced",
                 "deep"
-              ]
+              ],
+              "description": "accepted, no effect: a session runs the model of the operator's own Claude Code settings"
             },
             "actionId": {
               "type": "string",
@@ -693,7 +682,8 @@
             "beatTimeoutMs": {
               "type": "integer",
               "minimum": 10000,
-              "maximum": 900000
+              "maximum": 900000,
+              "description": "accepted, no effect: the time limit of the removed background run"
             },
             "status": {
               "const": "archived"
@@ -1563,6 +1553,174 @@
           "additionalProperties": false,
           "default": {},
           "description": "the requests a session stored for the daemon to execute (wake-session 3A), by request id; the id is the idempotency key's last part ('request:<assistant>:<id>')"
+        },
+        "workRuns": {
+          "type": "object",
+          "patternProperties": {
+            "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$": {
+              "type": "object",
+              "properties": {
+                "assistant": {
+                  "type": "string",
+                  "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "at": {
+                  "type": "string",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "ISO-8601 timestamp with an offset"
+                },
+                "retryAt": {
+                  "type": "string",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "ISO-8601 timestamp with an offset"
+                },
+                "waitingSince": {
+                  "type": "string",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "ISO-8601 timestamp with an offset"
+                },
+                "startFailures": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unknowns": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "bundled": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^trg-[0-9a-f]{8}$"
+                  },
+                  "maxItems": 4,
+                  "description": "the further findings of a fix of several (the request names the first); beside the request, which the web interface checks against its closed schema"
+                },
+                "bundleOpen": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^trg-[0-9a-f]{8}$"
+                  },
+                  "maxItems": 4,
+                  "description": "those still to be closed after the start"
+                },
+                "bundleTries": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "bundleRetryAt": {
+                  "type": "string",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "ISO-8601 timestamp with an offset"
+                },
+                "taskId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                },
+                "sessionId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                },
+                "startedAt": {
+                  "type": "string",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "ISO-8601 timestamp with an offset"
+                },
+                "seenAt": {
+                  "type": "string",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "ISO-8601 timestamp with an offset"
+                },
+                "endedAt": {
+                  "type": "string",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "ISO-8601 timestamp with an offset"
+                },
+                "notice": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                },
+                "noticeKind": {
+                  "type": "string",
+                  "enum": [
+                    "waiting-start",
+                    "failed",
+                    "waits",
+                    "silent",
+                    "quiet"
+                  ]
+                },
+                "noticeClosedAt": {
+                  "type": "string",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "ISO-8601 timestamp with an offset"
+                },
+                "notices": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "assistant",
+                "sha256",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "description": "the daemon's record of a work request that it may start, by request id"
+        },
+        "closedRequests": {
+          "type": "object",
+          "patternProperties": {
+            "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$": {
+              "type": "string",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            }
+          },
+          "additionalProperties": false,
+          "description": "when a task request was declined or failed, by request id; the same one is not asked again for a day"
+        },
+        "triageDismissals": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "assistant": {
+                "type": "string",
+                "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+              },
+              "sessionTaskId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "at": {
+                "type": "string",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "ISO-8601 timestamp with an offset"
+              },
+              "item": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+              },
+              "done": {
+                "const": true
+              }
+            },
+            "required": [
+              "assistant",
+              "sessionTaskId",
+              "at"
+            ],
+            "additionalProperties": false
+          },
+          "description": "the triage findings sessions asked to close, by '<project hash>:<triage id>'; with an item the operator decides, without one it is being or was closed"
         },
         "roundsPerPairTopic": {
           "type": "object",

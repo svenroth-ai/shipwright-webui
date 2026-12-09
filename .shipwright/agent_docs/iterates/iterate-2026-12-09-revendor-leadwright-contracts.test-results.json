@@ -1,0 +1,91 @@
+{
+  "iterate_latest": {
+    "degraded": [],
+    "e2e": {
+      "passed": 0,
+      "total": 0,
+      "status": "not_run",
+      "skipped": 0
+    },
+    "run_id": "iterate-2026-12-09-revendor-leadwright-contracts",
+    "unit": {
+      "passed": 12860,
+      "total": 12913,
+      "status": "passed",
+      "skipped": 53
+    },
+    "integration": {
+      "passed": 0,
+      "total": 0,
+      "status": "not_run",
+      "skipped": 0
+    },
+    "design_fidelity": {
+      "passed": 0,
+      "total": 0,
+      "status": "skipped"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "test_completeness": {
+      "counts": {
+        "tested": 6,
+        "testable": 6,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "covered_acs": 1,
+        "acs": 1
+      },
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "an older state file whose assistants carry the removed setting still reads and the setting is not returned",
+          "evidence": "server/src/core/leadwright-state-reader.test.ts allowed_tools test PASSED (red before the fix)",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "any other unknown assistant field is still refused",
+          "evidence": "server/src/core/leadwright-state-reader.test.ts unknown-field test PASSED",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "an assistant stored under the key __proto__ stays visible to validation and is refused",
+          "evidence": "server/src/core/leadwright-state-reader.test.ts __proto__ test PASSED (red before the fix)",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "the vendored state schema no longer lists the removed setting, so a future re-vendor that restores it fails loudly",
+          "evidence": "server/src/core/leadwright-state-reader.test.ts vendored schema test PASSED",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "the vendored CLI contract names mcpConfigPath once as an optional reply property and stays at contract version 2",
+          "evidence": "server/src/core/leadwright-cli-client.contract.test.ts mcpConfigPath test PASSED",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "all vendored files equal the sibling main blobs",
+          "evidence": "server/src/types/leadwright-schema-drift.test.ts 21 tests PASSED against an export of the sibling main; git hash-object equal for all 8 files",
+          "disposition": "tested"
+        }
+      ]
+    },
+    "date": "2026-12-09",
+    "pgtap": {
+      "passed": 0,
+      "total": 0,
+      "status": "not_run",
+      "skipped": 0
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-09-revendor-leadwright-contracts",
+    "commit": "31855e4daa41bb039bf0db792aea0dc057c15269",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

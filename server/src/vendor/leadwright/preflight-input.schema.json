@@ -97,6 +97,14 @@
             "additionalProperties": false
           }
         },
+        "mcpServers": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "mcpGrants": {
+          "type": "object",
+          "additionalProperties": {}
+        },
         "wakeSessionMaxMs": {
           "type": "integer",
           "exclusiveMinimum": 0,
@@ -106,6 +114,10 @@
           "type": "integer",
           "exclusiveMinimum": 0,
           "default": 1800000
+        },
+        "startWorkSessions": {
+          "type": "boolean",
+          "default": true
         },
         "readableProjects": {
           "type": "array",

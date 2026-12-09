@@ -1,0 +1,5 @@
+Goal: Re-vendor the Leadwright contract files from its latest main and record that revision; keep the state reader accepting old assistant records that still carry a removed setting
+Reason: PR 724 hand-edited the vendored CLI contract; Leadwright now publishes mcpConfigPath itself and removed a setting from its closed assistant schema, which would make older state files unreadable
+Reference: PR 724
+AC item: {"confirmed": false, "decided_by": "code", "files": ["server/src/core/leadwright-state-reader.ts"], "kind": "add", "new_text": "Given a Leadwright state file written before Leadwright removed a setting from its assistant records, and some assistants in it still carry that setting, when the Org page or an assistant page reads the file, then the assistants show as usual and the file is not reported as invalid; a setting Leadwright never had still makes the file invalid.", "owner_fr": "FR-01.71"}
+AC decisions: [{"ac": "FR-01.71.new", "mode": "auto", "answer": "auto", "kind": "add", "answered_via": "none", "decided_by": "code", "confirmed": false}]

@@ -172,6 +172,25 @@ export function leadwrightStatePath(leadsRoot: string): string {
   return path.join(leadsRoot, LEADWRIGHT_STATE_FILE);
 }
 
+/**
+ * Leadwright removed the assistant field `allowed_tools` from its schema, and the schema closes the assistant
+ * record, so a state file written before that still carries it and would fail validation. The field has no
+ * meaning here, so it is dropped before validation; any other unknown field is still refused.
+ */
+function withoutRemovedAssistantFields(assistants: unknown): unknown {
+  if (typeof assistants !== "object" || assistants === null || Array.isArray(assistants)) return assistants;
+  // Object.fromEntries defines own properties, so an id such as "__proto__" stays an entry the schema can refuse.
+  return Object.fromEntries(
+    Object.entries(assistants).map(([id, record]) => {
+      if (typeof record === "object" && record !== null && !Array.isArray(record) && Object.hasOwn(record, "allowed_tools")) {
+        const { allowed_tools: _removed, ...rest } = record as Record<string, unknown>;
+        return [id, rest];
+      }
+      return [id, record];
+    }),
+  );
+}
+
 function validateParsed(parsed: unknown): LeadwrightStateResult {
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     return { ok: false, reason: "invalid", detail: "/: expected an object" };
@@ -192,7 +211,7 @@ function validateParsed(parsed: unknown): LeadwrightStateResult {
   // change to a subtree this repo never reads (internal architecture review).
   const doc = parsed as Record<string, unknown>;
   const slice: Record<string, unknown> = { schemaVersion: doc.schemaVersion };
-  if ("assistants" in doc) slice.assistants = doc.assistants;
+  if ("assistants" in doc) slice.assistants = withoutRemovedAssistantFields(doc.assistants);
   let verdict;
   try {
     verdict = getValidator().validate(slice);

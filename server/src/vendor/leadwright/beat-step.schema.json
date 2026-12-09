@@ -1,8 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/svenroth-ai/leadwright/schemas/beat-step.schema.json",
+  "$comment": "DEPRECATED since 8 December 2026: the background run that wrote this file was removed. The schema is frozen, kept for readers of existing files and for vendored copies, and is removed once no other program carries a copy.",
   "title": "BeatStep",
-  "description": "One authority-band decision recorded during a beat, appended to beats/<beat-id>/steps.jsonl. GENERATED from lib/beat-steps.ts by scripts/generate-beat-step-schema.ts — do not hand-edit.",
+  "description": "DEPRECATED. One authority-band decision recorded during a beat, appended to beats/<beat-id>/steps.jsonl.",
   "type": "object",
   "properties": {
     "at": {

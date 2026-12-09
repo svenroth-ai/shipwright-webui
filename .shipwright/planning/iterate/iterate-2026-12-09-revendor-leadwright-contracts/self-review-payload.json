@@ -1,0 +1,44 @@
+{
+  "items": [
+    {
+      "note": "Eight vendored files are byte-identical to the sibling's main blobs (hash-object compared); revision recorded; allowed_tools tolerated.",
+      "name": "Spec Compliance",
+      "verdict": "pass"
+    },
+    {
+      "note": "The shim passes non-object assistants through untouched so the schema still names the failure.",
+      "name": "Error Handling",
+      "verdict": "pass"
+    },
+    {
+      "note": "No input reaches a shell or output; only one named key is dropped before validation and no secret is added.",
+      "name": "Security Basics",
+      "verdict": "pass"
+    },
+    {
+      "note": "Red-first test for an old record with allowed_tools, a negative test that other unknown fields are still refused, and the contract test now pins mcpConfigPath once and contractVersion 2.",
+      "name": "Test Quality",
+      "verdict": "pass"
+    },
+    {
+      "note": "One shallow copy per assistant that carries the field, only on a cache miss.",
+      "name": "Performance Basics",
+      "verdict": "pass"
+    },
+    {
+      "note": "Helper sits next to validateParsed; file stays well under the size ratchet.",
+      "name": "Naming & Structure",
+      "verdict": "pass"
+    },
+    {
+      "note": "The state file boundary (leadwright.json, written by Leadwright) is covered by the round-trip style reader tests; the CLI reply boundary by the pinned contract test.",
+      "name": "Affected Boundaries",
+      "verdict": "pass"
+    },
+    {
+      "note": "Full server suite run on Windows: only two POSIX/bash launcher smoke tests fail, and they fail identically on origin/main; the WSL F0 run of the client and server suites is green.",
+      "name": "Regression",
+      "verdict": "pass"
+    }
+  ]
+}

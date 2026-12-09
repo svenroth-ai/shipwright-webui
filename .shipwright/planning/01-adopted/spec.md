@@ -1900,6 +1900,7 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (AB) **(iterate-2026-12-08-7-org)** Given the page of an assistant, when the operator looks at it, then every box is the same panel as on the Org page, each setting is one row with its own Edit button, and watches, proposes or acts is chosen with the same segmented switch used elsewhere in the app.
 - (AB) **(iterate-2026-12-08-7-org)** Given an assistant waits for the operator, when the operator opens its page, then the waiting item is the same row as in the Inbox, with the same Approve, Decline and Discuss actions and the same details.
 - (AB) **(iterate-2026-12-08-7-org)** Given a phone, when the operator uses the Org page, the page of an assistant, the Last night page or the new-assistant wizard, then each shows one column with a way back in the title bar, and documents, logs and edit forms open as sheets from the bottom.
+- (AC) **(iterate-2026-12-09-revendor-leadwright-contracts)** Given a Leadwright state file written before Leadwright removed a setting from its assistant records, and some assistants in it still carry that setting, when the Org page or an assistant page reads the file, then the assistants show as usual and the file is not reported as invalid; a setting Leadwright never had still makes the file invalid.
 
 ### FR-01.74 Codex CLI as an alternate task runtime ("Codex Light")
 
