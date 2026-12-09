@@ -6,7 +6,7 @@ This is a one-time snapshot, not a maintained register. Spec checked: `.shipwrig
 
 Requirements (42): keep 25, rewrite 11, rewrite, part unsure 2, skipped (open PR) 1, unsure 3
 
-Criteria (617): keep 490, remove 19, rewrite 90, skipped (open PR) 4, unsure 14
+Criteria (617): keep 486, remove 19, rewrite 93, skipped (open PR) 4, unsure 15
 
 ## How deep a `keep` goes
 
@@ -29,11 +29,12 @@ Every row and criterion was read. Backticked file names and identifiers were che
 
 - `schema-version-upload` (possible code defect): Uploading an actions file with a newer format version is only warned about, not refused. Should it be refused? Proposal: Refuse it (code change); keep the criterion.
 - `terminal-lifetime`: A terminal shell now survives closing the last viewer and is closed only after 12 idle hours (48 for assistants), not 30 minutes. Is that the intended promise? Proposal: Accept 12 hours and reword the two criteria and the requirement.
+- `launch-cancel` (possible code defect): A pending automatic launch is no longer cancelled by leaving the task page; it is dropped when the page closes, but switching directly from one task to another keeps it pending for up to 30 seconds. Should a task switch cancel it? Proposal: Yes: cancel on task change (code change), then keep the criterion.
 
 ### permission
 
 - `claude-in-terminal`: The spec says the embedded terminal never starts Claude itself, but starting an assistant session does start it. Reword the promise? Proposal: Say: only an explicit assistant start launches Claude directly.
-- `campaign-readonly`: The campaigns lane is called read-only, but 'Start campaign' writes the campaign's status. Reword? Proposal: Say: read-only except starting a draft.
+- `campaign-readonly`: The campaigns lane and one criterion say the app never writes a campaign's status, but 'Start campaign' does. Reword? Proposal: Say: read-only except starting a draft.
 - `org-writes`: The organization requirement still says a lead's charter is editable and the only browser write; both are outdated. Reword? Proposal: Say what the browser can write today (assistant creation, skills, settings, shared documents).
 
 ### privacy
@@ -74,7 +75,7 @@ Every row and criterion was read. Backticked file names and identifiers were che
 | FR-01.29 | rewrite | "If the project's ignore file is missing the pastes folder," -> "For a project that keeps Web UI data in its repository, if the ignore file is missing the pastes folder," \| evidence: server/src/terminal/routes.ts:417-419 |
 | FR-01.30 | keep |  |
 | FR-01.31 | keep |  |
-| FR-01.33 | rewrite, part unsure | "plus a one-click Copy-launch button for the next step." -> "plus a Launch button for the next step that asks for confirmation first." \| evidence: client/src/components/external/CampaignStepLaunchButton.tsx:1-16 \| unsure: 'read-only lane' (one write: a draft campaign is started) [Q:campaign-readonly] |
+| FR-01.33 | rewrite, part unsure | "plus a one-click Copy-launch button for the next step." -> "plus a Launch button for the next step that asks for confirmation first."; "hides itself when every campaign is finished or none exist." -> "hides itself when there is no unfinished, draft or dismissed campaign." \| evidence: client/src/components/external/CampaignStepLaunchButton.tsx:1-16; client/src/components/external/CampaignsLane.tsx:46 \| unsure: 'read-only lane' (one write: a draft campaign is started) [Q:campaign-readonly] |
 | FR-01.35 | rewrite | "with other tricky content (tables, inline HTML" -> "with other tricky content (inline HTML" \| evidence: client/src/lib/markdownTiptap.ts:135-152 |
 | FR-01.37 | keep |  |
 | FR-01.38 | skipped (open PR) | an open mobile-app pull request changes this row |
@@ -223,7 +224,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 1 | 341 | (E) Given a task with a valid actionId, when the client POST | keep |  |
 | 2 | 342 | (E) Given the user clicks the launch CTA in TaskDetail, wh | keep |  |
 | 3 | 343 | (E) Given the user clicks the Launch (or Resume / Relau | rewrite | the readiness wait is 250 ms of quiet after first output, or 1.5 s with no output at all, and gives up after 15 s (not 3 s). Evidence: client/src/components/terminal/useAutoLaunch.ts:25-27 |
-| 4 | 344 | (E) Given a Launch click triggers a pending auto-launch, w | keep |  |
+| 4 | 344 | (E) Given a Launch click triggers a pending auto-launch, w | unsure | [Q:launch-cancel] |
 | 5 | 345 | (E) Given a Launch click is in flight (launchMut.isLoadin | keep |  |
 | 6 | 346 | (E) Given the click is on a Resume CTA (state=active\|idle, | rewrite | Resume is offered for every active or idle task and for a draft that has run before; scrollback and an earlier Stop are no longer conditions. Evidence: client/src/components/external/mission/MissionTopRow.tsx:49-54 |
 | 7 | 347 | (E) Given a Launch (or Resume) is about to inject, when  | unsure | [Q:about-to-run] |
@@ -348,7 +349,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 
 | # | Line | Starts with | Verdict | Change and evidence |
 |---|---|---|---|---|
-| 1 | 509 | (E) Given a project without a .shipwright-webui/actions.jso | rewrite | the file is created in the project's data folder (in the repository only for a project that keeps Web UI data there, FR-01.03), and not at all while a readable actions file already exists. Evidence: server/src/external/actions/stub.ts:41-47; server/src/core/project-data-dir.ts:41-45 |
+| 1 | 509 | (E) Given a project without a .shipwright-webui/actions.jso | rewrite | the file is created in the project's data folder (in the repository only for a project that keeps Web UI data there, FR-01.03), and not at all while an actions file already exists there or as a left-over copy in the repository. Evidence: server/src/external/actions/stub.ts:41-47; server/src/core/project-data-dir.ts:41-45 |
 
 ### FR-01.22
 
@@ -407,8 +408,8 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 6 | 544 | (E) Given an active pty + WS connection, when the WS sends  | keep |  |
 | 7 | 545 | (E) Given a pty exists, when the LAST WS connection closes,  | unsure | [Q:terminal-lifetime] |
 | 8 | 546 | (E) Given the spawn target is a basename outside the whiteli | unsure | [Q:claude-in-terminal] |
-| 9 | 547 | (E) (iterate-2026-05-04, ADR-068-A1) Given a task is cre | rewrite | each chunk is written with a synchronous append to the file; there is no per-task WriteStream. Evidence: server/src/terminal/scrollback-store.ts (appendFileSync) |
-| 10 | 548 | (E) Given cumulative-bytes exceeds SHIPWRIGHT_TERMINAL_SCRO | rewrite | with synchronous appends there is no stream to drain or reopen; rotation still renames the file and flushes what arrived meanwhile. Evidence: server/src/terminal/scrollback-store.ts (NORMAL / ROTATING / ROTATION_FLUSH) |
+| 9 | 547 | (E) (iterate-2026-05-04, ADR-068-A1) Given a task is cre | rewrite | each chunk is written with a synchronous append to the file; there is no per-task WriteStream. Evidence: server/src/terminal/scrollback-store.ts:170-199 |
+| 10 | 548 | (E) Given cumulative-bytes exceeds SHIPWRIGHT_TERMINAL_SCRO | rewrite | with synchronous appends there is no stream to drain or reopen; rotation still renames the file and flushes what arrived meanwhile. Evidence: server/src/terminal/scrollback-store.ts:38-39,116 |
 | 11 | 549 | (E) Given a fresh WS attach with scrollback present on disk, | rewrite | the chunked replay is retired. On attach the server subscribes with a live buffer, sends `ready`, pauses, sends one `replay_snapshot` of the terminal screen state if one exists (none otherwise), flushes the buffer and resumes. Evidence: server/src/terminal/ws-upgrade-handler.ts:482-600 |
 | 12 | 550 | (E) Given SHIPWRIGHT_TERMINAL_SCROLLBACK_MAX_BYTES === 0 ( | unsure | [Q:disabled-history] |
 | 13 | 551 | (E) Given the user clicks Stop session in TaskDetailHeader | rewrite | the action is Stop terminal session in the ⋯ menu; a later attach restores the screen from the snapshot, with no separator banner. Evidence: client/src/components/external/TaskDetailHeader/headerMenuModel.ts:66; server/src/terminal/routes.ts:248 |
@@ -422,7 +423,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 21 | 559 | (E) (iterate-2026-05-06 v0.8.2 AC-9) Given the embedded- | keep |  |
 | 22 | 560 | (E) (iterate-2026-05-06 v0.8.2 AC-1) Given the user open | keep |  |
 | 23 | 561 | (E) (iterate-2026-05-08 v0.8.5 AC-3) Given a replay_sta | rewrite | there is no `replay_start`; the client calls `term.reset()` before it writes the snapshot. Evidence: client/src/components/terminal/useReplayDrainGate.ts:212 |
-| 24 | 562 | (E) (iterate-2026-05-08 v0.8.5 AC-4) Given a task in aw | keep |  |
+| 24 | 562 | (E) (iterate-2026-05-08 v0.8.5 AC-4) Given a task in aw | rewrite | the same immediate change to `active` now also applies to Codex tasks that do not run through Codextender, whatever their action. Evidence: server/src/terminal/ws-upgrade-handler.ts:468-479 |
 | 25 | 563 | (E) (iterate-2026-05-08 v0.8.5 AC-6) Given a task in aw | rewrite | active and idle tasks show Resume, and the Transcript tab no longer exists; see the header button rule under FR-01.02. Evidence: client/src/components/external/mission/MissionTopRow.tsx:49-54 |
 | 26 | 564 | (E) (iterate-2026-05-07 v0.8.3 AC-2 — superseded by v0.8.5 | rewrite | the wrapper is `bg-[#1a1a1a] p-2` without rounded corners, and the banners meet its edges squarely. Evidence: client/src/components/terminal/EmbeddedTerminal.tsx:271 |
 | 27 | 565 | (E) (iterate-2026-05-07 v0.8.3 AC-3) Given the privacy d | rewrite | the shell-prompt paste path is the project's data folder, or `<task.cwd>/.shipwright-webui/pastes/` only for a project that keeps Web UI data in the repository. Evidence: server/src/terminal/data-target.ts:14-27 |
@@ -431,31 +432,31 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 30 | 568 | (E) (iterate-2026-05-08 v0.8.7 AC-4) Given the EmbeddedT | remove | the ended-sessions footer was driven by the retired chunked replay and no longer exists. Evidence: no `beendete` string in client/src; server/src/terminal/ws-upgrade-handler.ts:290-296 |
 | 31 | 569 | (E) (iterate-2026-05-09 v0.8.9 AC-1) Given the EmbeddedT | remove | there is no `replay_end` any more. Evidence: server/src/terminal/ws-upgrade-handler.ts:290-296 |
 | 32 | 570 | (E) (iterate-2026-05-11 v0.9.2 AC-1 / ADR-084) Given the | keep |  |
-| 33 | 571 | (E) (iterate-2026-05-11 v0.9.2 AC-2 / ADR-084) Given Emb | rewrite | xterm is now on major version 6. Evidence: client/package.json (@xterm/xterm 6.0.0) |
+| 33 | 571 | (E) (iterate-2026-05-11 v0.9.2 AC-2 / ADR-084) Given Emb | rewrite | xterm is now on major version 6. Evidence: client/package.json:50 |
 | 34 | 572 | (E) (iterate-2026-05-11 v0.9.3 AC-1 / ADR-085) Given a  | keep |  |
-| 35 | 573 | (E) (iterate-2026-05-11 v0.9.4 AC-1 / ADR-086) Given a t | remove | the chunked replay it switched off for plain sessions was removed altogether; every session gets the snapshot. Evidence: server/src/terminal/ws-upgrade-handler.ts (comment: skip-replay branch is gone) |
+| 35 | 573 | (E) (iterate-2026-05-11 v0.9.4 AC-1 / ADR-086) Given a t | remove | the chunked replay it switched off for plain sessions was removed altogether; every session gets the snapshot. Evidence: server/src/terminal/ws-upgrade-handler.ts:291-296 |
 | 36 | 574 | (E) (iterate-2026-05-18, terminal-copy-paste) Given the  | rewrite | the Command Center no longer copies itself: Ctrl+C and Ctrl+Insert always go to the terminal program, and copying happens through the program's own clipboard write (OSC 52), which is relayed to your clipboard; a request to read the clipboard is refused (ADR-229). Evidence: client/src/components/terminal/terminal-clipboard.ts:4-10; client/src/components/terminal/terminal-osc52.ts:14-20 |
 | 37 | 575 | (E) (iterate-2026-05-18, terminal-copy-paste) Given the  | rewrite | Ctrl+V and Shift+Insert first upload an image from the clipboard if there is one, else paste its text; Alt+V uploads an image too and otherwise reaches the terminal program (iterate-2026-10-10-terminal-image-paste-keyboard). Evidence: client/src/components/terminal/terminal-clipboard.ts:18-27 |
 | 38 | 576 | (E) (iterate-2026-05-23, terminal-selection-uxd) Given t | keep |  |
-| 39 | 577 | (E) (iterate-2026-05-23, terminal-selection-uxd) Given t | remove | copy-on-selection was removed on purpose (ADR-229, iterate-2026-07-07-terminal-osc52-clipboard). Evidence: decision_log.md ADR-229 |
-| 40 | 578 | (E) (iterate-2026-05-23, terminal-selection-uxd) Given a | remove | copy-on-selection was removed on purpose (ADR-229). Evidence: decision_log.md ADR-229 |
-| 41 | 579 | (E) (iterate-2026-05-23, terminal-selection-uxd) Given x | remove | the mouse-mode hint badge was removed on purpose (ADR-229). Evidence: decision_log.md ADR-229 |
-| 42 | 580 | (E) (iterate-2026-05-23, terminal-selection-uxd, empirical | remove | the auto-copy pipeline it describes was removed (ADR-229) and the named spec file no longer exists. Evidence: decision_log.md ADR-229 |
+| 39 | 577 | (E) (iterate-2026-05-23, terminal-selection-uxd) Given t | remove | copy-on-selection was removed on purpose (ADR-229, iterate-2026-07-07-terminal-osc52-clipboard). Evidence: .shipwright/agent_docs/decision_log.md:3460 (ADR-229) |
+| 40 | 578 | (E) (iterate-2026-05-23, terminal-selection-uxd) Given a | remove | copy-on-selection was removed on purpose (ADR-229). Evidence: .shipwright/agent_docs/decision_log.md:3460 (ADR-229) |
+| 41 | 579 | (E) (iterate-2026-05-23, terminal-selection-uxd) Given x | remove | the mouse-mode hint badge was removed on purpose (ADR-229). Evidence: .shipwright/agent_docs/decision_log.md:3460 (ADR-229) |
+| 42 | 580 | (E) (iterate-2026-05-23, terminal-selection-uxd, empirical | remove | the auto-copy pipeline it describes was removed (ADR-229) and the named spec file no longer exists. Evidence: .shipwright/agent_docs/decision_log.md:3460 (ADR-229) |
 | 43 | 581 | (E) (iterate-2026-05-23, terminal-tab-autofocus) Given t | rewrite | the trigger is the terminal view becoming active (for example switching from Mission to Files & Terminal); there is no Transcript tab. Evidence: client/src/components/terminal/useTerminalShellEffects.ts:101-122 |
 | 44 | 582 | (E) (iterate-2026-05-23, terminal-tab-autofocus, render-br | rewrite | the hidden-while-created case now arises from another view (for example Mission) being the remembered one, not a Transcript tab. Evidence: client/src/components/terminal/useTerminalShellEffects.ts:101-122; client/src/hooks/useTaskDetailTabs.ts:23 |
 | 45 | 583 | (E) (iterate-2026-06-09, terminal-scroll-repaint) Given  | keep |  |
 | 46 | 584 | (T) (iterate-2026-05-18) Chord classifier exhaustive tab | rewrite | these suites cover paste chords; the copy chord was removed. Evidence: client/src/components/terminal/terminal-clipboard.ts:4-10 |
 | 47 | 585 | (T) (iterate-2026-05-18) Component wiring — handler regi | rewrite | there is no Ctrl+C copy or Copied notice any more. Evidence: client/src/components/terminal/terminal-clipboard.ts:4-10 |
-| 48 | 586 | (T) (iterate-2026-05-18) Real-browser Ctrl+V multi-line  | rewrite | the spec covers Ctrl+V, Shift+Insert and Ctrl+C reaching the program; there is no copy round-trip. Evidence: client/e2e/flows/terminal-copy-paste.spec.ts |
+| 48 | 586 | (T) (iterate-2026-05-18) Real-browser Ctrl+V multi-line  | rewrite | the spec covers Ctrl+V, Shift+Insert and Ctrl+C reaching the program; there is no copy round-trip. Evidence: client/e2e/flows/terminal-copy-paste.spec.ts:86,132 |
 | 49 | 587 | (T) shell-only whitelist + basename normalisation — server/ | keep |  |
 | 50 | 588 | (T) idempotent ensure-or-create + writer/reader attach roles | keep |  |
 | 51 | 589 | (T) drop-while-saturated backpressure with single-fire onBac | keep |  |
 | 52 | 590 | (T) idle-timeout safety ceiling fires + activity resets it — | keep |  |
 | 53 | 591 | (T) WebSocket happy path emits ready envelope — client/e2e/ | keep |  |
 | 54 | 592 | (T) (iterate-2026-05-04) ScrollbackStore: 4-state rotati | keep |  |
-| 55 | 593 | (T) (iterate-2026-05-04) Replay-on-attach end-to-end: pa | rewrite | replay is a screen snapshot now: `server/src/terminal/pty-replay-attach-detach.test.ts`, `server/src/terminal/replay-snapshot.test.ts`. Evidence: server/src/terminal/replay-snapshot.test.ts (routes.replay.test.ts does not exist) |
-| 56 | 594 | (T) (iterate-2026-05-04) TTL sweep with active-task-awar | rewrite | the sweep is covered by `server/src/terminal/scrollback-store.test.ts` and `server/src/terminal/scrollback-store-sweep-grouping.test.ts`. Evidence: server/src/terminal/scrollback-store-sweep-grouping.test.ts |
-| 57 | 595 | (T) (iterate-2026-05-04) Stop preserves history; Clear d | rewrite | the file is `client/e2e/flows/74-auto-launch-disk-persistence.spec.ts`; it covers launch without clipboard, Stop keeping history, Clear history and its errors, and delete cleanup. Evidence: client/e2e/flows/74-auto-launch-disk-persistence.spec.ts |
+| 55 | 593 | (T) (iterate-2026-05-04) Replay-on-attach end-to-end: pa | rewrite | replay is a screen snapshot now: `server/src/terminal/pty-replay-attach-detach.test.ts`, `server/src/terminal/replay-snapshot.test.ts`. Evidence: server/src/terminal/replay-snapshot.test.ts:43; the named routes.replay.test.ts does not exist |
+| 56 | 594 | (T) (iterate-2026-05-04) TTL sweep with active-task-awar | rewrite | the sweep is covered by `server/src/terminal/scrollback-store.test.ts` and `server/src/terminal/scrollback-store-sweep-grouping.test.ts`. Evidence: server/src/terminal/scrollback-store-sweep-grouping.test.ts:72 |
+| 57 | 595 | (T) (iterate-2026-05-04) Stop preserves history; Clear d | rewrite | the file is `client/e2e/flows/74-auto-launch-disk-persistence.spec.ts`; it covers launch without clipboard, Stop keeping history, Clear history and its errors, and delete cleanup. Evidence: client/e2e/flows/74-auto-launch-disk-persistence.spec.ts:65,109 |
 | 58 | 596 | (E) Given a file path printed in the embedded terminal (rela | keep |  |
 | 59 | 597 | (E) Given a click on an outside-project path the session doe | keep |  |
 | 60 | 598 | (E) Given web links in the terminal, when clicked with no mo | keep |  |
@@ -471,7 +472,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 1 | 605 | (E) Given a task with a valid cwd, when the client POSTs  | rewrite | the image is stored in the project's data folder under `pastes/` (`<cwd>/.shipwright-webui/pastes/` only for a project that keeps Web UI data in the repository), the response also carries `ptyWritten`, and the path is typed only when a viewer holds the writer slot. Evidence: server/src/terminal/routes.ts:370-398; server/src/terminal/data-target.ts:14-27 |
 | 2 | 606 | (E) Given a non-image payload (text masquerading as image),  | keep |  |
 | 3 | 607 | (E) Given a payload whose Content-Length exceeds 9 MiB, when | keep |  |
-| 4 | 608 | (E) Given <cwd>/.gitignore exists but mentions neither .s | rewrite | this applies only to a project that keeps Web UI data in its repository; otherwise the suggestion is always false. Evidence: server/src/terminal/image-paste.ts (centralDir returns false) |
+| 4 | 608 | (E) Given <cwd>/.gitignore exists but mentions neither .s | rewrite | this applies only to a project that keeps Web UI data in its repository; otherwise the suggestion is always false. Evidence: server/src/terminal/image-paste.ts:261-266 |
 | 5 | 609 | (E) Given <cwd>/.gitignore exists, when the client POSTs  | rewrite | for a project whose Web UI data is not in the repository the route answers `409 data_not_in_repo`. Evidence: server/src/terminal/routes.ts:417-419 |
 | 6 | 610 | (E) Given the embedded-terminal paste listener fires with  | keep |  |
 | 7 | 611 | (E) (iterate-2026-05-06 v0.8.2 AC-3) Given the embedded- | rewrite | Ctrl+V and Alt+V are handled by the Command Center and upload a clipboard image too (iterate-2026-10-10-terminal-image-paste-keyboard). Evidence: client/src/components/terminal/terminal-clipboard.ts:18-27 |
@@ -546,13 +547,13 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 55 | 677 | (T) Writer newline guard + the two halves composing on a los | remove | the writer and this test file were removed when writes moved to the Shipwright triage tool (#357). Evidence: commit 03e4d5d72 |
 | 56 | 678 | (T) Store-level recovery (union, status-overlay composition, | keep |  |
 | 57 | 679 | (T) F0.5 surface=api — recovery through the real Hono route: | keep |  |
-| 58 | 680 | (T) TS union readAllItems parity with Python over a tracke | rewrite | `triage-write.test.ts` was removed with the writer; writes are covered by `server/src/routes/triage-cli-routes.test.ts`. Evidence: commit 03e4d5d72 |
+| 58 | 680 | (T) TS union readAllItems parity with Python over a tracke | rewrite | `triage-write.test.ts` was removed with the writer; the reader parity check is in `server/src/core/triage-store.test.ts`. Evidence: server/src/core/triage-store.test.ts:59; commit 03e4d5d72 |
 | 59 | 681 | (T) pendingDelivery CLI-parity gate: TS open-items project | keep |  |
 | 60 | 682 | (T) Cross-store atomicity: mock appendFileSync throw → 207 | rewrite | `server/src/routes/triage.test.ts` was removed (#357); the ambiguous-result case is in `server/src/routes/triage-cli-routes.test.ts`. Evidence: server/src/routes/triage-cli-routes.test.ts:211 |
 | 61 | 683 | (T) Promote happy / 409 / 404 / 400 matrix — server/src/rou | rewrite | covered now by `server/src/routes/triage-cli-routes.test.ts` (failure categories and recovered promote). Evidence: server/src/routes/triage-cli-routes.test.ts:136 |
 | 62 | 684 | (T) Dismiss + Snooze single-file write + status round-trip — | rewrite | covered now by `server/src/routes/triage-cli-routes.test.ts`. Evidence: server/src/routes/triage-cli-routes.test.ts:30,49 |
-| 63 | 685 | (T) Counts aggregation across projects — server/src/routes/ | rewrite | `server/src/routes/triage.test.ts` was removed; counts are exercised in `server/src/routes/triage.revisit.test.ts` and `server/src/routes/triage.outbox-union.test.ts`. Evidence: commit 03e4d5d72 |
-| 64 | 686 | (T) findByPromotedFromTriageId finder + idempotency on ret | keep |  |
+| 63 | 685 | (T) Counts aggregation across projects — server/src/routes/ | rewrite | `server/src/routes/triage.test.ts` was removed; counts are exercised in `server/src/routes/triage.revisit.test.ts` and `server/src/routes/triage.outbox-union.test.ts`. Evidence: server/src/routes/triage.outbox-union.test.ts:66; server/src/routes/triage.revisit.test.ts:127; commit 03e4d5d72 |
+| 64 | 686 | (T) findByPromotedFromTriageId finder + idempotency on ret | rewrite | the test is in `server/src/core/sdk-sessions-store.findByPromoted.test.ts`. Evidence: server/src/core/sdk-sessions-store.findByPromoted.test.ts:1 |
 | 65 | 687 | (T) TriagePage empty-state / loaded-state / item-card render | keep |  |
 | 66 | 688 | (T) PromoteModal form validation + comma-split tags + submit | keep |  |
 | 67 | 689 | (T) TriageBadge orange + 99+ + null-when-zero — client/src/ | rewrite | the file is `client/src/components/sidebar/TriageBadge.test.tsx`. Evidence: client/src/components/sidebar/TriageBadge.test.tsx:16 |
@@ -562,13 +563,13 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 71 | 693 | (T) readAllItems/composer revisit-expiry overlay parity, e | keep |  |
 | 72 | 694 | (T) CLI-parity envelope ({contractVersion, open, deferred} | keep |  |
 | 73 | 695 | (T) Snooze/Dismiss revisitAt validation matrix + counts d | keep |  |
-| 74 | 696 | (T) Deferred section render + Snooze revisit-date field + em | rewrite | both files were removed by the page redesign (#586); covered now by `client/src/lib/triageSnooze.test.ts` and `client/src/pages/TriagePage.test.tsx`. Evidence: commit d1aa5209c |
+| 74 | 696 | (T) Deferred section render + Snooze revisit-date field + em | rewrite | both files were removed by the page redesign (#586); covered now by `client/src/lib/triageSnooze.test.ts` and `client/src/pages/TriagePage.test.tsx`. Evidence: client/src/lib/triageSnooze.test.ts; client/src/pages/TriagePage.test.tsx:143; commit d1aa5209c |
 | 75 | 697 | (T) End-to-end against a real built stack: expired park auto | keep |  |
 | 76 | 698 | (T) Exclude-set filter semantics, two-level sort (incl. seco | keep |  |
-| 77 | 699 | (T) Filter/sort bar composition (WCAG 2.5.3 accessible-name  | rewrite | these three files were removed by the page redesign (#586); the filter behaviour is tested in `client/src/pages/TriagePage.test.tsx`. Evidence: commit d1aa5209c |
-| 78 | 700 | (T) Hidden-count indicators, all-filtered-out vs. genuine-em | rewrite | `PerProjectTriageSection` was removed (#586/#598); covered by `client/src/pages/TriagePage.test.tsx`. Evidence: commit d1aa5209c, 509ee4097 |
-| 79 | 701 | (T) Parked filter default-hidden + due-park bypass (AC8) + d | rewrite | `PerProjectTriageSection` was removed (#586/#598); covered by `client/src/hooks/useTriageViewState.test.ts` and `client/src/pages/TriagePage.test.tsx`. Evidence: commit d1aa5209c, 509ee4097 |
-| 80 | 702 | (T) End-to-end against a real built stack: Priority-exclude  | rewrite | the file was replaced; see `client/e2e/flows/triage-redesign.spec.ts`. Evidence: client/e2e/flows/triage-redesign.spec.ts |
+| 77 | 699 | (T) Filter/sort bar composition (WCAG 2.5.3 accessible-name  | rewrite | these three files were removed by the page redesign (#586); the filter behaviour is tested in `client/src/pages/TriagePage.test.tsx`. Evidence: client/src/pages/TriagePage.test.tsx:143; commit d1aa5209c |
+| 78 | 700 | (T) Hidden-count indicators, all-filtered-out vs. genuine-em | rewrite | `PerProjectTriageSection` was removed (#586/#598); covered by `client/src/pages/TriagePage.test.tsx`. Evidence: client/src/pages/TriagePage.test.tsx:143; commits d1aa5209c, 509ee4097 |
+| 79 | 701 | (T) Parked filter default-hidden + due-park bypass (AC8) + d | rewrite | `PerProjectTriageSection` was removed (#586/#598); covered by `client/src/hooks/useTriageViewState.test.ts` and `client/src/pages/TriagePage.test.tsx`. Evidence: client/src/hooks/useTriageViewState.test.ts; commits d1aa5209c, 509ee4097 |
+| 80 | 702 | (T) End-to-end against a real built stack: Priority-exclude  | rewrite | the file was replaced; see `client/e2e/flows/triage-redesign.spec.ts`. Evidence: client/e2e/flows/triage-redesign.spec.ts:89 |
 | 81 | 703 | (T) readAllItems amend-overlay parity with Python read_al | keep |  |
 | 82 | 704 | (T) appendAmendEvent write path — delta-only line shape, J | remove | `appendAmendEvent` and its test were removed when writes moved to the Shipwright triage tool (#357). Evidence: commit 03e4d5d72 |
 | 83 | 705 | (T) parseAmendBody validation matrix (contentless / invali | keep |  |
@@ -604,7 +605,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 1 | 744 | (E) Given a registered project with a campaigns dir, when G | keep |  |
 | 2 | 750 | (E) Given a campaign whose campaign.md table says Status= | keep |  |
 | 3 | 754 | (E) (iterate-2026-06-11-campaign-events-projection, MODIFY | keep |  |
-| 4 | 768 | (E) Given ≥1 campaign with done < total, when TaskBoardPa | keep |  |
+| 4 | 768 | (E) Given ≥1 campaign with done < total, when TaskBoardPa | rewrite | the lane is also shown when there are only draft or dismissed campaigns, or one known only from the completion history that has not yet gone quiet; it is absent only when there is none of these, or the person has hidden the lane. Evidence: client/src/components/external/CampaignsLane.tsx:38-46; client/src/lib/campaignSelectors.ts:36-44 |
 | 5 | 772 | (E) Given a card's nextPending step, when the user clicks  | rewrite | the Copy launch button was replaced by Launch (step id): after a confirmation the Command Center creates and launches a task with `/shipwright-iterate "<specPath>"` built by the server; it is disabled when there is no launchable step or a run is attached. Evidence: client/src/components/external/CampaignStepLaunchButton.tsx:1-16; server/src/external/launch/campaign-step-branch.ts:188 |
 | 6 | 776 | (E) Given the lane is mounted, when a campaign's status.jso | keep |  |
 | 7 | 778 | (E) Given a malformed / half-written campaign dir, when the  | keep |  |
