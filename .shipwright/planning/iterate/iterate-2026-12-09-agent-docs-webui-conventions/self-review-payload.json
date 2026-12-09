@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"conventions.md is 63351 working-copy bytes (ceiling 80000); every one of the 322 dated history bullets has exactly one ledger disposition (219 rule, 103 delete) and the tool's check --base passes."},
+{"name":"Error Handling","verdict":"pass","note":"The strip tool refuses on any missing disposition; 6 pre-pass deletes whose rules still hold were overridden to rule; superseded ADR pointers (069, 097, 099) were removed from the doc and from the ledger rule text."},
+{"name":"Security Basics","verdict":"pass","note":"Doc-only change; no secrets, no new inputs; the old maintainer tool stays outside the repo and is not committed."},
+{"name":"Test Quality","verdict":"pass","note":"Evidence is the tool's own ledger check against the base commit plus the agent-doc ceiling checker; the repository suite runs unchanged in F0 (client doc-sync meta-test reads CLAUDE.md, not conventions.md)."},
+{"name":"Performance Basics","verdict":"pass","note":"The doc shrinks from 128375 to about 63000 bytes, so every agent context load is cheaper."},
+{"name":"Naming & Structure","verdict":"pass","note":"Rules sit in one 'Distilled rules' section grouped under six headings, one line per rule, no dated bullets; the file keeps CRLF consistently as in the working copy."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Consumers of conventions.md are the agent-doc ceiling checker, the doc inbox routing (one applied inbox record kept for the pending drop iterate-2026-12-02-4a3-start-contract-live) and the F11 doc checks; the ceiling checker was run for real and reports 63351 of 80000."}
+]}

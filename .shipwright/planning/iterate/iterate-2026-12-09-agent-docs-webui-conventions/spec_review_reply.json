@@ -1,0 +1,1 @@
+{"stage":"spec-compliance","verdict":"PASS","spec_citations":[],"summary":"Re-review after fixes: it.each rule, fold-map rule and F1 ref rule restored; false 'symbols gone' reasons replaced; scaffolding removed; pointer fixed. Round 1 was REJECT for those items."}

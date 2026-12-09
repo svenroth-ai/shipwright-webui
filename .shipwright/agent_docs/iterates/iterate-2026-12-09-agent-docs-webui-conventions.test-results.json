@@ -1,0 +1,66 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-09-agent-docs-webui-conventions",
+    "date": "2026-12-09",
+    "unit": {
+      "status": "passed",
+      "passed": 6202,
+      "skipped": 0,
+      "total": 6202
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "not_run",
+      "skipped": 0
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "conventions.md is under the 80000-byte agent-doc ceiling",
+          "disposition": "tested",
+          "evidence": "check_agent_doc_ceiling.py reports conventions.md under 80000 bytes (about 64700)"
+        },
+        {
+          "behavior": "every one of the 322 dated history bullets has exactly one ledger disposition and every kept rule is present as a line",
+          "disposition": "tested",
+          "evidence": "distil_agent_doc.py check --base 41c1ffaf exits 0: 322 bullets one disposition each (225 rule, 97 delete)"
+        },
+        {
+          "behavior": "repository suites still pass with the doc change",
+          "disposition": "tested",
+          "evidence": "f0.py (WSL): client vitest 719 files 6202 tests passed, exit 0"
+        }
+      ],
+      "counts": {
+        "testable": 3,
+        "tested": 3,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 0,
+        "covered_acs": 0
+      }
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-09-agent-docs-webui-conventions",
+    "commit": "86412c35191f9fe39adda90226e3a04f01388011",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

@@ -1,0 +1,11 @@
+{"stage":"doubt","gating":"advisory-must-address","doubts":[
+{"severity":"high","claim_under_doubt":"kept rules do not contradict","disproof_attempt":"standalone vs central-data rule","what_would_resolve_it":"fixed: standalone clause removed"},
+{"severity":"medium","claim_under_doubt":"paste path holds today","disproof_attempt":"data-target.ts","what_would_resolve_it":"fixed: reworded"},
+{"severity":"medium","claim_under_doubt":"delete 55abf603e24d is compliance-owned","disproof_attempt":"event-log-reader.ts drops events without adr_id","what_would_resolve_it":"fixed: now a rule"},
+{"severity":"medium","claim_under_doubt":"ADR-106 delete loses the 503 contention fact","disproof_attempt":"index #6 says 409","what_would_resolve_it":"fixed: index #6 qualified"},
+{"severity":"medium","claim_under_doubt":"bloat-baseline rules agree","disproof_attempt":"grandfathered growth vs freeze","what_would_resolve_it":"fixed: rules qualified"},
+{"severity":"low","claim_under_doubt":"delete reasons are true","disproof_attempt":"two reasons named files that exist","what_would_resolve_it":"fixed: reasons corrected, bootSpawnPlan pattern kept as rule"},
+{"severity":"low","claim_under_doubt":"shipwright-owned deletes consistent","disproof_attempt":"test.each sibling","what_would_resolve_it":"fixed: now a rule"},
+{"severity":"low","claim_under_doubt":"TERM=dumb rule reads as default","disproof_attempt":"spawn-env.ts","what_would_resolve_it":"fixed: legacy clamp prefix"},
+{"severity":"low","claim_under_doubt":"duplicate deletes carry full substance","disproof_attempt":"three bullets","what_would_resolve_it":"fixed: substance appended to three kept rules"}
+]}
