@@ -47,7 +47,6 @@ describe("Inbox with a slow assistant source", () => {
   });
 
   // @covers FR-01.64
-
   it("puts the late answer below the rows, and counts once everything has answered", async () => {
     const tp = { kind: "terminal_prompt", taskId: "task-7", sessionUuid: "sess-7", taskTitle: "Weekly plan", promptText: "Continue? (y/n)", bestEffort: true };
     vi.mocked(useExternalInbox).mockImplementation(() => ({ data: [tp], isLoading: false }) as never);
