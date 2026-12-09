@@ -1,42 +1,43 @@
 {
- "stage": "spec-compliance",
- "verdict": "PASS",
- "spec_citations": [],
- "ac_verdicts": [
-  {
-   "ac": "item-1",
-   "verdict": "matches",
-   "diff_location": "client/src/styles/org-panels.css:1",
-   "reason": "The chart, archived list, documents and Assistants are each an .org-panel in one .org-stack column. No panel has a top-border colour. The tree joins the You card to each node with --ax-line connectors (org.css).",
-   "weakens": false
-  },
-  {
-   "ac": "item-2",
-   "verdict": "matches",
-   "diff_location": "client/src/styles/org-cards.css:1",
-   "reason": "At expanded width .leadlist is a two-column grid with align-items: stretch inside one Assistants panel, and .leadwrap and .rcard2 flex to fill the row height.",
-   "weakens": false
-  },
-  {
-   "ac": "item-3",
-   "verdict": "matches",
-   "diff_location": "client/src/components/org/assistant/AssistantSettings.tsx:1",
-   "reason": "Every box is the Sheet built on .org-panel, each setting is a row with its own EditButton, and the stage uses the shared SegmentedControl.",
-   "weakens": false
-  },
-  {
-   "ac": "item-4",
-   "verdict": "matches",
-   "diff_location": "client/src/components/org/assistant/AssistantSections.tsx:1",
-   "reason": "AssistantWaiting renders the Inbox's AssistantItemRow and AssistantItemDialog, with the same Approve, Decline and Discuss actions and details.",
-   "weakens": false
-  },
-  {
-   "ac": "item-5",
-   "verdict": "matches",
-   "diff_location": "client/src/pages/LeadInventoryPage.tsx:1",
-   "reason": "On a phone the Org page, assistant page, Last night page and wizard are one column with a PageHead back arrow. The Finished list, Edit dialogs and documents open through FormDialog, which is the bottom sheet on a phone. I checked FormDialog's sheet behaviour only as far as this diff shows it.",
-   "weakens": false
-  }
- ]
+  "stage": "spec-compliance",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "PASS at 8ed6be0a3. The back arrow on Org sub-pages shows on the phone only, as in the prototype; Org stays reachable from the sidebar and rail. No server route, API field or existing criterion changed.",
+  "ac_verdicts": [
+    {
+      "ac": "item-1",
+      "verdict": "matches",
+      "diff_location": "client/src/pages/OrgPage.tsx:3089",
+      "reason": "Chart, documents and Assistants are same-width dark panels with tree connectors.",
+      "weakens": false
+    },
+    {
+      "ac": "item-2",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/org-cards.css:3224",
+      "reason": "Two equal-height cards per row on wide screens.",
+      "weakens": false
+    },
+    {
+      "ac": "item-3",
+      "verdict": "matches",
+      "diff_location": "client/src/components/common/SegmentedControl.tsx:293",
+      "reason": "Every box is the Org panel, each editable setting has its Edit, stage is the shared control.",
+      "weakens": false
+    },
+    {
+      "ac": "item-4",
+      "verdict": "matches",
+      "diff_location": "client/src/components/org/assistant/AssistantSections.tsx:374",
+      "reason": "Waiting uses the Inbox row and dialog.",
+      "weakens": false
+    },
+    {
+      "ac": "item-5",
+      "verdict": "matches",
+      "diff_location": "client/src/pages/AssistantPage.tsx:125",
+      "reason": "Phone pages have a way back and dialogs open as sheets.",
+      "weakens": false
+    }
+  ]
 }

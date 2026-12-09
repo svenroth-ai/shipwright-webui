@@ -1,62 +1,22 @@
 {
- "section": "7-org",
- "review": [
-  {
-   "severity": "medium",
-   "category": "correctness",
-   "file": "client/src/pages/AssistantPage.tsx",
-   "line": 123,
-   "finding": "Back is now PageBack, which steps back only when location.state.from === '/org'. None of the links to the assistant page, Last night or the wizard pass it, so Back replaces the entry and leaves [/org, /org]; the browser back gesture then seems to do nothing.",
-   "suggestion": "Pass state={{ from: '/org' }} on the OrgChart node link, LeadCard page link, Last night link and New assistant link; add an E2E step."
-  },
-  {
-   "severity": "low",
-   "category": "architecture",
-   "file": "client/src/components/org/assistant/AssistantSections.tsx",
-   "line": 23,
-   "finding": "First production module under components/ that imports from pages/ (the Inbox row, dialog and hook).",
-   "suggestion": "Move them into a components folder used by both pages."
-  },
-  {
-   "severity": "low",
-   "category": "readability",
-   "file": "client/src/styles/assistant-items.css",
-   "line": 54,
-   "finding": "Dead rules .ships-log .logentry.ax-wait and the header comment describes the old use.",
-   "suggestion": "Delete and update the comment."
-  },
-  {
-   "severity": "low",
-   "category": "correctness",
-   "file": "client/src/pages/AssistantPage.tsx",
-   "line": 646,
-   "finding": ".inbox-scroll brings 16px phone padding-top, so the assistant page starts 28px below the title bar while the others start at 12px.",
-   "suggestion": "Override padding-top for .inbox-scroll.org-ground."
-  },
-  {
-   "severity": "low",
-   "category": "correctness",
-   "file": "client/src/pages/LeadInventoryPage.tsx",
-   "line": 2722,
-   "finding": "Back arrow is phone-only on Org and Last night but at every width on the assistant page and wizard; the desktop wizard gains one.",
-   "suggestion": "Choose one rule."
-  },
-  {
-   "severity": "low",
-   "category": "readability",
-   "file": "client/src/components/org/OrgArchivedList.tsx",
-   "line": 927,
-   "finding": "Broken JSX indentation in the restore confirm; the sheet subtitle repeats the first body sentence.",
-   "suggestion": "Re-indent and use a subtitle that adds information."
-  },
-  {
-   "severity": "low",
-   "category": "readability",
-   "file": "client/src/components/org/assistant/AssistantJob.tsx",
-   "line": 1639,
-   "finding": "Trailing space in a class string.",
-   "suggestion": "Remove it."
-  }
- ],
- "notes": "No architecture-rules block declared. Rotation, double send, focus and CSS leaks checked and found clean."
+  "section": "7-org",
+  "review": [
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "client/src/components/common/DialogHeader.tsx",
+      "line": 10,
+      "finding": "Repeats FormDialog's default header.",
+      "suggestion": "Accepted; the two looks differ."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "client/e2e/flows/119-org-devices.spec.ts",
+      "line": 19,
+      "finding": "The touch-target check skips the shell banner link by text.",
+      "suggestion": "Carried to unit 13."
+    }
+  ],
+  "notes": "No high or medium findings at 8ed6be0a3."
 }
