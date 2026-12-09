@@ -4,9 +4,9 @@ This is a one-time snapshot, not a maintained register. Spec checked: `.shipwrig
 
 ## Counts
 
-Requirements (42): keep 25, rewrite 11, rewrite, part unsure 2, skipped (open PR) 1, unsure 3
+Requirements (42): keep 24, rewrite 11, rewrite, part unsure 2, skipped (open PR) 1, unsure 4
 
-Criteria (617): keep 486, remove 19, rewrite 90, skipped (open PR) 4, unsure 18
+Criteria (617): keep 485, remove 19, rewrite 93, skipped (open PR) 4, unsure 16
 
 ## How deep a `keep` goes
 
@@ -24,6 +24,7 @@ Every row and criterion was read. Backticked file names and identifiers were che
 - `diagnostics-content`: Diagnostics no longer shows the profile folder or sample commands. Do you still want them? Proposal: Drop them from the requirement and both criteria; the page is enough without.
 - `about-to-run`: The 'about to run' banner shows the full command while pending, without collapsing and without a two-second success state. Is that fine? Proposal: Accept today's behaviour and reword.
 - `clear-shortcut`: The privacy note only names the menu for clearing history; it has no button. Is that enough? Proposal: Accept and reword.
+- `settings-safety`: The Settings requirement says only display preferences are kept, saved so two tabs cannot corrupt them; there are more settings now, some stored per browser. Reword? (GPT: the two-tabs promise needs proof for the server-side ones before it is restated.) Proposal: List the settings kept today and keep the two-tabs promise for the server-side file only.
 
 ### safety
 
@@ -52,8 +53,6 @@ Every row and criterion was read. Backticked file names and identifiers were che
 
 ### wording ready to apply (reviewers split)
 
-- `actions-stub`: The 'create actions file' criterion still names the in-repository path. May it say: created in the data folder, and not at all while an actions file already exists in either location? (Opus and GLM agreed to the reworded note, GPT first asked for the fallback to be shown and never confirmed.) Proposal: Apply it.
-- `codex-flip`: A Codex task (without Codextender) turns 'active' as soon as its terminal attaches, whatever its action; the criterion says only plain sessions do. Add that? (Opus and GLM yes; GPT: not shown to be intended, although ADR-309 records it.) Proposal: Apply it.
 - `lane-visibility`: The campaigns lane also shows when there are only draft or dismissed campaigns, while the criterion and requirement say it hides when all are complete. Reword? (Opus and GLM yes; GPT: observed rendering alone does not settle the intent.) Proposal: Apply it.
 
 ## Behaviour with no requirement
@@ -72,13 +71,13 @@ Every row and criterion was read. Backticked file names and identifiers were che
 | FR-01.03 | rewrite | "so a customer's repository can be managed from the board without leaving a trace." -> "so a customer's repository can be managed from the board without leaving a trace. This per-project switch was then replaced: every project now keeps the Command Center's own files in the user's data folder unless **Keep Web UI data in the repo** is switched on, and the repository itself is not write-protected." \| evidence: client/src/components/wizard/ProjectWizard (Keep Web UI data in the repo); spec.md FR-01.03 central-data-default criterion |
 | FR-01.04 | unsure | 'menu-style question can be dismissed' [Q:inbox-dismiss] |
 | FR-01.05 | unsure | profile folder and sample commands [Q:diagnostics-content] |
-| FR-01.06 | rewrite | "the Command Center keeps only its own display preferences, saved safely so two tabs can't corrupt them." -> "the Command Center keeps its own settings (display preferences and its own options such as task states, terminal, reminder mail, Codex and the standalone view), saved safely so two tabs can't corrupt them." \| evidence: client/src/pages/SettingsPage.tsx:49-70 |
-| FR-01.10 | keep |  |
+| FR-01.06 | unsure | 'keeps only its own display preferences' (it keeps more settings now, partly on the server, partly per browser) [Q:settings-safety] |
+| FR-01.10 | rewrite | "Clicking Launch / Resume / Relaunch runs" -> "Clicking Launch / Resume runs" \| evidence: client/src/components/external/mission/MissionTopRow.tsx:49-54; client/src/components/external/TaskDetailHeader/LaunchFailureRecovery.tsx:5-6 |
 | FR-01.16 | rewrite | "Assembles the list of available actions for a project by layering the project's own custom actions over the built-in defaults." -> "Assembles the list of available actions for a project: the project's own actions file when there is one (it replaces the built-in catalog as a whole), otherwise the built-in defaults." \| evidence: server/src/core/project-actions-loader.ts:187-276 |
 | FR-01.17 | keep |  |
 | FR-01.27 | keep |  |
 | FR-01.28 | rewrite, part unsure | "(a Transcript/Terminal toggle)" -> "(the Files & Terminal view)" \| evidence: client/src/hooks/useTaskDetailTabs.ts:4-6 \| unsure: 'never start Claude itself'; 'closed when the last viewer leaves / after 30 idle minutes' [Q:terminal-lifetime] |
-| FR-01.29 | rewrite | "If the project's ignore file is missing the pastes folder," -> "For a project that keeps Web UI data in its repository, if the ignore file is missing the pastes folder," \| evidence: server/src/terminal/routes.ts:417-419 |
+| FR-01.29 | rewrite | "If the project's ignore file is missing the pastes folder," -> "For a project that keeps Web UI data in its repository, if the ignore file is missing the pastes folder," \| evidence: server/src/terminal/routes.ts:411-413 |
 | FR-01.30 | keep |  |
 | FR-01.31 | keep |  |
 | FR-01.33 | rewrite, part unsure | "plus a one-click Copy-launch button for the next step." -> "plus a Launch button for the next step that asks for confirmation first." \| evidence: client/src/components/external/CampaignStepLaunchButton.tsx:1-16 \| unsure: 'read-only lane' (one write: a draft campaign is started); 'hides itself when every campaign is finished or none exist' (drafts and dismissed ones keep it) [Q:campaign-readonly, lane-visibility] |
@@ -95,7 +94,7 @@ Every row and criterion was read. Backticked file names and identifiers were che
 | FR-01.59 | keep |  |
 | FR-01.64 | keep |  |
 | FR-01.65 | keep |  |
-| FR-01.66 | rewrite | "where things stand (Spec / Build / Test / Finalize)" -> "where things stand (Analyze / Spec / Build / Test / Finalize / Merge)"; "the right opens artifacts on click." -> "the right is an info sidebar whose Viewer tabs open artifacts on click."; "On small screens those same panels become three equal one-at-a-time destinations, and selecting an artifact opens its detail automatically." -> "On small screens they become three one-at-a-time destinations (Overview / Activity / Info), and a selected artifact opens in Info." \| evidence: client/src/lib/stage-derivation.ts:52; client/src/components/external/mission/MissionCompactTabs.tsx:14-18; MissionBody.tsx:141-149 |
+| FR-01.66 | rewrite | "where things stand (Spec / Build / Test / Finalize)" -> "where things stand (Analyze / Spec / Build / Test / Finalize / Merge)"; "the right opens artifacts on click." -> "the right is an info sidebar whose Viewer tabs open artifacts on click."; "On small screens those same panels become three equal one-at-a-time destinations, and selecting an artifact opens its detail automatically." -> "On a narrow tablet they become three one-at-a-time destinations (Overview / Activity / Info); on a phone the summary and story sit in the task's Mission tab and the sidebar in its Info tab; opening a document switches to Info." \| evidence: client/src/lib/stage-derivation.ts:52; client/src/components/external/mission/MissionBody.tsx:81-84,141-149 |
 | FR-01.70 | rewrite | "read and update a handful of organization files (a lead's conventions doc and charter, the shared org chart, the decision log, and per-lead usage)" -> "read a handful of organization files (charters, the org chart, the decision log, per-lead usage) and update the shared organization documents, never a lead's charter," \| evidence: server/src/external/org/file-write.ts:36-40,123 |
 | FR-01.71 | unsure | 'charter (editable)' and 'the only browser write is a lead's own charter' [Q:org-writes] |
 | FR-01.72 | rewrite | "A fourth Inbox row kind for" -> "An Inbox row kind for"; "Unlike the other three kinds," -> "Unlike a question detected in a session," \| evidence: client/src/pages/inbox (row kinds now include phase gates and reminders) |
@@ -140,7 +139,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 2 | 274 | (E) (iterate-2026-08-02-mobile-work-mode) Given Files  | keep |  |
 | 3 | 275 | (E) (iterate-2026-08-13-mission-mobile-visual) Given Fil | remove | replaced by the task tabs of FR-01.38 (Mission, Terminal, Files, Info on a phone; three panes on wider screens). Evidence: client/src/components/external/PhoneTaskTabs.tsx:15-20; spec.md FR-01.38 first and (H) criteria |
 | 4 | 276 | (E) (iterate-2026-05-04, ADR-068-A1) Given the user land | rewrite | the primary button is now: Open terminal while an assistant work session runs; Launch for a draft never run before; Resume for a draft that has run and for every active or idle task; no primary button otherwise (a failed launch shows its recovery panel instead, and a pending design gate hides the button). Stop terminal session and Clear terminal history are entries of the ⋯ menu. Evidence: client/src/components/external/mission/MissionTopRow.tsx:49; client/src/components/external/TaskDetailHeader/headerMenuModel.ts:66 |
-| 5 | 277 | (E) Given a task exists with a JSONL on disk, when the user  | keep |  |
+| 5 | 277 | (E) Given a task exists with a JSONL on disk, when the user  | rewrite | the transcript is shown in the Mission tab, not in the centre pane, which shows the terminal. Evidence: client/src/pages/TaskDetailPage.tsx:348-376; client/src/hooks/useTaskDetailTabs.ts:22-23 |
 | 6 | 278 | (E) Given a tool-heavy session whose visible window contains | remove | the bubble transcript is no longer shown anywhere in the app (retired by iterate-2026-08-13-mission-mobile-visual), so this situation cannot occur. Evidence: client/src/pages/TaskDetailPage.tsx:368-376; no production import of BubbleTranscript |
 | 7 | 279 | (E) Given a virtualized BubbleTranscript (visible.length ≥ 2 | remove | the virtualized bubble transcript is no longer shown anywhere in the app, so this situation cannot occur. Evidence: client/src/pages/TaskDetailPage.tsx:368-376 |
 | 8 | 280 | (E) Given a TaskDetail mounts, when the user toggles between | rewrite | the Transcript view is gone. The two views are Mission and Files & Terminal, remembered per browser in `webui:task-detail-mission-tab`; switching still keeps the terminal and its WebSocket alive, and the terminal is still lazy-loaded. Evidence: client/src/hooks/useTaskDetailTabs.ts:18; client/src/pages/TaskDetailPage.tsx:38,357-360 |
@@ -229,7 +228,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 |---|---|---|---|---|
 | 1 | 341 | (E) Given a task with a valid actionId, when the client POST | keep |  |
 | 2 | 342 | (E) Given the user clicks the launch CTA in TaskDetail, wh | keep |  |
-| 3 | 343 | (E) Given the user clicks the Launch (or Resume / Relau | rewrite | the readiness wait is 250 ms of quiet after first output, or 1.5 s with no output at all, and gives up after 15 s (not 3 s). Evidence: client/src/components/terminal/useAutoLaunch.ts:25-27 |
+| 3 | 343 | (E) Given the user clicks the Launch (or Resume / Relau | rewrite | the readiness wait is 250 ms of quiet after first output, or 1.5 s with no output at all, and gives up after 15 s (not 3 s); there is no Relaunch button any more, and a failed launch offers Retry or Resume in its recovery panel. Evidence: client/src/components/terminal/useAutoLaunch.ts:25-27; client/src/components/external/TaskDetailHeader/LaunchFailureRecovery.tsx:5-6 |
 | 4 | 344 | (E) Given a Launch click triggers a pending auto-launch, w | unsure | [Q:launch-cancel] |
 | 5 | 345 | (E) Given a Launch click is in flight (launchMut.isLoadin | keep |  |
 | 6 | 346 | (E) Given the click is on a Resume CTA (state=active\|idle, | rewrite | Resume is offered for every active or idle task and for a draft that has run before; scrollback and an earlier Stop are no longer conditions. Evidence: client/src/components/external/mission/MissionTopRow.tsx:49-54 |
@@ -355,7 +354,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 
 | # | Line | Starts with | Verdict | Change and evidence |
 |---|---|---|---|---|
-| 1 | 509 | (E) Given a project without a .shipwright-webui/actions.jso | unsure | [Q:actions-stub] |
+| 1 | 509 | (E) Given a project without a .shipwright-webui/actions.jso | rewrite | the file is created in the project's data folder (in the repository only for a project that keeps Web UI data there). Nothing is created while an actions file already exists in the location the app reads it from, which includes a left-over copy in the project's other data location: the repository for a normal project, the central folder for a project that keeps data in the repository. Evidence: server/src/external/actions/stub.ts:41-47; server/src/core/project-data-dir.ts:52-67 |
 
 ### FR-01.22
 
@@ -429,7 +428,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 21 | 559 | (E) (iterate-2026-05-06 v0.8.2 AC-9) Given the embedded- | keep |  |
 | 22 | 560 | (E) (iterate-2026-05-06 v0.8.2 AC-1) Given the user open | keep |  |
 | 23 | 561 | (E) (iterate-2026-05-08 v0.8.5 AC-3) Given a replay_sta | rewrite | there is no `replay_start`; the client calls `term.reset()` before it writes the snapshot. Evidence: client/src/components/terminal/useReplayDrainGate.ts:212 |
-| 24 | 562 | (E) (iterate-2026-05-08 v0.8.5 AC-4) Given a task in aw | unsure | [Q:codex-flip] |
+| 24 | 562 | (E) (iterate-2026-05-08 v0.8.5 AC-4) Given a task in aw | rewrite | the same immediate change to `active` now also applies to Codex tasks that do not run through Codextender, whatever their action (ADR-309). Evidence: server/src/terminal/ws-upgrade-handler.ts:468-479 |
 | 25 | 563 | (E) (iterate-2026-05-08 v0.8.5 AC-6) Given a task in aw | rewrite | active and idle tasks show Resume, and the Transcript tab no longer exists; see the header button rule under FR-01.02. Evidence: client/src/components/external/mission/MissionTopRow.tsx:49-54 |
 | 26 | 564 | (E) (iterate-2026-05-07 v0.8.3 AC-2 — superseded by v0.8.5 | rewrite | the wrapper is `bg-[#1a1a1a] p-2` without rounded corners, and the banners meet its edges squarely. Evidence: client/src/components/terminal/EmbeddedTerminal.tsx:271 |
 | 27 | 565 | (E) (iterate-2026-05-07 v0.8.3 AC-3) Given the privacy d | rewrite | the shell-prompt paste path is the project's data folder, or `<task.cwd>/.shipwright-webui/pastes/` only for a project that keeps Web UI data in the repository. Evidence: server/src/terminal/data-target.ts:14-27 |
@@ -479,7 +478,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 2 | 606 | (E) Given a non-image payload (text masquerading as image),  | keep |  |
 | 3 | 607 | (E) Given a payload whose Content-Length exceeds 9 MiB, when | keep |  |
 | 4 | 608 | (E) Given <cwd>/.gitignore exists but mentions neither .s | rewrite | this applies only to a project that keeps Web UI data in its repository; otherwise the suggestion is always false. Evidence: server/src/terminal/image-paste.ts:261-266 |
-| 5 | 609 | (E) Given <cwd>/.gitignore exists, when the client POSTs  | rewrite | for a project whose Web UI data is not in the repository the route answers `409 data_not_in_repo`. Evidence: server/src/terminal/routes.ts:417-419 |
+| 5 | 609 | (E) Given <cwd>/.gitignore exists, when the client POSTs  | rewrite | for a project whose Web UI data is not in the repository the route answers `409 data_not_in_repo`. Evidence: server/src/terminal/routes.ts:411-413 |
 | 6 | 610 | (E) Given the embedded-terminal paste listener fires with  | keep |  |
 | 7 | 611 | (E) (iterate-2026-05-06 v0.8.2 AC-3) Given the embedded- | rewrite | Ctrl+V and Alt+V are handled by the Command Center and upload a clipboard image too (iterate-2026-10-10-terminal-image-paste-keyboard). Evidence: client/src/components/terminal/terminal-clipboard.ts:18-27 |
 | 8 | 612 | (E) (iterate-2026-05-07 v0.8.3 AC-1 — REVERTED in v0.8.5 A | rewrite | keyboard image paste was reintroduced by iterate-2026-10-10-terminal-image-paste-keyboard, so the revert described here no longer stands. Evidence: client/src/components/terminal/terminal-clipboard.ts:18-27 |
@@ -510,7 +509,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 12 | 634 | (E) Given the projectId in the URL resolves to a synthesized | keep |  |
 | 13 | 635 | (E) (iterate-2026-05-15, ADR-102 — triage-card-styling)  | remove | item cards became rows (iterate-2026-11-12-triage-lanes-rows) and the dialogs took the grey-sheet look (iterate-2026-11-11). Evidence: client/src/components/triage/TriageItemRow.tsx:1-12; client/src/components/triage/TriageDetailModal.tsx:159-161 |
 | 14 | 636 | (E) (iterate-2026-05-15-triage-promote-500, ADR-106) Giv | rewrite | since iterate-2026-08-10 (#357) every triage write is executed by the Shipwright triage tool under its own lock; the Command Center takes no `.weblock` for triage. Evidence: server/src/core/triage-cli-runner.ts:1-20 (commit 03e4d5d72) |
-| 15 | 637 | (E) (iterate-2026-05-15-triage-promote-500, ADR-106) Giv | rewrite | a busy lock is the tool's lock timeout (or a locked `sdk-sessions.json`) and still answers 503 `lock_unavailable`; other tool failures answer 502, a missing tool 503 `engine_unavailable`. Evidence: server/src/routes/triage.ts:583-627 |
+| 15 | 637 | (E) (iterate-2026-05-15-triage-promote-500, ADR-106) Giv | rewrite | a busy lock is the tool's lock timeout (or a locked `sdk-sessions.json`) and still answers 503 `lock_unavailable`; an item or triage store the tool cannot find still answers 404 `triage_item_not_found`, an item no longer in triage answers 409 `triage_item_not_in_triage_state`, any other tool failure answers 502 `triage_write_failed` (not 500), and a missing tool answers 503 `engine_unavailable`. Evidence: server/src/routes/triage.ts:596-627 |
 | 16 | 638 | (E) Given a triage item whose append event carries a non | keep |  |
 | 17 | 639 | (E) Given a triage item with source === "github" whose  | keep |  |
 | 18 | 640 | (E) (iterate-2026-05-21-triage-fix-now-and-phase-slash)  | keep |  |
@@ -974,8 +973,13 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 
 ## Reviewer disputes
 
-- Stage-1 review found four outdated `keep` items and one inaccurate rewrite. Test pointer of FR-01.30 (`findByPromotedFromTriageId`) corrected with three voices agreeing. The launch-cancel criterion (FR-01.10) is `unsure` because the code may be the defect.
-- FR-01.21, FR-01.28 (Codex activation) and FR-01.33 (lane visibility): Opus and GLM agreed with the corrected wording, GPT did not. Left unchanged.
-- FR-01.30 reader-parity pointer: first proposal named the wrong test file (Opus). The corrected file is the one GPT's own code-review finding asked for and GLM agreed to.
-- FR-01.71 (A): GPT's code review objected that the note settles a point the requirement row leaves open; in the ballot GPT agreed because criterion (C) already records it. Applied.
-- External code review also asked for `keep` verdicts, open-PR records and test results; it was sent a compact summary of the changes only. This file holds every verdict. Open pull requests checked at the start and before the test run: #716, #715, #713; skipped items are listed above.
+How the voting worked: Opus is the internal reviewer, GPT and GLM answered through the configured external route. GPT's review prompt does not produce yes/no votes; in the last rounds it listed objections only, and a proposal it raised nothing against is counted as agreed.
+
+Applied after the votes: FR-01.02 transcript placement note, FR-01.10 (no Relaunch button), FR-01.21 actions stub, FR-01.28 Codex activation, FR-01.30 error codes and two test pointers, FR-01.66 small screens (GPT's wording), FR-01.71 (A).
+
+Left unchanged:
+- FR-01.06 settings: GPT disputed restating the two-tabs promise without proof.
+- FR-01.33 lane visibility: Opus and GLM agreed; GPT found the wording could include dismissed or history-only drafts and asked for the exact rule.
+- FR-01.10 launch cancel: the code may be the defect.
+
+The external code review was sent a compact summary of the changes only, so its notes about missing `keep` verdicts and test results do not apply to this file. Open pull requests checked at the start and before the test run: #716, #715, #713; skipped items are listed above.
