@@ -3,7 +3,8 @@
  * perimeter before anything starts (assistant-sessions WU 4A1). Runs on a
  * throwaway leads folder in the OS temp folder.
  */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { lstat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -156,5 +157,135 @@ describe("checkLaunchSpec", () => {
     const { LEADWRIGHT_NO_SESSION_HOOK: _drop, ...env } = specReply(fx).env as Record<string, string>;
     const res = await checkLaunchSpec(specReply(fx, { env }), expectation());
     expect(res.ok && res.plan.env.LEADWRIGHT_NO_SESSION_HOOK).toBe(undefined);
+  });
+});
+
+describe("checkLaunchSpec: the optional mcpConfigPath", () => {
+  const mcpFile = () => {
+    const file = path.join(fx.settingsDir, "task-abc123.mcp.json");
+    writeFileSync(file, "{}");
+    return file;
+  };
+
+  // @covers FR-01.10
+  it("keeps today's plan when the reply carries no mcpConfigPath", async () => {
+    const res = await checkLaunchSpec(specReply(fx), expectation());
+    expect(res.ok).toBe(true);
+    if (res.ok) expect("mcpConfigPath" in res.plan).toBe(false);
+  });
+
+  // @covers FR-01.10
+  it("accepts a regular file directly inside the task settings folder and keeps its real path", async () => {
+    const file = mcpFile();
+    const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: file }), expectation());
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.plan.mcpConfigPath).toBe(realpathSync(file));
+      expect(res.plan.extraArgs).toEqual(["--strict-mcp-config", "--setting-sources", "user"]);
+    }
+  });
+
+  // @covers FR-01.10
+  it("refuses a file outside the task settings folder", async () => {
+    const outside = path.join(fx.root, "elsewhere.mcp.json");
+    writeFileSync(outside, "{}");
+    const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: outside }), expectation());
+    expect(res).toMatchObject({ ok: false });
+    if (!res.ok) expect(res.problem).toMatch(/mcpConfigPath .* outside Leadwright's task settings folder/);
+  });
+
+  // @covers FR-01.10
+  it("refuses a file in a sub-folder of the task settings folder", async () => {
+    mkdirSync(path.join(fx.settingsDir, "sub"));
+    const nested = path.join(fx.settingsDir, "sub", "x.mcp.json");
+    writeFileSync(nested, "{}");
+    expect(await checkLaunchSpec(specReply(fx, { mcpConfigPath: nested }), expectation())).toMatchObject({ ok: false });
+  });
+
+  // @covers FR-01.10
+  it.each([
+    ["a folder", (fx0: LeadsFixture) => fx0.settingsDir, /not a regular file/],
+    ["a missing file", (fx0: LeadsFixture) => path.join(fx0.settingsDir, "missing.mcp.json"), /does not exist/],
+      ])("refuses an mcpConfigPath that is %s", async (_n, make, problem) => {
+    const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: make(fx) }), expectation());
+    expect(res).toMatchObject({ ok: false });
+    if (!res.ok) expect(res.problem).toMatch(problem);
+  });
+
+  // @covers FR-01.10
+  it("refuses a link, also one that points at a real file inside the folder", async () => {
+    const real = mcpFile();
+    const link = path.join(fx.settingsDir, "linked.mcp.json");
+    try {
+      symlinkSync(real, link, "file");
+    } catch {
+      return; // no symlink privilege on this Windows account: the lstat rule is the same one settingsPath uses
+    }
+    const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: link }), expectation());
+    expect(res).toMatchObject({ ok: false });
+    if (!res.ok) expect(res.problem).toMatch(/not a regular file/);
+  });
+
+  // @covers FR-01.10
+  it.each([[42], [null], [["a"]], [{}], [true], [""], ["a\nb"]])("refuses a value that is not a plain one-line string: %j", async (value) => {
+    const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: value }), expectation());
+    expect(res).toMatchObject({ ok: false });
+    if (!res.ok) expect(res.problem).toMatch(/mcpConfigPath is not a plain one-line string/);
+  });
+
+  // @covers FR-01.10
+  it("accepts an in-folder file without keeping anything of its content in the plan", async () => {
+    const file = path.join(fx.settingsDir, "task-abc123.mcp.json");
+    writeFileSync(file, '{"token":"SENTINEL-CONTENT"}');
+    const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: file }), expectation());
+    expect(res.ok).toBe(true);
+    expect(JSON.stringify(res)).not.toContain("SENTINEL-CONTENT");
+  });
+  // @covers FR-01.10
+  it("refuses a file that has a second name (hard link) and accepts the same file with one name", async () => {
+    const file = mcpFile();
+    expect(await checkLaunchSpec(specReply(fx, { mcpConfigPath: file }), expectation())).toMatchObject({ ok: true });
+    const second = path.join(fx.settingsDir, "second-name.mcp.json");
+    try {
+      linkSync(file, second);
+    } catch {
+      return; // the platform or folder cannot make a hard link: the injected-lstat case below pins the rule
+    }
+    const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: second }), expectation());
+    expect(res).toMatchObject({ ok: false });
+    if (!res.ok) expect(res.problem).toMatch(/mcpConfigPath .* more than one name/);
+  });
+
+  // @covers FR-01.10
+  it("refuses a link and a file with more than one name, decided from what lstat reports (same on every platform)", async () => {
+    const file = mcpFile();
+    const fake = (extra: { isSymbolicLink?: boolean; nlink?: number }) => async (p: string) => {
+      const real = await lstat(p);
+      if (p !== file) return real;
+      return { isFile: () => real.isFile(), isDirectory: () => real.isDirectory(), isSymbolicLink: () => extra.isSymbolicLink ?? false, nlink: extra.nlink ?? real.nlink };
+    };
+    const linked = await checkLaunchSpec(specReply(fx, { mcpConfigPath: file }), expectation(), { lstat: fake({ isSymbolicLink: true }) });
+    expect(linked).toMatchObject({ ok: false });
+    if (!linked.ok) expect(linked.problem).toMatch(/not a regular file/);
+    const twice = await checkLaunchSpec(specReply(fx, { mcpConfigPath: file }), expectation(), { lstat: fake({ nlink: 2 }) });
+    expect(twice).toMatchObject({ ok: false });
+    if (!twice.ok) expect(twice.problem).toMatch(/more than one name/);
+    // settingsPath and shimPath keep today's checks: a second name on them is not refused.
+    const settingsTwice = await checkLaunchSpec(specReply(fx), expectation(), { lstat: async (p: string) => { const r = await lstat(p); return { isFile: () => r.isFile(), isDirectory: () => r.isDirectory(), isSymbolicLink: () => r.isSymbolicLink(), nlink: p === fx.settingsPath ? 2 : r.nlink }; } });
+    expect(settingsTwice).toMatchObject({ ok: true });
+  });
+
+  // @covers FR-01.10
+  it("refuses a relative path as such, whatever file of that name the server's own folder holds", async () => {
+    const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: "task.mcp.json" }), expectation());
+    expect(res).toMatchObject({ ok: false });
+    if (!res.ok) expect(res.problem).toMatch(/not an absolute path/);
+  });
+  // @covers FR-01.10
+  it("never names the file's content in a refusal", async () => {
+    const file = path.join(fx.root, "secret.mcp.json");
+    writeFileSync(file, '{"token":"SENTINEL-CONTENT"}');
+    const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: file }), expectation());
+    expect(JSON.stringify(res)).not.toContain("SENTINEL-CONTENT");
   });
 });

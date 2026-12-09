@@ -49,6 +49,24 @@ describe("claudeArgv", () => {
     expect(argv.indexOf(plan.firstPromptLine)).toBeLessThan(argv.indexOf("--tools"));
   });
 
+  // @covers FR-01.10
+  it("is byte-identical to today without an mcpConfigPath: the plugin folders are the last arguments", () => {
+    const argv = claudeArgv(plan, SESSION_UUID, "Weekly plan");
+    expect(argv).not.toContain("--mcp-config");
+    expect(argv.slice(-2)).toEqual(["--plugin-dir", plan.pluginDirs[0]]);
+  });
+
+  // @covers FR-01.10
+  it("appends --mcp-config <path> after every existing flag, keeps --strict-mcp-config, and survives a Windows command line", () => {
+    const withMcp = { ...plan, mcpConfigPath: path.join(fx.settingsDir, "some dir", "task.mcp.json") };
+    const argv = claudeArgv(withMcp, SESSION_UUID, "Weekly plan");
+    expect(argv.slice(-2)).toEqual(["--mcp-config", withMcp.mcpConfigPath]);
+    expect(argv.slice(0, -2)).toEqual(claudeArgv(plan, SESSION_UUID, "Weekly plan"));
+    expect(argv.filter((a) => a === "--strict-mcp-config")).toHaveLength(1);
+    expect(claudeArgv(withMcp, SESSION_UUID, "Weekly plan", "resume").slice(-2)).toEqual(["--mcp-config", withMcp.mcpConfigPath]);
+    expect(parseWindowsCommandLine(argsToCommandLine("claude.exe", argv)).slice(1)).toEqual(argv);
+  });
+
   // @covers FR-01.78
   it("passes on the permission mode Leadwright pinned for the launch, and a rule with a space or a comma survives a Windows command line", () => {
     const rule = "Write(C:/Users/some one/a,b/**)";

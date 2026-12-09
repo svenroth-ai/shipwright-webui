@@ -16,7 +16,12 @@
  * Revisions are Leadwright commits on its main branch.
  */
 
-/** The Leadwright commit the vendored schemas and contract were copied from. */
+/**
+ * The Leadwright commit the vendored schemas and contract were copied from. One deliberate exception: the vendored
+ * leadwright-cli-contract.json also carries the optional mcpConfigPath reply field of task-launch-spec (with the
+ * WebUI-first rollout note), added here before Leadwright's own contract has it. The next copy from Leadwright must
+ * bring the same field and wording, or the contract test next to the client fails.
+ */
 export const VENDORED_LEADWRIGHT_REVISION = "51c880e";
 
 /**

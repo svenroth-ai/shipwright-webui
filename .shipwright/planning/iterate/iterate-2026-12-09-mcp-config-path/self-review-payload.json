@@ -1,0 +1,44 @@
+{
+  "items": [
+    {
+      "verdict": "pass",
+      "note": "Optional mcpConfigPath: same path checks as settingsPath, appended as --mcp-config after existing flags, absent = unchanged",
+      "name": "Spec Compliance"
+    },
+    {
+      "verdict": "pass",
+      "note": "Non-string, missing, link, non-regular, outside-folder all refused with named reason; content never read",
+      "name": "Error Handling"
+    },
+    {
+      "verdict": "pass",
+      "note": "Containment by realpath dirname equals real settings folder; lstat rejects links; no content read or logged; strict-mcp-config kept",
+      "name": "Security Basics"
+    },
+    {
+      "verdict": "pass",
+      "note": "Tests assert plan and argv outcomes; absent, valid and each rejection covered; contract mirror test",
+      "name": "Test Quality"
+    },
+    {
+      "verdict": "pass",
+      "note": "One extra lstat and realpath only when the field is present",
+      "name": "Performance Basics"
+    },
+    {
+      "verdict": "pass",
+      "note": "Mirrors shimPath block; files stay in place",
+      "name": "Naming and Structure"
+    },
+    {
+      "verdict": "pass",
+      "note": "Producer is launcher reply, consumer is checkLaunchSpec then claudeArgv; both covered by tests; vendored contract updated",
+      "name": "Affected Boundaries"
+    },
+    {
+      "verdict": "n/a",
+      "note": "No skips added",
+      "name": "Test Hygiene Probe"
+    }
+  ]
+}
