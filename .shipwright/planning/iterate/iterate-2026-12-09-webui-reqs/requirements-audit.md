@@ -6,7 +6,7 @@ This is a one-time snapshot, not a maintained register. Spec checked: `.shipwrig
 
 Requirements (42): keep 25, rewrite 11, rewrite, part unsure 2, skipped (open PR) 1, unsure 3
 
-Criteria (617): keep 486, remove 19, rewrite 93, skipped (open PR) 4, unsure 15
+Criteria (617): keep 486, remove 19, rewrite 90, skipped (open PR) 4, unsure 18
 
 ## How deep a `keep` goes
 
@@ -50,6 +50,12 @@ Every row and criterion was read. Backticked file names and identifiers were che
 
 - `stale-e2e` (possible code defect): The end-to-end test named for the white-card look still asserts cards that no longer exist. Remove or rewrite it? Proposal: Rewrite it for rows in a code unit; the criterion stays until then.
 
+### wording ready to apply (reviewers split)
+
+- `actions-stub`: The 'create actions file' criterion still names the in-repository path. May it say: created in the data folder, and not at all while an actions file already exists in either location? (Opus and GLM agreed to the reworded note, GPT first asked for the fallback to be shown and never confirmed.) Proposal: Apply it.
+- `codex-flip`: A Codex task (without Codextender) turns 'active' as soon as its terminal attaches, whatever its action; the criterion says only plain sessions do. Add that? (Opus and GLM yes; GPT: not shown to be intended, although ADR-309 records it.) Proposal: Apply it.
+- `lane-visibility`: The campaigns lane also shows when there are only draft or dismissed campaigns, while the criterion and requirement say it hides when all are complete. Reword? (Opus and GLM yes; GPT: observed rendering alone does not settle the intent.) Proposal: Apply it.
+
 ## Behaviour with no requirement
 
 - Terminal history is replayed as one screen snapshot (cell state), not as a byte log.
@@ -75,7 +81,7 @@ Every row and criterion was read. Backticked file names and identifiers were che
 | FR-01.29 | rewrite | "If the project's ignore file is missing the pastes folder," -> "For a project that keeps Web UI data in its repository, if the ignore file is missing the pastes folder," \| evidence: server/src/terminal/routes.ts:417-419 |
 | FR-01.30 | keep |  |
 | FR-01.31 | keep |  |
-| FR-01.33 | rewrite, part unsure | "plus a one-click Copy-launch button for the next step." -> "plus a Launch button for the next step that asks for confirmation first."; "hides itself when every campaign is finished or none exist." -> "hides itself when there is no unfinished, draft or dismissed campaign." \| evidence: client/src/components/external/CampaignStepLaunchButton.tsx:1-16; client/src/components/external/CampaignsLane.tsx:46 \| unsure: 'read-only lane' (one write: a draft campaign is started) [Q:campaign-readonly] |
+| FR-01.33 | rewrite, part unsure | "plus a one-click Copy-launch button for the next step." -> "plus a Launch button for the next step that asks for confirmation first." \| evidence: client/src/components/external/CampaignStepLaunchButton.tsx:1-16 \| unsure: 'read-only lane' (one write: a draft campaign is started); 'hides itself when every campaign is finished or none exist' (drafts and dismissed ones keep it) [Q:campaign-readonly, lane-visibility] |
 | FR-01.35 | rewrite | "with other tricky content (tables, inline HTML" -> "with other tricky content (inline HTML" \| evidence: client/src/lib/markdownTiptap.ts:135-152 |
 | FR-01.37 | keep |  |
 | FR-01.38 | skipped (open PR) | an open mobile-app pull request changes this row |
@@ -349,7 +355,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 
 | # | Line | Starts with | Verdict | Change and evidence |
 |---|---|---|---|---|
-| 1 | 509 | (E) Given a project without a .shipwright-webui/actions.jso | rewrite | the file is created in the project's data folder (in the repository only for a project that keeps Web UI data there, FR-01.03), and not at all while an actions file already exists there or as a left-over copy in the repository. Evidence: server/src/external/actions/stub.ts:41-47; server/src/core/project-data-dir.ts:41-45 |
+| 1 | 509 | (E) Given a project without a .shipwright-webui/actions.jso | unsure | [Q:actions-stub] |
 
 ### FR-01.22
 
@@ -423,7 +429,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 21 | 559 | (E) (iterate-2026-05-06 v0.8.2 AC-9) Given the embedded- | keep |  |
 | 22 | 560 | (E) (iterate-2026-05-06 v0.8.2 AC-1) Given the user open | keep |  |
 | 23 | 561 | (E) (iterate-2026-05-08 v0.8.5 AC-3) Given a replay_sta | rewrite | there is no `replay_start`; the client calls `term.reset()` before it writes the snapshot. Evidence: client/src/components/terminal/useReplayDrainGate.ts:212 |
-| 24 | 562 | (E) (iterate-2026-05-08 v0.8.5 AC-4) Given a task in aw | rewrite | the same immediate change to `active` now also applies to Codex tasks that do not run through Codextender, whatever their action. Evidence: server/src/terminal/ws-upgrade-handler.ts:468-479 |
+| 24 | 562 | (E) (iterate-2026-05-08 v0.8.5 AC-4) Given a task in aw | unsure | [Q:codex-flip] |
 | 25 | 563 | (E) (iterate-2026-05-08 v0.8.5 AC-6) Given a task in aw | rewrite | active and idle tasks show Resume, and the Transcript tab no longer exists; see the header button rule under FR-01.02. Evidence: client/src/components/external/mission/MissionTopRow.tsx:49-54 |
 | 26 | 564 | (E) (iterate-2026-05-07 v0.8.3 AC-2 — superseded by v0.8.5 | rewrite | the wrapper is `bg-[#1a1a1a] p-2` without rounded corners, and the banners meet its edges squarely. Evidence: client/src/components/terminal/EmbeddedTerminal.tsx:271 |
 | 27 | 565 | (E) (iterate-2026-05-07 v0.8.3 AC-3) Given the privacy d | rewrite | the shell-prompt paste path is the project's data folder, or `<task.cwd>/.shipwright-webui/pastes/` only for a project that keeps Web UI data in the repository. Evidence: server/src/terminal/data-target.ts:14-27 |
@@ -547,7 +553,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 55 | 677 | (T) Writer newline guard + the two halves composing on a los | remove | the writer and this test file were removed when writes moved to the Shipwright triage tool (#357). Evidence: commit 03e4d5d72 |
 | 56 | 678 | (T) Store-level recovery (union, status-overlay composition, | keep |  |
 | 57 | 679 | (T) F0.5 surface=api — recovery through the real Hono route: | keep |  |
-| 58 | 680 | (T) TS union readAllItems parity with Python over a tracke | rewrite | `triage-write.test.ts` was removed with the writer; the reader parity check is in `server/src/core/triage-store.test.ts`. Evidence: server/src/core/triage-store.test.ts:59; commit 03e4d5d72 |
+| 58 | 680 | (T) TS union readAllItems parity with Python over a tracke | rewrite | `triage-write.test.ts` was removed with the writer; the tracked-plus-outbox parity check is in `server/src/core/triage-store.union.test.ts`. Evidence: server/src/core/triage-store.union.test.ts:215; commit 03e4d5d72 |
 | 59 | 681 | (T) pendingDelivery CLI-parity gate: TS open-items project | keep |  |
 | 60 | 682 | (T) Cross-store atomicity: mock appendFileSync throw → 207 | rewrite | `server/src/routes/triage.test.ts` was removed (#357); the ambiguous-result case is in `server/src/routes/triage-cli-routes.test.ts`. Evidence: server/src/routes/triage-cli-routes.test.ts:211 |
 | 61 | 683 | (T) Promote happy / 409 / 404 / 400 matrix — server/src/rou | rewrite | covered now by `server/src/routes/triage-cli-routes.test.ts` (failure categories and recovered promote). Evidence: server/src/routes/triage-cli-routes.test.ts:136 |
@@ -605,7 +611,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 1 | 744 | (E) Given a registered project with a campaigns dir, when G | keep |  |
 | 2 | 750 | (E) Given a campaign whose campaign.md table says Status= | keep |  |
 | 3 | 754 | (E) (iterate-2026-06-11-campaign-events-projection, MODIFY | keep |  |
-| 4 | 768 | (E) Given ≥1 campaign with done < total, when TaskBoardPa | rewrite | the lane is also shown when there are only draft or dismissed campaigns, or one known only from the completion history that has not yet gone quiet; it is absent only when there is none of these, or the person has hidden the lane. Evidence: client/src/components/external/CampaignsLane.tsx:38-46; client/src/lib/campaignSelectors.ts:36-44 |
+| 4 | 768 | (E) Given ≥1 campaign with done < total, when TaskBoardPa | unsure | [Q:lane-visibility] |
 | 5 | 772 | (E) Given a card's nextPending step, when the user clicks  | rewrite | the Copy launch button was replaced by Launch (step id): after a confirmation the Command Center creates and launches a task with `/shipwright-iterate "<specPath>"` built by the server; it is disabled when there is no launchable step or a run is attached. Evidence: client/src/components/external/CampaignStepLaunchButton.tsx:1-16; server/src/external/launch/campaign-step-branch.ts:188 |
 | 6 | 776 | (E) Given the lane is mounted, when a campaign's status.jso | keep |  |
 | 7 | 778 | (E) Given a malformed / half-written campaign dir, when the  | keep |  |
@@ -965,3 +971,11 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 8 | 2037 | (E) (iterate-2026-12-07-assistant-work-ui) Given a task  | keep |  |
 | 9 | 2038 | (E) (iterate-2026-12-07-assistant-work-ui) Given an assi | keep |  |
 | 10 | 2039 | (E) (iterate-2026-12-07-assistant-work-ui) Given a propo | keep |  |
+
+## Reviewer disputes
+
+- Stage-1 review found four outdated `keep` items and one inaccurate rewrite. Test pointer of FR-01.30 (`findByPromotedFromTriageId`) corrected with three voices agreeing. The launch-cancel criterion (FR-01.10) is `unsure` because the code may be the defect.
+- FR-01.21, FR-01.28 (Codex activation) and FR-01.33 (lane visibility): Opus and GLM agreed with the corrected wording, GPT did not. Left unchanged.
+- FR-01.30 reader-parity pointer: first proposal named the wrong test file (Opus). The corrected file is the one GPT's own code-review finding asked for and GLM agreed to.
+- FR-01.71 (A): GPT's code review objected that the note settles a point the requirement row leaves open; in the ballot GPT agreed because criterion (C) already records it. Applied.
+- External code review also asked for `keep` verdicts, open-PR records and test results; it was sent a compact summary of the changes only. This file holds every verdict. Open pull requests checked at the start and before the test run: #716, #715, #713; skipped items are listed above.
