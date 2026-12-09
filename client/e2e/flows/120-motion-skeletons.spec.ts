@@ -48,10 +48,10 @@ async function watchShift(page: Page, headFlap = false): Promise<void> {
         if (e.hadRecentInput) continue;
         const moved = (e.sources ?? []).map((s) => s.node as Element | undefined).filter((n): n is Element => !!n); // a pseudo-element has no node
         // Only what the title bar's re-wrap itself moves may be left out; a banner, a row, a card or a skeleton block counts.
-        // The head's re-wrap also pushes the body below it (.inbox-body), but ONLY in an entry that names a head node too:
+        // The head's re-wrap also pushes the body below it (.inbox-body) and the Triage tiles (.triage-tile; seen in one run with the head), but ONLY in an entry that names a head node too:
         // a banner above the body moves the body alone, and that counts.
         const inHead = (n: Element) => !!n.closest?.('.page-head, .sw-rail-item');
-        if (flap && moved.some(inHead) && moved.every((n) => inHead(n) || n.matches?.('.inbox-body'))) continue;
+        if (flap && moved.some(inHead) && moved.every((n) => inHead(n) || n.matches?.('.inbox-body, .triage-tile'))) continue;
         w.__cls += e.value;
         const what = (e.sources ?? []).map((s) => (s.node ? `${s.node.tagName}.${String((s.node as HTMLElement).className).slice(0, 40)}` : "?"));
         w.__shifts.push(`${e.value.toFixed(3)} ${what.join(" | ")}`);
