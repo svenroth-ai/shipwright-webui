@@ -17,27 +17,27 @@ import { TriageQuickEdit } from "./TriageQuickEdit";
 import { TriageSnoozeMenu } from "./TriageSnoozeMenu";
 import type { useTriageCardActions } from "./useTriageCardActions";
 
-/* Dark-surface only (the Triage lanes): white text, never place these on a light surface. */
-const PRIMARY_BTN =
-  "inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--color-primary)] px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed";
-const SECONDARY_BTN =
-  "inline-flex h-8 items-center justify-center gap-1 rounded-[var(--radius-button)] bg-white/[0.13] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-white/[0.24] disabled:opacity-50 disabled:cursor-not-allowed";
+/* The Inbox's row buttons (styles/row-card.css): quiet fill, the main one light. */
+const PRIMARY_BTN = "inbox-row-btn is-primary";
+const SECONDARY_BTN = "inbox-row-btn";
 
 interface Props {
   projectId: string;
   item: TriageItem;
   a: ReturnType<typeof useTriageCardActions>;
-  snoozing: boolean;
+  /** A write for this item is on its way. */
+  writing: boolean;
   /** The item's live Fix-now task, when it has one. */
   task?: ExternalTask;
+  onPromote: () => void;
 }
 
-export function TriageCardActions({ projectId, item, a, snoozing, task }: Props) {
-  const blocked = a.writeDisabled || a.dismissing || snoozing;
+export function TriageCardActions({ projectId, item, a, writing, task, onPromote }: Props) {
+  const blocked = a.writeDisabled || a.dismissing || writing;
   const blockedTitle = a.writeDisabled ? a.writeDisabledReason : undefined;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-nowrap items-center justify-end gap-2">
         {task ? (
           <TriageDismissPopover
             itemId={item.id}
@@ -89,7 +89,7 @@ export function TriageCardActions({ projectId, item, a, snoozing, task }: Props)
             )}
             <button
               type="button"
-              onClick={() => a.setPromoteOpen(true)}
+              onClick={onPromote}
               disabled={a.writeDisabled}
               title={blockedTitle}
               className={SECONDARY_BTN}

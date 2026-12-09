@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 
 import { TriageItemRow } from "./TriageItemRow";
+import { TriageActionDialogs } from "./TriageActionDialogs";
 import type { TriageItem } from "../../lib/triageApi";
 
 const dismissMutate = vi.fn(async (_a: { triageId: string; reason: string | null }) => ({ ok: true }));
@@ -70,7 +71,9 @@ function wrap({ children }: { children: ReactNode }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={qc}>
-      <MemoryRouter>{children}</MemoryRouter>
+      <MemoryRouter>
+        <TriageActionDialogs>{children}</TriageActionDialogs>
+      </MemoryRouter>
     </QueryClientProvider>
   );
 }
@@ -97,7 +100,7 @@ describe("TriageItemRow — layout (iterate-2026-11-12-triage-lanes-rows)", () =
     const title = screen.getByTestId(`triage-item-${item.id}-title`);
     expect(title.compareDocumentPosition(sev) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(sev.compareDocumentPosition(id) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(title.parentElement?.className).toContain("[overflow-wrap:anywhere]");
+    expect(title.parentElement?.className).toContain("rowc-title"); // row-card.css wraps anywhere
     // medium = 3, shown as a number in a circle; the word is the tooltip / accessible name
     expect(sev.textContent).toBe("3");
     expect(sev.className).toContain("rounded-full");

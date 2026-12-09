@@ -1,0 +1,57 @@
+/*
+ * triage-page.css — the Triage page around its rows (FR-01.38): the summary
+ * pills with the severity key, the phone's "View and filters" sheet and the tap
+ * targets of the lane heads. The page body itself is the Inbox's
+ * (inbox-detail.css / inbox-cards.css).
+ */
+.inbox-column.triage-column { display: block; }
+
+/* ── summary pills: dark on the photo, the chosen one filled light ───────── */
+.triage-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; min-width: 0; }
+.triage-pills { min-width: 0; }
+.triage-summary-key { flex: none; margin-left: auto; }
+.triage-tile { border: 1px solid rgba(255, 255, 255, .2); background: var(--triage-lane-solid); box-shadow: 0 1px 2px rgb(0 0 0 / .25); color: rgba(255, 255, 255, .88); font-size: 13px; }
+.triage-tile:hover { border-color: rgba(255, 255, 255, .5); }
+.triage-tile[aria-pressed="true"] { border-color: transparent; background: rgba(255, 255, 255, .92); color: #1c1917; }
+.triage-tile:focus-visible { outline: 2px solid rgba(255, 255, 255, .85); outline-offset: 2px; }
+.triage-behind--phone { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border: 1px solid #f79009; border-radius: 9999px; background: #fffaeb; color: #93370d; font-size: 16px; white-space: nowrap; cursor: pointer; }
+
+/* One line that scrolls sideways on a phone or tablet; a fade says there is more. */
+html:not([data-width="expanded"]) .triage-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+html:not([data-width="expanded"]) .triage-summary[data-fade] .triage-pills { mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
+
+html[data-width="compact"] .triage-summary { position: sticky; top: -16px; z-index: 5; margin: -16px -16px 8px; padding: 16px 16px 8px; background: var(--inbox-stone); }
+html[data-width="compact"] .triage-tile { border-color: #d6d3d1; background: #fff; box-shadow: none; color: #1c1917; }
+html[data-width="compact"] .triage-tile[aria-pressed="true"] { border-color: #1c1917; background: #1c1917; color: #fff; }
+html[data-width="compact"] .triage-tile:focus-visible { outline-color: #1c1917; }
+/* The parked hint and the states sit on the light ground. */
+html[data-width="compact"] .triage-column [data-testid="triage-parked-hidden-hint"] { color: #57534e; }
+
+/* ── lane heads and filter chips ─────────────────────────────────────────── */
+html[data-input="touch"] .triage-lane-grip { width: 44px; height: 44px; }
+html[data-input="touch"] .triage-lane-toggle { min-height: 44px; }
+html[data-input="touch"] .triage-column [data-testid="triage-active-filters"] button { position: relative; }
+html[data-input="touch"] .triage-column [data-testid="triage-active-filters"] button::after { content: ""; position: absolute; inset: -12px; }
+
+/* ── tablet header: short labels ─────────────────────────────────────────── */
+html[data-width="medium"] .triage-tools .triage-pre { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── phone header: view button, and its sheet ────────────────────────────── */
+.triage-view-button { position: relative; display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center; border: 1.5px solid var(--color-border); border-radius: var(--radius-button); color: var(--color-text); cursor: pointer; }
+.triage-view-dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 9999px; background: var(--color-primary); }
+.triage-view { display: flex; flex-direction: column; gap: 16px; padding: 4px 20px 16px; }
+.triage-view-label { margin: 0 0 8px; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-muted); }
+.triage-view-label--facet { margin-bottom: 0; }
+.triage-view-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.triage-view-chip { min-height: 44px; padding: 0 16px; border: 1px solid var(--color-border); border-radius: 9999px; font-size: 16px; cursor: pointer; }
+.triage-view-chip[aria-pressed="true"] { border-color: #1c1917; background: #1c1917; color: #fff; }
+.triage-view-sort { display: flex; flex-direction: column; gap: 12px; }
+.triage-view-sort :is(select, button) { min-height: 44px; font-size: 16px; }
+.triage-view-sort button { min-width: 44px; }
+.triage-view-check { display: flex; width: 100%; min-height: 44px; align-items: center; gap: 12px; font-size: 16px; cursor: pointer; }
+.triage-view-box { display: inline-flex; width: 20px; height: 20px; flex: none; align-items: center; justify-content: center; border: 1.5px solid #8e847e; border-radius: 4px; }
+.triage-view-check[aria-checked="true"] .triage-view-box { border-color: var(--color-primary); background: var(--color-primary); color: #fff; }
+.triage-view-count { font-size: 13px; color: var(--color-muted); }
+.triage-view-foot { position: sticky; bottom: 0; display: flex; gap: 12px; padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--color-border); background: var(--color-surface); }
+.triage-view-foot > * { flex: 1; min-height: 44px; justify-content: center; }
+.triage-view-done { display: inline-flex; align-items: center; border-radius: var(--radius-button); background: var(--color-primary); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }

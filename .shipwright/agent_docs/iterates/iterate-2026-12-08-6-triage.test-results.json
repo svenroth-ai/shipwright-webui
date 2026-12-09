@@ -1,0 +1,132 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-08-6-triage",
+    "date": "2026-12-09",
+    "unit": {
+      "status": "passed",
+      "passed": 12692,
+      "skipped": 53,
+      "total": 12745
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 147,
+      "skipped": 3,
+      "total": 150
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Mouse: row actions hidden at rest, shown on hover and focus; a narrow row has three dots",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-triage-devices.spec.ts PASSED"
+        },
+        {
+          "behavior": "Touch: three dots and swipe offer the actions and send nothing; Start campaign is not in the swipe",
+          "disposition": "tested",
+          "evidence": "client/src/components/triage/triageRowActions.test.ts PASSED; client/e2e/flows/119-triage-devices.spec.ts PASSED"
+        },
+        {
+          "behavior": "Details panel level with the list at 1180 and 1440; Escape returns focus to the row",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-triage-devices.spec.ts PASSED"
+        },
+        {
+          "behavior": "Phone and upright tablet: details as bottom sheet; typed reason and edit survive turning",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-triage-devices.spec.ts PASSED"
+        },
+        {
+          "behavior": "Phone: Snooze and Dismiss forms write to the triage file only on their button",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119b-triage-phone-writes.spec.ts PASSED"
+        },
+        {
+          "behavior": "Fix now opens the New Task dialog filled in and no terminal",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-triage-devices.spec.ts PASSED"
+        },
+        {
+          "behavior": "Touch tablet: Snooze from the details opens the shell sheet",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-triage-devices.spec.ts PASSED"
+        },
+        {
+          "behavior": "Touch text, field and target sizes; no sideways overflow",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-triage-devices.spec.ts PASSED"
+        },
+        {
+          "behavior": "A write stays pending until the list reloads, at most 8 s",
+          "disposition": "tested",
+          "evidence": "client/src/hooks/useTriage.pending.test.tsx PASSED"
+        },
+        {
+          "behavior": "A late answer closes neither a newer form nor another finding's details",
+          "disposition": "tested",
+          "evidence": "client/src/components/triage/TriageActionDialogs.test.tsx PASSED; client/src/components/triage/TriageDetailModal.late-write.test.tsx PASSED"
+        },
+        {
+          "behavior": "Focus returns to the finding or the next one after a form or file view closes",
+          "disposition": "tested",
+          "evidence": "client/src/components/triage/triageRowFocus.test.ts PASSED; client/src/components/triage/TriageDetailFileDialog.test.tsx PASSED"
+        },
+        {
+          "behavior": "Dismiss and Resolve form sends the typed reason and shows a refusal",
+          "disposition": "tested",
+          "evidence": "client/src/components/triage/TriageDismissDialog.test.tsx PASSED"
+        },
+        {
+          "behavior": "Phone view sheet and filters; summary pills and severity key",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/mobile-triage-spacing-filters.spec.ts PASSED; client/e2e/flows/119-triage-devices.spec.ts PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 13,
+        "tested": 13,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 10,
+        "covered_acs": 10
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/119 e2e/flows/triage e2e/flows/mobile-triage e2e/flows/118 e2e/flows/inbox- e2e/flows/start-campaign-action --reporter=line,json",
+      "exit_code": 0,
+      "tests_run": 132,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--6\\.shipwright\\runs\\iterate-2026-12-08-6-triage\\surface_verification.log",
+      "timestamp": "2026-12-09T05:58:35.454Z",
+      "attempts": 1
+    },
+    "declared_removals": [
+      {
+        "path": ".shipwright/planning/01-adopted/spec.md",
+        "reason": "Nothing is removed: the FR-01.38 table row is the union of main's Desktop board sentence and this unit's Triage sentence in one line; compared with origin/main the row differs by that one insertion only."
+      },
+      {
+        "path": ".shipwright/planning/iterate/external_code_review_state.json",
+        "reason": "Single-run review marker that every iterate overwrites; the merge keeps this run's values, and the replaced run keeps its own copy in its run folder."
+      },
+      {
+        "path": ".shipwright/planning/iterate/external_review_state.json",
+        "reason": "Single-run review marker that every iterate overwrites; the merge keeps this run's values, and the replaced run keeps its own copy in its run folder."
+      }
+    ]
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-08-6-triage",
+    "commit": "74e563b4f20b8aa94b2d3b533c0f073707d3d860",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

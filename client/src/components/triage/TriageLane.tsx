@@ -30,6 +30,8 @@ interface Props {
   /** Set only for project lanes that can be reordered. */
   reorder?: { onMove: (direction: -1 | 1) => void; canUp: boolean; canDown: boolean };
   projectLabel: (projectId: string) => string | undefined;
+  /** `entryKey` of the entry whose details are open. */
+  selectedKey?: string | null;
   onOpen: (e: TriageEntry) => void;
   onFixNow: (projectId: string, intent: FixNowIntent) => void;
   onNavigateToBoard: (projectId: string) => void;
@@ -43,6 +45,7 @@ export function TriageLane({
   onToggle,
   reorder,
   projectLabel,
+  selectedKey,
   onOpen,
   onFixNow,
   onNavigateToBoard,
@@ -80,7 +83,7 @@ export function TriageLane({
     >
       <div aria-hidden="true" className="h-[3px] w-full" style={{ background: accent }} />
       {showHeader && (
-        <h2 className="triage-lane-head m-0 flex items-center gap-2 px-2 py-2.5 text-base font-semibold text-white/95">
+        <h2 className="triage-lane-head m-0 flex items-center gap-2 px-2 py-2.5 text-base font-semibold text-white/95 pointer-coarse:py-1">
           {reorder ? (
             <button
               type="button"
@@ -103,7 +106,7 @@ export function TriageLane({
               aria-label={`Move project ${g.label} (drag, or use the up and down arrow keys)`}
               title="Drag to reorder projects"
               data-testid={`triage-group-handle-${g.key}`}
-              className="inline-flex h-8 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-white/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white active:cursor-grabbing"
+              className="triage-lane-grip inline-flex h-8 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-white/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white active:cursor-grabbing"
             >
               <GripVertical size={18} aria-hidden="true" />
             </button>
@@ -116,7 +119,7 @@ export function TriageLane({
               onClick={onToggle}
               aria-expanded={!isCollapsed}
               data-testid={`triage-group-toggle-${g.key}`}
-              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+              className="triage-lane-toggle flex min-w-0 flex-1 items-center gap-2 text-left"
             >
               {headInner}
             </button>
@@ -128,19 +131,20 @@ export function TriageLane({
         </h2>
       )}
       {!isCollapsed && (
-        <ul className="m-0 flex list-none flex-col gap-1.5 px-2.5 pb-2.5 pt-0" data-testid={`triage-grid-${g.key}`}>
+        <div role="list" className="flex flex-col gap-1.5 px-2.5 pb-2.5 pt-0 pointer-coarse:gap-2" data-testid={`triage-grid-${g.key}`}>
           {g.entries.map((e) => (
             <TriageItemRow
               key={entryKey(e)}
               projectId={e.projectId}
               item={e.item}
               projectLabel={projectLabel(e.projectId)}
+              selected={selectedKey === entryKey(e)}
               onOpen={() => onOpen(e)}
               onFixNow={onFixNow}
               onNavigateToBoard={onNavigateToBoard}
             />
           ))}
-        </ul>
+        </div>
       )}
     </section>
   );

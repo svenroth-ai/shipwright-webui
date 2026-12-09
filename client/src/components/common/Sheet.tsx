@@ -11,7 +11,7 @@
  */
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 
 import { useWidthClass } from "../../hooks/useWidthClass";
 
@@ -50,12 +50,19 @@ interface Props {
   onOpenAutoFocus?: (e: Event) => void;
 }
 
-function popoverStyle(anchor: HTMLElement): CSSProperties {
+/** Assumed until the popover's own height is measured. */
+const POPOVER_GUESS_PX = 240;
+
+function popoverStyle(anchor: HTMLElement, height: number): CSSProperties {
   const r = anchor.getBoundingClientRect();
   const right = Math.max(8, window.innerWidth - r.right);
-  // Little room below the button (a row near the bottom of a list): open upwards.
-  const below = window.innerHeight - r.bottom;
-  return below < 240 && r.top > below ? { top: "auto", bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, right };
+  const below = window.innerHeight - r.bottom - 12;
+  const above = r.top - 12;
+  // Too tall for the room below the button (a row near the bottom of a list):
+  // open upwards if there is more room there, and never past the screen edge.
+  const up = (height || POPOVER_GUESS_PX) > below && above > below;
+  const maxHeight = `min(70dvh, ${Math.max(up ? above : below, 0)}px)`;
+  return up ? { top: "auto", bottom: window.innerHeight - r.top + 4, right, maxHeight } : { top: r.bottom + 4, right, maxHeight };
 }
 
 export function Sheet({
@@ -77,6 +84,12 @@ export function Sheet({
   const [detent, setDetent] = useState<Detent>(initialDetent);
   const [drag, setDrag] = useState<{ from: number; dy: number } | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const [natural, setNatural] = useState(0);
+  // The content's full height, whatever cap it has at the moment.
+  const measure = useCallback((el: HTMLDivElement | null) => {
+    const inner = el?.querySelector<HTMLElement>(".sw-sheet-body");
+    if (el && inner) setNatural(el.offsetHeight - inner.clientHeight + inner.scrollHeight);
+  }, []);
 
   // Reset during render, so a reopened sheet never paints its previous height.
   const [wasOpen, setWasOpen] = useState(open);
@@ -115,7 +128,7 @@ export function Sheet({
 
   const style: CSSProperties | undefined =
     variant === "popover" && anchorRef?.current
-      ? popoverStyle(anchorRef.current)
+      ? popoverStyle(anchorRef.current, natural)
       : drag && variant === "bottom"
         ? { transform: `translateY(${Math.max(drag.dy, -24)}px)` }
         : undefined;
@@ -125,6 +138,7 @@ export function Sheet({
       <Dialog.Portal>
         <Dialog.Overlay className={`sw-sheet-scrim${variant === "popover" ? " sw-sheet-scrim--clear" : ""}`} />
         <Dialog.Content
+          ref={measure}
           className={`sw-sheet sw-sheet--${variant}`}
           data-detent={compact ? (fit ? "fit" : detent) : undefined}
           data-testid={testId}

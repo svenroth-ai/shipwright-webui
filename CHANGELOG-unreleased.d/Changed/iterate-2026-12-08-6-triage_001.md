@@ -1,0 +1,1 @@
+Triage works on phone and tablet: actions behind a three-dot button and swipe, details beside the list or from the bottom, forms as sheets on a phone; typed reasons survive turning the device (FR-01.38).

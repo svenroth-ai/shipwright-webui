@@ -11,26 +11,31 @@ import { useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Loader2, Pencil } from "lucide-react";
 
+import { useTriageWritePending } from "../../hooks/useSnoozePending";
 import { useAmendTriageItem, useTriageDrift } from "../../hooks/useTriage";
 import type { TriageItem, TriageSeverity } from "../../lib/triageApi";
 import { SEVERITY_VALUES, getComplexity } from "../../lib/triageFilterSort";
+import { DLG_PRIMARY, DLG_SECONDARY } from "./triageDialogStyles";
 
 interface Props {
   projectId: string;
   item: TriageItem;
 }
 
-function Body({ projectId, item, onDone }: Props & { onDone: () => void }) {
+/** `dialog` = the phone / tablet form (FormDialog); else the popover on a card. */
+export function QuickEditForm({ projectId, item, onDone, dialog = false }: Props & { onDone: () => void; dialog?: boolean }) {
   const amend = useAmendTriageItem(projectId);
   const drift = useTriageDrift(projectId);
   const writeDisabled = drift.data?.write?.available === false;
   const writeReason = drift.data?.write?.reason ?? "Triage writing is unavailable.";
+  const pending = useTriageWritePending(projectId, item.id);
   const [initial] = useState(item);
   const [title, setTitle] = useState(item.title);
   const [severity, setSeverity] = useState<TriageSeverity>(item.severity);
   const [error, setError] = useState<string | null>(null);
 
   const save = async () => {
+    if (pending) return;
     setError(null);
     const delta: { title?: string; severity?: TriageSeverity } = {};
     if (title !== initial.title) delta.title = title.trim();
@@ -53,14 +58,19 @@ function Body({ projectId, item, onDone }: Props & { onDone: () => void }) {
   };
 
   const field =
-    "h-8 w-full rounded-[var(--radius-button)] border-[1.5px] border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-sm text-[var(--color-text)]";
+    "pointer-coarse:h-11 pointer-coarse:text-base h-8 w-full rounded-[var(--radius-button)] border-[1.5px] border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-sm text-[var(--color-text)]";
   const label = "grid gap-1 text-[12px] font-semibold uppercase tracking-[0.05em] text-[var(--color-muted)]";
 
   return (
-    <div
-      className="grid max-h-[calc(var(--radix-popover-content-available-height,80vh)-24px)] gap-2.5 overflow-y-auto"
+    <form
+      className={dialog ? undefined : "grid max-h-[calc(var(--radix-popover-content-available-height,80vh)-24px)] gap-2.5 overflow-y-auto"}
       data-testid="triage-quick-edit"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!writeDisabled && title.trim()) void save();
+      }}
     >
+      <div className={dialog ? "triage-dlg-fields" : "contents"}>
       <label className={label}>
         Title
         <input
@@ -113,28 +123,28 @@ function Body({ projectId, item, onDone }: Props & { onDone: () => void }) {
           {error}
         </div>
       )}
-      <div className="flex justify-end gap-2">
+      </div>
+      <div className={dialog ? "triage-dlg-foot" : "flex justify-end gap-2"}>
         <button
           type="button"
           onClick={onDone}
           disabled={amend.isPending}
-          className="h-8 rounded-[var(--radius-button)] px-3 text-sm font-medium text-[var(--color-text)] hover:bg-[var(--color-muted-bg)]"
+          className={dialog ? DLG_SECONDARY : "pointer-coarse:h-11 h-8 rounded-[var(--radius-button)] px-3 text-sm font-medium text-[var(--color-text)] hover:bg-[var(--color-muted-bg)]"}
         >
           Cancel
         </button>
         <button
-          type="button"
-          onClick={() => void save()}
-          disabled={writeDisabled || amend.isPending || !title.trim()}
+          type="submit"
+          disabled={writeDisabled || amend.isPending || pending || !title.trim()}
           title={writeDisabled ? writeReason : undefined}
           data-testid="triage-quick-edit-save"
-          className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--color-primary)] px-3 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+          className={dialog ? DLG_PRIMARY : "pointer-coarse:h-11 inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--color-primary)] px-3 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"}
         >
           {amend.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           Save
         </button>
       </div>
-    </div>
+    </form>
   );
 }
 
@@ -169,7 +179,7 @@ export function TriageQuickEdit({ projectId, item, iconOnly = false }: Props & {
           onClick={(e) => e.stopPropagation()}
           className="z-[70] w-[min(300px,calc(100vw-16px))] rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 shadow-[var(--shadow-card)]"
         >
-          <Body projectId={projectId} item={item} onDone={() => setOpen(false)} />
+          <QuickEditForm projectId={projectId} item={item} onDone={() => setOpen(false)} />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
