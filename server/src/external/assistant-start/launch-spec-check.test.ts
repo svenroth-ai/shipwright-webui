@@ -3,7 +3,8 @@
  * perimeter before anything starts (assistant-sessions WU 4A1). Runs on a
  * throwaway leads folder in the OS temp folder.
  */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { lstat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -205,8 +206,7 @@ describe("checkLaunchSpec: the optional mcpConfigPath", () => {
   it.each([
     ["a folder", (fx0: LeadsFixture) => fx0.settingsDir, /not a regular file/],
     ["a missing file", (fx0: LeadsFixture) => path.join(fx0.settingsDir, "missing.mcp.json"), /does not exist/],
-    ["a relative path", () => "task.mcp.json", /not an absolute path|does not exist/],
-  ])("refuses an mcpConfigPath that is %s", async (_n, make, problem) => {
+      ])("refuses an mcpConfigPath that is %s", async (_n, make, problem) => {
     const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: make(fx) }), expectation());
     expect(res).toMatchObject({ ok: false });
     if (!res.ok) expect(res.problem).toMatch(problem);
@@ -240,6 +240,46 @@ describe("checkLaunchSpec: the optional mcpConfigPath", () => {
     const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: file }), expectation());
     expect(res.ok).toBe(true);
     expect(JSON.stringify(res)).not.toContain("SENTINEL-CONTENT");
+  });
+  // @covers FR-01.10
+  it("refuses a file that has a second name (hard link) and accepts the same file with one name", async () => {
+    const file = mcpFile();
+    expect(await checkLaunchSpec(specReply(fx, { mcpConfigPath: file }), expectation())).toMatchObject({ ok: true });
+    const second = path.join(fx.settingsDir, "second-name.mcp.json");
+    try {
+      linkSync(file, second);
+    } catch {
+      return; // the platform or folder cannot make a hard link: the injected-lstat case below pins the rule
+    }
+    const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: second }), expectation());
+    expect(res).toMatchObject({ ok: false });
+    if (!res.ok) expect(res.problem).toMatch(/mcpConfigPath .* more than one name/);
+  });
+
+  // @covers FR-01.10
+  it("refuses a link and a file with more than one name, decided from what lstat reports (same on every platform)", async () => {
+    const file = mcpFile();
+    const fake = (extra: { isSymbolicLink?: boolean; nlink?: number }) => async (p: string) => {
+      const real = await lstat(p);
+      if (p !== file) return real;
+      return { isFile: () => real.isFile(), isDirectory: () => real.isDirectory(), isSymbolicLink: () => extra.isSymbolicLink ?? false, nlink: extra.nlink ?? real.nlink };
+    };
+    const linked = await checkLaunchSpec(specReply(fx, { mcpConfigPath: file }), expectation(), { lstat: fake({ isSymbolicLink: true }) });
+    expect(linked).toMatchObject({ ok: false });
+    if (!linked.ok) expect(linked.problem).toMatch(/not a regular file/);
+    const twice = await checkLaunchSpec(specReply(fx, { mcpConfigPath: file }), expectation(), { lstat: fake({ nlink: 2 }) });
+    expect(twice).toMatchObject({ ok: false });
+    if (!twice.ok) expect(twice.problem).toMatch(/more than one name/);
+    // settingsPath and shimPath keep today's checks: a second name on them is not refused.
+    const settingsTwice = await checkLaunchSpec(specReply(fx), expectation(), { lstat: async (p: string) => { const r = await lstat(p); return { isFile: () => r.isFile(), isDirectory: () => r.isDirectory(), isSymbolicLink: () => r.isSymbolicLink(), nlink: p === fx.settingsPath ? 2 : r.nlink }; } });
+    expect(settingsTwice).toMatchObject({ ok: true });
+  });
+
+  // @covers FR-01.10
+  it("refuses a relative path as such, whatever file of that name the server's own folder holds", async () => {
+    const res = await checkLaunchSpec(specReply(fx, { mcpConfigPath: "task.mcp.json" }), expectation());
+    expect(res).toMatchObject({ ok: false });
+    if (!res.ok) expect(res.problem).toMatch(/not an absolute path/);
   });
   // @covers FR-01.10
   it("never names the file's content in a refusal", async () => {

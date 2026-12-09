@@ -38,7 +38,7 @@
  *     required with the Bash rule; `extraArgs`
  *     is exactly `--strict-mcp-config --setting-sources user` (pinned: a
  *     Leadwright that widens the perimeter needs a WebUI change first);
- *     `mcpConfigPath` is optional: when present it is a regular file (no symbolic link or junction; a hard link is not detected, the same trust as `settingsPath`)
+ *     `mcpConfigPath` is optional: when present it is an absolute path to a regular file with exactly one name (no symbolic link or junction and no hard link; `settingsPath` keeps its looser check)
  *     directly inside the task settings folder, checked like `settingsPath`, and
  *     is never read here; `--strict-mcp-config` stays, so it is the only MCP
  *     server file a session loads. The WebUI does NOT bound what the servers in that
@@ -98,7 +98,7 @@ export type LaunchSpecCheck = { ok: true; plan: LaunchPlan } | { ok: false; prob
 
 export interface LaunchSpecFsDeps {
   realpath?: (p: string) => Promise<string>;
-  lstat?: (p: string) => Promise<{ isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }>;
+  lstat?: (p: string) => Promise<{ isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean; nlink?: number }>;
   stat?: (p: string) => Promise<{ isDirectory(): boolean }>;
   platform?: NodeJS.Platform;
 }
@@ -196,8 +196,11 @@ export async function checkLaunchSpec(reply: Record<string, unknown>, expect: La
     let mcpConfigPath: string | undefined;
     if (reply.mcpConfigPath !== undefined) {
       const given = plainString(reply.mcpConfigPath, "mcpConfigPath");
+      if (!path.isAbsolute(given)) refuse(`mcpConfigPath '${given}' is not an absolute path`);
       const mcpStat = await lstat(given).catch(() => refuse(`mcpConfigPath '${given}' does not exist`));
       if (mcpStat.isSymbolicLink() || !mcpStat.isFile()) refuse(`mcpConfigPath '${given}' is not a regular file`);
+      // A second name (hard link) could let a writer elsewhere rewrite a file Claude Code runs servers from; only this field is held to it.
+      if (mcpStat.nlink !== undefined && mcpStat.nlink > 1) refuse(`mcpConfigPath '${given}' has more than one name (a hard link)`);
       mcpConfigPath = await real(given, "mcpConfigPath");
       if (!same(path.dirname(mcpConfigPath), settingsDir)) refuse(`mcpConfigPath '${mcpConfigPath}' is outside Leadwright's task settings folder`);
     }

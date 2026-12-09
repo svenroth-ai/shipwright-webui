@@ -62,6 +62,3 @@ scripts/ci/accepted_risks_vendor.json text eol=lf
 
 /.shipwright/agent_docs/iterates/*.test-results.json -text -diff
 shipwright_run_config.json text eol=lf
-
-.shipwright/agent_docs/architecture.md merge=text
-.shipwright/agent_docs/conventions.md merge=text

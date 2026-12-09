@@ -447,7 +447,7 @@ _Source legend per bullet: **(E)** = enrichment.json acceptance_draft; **(T)** =
   it did before.
 - (E) **(iterate-2026-12-09-mcp-config-path)** Given Leadwright's launch
   answer names a tool-server file outside that folder, a folder instead of a
-  file, a link, a missing file or something that is not plain text, when the
+  file, a link, a file with a second name (a hard link), a missing file or something that is not plain text, when the
   start is checked, then it is refused and no terminal is started; the
   Command Center never reads or logs the file's content.
 ### FR-01.11 (folded → FR-01.10) Fork copy-command
