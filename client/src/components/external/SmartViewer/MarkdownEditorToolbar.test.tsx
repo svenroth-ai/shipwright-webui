@@ -1,6 +1,6 @@
 /*
  * MarkdownEditorToolbar.test.tsx — formatting toolbar behavior
- * (iterate-2026-06-04-md-editor-toolbar, FR-01.34 UX completion).
+ * (iterate-2026-06-04-md-editor-toolbar, FR-01.35 UX completion).
  *
  * Uses a real TipTap editor (the spike proved TipTap mounts in jsdom — see
  * markdownTiptap.test.ts) mounted through `useEditor` exactly as the modal does,

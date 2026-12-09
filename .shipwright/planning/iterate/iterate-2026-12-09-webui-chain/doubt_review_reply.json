@@ -1,0 +1,47 @@
+{
+ "stage": "doubt",
+ "gating": "advisory-must-address",
+ "doubts": [
+  {
+   "severity": "high",
+   "lens": "boundary & contract",
+   "claim_under_doubt": "#521 is backed only by browser tests that fake the server",
+   "disproof_attempt": "The listed browser tests replace the watch endpoint; the secret clause is checked by server/src/routes/__tests__/org-watch.test.ts:61, not listed.",
+   "file": "test-chain.md",
+   "what_would_resolve_it": "Addressed: the unit test is listed under #521."
+  },
+  {
+   "severity": "medium",
+   "lens": "boundary & contract",
+   "claim_under_doubt": "#517 refuses the null origin for the terminal connection",
+   "disproof_attempt": "No test sends Origin null to the terminal upgrade.",
+   "file": "test-chain.md",
+   "what_would_resolve_it": "Addressed: #517 is now P."
+  },
+  {
+   "severity": "medium",
+   "lens": "reversibility",
+   "claim_under_doubt": "#131 symlink rule is backed",
+   "disproof_attempt": "Only the guard unit test is listed, and it returns early where a symlink cannot be created.",
+   "file": "test-chain.md",
+   "what_would_resolve_it": "Addressed: #131 is now P and lists the route test."
+  },
+  {
+   "severity": "low",
+   "lens": "boundary & contract",
+   "claim_under_doubt": "#47 rejected before the task is stored",
+   "disproof_attempt": "The create test does not assert nothing was stored.",
+   "file": "test-chain.md",
+   "what_would_resolve_it": "Addressed: #47 is now P."
+  },
+  {
+   "severity": "low",
+   "lens": "hidden coupling",
+   "claim_under_doubt": "no tag was added to give a test a home",
+   "disproof_attempt": "About 20 tags now bind for the first time, mostly FR-01.51.",
+   "file": "test-chain.md",
+   "what_would_resolve_it": "Addressed: record states they were checked for fit; one loose fit named and left."
+  }
+ ],
+ "summary": "Five doubts about whether a listed test checks the criterion; all addressed in the record."
+}

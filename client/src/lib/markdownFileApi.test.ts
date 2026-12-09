@@ -1,5 +1,5 @@
 /*
- * markdownFileApi.test.ts — load + save wrappers (FR-01.34).
+ * markdownFileApi.test.ts — load + save wrappers (FR-01.35).
  * fetch is stubbed directly (no msw) — these are thin transport wrappers.
  */
 

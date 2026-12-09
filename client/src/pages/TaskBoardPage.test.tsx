@@ -53,7 +53,6 @@ describe("TaskBoardPage", () => {
 
   // FR-01.51 — the empty board's "New task" opens the New Task dialog
   // (the plain-session action), never the Intent Wizard.
-  // @covers FR-01.51
   it("empty-state New task opens the New Task dialog", async () => {
     server.use(
       http.get("/api/external/tasks", () => HttpResponse.json({ tasks: [] })),

@@ -88,27 +88,108 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "markdown-editor test headers",
+          "line": 2,
+          "finding": "FR-01.34 left in four markdown-editor file-header comments; it folds into FR-01.33 and the tests are about FR-01.35.",
+          "suggestion": "Change to FR-01.35. Fixed.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/pages/TaskBoardPage.test.tsx",
+          "line": 56,
+          "finding": "The tag now binds a loose fit for the front door requirement.",
+          "suggestion": "Make it a plain comment. Done.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/e2e/flows/markdown-editor.fixtures.ts",
+          "line": 3,
+          "finding": "Header comment still says FR-01.34.",
+          "suggestion": "Change to FR-01.35. Fixed.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-09T04:09:24.123119+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "code-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "6bb171a2f9b5cc378fdd65721ea90626441c123b",
+      "reviewer_notes": "Other hunks are tag, title and comment edits only; no assertion changed; removed file-header tags leave per-test tags; renames match the fold map."
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "boundary & contract",
+          "file": "test-chain.md",
+          "line": null,
+          "finding": "Claim under doubt: #521 is backed only by browser tests that fake the server — The listed browser tests replace the watch endpoint; the secret clause is checked by server/src/routes/__tests__/org-watch.test.ts:61, not listed.",
+          "suggestion": "Addressed: the unit test is listed under #521.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "test-chain.md",
+          "line": null,
+          "finding": "Claim under doubt: #517 refuses the null origin for the terminal connection — No test sends Origin null to the terminal upgrade.",
+          "suggestion": "Addressed: #517 is now P.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "reversibility",
+          "file": "test-chain.md",
+          "line": null,
+          "finding": "Claim under doubt: #131 symlink rule is backed — Only the guard unit test is listed, and it returns early where a symlink cannot be created.",
+          "suggestion": "Addressed: #131 is now P and lists the route test.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "test-chain.md",
+          "line": null,
+          "finding": "Claim under doubt: #47 rejected before the task is stored — The create test does not assert nothing was stored.",
+          "suggestion": "Addressed: #47 is now P.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "test-chain.md",
+          "line": null,
+          "finding": "Claim under doubt: no tag was added to give a test a home — About 20 tags now bind for the first time, mostly FR-01.51.",
+          "suggestion": "Addressed: record states they were checked for fit; one loose fit named and left.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-09T04:05:53.235131+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "doubt-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "9b968cba6370f20e6c126f615282798e6a1c8478"
     },
     "external_code": {
       "review_type": "external_code",
@@ -192,16 +273,18 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "not_run",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-09T03:56:04.373898+00:00",
-      "disposition": "Stage-1 REJECTED: unit spec 'skip and list' - the skipped open-PR test files and their unbound tags were counted, not listed",
-      "recorded_by": "none",
+      "completed_at": "2026-12-09T04:05:38.958332+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
-      "reason_code": "stage-1-rejected"
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "58e36cbaa5ee17f0655fd257fa3cd95fd3b77050"
     },
     "plan_internal": {
       "review_type": "plan_internal",

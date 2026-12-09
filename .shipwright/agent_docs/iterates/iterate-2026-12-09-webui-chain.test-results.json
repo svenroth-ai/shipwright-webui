@@ -1,0 +1,71 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-09-webui-chain",
+    "date": "2026-12-09",
+    "unit": {
+      "status": "passed",
+      "passed": 13740,
+      "skipped": 120,
+      "total": 13860
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [
+      "e2e browser tests not run: host lacks browser libraries"
+    ],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "every requirement keeps the tests that claimed it after the tag clean-up",
+          "disposition": "tested",
+          "evidence": "traceability collector run on base and on this tree: no requirement lost a binding (6,314 to 6,338); invalid tags 74 to 23, 8 of the 23 in open pull request files"
+        },
+        {
+          "behavior": "the changed test files still pass",
+          "disposition": "tested",
+          "evidence": "F0 u9d: client 6018 of 6018, server 6645 passed 53 skipped, installer 292 passed 2 skipped, scripts 785 passed 65 skipped; tsc, lint and e2e typecheck green"
+        },
+        {
+          "behavior": "each criterion listed as backed has a listed test that ran and passed",
+          "disposition": "tested",
+          "evidence": "script over the F0 vitest reports: no backed criterion without a passed non-browser test unless it rests on browser tests only (browser tests not run, host lacks libraries)"
+        }
+      ],
+      "counts": {
+        "testable": 3,
+        "tested": 3,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 3,
+        "covered_acs": 3
+      }
+    },
+    "surface_verification": {
+      "surface": "none",
+      "runner": "",
+      "exit_code": 0,
+      "tests_run": 0,
+      "evidence_path": "",
+      "timestamp": "2026-12-09T04:04:28.267Z",
+      "attempts": 0,
+      "justification": "Only test files and the iterate records changed: tags, test names and comments. No product code, no startable surface.",
+      "reason_code": "test-only"
+    }
+  }
+}

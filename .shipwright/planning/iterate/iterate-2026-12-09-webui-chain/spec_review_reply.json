@@ -1,0 +1,6 @@
+{
+ "stage": "spec-compliance",
+ "verdict": "PASS",
+ "spec_citations": [],
+ "summary": "Final state 58e36cba: per-criterion table, per-file class table, lists of criteria without a test and partly backed, split proposals not applied, missing criteria, zero removals with reasons, open-PR test files listed and untouched, folded ids match the fold map. First pass rejected on the unlisted open-PR files; fixed and passed."
+}

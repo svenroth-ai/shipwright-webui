@@ -1,0 +1,30 @@
+{
+ "section": "U9d chain from requirement to test",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "markdown-editor test headers",
+   "line": 2,
+   "finding": "FR-01.34 left in four markdown-editor file-header comments; it folds into FR-01.33 and the tests are about FR-01.35.",
+   "suggestion": "Change to FR-01.35. Fixed."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/pages/TaskBoardPage.test.tsx",
+   "line": 56,
+   "finding": "The tag now binds a loose fit for the front door requirement.",
+   "suggestion": "Make it a plain comment. Done."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/e2e/flows/markdown-editor.fixtures.ts",
+   "line": 3,
+   "finding": "Header comment still says FR-01.34.",
+   "suggestion": "Change to FR-01.35. Fixed."
+  }
+ ],
+ "notes": "Other hunks are tag, title and comment edits only; no assertion changed; removed file-header tags leave per-test tags; renames match the fold map."
+}
