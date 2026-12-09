@@ -10,8 +10,8 @@ import { useExternalInbox } from "../../hooks/useExternalInbox";
 import { useExternalTasks } from "../../hooks/useExternalTasks";
 import { useProjects } from "../../hooks/useProjects";
 import type { AskToolInboxItem, ExternalTask } from "../../lib/externalApi";
-import { approveItem, fetchAssistantItems, type AssistantItemView, type WatcherAnswerView } from "../../lib/itemsApi";
-import { fetchFoldReminders } from "../../lib/learningsApi";
+import { approveItem, fetchAssistantItems, itemKeys, type AssistantItemView, type WatcherAnswerView } from "../../lib/itemsApi";
+import { fetchFoldReminders, learningKeys } from "../../lib/learningsApi";
 
 export const items = vi.mocked(fetchAssistantItems);
 export const approve = vi.mocked(approveItem);
@@ -54,6 +54,27 @@ export const qcOf = (view: object): QueryClient => clients.get(view)!;
 
 export function renderInbox() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={["/inbox"]}>
+        <InboxPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  clients.set(view, qc);
+  return view;
+}
+
+/**
+ * The Inbox as it is when Leadwright answered BEFORE the rows showed (the usual case): the late slot is then on top and a
+ * watcher's proposal is placed under its question. A late answer (later than the rows) goes below, plain (FR-01.64).
+ */
+export async function renderInboxSettled() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  await Promise.allSettled([
+    qc.prefetchQuery({ queryKey: itemKeys.list, queryFn: fetchAssistantItems }),
+    qc.prefetchQuery({ queryKey: learningKeys.reminders, queryFn: fetchFoldReminders }),
+  ]);
   const view = render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={["/inbox"]}>

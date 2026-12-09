@@ -16,9 +16,9 @@ const project = (id: string) => ({
   lastActive: "",
   settings: { color: "#abc" },
 });
-const projects = vi.hoisted(() => ({ list: [] as unknown[] }));
+const projects = vi.hoisted(() => ({ list: [] as unknown[], loading: false }));
 vi.mock("../hooks/useProjects", () => ({
-  useProjects: () => ({ data: projects.list, isLoading: false, isSuccess: true }),
+  useProjects: () => ({ data: projects.list, isLoading: projects.loading, isSuccess: !projects.loading }),
 }));
 vi.mock("../components/external/ProjectFilterDropdown", () => ({ ProjectFilterDropdown: () => <div /> }));
 vi.mock("../hooks/useProjectActions", () => ({ useProjectActions: () => ({ isLoading: false, data: undefined }) }));
@@ -55,6 +55,7 @@ function ui() {
 describe("TriagePage while its lists load", () => {
   beforeEach(() => {
     localStorage.clear();
+    projects.loading = false;
     projects.list = [project("a")];
     aggregate.value = { entries: [], statuses: [status("a", true)] };
   });
@@ -94,5 +95,24 @@ describe("TriagePage while its lists load", () => {
     aggregate.value = { entries: [], statuses: [status("a", false), status("b", true)] };
     render(ui());
     expect(screen.getByTestId("triage-skeleton")).toBeTruthy();
+  });
+
+  // @covers FR-01.64
+  it("shows a dash, not (0), while the project list itself is still loading (no statuses yet)", () => {
+    projects.loading = true;
+    projects.list = [];
+    aggregate.value = { entries: [], statuses: [] };
+    render(ui());
+    expect(screen.getByTestId("triage-skeleton")).toBeTruthy();
+    expect(screen.getByTestId("triage-header-count").textContent).toBe("(–)");
+  });
+
+  // @covers FR-01.64
+  it("shows dashes again when a scope switch lands on a project that is still loading", () => {
+    projects.list = [project("a"), project("b")];
+    aggregate.value = { entries: [], statuses: [status("a", false), status("b", true)] };
+    render(ui());
+    expect(screen.getByTestId("triage-header-count").textContent).toBe("(–)");
+    expect(screen.getByTestId("triage-tile-open").textContent).toContain("–");
   });
 });

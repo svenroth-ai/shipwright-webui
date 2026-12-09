@@ -47,7 +47,7 @@ describe("Inbox with a slow assistant source", () => {
   });
 
   // @covers FR-01.64
-  it("puts the late answer below the rows, and counts once everything has answered", async () => {
+  it("a watcher's proposal that arrives late is a plain entry below the rows, not placed under its question", async () => {
     const tp = { kind: "terminal_prompt", taskId: "task-7", sessionUuid: "sess-7", taskTitle: "Weekly plan", promptText: "Continue? (y/n)", bestEffort: true };
     vi.mocked(useExternalInbox).mockImplementation(() => ({ data: [tp], isLoading: false }) as never);
     vi.mocked(useExternalTasks).mockImplementation(() => ({ data: [task7], isLoading: false }) as never);
@@ -57,12 +57,24 @@ describe("Inbox with a slow assistant source", () => {
     items.mockImplementation(() => new Promise((r) => { release = r as typeof release; }));
     renderInbox();
     const row = await screen.findByTestId("inbox-session-sess-7");
-    const top = row.getBoundingClientRect().top;
-    release({ items: [{ ...watcherItem(), watcher: null, itemId: "item-late", kind: "card_proposal", reason: "proposed card: X" } as ReturnType<typeof watcherItem>] });
-    await screen.findByTestId("inbox-assistant-item-item-late");
-    expect(row.getBoundingClientRect().top).toBe(top);
-    const late = screen.getByTestId("inbox-assistant-item-item-late");
-    expect(row.compareDocumentPosition(late) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const filterBar = screen.queryByTestId("inbox-filter-bar");
+    release({ items: [watcherItem()] }); // question open, watched task = this session's task: it WOULD pair when early
+    const late = await screen.findByTestId("inbox-assistant-item-item-w");
+    expect(row.contains(late)).toBe(false); // not inside the session group
+    expect(row.compareDocumentPosition(late) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // after the rows
+    expect(screen.queryByTestId("inbox-filter-bar")).toBe(filterBar); // the filter bar did not appear or change
     await waitFor(() => expect(screen.getByTestId("inbox-header-count").textContent).toBe("(2 open)"));
+  });
+
+  // @covers FR-01.64
+  it("with no rows yet and an answer out, says it is checking instead of leaving the body blank", async () => {
+    vi.mocked(useExternalInbox).mockImplementation(() => ({ data: [], isLoading: false }) as never);
+    vi.mocked(useExternalTasks).mockImplementation(() => ({ data: [], isLoading: false }) as never);
+    vi.mocked(useProjects).mockImplementation(() => ({ data: [projA], isLoading: false }) as never);
+    folds.mockImplementation(never);
+    items.mockImplementation(never);
+    renderInbox();
+    await screen.findByTestId("inbox-late-checking");
+    expect(screen.queryByTestId("inbox-empty")).toBeNull();
   });
 });

@@ -38,7 +38,7 @@ const TASKS = [
   task("b", { boardColumn: "in_progress", state: "active", taskStateId: "gone" }),
 ];
 
-function Harness() {
+function Harness({ loading = false }: { loading?: boolean } = {}) {
   const [view, setView] = useState<TaskBoardView>("board");
   const filters = useBoardFilters(TASKS);
   return (
@@ -46,7 +46,7 @@ function Harness() {
       filters={filters}
       onViewChange={setView}
       view={view}
-      isLoading={false}
+      isLoading={loading}
       tasksError={false}
       onRetryTasks={() => {}}
       onClearFilters={filters.clearAllFilters}
@@ -173,5 +173,14 @@ describe("LaneFilterMenu", () => {
     }
     await user.click(screen.getByText("Show all"));
     expect(getLanePrefs().pipelines.hidden).toBe(false);
+  });
+});
+
+describe("PhoneBoard counts while loading", () => {
+  // @covers FR-01.64
+  it("shows dashes on the column switch until the tasks have answered", () => {
+    render(<Harness loading />);
+    const counts = [...document.querySelectorAll(".phone-board-count")].map((n) => n.textContent);
+    expect(counts).toEqual(["–", "–", "–"]);
   });
 });

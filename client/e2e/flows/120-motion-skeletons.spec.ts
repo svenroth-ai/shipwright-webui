@@ -35,8 +35,8 @@ async function slowApi(page: Page): Promise<void> {
 /**
  * Counts layout shift (CLS) from the first frame on. `headFlap` is for ONE width only, 820px touch (board and, since unit 14 landed, Triage):
  * there the title bar's tool row re-wraps endlessly on its own (head 134 <-> 92px, also on origin/main without any
- * skeleton; tracked in follow-ups.md, "From unit 12"). A shift is left out only when it moves that tool
- * row (and what that pushes down); a shift that moves a card, a row or a skeleton block is still counted.
+ * skeleton; tracked in follow-ups.md, "From unit 12"). A shift is left out only when EVERYTHING it moved is on a short
+ * whitelist (title bar, nav rail, pill bars and tiles, the page containers); anything else (banner, row, card, skeleton) counts.
  */
 async function watchShift(page: Page, headFlap = false): Promise<void> {
   await page.addInitScript((flap) => {
@@ -47,9 +47,9 @@ async function watchShift(page: Page, headFlap = false): Promise<void> {
       for (const e of list.getEntries() as unknown as Array<{ hadRecentInput: boolean; value: number; sources?: Array<{ node?: Element }> }>) {
         if (e.hadRecentInput) continue;
         const moved = (e.sources ?? []).map((s) => s.node as Element | undefined).filter((n): n is Element => !!n); // a pseudo-element has no node
-        const inHead = moved.some((n) => !!n.closest?.(".page-head"));
-        const aRow = moved.some((n) => !!n.closest?.('[data-testid^="task-card-"], [data-testid^="triage-item-"], [data-testid^="inbox-card-"], .skel'));
-        if (flap && inHead && !aRow) continue;
+        // Only what the title bar's re-wrap itself moves may be left out; a banner, a row, a card or a skeleton block counts.
+        const pushedByHead = (n: Element) => !!n.closest?.('.page-head, .sw-rail-item, .toggle-pill') || n.matches?.('.page-container, .inbox-body, .triage-summary');
+        if (flap && moved.length > 0 && moved.every(pushedByHead)) continue;
         w.__cls += e.value;
         const what = (e.sources ?? []).map((s) => (s.node ? `${s.node.tagName}.${String((s.node as HTMLElement).className).slice(0, 40)}` : "?"));
         w.__shifts.push(`${e.value.toFixed(3)} ${what.join(" | ")}`);
@@ -134,7 +134,7 @@ for (const [name, viewport, touch] of WIDTHS) {
     test(`${name}: triage: skeleton, then the findings`, async ({ page }) => {
       await slowApi(page);
       await expectLoadThenReady(page, "/triage", "triage-skeleton", page.getByTestId(`triage-item-${CRIT}`), `${name}-triage`, name === "tablet");
-      await expect.poll(() => running(page)).toEqual([]);
+      await expect.poll(() => running(page, name === "tablet")).toEqual([]);
     });
 
     test(`${name}: projects: skeleton, then the gallery`, async ({ page }) => {
@@ -221,27 +221,27 @@ test.describe("phone navigation", { tag: ["@FR-01.64"] }, () => {
   });
 });
 
-test.describe("the shift counter works", { tag: ["@FR-01.64"] }, () => {
-  test.use({ viewport: PHONE, hasTouch: true, isMobile: true, contextOptions: { reducedMotion: "reduce" } });
-  test("a 200px banner that arrives with the data is counted, so a pass means something", async ({ page }) => {
-    await mockInbox(page);
-    await slowApi(page);
-    await watchShift(page);
-    await page.goto("/inbox");
-    const row = page.getByTestId("inbox-card-q-a");
-    await expect(row).toBeVisible({ timeout: 35_000 });
-    await page.waitForTimeout(400);
-    const before = await shift(page);
-    expect(before).toBeLessThan(0.1);
-    await page.evaluate(() => {
-      const banner = document.createElement("div");
-      banner.style.height = "200px";
-      banner.textContent = "late banner";
-      document.querySelector('[data-testid="inbox-list-column"]')!.prepend(banner);
+for (const [label, viewport, flap] of [["phone", PHONE, false], ["820px touch, title-bar exclusion on", TABLET, true]] as const) {
+  test.describe(`the shift counter works (${label})`, { tag: ["@FR-01.64"] }, () => {
+    test.use({ viewport, hasTouch: true, isMobile: viewport === PHONE, contextOptions: { reducedMotion: "reduce" } });
+    test("a 200px banner that arrives with the data is counted, so a pass means something", async ({ page }) => {
+      await mockInbox(page);
+      await slowApi(page);
+      await watchShift(page, flap);
+      await page.goto("/inbox");
+      await expect(page.getByTestId("inbox-card-q-a")).toBeVisible({ timeout: 35_000 });
+      await page.waitForTimeout(400);
+      expect(await shift(page)).toBeLessThan(0.1);
+      await page.evaluate(() => {
+        const banner = document.createElement("div");
+        banner.style.height = "200px";
+        banner.textContent = "late banner";
+        document.querySelector('[data-testid="inbox-list-column"]')!.prepend(banner);
+      });
+      await expect.poll(() => shift(page)).toBeGreaterThan(0.1);
     });
-    await expect.poll(() => shift(page)).toBeGreaterThan(0.1);
   });
-});
+}
 
 test.describe("an error is not a skeleton", { tag: ["@FR-01.64"] }, () => {
   test.use({ viewport: PHONE, hasTouch: true, isMobile: true, contextOptions: { reducedMotion: "reduce" } });

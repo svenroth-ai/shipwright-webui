@@ -61,7 +61,7 @@ describe("ProjectFilterDropdown width (#3)", () => {
 describe("ProjectFilterDropdown task counts (iterate-2026-11-09-triage-polish-r3)", () => {
   // @covers FR-01.30
   it("shows the task count by default and drops it when showCounts is false", () => {
-    expect(renderDropdown().textContent).toMatch(/\d+ tasks?/);
+    expect(renderDropdown().textContent).toMatch(/[\d–]+ tasks?/);
     cleanup();
     expect(renderDropdown({ showCounts: false }).textContent).not.toMatch(/\d+ tasks?/);
   });
@@ -75,5 +75,14 @@ describe("ProjectFilterDropdown controlled mode (iterate-2026-11-18-triage-proje
     expect(btn.textContent).toContain("All projects");
     expect(localStorage.getItem("webui.activeProjectId")).toBe("board-project");
     localStorage.removeItem("webui.activeProjectId");
+  });
+});
+
+describe("ProjectFilterDropdown counts while loading", () => {
+  // @covers FR-01.64
+  it("shows a dash, never a made-up 0, until the task list has answered", () => {
+    const btn = renderDropdown();
+    expect(btn.textContent).toContain("– tasks");
+    expect(btn.textContent).not.toContain("0 tasks");
   });
 });

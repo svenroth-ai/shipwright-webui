@@ -81,7 +81,7 @@ export function ProjectFilterDropdown({
 }: ProjectFilterDropdownProps) {
   const navigate = useNavigate();
   const { data: projects = [] } = useProjects();
-  const { data: tasks = [] } = useExternalTasks();
+  const { data: tasks = [], isLoading: tasksLoading } = useExternalTasks();
   const shared = useProjectFilter();
   const controlled = onChange !== undefined;
   const activeProjectId = controlled ? (value ?? null) : shared.activeProjectId;
@@ -151,7 +151,7 @@ export function ProjectFilterDropdown({
               (iterate-2026-08-13-mission-mobile-visual). */}
           {!fluid && showCounts && (
             <span className="text-[12px] font-normal text-[var(--color-muted)]">
-              {triggerCount} {triggerCount === 1 ? "task" : "tasks"}
+              {tasksLoading ? "–" : triggerCount} {!tasksLoading && triggerCount === 1 ? "task" : "tasks"}
             </span>
           )}
           <ChevronDown
@@ -176,7 +176,7 @@ export function ProjectFilterDropdown({
             label="All projects"
             active={activeProjectId === null}
             onSelect={() => setActiveProjectId(null)}
-            count={showCounts ? tasks.length : undefined}
+            count={showCounts && !tasksLoading ? tasks.length : undefined}
             testId="project-filter-dropdown-item-all"
           />
           {projects.length > 0 && (
@@ -188,7 +188,7 @@ export function ProjectFilterDropdown({
               label={p.name}
               active={activeProjectId === p.id}
               onSelect={() => setActiveProjectId(p.id)}
-              count={showCounts ? (countByProject.get(p.id) ?? 0) : undefined}
+              count={showCounts && !tasksLoading ? (countByProject.get(p.id) ?? 0) : undefined}
               color={
                 p.synthesized
                   ? undefined

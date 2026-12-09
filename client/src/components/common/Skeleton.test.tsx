@@ -34,6 +34,15 @@ describe("skeleton.css under reduced motion", () => {
   });
 
   // @covers FR-01.64
+  it("keeps the gradient OUTSIDE the motion query, so the still blocks stay visible on the ground", () => {
+    const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}\n/, "");
+    expect(outside).toMatch(/\.skel \{[^}]*linear-gradient\(90deg, var\(--skel-base\)[^}]*background-size: 200% 100%/);
+    const inside = css.slice(css.indexOf("@media (prefers-reduced-motion: no-preference)"));
+    expect(inside).not.toMatch(/gradient/);
+    expect(inside).toMatch(/animation: motion-shimmer/);
+  });
+
+  // @covers FR-01.64
   it("never hides a block by default (no opacity 0 / visibility hidden)", () => {
     expect(css).not.toMatch(/opacity\s*:\s*0\b/);
     expect(css).not.toMatch(/visibility\s*:\s*hidden/);

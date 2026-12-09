@@ -18,7 +18,7 @@
  */
 
 import { Skeleton } from "../components/common/Skeleton";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useDetailPanel } from "../hooks/useDetailPanel";
@@ -79,12 +79,16 @@ export default function TriagePage() {
     () => (scopeId === null ? statuses : statuses.filter((s) => s.projectId === scopeId)),
     [statuses, scopeId],
   );
-  // The skeleton stands for the FIRST load of the projects in view, so the rows never jump (FR-01.64). Once rows
-  // have been on screen it never comes back: a project registered later swaps in its rows, not a new skeleton.
-  const listedOnce = useRef(false);
-  const listLoading = !listedOnce.current && scopedStatuses.some((s) => s.isLoading);
-  if (!listLoading && projectsLoaded && projectIds.length > 0) listedOnce.current = true;
-  const counted = (n: number): number | null => (listLoading ? null : n);
+  // The skeleton stands for the FIRST load of the projects in view (and of the project list itself), so the rows never
+  // jump (FR-01.64). Once rows have been on screen it never comes back: a project registered later swaps in its rows.
+  const busy = projectsLoading || scopedStatuses.some((s) => s.isLoading);
+  const [listedOnce, setListedOnce] = useState(false);
+  const listLoading = !listedOnce && busy;
+  useEffect(() => {
+    if (!busy && projectsLoaded && projectIds.length > 0) setListedOnce(true);
+  }, [busy, projectsLoaded, projectIds.length]);
+  // A count is a dash while anything in view still loads (also after a scope switch), never a made-up 0.
+  const counted = (n: number): number | null => (busy ? null : n);
 
   // The lanes follow the user's own project order (drag handle on a lane).
   const groupProjects = useMemo(
