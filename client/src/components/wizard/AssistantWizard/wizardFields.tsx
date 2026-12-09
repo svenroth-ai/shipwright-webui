@@ -119,6 +119,7 @@ export function StageField({ answers, set }: { answers: AssistantWizardAnswers; 
     <div className="aw-row">
       <span className="aw-label">Stage</span>
       <SegmentedControl
+        manual
         label="Stage"
         value={answers.stage}
         onChange={(stage) => set({ stage })}

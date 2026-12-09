@@ -7,6 +7,7 @@ import AssistantPage from "./AssistantPage";
 import { fetchLeadLearnings, fetchLeadsRoster, fetchOrgChart, LeadwrightAbsentError } from "../lib/orgApi";
 import { fetchAssistantControl, fetchAssistantPage, fetchAssistantSkillText, type AssistantPageView } from "../lib/assistantApi";
 import { ApiError } from "../lib/externalApi";
+import { installViewport } from "../test/viewport";
 import { fetchLearningList } from "../lib/learningsApi";
 
 vi.mock("../lib/orgApi", async (importOriginal) => {
@@ -90,6 +91,7 @@ function renderPage(path = "/org/assistants/planner") {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/org/assistants/:assistantId" element={<AssistantPage />} />
+          <Route path="/org" element={<p data-testid="org-route">Org</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -172,6 +174,21 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
   });
 
   // @covers FR-01.71
+  it("on a phone the back arrow leads to the Org page", async () => {
+    const restore = installViewport({ width: 390, touch: true });
+    try {
+      setup();
+      renderPage();
+      const back = await screen.findByTestId("assistant-back");
+      expect(back).toHaveAttribute("aria-label", "Back to Org");
+      fireEvent.click(back);
+      expect(await screen.findByTestId("org-route")).toBeTruthy();
+    } finally {
+      restore();
+    }
+  });
+
+  // @covers FR-01.71
   it("names the settings, gives every setting a working Edit, and heads the page with whom it reports to and steers", async () => {
     setup();
     renderPage();
@@ -191,7 +208,8 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     expect((screen.getByTestId("assistant-skill-edit") as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByTestId("assistant-title").textContent).toBe("Content planner");
     expect(screen.getByText("Reports to you · steers Content writer and Content publisher")).toBeTruthy();
-    expect(screen.getByTestId("assistant-back").getAttribute("aria-label")).toBe("Back to Org");
+    // The way back is a phone control (the next test); a wider screen has the sidebar.
+    expect(screen.queryByTestId("assistant-back")).toBeNull();
     // WU 14D filled the sheet (its items and actions: AssistantWaiting.test.tsx).
     expect(screen.getByTestId("assistant-waiting")).toBeTruthy();
     expect(screen.queryByTestId("assistant-waiting-placeholder")).toBeNull();

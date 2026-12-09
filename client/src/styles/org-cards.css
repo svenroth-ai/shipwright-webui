@@ -18,9 +18,13 @@ html[data-width="compact"] .org-page .rcard2 { padding: 16px; }
 .org-page .rcard2 .id { flex: 1; min-width: 0; }
 .org-page .rcard2 .nm2 { display: block; font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
 html[data-input="touch"] .org-page .rcard2 .nm2 { font-size: 17px; }
-/* A 44px link that takes the height of one line, so the line under the name stays close. */
-html[data-input="touch"] .org-page .rcard2 .nm2 a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; margin-block: -10px; }
+/* A 44px link that grows with a name of two lines, with the line under it (prototype .lead__name). */
+html[data-input="touch"] .org-page .rcard2 .nm2 a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 .org-page .rcard2 .ctl { display: flex; flex: none; align-items: center; gap: 8px; }
+/* A phone: the name has the whole row; chip and switch stand on their own row under it. */
+html[data-width="compact"] .org-page .rcard2 .rh { flex-wrap: wrap; }
+html[data-width="compact"] .org-page .rcard2 .id { flex-basis: calc(100% - 44px); }
+html[data-width="compact"] .org-page .rcard2 .ctl { flex-basis: 100%; padding-left: 44px; }
 .org-page .badge { display: inline-flex; align-items: center; min-height: 24px; padding: 0 12px; border: 1px solid #e7e5e4; border-radius: 999px; background: #f5f5f4; color: #57534e; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .org-page .badge.acc { border-color: #abefc6; background: #ecfdf3; color: #067647; }
 .org-page .badge.warn { border-color: #fedf89; background: #fffaeb; color: #93370d; }
@@ -32,6 +36,8 @@ html[data-input="touch"] .org-page .rcard2 .nm2 a { display: inline-flex; align-
 .org-page .nowline { display: flex; align-items: center; gap: 8px; color: #44403c; }
 .org-page .nowline.attn { color: #93370d; font-weight: 500; }
 .org-page .nowline .pulse { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+/* Resting or unmeasured: a faint dot (prototype .lead__now). */
+.org-page .nowline.idle .pulse { background: #a8a29e; }
 
 /* FR-04.41's beat-register finding under the Now line. */
 .org-page .register-finding { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 12px; border-radius: 8px; }
@@ -63,6 +69,7 @@ html[data-input="touch"] .org-page .stat .k { font-size: 13px; }
 .org-page .thread { padding: 12px; border: 1px solid #e7e5e4; border-radius: 12px; background: #f3f1ee; }
 .org-page .thread-title { margin-bottom: 8px; font-weight: 600; overflow-wrap: anywhere; }
 .org-page .thread-rounds { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.org-page .thread-round + .thread-round { padding-top: 8px; border-top: 1px solid #e7e5e4; }
 .org-page .thread-line { display: flex; align-items: flex-start; gap: 8px; }
 .org-page .thread-line + .thread-line { margin-top: 4px; }
 .org-page .thread-label { flex: none; width: 20px; text-align: center; font-weight: 600; color: #6f6862; }

@@ -42,10 +42,6 @@ import { useOrgRoster } from "../hooks/useOrgRoster";
 import { useOrgThreads } from "../hooks/useOrgThreads";
 import { useWidthClass } from "../hooks/useWidthClass";
 
-// Dark title-bar buttons; `chrome-dark-controls` flips the colour aliases to light.
-const HEAD_BUTTON =
-  "inline-flex items-center justify-center gap-2 rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] px-3 py-1.5 text-[13px] font-medium text-[var(--color-text)] hover:bg-[var(--color-muted-bg,#ede8e1)] pointer-coarse:min-h-[44px] pointer-coarse:text-[14px]";
-
 export default function OrgPage() {
   const presence = useOrgChartPresence();
   const [activityOpen, setActivityOpen] = useState(false);
@@ -74,7 +70,7 @@ export default function OrgPage() {
       to="/org/new-lead"
       state={{ from: "/org" }}
       data-testid="org-new-lead-button"
-      className={`${HEAD_BUTTON}${phone ? " h-11 w-11 !border-0 !px-0" : ""}`}
+      className={phone ? "btn-primary btn-primary--icon-only" : "btn-primary"}
       aria-label={phone ? "New assistant" : undefined}
     >
       <Plus size={phone ? 20 : 16} aria-hidden="true" />
@@ -91,8 +87,8 @@ export default function OrgPage() {
         actionsClassName="chrome-dark-controls"
         actions={
           <div className="flex items-center gap-2">
-            {phone ? null : activity(HEAD_BUTTON)}
-            {phone ? null : lastNight(HEAD_BUTTON)}
+            {phone ? null : activity("btn-outline")}
+            {phone ? null : lastNight("btn-outline")}
             {newAssistant}
           </div>
         }

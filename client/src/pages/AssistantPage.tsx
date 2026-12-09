@@ -34,6 +34,7 @@ import { AssistantFinished } from "../components/org/assistant/AssistantFinished
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useDetailPanel } from "../hooks/useDetailPanel";
+import { useWidthClass } from "../hooks/useWidthClass";
 import { ApiError } from "../lib/externalApi";
 import { assistantKeys, fetchAssistantPage, type AssistantPageView } from "../lib/assistantApi";
 
@@ -105,6 +106,7 @@ export default function AssistantPage() {
   // A failed decision shown here must not follow the person to the Inbox.
   useForgetDecisionFailuresOnLeave();
   const { assistantId = "" } = useParams();
+  const phone = useWidthClass() === "compact";
   const presence = useOrgChartPresence();
   const chart = useOrgChart();
   const known = chart.data && Object.hasOwn(chart.data.leads, assistantId) ? chart.data.leads[assistantId] : undefined;
@@ -120,7 +122,7 @@ export default function AssistantPage() {
         sub={page.data ? subline(page.data) : undefined}
         testId="assistant-header"
         titleTestId="assistant-title"
-        back={{ to: "/org", label: "Back to Org", testId: "assistant-back" }}
+        back={phone ? { to: "/org", label: "Back to Org", testId: "assistant-back" } : undefined}
       />
       <DetailProvider selected={selected} onSelect={setSelected} panel={withPanel ? panel : null}>
         <div className="inbox-body flex min-h-0 flex-1">
@@ -137,7 +139,7 @@ export default function AssistantPage() {
                   Couldn't load your organization: {chart.error instanceof Error ? chart.error.message : "unknown error"}
                 </Note>
               )}
-              {presence === "present" && <AssistantContent page={page} />}
+              {presence === "present" && <AssistantContent key={assistantId} page={page} />}
             </div>
           </div>
           {withPanel && <aside ref={setPanel} className="inbox-panel" data-testid="assistant-detail-panel" />}

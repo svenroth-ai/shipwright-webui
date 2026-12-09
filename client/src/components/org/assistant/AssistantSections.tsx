@@ -20,8 +20,8 @@
 
 import { useOrgRoster } from "../../../hooks/useOrgRoster";
 import { ApiError } from "../../../lib/externalApi";
-import { AssistantItemDialog } from "../../../pages/inbox/AssistantItemDialog";
-import { AssistantItemRow, useOpenAssistantItem } from "../../../pages/inbox/AssistantItems";
+import { AssistantItemDialog } from "../../assistant-items/AssistantItemDialog";
+import { AssistantItemRow, useOpenAssistantItem } from "../../assistant-items/AssistantItemRow";
 import { useAssistantItems } from "../../assistant-items/useAssistantItems";
 import { NowLine } from "../leadNowDisplay";
 import { Sheet, SheetNote } from "./assistantBits";

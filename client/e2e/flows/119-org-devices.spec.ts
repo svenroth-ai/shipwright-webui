@@ -11,6 +11,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
 import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
+import { touchSwipe } from "../helpers/inbox-swipe";
 import { measure } from "../helpers/touch-measure";
 
 const LEADS_ROOT = guardedLeadsRoot();
@@ -123,6 +124,43 @@ test.describe("org on phone, tablet and desktop", () => {
     const cards = await page.getByTestId("lead-card").evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), height: Math.round(r.height) })));
     expect(cards[0]!.top).toBe(cards[1]!.top);
     expect(cards[0]!.height).toBe(cards[1]!.height);
+    await context.close();
+  });
+
+  // @covers FR-01.71
+  test("phone: an assistant's name has its own row above its line, also over two lines", async ({ browser }) => {
+    const { context, page } = await open(browser, "390", "org");
+    const heads = await page.getByTestId("lead-card-header").evaluateAll((els) =>
+      els.map((el) => {
+        const box = (s: string) => el.querySelector(s)!.getBoundingClientRect();
+        const link = box(".nm2 a");
+        const line = box('[data-testid="lead-reports-to"]');
+        return { overlap: link.bottom - line.top, clear: box(".ctl").top - box(".id").bottom };
+      }),
+    );
+    expect(heads).toHaveLength(4);
+    for (const h of heads) {
+      expect(h.overlap).toBeLessThanOrEqual(0.5);
+      expect(h.clear).toBeGreaterThanOrEqual(0);
+    }
+    await context.close();
+  });
+
+  // @covers FR-01.71
+  test("phone: a swipe on a waiting item shows its actions and sends nothing", async ({ browser }) => {
+    const { context, page } = await open(browser, "390", "assistant");
+    const writes: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() !== "GET") writes.push(`${r.method()} ${r.url()}`);
+    });
+    const row = page.getByTestId("inbox-assistant-item-item-1");
+    await touchSwipe(page, row, 234);
+    await expect(row.locator(".swipe-act").first()).toBeVisible();
+    await touchSwipe(page, row, -234);
+    await expect(row.locator(".swipe-act")).toHaveCount(0);
+    await touchSwipe(page, row, -234);
+    await expect(row.locator(".swipe-act").first()).toBeVisible();
+    expect(writes).toEqual([]);
     await context.close();
   });
 

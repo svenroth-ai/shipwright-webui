@@ -51,8 +51,11 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
           tabIndex={o.value === value ? 0 : -1}
           className="sw-seg-item no-touch-halo"
           data-testid={o.testId}
-          disabled={disabled}
-          onClick={() => onChange(o.value)}
+          // aria-disabled, not disabled: a disabled button drops the focus while its choice is being saved.
+          aria-disabled={disabled || undefined}
+          onClick={() => {
+            if (!disabled) onChange(o.value);
+          }}
         >
           {o.label}
         </button>

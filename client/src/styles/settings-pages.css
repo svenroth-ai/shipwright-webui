@@ -95,6 +95,8 @@ html[data-width="compact"] :is(.settings-surface:not(.settings-surface--plain), 
 html[data-width="compact"] .settings-surface > .settings-rows { padding: 0; }
 html[data-width="compact"] :is(.settings-surface:not(.settings-surface--plain), .settings-rows) > * + *,
 .org-card.settings-rows > * + * { border-top: 1px solid var(--color-border); }
+/* On the Org pages the hairline is the one of the neighbouring boxes (.org-rows). */
+.org-card.settings-rows > * + * { border-top-color: #e7e5e4; }
 html[data-width="compact"] .settings-surface > .settings-intro + * { border-top: 0; }
 html[data-width="compact"] .settings-surface > .settings-note { gap: 8px; }
 html[data-width="compact"] .settings-note > * { margin: 0; }

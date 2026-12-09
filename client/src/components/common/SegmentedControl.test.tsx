@@ -34,8 +34,12 @@ describe("SegmentedControl", () => {
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("radio", { name: "Acts" }));
     expect(onChange.mock.calls).toEqual([["acts"]]);
+    screen.getByRole("radio", { name: "Acts" }).focus();
     rerender(<SegmentedControl options={OPTIONS} value="watches" onChange={onChange} label="Mode" manual disabled />);
     fireEvent.click(screen.getByRole("radio", { name: "Acts" }));
     expect(onChange).toHaveBeenCalledTimes(1);
+    // While saving it only says it is disabled, so the focus stays where it was.
+    expect(screen.getByRole("radio", { name: "Acts" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("radio", { name: "Acts" })).toHaveFocus();
   });
 });

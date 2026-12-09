@@ -191,32 +191,32 @@ export function OrgArchivedList() {
       )}
       {open && list.length > 0 && (
         <div className="org-panel">
-        <ul className="org-archived-list org-card org-rows" data-testid="org-archived-list">
-          {list.map((a) => {
-            const mine = busy?.id === a.id ? busy.step : null;
-            return (
-              <li key={a.id} className="org-row" data-testid="org-archived-row" data-assistant={a.id}>
-                <span className="org-archived-name">{a.name}</span>
-                <span className={`ax-stage is-${a.stage}`}>{a.stage}</span>
-                <button
-                  type="button"
-                  className="ax-btn2"
-                  disabled={busy !== null || confirm !== null}
-                  aria-busy={mine !== null}
-                  onClick={() => void start(a)}
-                  data-testid="org-archived-restore"
-                >
-                  {mine === "checking" ? "Checking…" : mine === "restoring" ? "Restoring…" : "Restore"}
-                </button>
-                {errors[a.id] ? (
-                  <span className="org-archived-err" role="alert" data-testid="org-archived-restore-error">
-                    Couldn't restore: {errors[a.id]}
-                  </span>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+          <ul className="org-archived-list org-card org-rows" data-testid="org-archived-list">
+            {list.map((a) => {
+              const mine = busy?.id === a.id ? busy.step : null;
+              return (
+                <li key={a.id} className="org-row" data-testid="org-archived-row" data-assistant={a.id}>
+                  <span className="org-archived-name">{a.name}</span>
+                  <span className={`ax-stage is-${a.stage}`}>{a.stage}</span>
+                  <button
+                    type="button"
+                    className="ax-btn2"
+                    disabled={busy !== null || confirm !== null}
+                    aria-busy={mine !== null}
+                    onClick={() => void start(a)}
+                    data-testid="org-archived-restore"
+                  >
+                    {mine === "checking" ? "Checking…" : mine === "restoring" ? "Restoring…" : "Restore"}
+                  </button>
+                  {errors[a.id] ? (
+                    <span className="org-archived-err" role="alert" data-testid="org-archived-restore-error">
+                      Couldn't restore: {errors[a.id]}
+                    </span>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
       {confirm !== null && (

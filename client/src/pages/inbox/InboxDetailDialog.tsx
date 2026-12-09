@@ -18,7 +18,7 @@ import { MarkdownText } from "../../components/external/MarkdownText";
 import type { ExternalTask, InboxItem } from "../../lib/externalApi";
 import { formatRelativeTime } from "../../lib/formatTime";
 import type { LeadQuestionInboxItem } from "../../lib/leadQuestionApi";
-import { capitalised, DetailFact, DetailHero, type DetailIcon } from "./DetailParts";
+import { capitalised, DetailFact, DetailHero, type DetailIcon } from "../../components/common/DetailParts";
 import { LeadAnswerPanel } from "./InboxCard.LeadQuestion";
 import { InboxResumeButton } from "./InboxResumeButton";
 import { InboxTerminalHonesty } from "./InboxHonesty";
