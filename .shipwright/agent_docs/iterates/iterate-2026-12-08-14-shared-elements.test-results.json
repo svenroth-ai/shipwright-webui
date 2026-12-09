@@ -139,6 +139,10 @@
       {
         "path": "client/src/components/external/SingleSessionRunCard.tsx",
         "reason": "The pill class line of PR 709 is kept and only gains the sw-lane-pill class for the touch size."
+      },
+      {
+        "path": "client/src/styles/org-panels.css",
+        "reason": "The Org card secondary button keeps its 44px minimum height and drops only its own 14px font size, so the shared touch size applies (operator decision 10: same element, same UI)."
       }
     ]
   }

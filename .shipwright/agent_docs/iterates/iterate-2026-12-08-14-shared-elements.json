@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-08-14-shared-elements",
-  "date": "2026-12-09T07:05:59.290904Z",
+  "date": "2026-12-09T07:11:01.946798Z",
   "event_at": "2026-12-09T04:05:16.379244+00:00",
   "type": "change",
   "complexity": "medium",
@@ -113,6 +113,10 @@
     {
       "path": "client/src/components/external/SingleSessionRunCard.tsx",
       "reason": "The pill class line of PR 709 is kept and only gains the sw-lane-pill class for the touch size."
+    },
+    {
+      "path": "client/src/styles/org-panels.css",
+      "reason": "The Org card secondary button keeps its 44px minimum height and drops only its own 14px font size, so the shared touch size applies (operator decision 10: same element, same UI)."
     }
   ],
   "exemptions": {
