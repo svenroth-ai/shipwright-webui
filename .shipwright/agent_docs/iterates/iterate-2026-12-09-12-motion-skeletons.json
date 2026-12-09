@@ -69,7 +69,12 @@
     "timestamp": "2026-12-09T11:30:29.056Z",
     "attempts": 1
   },
-  "declared_removals": [],
+  "declared_removals": [
+    {
+      "path": "client/src/pages/InboxPage.tsx",
+      "reason": "FR-01.64 reshapes the loading lines of the Inbox: unit 11's `away` gate now also covers the skeleton (isLoading) and the late-source flag, the offline note reads the late items too, and the header count shows a dash while loading; every behaviour of unit 11 is kept (InboxPage.offline.test.tsx unchanged and green)."
+    }
+  ],
   "exemptions": {
     "count": 0,
     "items": []
