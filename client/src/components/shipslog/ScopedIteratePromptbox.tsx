@@ -33,6 +33,8 @@ import { FormDialog } from "../common/FormDialog";
 import type { Project } from "../../types";
 
 const DASH = "—";
+/** After this wait the plan card may be closed although the launch has not answered. */
+const LAUNCH_PATIENCE_MS = 30_000;
 /** The scoped-plan fields. No client sizing source → every value is "—" (AC4). */
 const PLAN_FIELDS = ["Complexity", "Affected FRs", "Risk flags", "Est. tests", "Phases"] as const;
 
@@ -50,6 +52,20 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
   // launch that one, not create a second card.
   const created = useRef<{ brief: string; taskId: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A launch that never answers must not trap the person in the card.
+  const [overdue, setOverdue] = useState(false);
+  const patience = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const sentBrief = useRef("");
+  // Card closed or page left while pending: a late answer must not pull the
+  // person to the task or hand a command to the terminal.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      clearTimeout(patience.current);
+    };
+  }, []);
 
   // The focus given on load draws no ring; any focus the person gives (also a
   // tap, where nothing is focused on load) does.
@@ -66,14 +82,35 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
 
   function openPlan() {
     if (brief.trim().length === 0) return;
+    // Back on the card of the pending brief: its answer counts again.
+    if (sending.current) left.current = brief.trim() !== sentBrief.current;
     setError(null);
     setPlanOpen(true);
+  }
+
+  function setCard(next: boolean) {
+    if (!next && sending.current) {
+      if (!overdue) return;
+      left.current = true;
+    }
+    setPlanOpen(next);
+  }
+
+  /** The request answered: a new send is possible again. */
+  function settle() {
+    clearTimeout(patience.current);
+    sending.current = false;
+    setLaunching(false);
+    setOverdue(false);
   }
 
   async function go() {
     const text = brief.trim();
     if (!text || !iterateAction || sending.current) return;
     sending.current = true;
+    sentBrief.current = text;
+    left.current = false;
+    patience.current = setTimeout(() => setOverdue(true), LAUNCH_PATIENCE_MS);
     setLaunching(true);
     setError(null);
     try {
@@ -87,21 +124,23 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
         });
         created.current = { brief: text, taskId: task.taskId };
       }
+      if (left.current) return settle();
       const { taskId } = created.current;
       const { commands } = await launchExternalTask(taskId, {
         actionId: iterateAction.id,
         description: text,
       });
-      writePendingAutoLaunch(taskId, commands);
       void qc.invalidateQueries({ queryKey: ["external-tasks"] });
+      if (left.current) return settle();
+      clearTimeout(patience.current);
+      writePendingAutoLaunch(taskId, commands);
       navigate(`/tasks/${taskId}`);
     } catch (err) {
       // The task is gone: a retry must create a new one, not launch this id again.
       // launchTask throws a plain Error("HTTP <status> <url>: <body>"), no .status.
       if (err instanceof Error && err.message.startsWith("HTTP 404 ")) created.current = null;
       setError(err instanceof Error ? err.message : "Launch failed");
-      setLaunching(false);
-      sending.current = false;
+      settle();
     }
   }
 
@@ -145,10 +184,8 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
         describedBy={null}
         open={planOpen}
         // Escape, overlay, X and the sheet's close all arrive here: none of them
-        // closes the card while a launch is on its way.
-        onOpenChange={(next) => {
-          if (next || !sending.current) setPlanOpen(next);
-        }}
+        // closes the card while a launch is on its way (until it is overdue).
+        onOpenChange={setCard}
         testId="shipslog-plan-card"
         title="New iterate · scoped plan"
         subtitle={`\u201C${brief.trim()}\u201D`}
@@ -203,7 +240,7 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
           </div>
 
           <div className="sl-plan-foot">
-            <button type="button" data-testid="shipslog-plan-cancel" className="btn-outline" disabled={launching} onClick={() => setPlanOpen(false)}>
+            <button type="button" data-testid="shipslog-plan-cancel" className="btn-outline" disabled={launching && !overdue} onClick={() => setCard(false)}>
               Cancel
             </button>
             <button

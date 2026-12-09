@@ -5,15 +5,15 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within, fireEvent } from "@testing-library/react";
+import { act, render, screen, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { setupServer } from "msw/node";
 import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 import { ScopedIteratePromptbox } from "./ScopedIteratePromptbox";
 import { installViewport } from "../../test/viewport";
+import { server } from "../../test/mocks/server";
 import type { Project } from "../../types";
 import type { ResolvedProjectActions } from "../../lib/externalApi";
 
@@ -79,6 +79,11 @@ beforeEach(() => {
   launchMock.mockReset();
   createTaskMock.mockResolvedValue({ taskId: "task-77", sessionUuid: "s", projectId: "p1" });
   launchMock.mockResolvedValue({ task: { taskId: "task-77" }, commands: { copy: "claude ..." } });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  sessionStorage.clear();
 });
 
 describe("ScopedIteratePromptbox", () => {
@@ -189,26 +194,21 @@ describe("ScopedIteratePromptbox", () => {
     const actual = await vi.importActual<typeof import("../../lib/externalApi")>("../../lib/externalApi");
     launchMock.mockImplementation(actual.launchExternalTask);
     createTaskMock.mockResolvedValueOnce({ taskId: "gone" }).mockResolvedValueOnce({ taskId: "fresh" });
-    const server = setupServer(
-      http.post("*/api/external/tasks/:id/launch", ({ params }) => {
-        return params.id === "gone"
+    server.use(
+      http.post("*/api/external/tasks/:id/launch", ({ params }) =>
+        params.id === "gone"
           ? HttpResponse.json({ error: "Task not found" }, { status: 404 })
-          : HttpResponse.json({ commands: {} });
-      }),
+          : HttpResponse.json({ commands: {} }),
+      ),
     );
-    server.listen();
-    try {
-      renderBox();
-      await userEvent.type(screen.getByTestId("shipslog-promptbox-input"), "retry me{Enter}");
-      await userEvent.click(await screen.findByTestId("shipslog-plan-go"));
-      expect(await screen.findByTestId("shipslog-plan-error")).toHaveTextContent("HTTP 404");
-      await userEvent.click(screen.getByTestId("shipslog-plan-go"));
-      expect(await screen.findByTestId("loc")).toHaveTextContent("/tasks/fresh");
-      expect(createTaskMock).toHaveBeenCalledTimes(2);
-      expect(launchMock.mock.calls.map((c) => c[0])).toEqual(["gone", "fresh"]);
-    } finally {
-      server.close();
-    }
+    renderBox();
+    await userEvent.type(screen.getByTestId("shipslog-promptbox-input"), "retry me{Enter}");
+    await userEvent.click(await screen.findByTestId("shipslog-plan-go"));
+    expect(await screen.findByTestId("shipslog-plan-error")).toHaveTextContent("HTTP 404");
+    await userEvent.click(screen.getByTestId("shipslog-plan-go"));
+    expect(await screen.findByTestId("loc")).toHaveTextContent("/tasks/fresh");
+    expect(createTaskMock).toHaveBeenCalledTimes(2);
+    expect(launchMock.mock.calls.map((c) => c[0])).toEqual(["gone", "fresh"]);
   });
 
   // @covers FR-01.38
@@ -239,5 +239,53 @@ describe("ScopedIteratePromptbox", () => {
     } finally {
       restore();
     }
+  });
+
+  /** Fake timers from before the send, so the patience timer is theirs. */
+  async function sendAndHang() {
+    vi.useFakeTimers();
+    let answer: (v: unknown) => void = () => {};
+    launchMock.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    renderBox();
+    const input = screen.getByTestId("shipslog-promptbox-input");
+    fireEvent.change(input, { target: { value: "slow one" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.click(screen.getByTestId("shipslog-plan-go"));
+    await act(() => vi.advanceTimersByTimeAsync(29_000));
+    return () => act(async () => { answer({ commands: {} }); await vi.advanceTimersByTimeAsync(0); });
+  }
+  const pressEscape = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+
+  // @covers FR-01.38
+  it("lets the card be closed after about 30 s without an answer, and still sends only once", async () => {
+    const answer = await sendAndHang();
+    pressEscape();
+    expect(screen.getByTestId("shipslog-plan-cancel")).toBeDisabled();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    fireEvent.click(screen.getByTestId("shipslog-plan-cancel"));
+    expect(screen.queryByTestId("shipslog-plan-card")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("shipslog-promptbox-plan"));
+    expect(screen.getByTestId("shipslog-plan-go")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("shipslog-plan-go"));
+    expect(createTaskMock).toHaveBeenCalledTimes(1);
+    expect(launchMock).toHaveBeenCalledTimes(1);
+    // reopened on the same brief: the late answer is wanted again
+    await answer();
+    expect(screen.getByTestId("loc")).toHaveTextContent("/tasks/task-77");
+  });
+
+  // @covers FR-01.38
+  it("a late answer after the card was closed does not move the person or start the terminal", async () => {
+    const answer = await sendAndHang();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    pressEscape();
+    expect(screen.queryByTestId("shipslog-plan-card")).not.toBeInTheDocument();
+    await answer();
+    expect(screen.queryByTestId("loc")).not.toBeInTheDocument();
+    expect(sessionStorage.length).toBe(0);
+    // answered: sending is possible again, with the task that already exists
+    fireEvent.click(screen.getByTestId("shipslog-promptbox-plan"));
+    expect(screen.getByTestId("shipslog-plan-go")).toBeEnabled();
   });
 });
