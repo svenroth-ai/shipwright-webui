@@ -174,7 +174,7 @@ describe("TriagePage", () => {
     expect(chip).toHaveTextContent("A project behind origin");
     expect(chip.className).toContain("whitespace-nowrap");
     expect(chip.className).not.toContain("rounded-full");
-    expect(screen.getByTestId("triage-tile-open").className).toContain("rounded-full");
+    expect(screen.getByTestId("triage-tile-open").className).toContain("toggle-pill");
     expect(summary).toContainElement(screen.getByTestId("triage-severity-legend"));
   });
 

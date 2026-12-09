@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Unit scope and acceptance criteria implemented; row actions, panel alignment, Escape focus and Fix now covered by spec 119 at four sizes."},
+{"name":"Error Handling","verdict":"pass","note":"Every write form shows the server error and keeps the typed values; pending state blocks a second send until the list reloads."},
+{"name":"Security Basics","verdict":"pass","note":"No new route, field, dependency or HTML injection; Start campaign is not reachable by a swipe."},
+{"name":"Test Quality","verdict":"pass","note":"Unit tests for row actions, dismiss form, focus return and pending window; end-to-end tests for layout, targets, writes and rotation."},
+{"name":"Performance Basics","verdict":"pass","note":"No new polling; summary fit measured by a resize observer; first-load bundle stays below the limit."},
+{"name":"Naming & Structure","verdict":"pass","note":"New files under 300 lines; TriagePage shrank below its baseline; shared primitives extended through props."},
+{"name":"Affected Boundaries","verdict":"n/a","note":"No serialized format changed; the existing triage write bodies are sent unchanged."}
+]}

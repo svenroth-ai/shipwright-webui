@@ -22,11 +22,13 @@
  * explicit `true` suppresses it.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import type { TriageItem, TriageSeverity } from "../../lib/triageApi";
 import { useAmendTriageItem } from "../../hooks/useTriage";
+import { useTriageWritePending } from "../../hooks/useSnoozePending";
+import { useDraft } from "../../lib/useDraft";
 
 const SEVERITY_VALUES: TriageSeverity[] = ["critical", "high", "medium", "low", "info"];
 
@@ -40,6 +42,14 @@ interface TriageAmendFormProps {
   writeDisabledReason?: string;
   onCancel: () => void;
   onSaved: () => void;
+}
+
+/**
+ * What was typed is kept outside the form (`useDraft`): turning a tablet moves
+ * the details between the side panel and the sheet, which rebuilds the form.
+ */
+export function amendDraftKeys(projectId: string, itemId: string): string[] {
+  return ["base", "title", "detail", "severity"].map((f) => `triage-amend:${projectId}:${itemId}:${f}`);
 }
 
 interface AmendDelta {
@@ -71,22 +81,42 @@ export function TriageAmendForm({
   onSaved,
 }: TriageAmendFormProps) {
   const amend = useAmendTriageItem(projectId);
-  const [initialItem] = useState(item);
-  const [title, setTitle] = useState(item.title);
-  const [detail, setDetail] = useState(item.detail);
-  const [severity, setSeverity] = useState<TriageSeverity>(item.severity);
+  const [baseKey, titleKey, detailKey, severityKey] = amendDraftKeys(projectId, item.id);
+  const [base, setBase] = useDraft<string | null>(baseKey, null);
+  const [titleDraft, setTitle] = useDraft<string | null>(titleKey, null);
+  const [detailDraft, setDetail] = useDraft<string | null>(detailKey, null);
+  const [severityDraft, setSeverity] = useDraft<TriageSeverity | null>(severityKey, null);
+  const [atMount] = useState(item);
+  const initialItem: TriageItem = base ? { ...atMount, ...(JSON.parse(base) as AmendDelta) } : atMount;
+  useEffect(() => {
+    if (base === null) setBase(JSON.stringify({ title: atMount.title, detail: atMount.detail, severity: atMount.severity }));
+  }, [base, setBase, atMount]);
+  const title = titleDraft ?? initialItem.title;
+  const detail = detailDraft ?? initialItem.detail;
+  const severity = severityDraft ?? initialItem.severity;
+  const pending = useTriageWritePending(projectId, item.id);
+  const forget = () => {
+    setBase(null);
+    setTitle(null);
+    setDetail(null);
+    setSeverity(null);
+  };
+  const cancel = () => {
+    forget();
+    onCancel();
+  };
   const [error, setError] = useState<string | null>(null);
 
   const discloseTrackedWrite = writesRouteToOutbox !== true;
 
   const onSave = async () => {
     setError(null);
-    if (writeDisabled) return;
+    if (writeDisabled || pending) return;
     const delta = buildDelta(initialItem, title, detail, severity);
     if (Object.keys(delta).length === 0) {
       // Nothing actually changed — Save behaves like Cancel rather than
       // round-tripping a contentless amend the server would 400 on.
-      onCancel();
+      cancel();
       return;
     }
     try {
@@ -96,6 +126,7 @@ export function TriageAmendForm({
         setError(body.message || `Save failed (${result.status}): ${body.error}`);
         return;
       }
+      forget();
       onSaved();
     } catch (err) {
       // Transport failure (server restarted mid-click / non-JSON body):
@@ -116,7 +147,7 @@ export function TriageAmendForm({
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded"
+          className="mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded pointer-coarse:h-11 pointer-coarse:text-base"
           data-testid="triage-amend-title"
         />
       </label>
@@ -125,7 +156,7 @@ export function TriageAmendForm({
         <select
           value={severity}
           onChange={(e) => setSeverity(e.target.value as TriageSeverity)}
-          className="mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded bg-[var(--color-surface)]"
+          className="mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded bg-[var(--color-surface)] pointer-coarse:h-11 pointer-coarse:text-base"
           data-testid="triage-amend-severity"
         >
           {SEVERITY_VALUES.map((s) => (
@@ -141,7 +172,7 @@ export function TriageAmendForm({
           value={detail}
           onChange={(e) => setDetail(e.target.value)}
           rows={4}
-          className="mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded whitespace-pre-wrap"
+          className="mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded whitespace-pre-wrap pointer-coarse:text-base"
           data-testid="triage-amend-detail"
         />
       </label>
@@ -177,9 +208,9 @@ export function TriageAmendForm({
       <div className="flex justify-end gap-2.5">
         <button
           type="button"
-          onClick={onCancel}
+          onClick={cancel}
           disabled={amend.isPending}
-          className="sw-btn h-9 px-4 text-sm font-medium rounded-[var(--radius-button)] border-[1.5px] border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-muted-bg)] transition-colors disabled:opacity-50"
+          className="pointer-coarse:h-11 h-9 px-4 text-sm font-medium rounded-[var(--radius-button)] border-[1.5px] border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-muted-bg)] transition-colors disabled:opacity-50"
           data-testid="triage-amend-cancel"
         >
           Cancel
@@ -187,9 +218,9 @@ export function TriageAmendForm({
         <button
           type="button"
           onClick={onSave}
-          disabled={writeDisabled || amend.isPending || !title.trim()}
+          disabled={writeDisabled || amend.isPending || pending || !title.trim()}
           title={writeDisabled ? writeDisabledReason : undefined}
-          className="sw-btn h-9 px-4 text-sm font-medium rounded-[var(--radius-button)] bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+          className="pointer-coarse:h-11 h-9 px-4 text-sm font-medium rounded-[var(--radius-button)] bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
           data-testid="triage-amend-save"
         >
           {amend.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}

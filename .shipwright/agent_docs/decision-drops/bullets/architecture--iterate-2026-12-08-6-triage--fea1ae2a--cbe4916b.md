@@ -1,0 +1,1 @@
+- **iterate-2026-12-08-6-triage** (2026-12-09): Component — Triage uses the shared row card and details frame; one page-held action form host (components/triage/TriageActionDialogs) and a per-finding pending guard from the mutation cache (hooks/useSnoozePending). → decision_log (ADR via Run-ID: iterate-2026-12-08-6-triage)

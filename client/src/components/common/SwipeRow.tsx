@@ -103,7 +103,7 @@ export function SwipeRow({ leading = [], trailing = [], enabled, testIdBase, chi
                 }}
               >
                 <span aria-hidden="true">{a.icon}</span>
-                <span>{a.label}</span>
+                <span>{a.swipeLabel ?? a.label}</span>
               </button>
             ))}
           </div>

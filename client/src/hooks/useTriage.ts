@@ -9,13 +9,14 @@
 
 import { useCallback } from "react";
 import {
+  type QueryClient,
   useMutation,
   useQueries,
   useQuery,
   useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import { snoozeMutationKey } from "./useSnoozePending";
+import { snoozeMutationKey, triageWriteKey } from "./useSnoozePending";
 import {
   amendTriageItem,
   dismissTriageItem,
@@ -39,6 +40,21 @@ const WRITE_AVAILABILITY_RETRY_MS = 1_000;
 
 const itemsKey = (projectId: string) => ["triage", "items", projectId] as const;
 const countsKey = ["triage", "counts"] as const;
+
+/** The longest a finished write waits for the reloaded list. */
+export const LIST_WAIT_MS = 8_000;
+
+/**
+ * Reloads the project's list. A write returns this, so it counts as pending
+ * until the list shows it; a list request that hangs frees the buttons anyway.
+ */
+function reloadList(qc: QueryClient, projectId: string): Promise<unknown> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    qc.invalidateQueries({ queryKey: itemsKey(projectId) }),
+    new Promise((done) => (timer = setTimeout(done, LIST_WAIT_MS))),
+  ]).finally(() => clearTimeout(timer));
+}
 
 const DEGRADED_ORIGIN: TriageOrigin = { available: false, behind: null };
 
@@ -151,11 +167,12 @@ export function useTriageCounts(opts: { enabled?: boolean } = {}) {
 export function usePromoteTriageItem(projectId: string) {
   const qc = useQueryClient();
   return useMutation<PromoteResult, Error, PromoteBody>({
+    mutationKey: triageWriteKey(projectId, "promote"),
     mutationFn: (body) => promoteTriageItem(projectId, body),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: itemsKey(projectId) });
       void qc.invalidateQueries({ queryKey: countsKey });
       void qc.invalidateQueries({ queryKey: ["external-tasks"] });
+      return reloadList(qc, projectId);
     },
   });
 }
@@ -163,10 +180,11 @@ export function usePromoteTriageItem(projectId: string) {
 export function useDismissTriageItem(projectId: string) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: triageWriteKey(projectId, "dismiss"),
     mutationFn: (body: StatusFlipBody) => dismissTriageItem(projectId, body),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: itemsKey(projectId) });
       void qc.invalidateQueries({ queryKey: countsKey });
+      return reloadList(qc, projectId);
     },
   });
 }
@@ -177,8 +195,8 @@ export function useSnoozeTriageItem(projectId: string) {
     mutationKey: snoozeMutationKey(projectId),
     mutationFn: (body: StatusFlipBody) => snoozeTriageItem(projectId, body),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: itemsKey(projectId) });
       void qc.invalidateQueries({ queryKey: countsKey });
+      return reloadList(qc, projectId);
     },
   });
 }
@@ -199,9 +217,8 @@ export function useTriageDisplayItem(projectId: string, item: TriageItem): Triag
 export function useAmendTriageItem(projectId: string) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: triageWriteKey(projectId, "amend"),
     mutationFn: (body: AmendBody) => amendTriageItem(projectId, body),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: itemsKey(projectId) });
-    },
+    onSuccess: () => reloadList(qc, projectId),
   });
 }

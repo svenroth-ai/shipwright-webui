@@ -144,12 +144,14 @@ describe('shell scroll invariant — the title bar reaches the right edge', () =
     }
   });
 
+  // @covers FR-01.38
   it('every route that renders a title bar bounds its own vertical scroll', () => {
     for (const [page, owners] of Object.entries(TITLE_BAR_ROUTES)) {
       const pagePath = join(PAGES_DIR, page);
       expect(existsSync(pagePath), `registry lists ${page} but it is not on disk`).toBe(true);
       expect(read(pagePath), `${page} is in the title-bar registry but does not render <PageHead`).toMatch(
-        /<PageHead/,
+        // TriagePageHead is the Triage page's own wrapper that renders <PageHead.
+        /<(Triage)?PageHead/,
       );
 
       for (const owner of owners) {

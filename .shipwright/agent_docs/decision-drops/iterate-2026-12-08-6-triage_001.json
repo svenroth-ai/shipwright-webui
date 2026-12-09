@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-08-6-triage",
+  "date": "2026-12-09",
+  "section": "Iterate - change: Triage on phone, tablet and desktop",
+  "title": "Triage action forms are held by the page, not by the row",
+  "context": "Triage was hard to use on touch; rows rebuild or leave while a form is open (campaign mobile-app, unit 6).",
+  "decision": "Rows and details ask one page-level host for Dismiss, Resolve, Snooze, Promote and Edit; a write stays pending per finding until the list reloads, at most 8 s; details are a side panel or bottom sheet as in the Inbox.",
+  "consequences": "Internal architecture, spec, code and doubt reviews and external architecture review passed; external plan and code reviews asked for revisions, fixed or rejected (phone severity key, Resolve is a dismiss, ids repeat across projects only cosmetically).",
+  "rationale": "A form that outlives its row keeps typed text and cannot be sent twice by a rebuilt control.",
+  "rejected": "Row-owned dialogs; a swipe that starts a campaign; an unbounded wait for the reload.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

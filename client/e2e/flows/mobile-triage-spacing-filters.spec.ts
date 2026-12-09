@@ -93,7 +93,7 @@ test.describe("Mobile Triage / detail panel & spacing", () => {
     });
 
     // @covers FR-01.38
-    test("all four action buttons are fully within the dialog/viewport at 375px", async ({ page }) => {
+    test("the action buttons and the More list are fully within the details/viewport at 375px", async ({ page }) => {
       await page.setViewportSize(PHONE_VIEWPORT);
       await page.goto("/triage");
       const card = page.getByTestId("triage-item-trg-mtfl0001");
@@ -105,7 +105,8 @@ test.describe("Mobile Triage / detail panel & spacing", () => {
       const dialogBox = await dialog.boundingBox();
       expect(dialogBox).not.toBeNull();
 
-      for (const testId of ["triage-fix-now", "triage-dismiss", "triage-snooze-menu-trg-mtfl0001", "triage-promote"]) {
+      // FR-01.38: a phone shows "More" and "Fix now"; More lists the rest.
+      for (const testId of ["triage-fix-now", "triage-more"]) {
         const btn = dialog.getByTestId(testId);
         // The dialog body is independently vertically scrollable
         // (overflow-y-auto) and was never part of this bug report — only
@@ -139,6 +140,12 @@ test.describe("Mobile Triage / detail panel & spacing", () => {
         // dispatching the click (PR-review preflight finding).
         await btn.click({ trial: true });
       }
+      await dialog.getByTestId("triage-more").click();
+      for (const testId of ["triage-promote", "triage-snooze", "triage-dismiss", "triage-edit-toggle"]) {
+        const entry = page.getByTestId(testId);
+        await expect(entry).toBeInViewport({ ratio: 1 });
+        await entry.click({ trial: true });
+      }
     });
   });
 
@@ -153,18 +160,18 @@ test.describe("Mobile Triage / detail panel & spacing", () => {
     });
 
     // @covers FR-01.38
-    test("phone (<768px): lanes sit 24px apart and rows are separate bars 6px apart inside a lane", async ({ page }) => {
+    test("phone (<768px): lanes sit 16px apart and rows are separate bars 6px apart inside a lane", async ({ page }) => {
       await page.setViewportSize(PHONE_VIEWPORT);
       await page.goto("/triage");
       const section = page.getByTestId(`triage-group-project:${project.projectId}`);
       await expect(section).toBeVisible({ timeout: 35_000 });
-      // gap-9 max-md:gap-6 on the lane list -> 24px at <768px.
+      // gap-4 on the lane list, as between the Inbox panels.
       const gap = await page
         .getByTestId("triage-open-items")
         .evaluate((el) => parseFloat(getComputedStyle(el).rowGap));
-      expect(gap).toBeCloseTo(24, 0);
+      expect(gap).toBeCloseTo(16, 0);
       // Rows are separate bars inside the lane: 6px between them (gap-1.5).
-      const rows = section.locator("li");
+      const rows = section.getByRole("listitem");
       const firstBox = await rows.nth(0).boundingBox();
       const secondBox = await rows.nth(1).boundingBox();
       expect(firstBox).not.toBeNull();
@@ -173,14 +180,14 @@ test.describe("Mobile Triage / detail panel & spacing", () => {
     });
 
     // @covers FR-01.38
-    test("desktop (>=768px): lanes sit 36px apart", async ({ page }) => {
+    test("desktop (>=768px): lanes sit 16px apart", async ({ page }) => {
       await page.setViewportSize(DESKTOP_VIEWPORT);
       await page.goto("/triage");
       await expect(page.getByTestId(`triage-group-project:${project.projectId}`)).toBeVisible({ timeout: 35_000 });
       const gap = await page
         .getByTestId("triage-open-items")
         .evaluate((el) => parseFloat(getComputedStyle(el).rowGap));
-      expect(gap).toBeCloseTo(36, 0);
+      expect(gap).toBeCloseTo(16, 0);
     });
   });
 
@@ -193,10 +200,11 @@ test.describe("Mobile Triage / detail panel & spacing", () => {
     });
 
     // @covers FR-01.30
-    test("phone (<768px): the filter menu opens fully inside the viewport", async ({ page }) => {
+    test("phone (<768px): the view sheet and its filters lie fully inside the viewport", async ({ page }) => {
       await page.setViewportSize(PHONE_VIEWPORT);
       await page.goto("/triage");
-      const trigger = page.getByTestId("triage-filter-menu-trigger");
+      // FR-01.38: a phone has one "View and filters" button and a sheet.
+      const trigger = page.getByTestId("triage-view-button");
       await expect(trigger).toBeVisible({ timeout: 35_000 });
       await trigger.click();
       const item = page.getByTestId("triage-filter-severities-medium");

@@ -32,6 +32,10 @@ interface Props {
   actions: readonly RowAction[];
   /** The actions a swipe to the right shows; a swipe to the left shows the others. */
   leading: readonly string[];
+  /** The actions a swipe to the left shows; without it, all that are not `leading`. */
+  trailing?: readonly string[];
+  /** No three-dot button (an entry that takes no action). */
+  noMenu?: boolean;
   /** The mouse buttons. */
   zone: ReactNode;
   /** Chip, title and any text under them. */
@@ -43,7 +47,7 @@ interface Props {
   dataAttrs?: Record<`data-${string}`, string>;
 }
 
-export function RowCard({ idPrefix, rowKey, testId, className, selected, onOpen, menuLabel, actions, leading, zone, main, meta, foot, describedBy, dataAttrs }: Props) {
+export function RowCard({ idPrefix, rowKey, testId, className, selected, onOpen, menuLabel, actions, leading, trailing, noMenu, zone, main, meta, foot, describedBy, dataAttrs }: Props) {
   const mouse = useInputMode() === "mouse";
   const phone = useWidthClass() === "compact";
   const showZone = mouse && !phone && actions.length > 0;
@@ -68,6 +72,8 @@ export function RowCard({ idPrefix, rowKey, testId, className, selected, onOpen,
       aria-describedby={describedBy}
       {...dataAttrs}
       onClick={(e) => {
+        // A popover rendered elsewhere still bubbles its clicks up to the row.
+        if (!e.currentTarget.contains(e.target as Node)) return;
         if ((e.target as HTMLElement).closest(NO_OPEN)) return;
         // Dragging across the row's text to select it must not open the details.
         const sel = window.getSelection();
@@ -79,7 +85,7 @@ export function RowCard({ idPrefix, rowKey, testId, className, selected, onOpen,
         enabled={!mouse}
         testIdBase={`${idPrefix}-${rowKey}`}
         leading={actions.filter((a) => leading.includes(a.id))}
-        trailing={actions.filter((a) => !leading.includes(a.id))}
+        trailing={actions.filter((a) => (trailing ? trailing.includes(a.id) : !leading.includes(a.id)))}
       >
         <div className="rowc-card">
           <div className="rowc-in">
@@ -90,9 +96,11 @@ export function RowCard({ idPrefix, rowKey, testId, className, selected, onOpen,
               </div>
             )}
             <div className="rowc-meta">{meta}</div>
-            <div className="rowc-more" data-no-open>
-              <RowMoreMenu label={menuLabel} actions={menu} testIdBase={`${idPrefix}-${rowKey}`} />
-            </div>
+            {!noMenu && (
+              <div className="rowc-more" data-no-open>
+                <RowMoreMenu label={menuLabel} actions={menu} testIdBase={`${idPrefix}-${rowKey}`} />
+              </div>
+            )}
             {foot && <div className="rowc-foot">{foot}</div>}
           </div>
         </div>
