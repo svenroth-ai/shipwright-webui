@@ -1,0 +1,79 @@
+{
+  "run_id": "iterate-2026-12-09-triage-reader-parity",
+  "date": "2026-12-09T07:04:04.522660Z",
+  "event_at": "2026-12-09T04:05:16.379244+00:00",
+  "type": "change",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/triage-reader-parity",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-09-triage-reader-parity",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "an append whose status is missing, null or unknown reads as triage",
+        "disposition": "tested",
+        "evidence": "server/src/core/triage-store.tolerance.test.ts::an append with status ... reads as triage + an append without a status reads as triage PASSED"
+      },
+      {
+        "behavior": "a status event with an unknown status is skipped whole",
+        "disposition": "tested",
+        "evidence": "server/src/core/triage-store.tolerance.test.ts::a status event with an unknown status is skipped whole PASSED"
+      },
+      {
+        "behavior": "valid records behind a damaged prefix are recovered",
+        "disposition": "tested",
+        "evidence": "server/src/core/triage-store.tolerance.test.ts::recovers the valid records behind a damaged prefix PASSED + triage-recovery fixture parity PASSED"
+      },
+      {
+        "behavior": "an object nested in the wreckage is not turned into a record",
+        "disposition": "tested",
+        "evidence": "server/src/core/triage-store.tolerance.test.ts::does not turn an object nested in the wreckage into a record + isTriageRecord/splitRecords predicate tests PASSED"
+      },
+      {
+        "behavior": "the reader agrees with the real Python tool on the committed fixtures",
+        "disposition": "tested",
+        "evidence": "server/src/core/triage-contract.test.ts + triage-store.recovery.test.ts parity gates PASSED (fixtures regenerated from the real triage_cli.py)"
+      },
+      {
+        "behavior": "the two local agent views stay tracked so the PR-review selftest passes",
+        "disposition": "tested",
+        "evidence": "scripts/ci/tests/test_pr_review_generated.py PASSED (pytest, files tracked)"
+      },
+      {
+        "behavior": "Triage page keeps working",
+        "disposition": "tested",
+        "evidence": "F0.5 web: triage-amend + triage-deferred-envelope 4/4 PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 7,
+      "tested": 7,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 1,
+      "covered_acs": 1
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/triage-amend.spec.ts e2e/flows/triage-deferred-envelope.spec.ts",
+    "exit_code": 0,
+    "tests_run": 4,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\triage-reader-parity\\.shipwright\\runs\\iterate-2026-12-09-triage-reader-parity\\surface_verification.log",
+    "timestamp": "2026-12-09T07:03:36.598Z",
+    "attempts": 1,
+    "run_id": "iterate-2026-12-09-triage-reader-parity"
+  },
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_public_api"
+  ]
+}
