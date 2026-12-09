@@ -87,12 +87,12 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span className="[overflow-wrap:anywhere]">{shown}</span>
           {line.folded && (
-            <span className="org-tag" data-testid={`assistant-learned-folded-${n}`}>
+            <span className="ax-state is-idle" data-testid={`assistant-learned-folded-${n}`}>
               folded
             </span>
           )}
           {!line.valid && (
-            <span className="org-tag" data-testid={`assistant-learned-unread-${n}`}>
+            <span className="ax-state is-idle" data-testid={`assistant-learned-unread-${n}`}>
               not read
             </span>
           )}

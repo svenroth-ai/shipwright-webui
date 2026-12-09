@@ -72,7 +72,7 @@ const overflow = (page: Page) =>
 /** Clipped single-line labels: a control whose text is wider than its box. */
 const clippedLabels = (page: Page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>(".org-stack button, .org-stack .org-tag, .org-stack .badge")]
+    [...document.querySelectorAll<HTMLElement>(".org-stack button, .org-stack .ax-state, .org-stack .badge")]
       .filter((el) => el.checkVisibility() && (el.textContent ?? "").trim() !== "" && el.scrollWidth > el.clientWidth + 1)
       .map((el) => el.textContent ?? ""),
   );
@@ -181,6 +181,20 @@ test.describe("org on phone, tablet and desktop", () => {
       await expect(page.getByTestId("inbox-assistant-item-title-item-1")).toBeFocused();
       await context.close();
     }
+  });
+
+  // @covers FR-01.71
+  test("1440: a page state is a panel, not a white card on the photo; settings rows are the Settings page's rows", async ({ browser }) => {
+    const { context, page } = await open(browser, "1440", "assistant");
+    await expect(page.getByTestId("assistant-settings").locator(".org-card")).toHaveClass(/settings-rows/);
+    await expect(page.getByTestId("assistant-setting").nth(1)).toHaveCSS("border-top-width", "1px");
+    await expect(page.getByTestId("assistant-setting").nth(1)).toHaveCSS("padding-left", "16px");
+    await page.goto("/org/assistants/nobody");
+    const note = page.locator(".org-note");
+    await expect(note).toBeVisible();
+    await expect(note).not.toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(note).not.toHaveCSS("color", "rgb(28, 25, 23)");
+    await context.close();
   });
 
   // @covers FR-01.71

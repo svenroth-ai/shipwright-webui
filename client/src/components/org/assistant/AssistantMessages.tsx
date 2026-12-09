@@ -32,7 +32,7 @@ function directionText(message: AssistantMessageView, id: string): string {
 function MessageRow({ message, id }: { message: AssistantMessageView; id: string }) {
   return (
     <div className="org-row ax-message" data-testid={`assistant-message-${message.id}`} data-state={message.state} data-direction={message.fromId === id ? "sent" : "received"}>
-      <span className="org-tag">{STATE_WORDS[message.state]}</span>
+      <span className="ax-state is-idle">{STATE_WORDS[message.state]}</span>
       <span className="org-row-main font-medium">
         Message {directionText(message, id)}
         {message.about !== null && <span className="org-muted font-normal"> about {message.about}</span>}

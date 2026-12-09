@@ -28,7 +28,7 @@ export function AssistantWakeNow({ id }: { id: string }) {
     <div className="org-rows" data-testid="assistant-wake-now">
       {open.map(({ task, status }) => (
         <div key={task.taskId} className="org-row" data-testid={`assistant-wake-${task.taskId}`} data-status={status}>
-          <span className={status === "stuck" ? "org-tag is-warn" : "org-tag"}>{status === "stuck" ? "stuck" : "wake"}</span>
+          <span className={status === "stuck" ? "ax-state is-warn" : "ax-state is-idle"}>{status === "stuck" ? "stuck" : "wake"}</span>
           <span className="[overflow-wrap:anywhere]">{WORDS[status]}</span>
           {status === "running" && (
             <Link className="ax-btn2" to={`/tasks/${task.taskId}`} data-testid={`assistant-wake-terminal-${task.taskId}`}>

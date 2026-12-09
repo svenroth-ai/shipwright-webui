@@ -30,7 +30,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
 
   const onKeyDown = (e: KeyboardEvent) => {
     const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-    if (!step || options.length === 0) return;
+    if (!step || disabled || options.length === 0) return;
     e.preventDefault();
     const radios = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? []);
     const focused = manual ? radios.indexOf(document.activeElement as HTMLButtonElement) : -1;

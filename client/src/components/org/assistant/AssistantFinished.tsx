@@ -30,7 +30,7 @@ function OutputRow({ output }: { output: AssistantOutputView }) {
   return (
     <div className="org-row" data-testid="assistant-finished-row" data-output-id={output.id}>
       <span className="org-meta">{dateText(output.at)}</span>
-      <span className={rejected ? "org-tag" : "org-tag is-ok"}>{output.status}</span>
+      <span className={rejected ? "ax-state is-idle" : "ax-state is-ok"}>{output.status}</span>
       <span className="org-row-main" title={output.ref ?? undefined}>
         {output.name}
         {output.ref !== null && ` · ${output.ref}`}

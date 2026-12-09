@@ -174,7 +174,7 @@ export function AssistantSettings({ view }: { view: AssistantPageView }) {
   const watches = view.stage === "watches";
   const open = (group: SettingsGroup) => () => setEditing(group);
   return (
-    <Sheet title="Settings" caption="each Edit opens that wizard step" testId="assistant-settings">
+    <Sheet title="Settings" caption="each Edit opens that wizard step" testId="assistant-settings" rows="settings-rows">
       <Row label="Wakes" value={wakeText(view.wake)} edit="wakes" onEdit={open("wake-output")} />
       <Row label="Hands on" value={<b>{view.output}</b>} edit="hands on" onEdit={open("wake-output")} />
       <Row

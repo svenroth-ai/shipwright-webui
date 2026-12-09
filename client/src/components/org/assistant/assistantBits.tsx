@@ -6,7 +6,8 @@
  * disabled placeholder, which a keyboard could not reach.
  * `Sheet` is the Org panel (org-panels.css): a dark panel with its heading and
  * one light card of hairline rows. `bare` leaves out the card, for content that
- * brings its own cards (the Inbox rows).
+ * brings its own cards (the Inbox rows); `rows` names another hairline-row
+ * class (the Settings page's).
  */
 
 import type { ReactNode } from "react";
@@ -21,14 +22,14 @@ export function EditButton({ ariaLabel, testId, onClick }: { ariaLabel: string; 
   );
 }
 
-export function Sheet({ title, caption, testId, bare = false, children }: { title: string; caption?: ReactNode; testId: string; bare?: boolean; children: ReactNode }) {
+export function Sheet({ title, caption, testId, bare = false, rows = "org-rows", children }: { title: string; caption?: ReactNode; testId: string; bare?: boolean; rows?: "org-rows" | "settings-rows"; children: ReactNode }) {
   return (
     <section className="org-panel" data-testid={testId} aria-label={title}>
       <div className="org-panel-h">
         <h2>{title}</h2>
         {caption !== undefined && <span className="org-panel-sub">{caption}</span>}
       </div>
-      {bare ? children : <div className="org-card org-rows">{children}</div>}
+      {bare ? children : <div className={`org-card ${rows}`}>{children}</div>}
     </section>
   );
 }
