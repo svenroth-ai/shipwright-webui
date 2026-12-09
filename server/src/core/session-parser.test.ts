@@ -102,7 +102,7 @@ describe("session-parser — mutation corpus", () => {
   });
 });
 
-describe("session-parser — iterate-3 new variants (FR-03.50)", () => {
+describe("session-parser — iterate-3 new variants", () => {
   it("parses system event as kind='system' with content + subtype", () => {
     const raw = {
       type: "system",

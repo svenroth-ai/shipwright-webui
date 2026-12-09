@@ -1,0 +1,39 @@
+{
+ "stage": "doubt",
+ "gating": "advisory-must-address",
+ "doubts": [
+  {
+   "severity": "medium",
+   "lens": "hidden coupling",
+   "claim_under_doubt": "only spec records change",
+   "disproof_attempt": "A swept triage outbox line titles a dismissed card [running].",
+   "file": ".shipwright/triage.jsonl",
+   "what_would_resolve_it": "Addressed: kept, the sweep is by design and the effect is a title only."
+  },
+  {
+   "severity": "low",
+   "lens": "reversibility",
+   "claim_under_doubt": "FR-01.27 reset text is complete",
+   "disproof_attempt": "The code deletes one more location for shared projects.",
+   "file": ".shipwright/planning/01-adopted/spec.md",
+   "what_would_resolve_it": "Open: listed in the audit."
+  },
+  {
+   "severity": "low",
+   "lens": "privacy wording",
+   "claim_under_doubt": "FR-01.19 rewrite only aligns wording",
+   "disproof_attempt": "It records that gitignored names are listed by default.",
+   "file": ".shipwright/planning/01-adopted/spec.md",
+   "what_would_resolve_it": "Addressed: operator question added to the audit."
+  },
+  {
+   "severity": "low",
+   "lens": "internal consistency",
+   "claim_under_doubt": "the spec is consistent with itself",
+   "disproof_attempt": "Two sentence pairs in FR-01.16 and FR-01.01 read as contradictions.",
+   "file": ".shipwright/planning/01-adopted/spec.md",
+   "what_would_resolve_it": "Open: listed in the audit."
+  }
+ ],
+ "summary": "No high-severity doubt on the final state. Pre-existing gaps stay listed for the operator."
+}

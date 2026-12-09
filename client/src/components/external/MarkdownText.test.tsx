@@ -72,12 +72,12 @@ describe("MarkdownText", () => {
 
   // ── 2026-04-23 — iterate-20260423-mermaid-in-markdown ──
   //
-  // FR-03.02 AC "Mermaid code blocks (```mermaid) render as SVG diagrams"
+  // AC "Mermaid code blocks (```mermaid) render as SVG diagrams"
   // was unchecked — the SmartViewer only rendered mermaid for `.mmd` /
   // `.mermaid` file extensions, not for mermaid-fences inside `.md` files.
   // Shipwright's own compliance-docs + spec files use mermaid in markdown,
   // so users saw raw code instead of diagrams.
-  describe("mermaid code fence rendering (FR-03.02)", () => {
+  describe("mermaid code fence rendering", () => {
     it("routes ```mermaid fence to MermaidRenderer instead of FencedCodeBlock", () => {
       const md = "```mermaid\ngraph TD\nA-->B\n```";
       render(<MarkdownText text={md} />);

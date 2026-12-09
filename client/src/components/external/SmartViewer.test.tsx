@@ -233,7 +233,7 @@ describe("SmartViewer — pop-out modal (popOut prop)", () => {
     expect(screen.queryByTestId("smart-viewer-popout")).toBeNull();
   });
 
-  // @covers iterate-2026-08-31-shipslog-documents-panel — Edit is decoupled
+  // iterate-2026-08-31-shipslog-documents-panel — Edit is decoupled
   // from `popOut`: a modal-nested instance (SmartViewerModal, TriageFilePanel)
   // still wires `onSaved`, so it can open the TipTap editor even though it
   // renders no further "Pop out" button.

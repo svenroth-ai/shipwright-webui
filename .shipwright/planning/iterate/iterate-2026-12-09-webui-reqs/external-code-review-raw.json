@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "Findings:\n\n- Category: spec | Severity: medium | File: diff (audit table, FR-01.07\u2013FR-01.15, FR-01.17, FR-01.20, FR-01.25, FR-01.30, FR-01.31\u2013FR-01.32, FR-01.34, FR-01.36\u2013FR-01.42, FR-01.44\u2013FR-01.58, FR-01.60\u2013FR-01.65, FR-01.67\u2013FR-01.69, FR-01.72\u2013FR-01.73, FR-01.75+) \u2014 Many requirements appear only as bare headings with no verdict row. The spec's AC 1 requires \"Every live requirement and criterion has a verdict in `requirements-audit.md`\", including `keep`. If `keep` rows are being silently omitted from the table, the audit file does not satisfy AC 1. Suggestion: either list `keep` verdicts explicitly per requirement/criterion, or state in the audit file's header that absent rows mean `keep` \u2014 but as written, AC 1 is not demonstrably met.\n\n- Category: spec | Severity: medium | File: diff (entire table) \u2014 No `skipped (open PR)` verdicts appear anywhere, and there is no evidence the mobile-app open-PR check (`gh pr list` / `gh pr diff`) was run at the start and again before the final F0 as the spec's out-of-scope rule requires. Suggestion: record the PR-check result (even if \"no open PRs\") in the audit file, and add `skipped (open PR)` rows for any requirement/criterion touched by an open mobile-app PR.\n\n- Category: spec | Severity: medium | File: diff (FR-01.04, FR-01.05, FR-01.28, FR-01.33, FR-01.71 rows) \u2014 The `unsure` items carry only tag placeholders (`[Q:inbox-dismiss]`, `[Q:terminal-lifetime]`, `[Q:org-writes]`, etc.), but the spec requires each `unsure` to be \"listed for the operator with the question in one plain sentence and a proposal.\" No question sentence or proposal is visible in the diff. Suggestion: add the one-sentence question and concrete proposal for every `unsure` tag in the audit file.\n\n- Category: spec | Severity: low | File: diff (FR-01.28, FR-01.33 top-table rows) \u2014 \"rewrite, part unsure\" is not one of the four defined verdicts. The spec's rule set has no mixed verdict; a requirement that contains an unresolved point should either have that point carved out and marked `unsure` in its own right, or the whole requirement should be `unsure` until resolved. Suggestion: split each mixed row into a `rewrite` (with evidence) and a separate `unsure` line with question and proposal.\n\n- Category: spec | Severity: low | File: diff (FR-01.71 vs FR-01.70) \u2014 FR-01.71 is marked `unsure` on \"the only browser write is a lead's own charter\", while FR-01.70's rewrite and its criterion (A) assert the opposite from the same evidence (`server/src/external/org/file-write.ts:36-40,123`): charter saves are refused and only shared documents are written. If the evidence is strong enough to rewrite FR-01.70(A), FR-01.71 should be resolvable from the same code rather than left `unsure` \u2014 or the disagreement should be documented per the reviewer-disagreement rule. Suggestion: resolve FR-01.71 from the same evidence, or record both views explicitly.\n\n- Category: spec | Severity: medium | File: diff (acceptance criteria section) \u2014 There is no evidence in the diff that \"Audit group P reports no requirement without a capability and no unknown id; tests green\" was run or passed. Since the change retires or renames several test suites (e.g. `triage-write.test.ts`, `triage.test.ts`, `routes.replay.test.ts` removed), a stale `@covers` tag or test name in the spec or test files would break the \"references stay true\" requirement (scope item 3). Suggestion: attach the group-P run output to the audit and re-verify that every rewritten/removed criterion's `@covers` tags and spec-text-pinning tests were updated in the same change.\n\n- Category: spec | Severity: low | File: diff (FR-01.01) \u2014 The top-table entry for FR-01.01 rewrites the requirement text but the criterion table under FR-01.01 shows no rows. If FR-01.01 has criteria pinning the old \"sidebar button\" or \"grouped by state\" wording, those must also be rewritten to keep scenario paths and spec-text-pinning tests true (scope item 3). Suggestion: verify FR-01.01's criteria were checked and, if they were `keep`/`rewrite`, record them like the other sections.\n\nOverall assessment: the audit work is substantial and the evidence citations are specific and plausible, but several acceptance criteria are not demonstrably met (no `keep` verdicts recorded, no open-PR determinations, no operator questions for `unsure` items, no evidence of the group-P run). Ship-with-fixes.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "- **Category: spec**  \n  **Severity: high**  \n  **File:line:** `requirements-audit.md` \u2014 FR-01.01 and FR-01.75\u2013FR-01.82 sections in the supplied summary  \n  **Finding:** These sections contain headings without criterion verdicts, and the requirement-level table omits verdicts for many live FRs, including FR-01.07. U9c requires an explicit verdict for every live requirement and criterion, including `keep` and `skipped (open PR)`. The summary provides no skipped-item inventory from either required mobile PR check.  \n  **Suggestion:** Include the full audit table and record the mobile PR exclusions from the initial and pre-F0 checks.\n\n- **Category: spec**  \n  **Severity: high**  \n  **File:line:** `.shipwright/planning/01-adopted/spec.md:1500` \u2014 FR-01.71 (A)  \n  **Finding:** The rewrite says a charter can no longer be edited while the FR-01.71 row marks charter editability and browser writes `unsure`. Applying the rewrite resolves the same disputed behavior in a criterion and can leave the spec internally contradictory.  \n  **Suggestion:** Preserve the charter-editing clause, mark that part of the criterion `unsure`, and record the competing views and a proposal for the operator.\n\n- **Category: test**  \n  **Severity: medium**  \n  **File:line:** `.shipwright/planning/01-adopted/spec.md:680` \u2014 FR-01.30 criterion 58  \n  **Finding:** The original criterion checks TypeScript/Python union-reader parity against a tracked fixture. The replacement points to CLI write-route tests, which can pass even if the TypeScript reader drops or misinterprets fixture records. The writer\u2019s removal does not establish that the reader parity check was replaced.  \n  **Suggestion:** Cite a test that actually compares the readers over the fixture. If none exists, mark the criterion `unsure` and report the coverage gap.\n\n- **Category: spec**  \n  **Severity: medium**  \n  **File:line:** `.shipwright/planning/01-adopted/spec.md:547` \u2014 FR-01.28 criterion 9  \n  **Finding:** The rewrite cites `appendFileSync` by symbol without a line number. Other entries cite a directory, a commit alone, or a spec heading. The required `path:line` evidence is missing for those verdicts.  \n  **Suggestion:** Add precise source locations for each non-keep verdict and cite the deletion or replacement location for each removal.\n\n**Overall assessment: ship-with-fixes.** The supplied summary leaves audit completeness and evidence gaps and changes behavior marked `unsure`. Workspace commands were blocked, so I could not independently verify the full patch, mobile PR exclusions, Audit Group P, or test results. Line numbers above are the original spec locations supplied in the summary.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-09-webui-reqs",
+    "at": "2026-12-09T02:19:05.092944+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

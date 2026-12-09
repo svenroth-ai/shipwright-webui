@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** No new standing mechanism exists here \u2014 this is a one-off audit plus edits to existing files, and that is the right shape.\n\n2. **The smallest thing that would do.** Option 2 as proposed: one audit record (`test-chain.md`, a static document, not a gate or index anything consults programmatically) plus hand corrections of broken tags and stale ids. Anything smaller (option 1) leaves the actual defect \u2014 wrong `@covers` and dead requirement ids \u2014 in place; anything larger (option 3) creates a standing binding that every future test and criterion must maintain forever.\n\n3. **What it costs to keep.** `test-chain.md` will go stale as tests are added and criteria split; nothing runs it, so staleness is invisible. That is acceptable for an audit snapshot, but the record should say plainly that it is a snapshot of a moment, not a living source of truth \u2014 otherwise future changes will reason about it as if current and be misled. The tag corrections themselves carry no ongoing cost; they live in existing tests.\n\n4. **What it forecloses.** None identified.\n\n5. **Findings**\n\n- Category: ownership\n- Severity: low\n- Finding: `test-chain.md` has no owner or refresh trigger; it will silently rot, and its per-criterion claims will eventually be wrong while looking authoritative.\n- Suggestion: mark it explicitly as a point-in-time audit (date, generated-by-U9d) in its header, and treat later sub-iterates, not continuous upkeep, as its refresh path. Do not let any workflow or check come to read it.\n\n- Category: proportionality\n- Severity: low\n- Finding: Option 3 (binding every test to a criterion id) is the only option that would add real permanent machinery \u2014 a tagging convention enforced forever \u2014 and it contradicts the stated rule that only promise tests are bound to criteria.\n- Suggestion: reject option 3; the audit plus the existing module anchoring already answers the question without a new convention to maintain.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "Choose option 2. A one-off audit and targeted corrections are proportionate, with no new standing mechanism.\n\n**Smallest thing that would do**  \nRecord which running tests substantiate each live criterion, flag gaps, and correct broken `@covers` tags and stale IDs where they appear.\n\n**What it costs to keep**  \nThe audit is a dated snapshot. Existing requirement references in tests need updating when their promises change.\n\n**What it forecloses**  \nnone identified\n\n**Findings**  \nNo findings.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-09-webui-chain",
+    "at": "2026-12-09T03:53:13.814266+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "approve"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=approve"
+  }
+}

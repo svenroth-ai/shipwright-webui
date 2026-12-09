@@ -50,7 +50,7 @@ async function mockFile(page: Page) {
   );
 }
 
-test.describe("SmartViewer document rendering (FR-03.34)", () => {
+test.describe("SmartViewer document rendering", () => {
   test("hides comments, blocks frontmatter, renders anchors, scrolls in-pane, pops out", async ({
     page,
   }, testInfo) => {

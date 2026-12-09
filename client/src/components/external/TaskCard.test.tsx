@@ -286,7 +286,7 @@ describe("TaskCard — project pill (ADR-105)", () => {
 // `draft` (already in Backlog) and `done` (terminal). Selecting it POSTs
 // to /api/external/tasks/:id/backlog.
 // ---------------------------------------------------------------------------
-describe("TaskCard — Move to Backlog (FR-01.32)", () => { // @covers FR-01.01
+describe("TaskCard — Move to Backlog (FR-01.01)", () => { // @covers FR-01.01
   const IN_PROGRESS = [
     "awaiting_external_start",
     "active",

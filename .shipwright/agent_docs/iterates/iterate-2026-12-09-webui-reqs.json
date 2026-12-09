@@ -1,0 +1,63 @@
+{
+  "run_id": "iterate-2026-12-09-webui-reqs",
+  "date": "2026-12-09T02:46:23.126387Z",
+  "event_at": "2026-12-09T02:46:06.146199+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "prior_source": "history",
+  "branch": "iterate/campaign-intent-pyramid-webui--U9c",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-09-webui-reqs",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "the rewritten spec keeps every requirement id and fold mapping readable",
+        "disposition": "tested",
+        "evidence": "server/src/core/mission-context/fold-map.test.ts (20 tests) PASSED, F0 run u9c"
+      },
+      {
+        "behavior": "documents pinned to spec text still match",
+        "disposition": "tested",
+        "evidence": "client/src/lib/triageHelpDoc.test.ts (3 tests) PASSED, F0 run u9c"
+      },
+      {
+        "behavior": "every live requirement names one capability and no unknown id",
+        "disposition": "tested",
+        "evidence": "compliance audit group P: P0-P6 pass, 42 live requirements"
+      },
+      {
+        "behavior": "whole suite unaffected by the documentation change",
+        "disposition": "tested",
+        "evidence": "F0 u9c: server 6645 passed 53 skipped of 6698, client 6018 of 6018"
+      }
+    ],
+    "counts": {
+      "testable": 4,
+      "tested": 4,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 3,
+      "covered_acs": 3
+    }
+  },
+  "surface_verification": {
+    "surface": "none",
+    "runner": "",
+    "exit_code": 0,
+    "tests_run": 0,
+    "evidence_path": "",
+    "timestamp": "2026-12-09T02:45:41.882Z",
+    "attempts": 0,
+    "justification": "Only the requirements document and iterate records changed; no code, test or UI file is in the diff.",
+    "reason_code": "docs-only-surface"
+  },
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": []
+}

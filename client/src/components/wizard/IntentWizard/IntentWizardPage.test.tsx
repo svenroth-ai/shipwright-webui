@@ -56,8 +56,9 @@ describe("IntentWizardPage — deep-link segment → entry door (AC4)", () => {
     expect(screen.getByTestId("wizard-door-picker")).toBeInTheDocument();
   });
 
-  // @covers FR-01.51 — /wizard/new lands on the first question, NOT the picker
+  // FR-01.51 — /wizard/new lands on the first question, NOT the picker
   // (iterate-2026-08-24: the reported "Build something new → picker" defect).
+  // @covers FR-01.51
   it("/wizard/new lands on the first question, not the picker", async () => {
     renderAt("/wizard/new");
     expect(await screen.findByTestId("wizard-question-brief")).toBeInTheDocument();

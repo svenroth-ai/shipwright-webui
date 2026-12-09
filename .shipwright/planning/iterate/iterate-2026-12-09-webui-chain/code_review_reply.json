@@ -1,0 +1,30 @@
+{
+ "section": "U9d-requirement-test-chain",
+ "review": [
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "server/src/external/launch/runtime-chokepoint.probe.test.ts",
+   "line": 20,
+   "finding": "Comment still opens with FR-01.51 above a FR-01.74 tag.",
+   "suggestion": "Open: fix in a later pass."
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "server/src/external/launch/runtime-chokepoint.probe.test.ts",
+   "line": 46,
+   "finding": "Second tag sits above a 5-line comment and binds nothing; report corrected.",
+   "suggestion": "Open."
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/pages/TaskBoardPage.test.tsx",
+   "line": 981,
+   "finding": "Untagged test keeps a FR-01.51 prefix in its comment.",
+   "suggestion": "Open."
+  }
+ ],
+ "notes": "No assertion, setup or product code changed; no test skipped or removed; no workflow or snapshot key names a changed title."
+}

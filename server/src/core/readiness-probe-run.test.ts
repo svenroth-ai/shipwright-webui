@@ -125,11 +125,12 @@ describe("defaultRunShim — Windows .cmd/.bat PATH-shim probe", () => {
     Object.defineProperty(process, "platform", { value: p, configurable: true });
   }
 
-  // @covers FR-01.51 — win32-branch coverage that holds on EVERY host (CI runs
+  // FR-01.51 — win32-branch coverage that holds on EVERY host (CI runs
   // this suite on ubuntu, so the `it.skipIf(win32)` tests above never execute
   // there): `process.platform` is stubbed the same way win32-spawn.test.ts
   // stubs it, so `resolveSpawn`'s own internal platform read (it has no
   // override param — see win32-spawn.ts) also takes the win32 branch.
+  // @covers FR-01.51
   it("under a forced win32 platform, reports not-found (no execFile attempt) when resolveSpawn cannot place the name on PATH", async () => {
     setPlatform("win32");
     vi.stubEnv("PATH", "");
@@ -143,7 +144,7 @@ describe("defaultRunShim — Windows .cmd/.bat PATH-shim probe", () => {
     }
   });
 
-  // @covers FR-01.51 — win32-branch coverage for the execFile call itself
+  // FR-01.51 — win32-branch coverage for the execFile call itself
   // (the other half of the CI-host gap above). Resolves to a bare name whose
   // PATHEXT match carries an EXECUTABLE extension (`.exe`/`.com`), so
   // `resolveSpawn` returns the resolved path directly (win32CmdWrap's
@@ -152,6 +153,7 @@ describe("defaultRunShim — Windows .cmd/.bat PATH-shim probe", () => {
   // The planted "executable" is a real, runnable file on whichever OS this
   // actually runs on, so the assertion holds on both hosts — same technique
   // as the `~/.local/bin` tests earlier in this file.
+  // @covers FR-01.51
   it("under a forced win32 platform, resolves and runs a bare name via an executable-extension PATH match", async () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "shim-exe-probe-"));
     const tool = path.join(dir, "fakecodex.exe");

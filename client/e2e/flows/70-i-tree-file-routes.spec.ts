@@ -1,5 +1,5 @@
 /*
- * Flow I — Folder-tree + file byte routes (FR-03.32, FR-03.34..35, O33).
+ * Flow I — Folder-tree + file byte routes (O33).
  *
  *   1. GET /tree returns entries; .shipwright-webui is flagged ignored.
  *   2. GET /file returns bytes WITH X-Content-Type-Options: nosniff +
@@ -72,7 +72,7 @@ test.describe("Flow I — Tree + file routes", () => {
     const resp = await getFile(request, "README.md");
     expect(resp.ok(), `GET file must succeed — got ${resp.status()}`).toBeTruthy();
 
-    // Hardened headers (FR-03.35 + O33).
+    // Hardened headers (O33).
     const nosniff = resp.headers()["x-content-type-options"];
     expect(nosniff, "X-Content-Type-Options: nosniff is required").toBe("nosniff");
 

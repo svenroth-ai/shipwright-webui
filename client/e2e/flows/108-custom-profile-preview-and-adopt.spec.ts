@@ -40,10 +40,8 @@ async function previewOf(request: Parameters<typeof seedProject>[0], id: string)
 
 // @covers FR-01.75
 test.describe("Custom profile Preview + live Adopt profile", () => {
-  // @covers FR-01.75
   test.skip(!resolver || !analyzer, "SHIPWRIGHT_RESOLVE_PROFILE_SCRIPT / SHIPWRIGHT_ANALYZE_CODEBASE_SCRIPT not set");
 
-  // @covers FR-01.75
   test.afterEach(async ({ request }) => {
     for (const p of seeded) await cleanupProject(request, p);
     seeded = [];

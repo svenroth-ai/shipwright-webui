@@ -1,4 +1,3 @@
-// @covers FR-01.30
 import { describe, expect, it } from "vitest";
 
 import { applyProjectOrder, moveProject } from "./triageProjectOrder";

@@ -1,5 +1,5 @@
 /*
- * MarkdownEditorModal.test.tsx — editor modal behavior (FR-01.34).
+ * MarkdownEditorModal.test.tsx — editor modal behavior (FR-01.35).
  * Mocks ONLY the load/save transport; uses the real TipTap editor + diff +
  * detectLossyConstructs (the spike proved TipTap mounts in jsdom).
  */
