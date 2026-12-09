@@ -4,9 +4,9 @@ Source: `.shipwright/planning/01-adopted/spec.md` and the test files of this tre
 
 ## Result
 
-Of 597 live criterion bullets: **541 backed**, **30 partly backed**, **19 with no test**, 3 without a behaviour of their own, 4 skipped because an open pull request rewrites them. No test was removed. A requirement is claimed at requirement level (`@covers FR-01.NN`); criteria carry no ids, so "claimed" below means "a test that asserts it is tagged with its requirement".
+Of 597 live criterion bullets: **538 backed**, **33 partly backed**, **19 with no test**, 3 without a behaviour of their own, 4 skipped because an open pull request rewrites them. No test was removed. A requirement is claimed at requirement level (`@covers FR-01.NN`); criteria carry no ids, so "claimed" below means "a test that asserts it is tagged with its requirement".
 
-Of the 541 backed criteria, 412 have a claiming test and 129 are asserted only by untagged tests. 66 rest only on browser tests that CI does not run (CI runs the `@smoke` browser tests and the visual suite); 0 rest only on conditional tests.
+Of the 538 backed criteria, 411 have a claiming test and 127 are asserted only by untagged tests. 65 rest only on browser tests that CI does not run (CI runs the `@smoke` browser tests and the visual suite); 0 rest only on conditional tests.
 
 | class | tests | files holding tests of that class |
 |---|---|---|
@@ -24,6 +24,7 @@ Of the 541 backed criteria, 412 have a claiming test and 129 are asserted only b
 - For each criterion a script ranked candidate tests; the verdict was then judged by hand, **mostly by test title**. A `B` therefore means "a test with this title and place asserts it", not "every clause of the sentence was traced into the test body". Test bodies or the source were read where the title left doubt, which is where most `P` and `N` come from. An `N` rests on text search plus reading and can be wrong where a test asserts a behaviour in different words.
 - **Sample check of the `B` verdicts:** 30 of them were drawn at random (seed 20261209) and the body of the first listed test was read. 27 held as listed; 2 held only together with a test that was missing from the list (added); 1 did not hold and is now `P` (#219). The sample suggests that a few percent of the `B` verdicts claim more than their test asserts; treat a single `B` as a pointer, not as proof.
 - **Compared with a real run** on 9 December 2026 (client 6,018 passed; server 6,645 passed, 53 skipped; installer 292 passed, 2 skipped; repository scripts 785 passed, 65 skipped): every `B` criterion that does not rest on browser tests alone has at least one listed test that ran and passed. Browser tests were not run (the test environment lacks the browser libraries).
+- **The doubt review found four more verdicts that claimed too much** (#47, #131, #517 now `P`; #521 now lists the unit test that runs in CI). All four are server or safety criteria that a test covers only in part. The list of criteria resting on browser tests only is the weakest figure here: those tests often fake the server, and a CI unit test may also cover a criterion on that list; its count is an upper bound. Tags that bind for the first time after this clean-up (about 20, mostly FR-01.51 on tests that sat below a prose comment) were looked at for fit; the readiness-probe tests fit the requirement's readiness check, and one test in `TaskBoardPage` (the empty-state New task button) is a loose fit that was left.
 - A script checked that every `B` criterion has at least one listed test containing an assertion; the one exception delegates it to a shared helper.
 - No requirement lost a claiming test through the clean-up: the traceability collector was run on the base commit and on this tree (6,314 bindings before, 6,338 after; the gain comes from tags that now bind).
 - Classes of untagged tests are assigned per file: `gate_or_hook` = build, deploy, repository-invariant and sync tests; `uncertain` = browser tests, tests that read files, start processes or import dynamically; `module_anchored` = reaches a module a bound test reaches; `candidate` = none of these. `orphan` is empty: no test imports a module that no longer exists.
@@ -96,7 +97,7 @@ None, so no panel vote was run. The reference and last-test conditions were chec
 | 386 | FR-01.38 | 1012 | Given a phone or tablet, when the Task Board is shown, then at most 12 pixels plus the bottom edge of the ... | no test measures the space below the board | - |
 | 596 | FR-01.43 | 1059 | Read-only: this iterate adds NO write surface under `.shipwright/`. Added by | "adds no write surface" is a statement about one change; no test pins it | - |
 
-## Criteria whose claim is only partly backed (30)
+## Criteria whose claim is only partly backed (33)
 
 | # | FR | spec line | criterion (start) | why | tests |
 |---|---|---|---|---|---|
@@ -108,9 +109,11 @@ None, so no panel vote was run. The reference and last-test conditions were chec
 | 34 | FR-01.04 | 302 | Given an `.html` / `.htm` project file is selected, when the SmartViewer renders it, then it shows a Preview ... | no test that terminal http links open in a new tab | client/src/components/external/SmartViewer/HtmlRenderer.test.tsx:40 (no claim)<br>client/e2e/flows/smartviewer-html-render.spec.ts:23 (no claim) (not in CI) |
 | 37 | FR-01.05 | 307 | Given a Claude CLI is on PATH, when the user opens `/diagnostics`, then it shows the detected version, ... | profile folder and sample commands are no longer shown and no test asserts them (U9c question diagnostics-content) | client/e2e/flows/97-diagnostics-real-cli-probe.spec.ts:38 (not in CI)<br>server/src/routes/diagnostics.cli-context.test.ts:66 |
 | 43 | FR-01.01 | 319 | Given a POST body that additionally carries any of `poFeedback`, `claimToken`, `claimedBy`, `claimedAt`, ... | only poFeedback is asserted as dropped on create; claim fields, leadHandoff, promotedFromTriageId are not | server/src/external/routes.lead-fields-tag-filter-create.test.ts:65 |
+| 47 | FR-01.01 | 323 | Given a POST body whose `description` exceeds 6,000 characters (measured on the raw string, before trimming), ... | the rejection status and body are asserted; "before the task is stored" is not asserted on create (the edit route test does assert it); the exact-cap case is server/src/external/routes.description-length-cap.test.ts:41 | server/src/external/routes.description-length-cap.test.ts:49 (no claim)<br>server/src/external/routes.description-length-cap.test.ts:41 (no claim) |
 | 65 | FR-01.10 | 346 | Given a `Launch` (or `Resume`) is about to inject, when the EmbeddedTerminal renders the pre-injection state, ... | client/e2e/flows/97-terminal-preview-banner-height-cap.spec.ts only asserts the preview clears; text, collapse and success state not asserted (U9c question about-to-run) | client/e2e/flows/97-terminal-preview-banner-height-cap.spec.ts (no claim) (not in CI) |
 | 107 | FR-01.16 | 473 | Given a Codex-runtime iterate's New Iterate More options panel, when it renders, then Implementation model ... | the first test says Codex shows NO implementation-model field, the criterion says it does: criterion text stale | client/src/components/external/NewIssueModal/NewIterateModal.codex-model.test.tsx:40 (no claim)<br>client/src/components/external/NewIssueModal/NewIterateModal.codex-model.test.tsx:50 (no claim) |
 | 109 | FR-01.16 | 475 | Given the bundled `default-actions.json` is consumed (no project override OR override defers to bundled ... | the validator is asserted; that the bundled actions carry the five field names is not | server/src/external/actions-schema-validation.test.ts:136 (no claim) |
+| 131 | FR-01.02 | 505 | Given a path under the project root, when the client GETs `/file?path=README.md`, then it returns the ... | server/src/external/file-route.test.ts:150 asserts the content-type hint; the symlink rule is tested on the guard only (server/src/core/path-guard.test.ts:168 returns early where a symlink cannot be created), not through the file route | server/src/core/path-guard.test.ts:168 (no claim)<br>server/src/external/file-route.test.ts:150 (no claim) |
 | 133 | FR-01.05 | 511 | Given a server with a Claude CLI on PATH, when the client GETs `/api/diagnostics`, then the response carries ... | profile folder and sample commands no longer exist (U9c question diagnostics-content) | server/src/routes/diagnostics.cli-context.test.ts:66 |
 | 139 | FR-01.03 | 523 | Given an existing project, when the client PATCHes a new profile, then the registry persists the change and ... | preview capability is asserted per profile, not its re-evaluation after a profile PATCH | server/src/core/project-manager.layout.test.ts:116 |
 | 149 | FR-01.28 | 544 | Given a pty exists, when the LAST WS connection closes, then the pty is killed automatically (no orphan tab ... | the claimed test asserts the opposite (shell survives the last viewer; U9c question terminal-lifetime) | server/src/terminal/pty-manager.test.ts:366 |
@@ -130,6 +133,7 @@ None, so no panel vote was run. The reference and last-test conditions were chec
 | 291 | FR-01.30 | 701 | End-to-end against a real built stack: Priority-exclude + all-filtered-out banner + Clear-filters, two-level ... | the named browser file does not exist; no browser test of the combined filter, sort and parked flow beyond triage-redesign (U9c) | client/src/pages/TriagePage.test.tsx:241<br>client/src/lib/triageBoardModel.test.ts:39 |
 | 295 | FR-01.30 | 705 | `POST /api/triage/:projectId/amend` route: happy path (single + multi-field), 400 contentless, 400 invalid ... | the named route test was removed; only the CLI-routes happy path for amend remains, not the 400/404/409/503 matrix | server/src/types/triage-schema-sync.test.ts:66 |
 | 380 | FR-01.38 | 1006 | Given the Command Center as a whole fails to draw, not only one screen, when the error appears on a touch ... | message and Reload asserted; the light ground for a whole-app failure is not | client/src/components/common/RouteError.test.tsx:19 |
+| 517 | FR-01.71 | 1846 | Given a sandboxed page, such as an agent-written design review, sends a request whose origin is the literal ... | the policy, the cross-origin echo and the operator and org write guards are tested; no test sends the null origin to the terminal connection upgrade | server/src/lib/resolveTrustedOrigins.null-origin.test.ts:75<br>server/src/routes/__tests__/org-cli-read-gate.test.ts:86<br>server/src/routes/__tests__/org-approvals.hardening.test.ts:183 |
 
 ## Criteria without a behaviour of their own, or skipped for an open pull request (7)
 
@@ -143,10 +147,10 @@ None, so no panel vote was run. The reference and last-test conditions were chec
 | 308 | FR-01.30 | 718 | Given the Triage page, when it is shown, then the summary above the list is one row of compact filter pills ... | changed by open pull request 715 | - |
 | 597 | FR-01.66 | 1145 | Scenarios 1/3/4/5 keep today's behaviour verbatim (this is additive for the iterate | change note ("additive, terminal unchanged"), not a testable behaviour of its own | - |
 
-## Backed, but no listed test claims the requirement (asserted, not claimed; no tag added) (129)
+## Backed, but no listed test claims the requirement (asserted, not claimed; no tag added) (127)
 
-- FR-01.01: #3, #6, #8, #41, #45, #46, #47, #49, #50, #51, #52, #53, #54, #55, #57, #58, #59, #104, #118, #119, #120, #121, #122, #123
-- FR-01.02: #13, #17, #93, #94, #95, #96, #97, #98, #99, #125, #126, #127, #128, #129, #130, #131
+- FR-01.01: #3, #6, #8, #41, #45, #46, #49, #50, #51, #52, #53, #54, #55, #57, #58, #59, #104, #118, #119, #120, #121, #122, #123
+- FR-01.02: #13, #17, #93, #94, #95, #96, #97, #98, #99, #125, #126, #127, #128, #129, #130
 - FR-01.03: #22, #135, #141
 - FR-01.04: #32, #33, #35
 - FR-01.05: #40
@@ -163,7 +167,7 @@ None, so no panel vote was run. The reference and last-test conditions were chec
 - FR-01.71: #507, #512, #513, #522
 - FR-01.74: #536, #537, #538
 
-## Backed only by browser tests that CI does not run (66)
+## Backed only by browser tests that CI does not run (65)
 
 - FR-01.01: #6, #10
 - FR-01.28: #143, #145, #161, #162, #166, #168, #187, #196
@@ -171,7 +175,7 @@ None, so no panel vote was run. The reference and last-test conditions were chec
 - FR-01.33: #317, #319, #321, #323
 - FR-01.38: #351, #354, #355, #356, #358, #360, #362, #363, #364, #365, #366, #371, #373, #378, #381, #388, #394, #395, #398, #399, #400, #401, #402, #403, #404, #405, #406
 - FR-01.66: #427, #431, #432
-- FR-01.71: #450, #454, #458, #461, #500, #521, #524, #525, #526, #527, #528, #529, #531
+- FR-01.71: #450, #454, #458, #461, #500, #524, #525, #526, #527, #528, #529, #531
 - FR-01.74: #532
 
 ## Backed only by tests that run under a condition (0)
@@ -229,7 +233,7 @@ Verdict: B backed, P partly, N none, S no behaviour of its own, O open pull requ
 | 44 | FR-01.01 | 320 | B | server/src/external/routes.lead-fields-tag-filter-list.test.ts:53<br>server/src/external/routes.lead-fields-tag-filter-list.test.ts:31 |
 | 45 | FR-01.01 | 321 | B | server/src/core/sdk-sessions-store.test.ts:537 (no claim) |
 | 46 | FR-01.01 | 322 | B | server/src/external/routes.edit-fields.test.ts:62 (no claim)<br>server/src/external/routes.edit-fields.test.ts:47 (no claim) |
-| 47 | FR-01.01 | 323 | B | server/src/external/routes.description-length-cap.test.ts:49 (no claim) |
+| 47 | FR-01.01 | 323 | P | server/src/external/routes.description-length-cap.test.ts:49 (no claim)<br>server/src/external/routes.description-length-cap.test.ts:41 (no claim) |
 | 48 | FR-01.01 | 324 | B | server/src/external/tasks/__tests__/routes.create-cwd.test.ts:110<br>server/src/external/tasks/__tests__/routes.create-cwd.test.ts:148 |
 | 49 | FR-01.01 | 325 | B | server/src/core/sdk-sessions-store.test.ts:33 (no claim) |
 | 50 | FR-01.01 | 326 | B | server/src/core/sdk-sessions-store.test.ts:50 (no claim) |
@@ -313,7 +317,7 @@ Verdict: B backed, P partly, N none, S no behaviour of its own, O open pull requ
 | 128 | FR-01.02 | 500 | B | server/src/core/path-guard.test.ts:70 (no claim) |
 | 129 | FR-01.02 | 501 | B | server/src/core/path-guard.test.ts:76 (no claim) |
 | 130 | FR-01.02 | 502 | B | server/src/core/path-guard.test.ts:82 (no claim) |
-| 131 | FR-01.02 | 505 | B | server/src/core/path-guard.test.ts:168 (no claim) |
+| 131 | FR-01.02 | 505 | P | server/src/core/path-guard.test.ts:168 (no claim)<br>server/src/external/file-route.test.ts:150 (no claim) |
 | 132 | FR-01.16 | 508 | B | server/src/external/actions-routes.test.ts:340 (no claim)<br>server/src/test/central-data-default.test.ts:134 (no claim) |
 | 133 | FR-01.05 | 511 | P | server/src/routes/diagnostics.cli-context.test.ts:66 |
 | 134 | FR-01.03 | 514 | B | server/src/routes/profiles.test.ts:24 |
@@ -699,11 +703,11 @@ Verdict: B backed, P partly, N none, S no behaviour of its own, O open pull requ
 | 514 | FR-01.71 | 1843 | B | client/e2e/flows/assistant-messages.spec.ts:39 (not in CI)<br>client/src/components/org/assistant/AssistantMessages.test.tsx:46 |
 | 515 | FR-01.71 | 1844 | B | client/src/pages/inbox/AssistantItems.test.tsx:152 |
 | 516 | FR-01.71 | 1845 | B | server/src/routes/__tests__/org-approvals.inflight.test.ts:74<br>server/src/routes/__tests__/org-approvals.inflight.test.ts:93 |
-| 517 | FR-01.71 | 1846 | B | server/src/lib/resolveTrustedOrigins.null-origin.test.ts:75<br>server/src/routes/__tests__/org-cli-read-gate.test.ts:86<br>server/src/routes/__tests__/org-approvals.hardening.test.ts:183 |
+| 517 | FR-01.71 | 1846 | P | server/src/lib/resolveTrustedOrigins.null-origin.test.ts:75<br>server/src/routes/__tests__/org-cli-read-gate.test.ts:86<br>server/src/routes/__tests__/org-approvals.hardening.test.ts:183 |
 | 518 | FR-01.71 | 1847 | B | client/src/pages/inbox/AssistantItems.watcher.paired.test.tsx:33<br>client/src/pages/inbox/AssistantItems.watcher.test.tsx:39 |
 | 519 | FR-01.71 | 1848 | B | client/src/pages/inbox/AssistantItems.watcher.test.tsx:131<br>client/e2e/flows/assistant-watcher-items.spec.ts:103 (not in CI) |
 | 520 | FR-01.71 | 1849 | B | client/src/pages/inbox/AssistantItems.watcher.test.tsx:72<br>client/e2e/flows/assistant-watcher-items.spec.ts:93 (not in CI) |
-| 521 | FR-01.71 | 1850 | B | client/e2e/flows/114-org-ui-fixes.spec.ts:155 (not in CI)<br>client/e2e/flows/114-org-ui-fixes.spec.ts:229 (not in CI) |
+| 521 | FR-01.71 | 1850 | B | client/e2e/flows/114-org-ui-fixes.spec.ts:155 (not in CI)<br>client/e2e/flows/114-org-ui-fixes.spec.ts:229 (not in CI)<br>server/src/routes/__tests__/org-watch.test.ts:14<br>server/src/routes/__tests__/org-watch.test.ts:61 |
 | 522 | FR-01.71 | 1851 | B | server/src/external/assistant-answer/answer-route.carryover.test.ts:19 (no claim)<br>server/src/external/assistant-answer/answer-route.carryover.test.ts:61 (no claim) |
 | 523 | FR-01.71 | 1852 | B | client/e2e/flows/assistant-watcher-items.spec.ts:117 (not in CI)<br>client/src/pages/inbox/AssistantItems.watcher.paired.test.tsx:90 |
 | 524 | FR-01.71 | 1853 | B | client/e2e/flows/114-org-ui-fixes.spec.ts:155 (not in CI)<br>client/e2e/flows/114-org-ui-fixes.spec.ts:188 (not in CI) |
