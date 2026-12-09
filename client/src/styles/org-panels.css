@@ -75,3 +75,5 @@ html[data-input="touch"] .org-sheet-body label:has(> input[type="checkbox"]) { d
 
 /* A segmented switch label is one word: it never breaks inside the word. */
 .org-card .sw-seg-item { white-space: nowrap; overflow-wrap: normal; }
+/* The assistant page shares the Inbox scroller; it starts as high as the other Org pages. */
+html[data-width="compact"] .inbox-scroll.org-ground { padding-top: 0; }

@@ -62,7 +62,7 @@ export function LeadCard({ lead, reportsToName, pageHref, threads }: { lead: Lea
             {pageHref === undefined ? (
               lead.name
             ) : (
-              <Link to={pageHref} className="hover:underline" data-testid="lead-page-link">
+              <Link to={pageHref} state={{ from: "/org" }} className="hover:underline" data-testid="lead-page-link">
                 {lead.name}
               </Link>
             )}

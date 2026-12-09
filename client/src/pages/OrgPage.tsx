@@ -64,7 +64,7 @@ export default function OrgPage() {
     ) : null;
   const lastNight = (className: string) =>
     present ? (
-      <Link to="/org/inventory" data-testid="org-inventory-link" className={className} title="What your assistants did overnight">
+      <Link to="/org/inventory" state={{ from: "/org" }} data-testid="org-inventory-link" className={className} title="What your assistants did overnight">
         <Moon size={16} aria-hidden="true" />
         Last night
       </Link>
@@ -72,6 +72,7 @@ export default function OrgPage() {
   const newAssistant = present ? (
     <Link
       to="/org/new-lead"
+      state={{ from: "/org" }}
       data-testid="org-new-lead-button"
       className={`${HEAD_BUTTON}${phone ? " h-11 w-11 !border-0 !px-0" : ""}`}
       aria-label={phone ? "New assistant" : undefined}

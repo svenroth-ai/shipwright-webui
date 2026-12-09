@@ -198,6 +198,21 @@ test.describe("org on phone, tablet and desktop", () => {
   });
 
   // @covers FR-01.71
+  test("phone: Back from an assistant returns to Org in the history, not to a second Org entry", async ({ browser }) => {
+    const { context, page } = await open(browser, "390", "org");
+    const before = await page.evaluate(() => history.length);
+    await page.getByTestId("org-chart-node").first().tap();
+    await expect(page.getByTestId("assistant-back")).toBeVisible();
+    await page.getByTestId("assistant-back").tap();
+    await expect(page.getByTestId("org-chart-node").first()).toBeVisible();
+    // A real step back keeps the assistant entry ahead; a replace would have overwritten it.
+    await page.goForward();
+    await expect(page).toHaveURL(/\/org\/assistants\//);
+    expect(await page.evaluate(() => history.length)).toBe(before + 1);
+    await context.close();
+  });
+
+  // @covers FR-01.71
   test("review screenshots @review-shots", async ({ browser }) => {
     test.skip(!SHOTS, "SW_SHOT_DIR not set");
     test.setTimeout(240_000);

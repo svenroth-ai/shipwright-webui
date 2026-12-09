@@ -102,6 +102,7 @@ function ChartNode({ id, chart, rosterById, seen }: NodeProps) {
     <li>
       <Link
         to={`/org/assistants/${encodeURIComponent(id)}`}
+        state={{ from: "/org" }}
         className={inactive ? "ax-node org-card is-off" : "ax-node org-card"}
         data-testid="org-chart-node"
         data-assistant={id}

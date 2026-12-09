@@ -75,7 +75,7 @@ function RestoreConfirm({ assistant, preview, restoring, onConfirm, onCancel }: 
       onOpenChange={(open) => (!open && !restoring ? onCancel() : undefined)}
       testId="org-restore-confirm"
       title={title}
-      subtitle="It comes back inactive."
+      subtitle="Nothing changes until you confirm."
       ground="plain"
       fit
       className="fixed left-1/2 top-1/2 z-50 w-[min(460px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] p-5 shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
@@ -83,15 +83,15 @@ function RestoreConfirm({ assistant, preview, restoring, onConfirm, onCancel }: 
     >
       <form onSubmit={(e) => e.preventDefault()}>
         <Dialog.Description asChild>
-        <div className="org-restore-body mt-2 flex flex-col gap-2 text-[13px] text-[var(--color-text,#1a1a1a)]">
-          <p data-testid="org-restore-confirm-stage">
-            It comes back inactive, with its old stage <b className={`ax-stage is-${preview.stage}`}>{preview.stage}</b>. It wakes
-            again only when you switch it on.
-          </p>
-          <p data-testid="org-restore-confirm-subscribers">
-            {preview.subscribers.length === 0 ? "No assistant wakes on its output." : `These assistants wake on its output: ${names(preview.subscribers)}.`}
-          </p>
-        </div>
+          <div className="org-restore-body mt-2 flex flex-col gap-2 text-[13px] text-[var(--color-text,#1a1a1a)]">
+            <p data-testid="org-restore-confirm-stage">
+              It comes back inactive, with its old stage <b className={`ax-stage is-${preview.stage}`}>{preview.stage}</b>. It wakes
+              again only when you switch it on.
+            </p>
+            <p data-testid="org-restore-confirm-subscribers">
+              {preview.subscribers.length === 0 ? "No assistant wakes on its output." : `These assistants wake on its output: ${names(preview.subscribers)}.`}
+            </p>
+          </div>
         </Dialog.Description>
         <div className="org-restore-foot mt-4 flex justify-end gap-2">
           <button type="button" className="ax-btn2" onClick={onCancel} disabled={restoring} data-testid="org-restore-cancel">

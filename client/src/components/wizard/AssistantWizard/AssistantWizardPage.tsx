@@ -23,11 +23,13 @@ import { useCreateAvailability } from "./useAssistantWizardQueries";
 import "../IntentWizard/intent-wizard.css";
 import "../IntentWizard/intent-wizard-panels.css";
 import "../IntentWizard/flightplan-mobile.css";
+import { useWidthClass } from "../../../hooks/useWidthClass";
 
 function Frame({ children }: { children: ReactNode }) {
+  const phone = useWidthClass() === "compact";
   return (
     <div className="assistant-wizard-page flex h-full flex-col">
-      <PageHead title="New assistant" testId="assistant-wizard-header" back={{ to: "/org", label: "Back to Org" }} />
+      <PageHead title="New assistant" testId="assistant-wizard-header" back={phone ? { to: "/org", label: "Back to Org" } : undefined} />
       <div className="org-ground flex-1 overflow-y-auto">
         <div className="page-container org-stack w-full">{children}</div>
       </div>

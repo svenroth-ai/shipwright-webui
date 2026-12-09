@@ -64,7 +64,7 @@ function ControlHint({ id }: { id: string }) {
   const status = control.data;
   if (!status.underControl) {
     return (
-      <span className="inline-flex flex-wrap items-center gap-2 " data-testid="assistant-control-hint">
+      <span className="inline-flex flex-wrap items-center gap-2" data-testid="assistant-control-hint">
         <AlertTriangle size={13} className="text-[var(--warn)]" aria-hidden="true" />
         Better put the skill under control
         <CheckTaskButton assistantId={id} control label="Fix" testId="assistant-control-fix" />
