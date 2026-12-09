@@ -4,9 +4,9 @@
     "date": "2026-12-09",
     "unit": {
       "status": "passed",
-      "passed": 12660,
+      "passed": 12690,
       "skipped": 53,
-      "total": 12713
+      "total": 12743
     },
     "e2e": {
       "status": "passed",
@@ -104,7 +104,7 @@
       "exit_code": 0,
       "tests_run": 120,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--6\\.shipwright\\runs\\iterate-2026-12-08-6-triage\\surface_verification.log",
-      "timestamp": "2026-12-09T01:24:41.414Z",
+      "timestamp": "2026-12-09T01:40:52.689Z",
       "attempts": 1
     },
     "declared_removals": [
@@ -120,7 +120,7 @@
   },
   "source_state": {
     "run_id": "iterate-2026-12-08-6-triage",
-    "commit": "3fada6a26ef5afa9903722095e011094f3478a1a",
+    "commit": "cd954aa1749c6736867f75dc4851337a30904dd1",
     "dirty": false,
     "base": null,
     "release": null
