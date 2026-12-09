@@ -72,7 +72,7 @@ export function NewTaskModal({ form }: { form: UseNewIssueFormReturn }) {
                 type="button"
                 data-testid="new-issue-phase-override"
                 onClick={() => form.setPhaseOverridden(true)}
-                className="border-b border-dotted border-[var(--color-primary,#6b5e56)] text-[var(--color-primary,#6b5e56)]"
+                className="border-b border-dotted border-[var(--accent-hover,#0b6355)] text-[var(--accent-hover,#0b6355)]"
               >
                 manually override
               </button>

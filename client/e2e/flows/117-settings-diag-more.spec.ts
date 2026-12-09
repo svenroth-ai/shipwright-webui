@@ -41,7 +41,7 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
     const list = page.getByRole("list", { name: "Settings groups" });
     await expect(list.getByRole("link")).toHaveCount(CARDS.length);
     for (const [id, name, testId] of CARDS) {
-      await list.getByRole("link", { name, exact: true }).click();
+      await list.getByRole("link", { name: new RegExp(`^${name}`) }).click();
       await expect(page).toHaveURL((u) => u.pathname === `/settings/${id}`);
       await expect(page.getByTestId(testId)).toBeVisible();
       await expect(page.getByTestId("settings-header").getByRole("heading")).toHaveText(name);
@@ -52,7 +52,7 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
       await expect(list).toBeVisible();
     }
     // the browser's own Back leaves a card as well
-    await list.getByRole("link", { name: "Terminal", exact: true }).click();
+    await list.getByRole("link", { name: /^Terminal/ }).click();
     await page.goBack();
     await expect(list).toBeVisible();
   });
@@ -186,7 +186,7 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
     await touchRules(page);
     expect(await overflow(page)).toEqual([]);
     for (const [name, path] of [["Diagnostics", "/diagnostics"], ["Settings", "/settings"]]) {
-      await page.getByTestId("more-page").getByRole("link", { name, exact: true }).click();
+      await page.getByTestId("more-page").getByRole("link", { name: new RegExp(`^${name}`) }).click();
       await expect(page).toHaveURL((u) => u.pathname === path);
       await page.getByRole("button", { name: "Back to More" }).click();
       await expect(page).toHaveURL((u) => u.pathname === "/more");

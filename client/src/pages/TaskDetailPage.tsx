@@ -332,7 +332,7 @@ function TaskDetailPageBody() {
       data-layout={phone ? "phone" : undefined}
       style={{ background: "var(--color-bg, #f5f0eb)" }}
     >
-      <TaskDetailHeader task={task} modelName={transcript.modelName} />
+      <h1 className="sr-only">{task.title}</h1><TaskDetailHeader task={task} modelName={transcript.modelName} />
 
       {/* Mission | Files & Terminal segmented switch + the glass "Open Ship's Log"
           button (A13, MissionTabRow). Files & Terminal stays the mount-default so

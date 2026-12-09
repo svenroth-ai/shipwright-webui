@@ -89,7 +89,7 @@ export function ProjectLogCard({
       className="card log-card glass-card"
       data-testid={`projects-card-${project.id}`}
       data-nav-item
-      role="button"
+      role="link"
       tabIndex={0}
       onClick={openLog}
       onKeyDown={(e) => {

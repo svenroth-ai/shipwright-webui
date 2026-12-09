@@ -77,7 +77,10 @@ function DraggableCard({ task, column }: { task: ExternalTask; column: BoardColu
       ref={setNodeRef}
       {...ownDomOnly(listeners)}
       {...attributes}
-      className="outline-none"
+      // dnd-kit says role="button"; the card inside holds buttons, and a button may not contain them.
+      role="group"
+      aria-label={task.title}
+      className="rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
       style={{ opacity: isDragging ? 0.4 : 1, cursor: "grab" }}
       data-testid={`task-card-draggable-${task.taskId}`}
     >

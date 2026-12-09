@@ -69,6 +69,7 @@ export function CodexSettingsCardFields({
       key="select"
       value={integrationMode}
       onChange={(e) => changeIntegrationMode(e.target.value as IntegrationMode)}
+      aria-label="Codex integration mode"
       data-testid="settings-codex-integration-mode-select"
       style={selectStyle}
     >
@@ -115,6 +116,7 @@ export function CodexSettingsCardFields({
         <select
           value={availability}
           onChange={(e) => changeAvailability(e.target.value as Availability)}
+          aria-label="Which runtimes can a task use"
           data-testid="settings-codex-availability-select"
           style={selectStyle}
         >

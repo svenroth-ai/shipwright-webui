@@ -98,7 +98,7 @@ export const EditableTaskTitle = forwardRef<EditableTaskTitleHandle, Props>(
         className={isCompact
           ? "inline-flex min-h-11 min-w-0 items-center gap-2 truncate rounded px-1 text-left text-lg font-semibold text-[var(--color-text)] hover:text-info focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           : "inline-flex min-w-0 items-center gap-2 text-left text-lg font-semibold text-[var(--color-text)] hover:text-info"}
-        aria-label={isCompact ? "Show full task title" : "Edit task title"}
+        aria-label={`${task.title} (${isCompact ? "show full title" : "edit title"})`}
         title={!isCompact ? task.title : undefined}
         data-testid="task-title-display"
       >

@@ -209,7 +209,7 @@ describe("TaskBoardColumns — grouping", () => {
     // the keyboard DnD path is wired (the KeyboardSensor handles the moves).
     renderBoard([t("k", { state: "active" })]);
     const handle = screen.getByTestId("task-card-draggable-k");
-    expect(handle.getAttribute("role")).toBe("button");
+    expect(handle.getAttribute("role")).toBe("group"); // not "button": the card inside holds buttons (axe nested-interactive)
     expect(handle.getAttribute("tabindex")).toBe("0");
     expect(handle.getAttribute("aria-roledescription")).toBe("draggable");
   });

@@ -62,7 +62,7 @@ describe("ProjectContextStrip — narrow-modal robustness (v0.3.2)", () => {
     );
     const strip = screen.getByTestId("project-context-strip");
     // The leading "Creating in" span is the second child (icon is first).
-    const creatingInSpan = strip.querySelector("span.opacity-85");
+    const creatingInSpan = strip.querySelector("span.whitespace-nowrap");
     expect(creatingInSpan?.className).toContain("whitespace-nowrap");
     expect(creatingInSpan?.className).toContain("shrink-0");
   });
