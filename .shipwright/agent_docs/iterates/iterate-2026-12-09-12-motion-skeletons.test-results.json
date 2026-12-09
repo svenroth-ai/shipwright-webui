@@ -75,9 +75,14 @@
       "exit_code": 0,
       "tests_run": 21,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--12\\.shipwright\\runs\\iterate-2026-12-09-12-motion-skeletons\\surface_verification.log",
-      "timestamp": "2026-12-09T11:10:29.395Z",
+      "timestamp": "2026-12-09T11:30:29.056Z",
       "attempts": 1
     },
-    "declared_removals": []
+    "declared_removals": [
+      {
+        "path": "client/src/pages/InboxPage.tsx",
+        "reason": "FR-01.64 reshapes the loading lines of the Inbox: unit 11's `away` gate now also covers the skeleton (isLoading) and the late-source flag, the offline note reads the late items too, and the header count shows a dash while loading; every behaviour of unit 11 is kept (InboxPage.offline.test.tsx unchanged and green)."
+      }
+    ]
   }
 }
