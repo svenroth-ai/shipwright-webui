@@ -1,0 +1,90 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-09-13-a11y-audit",
+    "date": "2026-12-09",
+    "unit": {
+      "status": "passed",
+      "passed": 6202,
+      "skipped": 0,
+      "total": 6202
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 81,
+      "skipped": 3,
+      "total": 84
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "every screen and overlay has no serious or critical axe finding at 390, 820 and 1440",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/123-a11y-audit.spec.ts axe matrix PASSED (all rules on, only .xterm excluded)"
+        },
+        {
+          "behavior": "every visible control is reachable by Tab and shows a changed focus mark",
+          "disposition": "tested",
+          "evidence": "123-a11y-audit.spec.ts keyboard walk PASSED at 3 widths (focus mark must differ from the resting look)"
+        },
+        {
+          "behavior": "a dialog holds focus and Escape closes it; the terminal Tab trap occurs only on task screens",
+          "disposition": "tested",
+          "evidence": "123-a11y-audit.spec.ts dialog + terminalTrap assertions PASSED"
+        },
+        {
+          "behavior": "the no-CLI banner Diagnostics link is at least 44px on touch",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-org-devices.spec.ts PASSED with the text-based skip removed"
+        },
+        {
+          "behavior": "cards and More/Settings rows expose accessible names that contain their visible text",
+          "disposition": "tested",
+          "evidence": "MoreDiagnostics.phone, MoreInstall, SettingsPage.phone, TaskBoardColumns, ProjectContextStrip vitest PASSED + 117-settings-diag-more.spec.ts PASSED"
+        },
+        {
+          "behavior": "text, field and touch-target sizes on the touch sizes",
+          "disposition": "tested",
+          "evidence": "123-a11y-audit.spec.ts touch measures PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 6,
+        "tested": 6,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 3,
+        "covered_acs": 3
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "node client/e2e/isolated-stack.mjs --project=chromium e2e/flows/123-a11y-audit.spec.ts e2e/flows/119-org-devices.spec.ts e2e/flows/117-settings-diag-more.spec.ts",
+      "exit_code": 0,
+      "tests_run": 81,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--13\\.shipwright\\runs\\iterate-2026-12-09-13-a11y-audit\\surface_verification.log",
+      "timestamp": "2026-12-09T15:20:00.000Z",
+      "attempts": 1,
+      "run_id": "iterate-2026-12-09-13-a11y-audit"
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-09-13-a11y-audit",
+    "commit": "392b69f00fa3977d7a97799abfbe4b0ff04f7931",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

@@ -140,7 +140,7 @@ test.describe("accessibility audit", { tag: ["@FR-01.38"] }, () => {
 
   for (const size of Object.keys(SIZES) as Size[]) {
     test.describe(`@${size}`, () => {
-      test.use(SIZES[size]);
+      test.use({ ...SIZES[size], reducedMotion: "reduce" }); // the primary user's everyday state
       for (const base of SCREENS()) {
         test(`${base.name}: axe finds nothing serious, every control is reachable with a visible focus`, async ({ page }) => {
           test.setTimeout(120_000);
@@ -165,6 +165,7 @@ test.describe("accessibility audit", { tag: ["@FR-01.38"] }, () => {
             writeFileSync(path.join(dir, `keyboard-${base.name}-${size}.json`), JSON.stringify(walk, null, 2));
           }
           expect(walk.stops.length, "Tab reaches at least one control").toBeGreaterThan(0);
+          expect(walk.terminalTrap, "only the task screens hold the terminal, which takes Tab for the shell (recorded finding)").toBe(base.name.startsWith("task-"));
           expect(walk.noRing, "stops without a visible focus ring").toEqual([]);
           expect(walk.offscreen, "stops outside the viewport").toEqual([]);
           expect(walk.unreachable, "controls Tab does not reach").toEqual([]);
@@ -182,6 +183,7 @@ test.describe("accessibility audit", { tag: ["@FR-01.38"] }, () => {
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog").first();
     await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate((d) => d.contains(document.activeElement)), "focus moves into the dialog on open").toBe(true);
     for (let i = 0; i < 30; i++) {
       await page.keyboard.press("Tab");
       expect(await dialog.evaluate((d) => d.contains(document.activeElement)), `Tab ${i} stays inside the dialog`).toBe(true);
@@ -207,6 +209,20 @@ test.describe("accessibility audit", { tag: ["@FR-01.38"] }, () => {
         expect(await sheet.evaluate((d) => d.contains(document.activeElement)), `Tab ${i} stays inside the sheet`).toBe(true);
       }
     });
+  });
+
+  // Recorded finding (unit 13): after Escape the New task dialog leaves focus on the page, not on the button that opened it.
+  // Kept as a fixme so the expectation stays written down; the fix belongs to a follow-up iterate.
+  test.fixme("closing the create dialog returns focus to the control that opened it", async ({ page }) => {
+    await page.setViewportSize(SIZES["1440"].viewport);
+    await page.goto("/");
+    await main(page);
+    const trigger = page.getByTestId("create-menu-primary");
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog").first().waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
   });
 
   test("the inbox, with questions and reminders, passes axe", async ({ page }) => {

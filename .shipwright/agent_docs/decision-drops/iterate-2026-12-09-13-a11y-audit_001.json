@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-09-13-a11y-audit",
+  "date": "2026-12-09",
+  "section": "Iterate - change: accessibility audit of every screen (mobile-app unit 13)",
+  "title": "Audit every screen with axe and the keyboard, fix serious findings",
+  "context": "The mobile-app campaign built phone, tablet and desktop screens; nothing checked names, roles, focus order or contrast automatically.",
+  "decision": "Add @axe-core/playwright (dev) and spec 123: axe with all rules on at 390, 820, 1440 on every screen and overlay, plus a Tab walk. Only the xterm DOM is excluded, with a written reason. Serious findings fixed in the client; no server change.",
+  "consequences": "Cards are role link, the dnd wrapper role group, rows are named by their full visible text, some contrast and 44px fixes. The terminal Tab trap (WCAG 2.1.2) and focus return after the create dialog are recorded as follow-ups.",
+  "rationale": "A permanent E2E audit stops regressions; fixing at the source beats suppressing rules.",
+  "rejected": "Disabling or relaxing axe rules (forbidden by the brief); a drag handle button per card (adds a visible control on desktop); a stretched-link card rebuild (larger, left as follow-up).",
+  "commit": "",
+  "architecture_impact": "convention",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

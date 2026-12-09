@@ -1,0 +1,1 @@
+- (2026-12-09) a11y audit - walk the keyboard in both directions (xterm swallows Tab) and count a focus mark only when focus CHANGES outline or shadow versus the resting look. [-> iterate-2026-12-09-13-a11y-audit]

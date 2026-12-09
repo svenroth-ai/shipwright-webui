@@ -65,6 +65,15 @@ const IN_PAGE = `
     const idOf = (el) => { if (!ids.has(el)) ids.set(el, ++next); return ids.get(el); };
     const hasAlpha = (c) => { const m = c.match(/rgba?\\(([^)]*)\\)/); if (!m) return c !== 'transparent'; const p = m[1].split(/[ ,\\/]+/); return p.length < 4 || parseFloat(p[3]) > 0; };
     const sig = (el) => { const s = getComputedStyle(el); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow, s.borderColor, s.backgroundColor].join('|'); };
+    /* a ring counts only when focusing CHANGES the outline or shadow against the resting look taken before the walk
+       (a resting card shadow is not a focus mark); no blur, so hover-revealed controls are not disturbed */
+    const sg = (e) => { const c = getComputedStyle(e); return [c.outlineStyle, c.outlineWidth, c.outlineColor, c.boxShadow, c.borderColor, c.backgroundColor].join('|'); };
+    const rest = new WeakMap();
+    const held = document.activeElement; // an autofocused field must be measured without its focus
+    if (held && held !== document.body) held.blur();
+    document.querySelectorAll(INTERACTIVE).forEach((e) => rest.set(e, sg(e)));
+    if (held && held !== document.body) held.focus();
+    const focusMark = (el) => !rest.has(el) || rest.get(el) !== sg(el);
     const ring = (el) => {
       const s = getComputedStyle(el);
       const outline = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0 && hasAlpha(s.outlineColor);
@@ -81,7 +90,7 @@ const IN_PAGE = `
         const wrapper = el.closest('[class*="focus"], label, [role=group], [role=tablist]');
         const r = el.getBoundingClientRect();
         const inView = r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
-        return { label: label(el), ring: ring(el) || (el.getAttribute('role') === 'separator' && [...el.children].some(ring)) || (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && (() => { const on = sig(el); el.blur(); const off = sig(el); el.focus(); return on !== off; })()) || (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !!el.closest(':focus-within') && [el.parentElement, el.parentElement && el.parentElement.parentElement].some((w) => w && w.matches(':focus-within') && ring(w))) || (!!wrapper && wrapper !== el && wrapper.matches(':focus-within') && /^(LABEL)$/.test(wrapper.tagName) && ring(wrapper)), inView, xterm: !!el.closest('.xterm'), key: idOf(el) };
+        return { label: label(el), ring: (ring(el) && focusMark(el)) || (el.getAttribute('role') === 'separator' && [...el.children].some(ring)) || (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && focusMark(el)) || (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !!el.closest(':focus-within') && [el.parentElement, el.parentElement && el.parentElement.parentElement].some((w) => w && w.matches(':focus-within') && ring(w))) || (!!wrapper && wrapper !== el && wrapper.matches(':focus-within') && /^(LABEL)$/.test(wrapper.tagName) && ring(wrapper)), inView, xterm: !!el.closest('.xterm'), key: idOf(el) };
       },
       /** every visible control that Tab should be able to reach */
       actions: () => [...document.querySelectorAll(INTERACTIVE)]
