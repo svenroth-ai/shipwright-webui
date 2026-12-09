@@ -54,7 +54,7 @@ describe("parseDashboard — structured fields (AC-A)", () => {
 });
 
 // @covers FR-01.59
-describe("parseDashboard — dimensions (A16, FR-01.60)", () => {
+describe("parseDashboard — dimensions (A16, FR-01.59)", () => {
   it("populates dimensions[] from the Control-Verdict table", () => {
     const r = parseDashboard(FIXTURE_RAW);
     if (r.status !== "ok") throw new Error("expected ok");

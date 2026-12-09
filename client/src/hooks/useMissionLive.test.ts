@@ -144,7 +144,7 @@ function campaign(over: Partial<Campaign> = {}): Campaign {
 }
 
 // @covers FR-01.66
-describe("deriveCampaignInfo (FR-01.67 AC3)", () => {
+describe("deriveCampaignInfo (FR-01.66)", () => {
   it("finds the campaign by slug and reads done/total + the in_progress sub-iterate", () => {
     const info = deriveCampaignInfo("wow-usability", [campaign()]);
     expect(info).toEqual({ slug: "wow-usability", done: 21, total: 22, activeSubIterate: "A21" });
@@ -164,7 +164,7 @@ describe("deriveCampaignInfo (FR-01.67 AC3)", () => {
 });
 
 // @covers FR-01.66
-describe("deriveMissionLive — campaign session (FR-01.67 AC3)", () => {
+describe("deriveMissionLive — campaign session (FR-01.66)", () => {
   it("threads the campaign into the model + uses the human-readable slug as the summary", () => {
     const m = deriveMissionLive({
       missionState: "live",

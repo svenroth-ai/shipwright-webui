@@ -66,9 +66,10 @@ describe("IntentWizard — door picker + readiness gate", () => {
     );
   });
 
-  // @covers FR-01.51 — the register-manually line is the permanent escape hatch;
+  // FR-01.51 — the register-manually line is the permanent escape hatch;
   // it opens the expert registration via the /projects?new=1 deep-link (iterate-
   // 2026-07-23-intent-launcher-front-door), no longer a dead-end on the list.
+  // @covers FR-01.51
   it("the register-manually line opens the manual-registration deep-link", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     let loc = "";
@@ -90,9 +91,10 @@ describe("IntentWizard — door picker + readiness gate", () => {
     await waitFor(() => expect(loc).toBe("/projects?new=1"));
   });
 
-  // @covers FR-01.51 — a missing TOOL shows its own install command; the npx
+  // FR-01.51 — a missing TOOL shows its own install command; the npx
   // repair line is NOT shown (npx installs plugins/cache, never the toolchain —
   // the defect Sven reported: "updating shipwright does not install a Python").
+  // @covers FR-01.51
   it("when a TOOL is missing the gate shows its install command, not the npx line", async () => {
     mockReadiness({
       ready: false,

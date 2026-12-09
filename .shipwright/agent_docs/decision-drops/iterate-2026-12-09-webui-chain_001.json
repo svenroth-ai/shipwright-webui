@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-09-webui-chain",
+  "date": "2026-12-09",
+  "section": "Iterate - change: which test backs which acceptance criterion",
+  "title": "Requirement to test chain recorded; broken test tags repaired (U9d)",
+  "context": "Nobody could see which running test backs each acceptance criterion, which have none, and several test tags did not bind or named folded requirements.",
+  "decision": "One dated audit record (test-chain.md) with a verdict per criterion and a class per test, and a repair of tags, test names and comments. No test removed, no assertion changed, no requirement edited; architecture reviews approved the one-off audit over binding every test to an id.",
+  "consequences": "The record is a snapshot nothing reads. Verdicts were judged mostly by test title; a 30-case sample and a doubt review found a few percent to one in ten overstated, so a single B is a pointer. Five broad requirements have split proposals; eleven requirements have no criterion.",
+  "rationale": "Removal needs three votes and every mechanical condition; none was proposed, because every candidate fails a condition or protects live behaviour.",
+  "rejected": "An id on every criterion with every test bound to one (permanent upkeep, against the rule that only promise tests are bound).",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "finished-work",
+  "supersedes_none": true
+}

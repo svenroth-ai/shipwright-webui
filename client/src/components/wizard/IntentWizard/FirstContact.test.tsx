@@ -104,8 +104,9 @@ describe("FirstContact — the hero", () => {
     await waitFor(() => expect(currentLocation).toBe("/projects?new=1"));
   });
 
-  // @covers FR-01.51 — the readiness GATE is reused, not rebuilt. When a check
+  // FR-01.51 — the readiness GATE is reused, not rebuilt. When a check
   // npx DOES repair (plugins) is missing, the npx repair line is shown.
+  // @covers FR-01.51
   it("when the PLUGINS are missing the gate names the npx repair command", async () => {
     mockReadiness({
       ready: false,
@@ -127,9 +128,10 @@ describe("FirstContact — the hero", () => {
 describe("FirstContact — reduced motion (A20)", () => {
   beforeEach(() => mockReadiness(READY));
 
-  // @covers FR-01.51 — under prefers-reduced-motion the hero is COMPLETE + opaque:
+  // FR-01.51 — under prefers-reduced-motion the hero is COMPLETE + opaque:
   // no content is hidden-then-revealed. FirstContact ships with no entrance motion,
   // so its content presence must not depend on any animation running.
+  // @covers FR-01.51
   it("renders the complete hero even when reduced motion is preferred", async () => {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) =>

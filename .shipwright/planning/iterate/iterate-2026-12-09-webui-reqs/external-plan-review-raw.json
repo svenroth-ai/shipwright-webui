@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "**Findings**\n\n- **Category: edge-case \u2014 Severity: medium**\n  Finding: Open-PR detection is done twice (start and \"before the final F0\"), but PRs can be merged *between* those checks, or new PRs opened during the work. A requirement skipped at the start may be stale by the end; one that seemed safe to rewrite may have an open PR touching it by F0.\n  Suggestion: Define the authoritative check as the *final* one before F0, and re-verify any `skipped (open PR)` verdicts then too \u2014 a PR merged mid-task means its rows should now be audited, not skipped. State explicitly which snapshot wins if verdicts conflict.\n\n- **Category: risk \u2014 Severity: medium**\n  Finding: The plan asserts \"no test changes\", but criterion 3 of the change says tests pin spec text and carry `@covers` tags. A `rewrite` of requirement wording can break those pinned tests, forcing either a test edit (out of scope per the plan's own rule 5) or leaving the suite red \u2014 contradicting acceptance criterion 2 (\"tests green\").\n  Suggestion: Add an explicit resolution: if a justified rewrite breaks a pinned test, the verdict becomes `unsure` (question for the operator), or the change spec must be amended to allow mechanical test-reference updates for rewritten text. As written, the two acceptance criteria can be mutually unsatisfiable.\n\n- **Category: edge-case \u2014 Severity: low**\n  Finding: The \"Superseded <date> by:\" and FR-Fold-Map conventions are described but not verified against what the spec *actually* uses today. If the existing spec uses a different strike-through/fold format, the plan introduces a second convention and the audit tooling (\"no unknown id\") may flag it.\n  Suggestion: Step 1 should include extracting the spec's existing supersede/fold syntax and replicating it verbatim, rather than assuming the described format matches.\n\n- **Category: approach \u2014 Severity: low**\n  Finding: Verdict `remove` says an id is \"never deleted or reused\" but the spec doesn't say where removed rows live \u2014 folded into the map, struck through in place, or moved to an appendix. Ambiguity invites inconsistent application across many rows.\n  Suggestion: Pick one mechanism (the one the spec already uses for prior removals) and state it in the mini-plan.\n\n- **Category: dependency \u2014 Severity: low**\n  Finding: \"Audit group P reports no requirement without a capability\" implies a capability-mapping tool/audit exists and is runnable. The plan doesn't confirm it runs on main before starting, or that new text added by rewrites will be picked up by it.\n  Suggestion: Run the audit once as a baseline before editing; any pre-existing failures get noted rather than attributed to this change.\n\n- **Category: security \u2014 Severity: low**\n  Finding: Rule 3 correctly guards safety/permission promises from weakening, but \"weakening\" is judged by the operator-less process. Rewriting a *wording* of a permission requirement could subtly narrow it while still looking evidence-backed.\n  Suggestion: Require that any requirement touching auth, permissions, data exposure, or safety is `unsure` by default unless the rewrite is purely editorial (typos, moved paths).\n\n**Overall assessment**: Sound docs-only approach with good discipline (evidence-backed verdicts, never deleting ids, operator escalation). The two real gaps are the test-pinning conflict with \"tests green\" and open-PR staleness between checks; fix those and this is ready.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** dependency \u00b7 **Severity** high  \n   **Finding:** The plan rules out all test edits, but the specification requires scenario references, `@covers` tags, and tests that pin spec text to stay accurate. The plan has no way to complete a rewrite that requires one of those updates.  \n   **Suggestion:** Allow narrowly scoped reference and pinned-text updates while preserving behavioral assertions. Run the repository tests and audit group P against the final diff.\n\n2. **Category** risk \u00b7 **Severity** high  \n   **Finding:** The plan says to skip items touched by an open PR, but omits both prescribed PR checks and the recovery path when a mobile-app PR starts touching an item during the audit.  \n   **Suggestion:** Use `gh pr list` and `gh pr diff` at the start and immediately before final F0. Map changes to individual FR IDs and criteria. Restore any newly overlapping text and mark those items `skipped (open PR)`.\n\n3. **Category** approach \u00b7 **Severity** medium  \n   **Finding:** Editing requirement rows in place and retaining their IDs does not account for the spec\u2019s required FR-Fold-Map and folded headings when a requirement is removed or merged.  \n   **Suggestion:** Follow the existing fold convention for each removal or merge, then check the retired ID\u2019s references and the surviving requirement\u2019s scenario coverage.\n\n4. **Category** edge-case \u00b7 **Severity** medium  \n   **Finding:** The plan routes suspected defects to the operator but omits reviewer disagreements. It also leaves the evidence rule loose enough that a current-code citation could be used to justify removal without showing what replaced the behavior or where it was deleted.  \n   **Suggestion:** Require replacement or deletion evidence for every removal. For any reviewer disagreement, restore the original text, mark the item `unsure`, record both views with `path:line` evidence, and give the operator a one-sentence question and a proposal.\n\nThe evidence-first approach is sound and proportionate, and the safeguard for safety and permission promises should stay. The plan needs explicit steps for PR overlap, folded IDs, reference updates, and disputed verdicts before implementation.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-09-webui-reqs",
+    "at": "2026-12-09T02:18:02.265027+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

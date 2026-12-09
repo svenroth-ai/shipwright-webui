@@ -1,4 +1,3 @@
-// @covers FR-01.30
 import { describe, it, expect } from "vitest";
 import { groupEntries } from "./triageGrouping";
 import { entry } from "../test/triageFixtures";

@@ -5,8 +5,8 @@
  *   - The `+ New ▾` split-button opens the modal.
  *   - Save-to-Backlog creates a task in the Backlog column (draft state)
  *     without navigating away and without writing to the clipboard.
- *   - Priority field is absent (FR-03.21 regression).
- *   - Footer hint reads exactly "Esc to cancel" (FR-03.92).
+ *   - Priority field is absent (regression).
+ *   - Footer hint reads exactly "Esc to cancel".
  *
  * Launch-path assertions live in spec 50b (launch from backlog via
  * TaskDetail) to keep this test clipboard-free — clipboard access on
@@ -61,7 +61,7 @@ test.describe("NewIssueModal — Save to Backlog", () => {
       /^\s*Esc\s*to cancel\s*$/,
     );
 
-    // Priority field is absent (FR-03.21 regression).
+    // Priority field is absent (regression).
     await expect(page.getByLabel(/priority/i)).toHaveCount(0);
 
     const title = `spec-50-${Date.now()}`;

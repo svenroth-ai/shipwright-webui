@@ -77,7 +77,7 @@ const IN_PROGRESS: ExternalTaskState[] = [
 ];
 
 // @covers FR-01.01
-describe("POST /api/external/tasks/:id/backlog — FR-01.32", () => {
+describe("POST /api/external/tasks/:id/backlog — FR-01.01", () => {
   let app: Hono;
   let store: SdkSessionsStore;
   let projectsDir: string;

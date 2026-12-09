@@ -1,4 +1,3 @@
-// @covers FR-01.03
 /**
  * iterate-2026-10-30-central-data-default — autonomy write, PATCH validation,
  * cache across a flag flip, hostile id, wiring, task-level paste root.

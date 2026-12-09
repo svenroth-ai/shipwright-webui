@@ -1,4 +1,3 @@
-// @covers FR-01.28
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import fs from "node:fs";
 import { writePtyChunk } from "./pty-raw-write.js";
@@ -13,6 +12,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// @covers FR-01.28
 describe("writePtyChunk (issue #632: never block the event loop)", () => {
   it("delivers through async fs.write, NOT the blocking pty.write, when an fd exists", async () => {
     const write = vi.fn();
@@ -53,6 +53,7 @@ describe("writePtyChunk (issue #632: never block the event loop)", () => {
   });
 });
 
+// @covers FR-01.28
 describe("ChunkedPtyWriter over an async chunk write", () => {
   it("keeps order, never interleaves a queued write, and abandons a burst on error", async () => {
     const out: string[] = [];

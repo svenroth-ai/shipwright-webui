@@ -106,7 +106,7 @@ describe("TaskDetailHeader — compact (tablet + phone) header condense (AC-1)",
     expect(screen.getByTestId("cta-copy-resume-command")).toBeTruthy();
   });
 
-  // @covers iterate-2026-09-06-tablet-ipad-ux-pass
+  // iterate-2026-09-06-tablet-ipad-ux-pass
   it("also drops the breadcrumb + meta sub-line on a tablet-width (compact, non-phone) viewport", () => {
     mockCompact(true, false);
     renderHeader(makeTask());

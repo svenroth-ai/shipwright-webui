@@ -21,7 +21,7 @@ import { test, expect } from "@playwright/test";
 // `localhost`) so it is unambiguous when the dev server binds IPv4-only.
 const API = API_BASE;
 
-test.describe("Move to Backlog (FR-01.32)", () => {
+test.describe("Move to Backlog (FR-01.01)", () => {
   // @covers FR-01.01
   test("an In-Progress task relocates to the Backlog column via the card ⋯-menu", async ({
     page,
