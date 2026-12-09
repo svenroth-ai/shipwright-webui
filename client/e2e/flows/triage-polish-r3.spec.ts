@@ -115,6 +115,21 @@ test.describe("Triage polish round 3", () => {
         [...el.querySelectorAll("*")].some((c) => c.getBoundingClientRect().right > el.getBoundingClientRect().right + 1),
       );
       expect(spills, `${id}: content stays inside the row`).toBe(false);
+      // The rows are dark glass: the id must be light enough to read, not a dark leftover.
+      const idColour = await page
+        .getByTestId(`triage-item-${id}`)
+        .locator(".rowc-meta .font-mono")
+        .first()
+        .evaluate((el) => {
+          // Painted, so any colour notation reads as red, green, blue.
+          const paint = document.createElement("canvas").getContext("2d")!;
+          paint.fillStyle = getComputedStyle(el).color;
+          paint.fillRect(0, 0, 1, 1);
+          return Array.from(paint.getImageData(0, 0, 1, 1).data).slice(0, 3);
+        });
+      expect(Math.min(...idColour), `${id}: id text is rendered light on the dark row (${idColour})`).toBeGreaterThan(150);
+      await expect(page.getByTestId(`triage-item-${id}`)).not.toContainText(/suggested/i);
+      await expect(page.getByTestId(`triage-quick-edit-trigger-${id}`)).not.toContainText(/suggested/i);
     }
   });
 

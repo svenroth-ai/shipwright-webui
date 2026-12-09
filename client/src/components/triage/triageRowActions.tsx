@@ -11,27 +11,24 @@ import type { TriageItem } from "../../lib/triageApi";
 import type { RowAction } from "../common/RowMoreMenu";
 import type { TriageActionKind, TriageActionRequest } from "./triageActionContext";
 import type { useTriageCardActions } from "./useTriageCardActions";
+import { rowAnchor } from "./triageRowFocus";
 
 interface Args {
   projectId: string;
   item: TriageItem;
   task: ExternalTask | undefined;
   a: ReturnType<typeof useTriageCardActions>;
-  snoozing: boolean;
+  /** A write for this item is on its way. */
+  writing: boolean;
   openAction: (request: TriageActionRequest) => void;
 }
 
-/** Where a menu hangs on a tablet: the row's three dots. */
-function rowAnchor(itemId: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(`triage-row-${itemId}-more`)}"]`);
-}
-
-export function triageRowActions({ projectId, item, task, a, snoozing, openAction }: Args) {
+export function triageRowActions({ projectId, item, task, a, writing, openAction }: Args) {
   if (item.status !== "triage") return { actions: [] as RowAction[], leading: [] as string[], trailing: [] as string[] };
 
   const form = (kind: TriageActionKind, reason?: string) => () =>
-    openAction({ kind, projectId, item, reason, anchor: rowAnchor(item.id) });
-  const blocked = a.writeDisabled || a.dismissing || snoozing;
+    openAction({ kind, projectId, item, reason, anchor: rowAnchor(projectId, item.id) });
+  const blocked = a.writeDisabled || a.dismissing || writing;
 
   const primary: Omit<RowAction, "id" | "tone"> = task
     ? { label: "Resolve", icon: <Check size={18} />, disabled: blocked, onSelect: form("resolve", `Resolved via task: ${task.title}`.slice(0, 500)) }
@@ -50,7 +47,7 @@ export function triageRowActions({ projectId, item, task, a, snoozing, openActio
   }
   actions.push(
     { id: "dismiss", label: "Dismiss…", swipeLabel: "Dismiss", icon: <X size={18} />, tone: "dark", danger: true, disabled: blocked, onSelect: form("dismiss") },
-    { id: "edit", label: "Edit title and severity", icon: <Pencil size={18} />, onSelect: form("edit") },
+    { id: "edit", label: "Edit title and severity", icon: <Pencil size={18} />, disabled: a.writeDisabled, onSelect: form("edit") },
     { id: "copy", label: "Copy id", icon: <Copy size={18} />, onSelect: () => void navigator.clipboard?.writeText(item.id).catch(() => undefined) },
   );
 

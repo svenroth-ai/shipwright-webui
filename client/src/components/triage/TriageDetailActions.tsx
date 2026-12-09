@@ -8,7 +8,6 @@
 import { useState } from "react";
 import { ArrowUp, ChevronDown, Clock, Loader2, Pencil, RotateCcw, X } from "lucide-react";
 
-import { useSnoozePending } from "../../hooks/useSnoozePending";
 import { useInputMode, useWidthClass } from "../../hooks/useWidthClass";
 import { Sheet } from "../common/Sheet";
 import { DLG_PRIMARY, DLG_SECONDARY } from "./triageDialogStyles";
@@ -29,7 +28,7 @@ interface Props {
   onPromote: () => void;
   onEdit: () => void;
   onSnoozed: () => void;
-  /** A phone sends Dismiss and Snooze, a touch tablet Snooze, through their own forms. */
+  /** A phone or touch tablet sends Dismiss and Snooze through their own forms. */
   onForm?: (kind: "dismiss" | "snooze", anchor?: HTMLElement) => void;
 }
 
@@ -50,7 +49,6 @@ export function TriageDetailActions({
   onForm,
 }: Props) {
   const why = writeDisabled ? writeDisabledReason : undefined;
-  const snoozing = useSnoozePending(projectId);
   const phone = useWidthClass() === "compact";
   const touch = useInputMode() === "touch";
   const [more, setMore] = useState(false);
@@ -63,7 +61,7 @@ export function TriageDetailActions({
       className={fixNowSecondary ? DLG_SECONDARY : DLG_PRIMARY}
       data-testid="triage-fix-now"
     >
-      {fixNowLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : phone && <RotateCcw size={16} aria-hidden="true" />}
+      {fixNowLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw size={16} aria-hidden="true" />}
       Fix now
     </button>
   );
@@ -94,8 +92,8 @@ export function TriageDetailActions({
           <Sheet open onOpenChange={setMore} title="Actions" testId="triage-more-sheet">
             <div className="sw-actions row-menu">
               {entry("Promote", <ArrowUp size={18} />, "triage-promote", writeDisabled, onPromote)}
-              {entry("Snooze…", <Clock size={18} />, "triage-snooze", writeDisabled || dismissing || snoozing, () => onForm?.("snooze"))}
-              {entry("Dismiss…", <X size={18} />, "triage-dismiss", writeDisabled || dismissing || snoozing, () => onForm?.("dismiss"), true)}
+              {entry("Snooze…", <Clock size={18} />, "triage-snooze", writeDisabled || dismissing, () => onForm?.("snooze"))}
+              {entry("Dismiss…", <X size={18} />, "triage-dismiss", writeDisabled || dismissing, () => onForm?.("dismiss"), true)}
               {entry("Edit", <Pencil size={18} />, "triage-edit-toggle", writeDisabled, onEdit)}
             </div>
             <div className="sw-sheet-cancel">
@@ -117,13 +115,16 @@ export function TriageDetailActions({
         className={`${DLG_SECONDARY} mr-auto`}
         data-testid="triage-edit-toggle"
       >
+        <Pencil size={16} aria-hidden="true" />
         Edit
       </button>
       {fixNow}
       <button
         type="button"
-        onClick={onDismiss}
-        disabled={writeDisabled || dismissing || snoozing}
+        // One tap never dismisses: touch asks through the Dismiss form.
+        onClick={(e) => (touch ? onForm?.("dismiss", e.currentTarget) : onDismiss())}
+        disabled={writeDisabled || dismissing}
+        aria-haspopup={touch ? "dialog" : undefined}
         title={why}
         className={DLG_SECONDARY}
         data-testid="triage-dismiss"
@@ -136,7 +137,7 @@ export function TriageDetailActions({
         <button
           type="button"
           onClick={(e) => onForm?.("snooze", e.currentTarget)}
-          disabled={writeDisabled || dismissing || snoozing}
+          disabled={writeDisabled || dismissing}
           title={why}
           aria-haspopup="dialog"
           className={DLG_SECONDARY}

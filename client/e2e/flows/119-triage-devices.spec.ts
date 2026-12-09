@@ -9,19 +9,13 @@
  * sideways scroll, 12px text, 44px targets on touch.
  * Set TRIAGE_SHOTS to a folder to keep the screenshots.
  */
-import { test, expect, type Locator, type Page } from "@playwright/test";
-import path from "node:path";
+import { test, expect, type Page } from "@playwright/test";
 
 import { cleanupProject, type SeededProject } from "../helpers/fixtures";
 import { expectWideActions, touchSwipe } from "../helpers/inbox-swipe";
 import { measure } from "../helpers/touch-measure";
-import { CRIT, HIGH, seedTriageDevices } from "../helpers/triage-devices-fixture";
-
-const PHONE = { width: 390, height: 844 };
-const TABLET = { width: 820, height: 1180 };
-const TABLET_WIDE = { width: 1180, height: 820 };
-const DESKTOP = { width: 1440, height: 900 };
-const SHOTS = process.env.TRIAGE_SHOTS;
+import { HIGH, seedTriageDevices } from "../helpers/triage-devices-fixture";
+import { DESKTOP, PHONE, TABLET, TABLET_WIDE, open, openDetails, settled, shot, writes } from "../helpers/triage-devices-page";
 
 let seeded: SeededProject[] = [];
 
@@ -33,47 +27,11 @@ test.afterEach(async ({ request }) => {
   for (const project of seeded) await cleanupProject(request, project);
 });
 
-/** Every request that would change a triage item. */
-function writes(page: Page): string[] {
-  const sent: string[] = [];
-  page.on("request", (r) => {
-    if (r.method() !== "GET" && /triage/.test(r.url())) sent.push(`${r.method()} ${r.url()}`);
-  });
-  return sent;
-}
-
-async function open(page: Page): Promise<void> {
-  await page.goto("/triage");
-  await expect(page.getByTestId(`triage-item-${CRIT}`)).toBeVisible({ timeout: 35_000 });
-  await expect(page.getByTestId("triage-item-trg-1190b001")).toBeVisible({ timeout: 35_000 });
-}
-
-async function settled(locator: Locator): Promise<void> {
-  await locator.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-}
-
-async function shot(page: Page, name: string): Promise<void> {
-  if (!SHOTS) return;
-  await page.evaluate(() => {
-    document.querySelector(".triage-pills")?.scrollTo(0, 0);
-    if (!document.querySelector('[role="dialog"]')) document.querySelector(".inbox-scroll")?.scrollTo(0, 0);
-  });
-  await page.waitForTimeout(350);
-  await page.screenshot({ path: path.join(SHOTS, `${name}.png`), animations: "disabled" });
-}
-
 async function expectTouchClean(page: Page, where: string): Promise<void> {
   expect.soft(await measure(page, "smallText(12)"), `${where}: text`).toEqual([]);
   expect.soft(await measure(page, "smallFields(16)"), `${where}: fields`).toEqual([]);
   expect.soft(await measure(page, "smallTargets(44)"), `${where}: targets`).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${where}: overflow`).toBeLessThanOrEqual(0);
-}
-
-async function openDetails(page: Page, id: string): Promise<Locator> {
-  await page.getByTestId(`triage-item-${id}-title`).click();
-  const details = page.getByTestId("triage-detail-modal");
-  await expect(details).toBeVisible();
-  return details;
 }
 
 /** The details panel starts where the list starts, and Escape goes back to the row. */
@@ -101,6 +59,8 @@ test.describe("triage with a mouse", { tag: ["@FR-01.38"] }, () => {
     await expect(zone).toBeHidden();
     await page.getByTestId(`triage-item-${HIGH}`).hover();
     await expect(zone).toBeVisible();
+    // The buttons as a person who may write sees them, not the loading state.
+    await expect(zone.getByTestId(`triage-card-promote-${HIGH}`)).toBeEnabled();
     await shot(page, "1440-hover");
     await zone.getByTestId(`triage-card-dismiss-${HIGH}`).click();
     await shot(page, "1440-dismiss");
@@ -258,42 +218,3 @@ for (const [name, viewport] of [["390", PHONE], ["820", TABLET], ["1180", TABLET
     });
   });
 }
-
-for (const [name, viewport] of [["820", TABLET], ["1180", TABLET_WIDE]] as const) {
-  test.describe(`details actions on a touch tablet ${name}`, { tag: ["@FR-01.38"] }, () => {
-    test.use({ viewport, hasTouch: true, isMobile: true });
-
-    test("Snooze opens the shell sheet, as from the row, and sends nothing by itself", async ({ page }) => {
-      const sent = writes(page);
-      await open(page);
-      const details = await openDetails(page, HIGH);
-      await details.getByTestId("triage-snooze").click();
-      const sheet = page.getByTestId("triage-snooze-sheet");
-      await expect(sheet).toBeVisible();
-      await expect(page.getByTestId("triage-snooze-popover")).toHaveCount(0);
-      // On top of the details, so it can be tapped.
-      await page.getByTestId("triage-snooze-tomorrow").click({ trial: true });
-      await shot(page, `${name}-detail-snooze`);
-      expect(sent).toEqual([]);
-    });
-  });
-}
-
-test.describe("turning a tablet", { tag: ["@FR-01.38"] }, () => {
-  test.use({ viewport: TABLET, hasTouch: true, isMobile: true });
-
-  test("a typed reason survives the move from sheet to panel and back", async ({ page }) => {
-    await open(page);
-    await openDetails(page, HIGH);
-    await page.getByTestId("triage-action-reason").fill("waiting for the next sprint");
-    await page.setViewportSize(TABLET_WIDE);
-    await expect(page.locator(".inbox-panel").getByTestId("triage-action-reason")).toHaveValue("waiting for the next sprint");
-    await page.setViewportSize(TABLET);
-    await expect(page.getByTestId("triage-action-reason")).toHaveValue("waiting for the next sprint");
-
-    await page.getByTestId("triage-edit-toggle").click();
-    await page.getByTestId("triage-amend-title").fill("A new title that is not saved yet");
-    await page.setViewportSize(TABLET_WIDE);
-    await expect(page.getByTestId("triage-amend-title")).toHaveValue("A new title that is not saved yet");
-  });
-});

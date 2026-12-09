@@ -2,7 +2,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useTriageWritePending } from "./useSnoozePending";
 import { LIST_WAIT_MS, useDismissTriageItem } from "./useTriage";
@@ -36,6 +36,9 @@ describe("pending triage write", () => {
     list.calls = 0;
     list.release = null;
   });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it("is still pending after the answer while the list reloads", async () => {
     const result = mountWrite();
@@ -56,6 +59,5 @@ describe("pending triage write", () => {
     expect(result.current.pending).toBe(true);
     await act(() => vi.advanceTimersByTimeAsync(LIST_WAIT_MS));
     await waitFor(() => expect(result.current.pending).toBe(false));
-    vi.useRealTimers();
   });
 });

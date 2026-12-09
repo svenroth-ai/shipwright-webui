@@ -11,7 +11,7 @@ import { TriageActionContext, type TriageActionRequest } from "./triageActionCon
 import { DLG_BOX } from "./triageDialogStyles";
 import { TriageDismissDialog } from "./TriageDismissDialog";
 import { QuickEditForm } from "./TriageQuickEdit";
-import { focusBackToRow, rowOrder } from "./triageRowFocus";
+import { focusBackToRow, rowOrder, type RowRef } from "./triageRowFocus";
 import { TriageSnoozeSheet } from "./TriageSnoozeSheet";
 
 function Promote({ request, onClose }: { request: TriageActionRequest; onClose: () => void }) {
@@ -40,9 +40,9 @@ function Edit({ request, onClose }: { request: TriageActionRequest; onClose: () 
 
 export function TriageActionDialogs({ children }: { children: ReactNode }) {
   const [state, setState] = useState<{ request: TriageActionRequest; n: number } | null>(null);
-  const last = useRef<{ itemId: string; order: string[] } | null>(null);
+  const last = useRef<{ row: RowRef; order: RowRef[] } | null>(null);
   const open = useCallback((request: TriageActionRequest) => {
-    last.current = { itemId: request.item.id, order: rowOrder() };
+    last.current = { row: { projectId: request.projectId, id: request.item.id }, order: rowOrder() };
     setState((s) => ({ request, n: (s?.n ?? 0) + 1 }));
   }, []);
   const request = state?.request;
@@ -51,9 +51,9 @@ export function TriageActionDialogs({ children }: { children: ReactNode }) {
   const close = useCallback(() => setState((s) => (s?.n === n ? null : s)), [n]);
   useEffect(() => {
     if (state || !last.current) return;
-    const { itemId, order } = last.current;
+    const { row, order } = last.current;
     last.current = null;
-    return focusBackToRow(itemId, order);
+    return focusBackToRow(row, order);
   }, [state]);
   const props = request ? { request, onClose: close } : null;
 

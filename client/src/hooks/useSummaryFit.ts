@@ -28,15 +28,17 @@ export function useSummaryFit(onLegendFit?: (fits: boolean) => void) {
     setFade(pills.scrollWidth - pills.clientWidth > 1 && pills.scrollLeft + pills.clientWidth < pills.scrollWidth - 2);
   }, [node]);
 
-  useEffect(() => {
-    measure();
-  });
+  // The inputs are what the row holds (counts, notices) and its width.
   useEffect(() => {
     if (!node) return;
+    measure();
+    const content = typeof MutationObserver === "undefined" ? null : new MutationObserver(measure);
+    content?.observe(node, { childList: true, subtree: true, characterData: true });
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     observer?.observe(node);
     node.addEventListener("scroll", measure, true);
     return () => {
+      content?.disconnect();
       observer?.disconnect();
       node.removeEventListener("scroll", measure, true);
     };

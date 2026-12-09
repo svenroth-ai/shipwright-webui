@@ -25,14 +25,15 @@ interface Props {
   projectId: string;
   item: TriageItem;
   a: ReturnType<typeof useTriageCardActions>;
-  snoozing: boolean;
+  /** A write for this item is on its way. */
+  writing: boolean;
   /** The item's live Fix-now task, when it has one. */
   task?: ExternalTask;
   onPromote: () => void;
 }
 
-export function TriageCardActions({ projectId, item, a, snoozing, task, onPromote }: Props) {
-  const blocked = a.writeDisabled || a.dismissing || snoozing;
+export function TriageCardActions({ projectId, item, a, writing, task, onPromote }: Props) {
+  const blocked = a.writeDisabled || a.dismissing || writing;
   const blockedTitle = a.writeDisabled ? a.writeDisabledReason : undefined;
   return (
     <div className="flex flex-wrap items-center gap-2">

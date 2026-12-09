@@ -20,13 +20,18 @@ interface Props {
   onClose: () => void;
   /** Test id of the row title that gets focus back. */
   returnFocus: string;
+  /** Selector of the rows it belongs to, where a test id alone is not unique. */
+  returnWithin?: string;
   testId: string;
   describedBy?: string;
   children: ReactNode;
 }
 
-function focusRow(testId: string): void {
-  document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(testId)}"]`)?.focus();
+const byTestId = (testId: string, within = "") =>
+  document.querySelector<HTMLElement>(`${within} [data-testid="${CSS.escape(testId)}"]`.trim());
+
+function focusRow(testId: string, within?: string): void {
+  byTestId(testId, within)?.focus();
 }
 
 /** The row titles in list order, taken when the details open. */
@@ -38,10 +43,10 @@ function rowOrder(): string[] {
  * The entry left the list (decided in its details): focus goes to the row that
  * came after it, else the one before, and the list stays where it was.
  */
-function focusSurvivor(returnFocus: string, order: readonly string[]): void {
+function focusSurvivor(returnFocus: string, order: readonly string[], within?: string): void {
   setTimeout(() => {
-    const find = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(id)}"]`);
-    if (find(returnFocus)) return;
+    const find = (id: string) => byTestId(id);
+    if (byTestId(returnFocus, within)) return;
     if (document.activeElement && document.activeElement !== document.body) return;
     const at = order.indexOf(returnFocus);
     const next = [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0)).reverse()].map(find).find(Boolean);
@@ -49,7 +54,7 @@ function focusSurvivor(returnFocus: string, order: readonly string[]): void {
   }, 0);
 }
 
-export function DetailFrame({ heading, name, onClose, returnFocus, testId, describedBy, children }: Props) {
+export function DetailFrame({ heading, name, onClose, returnFocus, returnWithin, testId, describedBy, children }: Props) {
   const host = useDetailHost();
   const panel = host?.panel ?? null;
   const body = useRef<HTMLDivElement>(null);
@@ -59,11 +64,12 @@ export function DetailFrame({ heading, name, onClose, returnFocus, testId, descr
     close.current = onClose;
   });
 
-  useEffect(() => host?.register(), [host?.register]); // eslint-disable-line react-hooks/exhaustive-deps
+  const register = host?.register;
+  useEffect(() => register?.(), [register]);
   useEffect(() => {
     const order = rowOrder();
-    return () => focusSurvivor(returnFocus, order);
-  }, [returnFocus]);
+    return () => focusSurvivor(returnFocus, order, returnWithin);
+  }, [returnFocus, returnWithin]);
 
   useEffect(() => {
     if (!panel) return;
@@ -73,11 +79,11 @@ export function DetailFrame({ heading, name, onClose, returnFocus, testId, descr
       if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault();
       close.current();
-      focusRow(returnFocus);
+      focusRow(returnFocus, returnWithin);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [panel, returnFocus]);
+  }, [panel, returnFocus, returnWithin]);
 
   if (panel) {
     return createPortal(
@@ -100,7 +106,7 @@ export function DetailFrame({ heading, name, onClose, returnFocus, testId, descr
             aria-label="Close"
             onClick={() => {
               onClose();
-              focusRow(returnFocus);
+              focusRow(returnFocus, returnWithin);
             }}
           >
             <X size={18} aria-hidden="true" />
@@ -119,7 +125,7 @@ export function DetailFrame({ heading, name, onClose, returnFocus, testId, descr
         if (open) return;
         onClose();
         // The row may have been rebuilt since the sheet opened.
-        setTimeout(() => focusRow(returnFocus), 0);
+        setTimeout(() => focusRow(returnFocus, returnWithin), 0);
       }}
       title={heading}
       initialDetent="full"

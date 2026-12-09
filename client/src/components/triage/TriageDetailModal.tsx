@@ -26,6 +26,7 @@ import { PromoteModal } from "./PromoteModal";
 import { TriageDetailActions } from "./TriageDetailActions";
 import { TriageDetailHeader } from "./TriageDetailHeader";
 import { TriageDetailMeta } from "./TriageDetailMeta";
+import { rowScope } from "./triageRowFocus";
 import { TriageDetailFileDialog } from "./TriageDetailFileDialog";
 import { DLG_FIELD } from "./triageDialogStyles";
 import { buildFixNowIntent, type FixNowIntent } from "./fixNowIntent";
@@ -81,7 +82,8 @@ export function TriageDetailModal({
   const writing = useTriageWritePending(projectId, item.id);
   const host = useDetailHost();
   // Registered here, not only by the frame: the file view replaces the frame.
-  useEffect(() => host?.register(), [host?.register]); // eslint-disable-line react-hooks/exhaustive-deps
+  const register = host?.register;
+  useEffect(() => register?.(), [register]);
   useForgetDraftsWith(amendDraftKeys(projectId, item.id));
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -269,6 +271,7 @@ export function TriageDetailModal({
           path={openFilePath}
           title={displayItem.title}
           returnFocus={`triage-item-${item.id}-title`}
+          returnWithin={rowScope(projectId)}
           onOpenChange={onOpenChange}
           onCloseFile={() => setOpenFilePath(null)}
         >
@@ -280,6 +283,7 @@ export function TriageDetailModal({
           name={displayItem.title}
           testId="triage-detail-modal"
           returnFocus={`triage-item-${item.id}-title`}
+          returnWithin={rowScope(projectId)}
           onClose={() => onOpenChange(false)}
         >
           {body}

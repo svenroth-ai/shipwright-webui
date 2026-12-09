@@ -16,13 +16,14 @@ interface Props {
   title: string;
   /** Test id of the row title that gets the focus when the details close. */
   returnFocus: string;
+  returnWithin: string;
   onOpenChange: (open: boolean) => void;
   onCloseFile: () => void;
   /** The details themselves. */
   children: ReactNode;
 }
 
-export function TriageDetailFileDialog({ projectId, path, title, returnFocus, onOpenChange, onCloseFile, children }: Props) {
+export function TriageDetailFileDialog({ projectId, path, title, returnFocus, returnWithin, onOpenChange, onCloseFile, children }: Props) {
   // Set when only the file closes: the panel or sheet then takes the focus.
   const toDetails = useRef(false);
   return (
@@ -36,7 +37,7 @@ export function TriageDetailFileDialog({ projectId, path, title, returnFocus, on
           onCloseAutoFocus={(e) => {
             if (toDetails.current) return;
             e.preventDefault();
-            document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(returnFocus)}"]`)?.focus();
+            document.querySelector<HTMLElement>(`${returnWithin} [data-testid="${CSS.escape(returnFocus)}"]`)?.focus();
           }}
         >
           <Dialog.Title className="sr-only">{title}</Dialog.Title>

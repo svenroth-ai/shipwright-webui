@@ -160,16 +160,16 @@ test.describe("Mobile Triage / detail panel & spacing", () => {
     });
 
     // @covers FR-01.38
-    test("phone (<768px): lanes sit 24px apart and rows are separate bars 6px apart inside a lane", async ({ page }) => {
+    test("phone (<768px): lanes sit 16px apart and rows are separate bars 6px apart inside a lane", async ({ page }) => {
       await page.setViewportSize(PHONE_VIEWPORT);
       await page.goto("/triage");
       const section = page.getByTestId(`triage-group-project:${project.projectId}`);
       await expect(section).toBeVisible({ timeout: 35_000 });
-      // gap-9 max-md:gap-6 on the lane list -> 24px at <768px.
+      // gap-4 on the lane list, as between the Inbox panels.
       const gap = await page
         .getByTestId("triage-open-items")
         .evaluate((el) => parseFloat(getComputedStyle(el).rowGap));
-      expect(gap).toBeCloseTo(24, 0);
+      expect(gap).toBeCloseTo(16, 0);
       // Rows are separate bars inside the lane: 6px between them (gap-1.5).
       const rows = section.getByRole("listitem");
       const firstBox = await rows.nth(0).boundingBox();
@@ -180,14 +180,14 @@ test.describe("Mobile Triage / detail panel & spacing", () => {
     });
 
     // @covers FR-01.38
-    test("desktop (>=768px): lanes sit 36px apart", async ({ page }) => {
+    test("desktop (>=768px): lanes sit 16px apart", async ({ page }) => {
       await page.setViewportSize(DESKTOP_VIEWPORT);
       await page.goto("/triage");
       await expect(page.getByTestId(`triage-group-project:${project.projectId}`)).toBeVisible({ timeout: 35_000 });
       const gap = await page
         .getByTestId("triage-open-items")
         .evaluate((el) => parseFloat(getComputedStyle(el).rowGap));
-      expect(gap).toBeCloseTo(36, 0);
+      expect(gap).toBeCloseTo(16, 0);
     });
   });
 

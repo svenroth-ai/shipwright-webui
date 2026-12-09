@@ -15,6 +15,7 @@ import { useTriageWritePending } from "../../hooks/useSnoozePending";
 import { useAmendTriageItem, useTriageDrift } from "../../hooks/useTriage";
 import type { TriageItem, TriageSeverity } from "../../lib/triageApi";
 import { SEVERITY_VALUES, getComplexity } from "../../lib/triageFilterSort";
+import { DLG_PRIMARY, DLG_SECONDARY } from "./triageDialogStyles";
 
 interface Props {
   projectId: string;
@@ -128,7 +129,7 @@ export function QuickEditForm({ projectId, item, onDone, dialog = false }: Props
           type="button"
           onClick={onDone}
           disabled={amend.isPending}
-          className="pointer-coarse:h-11 h-8 rounded-[var(--radius-button)] px-3 text-sm font-medium text-[var(--color-text)] hover:bg-[var(--color-muted-bg)]"
+          className={dialog ? DLG_SECONDARY : "pointer-coarse:h-11 h-8 rounded-[var(--radius-button)] px-3 text-sm font-medium text-[var(--color-text)] hover:bg-[var(--color-muted-bg)]"}
         >
           Cancel
         </button>
@@ -137,7 +138,7 @@ export function QuickEditForm({ projectId, item, onDone, dialog = false }: Props
           disabled={writeDisabled || amend.isPending || pending || !title.trim()}
           title={writeDisabled ? writeReason : undefined}
           data-testid="triage-quick-edit-save"
-          className="pointer-coarse:h-11 inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--color-primary)] px-3 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+          className={dialog ? DLG_PRIMARY : "pointer-coarse:h-11 inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--color-primary)] px-3 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"}
         >
           {amend.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           Save

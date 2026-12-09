@@ -59,4 +59,13 @@ describe("TriageDetailActions", () => {
     fireEvent.click(snooze);
     expect(calls.onForm).toHaveBeenCalledWith("snooze", snooze);
   });
+
+  it("asks through the Dismiss form on a touch tablet: one tap never dismisses", () => {
+    device.width = "expanded";
+    const calls = mount();
+    const dismiss = screen.getByTestId("triage-dismiss");
+    fireEvent.click(dismiss);
+    expect(calls.onForm).toHaveBeenCalledWith("dismiss", dismiss);
+    expect(calls.onDismiss).not.toHaveBeenCalled();
+  });
 });

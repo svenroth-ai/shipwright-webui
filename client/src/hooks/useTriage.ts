@@ -49,10 +49,11 @@ export const LIST_WAIT_MS = 8_000;
  * until the list shows it; a list request that hangs frees the buttons anyway.
  */
 function reloadList(qc: QueryClient, projectId: string): Promise<unknown> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([
     qc.invalidateQueries({ queryKey: itemsKey(projectId) }),
-    new Promise((done) => setTimeout(done, LIST_WAIT_MS)),
-  ]);
+    new Promise((done) => (timer = setTimeout(done, LIST_WAIT_MS))),
+  ]).finally(() => clearTimeout(timer));
 }
 
 const DEGRADED_ORIGIN: TriageOrigin = { available: false, behind: null };

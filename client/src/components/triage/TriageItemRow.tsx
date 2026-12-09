@@ -15,7 +15,7 @@
 
 import { memo } from "react";
 
-import { useSnoozePending } from "../../hooks/useSnoozePending";
+import { useTriageWritePending } from "../../hooks/useSnoozePending";
 import { useTriageTaskLinks } from "../../hooks/useTriageTaskLinks";
 import { useWidthClass } from "../../hooks/useWidthClass";
 import type { TriageItem } from "../../lib/triageApi";
@@ -67,10 +67,10 @@ function TriageItemRowImpl({
   const a = useTriageCardActions({ projectId, item, onFixNow, onNavigateToBoard });
   const openAction = useTriageAction();
   const open = item.status === "triage";
-  const snoozing = useSnoozePending(projectId);
+  const writing = useTriageWritePending(projectId, item.id);
   const task = useTriageTaskLinks().get(taskLinkKey(projectId, item.id));
   const phone = useWidthClass() === "compact";
-  const { actions, leading, trailing } = triageRowActions({ projectId, item, task, a, snoozing, openAction });
+  const { actions, leading, trailing } = triageRowActions({ projectId, item, task, a, writing, openAction });
 
   return (
     <RowCard
@@ -78,6 +78,7 @@ function TriageItemRowImpl({
       rowKey={item.id}
       testId={`triage-item-${item.id}`}
       className="triage-row"
+      dataAttrs={{ "data-project": projectId }}
       selected={selected}
       onOpen={onOpen}
       menuLabel={`Actions for ${item.title}`}
@@ -91,7 +92,7 @@ function TriageItemRowImpl({
             projectId={projectId}
             item={item}
             a={a}
-            snoozing={snoozing}
+            writing={writing}
             task={task}
             onPromote={() => openAction({ kind: "promote", projectId, item })}
           />

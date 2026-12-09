@@ -28,7 +28,7 @@ function build(over: { task?: ExternalTask; status?: "triage" | "snoozed"; write
     item: over.status ? { ...item, status: over.status } : item,
     task: over.task,
     a,
-    snoozing: false,
+    writing: false,
     openAction,
   });
   return { ...result, openAction, a };
@@ -63,7 +63,7 @@ describe("triageRowActions", () => {
   it("disables the writing actions while writing is unavailable", () => {
     const r = build({ writeDisabled: true });
     const disabled = r.actions.filter((x) => x.disabled).map((x) => x.id);
-    expect(disabled).toEqual(["promote", "snooze", "dismiss"]);
+    expect(disabled).toEqual(["promote", "snooze", "dismiss", "edit"]);
   });
 
   it("keeps Start campaign out of the swipe: it launches work at once", () => {
