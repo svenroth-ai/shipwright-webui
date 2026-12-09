@@ -22,7 +22,7 @@
  * WebUI-first rollout note), added here before Leadwright's own contract has it. The next copy from Leadwright must
  * bring the same field and wording, or the contract test next to the client fails.
  */
-export const VENDORED_LEADWRIGHT_REVISION = "51c880e";
+export const VENDORED_LEADWRIGHT_REVISION = "7c2375c";
 
 /**
  * The oldest Leadwright commit this WebUI works with. 4a927cc is the first of CLI contract version 2 (it can start

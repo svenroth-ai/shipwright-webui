@@ -42,6 +42,25 @@ describe("readLeadwrightState — presence and success", () => {
   });
 
   // @covers FR-01.71
+  it("an older state file whose assistant still carries allowed_tools reads as before (Leadwright dropped the field)", () => {
+    writeAssistants(leadsRoot, {
+      planner: makeAssistant("planner", { allowed_tools: ["Read", "Grep"] }),
+      writer: makeAssistant("writer", { allowed_tools: [] }),
+    });
+    const result = readLeadwrightState(leadsRoot);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(Object.keys(result.state.assistants ?? {})).toEqual(["planner", "writer"]);
+    expect(result.state.assistants?.planner).not.toHaveProperty("allowed_tools");
+  });
+
+  // @covers FR-01.71
+  it("an unknown assistant field other than allowed_tools is still refused (the schema stays closed)", () => {
+    writeAssistants(leadsRoot, { planner: makeAssistant("planner", { invented_field: 1 }) });
+    expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: false, reason: "invalid" });
+  });
+
+  // @covers FR-01.71
   it("CRLF line endings still read; a UTF-8 BOM is `invalid` (machine-written format)", () => {
     const doc = JSON.stringify({ schemaVersion: 1, assistants: { planner: makeAssistant("planner") } }, null, 2);
     writeFileSync(path.join(leadsRoot, "leadwright.json"), doc.replace(/\n/g, "\r\n"), "utf8");

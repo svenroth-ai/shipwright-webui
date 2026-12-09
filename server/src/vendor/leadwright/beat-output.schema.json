@@ -1,8 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/svenroth-ai/leadwright/schemas/beat-output.schema.json",
+  "$comment": "DEPRECATED since 8 December 2026: the background run that wrote this file was removed. The schema is frozen, kept for readers of existing files and for vendored copies, and is removed once no other program carries a copy.",
   "title": "BeatOutput",
-  "description": "A beat's output.json: one effect, or an envelope of effects applied in order: the first 20 are taken, the rest dropped and audited by count (at most 5 cards created; per kind at most 5 decision, 3 propose_output, 10 approve_output, 5 send_message, 10 reply_message, 3 answer_session). GENERATED from lib/beat-output-envelope.ts by scripts/generate-beat-step-schema.ts — do not hand-edit.",
+  "description": "DEPRECATED. A beat's output.json: one effect, or an envelope of effects applied in order: the first 20 are taken, the rest dropped and audited by count (at most 5 cards created; per kind at most 5 decision, 3 propose_output, 10 approve_output, 5 send_message, 10 reply_message, 3 answer_session).",
   "oneOf": [
     {
       "oneOf": [

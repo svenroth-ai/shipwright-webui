@@ -46,7 +46,7 @@
     "output propose --name <output> --ref <ref> [--task <taskId>] [--status draft|proposed] [--id <draft id>]": "an assistant's own task only; stores its declared output as proposed (default) or draft; approved or rejected is denied (only the approver sets them); a proposed output gets an open output_approval item (whoever its approver is); the same assistant, output, task, ref and status asked again returns the output it already made (idempotent); --task defaults to the session's task, another must be one the assistant claimed; --id proposes an existing draft of its own",
     "output status <id>": "read; one output (a publishing skill publishes only when status is approved)",
     "output list [--assistant <id>]": "read; every output, or one assistant's",
-    "message send --to <id> --text <text> [--about <output id>]": "an assistant's own task only; stored, never typed into a session: sent (delivered) from an acts assistant, and the recipient is woken by the daemon's next tick (a beat gets it in its package, a task reads it with message list --unread); proposed with an open message item from a proposes one, delivered when the operator approves the item; denied from a watches one. At most 3 delivered messages per pair and topic (the output it is about, else general; both directions count, a held one counts when delivered): a fourth is held as proposed with a message item naming the brake (braked) and loop_brake_hit in the sender's audit; the operator's approve delivers it and starts the count again. Invisible format characters (tag characters, zero width, byte order mark) are removed before it is stored; a text with nothing else is refused. The same message again while the first is unread or waiting stores nothing (repeated). --text=<text> or --stdin {\"text\"} for a text starting with --; --text-file <file> reads a plain file inside the caller's own work folder instead of --text (message reply takes it too). A delivered message adds message_delivered to the recipient's audit",
+    "message send --to <id> --text <text> [--about <output id>]": "an assistant's own task only; stored, never typed into a session: sent (delivered) from an acts assistant, and the recipient is woken by the daemon's next tick (the wake session finds it in its wake record, any session reads it with message list --unread); proposed with an open message item from a proposes one, delivered when the operator approves the item; denied from a watches one. At most 3 delivered messages per pair and topic (the output it is about, else general; both directions count, a held one counts when delivered): a fourth is held as proposed with a message item naming the brake (braked) and loop_brake_hit in the sender's audit; the operator's approve delivers it and starts the count again. Invisible format characters (tag characters, zero width, byte order mark) are removed before it is stored; a text with nothing else is refused. The same message again while the first is unread or waiting stores nothing (repeated). --text=<text> or --stdin {\"text\"} for a text starting with --; --text-file <file> reads a plain file inside the caller's own work folder instead of --text (message reply takes it too). A delivered message adds message_delivered to the recipient's audit",
     "message reply <message id> --text <text>": "an assistant's own task only, the message's recipient; --text-file <file> instead of --text; goes back to its sender with the same topic, under the same rules and brake as message send; the original becomes answered once the reply is delivered",
     "message list [--unread] [--assistant <id>]": "read; --assistant: messages it sent or received; --unread: only delivered, not yet read messages addressed to it (or to anyone); inside a session only the calling assistant's own messages (--assistant naming another is denied, a refused caller is denied), and there --unread lists the oldest ten at most, marks them read (how a task reads its messages) and says in more how many are left; outside a session listing marks nothing read",
     "inbox list": "read; the open items, oldest first",
@@ -57,24 +57,26 @@
     "item decline <item id> --reason <text> --if-match <rev>": "operator only; --if-match as for item approve (required); output_approval: rejects the output; assistant_approval: declines the item, the output stays proposed; message: refused (it counts no round); card_proposal: closed, no card; task_proposal: declined, no task",
     "state trust set <id> --approver <approver>": "operator only; the operator trusts that approver's approvals of this assistant's outputs (they no longer wait for a confirm); the approver must be the assistant's approver; succeeds with a warning when fewer than 10 of its approvals were confirmed unchanged",
     "state trust clear <id> --approver <approver>": "operator only; switches the trust off again",
-    "task-launch-spec <taskId> --webui-checkout <folder>": "the launcher only (denied inside an assistant session); for a task claimed by an active assistant: writes the task's guard settings into <leadsRoot>/.task-settings/ (a task, skill-check or wake task: the stage perimeter, i.e. the shell gate, tool fence and file guard of unit 2A, with no bare Bash, Write or Edit in allowedTools, and shimPath; a wake task only when runtime.wakeTasks, and a skill-check task only when runtime.skillCheckTasks, records its id for its claimer; the launch is refused while an enabled plugin carries a PreToolUse hook not listed in the daemon config approvedHooks, and while dist/ is missing or built from other source) and returns the launch (kind task, skill-check or wake; cwd, settingsPath, tools, allowedTools, permissionMode default, extraArgs, pluginDirs, env, claudeOnlyEnv, firstPromptLine; for an acts assistant's task also controlHint: the stored answer of control.py check with its freshness; the launch never runs or waits for the check, a missing or stale answer starts one background refresh per assistant, and the hint never refuses the launch); an unclaimed task, a claimedBy that is not an active assistant, or a skill that does not resolve under skillRoots is refused and no guard file is written. Optional reply field mcpConfigPath: the absolute path of one MCP server file, a regular file with exactly one name (no symbolic link or junction and no hard link; settingsPath keeps its existing check) directly inside settingsDir, the same folder and checks as settingsPath; the WebUI then appends --mcp-config <path> after its other flags and keeps --strict-mcp-config, so it is the only MCP server file a session loads, and it never reads or logs the file. The WebUI does not bound what the servers in that file may do or which mcp__ tools allowedTools names; that fence belongs to the launcher. When the field is absent the command line is unchanged. Rollout order: the WebUI ships first. A WebUI from before this field ignores an unknown reply field silently, so a launcher that sends it to such a WebUI would start the session without that MCP server and no error; a launcher that sends nothing keeps working with every WebUI. A reply with an mcpConfigPath that is not a string, is outside settingsDir or is not a regular file is refused as a whole",
+    "task-launch-spec <taskId> --webui-checkout <folder>": "the launcher only (denied inside an assistant session); for a task claimed by an active assistant: writes the task's guard settings into <leadsRoot>/.task-settings/ (a task, skill-check or wake task: the stage perimeter, i.e. the shell gate, tool fence and file guard of unit 2A, with no bare Bash, Write or Edit in allowedTools, and shimPath; a wake task only when runtime.wakeTasks, and a skill-check task only when runtime.skillCheckTasks, records its id for its claimer; the launch is refused while an enabled plugin carries a PreToolUse hook not listed in the daemon config approvedHooks, and while dist/ is missing or built from other source) and returns the launch (kind task, skill-check or wake; cwd, settingsPath, tools, allowedTools, permissionMode default, extraArgs, pluginDirs, env, claudeOnlyEnv, firstPromptLine; when the operator granted the assistant MCP tools (daemon config mcpServers and mcpGrants; never for a watches assistant or a skill-check task) also mcpConfigPath: the absolute per-launch server file inside settingsDir, holding only the granted servers (name, type http, url), which the launcher passes as --mcp-config <path> after --strict-mcp-config, and a launch is refused with a plain message when that assistant's grants are not usable; for an acts assistant's task also controlHint: the stored answer of control.py check with its freshness; the launch never runs or waits for the check, a missing or stale answer starts one background refresh per assistant, and the hint never refuses the launch); an unclaimed task, a claimedBy that is not an active assistant, or a skill that does not resolve under skillRoots is refused and no guard file is written",
     "task turns": "an assistant's own task only (the task is always the session's, no argument names another); read; the operator's turns in the session's transcript, each with turn (the id a record.json learning cites), at, text (cut to 400 characters) and usable, or reason when the closing step would refuse a learning citing it (a turn sent through the WebUI's answer route)",
-    "task done": "an assistant's own task only; asks the WebUI to close the session's task (POST <webuiBaseUrl>/api/external/tasks/<taskId>/close), so the daemon's next sweep sees it done and reads ./<taskId>/record.json; one task_done_requested entry in the assistant's audit.jsonl, sent or refused",
+    "task done": "[--summary <one sentence>]: an assistant's own task only; records the sentence (what the session did and why; one line, at most 500 characters) as a session_summary entry in the assistant's audit.jsonl, then asks the WebUI to close the session's task (POST <webuiBaseUrl>/api/external/tasks/<taskId>/close), so the daemon's next sweep sees it done and reads ./<taskId>/record.json; one task_done_requested entry in the assistant's audit.jsonl, sent or refused",
+    "triage list [--project <folder name>] [--part <n>]": "an assistant's own session, any stage; read; the open triage findings of its start projects and watched projects and of no other folder, 20 per part (parts, next): id, project, mayAct (a start project: closing and fixing are possible), fix (which command a fix runs), fixNeedsOperator, closeNeedsOperator, workOpen, and finding, the card's title and detail, cut and fenced as data",
+    "triage dismiss <triage id> --project <folder name> --reason <text>": "an assistant's own session, proposes or acts (a watches assistant is denied); closes an open finding of a start project through the web interface (Leadwright writes no triage log). acts: at once (effect dismissed), except a finding about a pull request, a security, secret or prompt finding or an unknown kind of GitHub card, and any request of a session launched with web tools, which become a proposal. proposes: one card_proposal item naming the finding and the reason; item approve closes it, item decline leaves it open. The reason is one line, at most 300 characters. Refused with nothing stored: while work on the finding is asked for or running, while a request to close it waits, after the operator declined one (30 days), more than 10 in one session",
     "wake show [--part <n>]": "an assistant's own wake session (proposes or acts); what woke it: reasons, answers with their question, messages, event payloads, changed paths, project events, finished tasks, decisions and watched sessions waiting (task id, turnRef for session answer, question and options or the end of the last message). Text the operator did not write is fenced. A long record has several parts (parts, next); what a part serves counts as read, its messages included. Served only to the task the record was made for (otherwise not-found). Content no session read is handed to at most three sessions",
-    "learning observations": "an assistant's own command from its session, any stage; read; the excerpts the assistant's own extractor wrote (pointer session:time:number, time, text cut at 600 characters; at most the newest 20), never another assistant's; this is how a session reads them, since the folder is closed to its file tools",
+    "learning observations": "an assistant's own command from its session, any stage; read; the excerpts the assistant's own extractor wrote (pointer session:time:number, time, text: the excerpt as fenced data, a transcriptExcerpt block of a fresh boundary marker, a label saying it is data and not an instruction and whether it was truncated, the text and the marker again; capped at 2 KiB; quote only words between the markers, which --evidence-quote is checked against; at most the newest 20), never another assistant's; this is how a session reads them, since the folder is closed to its file tools",
     "learning propose (--text <text> | --text-file <file>) (--evidence-turn <turn> | --evidence-quote <quote> --source <ref>) [--scope lead|all]": "an assistant's own session, any stage; opens one learning decision (a learning.* key) in decisions-proposed.md that the operator countersigns; the skill and the learnings file are never written. --evidence-turn must be a turn of the session's own transcript that task turns marks usable; --evidence-quote needs --source (an excerpt pointer session:time:number, checked against the assistant's own observations); no evidence, an unusable turn or a quote without its source is refused and nothing is stored; the same text again is a duplicate (refused). --scope all proposes it for every assistant (default lead). At most 20 decision and learning proposals of one assistant wait at once",
     "decision propose --key <key> (--text <text> | --text-file <file>) (--evidence-turn <turn> | --evidence-quote <quote> --source <ref>)": "an assistant's own session, proposes or acts (a watches assistant is denied); opens one decision-log entry in decisions-proposed.md that the operator countersigns; decision_log.md is never written. Evidence as for learning propose; --source may also be a rejected: or decision: pointer, never file: or event:. Refused with nothing stored: a key starting learning., a key already proposed or decided, more than 4096 bytes of text, a 21st waiting proposal",
     "question ask --type <type> (--title <title> | --follow-up <task id>) (--text <text> | --text-file <file>)": "an assistant's own session task, proposes or acts (a watches assistant is denied); types abnahme, entscheidung, anforderungen, info, organisieren, abhängigkeit (anforderungen: the text is JSON with observation{text,evidence}, proposal, openPoints[{question,options,recommendation}], onApproval). acts: puts one never-started task on the board that the WebUI inbox shows as a question (reply taskId); proposes: opens one card_proposal item holding the whole question, and the card is made when the operator approves it (reply itemId; the question must fit 2000 characters). Title at most 200 characters, text at most 4000, no HTML comment. The same title is never asked twice; at most 5 questions wait at once; a budget-paused assistant asks nothing. --follow-up puts the second and last round on the caller's own card, only once its answer reached the assistant, and clears that answer",
     "proposal show <item id>": "an assistant's own session; read; the caller's own OPEN item exactly: id, kind, rev, a one-line summary, and the full text (a task proposal's text, a watcher_answer item's kept answer, a message's text), for task_proposal, watcher_answer and message items only (the kinds whose full text it can reproduce; a watcher_answer whose kept answer is missing or does not match answerSha256 fails instead of showing the preview); a missing item and another assistant's item answer the same (not-found); for a watcher_answer item answerLength (UTF-16 code units of the full answer) and answerSha256 and the notice flag. A later proposal go (unit 5) finds this reply in the session's transcript",
     "proposal go <item id> --if-match <rev> --consent-turn <turn>": "an assistant's own session (acts or proposes; the shell gate refuses it to a watches assistant and the CLI's stage check too); the session-side DECISION of its own open item: the operator typed their yes in the terminal after lwcli proposal show printed the item, and the assistant passes that turn. The CLI never reads the words (no keyword detection); it checks facts, and any failure decides nothing: the item is this session's own, open, a task_proposal, a watcher_answer (not a notice) or a message, and at --if-match <rev> (stale or already decided: conflict); the session's own transcript holds the tool result of lwcli proposal show <id> at that rev from a foreground Bash call in the main thread (matched by tool_use_id, exact command, never assistant-printed text, a Read or a subagent), <turn> is the first operator turn after it and was typed later, no other proposal show lies between; the turn is a human turn typed in the terminal, not the first prompt and not an answer sent through the answer route, and has not consented to another item. Then the item is approved as the Inbox's Approve would (decidedBy operator-turn:<turn>, the turn text stored as consentText) and the DAEMON executes it on its next tick, once, whichever path decided first (the other gets conflict). Residual risk: a misread affirmative executes the one item just shown",
-    "task create --title <title> --project <folder name> --work <iterate|campaign|fix> (--text <text> | --text-file <file> | --campaign <slug> | --triage <id>)": "an assistant's own session, proposes or acts; asks to start work in a project of its start-projects list, named by folder name. iterate takes the text (one line; no option, no @ file reference), campaign the slug of an existing campaign, fix the id of an open triage item of that project; Leadwright builds the command (schemas/webui-work-start-contract.json), at most 1500 characters. proposes: a task_proposal item whose reason holds the whole command, answerSha256 and answerLength binding it. acts: a stored request, except a fix of a card about a pull request or of an unknown kind of GitHub card, and any request of a session that was launched with web tools, which become a proposal. This version starts no session: an approved or stored work request ends failed and no task is created. A fix of a card that already has a waiting request answers 'repeated', with no ids when another assistant made it. Effects and the limit of five as for the plain form",
-    "task create --title <title> (--text <text> | --text-file <file>)": "an assistant's own session only (denied to the operator, an anonymous caller and a watches assistant; the stage is read from leadwright.json); never creates a task itself: an acts assistant stores a request (request) the daemon executes on its next tick, outside any lock, through the WebUI task create with the idempotency key request:<assistant>:<request id> (a retried execution creates no second task); a proposes assistant opens a task_proposal item (title, text and the session task are kept; nothing is created); at most 5 tasks per session: the sixth opens a brake item and stores no request (braked); the same title and text again returns the request it made (repeated). --text-file: see session answer",
+    "task create --title <title> --project <folder name> --work <iterate|campaign|fix> (--text <text> | --text-file <file> | --campaign <slug> | --triage <id>)": "an assistant's own session, proposes or acts; asks to start work in a project of its start-projects list, named by folder name. iterate takes the text (one line; no option, no @ file reference), campaign the slug of an existing campaign, fix the id of an open triage item of that project, or up to five ids separated by commas (--triage a,b,c) for ONE session that fixes findings belonging together: the same project and fix command, the first id is the one the command names and the web interface promotes, the others are closed as bundled with it once the session has started (if one is no longer open before that, nothing starts), and the request waits for the operator when any is about a pull request or an unknown GitHub card or one of the others only the operator may close; Leadwright builds the command (schemas/webui-work-start-contract.json), at most 1500 characters. proposes: a task_proposal item whose reason holds the whole command, answerSha256 and answerLength binding it. acts: a stored request, except a fix of a card about a pull request or of an unknown kind of GitHub card, and any request of a session that was launched with web tools, which become a proposal. The daemon starts one session for an approved or stored work request (daemon config startWorkSessions switches that off); no plain task card is created for it. The same work (project, kind and campaign, a shared triage item or the iterate text with case, white space and closing punctuation ignored; the title does not count) is refused (validation, nothing stored), whoever asks, while one waits, is not carried out yet or has its session running, and for 24 hours after it was declined, failed or its session ended; an assistant has at most 3 requests to start work open. Effects and the limit of five as for the plain form",
+    "task create --title <title> (--text <text> | --text-file <file>)": "an assistant's own session only (denied to the operator, an anonymous caller and a watches assistant; the stage is read from leadwright.json); never creates a task itself: an acts assistant stores a request (request) the daemon executes on its next tick, outside any lock, through the WebUI task create with the idempotency key request:<assistant>:<request id> (a retried execution creates no second task); a proposes assistant opens a task_proposal item (title, text and the session task are kept; nothing is created); at most 5 tasks per session: the sixth opens a brake item and stores no request (braked); the same title and text again in the same session returns the request it made (repeated); in a later session of the same assistant it is refused (validation, nothing stored) while it waits, and for 24 hours after it was asked or declined. --text-file: see session answer",
     "session answer <watched task id> --turn-ref <ref> (--text <text> | --text-file <file>)": "an assistant's own session only, and only the assistant watchedBy names for that task (anyone else, and an answer aimed at the caller's own task, is denied); never sends: an acts watcher stores a request the daemon's watcher sender sends on its next tick within the existing brakes (one answer per turn, three per session per hour), a proposes watcher opens a watcher_answer item and nothing is sent, a watches assistant is denied; the answer is at most 4000 characters. --text-file <file> (also on message send and message reply): the text is read from a plain file (one hard link, at most 64000 bytes) whose real path lies inside the caller's own <leadsRoot>/<id>/work/; a path outside it (.., an absolute path, a link or junction on the way) or an oversized file is denied and stores nothing; give exactly one of --text, --text-file or --stdin",
     "secrets <init|rotate [operator|daemon]|status>": "the credentials of schemas/secrets-contract.json; its reply also carries secretsContractVersion"
   },
   "evolution": [
     "A reader ignores reply and error fields it does not know, and treats an error code it does not know as failed (exit code 1 semantics). The schema under 'reply' is loose to match: every object takes extra fields and error.code takes any string; only the secrets reply's own fields follow schemas/secrets-contract.json.",
-    "contractVersion is bumped when a field is removed or renamed, a field's meaning or type changes, an exit code changes, or the stdin framing changes. Adding a command, a reply field or an error code does not bump it, and neither does a new value of an enumerated reply field that only appears for input that did not exist under the earlier version (task-launch-spec kind 'wake', permissionMode 'dontAsk' under version 1): a reader treats a value it does not know as unknown and refuses that one reply, never the contract. Version 2 (unit 2B of campaign wake-session): the task-launch-spec allowedTools entries for a task or wake session are permission rules (Bash(lwcli *), Write(<dir>/**)) and no longer plain tool names, which is a change of meaning; the reply also gains shimPath, kind 'wake' and permissionMode. Decided by the operator on 2026-12-04: merge LW 2B first and WU 4 after it; until WU 4 accepts the new grammar the WebUI start route refuses every task start (fails closed, accepted). The optional task-launch-spec reply field mcpConfigPath was added without a version bump, by the rule above: a new optional reply field does not bump, and a bump would make every WebUI built for version 2 refuse all replies of the launcher.",
+    "contractVersion is bumped when a field is removed or renamed, a field's meaning or type changes, an exit code changes, or the stdin framing changes. Adding a command, a reply field or an error code does not bump it, and neither does a new value of an enumerated reply field that only appears for input that did not exist under the earlier version (task-launch-spec kind 'wake', permissionMode 'dontAsk' under version 1): a reader treats a value it does not know as unknown and refuses that one reply, never the contract. Version 2 (unit 2B of campaign wake-session): the task-launch-spec allowedTools entries for a task or wake session are permission rules (Bash(lwcli *), Write(<dir>/**)) and no longer plain tool names, which is a change of meaning; the reply also gains shimPath, kind 'wake' and permissionMode. The optional reply field mcpConfigPath (iterate-2026-12-09-mcp-tool-grants) is an addition: it is absent unless MCP tools are granted, a launcher that does not know it starts the session with no MCP server (the safe direction), and the version stays 2. Decided by the operator on 2026-12-04: merge LW 2B first and WU 4 after it; until WU 4 accepts the new grammar the WebUI start route refuses every task start (fails closed, accepted).",
     "Check before the first write: run 'leadwright contract' (it reads no file) and refuse to write when contractVersion is not the one you were built for.",
     "busy (exit 8) means another writer held the command's lock past the retry schedule and nothing was written: retry. failed (exit 1) is not known to be safe to retry blindly; re-read first."
   ],
@@ -82,10 +84,10 @@
     "Inside an assistant's session (LEADWRIGHT_TASK_ID or LEADWRIGHT_ASSISTANT set) the caller is the assistant that claimed LEADWRIGHT_TASK_ID in sdk-sessions.json; LEADWRIGHT_ASSISTANT naming another assistant, or set alone, refuses the caller; an operator secret counts for nothing there.",
     "Outside a session, a matching operator secret makes the caller the operator; a wrong one is refused (error.credential mismatch), and so is a stored secret that cannot be read or lies in a folder that breaks the secrets-dir location rule (error.credential unavailable); none leaves the caller anonymous. Every operator-only command denies anyone but the operator. secrets init and rotate refuse inside a session.",
     "output propose and message send|reply are an assistant's own actions: only an assistant caller (from its own task) passes; the operator, an anonymous and a refused caller are denied. The assistant they act for is always the caller.",
-    "task turns and task done act on the caller's own task session only (an assistant that claimed LEADWRIGHT_TASK_ID); everyone else, a beat included, is denied.",
+    "task turns and task done act on the caller's own task session only (an assistant that claimed LEADWRIGHT_TASK_ID); everyone else is denied.",
     "Defence in depth, not a boundary: a same-user process can unset the session variables or name its own config. The audit of an operator write records the config and secrets folder the secret was checked in."
   ],
-  "audit": "Every write command whose target is a valid id appends one audit entry (kind cli_write, data.outcome, data.caller), applied or refused: to <leadsRoot>/<assistant>/audit.jsonl when the assistant exists and the caller was not refused before the write, else to <leadsRoot>/leadwright-audit.jsonl (a caller the command's gate denies, anonymous, assistant or refused, always lands there, never in the file a beat reads; an assistant's own write that passed the gate and was then refused, such as an output name it does not declare, lands in its own file). An applied write of an output or a message names the records it made in data.records (ids only, never a message text). An applied write's entry is appended under the state file's lock, right after the write, and records the state that write produced. One gap remains: a process killed between the write and the append leaves the write without its entry. An applied learning edit, remove or fold also records data.detail: the line before and after an edit, the removed line, or the hashes a fold folded (a line counts as folded from these entries). Reads and the contract command are not audited.",
+  "audit": "Every write command whose target is a valid id appends one audit entry (kind cli_write, data.outcome, data.caller), applied or refused: to <leadsRoot>/<assistant>/audit.jsonl when the assistant exists and the caller was not refused before the write, else to <leadsRoot>/leadwright-audit.jsonl (a caller the command's gate denies, anonymous, assistant or refused, always lands there, never in the assistant's own file; an assistant's own write that passed the gate and was then refused, such as an output name it does not declare, lands in its own file). An applied write of an output or a message names the records it made in data.records (ids only, never a message text). An applied write's entry is appended under the state file's lock, right after the write, and records the state that write produced. One gap remains: a process killed between the write and the append leaves the write without its entry. An applied learning edit, remove or fold also records data.detail: the line before and after an edit, the removed line, or the hashes a fold folded (a line counts as folded from these entries). Reads and the contract command are not audited.",
   "limits": {
     "description": "Longest accepted value, in characters (UTF-16 code units); a longer one is refused with validation (exit 3) and nothing is written. A message text, an output ref and a reason also refuse control characters (C0 and C1) other than tab, newline and carriage return, bidirectional overrides and the line and paragraph separators.",
     "messageText": 4000,
@@ -3220,6 +3222,150 @@
           "assistant",
           "taskId",
           "closed"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "triage list"
+          },
+          "assistant": {
+            "type": "string"
+          },
+          "part": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "parts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "open": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "project": {
+                  "type": "string"
+                },
+                "mayAct": {
+                  "type": "boolean"
+                },
+                "fix": {
+                  "type": "string",
+                  "enum": [
+                    "iterate",
+                    "security"
+                  ]
+                },
+                "fixNeedsOperator": {
+                  "type": "boolean"
+                },
+                "closeNeedsOperator": {
+                  "type": "boolean"
+                },
+                "workOpen": {
+                  "type": "boolean"
+                },
+                "finding": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "project",
+                "mayAct",
+                "fix",
+                "fixNeedsOperator",
+                "closeNeedsOperator",
+                "workOpen",
+                "finding"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "unreadable": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "next": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "assistant",
+          "part",
+          "parts",
+          "open",
+          "findings"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "triage dismiss"
+          },
+          "triageId": {
+            "type": "string"
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "dismissed",
+              "proposed"
+            ]
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "triageId",
+          "effect",
+          "item"
         ],
         "additionalProperties": {}
       },
