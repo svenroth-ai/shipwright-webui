@@ -12,6 +12,8 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/geist-mono';
 import App from './App';
 import './index.css';
+import { watchInstallPrompt } from './lib/installApp';
+import { startServiceWorker } from './lib/serviceWorker';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -22,6 +24,10 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+// The install prompt arrives once, early: catch it before the first render. The worker only registers in a production build.
+watchInstallPrompt();
+startServiceWorker();
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

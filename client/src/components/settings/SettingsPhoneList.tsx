@@ -4,15 +4,17 @@
  */
 import type { Project } from "../../types";
 import { NavList } from "../common/NavList";
+import { useInstallMode } from "../../lib/installApp";
 import { visibleSettingsSections } from "./settingsSections";
 import { useSettingsSummaries } from "./useSettingsSummaries";
 
 export function SettingsPhoneList({ projects, standaloneView }: { projects: Project[]; standaloneView: boolean }) {
   const summaries = useSettingsSummaries(projects, standaloneView);
+  const mode = useInstallMode();
   return (
     <NavList
       label="Settings groups"
-      items={visibleSettingsSections(standaloneView).map((s) => ({
+      items={visibleSettingsSections(standaloneView, mode === "prompt" || mode === "steps").map((s) => ({
         id: s.id,
         label: s.label,
         icon: s.icon,

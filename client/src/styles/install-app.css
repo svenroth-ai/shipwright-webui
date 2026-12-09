@@ -1,0 +1,27 @@
+/* Install as app: the Home Screen steps (sheet in More, card in Settings) — FR-01.38, unit pwa. */
+.install-steps { display: flex; flex-direction: column; gap: 12px; padding: 0; margin: 0; list-style: none; }
+.install-step {
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px;
+  border-radius: var(--radius-card, 12px); background: var(--page, #FAFAF9); border: 1px solid var(--color-border);
+}
+.install-step-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 8px; background: var(--inset); color: var(--color-text); } /* not --body: it turns light on photo pages */
+.install-step-text { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 8px 0; }
+.install-step-title { font-size: 14px; font-weight: 600; line-height: 20px; color: var(--color-text); }
+.install-step-meta { font-size: 13px; line-height: 18px; color: var(--color-muted); }
+.install-sheet-body { display: flex; flex-direction: column; gap: 16px; padding: 4px 16px 16px; }
+.install-sheet-foot {
+  position: sticky; bottom: 0; margin-top: auto; padding: 12px 16px calc(12px + var(--safe-b, 0px));
+  background: var(--color-surface); border-top: 1px solid var(--color-border);
+}
+.install-sheet-done { width: 100%; }
+.install-intro { margin: 0; font-size: 14px; line-height: 20px; color: var(--color-text); }
+.install-card-body { display: flex; flex-direction: column; gap: 12px; }
+.install-card-button { align-self: flex-start; }
+@media (pointer: coarse) {
+  .install-step-title, .install-intro { font-size: 16px; }
+  .install-step-meta { font-size: 13px; }
+}
+html[data-width="compact"] .install-card-button { align-self: stretch; }
+/* in the Settings card the steps are hairline rows, like the rows of every other card */
+.install-card-body .install-steps { gap: 0; }
+.install-card-body .install-step { padding: 12px 0; border: 0; border-top: 1px solid var(--color-border); border-radius: 0; background: none; }

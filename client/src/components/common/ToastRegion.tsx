@@ -39,6 +39,18 @@ function Toast({ toast }: { toast: UndoToast }) {
           Undo
         </button>
       )}
+      {toast.action && (
+        <button
+          type="button"
+          className="sw-toast-undo"
+          onClick={() => {
+            dismissToast(toast.id);
+            toast.action?.run();
+          }}
+        >
+          {toast.action.label}
+        </button>
+      )}
       <button type="button" className="sw-toast-close" aria-label="Dismiss" onClick={() => dismissToast(toast.id)}>
         <X size={16} aria-hidden="true" />
       </button>

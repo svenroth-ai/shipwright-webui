@@ -16,6 +16,7 @@ import { precompressDir } from './precompress.mjs';
 import { checkBudget, checkHashed, FIRST_LOAD_BUDGET_BYTES } from './bundle-budget.mjs';
 import { promoteDist } from './promote.mjs';
 import { isRunning } from './lock.mjs';
+import { writeServiceWorker } from './serviceWorker.mjs';
 
 export const MARKER_NAME = '.delivery.json';
 
@@ -118,6 +119,7 @@ export function deliveryPlugin(options = {}) {
       const staging = path.resolve(root, stagingDir);
       const target = path.resolve(root, outDir);
       try {
+        await writeServiceWorker(staging);
         await runDelivery(staging, { ...options, emitted });
       } catch (error) {
         error.message = `${error.message}\n[delivery] build gate failed: ${target} was not changed (the rejected build is in ${staging})`;

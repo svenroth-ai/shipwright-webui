@@ -3,12 +3,15 @@
  * for (FR-01.38). Reachable at any width, linked from the phone only. The band
  * on top names the app and the versions Diagnostics reports.
  */
-import { Activity, Search, Settings, Users } from "lucide-react";
+import { Activity, Search, Settings, Smartphone, Users } from "lucide-react";
+import { useState } from "react";
 
+import { InstallAppSheet } from "../components/common/InstallAppSheet";
 import { NavList, type NavListItem } from "../components/common/NavList";
 import { PageHead } from "../components/common/PageHead";
 import { useNavEligibility } from "../components/shell/useNavEligibility";
 import { useDiagnostics } from "../hooks/useDiagnostics";
+import { promptInstall, useInstallMode } from "../lib/installApp";
 import { openCommandPalette } from "../lib/paletteBus";
 import type { DiagnosticsSnapshot } from "../lib/externalApi";
 
@@ -27,6 +30,8 @@ export default function MorePage() {
   const versions = versionLine(data);
   const outdated = data ? !data.claudeCli.supported : false;
   const from = { from: "/more" };
+  const installMode = useInstallMode();
+  const [stepsOpen, setStepsOpen] = useState(false);
 
   const workspace: NavListItem[] = [
     ...(showOrg ? [{ id: "org", label: "Org", icon: Users, to: "/org", meta: "Your assistants and what they did" }] : []),
@@ -49,6 +54,22 @@ export default function MorePage() {
     },
   ];
 
+  // Hidden when the app is already installed or this browser cannot install it (unit pwa).
+  const app: NavListItem[] = [
+    { id: "search", label: "Search and commands", icon: Search, onClick: openCommandPalette },
+    ...(installMode === "prompt" || installMode === "steps"
+      ? [
+          {
+            id: "install",
+            label: "Install as app",
+            icon: Smartphone,
+            meta: installMode === "steps" ? "Add Shipwright to your Home Screen" : "Install Shipwright on this device",
+            onClick: () => (installMode === "steps" ? setStepsOpen(true) : void promptInstall()),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="flex h-full flex-col" data-testid="more-page">
       <PageHead title="More" testId="more-header" />
@@ -61,7 +82,8 @@ export default function MorePage() {
           <h2 className="more-group">Workspace</h2>
           <NavList items={workspace} />
           <h2 className="more-group">App</h2>
-          <NavList items={[{ id: "search", label: "Search and commands", icon: Search, onClick: openCommandPalette }]} />
+          <NavList items={app} />
+          <InstallAppSheet open={stepsOpen} onOpenChange={setStepsOpen} />
         </div>
       </div>
     </div>
