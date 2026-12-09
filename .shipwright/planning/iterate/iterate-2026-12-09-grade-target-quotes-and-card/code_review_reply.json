@@ -1,10 +1,1 @@
-{
-  "section": "iterate-2026-12-09-grade-target-quotes-and-card",
-  "verdict": "APPROVE (nothing high or medium; three low, none blocking)",
-  "review": [
-    {"severity": "low", "category": "security", "file": "server/src/core/grade-target.ts", "line": 114, "finding": "When normalizeGradeTarget declines to strip (inner same-kind quote or still wrapped after one strip), the still-wrapped value is validated and spawned, but the plugin's strip_surrounding_quotes strips one balanced pair unconditionally. Only reachable when a directory with that literal quoted name exists (impossible on Windows, theoretical on POSIX). Not a regression.", "suggestion": "Strip one balanced pair unconditionally, exactly like the plugin, then refuse when the result still starts or ends with a quote."},
-    {"severity": "low", "category": "architecture", "file": "client/src/components/wizard/IntentWizard/GradeResult.tsx", "line": 149, "finding": "D (duplication): a second inline remote regex next to stubData.isRemote(); the two disagree.", "suggestion": "Update isRemote to the accepted forms and call it here. Non-blocking."},
-    {"severity": "low", "category": "readability", "file": "client/src/components/wizard/IntentWizard/GradeResult.tsx", "line": 248, "finding": "File is at 299 of 300 lines.", "suggestion": "Move the three-branch network receipt into a GradeNetworkReceipt component."}
-  ],
-  "notes": "Verified against the plugin's clone.py, normalize_input.py and resolve_target.py: accepted address forms match; SSRF allowlist runs before the new checks and is not widened; spawn safety holds (fixed argv, shell:false, same normalized value validated and spawned)."
-}
+{"section": "iterate-2026-12-09-grade-target-quotes-and-card (stage-2 code review, re-run on e3ad7f140)", "review": [], "notes": "Verdict: APPROVE with no new findings. Only change since the approved round: two // @covers FR-01.51 comments in reportShape.test.ts. SSRF allowlist unchanged and before the new checks; spawn safety holds (same normalizeGradeTarget value validated and spawned); quote stripping, crash risk, tests and file size re-checked. The earlier low items stay dispositioned in review-dispositions.md."}
