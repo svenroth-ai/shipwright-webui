@@ -10,5 +10,7 @@
   "rejected": "Reusing the assistant task start route; letting the daemon spawn Claude itself.",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-07-assistant-work-start.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-07-assistant-work-start.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

@@ -10,5 +10,7 @@
   "rejected": "A shell pty with a server-typed command after the prompt-quiet rule; the gate at each spawn site; stripping LEADWRIGHT_DAEMON_CONFIG for an explicit --config.",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-01-4a1-start-route.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-01-4a1-start-route.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

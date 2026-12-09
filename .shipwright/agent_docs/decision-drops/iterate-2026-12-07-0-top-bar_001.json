@@ -10,5 +10,7 @@
   "rejected": "Translucent status bar with padded content; doing nothing.",
   "commit": "",
   "architecture_impact": "convention",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-07-0-top-bar-status-bar-colour.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-07-0-top-bar-status-bar-colour.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

@@ -1,0 +1,4 @@
+{"section":"agent-docs-webui-drop-kinds","review":[
+{"severity":"high","category":"correctness","file":"server/src/test/decision-drops-kind.test.ts","line":34,"finding":"describe() registers tests only inside the dropFiles loop; with an empty drops folder vitest fails the suite (no test found), contradicting 'an empty folder passes'","suggestion":"fixed: one always-present test added"},
+{"severity":"low","category":"correctness","file":"server/src/test/decision-drops-kind.test.ts","line":43,"finding":"supersedes is checked for presence only","suggestion":"fixed: requires a non-empty array of ADR-N ids"},
+{"severity":"low","category":"correctness","file":".shipwright/planning/iterate/iterate-2026-12-09-agent-docs-webui-drop-kinds/drop-kinds-table.md","line":33,"finding":"Judgement call: compliance-b7-g2-h1 is a pure file split yet classified decision","suggestion":"kept as decision: in doubt = decision, doubt review found a standing invariant"}]}

@@ -10,5 +10,7 @@
   "rejected": "A desktop-only strip component; suppressing the menu's focus return; scrolling the columns sideways below 900px.",
   "commit": "",
   "architecture_impact": "convention",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

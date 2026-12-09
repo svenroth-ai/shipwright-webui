@@ -10,5 +10,7 @@
   "rejected": "Migrating the webui first (its CI goes red); a hard switch to the new place (breaks unmigrated projects); importing the framework resolver (ADR-080 forbids a cross-package import).",
   "commit": "",
   "architecture_impact": "convention",
-  "spec_ref": ".shipwright/planning/iterate/iterate-2026-12-04-webui-config-new-place.md"
+  "spec_ref": ".shipwright/planning/iterate/iterate-2026-12-04-webui-config-new-place.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

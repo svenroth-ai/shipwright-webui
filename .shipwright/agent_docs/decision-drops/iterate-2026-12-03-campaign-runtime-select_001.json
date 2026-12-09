@@ -10,5 +10,7 @@
   "rejected": "Enabling pure Codex campaigns (needs a Codex-native campaign prompt and completion oracle); rejected by the operator.",
   "commit": "",
   "architecture_impact": "none",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-03-campaign-runtime-select.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-03-campaign-runtime-select.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

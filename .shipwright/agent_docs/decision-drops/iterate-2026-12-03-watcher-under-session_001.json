@@ -10,5 +10,7 @@
   "rejected": "A new InboxItem kind for proposals (widens the server inbox contract for a client-only placement); pairing with the task's last session or after any row of the session (guesses).",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-03-watcher-under-session.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-03-watcher-under-session.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

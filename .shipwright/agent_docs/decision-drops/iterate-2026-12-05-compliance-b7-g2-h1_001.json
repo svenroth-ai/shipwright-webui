@@ -10,5 +10,7 @@
   "rejected": "Adding 18 grandfathered baseline entries; excluding the commit from B7.",
   "commit": "",
   "architecture_impact": "none",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

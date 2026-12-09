@@ -10,5 +10,7 @@
   "rejected": "A confirm-route call for assistant_approval (item approve confirms it); a single action panel on the assistant page (breaks the Inbox mockup); a second origin for design assets (a new standing listener); CORS on design assets (a sandboxed page sends no Referer, so any site could read them).",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-14d-assistant-item-actions.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-02-14d-assistant-item-actions.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

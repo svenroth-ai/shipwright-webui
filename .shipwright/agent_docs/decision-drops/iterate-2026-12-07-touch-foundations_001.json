@@ -10,5 +10,7 @@
   "rejected": "Halo on every control; wrapping the title bar (took half the landscape height); a global font-size override.",
   "commit": "",
   "architecture_impact": "convention",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

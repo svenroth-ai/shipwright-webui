@@ -10,5 +10,7 @@
   "rejected": "Throwing an error for the incomplete state: the project list must keep rendering for every other project.",
   "commit": "",
   "architecture_impact": "none",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

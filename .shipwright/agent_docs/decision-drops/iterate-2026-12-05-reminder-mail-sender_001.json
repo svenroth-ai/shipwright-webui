@@ -10,5 +10,7 @@
   "rejected": "Reusing the user name field for the address (it is an account name at SMTP2GO); a hard-coded noreply address (not every provider or domain works).",
   "commit": "",
   "architecture_impact": "none",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

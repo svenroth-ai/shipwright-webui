@@ -10,5 +10,7 @@
   "rejected": "Keeping the seven questions and swapping only Finish (they no longer map to the record); a terminal-only create (no UI path for the first assistant); doing nothing.",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-01-9a-wizard-new-assistant-wizard.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-01-9a-wizard-new-assistant-wizard.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

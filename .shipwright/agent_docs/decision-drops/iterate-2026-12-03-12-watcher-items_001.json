@@ -10,5 +10,7 @@
   "rejected": "Send a proposes watcher's approved answer anyway; wait for Leadwright to close answered items and flag notices; plain text with no question check or stage wording.",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-03-12-watcher-items.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-03-12-watcher-items.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

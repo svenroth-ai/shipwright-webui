@@ -10,5 +10,7 @@
   "rejected": "Request-time compression (no Brotli in Hono middleware, CPU per request); a service worker or PWA cache (out of scope, later wave); an npm-script step (bypassed by the isolated E2E stack, so a Vite plugin instead).",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

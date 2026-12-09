@@ -10,5 +10,7 @@
   "rejected": "B: run learning list per assistant on every Inbox poll (a process per assistant per 30 s). C: fold only on the page with no reminder until the items aggregator (breaks decision 2a.10). D: keep Fold disabled.",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

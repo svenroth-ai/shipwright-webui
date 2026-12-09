@@ -10,5 +10,7 @@
   "rejected": "Delegating the shell guards to the Python script: kept for parity with the merged leadwright version; and removing the dual-read now: that is the R4 cleanup, which waits for the unsupported-version rule.",
   "commit": "",
   "architecture_impact": "none",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }

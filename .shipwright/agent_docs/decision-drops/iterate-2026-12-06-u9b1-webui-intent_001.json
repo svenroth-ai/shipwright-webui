@@ -10,5 +10,7 @@
   "rejected": "Confirming by agent; keeping the placeholder section in intent.md (does not parse); editing spec.md while the wake-session campaign uses it.",
   "commit": "",
   "architecture_impact": "none",
-  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-06-u9b1-webui-intent-intent-file.md"
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-06-u9b1-webui-intent-intent-file.md",
+  "kind": "decision",
+  "supersedes_none": true
 }

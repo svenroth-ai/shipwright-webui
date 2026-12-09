@@ -10,5 +10,7 @@
   "rejected": "C: require https via tailscale serve (setup cost on every phone; reviewers named it the fallback). Scoping the exception to the exact MagicDNS origin only (kept as a future tightening). B: write the state file directly (breaks the CLI-only write rule).",
   "commit": "",
   "architecture_impact": "component",
-  "spec_ref": ""
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
 }
