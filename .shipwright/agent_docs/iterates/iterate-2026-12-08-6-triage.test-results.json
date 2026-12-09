@@ -109,6 +109,10 @@
     },
     "declared_removals": [
       {
+        "path": ".shipwright/planning/01-adopted/spec.md",
+        "reason": "Nothing is removed: the FR-01.38 table row is the union of main's Desktop board sentence and this unit's Triage sentence in one line; compared with origin/main the row differs by that one insertion only."
+      },
+      {
         "path": ".shipwright/planning/iterate/external_code_review_state.json",
         "reason": "Single-run review marker that every iterate overwrites; the merge keeps this run's values, and the replaced run keeps its own copy in its run folder."
       },
@@ -120,7 +124,7 @@
   },
   "source_state": {
     "run_id": "iterate-2026-12-08-6-triage",
-    "commit": "cd954aa1749c6736867f75dc4851337a30904dd1",
+    "commit": "237dad264a270fc620b3ef1306e463cd641fbc24",
     "dirty": false,
     "base": null,
     "release": null

@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-08-6-triage",
-  "date": "2026-12-09T01:41:07.489946Z",
+  "date": "2026-12-09T01:43:01.825689Z",
   "event_at": "2026-12-09T01:07:55.671672+00:00",
   "type": "change",
   "complexity": "medium",
@@ -99,6 +99,10 @@
     "attempts": 1
   },
   "declared_removals": [
+    {
+      "path": ".shipwright/planning/01-adopted/spec.md",
+      "reason": "Nothing is removed: the FR-01.38 table row is the union of main's Desktop board sentence and this unit's Triage sentence in one line; compared with origin/main the row differs by that one insertion only."
+    },
     {
       "path": ".shipwright/planning/iterate/external_code_review_state.json",
       "reason": "Single-run review marker that every iterate overwrites; the merge keeps this run's values, and the replaced run keeps its own copy in its run folder."
