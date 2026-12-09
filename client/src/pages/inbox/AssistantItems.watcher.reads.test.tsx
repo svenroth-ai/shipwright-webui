@@ -55,7 +55,7 @@ describe("a watcher's proposed answer (WU 12) - reads", () => {
     await waitFor(() => expect(items).toHaveBeenCalled());
     await screen.findByTestId("inbox-skeleton"); // FR-01.64: the page waits for the task list; it does not claim "clear"
     expect(screen.queryByTestId("inbox-assistant-item-item-w")).toBeNull();
-    expect(screen.getByTestId("inbox-header-count").textContent).toBe("(0 open)");
+    expect(screen.getByTestId("inbox-header-count").textContent).toBe("(– open)");
   });
 
   // @covers FR-01.71

@@ -32,37 +32,45 @@ async function slowApi(page: Page): Promise<void> {
   });
 }
 
-async function watchShift(page: Page): Promise<void> {
-  await page.addInitScript(() => {
+/**
+ * Counts layout shift (CLS) from the first frame on. `headFlap` is for ONE case only, the board at 820px touch:
+ * there the title bar's tool row re-wraps endlessly on its own (head 134 <-> 92px, also on origin/main without any
+ * skeleton; tracked in follow-ups.md, "From unit 12"). A shift is left out only when EVERY node it moved is that tool
+ * row or the page container it pushes down; a shift that moves a card or a row is still counted.
+ */
+async function watchShift(page: Page, headFlap = false): Promise<void> {
+  await page.addInitScript((flap) => {
     const w = window as unknown as { __cls: number; __shifts: string[] };
     w.__cls = 0;
     w.__shifts = [];
     new PerformanceObserver((list) => {
       for (const e of list.getEntries() as unknown as Array<{ hadRecentInput: boolean; value: number; sources?: Array<{ node?: Element }> }>) {
         if (e.hadRecentInput) continue;
-        // The title bar's tool row re-wraps on its own at 820 px touch (head 134 <-> 92 px, endlessly,
-        // also on origin/main without any skeleton): not this unit's shift, so it is not counted here.
-        if ((e.sources ?? []).some((s) => (s.node as Element | undefined)?.closest?.(".page-head-tools, .page-head-end"))) continue;
+        const moved = (e.sources ?? []).map((s) => s.node as Element | undefined).filter((n): n is Element => !!n); // a pseudo-element has no node
+        const headDriven = (n: Element) => !!n.closest?.(".page-head") || n.matches?.(".page-container");
+        if (flap && moved.length > 0 && moved.every(headDriven)) continue;
         w.__cls += e.value;
         const what = (e.sources ?? []).map((s) => (s.node ? `${s.node.tagName}.${String((s.node as HTMLElement).className).slice(0, 40)}` : "?"));
         w.__shifts.push(`${e.value.toFixed(3)} ${what.join(" | ")}`);
       }
     }).observe({ type: "layout-shift", buffered: true });
-  });
+  }, headFlap);
 }
 
 const shift = (page: Page) => page.evaluate(() => (window as unknown as { __cls: number }).__cls);
 const shifts = (page: Page) => page.evaluate(() => (window as unknown as { __shifts: string[] }).__shifts.join("\n"));
-const running = (page: Page) =>
-  page.evaluate(() =>
+/** Running animations; `headFlap` leaves out those in the title bar (the 820px touch re-wrap, see watchShift). */
+const running = (page: Page, headFlap = false) =>
+  page.evaluate((flap) =>
     document
       .getAnimations()
       .filter((a) => a.playState === "running")
+      .filter((a) => !(flap && ((a.effect as KeyframeEffect | null)?.target as HTMLElement | null)?.closest?.(".page-head")))
       .map((a) => {
         const t = (a.effect as KeyframeEffect | null)?.target as HTMLElement | null;
         return `${(a as CSSAnimation).animationName ?? a.id} on ${t?.tagName}.${String(t?.className).slice(0, 40)}`;
       }),
-  );
+  headFlap);
 
 async function shot(page: Page, name: string): Promise<void> {
   if (!SHOTS) return;
@@ -83,12 +91,12 @@ test.afterEach(async ({ request }) => {
 });
 
 /** The skeleton stands first, then the ready state replaces it, with almost no shift. */
-async function expectLoadThenReady(page: Page, url: string, skeleton: string, ready: ReturnType<Page["getByTestId"]>, name: string): Promise<void> {
-  await watchShift(page);
+async function expectLoadThenReady(page: Page, url: string, skeleton: string, ready: ReturnType<Page["getByTestId"]>, name: string, headFlap = false): Promise<void> {
+  await watchShift(page, headFlap);
   await page.goto(url);
   const stand = page.getByTestId(skeleton).first();
   await expect(stand).toBeVisible();
-  await expect(stand).toHaveAttribute("aria-busy", "true");
+  await expect(stand.locator('[role="status"][aria-busy="true"]').or(stand.and(page.locator('[role="status"]'))).first()).toBeVisible();
   await shot(page, `${name}-loading`);
   await expect(ready).toBeVisible({ timeout: 35_000 });
   await expect(page.getByTestId(skeleton)).toHaveCount(0);
@@ -110,8 +118,8 @@ for (const [name, viewport, touch] of WIDTHS) {
 
     test(`${name}: board: skeleton, then the board; nothing moves`, async ({ page }) => {
       await slowApi(page);
-      await expectLoadThenReady(page, "/", "board-skeleton", page.getByTestId(/^task-card-|task-board-columns|phone-board-pane/).first(), `${name}-board`);
-      await expect.poll(() => running(page)).toEqual([]);
+      await expectLoadThenReady(page, "/", "board-skeleton", page.getByTestId(/^task-card-|task-board-columns|phone-board-pane/).first(), `${name}-board`, name === "tablet");
+      await expect.poll(() => running(page, name === "tablet")).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     });
 
@@ -172,7 +180,6 @@ test.describe("phone navigation", { tag: ["@FR-01.64"] }, () => {
       await page.evaluate(() => {
         const el = document.querySelector<HTMLElement>('[data-testid="main-scroll-container"]')!;
         (window as unknown as { __seen: number }).__seen = 0;
-        new MutationObserver(() => undefined).observe(el, { attributes: true });
         const orig = el.animate.bind(el);
         el.animate = (k: Keyframe[] | PropertyIndexedKeyframes | null, o?: number | KeyframeAnimationOptions) => {
           (window as unknown as { __seen: number }).__seen++;
@@ -185,9 +192,20 @@ test.describe("phone navigation", { tag: ["@FR-01.64"] }, () => {
       await page.getByRole("navigation", { name: "Primary" }).locator('a[href="/"]').click();
       await card.click();
       await expect(page).toHaveURL(/\/tasks\//);
+      // A transform on the page area is the containing block of position:fixed children: none may be on screen during the slide.
+      const fixedNow = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>(".scene-fore *")]
+          .filter((n) => getComputedStyle(n).position === "fixed" && n.getBoundingClientRect().width > 0)
+          .map((n) => `${n.tagName}.${String(n.className).slice(0, 40)}`),
+      );
+      expect(fixedNow, "fixed elements inside the animated page area").toEqual([]);
       await expect.poll(() => page.evaluate(() => (window as unknown as { __seen: number }).__seen), { message: "push" }).toBe(1);
       await expect.poll(() => scroller.evaluate((el) => el.getAnimations().length)).toBe(0);
       expect(await scroller.evaluate((el) => ({ o: getComputedStyle(el).opacity, t: getComputedStyle(el).transform }))).toEqual({ o: "1", t: "none" });
+      await page.goBack();
+      await expect(page.getByTestId("phone-board-pane")).toBeVisible();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __seen: number }).__seen), { message: "pop" }).toBe(2);
+      await expect.poll(() => scroller.evaluate((el) => el.getAnimations().length)).toBe(0);
     });
   });
 
@@ -199,6 +217,28 @@ test.describe("phone navigation", { tag: ["@FR-01.64"] }, () => {
     expect(await measure(page, "smallText(12)")).toEqual([]);
     expect(await measure(page, "smallTargets(44)")).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe("the shift counter works", { tag: ["@FR-01.64"] }, () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true, contextOptions: { reducedMotion: "reduce" } });
+  test("a 200px banner that arrives with the data is counted, so a pass means something", async ({ page }) => {
+    await mockInbox(page);
+    await slowApi(page);
+    await watchShift(page);
+    await page.goto("/inbox");
+    const row = page.getByTestId("inbox-card-q-a");
+    await expect(row).toBeVisible({ timeout: 35_000 });
+    await page.waitForTimeout(400);
+    const before = await shift(page);
+    expect(before).toBeLessThan(0.1);
+    await page.evaluate(() => {
+      const banner = document.createElement("div");
+      banner.style.height = "200px";
+      banner.textContent = "late banner";
+      document.querySelector('[data-testid="inbox-list-column"]')!.prepend(banner);
+    });
+    await expect.poll(() => shift(page)).toBeGreaterThan(0.1);
   });
 });
 

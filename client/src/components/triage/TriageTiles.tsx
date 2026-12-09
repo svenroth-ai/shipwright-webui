@@ -19,10 +19,10 @@ import { SeverityLegend } from "./TriageSeverityNumber";
 export type TriageTile = "open" | "attn" | "prog" | "parked";
 
 interface Props {
-  open: number;
-  attention: number;
-  inProgress: number;
-  parked: number;
+  open: number | null;
+  attention: number | null;
+  inProgress: number | null;
+  parked: number | null;
   selected: TriageTile | null;
   showParked: boolean;
   onSelect: (tile: TriageTile) => void;

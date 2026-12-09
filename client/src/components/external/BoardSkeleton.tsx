@@ -9,11 +9,11 @@ import { useWidthClass } from "../../hooks/useWidthClass";
 export function BoardSkeleton() {
   const compact = useWidthClass() === "compact";
   return compact ? (
-    <div className="phone-board-pane" data-testid="board-skeleton" aria-busy="true">
+    <div className="phone-board-pane" data-testid="board-skeleton">
       <Skeleton rows={4} label="Loading tasks" testId="board-skeleton-stack" />
     </div>
   ) : (
-    <div className="page-container w-full pt-6 pb-8" data-testid="board-skeleton" aria-busy="true">
+    <div className="page-container w-full pt-6 pb-8" data-testid="board-skeleton">
       <Skeleton rows={4} label="Loading tasks" testId="board-skeleton-stack" />
     </div>
   );

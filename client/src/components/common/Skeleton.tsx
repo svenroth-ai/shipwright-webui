@@ -29,6 +29,7 @@ export function Skeleton({ rows = 4, kind = "card", label = "Loading", testId, c
       aria-label={label}
       data-testid={testId ?? "skeleton"}
     >
+      <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, i) => (
         <span key={i} className={`skel skel--${kind}`} aria-hidden="true" />
       ))}

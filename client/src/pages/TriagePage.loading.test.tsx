@@ -1,0 +1,94 @@
+// @covers FR-01.64
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+
+import TriagePage from "./TriagePage";
+
+const project = (id: string) => ({
+  id,
+  name: `Project ${id}`,
+  path: `/tmp/${id}`,
+  profile: "vite-hono",
+  status: "active",
+  createdAt: "",
+  lastActive: "",
+  settings: { color: "#abc" },
+});
+const projects = vi.hoisted(() => ({ list: [] as unknown[] }));
+vi.mock("../hooks/useProjects", () => ({
+  useProjects: () => ({ data: projects.list, isLoading: false, isSuccess: true }),
+}));
+vi.mock("../components/external/ProjectFilterDropdown", () => ({ ProjectFilterDropdown: () => <div /> }));
+vi.mock("../hooks/useProjectActions", () => ({ useProjectActions: () => ({ isLoading: false, data: undefined }) }));
+vi.mock("../hooks/useStartCampaign", () => ({ useStartCampaign: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
+vi.mock("../hooks/useTriageTaskLinks", () => ({ useTriageTaskLinks: () => new Map() }));
+
+type Status = { projectId: string; isLoading: boolean; isError: boolean; behind: number | null; originAvailable: boolean; refetch: () => void };
+const aggregate = vi.hoisted(() => ({ value: { entries: [], statuses: [] } as { entries: unknown[]; statuses: Status[] } }));
+vi.mock("../hooks/useTriage", () => ({
+  useAllTriageItems: () => aggregate.value,
+  useTriageDrift: () => ({ data: { available: true, behind: 0 } }),
+  usePromoteTriageItem: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDismissTriageItem: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useSnoozeTriageItem: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useAmendTriageItem: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useTriageDisplayItem: (_p: string, item: unknown) => item,
+}));
+
+const status = (projectId: string, isLoading: boolean): Status => ({
+  projectId, isLoading, isError: false, behind: 0, originAvailable: true, refetch: vi.fn(),
+});
+
+function ui() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return (
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={["/triage"]}>
+        <TriagePage />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+describe("TriagePage while its lists load", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    projects.list = [project("a")];
+    aggregate.value = { entries: [], statuses: [status("a", true)] };
+  });
+
+  it("stands the skeleton, with no empty state and no made-up counts", () => {
+    render(ui());
+    expect(screen.getByTestId("triage-skeleton")).toBeTruthy();
+    expect(screen.queryByTestId("triage-empty-state")).toBeNull();
+    expect(screen.queryByTestId("triage-all-filtered-out")).toBeNull();
+    expect(screen.getByTestId("triage-header-count").textContent).toBe("(–)");
+    expect(screen.queryByTestId("triage-loading-a")).toBeNull();
+  });
+
+  it("answers the empty state, not the skeleton, once the project has answered", () => {
+    aggregate.value = { entries: [], statuses: [status("a", false)] };
+    render(ui());
+    expect(screen.queryByTestId("triage-skeleton")).toBeNull();
+    expect(screen.getByTestId("triage-empty-state")).toBeTruthy();
+    expect(screen.getByTestId("triage-header-count").textContent).toBe("(0)");
+  });
+
+  it("never brings the skeleton back once the list was shown (a project registered later)", () => {
+    aggregate.value = { entries: [], statuses: [status("a", false)] };
+    const { rerender } = render(ui());
+    projects.list = [project("a"), project("b")];
+    aggregate.value = { entries: [], statuses: [status("a", false), status("b", true)] };
+    rerender(ui());
+    expect(screen.queryByTestId("triage-skeleton")).toBeNull();
+  });
+
+  it("waits for every project while all of them are in view", () => {
+    projects.list = [project("a"), project("b")];
+    aggregate.value = { entries: [], statuses: [status("a", false), status("b", true)] };
+    render(ui());
+    expect(screen.getByTestId("triage-skeleton")).toBeTruthy();
+  });
+});

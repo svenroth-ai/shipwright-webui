@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 import { ROUTE_ENTER_TIMING, routeDirection, routeEnterKeyframes } from "../lib/routeMotion";
 import { useReducedMotion } from "./useReducedMotion";
@@ -16,7 +16,8 @@ export function useRouteEnterMotion(pathname: string, compact: boolean, target: 
   const find = useRef(target);
   find.current = target;
 
-  useEffect(() => {
+  // Before paint: a back / forward step (popstate) must not show one frame of the final place first.
+  useLayoutEffect(() => {
     const from = previous.current;
     previous.current = pathname;
     running.current?.cancel();

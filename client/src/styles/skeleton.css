@@ -6,7 +6,7 @@
  */
 .skel-stack { display: flex; flex-direction: column; gap: 12px; width: 100%; }
 .skel { display: block; flex: none; border-radius: 6px; background: var(--skel-base); }
-.skel-stack { --skel-base: #E7E5E4; --skel-hi: #F5F5F4; }
+.skel-stack { --skel-base: var(--g200); --skel-hi: var(--g100); }
 .skel--card { height: 112px; border-radius: 12px; }
 .skel--line { height: 12px; }
 .skel--tile { height: 168px; border-radius: 16px; }

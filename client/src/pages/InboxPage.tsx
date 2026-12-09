@@ -96,8 +96,15 @@ export default function InboxPage() {
   // Watchers are placed (and counted) once the task list is known: an unknown task would put them in Unassigned for one read.
   const placeable = useMemo(() => (tasksLoading || watchers.length === 0 ? NO_WATCHERS : watchers), [tasksLoading, watchers]);
   const openCount = sessionCount + reminders.entries.length + folds.reminders.length + otherItems.length + placeable.length;
-  // Every source that renders above or among the rows: the skeleton stands until all have answered, so the rows never jump (FR-01.64).
-  const isLoading = sessionsLoading || tasksLoading || reminders.isLoading || assistantItems.isPending || folds.isPending || mail.isPending;
+  // The skeleton stands only for the sources that place ROWS (sessions, tasks, reminders): the rows never jump (FR-01.64).
+  // Leadwright's items, the fold reminders and the mail status can be slow (seconds), so rows never wait for them.
+  const isLoading = sessionsLoading || tasksLoading || reminders.isLoading;
+  const latePending = assistantItems.isPending || folds.isPending || mail.isPending;
+  // Where the late sources sit is decided once, when the rows first show: above the rows when they had all answered by
+  // then (the usual layout), else below them, so a late answer never pushes a row down.
+  const lateSlot = useRef<"top" | "below" | null>(null);
+  if (lateSlot.current === null && !isLoading) lateSlot.current = latePending ? "below" : "top";
+  const lateBelow = lateSlot.current === "below";
   const nameOf = (id: string): string => projectsById.get(id)?.name ?? id;
   const { ui: reminderUi, startModal } = useReminderActions();
   const [newOpen, setNewOpen] = useState(false);
@@ -177,6 +184,21 @@ export default function InboxPage() {
     view.setProjectOrder(moveProject(full, movedId, overId));
   };
 
+  const lateBanners = (
+    <>
+      <MailFailedBanner />
+      <FoldReminders reminders={folds.reminders} error={folds.error} />
+    </>
+  );
+  const lateItems = (
+    <AssistantItems
+      items={otherItems}
+      error={assistantItems.error}
+      isCollapsed={view.collapsed.has(ASSISTANTS_GROUP)}
+      onToggle={() => view.toggleCollapsed(ASSISTANTS_GROUP)}
+    />
+  );
+
   return (
     <div
       className="flex h-full flex-col"
@@ -187,7 +209,7 @@ export default function InboxPage() {
           its load-bearing testid and its real data source (openCount). */}
       <PageHead
         title="Inbox"
-        small={<span data-testid="inbox-header-count">({openCount} open)</span>}
+        small={<span data-testid="inbox-header-count">({isLoading || latePending ? "–" : openCount} open)</span>}
         testId="inbox-header"
         actions={
           <>
@@ -227,52 +249,50 @@ export default function InboxPage() {
         <div className="inbox-body flex min-h-0 flex-1">
           <div className="inbox-scroll sb-on-dark min-w-0 flex-1 overflow-y-auto pt-4 pb-10 md:pt-6">
             <div className="page-container density-surface inbox-column" data-testid="inbox-list-column" data-stack={withPanel ? undefined : ""}>
-              {isLoading && <Skeleton rows={3} label="Loading inbox" testId="inbox-skeleton" />}
-              {!isLoading && (<>
+              {isLoading && <Skeleton rows={4} label="Loading inbox" testId="inbox-skeleton" />}
+              {!isLoading && (
+                <>
 
-              {/* What is wrong with the reminder answer, never as "nothing due" (mockup page 06). */}
-              <ReminderBanners problems={reminders.problems} nameOf={nameOf} onRetry={reminders.refetch} />
-              <MailFailedBanner />
-              <FoldReminders reminders={folds.reminders} error={folds.error} />
-              {created && (
-                <div className="inbox-banner is-ok" role="status" data-testid="inbox-reminder-created">
-                  <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-                  <div className="inbox-banner-body">
-                    <b>Reminder created for {created.due}.</b> It shows up in the Inbox on that day.
-                  </div>
-                  <button type="button" onClick={() => setCreated(null)} aria-label="Dismiss">
-                    OK
-                  </button>
-                </div>
-              )}
+                  {/* What is wrong with the reminder answer, never as "nothing due" (mockup page 06). */}
+                  <ReminderBanners problems={reminders.problems} nameOf={nameOf} onRetry={reminders.refetch} />
+                  {!lateBelow && lateBanners}
+                  {created && (
+                    <div className="inbox-banner is-ok" role="status" data-testid="inbox-reminder-created">
+                      <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                      <div className="inbox-banner-body">
+                        <b>Reminder created for {created.due}.</b> It shows up in the Inbox on that day.
+                      </div>
+                      <button type="button" onClick={() => setCreated(null)} aria-label="Dismiss">
+                        OK
+                      </button>
+                    </div>
+                  )}
 
-              {/* Filter pills (above the banners on a phone), then one dark panel per group. */}
-              {hasGroups && (
-                <InboxFilterBar counts={counts} active={activeFilter} onChange={setFilter} damagedLines={reminders.problems.corruptLines} />
-              )}
-              <AssistantItems
-                items={otherItems}
-                error={assistantItems.error}
-                isCollapsed={view.collapsed.has(ASSISTANTS_GROUP)}
-                onToggle={() => view.toggleCollapsed(ASSISTANTS_GROUP)}
-              />
+                  {/* Filter pills (above the banners on a phone), then one dark panel per group. */}
+                  {hasGroups && (
+                    <InboxFilterBar counts={counts} active={activeFilter} onChange={setFilter} damagedLines={reminders.problems.corruptLines} />
+                  )}
+                  {!lateBelow && lateItems}
 
-              {!isLoading && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && otherItems.length === 0 && (
-                <InboxEmptyState />
-              )}
+                  {!latePending && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && otherItems.length === 0 && (
+                    <InboxEmptyState />
+                  )}
 
-              {orderedGroups.length > 0 && (
-                <InboxGroupList
-                  groups={orderedGroups}
-                  tasksById={tasksById}
-                  collapsed={view.collapsed}
-                  onToggle={view.toggleCollapsed}
-                  onReorderProject={onReorderProject}
-                  reminderUi={reminderUi}
-                  onOpenWatcher={(id) => setSelected(`a:${id}`)}
-                />
+                  {orderedGroups.length > 0 && (
+                    <InboxGroupList
+                      groups={orderedGroups}
+                      tasksById={tasksById}
+                      collapsed={view.collapsed}
+                      onToggle={view.toggleCollapsed}
+                      onReorderProject={onReorderProject}
+                      reminderUi={reminderUi}
+                      onOpenWatcher={(id) => setSelected(`a:${id}`)}
+                    />
+                  )}
+                  {lateBelow && lateBanners}
+                  {lateBelow && lateItems}
+                </>
               )}
-              </>)}
               {/* A sibling of the rows: a portal bubbles React events up the tree, and a row's click would reopen it. */}
               {openWatcher !== undefined && <AssistantItemDialog item={openWatcher} onClose={() => setSelected(null)} />}
             </div>
