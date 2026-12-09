@@ -51,6 +51,7 @@ describe("parseReportModel", () => {
     expect(parseReportModel({ ...GRADE_REPORT, dimensions: {} }).ok).toBe(false);
   });
 
+  // @covers FR-01.51
   it("rejects a payload missing `reasons` — GradeResult .map()s it, so an absent array would THROW (A09b)", () => {
     const { reasons: _drop, ...noReasons } = GRADE_REPORT;
     void _drop;
@@ -66,6 +67,7 @@ describe("parseReportModel", () => {
     expect(parseReportModel({ ...GRADE_REPORT, network_enabled: "yes" }).ok).toBe(false);
   });
 
+  // @covers FR-01.51
   it("accepts an older report without the network fields (unknown, not an error), rejects them when present but mistyped", () => {
     const raw = { ...(GRADE_REPORT as unknown as Record<string, unknown>) };
     delete raw.network_enrichments;
