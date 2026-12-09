@@ -6,7 +6,7 @@ This is a one-time snapshot, not a maintained register. Spec checked: `.shipwrig
 
 Requirements (42): keep 24, rewrite 11, rewrite, part unsure 2, skipped (open PR) 1, unsure 4
 
-Criteria (617): keep 482, remove 19, rewrite 90, skipped (open PR) 4, unsure 22
+Criteria (617): keep 482, remove 16, rewrite 71, skipped (open PR) 4, unsure 44
 
 ## How deep a `keep` goes
 
@@ -58,6 +58,10 @@ Every row and criterion was read. Backticked file names and identifiers were che
 ### wording ready to apply (reviewers split)
 
 - `lane-visibility`: The campaigns lane also shows when there are only draft or dismissed campaigns, while the criterion and requirement say it hides when all are complete. Reword? (Opus and GLM yes; GPT: observed rendering alone does not settle the intent.) Proposal: Apply it.
+
+### format gate
+
+- `test-pointers`: 22 criteria that only name test files are out of date (files moved or removed), but the finalization check treats any edit to them as a new behaviour sentence and rejects it. Should the check accept corrected test pointers? Proposal: Yes: let the shipwright check skip (T) lines, then apply the corrections recorded in this audit.
 
 ## Behaviour with no requirement
 
@@ -454,18 +458,18 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 43 | 581 | (E) (iterate-2026-05-23, terminal-tab-autofocus) Given t | rewrite | the trigger is the terminal view becoming active (for example switching from Mission to Files & Terminal); there is no Transcript tab. Evidence: client/src/components/terminal/useTerminalShellEffects.ts:101-122 |
 | 44 | 582 | (E) (iterate-2026-05-23, terminal-tab-autofocus, render-br | rewrite | the hidden-while-created case now arises from another view (for example Mission) being the remembered one, not a Transcript tab. Evidence: client/src/components/terminal/useTerminalShellEffects.ts:101-122; client/src/hooks/useTaskDetailTabs.ts:23 |
 | 45 | 583 | (E) (iterate-2026-06-09, terminal-scroll-repaint) Given  | keep |  |
-| 46 | 584 | (T) (iterate-2026-05-18) Chord classifier exhaustive tab | rewrite | these suites cover paste chords; the copy chord was removed. Evidence: client/src/components/terminal/terminal-clipboard.ts:4-10 |
-| 47 | 585 | (T) (iterate-2026-05-18) Component wiring — handler regi | rewrite | there is no Ctrl+C copy or Copied notice any more. Evidence: client/src/components/terminal/terminal-clipboard.ts:4-10 |
-| 48 | 586 | (T) (iterate-2026-05-18) Real-browser Ctrl+V multi-line  | rewrite | the spec covers Ctrl+V, Shift+Insert and Ctrl+C reaching the program; there is no copy round-trip. Evidence: client/e2e/flows/terminal-copy-paste.spec.ts:86,132 |
+| 46 | 584 | (T) (iterate-2026-05-18) Chord classifier exhaustive tab | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: these suites cover paste chords; the copy chord was removed. Evidence: client/src/components/terminal/terminal-clipboard.ts:4-10 |
+| 47 | 585 | (T) (iterate-2026-05-18) Component wiring — handler regi | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: there is no Ctrl+C copy or Copied notice any more. Evidence: client/src/components/terminal/terminal-clipboard.ts:4-10 |
+| 48 | 586 | (T) (iterate-2026-05-18) Real-browser Ctrl+V multi-line  | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: the spec covers Ctrl+V, Shift+Insert and Ctrl+C reaching the program; there is no copy round-trip. Evidence: client/e2e/flows/terminal-copy-paste.spec.ts:86,132 |
 | 49 | 587 | (T) shell-only whitelist + basename normalisation — server/ | keep |  |
 | 50 | 588 | (T) idempotent ensure-or-create + writer/reader attach roles | keep |  |
 | 51 | 589 | (T) drop-while-saturated backpressure with single-fire onBac | keep |  |
 | 52 | 590 | (T) idle-timeout safety ceiling fires + activity resets it — | keep |  |
 | 53 | 591 | (T) WebSocket happy path emits ready envelope — client/e2e/ | keep |  |
 | 54 | 592 | (T) (iterate-2026-05-04) ScrollbackStore: 4-state rotati | keep |  |
-| 55 | 593 | (T) (iterate-2026-05-04) Replay-on-attach end-to-end: pa | rewrite | replay is a screen snapshot now: `server/src/terminal/pty-replay-attach-detach.test.ts`, `server/src/terminal/replay-snapshot.test.ts`. Evidence: server/src/terminal/replay-snapshot.test.ts:43; the named routes.replay.test.ts does not exist |
-| 56 | 594 | (T) (iterate-2026-05-04) TTL sweep with active-task-awar | rewrite | the sweep is covered by `server/src/terminal/scrollback-store.test.ts` and `server/src/terminal/scrollback-store-sweep-grouping.test.ts`. Evidence: server/src/terminal/scrollback-store-sweep-grouping.test.ts:72 |
-| 57 | 595 | (T) (iterate-2026-05-04) Stop preserves history; Clear d | rewrite | the file is `client/e2e/flows/74-auto-launch-disk-persistence.spec.ts`; it covers launch without clipboard, Stop keeping history, Clear history and its errors, and delete cleanup. Evidence: client/e2e/flows/74-auto-launch-disk-persistence.spec.ts:65,109 |
+| 55 | 593 | (T) (iterate-2026-05-04) Replay-on-attach end-to-end: pa | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: replay is a screen snapshot now: `server/src/terminal/pty-replay-attach-detach.test.ts`, `server/src/terminal/replay-snapshot.test.ts`. Evidence: server/src/terminal/replay-snapshot.test.ts:43; the named routes.replay.test.ts does not exist |
+| 56 | 594 | (T) (iterate-2026-05-04) TTL sweep with active-task-awar | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: the sweep is covered by `server/src/terminal/scrollback-store.test.ts` and `server/src/terminal/scrollback-store-sweep-grouping.test.ts`. Evidence: server/src/terminal/scrollback-store-sweep-grouping.test.ts:72 |
+| 57 | 595 | (T) (iterate-2026-05-04) Stop preserves history; Clear d | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: the file is `client/e2e/flows/74-auto-launch-disk-persistence.spec.ts`; it covers launch without clipboard, Stop keeping history, Clear history and its errors, and delete cleanup. Evidence: client/e2e/flows/74-auto-launch-disk-persistence.spec.ts:65,109 |
 | 58 | 596 | (E) Given a file path printed in the embedded terminal (rela | keep |  |
 | 59 | 597 | (E) Given a click on an outside-project path the session doe | keep |  |
 | 60 | 598 | (E) Given web links in the terminal, when clicked with no mo | keep |  |
@@ -485,7 +489,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 5 | 609 | (E) Given <cwd>/.gitignore exists, when the client POSTs  | rewrite | for a project whose Web UI data is not in the repository the route answers `409 data_not_in_repo`. Evidence: server/src/terminal/routes.ts:411-413 |
 | 6 | 610 | (E) Given the embedded-terminal paste listener fires with  | keep |  |
 | 7 | 611 | (E) (iterate-2026-05-06 v0.8.2 AC-3) Given the embedded- | rewrite | Ctrl+V and Alt+V are handled by the Command Center and upload a clipboard image too (iterate-2026-10-10-terminal-image-paste-keyboard). Evidence: client/src/components/terminal/terminal-clipboard.ts:18-27 |
-| 8 | 612 | (E) (iterate-2026-05-07 v0.8.3 AC-1 — REVERTED in v0.8.5 A | rewrite | keyboard image paste was reintroduced by iterate-2026-10-10-terminal-image-paste-keyboard, so the revert described here no longer stands. Evidence: client/src/components/terminal/terminal-clipboard.ts:18-27 |
+| 8 | 612 | (E) (iterate-2026-05-07 v0.8.3 AC-1 — REVERTED in v0.8.5 A | rewrite | given the terminal has focus on an https or localhost page and the browser clipboard holds an image, when the person presses Ctrl+V, Shift+Insert or Alt+V, then the image is uploaded for the task (iterate-2026-10-10-terminal-image-paste-keyboard), so the revert described here no longer stands. Evidence: client/src/components/terminal/terminal-clipboard.ts:18-27 |
 | 9 | 613 | (E) (iterate-2026-05-06 v0.8.2 AC-4) Given SHIPWRIGHT_D | keep |  |
 | 10 | 614 | (E) (iterate-2026-05-18, terminal-copy-paste AC-8) Given | keep |  |
 | 11 | 615 | (T) magic-byte sniff matrix (PNG/JPEG/WEBP/GIF accept; plain | keep |  |
@@ -511,7 +515,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 10 | 632 | (E) Given a Promote body with bad input (missing triageId /  | keep |  |
 | 11 | 633 | (E) (iterate-2026-08-13-task-description-length-cap) Giv | keep |  |
 | 12 | 634 | (E) Given the projectId in the URL resolves to a synthesized | keep |  |
-| 13 | 635 | (E) (iterate-2026-05-15, ADR-102 — triage-card-styling)  | remove | item cards became rows (iterate-2026-11-12-triage-lanes-rows) and the dialogs took the grey-sheet look (iterate-2026-11-11). Evidence: client/src/components/triage/TriageItemRow.tsx:1-12; client/src/components/triage/TriageDetailModal.tsx:159-161 |
+| 13 | 635 | (E) (iterate-2026-05-15, ADR-102 — triage-card-styling)  | remove | given the Triage page lists items, when it is shown, then each item is one row inside its group rather than a card (iterate-2026-11-12-triage-lanes-rows). Evidence: client/src/components/triage/TriageItemRow.tsx:1-12; client/src/components/triage/TriageDetailModal.tsx:159-161 |
 | 14 | 636 | (E) (iterate-2026-05-15-triage-promote-500, ADR-106) Giv | rewrite | since iterate-2026-08-10 (#357) every triage write is executed by the Shipwright triage tool under its own lock; the Command Center takes no `.weblock` for triage. Evidence: server/src/core/triage-cli-runner.ts:1-20 (commit 03e4d5d72) |
 | 15 | 637 | (E) (iterate-2026-05-15-triage-promote-500, ADR-106) Giv | rewrite | a busy lock is the tool's lock timeout (or a locked `sdk-sessions.json`) and still answers 503 `lock_unavailable`; an item or triage store the tool cannot find still answers 404 `triage_item_not_found`, an item no longer in triage answers 409 `triage_item_not_in_triage_state`, any other tool failure answers 502 `triage_write_failed` (not 500), and a missing tool answers 503 `engine_unavailable`. Evidence: server/src/routes/triage.ts:596-627 |
 | 16 | 638 | (E) Given a triage item whose append event carries a non | keep |  |
@@ -553,36 +557,36 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 52 | 674 | (E) (iterate-2026-08-08-triage-amend-reader, AC9) Given  | rewrite | `core/triage-write.ts` no longer exists; the signal is computed by `core/triage-board-read.ts`. Evidence: server/src/core/triage-board-read.ts:32,68 |
 | 53 | 675 | (T) TS readAllItems parity with Python read_all_items ov | keep |  |
 | 54 | 676 | (T) Record-boundary recovery unit contract — 27 cases over  | keep |  |
-| 55 | 677 | (T) Writer newline guard + the two halves composing on a los | remove | the writer and this test file were removed when writes moved to the Shipwright triage tool (#357). Evidence: commit 03e4d5d72 |
+| 55 | 677 | (T) Writer newline guard + the two halves composing on a los | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended remove: the writer and this test file were removed when writes moved to the Shipwright triage tool (#357). Evidence: commit 03e4d5d72 |
 | 56 | 678 | (T) Store-level recovery (union, status-overlay composition, | keep |  |
 | 57 | 679 | (T) F0.5 surface=api — recovery through the real Hono route: | keep |  |
-| 58 | 680 | (T) TS union readAllItems parity with Python over a tracke | rewrite | `triage-write.test.ts` was removed with the writer; the tracked-plus-outbox parity check is in `server/src/core/triage-store.union.test.ts`. Evidence: server/src/core/triage-store.union.test.ts:215; commit 03e4d5d72 |
+| 58 | 680 | (T) TS union readAllItems parity with Python over a tracke | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: `triage-write.test.ts` was removed with the writer; the tracked-plus-outbox parity check is in `server/src/core/triage-store.union.test.ts`. Evidence: server/src/core/triage-store.union.test.ts:215; commit 03e4d5d72 |
 | 59 | 681 | (T) pendingDelivery CLI-parity gate: TS open-items project | keep |  |
-| 60 | 682 | (T) Cross-store atomicity: mock appendFileSync throw → 207 | rewrite | `server/src/routes/triage.test.ts` was removed (#357); the ambiguous-result case is in `server/src/routes/triage-cli-routes.test.ts`. Evidence: server/src/routes/triage-cli-routes.test.ts:211 |
-| 61 | 683 | (T) Promote happy / 409 / 404 / 400 matrix — server/src/rou | rewrite | covered now by `server/src/routes/triage-cli-routes.test.ts` (failure categories and recovered promote). Evidence: server/src/routes/triage-cli-routes.test.ts:136 |
-| 62 | 684 | (T) Dismiss + Snooze single-file write + status round-trip — | rewrite | covered now by `server/src/routes/triage-cli-routes.test.ts`. Evidence: server/src/routes/triage-cli-routes.test.ts:30,49 |
-| 63 | 685 | (T) Counts aggregation across projects — server/src/routes/ | rewrite | `server/src/routes/triage.test.ts` was removed; counts are exercised in `server/src/routes/triage.revisit.test.ts` and `server/src/routes/triage.outbox-union.test.ts`. Evidence: server/src/routes/triage.outbox-union.test.ts:66; server/src/routes/triage.revisit.test.ts:127; commit 03e4d5d72 |
-| 64 | 686 | (T) findByPromotedFromTriageId finder + idempotency on ret | rewrite | the test is in `server/src/core/sdk-sessions-store.findByPromoted.test.ts`. Evidence: server/src/core/sdk-sessions-store.findByPromoted.test.ts:1 |
+| 60 | 682 | (T) Cross-store atomicity: mock appendFileSync throw → 207 | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: `server/src/routes/triage.test.ts` was removed (#357); the ambiguous-result case is in `server/src/routes/triage-cli-routes.test.ts`. Evidence: server/src/routes/triage-cli-routes.test.ts:211 |
+| 61 | 683 | (T) Promote happy / 409 / 404 / 400 matrix — server/src/rou | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: covered now by `server/src/routes/triage-cli-routes.test.ts` (failure categories and recovered promote). Evidence: server/src/routes/triage-cli-routes.test.ts:136 |
+| 62 | 684 | (T) Dismiss + Snooze single-file write + status round-trip — | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: covered now by `server/src/routes/triage-cli-routes.test.ts`. Evidence: server/src/routes/triage-cli-routes.test.ts:30,49 |
+| 63 | 685 | (T) Counts aggregation across projects — server/src/routes/ | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: `server/src/routes/triage.test.ts` was removed; counts are exercised in `server/src/routes/triage.revisit.test.ts` and `server/src/routes/triage.outbox-union.test.ts`. Evidence: server/src/routes/triage.outbox-union.test.ts:66; server/src/routes/triage.revisit.test.ts:127; commit 03e4d5d72 |
+| 64 | 686 | (T) findByPromotedFromTriageId finder + idempotency on ret | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: the test is in `server/src/core/sdk-sessions-store.findByPromoted.test.ts`. Evidence: server/src/core/sdk-sessions-store.findByPromoted.test.ts:1 |
 | 65 | 687 | (T) TriagePage empty-state / loaded-state / item-card render | keep |  |
 | 66 | 688 | (T) PromoteModal form validation + comma-split tags + submit | keep |  |
-| 67 | 689 | (T) TriageBadge orange + 99+ + null-when-zero — client/src/ | rewrite | the file is `client/src/components/sidebar/TriageBadge.test.tsx`. Evidence: client/src/components/sidebar/TriageBadge.test.tsx:16 |
-| 68 | 690 | (T) Card white-surface + shadow class guards — client/src/c | remove | the card component and its test were removed (#586). Evidence: commit d1aa5209c |
+| 67 | 689 | (T) TriageBadge orange + 99+ + null-when-zero — client/src/ | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: the file is `client/src/components/sidebar/TriageBadge.test.tsx`. Evidence: client/src/components/sidebar/TriageBadge.test.tsx:16 |
+| 68 | 690 | (T) Card white-surface + shadow class guards — client/src/c | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended remove: the card component and its test were removed (#586). Evidence: commit d1aa5209c |
 | 69 | 691 | (T) Detail / Promote dialog wizard-token guards — client/sr | keep |  |
 | 70 | 692 | (T) Real-browser visual regression — card white-surface + sh | unsure | [Q:stale-e2e] |
 | 71 | 693 | (T) readAllItems/composer revisit-expiry overlay parity, e | keep |  |
 | 72 | 694 | (T) CLI-parity envelope ({contractVersion, open, deferred} | keep |  |
 | 73 | 695 | (T) Snooze/Dismiss revisitAt validation matrix + counts d | keep |  |
-| 74 | 696 | (T) Deferred section render + Snooze revisit-date field + em | rewrite | both files were removed by the page redesign (#586); covered now by `client/src/lib/triageSnooze.test.ts` and `client/src/pages/TriagePage.test.tsx`. Evidence: client/src/lib/triageSnooze.test.ts; client/src/pages/TriagePage.test.tsx:143; commit d1aa5209c |
+| 74 | 696 | (T) Deferred section render + Snooze revisit-date field + em | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: both files were removed by the page redesign (#586); covered now by `client/src/lib/triageSnooze.test.ts` and `client/src/pages/TriagePage.test.tsx`. Evidence: client/src/lib/triageSnooze.test.ts; client/src/pages/TriagePage.test.tsx:143; commit d1aa5209c |
 | 75 | 697 | (T) End-to-end against a real built stack: expired park auto | keep |  |
 | 76 | 698 | (T) Exclude-set filter semantics, two-level sort (incl. seco | keep |  |
-| 77 | 699 | (T) Filter/sort bar composition (WCAG 2.5.3 accessible-name  | rewrite | these three files were removed by the page redesign (#586); the filter behaviour is tested in `client/src/pages/TriagePage.test.tsx`. Evidence: client/src/pages/TriagePage.test.tsx:143; commit d1aa5209c |
-| 78 | 700 | (T) Hidden-count indicators, all-filtered-out vs. genuine-em | rewrite | `PerProjectTriageSection` was removed (#586/#598); covered by `client/src/pages/TriagePage.test.tsx`. Evidence: client/src/pages/TriagePage.test.tsx:143; commits d1aa5209c, 509ee4097 |
-| 79 | 701 | (T) Parked filter default-hidden + due-park bypass (AC8) + d | rewrite | `PerProjectTriageSection` was removed (#586/#598); covered by `client/src/hooks/useTriageViewState.test.ts` and `client/src/pages/TriagePage.test.tsx`. Evidence: client/src/hooks/useTriageViewState.test.ts; commits d1aa5209c, 509ee4097 |
-| 80 | 702 | (T) End-to-end against a real built stack: Priority-exclude  | rewrite | the file was replaced; see `client/e2e/flows/triage-redesign.spec.ts`. Evidence: client/e2e/flows/triage-redesign.spec.ts:89 |
+| 77 | 699 | (T) Filter/sort bar composition (WCAG 2.5.3 accessible-name  | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: these three files were removed by the page redesign (#586); the filter behaviour is tested in `client/src/pages/TriagePage.test.tsx`. Evidence: client/src/pages/TriagePage.test.tsx:143; commit d1aa5209c |
+| 78 | 700 | (T) Hidden-count indicators, all-filtered-out vs. genuine-em | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: `PerProjectTriageSection` was removed (#586/#598); covered by `client/src/pages/TriagePage.test.tsx`. Evidence: client/src/pages/TriagePage.test.tsx:143; commits d1aa5209c, 509ee4097 |
+| 79 | 701 | (T) Parked filter default-hidden + due-park bypass (AC8) + d | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: `PerProjectTriageSection` was removed (#586/#598); covered by `client/src/hooks/useTriageViewState.test.ts` and `client/src/pages/TriagePage.test.tsx`. Evidence: client/src/hooks/useTriageViewState.test.ts; commits d1aa5209c, 509ee4097 |
+| 80 | 702 | (T) End-to-end against a real built stack: Priority-exclude  | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: the file was replaced; see `client/e2e/flows/triage-redesign.spec.ts`. Evidence: client/e2e/flows/triage-redesign.spec.ts:89 |
 | 81 | 703 | (T) readAllItems amend-overlay parity with Python read_al | keep |  |
-| 82 | 704 | (T) appendAmendEvent write path — delta-only line shape, J | remove | `appendAmendEvent` and its test were removed when writes moved to the Shipwright triage tool (#357). Evidence: commit 03e4d5d72 |
+| 82 | 704 | (T) appendAmendEvent write path — delta-only line shape, J | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended remove: `appendAmendEvent` and its test were removed when writes moved to the Shipwright triage tool (#357). Evidence: commit 03e4d5d72 |
 | 83 | 705 | (T) parseAmendBody validation matrix (contentless / invali | keep |  |
-| 84 | 706 | (T) POST /api/triage/:projectId/amend route: happy path (s | rewrite | the file was removed (#357); the amend route is covered by `server/src/routes/triage-cli-routes.test.ts`. Evidence: server/src/routes/triage-cli-routes.test.ts:49 |
+| 84 | 706 | (T) POST /api/triage/:projectId/amend route: happy path (s | unsure | [Q:test-pointers] Spec line left unchanged (format gate). Intended rewrite: the file was removed (#357); the amend route is covered by `server/src/routes/triage-cli-routes.test.ts`. Evidence: server/src/routes/triage-cli-routes.test.ts:49 |
 | 85 | 707 | (T) writesRouteToOutbox origin signal (AC9) — true on idle | keep |  |
 | 86 | 708 | (T) Edit-toggle visibility (triage-status-only), Detail-vs-f | keep |  |
 | 87 | 709 | (T) End-to-end against a real built stack: open Edit, change | keep |  |
@@ -621,7 +625,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 8 | 781 | (E) (iterate-2026-12-08-2-board-desk, MODIFY, confirmed by | keep |  |
 | 9 | 787 | (E) Given an expanded card, the campaign Description (inte | keep |  |
 | 10 | 791 | (E) (iterate-2026-12-08-2-board-desk, MODIFY, confirmed by | keep |  |
-| 11 | 796 | (E) (iterate-2026-06-03-campaign-status-filter) The endp | rewrite | a draft campaign is also shown on the board with a Start campaign button (FR-01.61), and a campaign whose steps are all done is hidden even while marked active. Evidence: client/src/lib/campaignSelectors.ts:14-16,36-44,69-75 |
+| 11 | 796 | (E) (iterate-2026-06-03-campaign-status-filter) The endp | rewrite | given a draft campaign that was not dismissed, when the board is shown, then it appears with a Start campaign button (FR-01.61); given every step of a campaign is done, when it is still marked active, then it is not shown. Evidence: client/src/lib/campaignSelectors.ts:14-16,36-44,69-75 |
 | 12 | 805 | (T) (iterate-2026-06-03-start-campaign-action, ADR-148)  | keep |  |
 | 13 | 817 | (T) Given GET /api/triage/:projectId, when a campaign in t | keep |  |
 | 14 | 823 | (T) Given a campaign-umbrella triage item in the Triage deta | keep |  |
@@ -727,7 +731,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 3 | 1044 | (C) Given a dashboard whose grade line is unparseable, then  | keep |  |
 | 4 | 1046 | (D) Given an unknown OR synthesized projectId → 404 project | keep |  |
 | 5 | 1049 | (E) controlVerdictMarkdown spans the ## … Control Verdict | keep |  |
-| 6 | 1052 | (F) The badge is a colored pill (A→emerald / B→amber / ≤C→re | rewrite | the Projects page is a card gallery, so the badge sits on each project card, not in a table column. Evidence: client/src/components/external/ProjectLogCard.tsx:114; client/src/pages/TaskBoardPage.tsx:328 |
+| 6 | 1052 | (F) The badge is a colored pill (A→emerald / B→amber / ≤C→re | rewrite | given a project with a compliance grade, when the Projects page is shown, then the badge sits on that project's card, not in a table column. Evidence: client/src/components/external/ProjectLogCard.tsx:114; client/src/pages/TaskBoardPage.tsx:328 |
 | 7 | 1056 | (G) Clicking the badge opens ComplianceDetailModal (Radix  | keep |  |
 | 8 | 1060 | Read-only: this iterate adds NO write surface under .shipwr | keep |  |
 
@@ -764,21 +768,21 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 | 19 | 1272 | (M) (iterate-2026-07-22-mission-review-record) The Revie | keep |  |
 | 20 | 1287 | (N) (iterate-2026-07-23-mission-viewer-scroll-popout) Th | keep |  |
 | 21 | 1302 | (O) (iterate-2026-07-31-review-record-tolerant-reader) A | keep |  |
-| 22 | 1330 | (R) (iterate-2026-08-20-mission-feed-content) The Activi | rewrite | failed commands no longer produce a `blocker` card (iterate-2026-10-30-m1-quick-wins); the other kinds are unchanged. Evidence: client/src/lib/missionActivityFeedTypes.ts:5 (commit 59d90904d) |
+| 22 | 1330 | (R) (iterate-2026-08-20-mission-feed-content) The Activi | rewrite | given a command that is not a test run fails, when the Activity feed is built, then no blocker or error card is added for it (iterate-2026-10-30-m1-quick-wins). Evidence: client/src/lib/missionActivityFeedTypes.ts:5 (commit 59d90904d) |
 | 23 | 1356 | (R) (iterate-2026-08-22-mission-feed-fixes) The prior it | keep |  |
 | 24 | 1379 | (E) (iterate-2026-07-23-intent-launcher-front-door) Give | keep |  |
 | 25 | 1386 | (E) (iterate-2026-07-23-intent-launcher-front-door) Give | keep |  |
 | 26 | 1391 | (E) (iterate-2026-07-23-intent-launcher-front-door) Give | keep |  |
 | 27 | 1396 | (E) (iterate-2026-07-23-intent-launcher-front-door) Give | keep |  |
 | 28 | 1400 | (E) (iterate-2026-07-23-intent-launcher-front-door) Give | keep |  |
-| 29 | 1405 | (S) (iterate-2026-08-25-mission-feed-progress-narration, a | rewrite | there is no `blocker` card any more (iterate-2026-10-30-m1-quick-wins). Evidence: client/src/lib/missionActivityFeedTypes.ts:5 (commit 59d90904d) |
+| 29 | 1405 | (S) (iterate-2026-08-25-mission-feed-progress-narration, a | rewrite | given a command that is not a test run fails, when the Activity feed is built, then there is no `blocker` card for it to carry narration (iterate-2026-10-30-m1-quick-wins). Evidence: client/src/lib/missionActivityFeedTypes.ts:5 (commit 59d90904d) |
 | 30 | 1433 | (T) (iterate-2026-09-09-mission-ac-coverage-view) Given  | keep |  |
 
 ### FR-01.70
 
 | # | Line | Starts with | Verdict | Change and evidence |
 |---|---|---|---|---|
-| 1 | 1444 | (A) (iterate-2026-08-17-org-route-leads) Five host+secre | rewrite | the file route now saves only the five shared organization documents; a charter save is refused (see (E)), and the lead card no longer edits one. Evidence: server/src/external/org/file-write.ts:36-40,123 |
+| 1 | 1444 | (A) (iterate-2026-08-17-org-route-leads) Five host+secre | rewrite | given the Leadwright tool saves a file with the shared secret, when the target is a lead's charter, then the route answers 409 and writes nothing (see (E)); the five shared organization documents are still saved. Evidence: server/src/external/org/file-write.ts:36-40,123 |
 | 2 | 1457 | (B) (iterate-2026-08-18-org-route-beat-register) A relea | keep |  |
 | 3 | 1472 | (C) (iterate-2026-08-18-org-route-beat-register) GET /a | keep |  |
 | 4 | 1483 | (D) (iterate-2026-08-18-org-route-beat-register) GET /a | keep |  |
@@ -788,7 +792,7 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 
 | # | Line | Starts with | Verdict | Change and evidence |
 |---|---|---|---|---|
-| 1 | 1500 | (A) (iterate-2026-08-26-org-page) The Org page renders,  | rewrite | assistants come from Leadwright's state file (not `org-chart.json`), the chart has no add-lead ghost card (a New assistant link replaces it), the first shared-document tile is `leadwright.json`, and a charter can no longer be edited (see (C)). Evidence: client/src/components/org/OrgSharedDocs.tsx:31-36; client/src/pages/OrgPage.tsx:2-20 |
+| 1 | 1500 | (A) (iterate-2026-08-26-org-page) The Org page renders,  | rewrite | given Leadwright's state file lists assistants, when the Org page is shown, then they come from that file rather than `org-chart.json`, a New assistant link stands in place of the add-lead ghost card, the first shared document is `leadwright.json`, and no card offers to edit a charter (see (C)). Evidence: client/src/components/org/OrgSharedDocs.tsx:31-36; client/src/pages/OrgPage.tsx:2-20 |
 | 2 | 1513 | (B) (iterate-2026-11-30-b1-bridge-read) Given Leadwright | rewrite | one exception: with no state file but a Leadwright command that answers, the not-set-up state offers to create the first assistant (FR-01.73). Evidence: client/src/pages/OrgPage.tsx:12-14 |
 | 3 | 1524 | (C) (iterate-2026-08-26-org-page, iterate-2026-11-30-b2-br | unsure | [Q:countersign-gate] |
 | 4 | 1532 | (D) (iterate-2026-09-01-org-thread-view, iterate-2026-09-0 | keep |  |
@@ -979,9 +983,10 @@ Also changed: the Scenario paths note on SCN-11 (the skill editor exists, FR-01.
 
 How the voting worked: Opus is the internal reviewer, GPT and GLM answered through the configured external route. GPT's review prompt does not produce yes/no votes; in the last rounds it listed objections only, and a proposal it raised nothing against is counted as agreed.
 
-Applied after the votes: FR-01.02 transcript placement note, FR-01.10 (no Relaunch button), FR-01.21 actions stub, FR-01.28 Codex activation, FR-01.30 error codes and two test pointers, FR-01.66 small screens (GPT's wording), FR-01.71 (A).
+Applied after the votes: FR-01.02 transcript placement note, FR-01.10 (no Relaunch button), FR-01.21 actions stub, FR-01.28 Codex activation, FR-01.30 error codes, FR-01.66 small screens (GPT's wording), FR-01.71 (A).
 
 Left unchanged:
+- 22 test-pointer lines (FR-01.28, FR-01.30), including the two pointers the reviewers agreed on: the F11 criterion-shape check rejects any edit to them. The intended corrections are in the criteria tables.
 - FR-01.06 settings: GPT disputed restating the two-tabs promise without proof.
 - FR-01.33 lane visibility: Opus and GLM agreed; GPT found the wording could include dismissed or history-only drafts and asked for the exact rule.
 - FR-01.10 launch cancel: the code may be the defect.
