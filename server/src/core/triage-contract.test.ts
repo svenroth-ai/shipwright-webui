@@ -33,6 +33,10 @@ const FIXTURE_UNION_CLI_LIST = path.resolve(
   "../test/fixtures/triage-union-cli-list.json",
 );
 
+const MIRRORED_ENVELOPE_KEYS = ["contractVersion", "open", "deferred"];
+const UNMIRRORED_ENVELOPE_KEYS = ["corruption", "undeliveredDecisions", "undeliveredAmends"];
+const UNMIRRORED_ROW_FIELDS = ["pendingStatusDelivery", "pendingAmendDelivery", "originBranch"];
+
 describe("triage-contract: buildTriageListing — CLI PARITY GATE", () => {
   let workDir: string;
   let trackedPath: string;
@@ -53,15 +57,27 @@ describe("triage-contract: buildTriageListing — CLI PARITY GATE", () => {
     writeFileSync(trackedPath, readFileSync(FIXTURE_UNION_TRACKED, "utf-8"));
     writeFileSync(outboxPath, readFileSync(FIXTURE_UNION_OUTBOX, "utf-8"));
     const listing = buildTriageListing(readAllItems(trackedPath), trackedPath);
-    const expected = JSON.parse(readFileSync(FIXTURE_UNION_CLI_LIST, "utf-8")) as {
-      contractVersion: number;
-      open: unknown[];
-      deferred: unknown[];
-    };
+    const expected = JSON.parse(readFileSync(FIXTURE_UNION_CLI_LIST, "utf-8")) as Record<
+      string,
+      unknown
+    > & { open: Record<string, unknown>[]; deferred: Record<string, unknown>[] };
+
+    // Python keys this mirror deliberately does not build (cross-tree and
+    // delivery facts need sibling worktrees and git; the WebUI reads the
+    // delivered origin through its own composer). Anything ELSE new on the
+    // Python side must fail here rather than drift in silently.
+    const stripRow = (row: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(row).filter(([k]) => !UNMIRRORED_ROW_FIELDS.includes(k)));
+    for (const row of [...expected.open, ...expected.deferred]) {
+      for (const k of UNMIRRORED_ROW_FIELDS) expect(row).toHaveProperty(k);
+    }
+    expect(Object.keys(expected).filter((k) => k !== "_comment").sort()).toEqual(
+      [...MIRRORED_ENVELOPE_KEYS, ...UNMIRRORED_ENVELOPE_KEYS].sort(),
+    );
     expect(listing).toEqual({
       contractVersion: expected.contractVersion,
-      open: expected.open,
-      deferred: expected.deferred,
+      open: expected.open.map(stripRow),
+      deferred: expected.deferred.map(stripRow),
     });
   });
 

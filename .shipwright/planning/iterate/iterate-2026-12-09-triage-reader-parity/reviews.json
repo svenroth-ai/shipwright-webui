@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-09-triage-reader-parity",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T06:54:01.749417+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T06:57:36.280791+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/core/jsonl-decode.ts",
+          "line": 136,
+          "finding": "resync multiplies the slow-path work by up to 64 probes, each with its own 1024-attempt decode budget on a line of up to 1,000,000 chars; only hostile or badly damaged input matters.",
+          "suggestion": "Give resync a much smaller line ceiling (for example 64 KB) and degrade to the whole span as remainder.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/jsonl-records.ts",
+          "line": 128,
+          "finding": "Two bounds differ from Python and are not in the PORT DEVIATIONS list: a line over the size cap gets no forward decode or resync, and a record with more than 1024 closing braces in its strings exhausts the decode budget.",
+          "suggestion": "Name both as deliberate safe-direction deviations in the header.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/core/triage-raw.ts",
+          "line": 256,
+          "finding": "isTriageRecord uses the in operator, which follows the prototype chain; Python checks own keys only.",
+          "suggestion": "Use Object.hasOwn(obj, k) for required and content keys.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": ".gitignore",
+          "line": 136,
+          "finding": "The gitignore change is a separate concern bundled with the reader fix.",
+          "suggestion": "Commit it separately as chore inside the same PR.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T06:57:10.293787+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "No blocking findings. Parity of resync, predicate, status normalization and the unknown-status early return verified; events-log readers unchanged."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T06:57:37.269897+00:00",
+      "disposition": "small run; no migration, concurrency, cross-plugin or irreversible touch; read path only",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T06:57:37.014048+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T06:55:04.890758+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/core/triage-store.ts:143",
+          "reason": "The three cases are implemented to match the Python reference and cover the tracked, outbox and origin read paths.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T06:57:36.531003+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T06:57:36.751830+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}
