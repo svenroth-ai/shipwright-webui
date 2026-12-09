@@ -96,7 +96,9 @@ test.describe("worker on the desktop", { tag: ["@FR-01.38"] }, () => {
       const text = await page.locator("body").innerText();
       expect(text).not.toContain("120-pwa");
       // the Inbox says one calm thing: no loading, no invented count, no error card
+      await expect(page.getByTestId("inbox-offline-card")).toBeVisible(); // the note sits in a card, readable on the photo
       await expect(page.getByTestId("inbox-offline-note")).toBeVisible();
+      await expect(page.getByTestId("inbox-badge-problem")).toHaveCount(0); // no warning mark on the Inbox entry while away
       await expect(page.getByText("Loading…")).toHaveCount(0);
       await expect(page.getByTestId("inbox-header-count")).toHaveCount(0);
       await expect(page.getByTestId("inbox-reminders-unavailable")).toHaveCount(0);

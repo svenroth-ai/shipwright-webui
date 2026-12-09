@@ -136,7 +136,9 @@ test.describe("worker updates and recovery", { tag: ["@FR-01.38"] }, () => {
       const banner = page.getByTestId("offline-banner");
       await expect(banner).toContainText("The server cannot be reached.");
       expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+      await expect(page.getByTestId("inbox-offline-card")).toBeVisible(); // the note sits in a card, readable on the photo
       await expect(page.getByTestId("inbox-offline-note")).toBeVisible();
+      await expect(page.getByTestId("inbox-badge-problem")).toHaveCount(0); // no warning mark on the Inbox entry while away
       await expect(page.getByTestId("inbox-header-count")).toHaveCount(0);
       // the server is back: Reload returns to the normal page
       proxy.override("/inbox", undefined);
