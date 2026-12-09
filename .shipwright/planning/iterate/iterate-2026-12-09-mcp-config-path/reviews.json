@@ -122,36 +122,63 @@
     "external_code": {
       "review_type": "external_code",
       "status": "completed",
-      "findings_count": 2,
+      "findings_count": 5,
       "findings": [
+        {
+          "severity": "medium",
+          "category": "spec |",
+          "file": "server/src/external/assistant-start/launch-spec-check.ts:203 (`mcpStat.nlink !== undefined && mcpStat.nlink > 1`)",
+          "line": null,
+          "finding": "The spec says \"apply the exact same path containment, link and regular-file checks as settingsPath\", but this adds a hard-link (`nlink > 1`) refusal that settingsPath does not have. A launcher that legitimately produces its MCP config via a hard link would be refused even though the spec's acceptance criteria only require the settingsPath-identical checks. The contract text in the vendored JSON was likewise widened beyond what the spec asked for.",
+          "suggestion": "Either drop the nlink check to match settingsPath exactly, or get the spec amended to include it. As written, a spec-conforming launcher reply can be rejected.",
+          "source": "external-review"
+        },
         {
           "severity": "low",
           "category": "test |",
-          "file": "server/src/external/assistant-start/launch-spec-check.test.ts` (symlink test)",
+          "file": "server/src/external/assistant-start/launch-spec-check.test.ts (symlink test and hard-link test)",
           "line": null,
-          "finding": "The link test does `catch { return; }` when symlink creation fails — on a Windows account without symlink privilege the test body is skipped and passes vacuously, so the \"refuses a link\" behavior may never actually be exercised on those machines.",
-          "suggestion": "At minimum log/annotate the skip explicitly (e.g. `return void console.warn(...)`), or fall back to testing the lstat-symlink branch via a junction/other means where possible. The in-code comment mitigates this, so it is minor.",
+          "finding": "Both tests `return` early when `symlinkSync`/`linkSync` throws (e.g. no symlink privilege on Windows), silently passing with zero assertions. The injected-lstat test later does pin the rule, so the symlink case is covered, but the first hard-link test (`refuses a file that has a second name`) has no lstat-injection fallback — if `linkSync` fails on the platform, a broken implementation that never checks nlink would pass. Also, an implementation that never refuses anything would pass the early-return path on those platforms.",
+          "suggestion": "Replace the early `return` with an injected-lstat fake for the nlink case (the code already supports `{ lstat }` in the third arg), or at least `console.warn`-skip so CI on such platforms visibly notes the gap.",
           "source": "external-review"
         },
         {
           "severity": "low",
           "category": "bug |",
-          "file": "server/src/external/assistant-start/launch-spec-check.ts` (~new line in the mcpConfigPath block)",
+          "file": "server/src/external/assistant-start/launch-spec-check.ts:198–203 — ordering of refusals",
           "line": null,
-          "finding": "const mcpStat = await lstat(given).catch(() => refuse(...))` relies on `refuse` throwing. If `refuse` ever returned a value instead of throwing, `mcpStat.isSymbolicLink()` would crash on a non-object. This mirrors the existing `real(given, \"shimPath\")` pattern, so it is presumably safe, but worth confirming once.",
-          "suggestion": "No change needed if `refuse` is `never`-typed; if so, nothing to do.",
+          "finding": "A nonexistent path outside the settings folder is refused with \"does not exist\" (lstat catch) before the containment check, whereas an existing outside path gets \"outside the task settings folder\". The spec's rejection criteria are the same either way (rejected), so this is only a minor inconsistency; but note `lstat(given).catch(() => refuse(...))` returns a value of type `never | undefined`-ish and relies entirely on `refuse` throwing — if `refuse` ever becomes non-throwing, `mcpStat.isFile()` would crash on undefined. The existing shimPath code has the same pattern, so this is consistent, not a new defect — flagged only to confirm it was considered.",
+          "suggestion": "None required; the pattern matches the pre-existing code.  Positives: the absent-case byte-identity is tested (`argv.slice(0,-2)` equals the old argv), the `--strict-mcp-config` pin is asserted, the sentinel tests confirm content is never read or logged, the contract test pins the field, and the no-version-bump rationale is documented. The plan omits `mcpConfigPath` when absent, preserving old callers.  Overall: works and is well tested, but the hard-link check exceeds the spec's \"exact same checks as settingsPath\" and can reject spec-conforming launcher replies — decide to drop it or amend the spec before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/external/assistant-start/launch-spec-check.ts",
+          "line": 203,
+          "finding": "mcpConfigPath` rejects files with more than one hard link, while `settingsPath` accepts them. An absolute path to a regular file directly inside `.task-settings` therefore fails validation if the file has a second name. The specification requires the same checks for both fields, and the new tests and contract text explicitly encode the difference.",
+          "suggestion": "Remove the MCP-only link-count check and update the contract and tests to require the same validation as `settingsPath`. Keep the existing symbolic-link rejection.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/external/assistant-start/launch-spec-check.test.ts",
+          "line": 230,
+          "finding": "The sentinel test only checks the serialized result. It would still pass if the validator read the MCP file and discarded its contents or logged them, violating the explicit no-read and no-log requirement.",
+          "suggestion": "Assert that validation attempts no content reads and that captured logs contain no sentinel content, while still verifying that the valid path is accepted.  Ship-with-fixes. The optional field is wired into the launch command and the rollout is documented, but the extra hard-link restriction needs to match the specified `settingsPath` behavior. SHIPWRIGHT_VERDICT: revise",
           "source": "external-review"
         }
       ],
-      "provider": null,
-      "completed_at": "2026-12-09T10:17:17.648783+00:00",
+      "provider": "openrouter",
+      "completed_at": "2026-12-09T10:55:03.961415+00:00",
       "disposition": null,
       "recorded_by": "external-review-json",
-      "parse_status": "partial",
-      "raw_excerpt": "[glm] ## Findings\n\n- Category: test | Severity: low\n- File: `server/src/external/assistant-start/launch-spec-check.test.ts` (symlink test)\n- Finding: The link test does `catch { return; }` when symlink creation fails — on a Windows account without symlink privilege the test body is skipped and passes vacuously, so the \"refuses a link\" behavior may never actually be exercised on those machines.\n- Suggestion: At minimum log/annotate the skip explicitly (e.g. `return void console.warn(...)`), or fall back to testing the lstat-symlink branch via a junction/other means where possible. The in-code comment mitigates this, so it is minor.\n\n- Category: bug | Severity: low (verification, not a confirmed defect)\n- File: `server/src/external/assistant-start/launch-spec-check.ts` (~new line in the mcpConfigPath block)\n- Finding: `const mcpStat = await lstat(given).catch(() => refuse(...))` relies on `refuse` throwing. If `refuse` ever returned a value instead of throwing, `mcpStat.isSymbolicLink()` would crash on a non-object. This mirrors the existing `real(given, \"shimPath\")` pattern, so it is presumably safe, but worth confirming once.\n- Suggestion: No change needed if `refuse` is `never`-typed; if so, nothing to do.\n\n## Spec compliance check\n\n- Containment, symlink, regular-file, existence, string checks: implemented and match the settingsPath pattern (lstat → no symlink → regular file → realpath → dirname comparison). ✅\n- `--mcp-config <path>` appended after all existing flags, `--strict-mcp-config` and pinned extraArgs unchanged: ✅ (verified by the argv-ordering test).\n- Absent field → byte-identical argv and plan shape: ✅ (spread-conditional keeps the key off the plan).\n- Never read/log content: ✅ (only stat/realpath; the SENTINEL test guards it).\n- Contract documentation, no version bump (per the vendored rule), WebUI-first note: ✅ in the JSON and covered by the contract test.\n- Tests-first coverage of absent / valid / each rejection: ✅ all rejection classes cover […truncated]\n\n[openai] - **Category** test\n- **Severity** low\n- **File:line** `server/src/external/assistant-start/launch-spec-check.test.ts:220`\n- **Finding** The symlink test catches every fixture-creation error and returns successfully. On Windows accounts without symlink privileges, the test passes without calling `checkLaunchSpec`, so a regression that accepts symlinks could go undetected.\n- **Suggestion** Add a deterministic test that mocks `lstat` to report a symbolic link and asserts refusal. Keep the real-filesystem test and explicitly skip it for known privilege errors while rethrowing unexpected errors.\n\n**Overall assessment — ship-as-is.** The supplied diff implements the optional field, preserves the existing flags and contract version, and documents the WebUI-first rollout. Local repository access was blocked, so I reviewed the supplied diff and did not run the tests or verify callers outside it.\n\nSHIPWRIGHT_VERDICT: approve",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Findings:\n\n- Category: spec | Severity: medium\n  File: server/src/external/assistant-start/launch-spec-check.ts:203 (`mcpStat.nlink !== undefined && mcpStat.nlink > 1`)\n  Finding: The spec says \"apply the exact same path containment, link and regular-file checks as settingsPath\", but this adds a hard-link (`nlink > 1`) refusal that settingsPath does not have. A launcher that legitimately produces its MCP config via a hard link would be refused even though the spec's acceptance criteria only require the settingsPath-identical checks. The contract text in the vendored JSON was likewise widened beyond what the spec asked for.\n  Suggestion: Either drop the nlink check to match settingsPath exactly, or get the spec amended to include it. As written, a spec-conforming launcher reply can be rejected.\n\n- Category: test | Severity: low\n  File: server/src/external/assistant-start/launch-spec-check.test.ts (symlink test and hard-link test)\n  Finding: Both tests `return` early when `symlinkSync`/`linkSync` throws (e.g. no symlink privilege on Windows), silently passing with zero assertions. The injected-lstat test later does pin the rule, so the symlink case is covered, but the first hard-link test (`refuses a file that has a second name`) has no lstat-injection fallback — if `linkSync` fails on the platform, a broken implementation that never checks nlink would pass. Also, an implementation that never refuses anything would pass the early-return path on those platforms.\n  Suggestion: Replace the early `return` with an injected-lstat fake for the nlink case (the code already supports `{ lstat }` in the third arg), or at least `console.warn`-skip so CI on such platforms visibly notes the gap.\n\n- Category: bug | Severity: low\n  File: server/src/external/assistant-start/launch-spec-check.ts:198–203 — ordering of refusals\n  Finding: A nonexistent path outside the settings folder is refused with \"does not exist\" (lstat catch) before the containment check, whereas an exi […truncated]\n\n[openai] - **Category:** spec\n- **Severity:** medium\n- **File:** `server/src/external/assistant-start/launch-spec-check.ts:203`\n- **Finding:** `mcpConfigPath` rejects files with more than one hard link, while `settingsPath` accepts them. An absolute path to a regular file directly inside `.task-settings` therefore fails validation if the file has a second name. The specification requires the same checks for both fields, and the new tests and contract text explicitly encode the difference.\n- **Suggestion:** Remove the MCP-only link-count check and update the contract and tests to require the same validation as `settingsPath`. Keep the existing symbolic-link rejection.\n\n- **Category:** test\n- **Severity:** low\n- **File:** `server/src/external/assistant-start/launch-spec-check.test.ts:230`\n- **Finding:** The sentinel test only checks the serialized result. It would still pass if the validator read the MCP file and discarded its contents or logged them, violating the explicit no-read and no-log requirement.\n- **Suggestion:** Assert that validation attempts no content reads and that captured logs contain no sentinel content, while still verifying that the valid path is accepted.\n\nShip-with-fixes. The optional field is wired into the launch command and the rollout is documented, but the extra hard-link restriction needs to match the specified `settingsPath` behavior.\nSHIPWRIGHT_VERDICT: revise",
       "verdicts": {
-        "glm": "approve",
-        "openai": "approve"
+        "glm": "revise",
+        "openai": "revise"
       }
     },
     "spec": {
