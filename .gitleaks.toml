@@ -39,7 +39,10 @@
 # of two tool-generated doc-inbox routing records under
 # `.shipwright/agent_docs/decision-drops/routing/`. The two strings below are
 # iterate run ids, not credentials. Confirmed with Sven 2026-12-09. Scoped to
-# these exact strings only, not the directory or the rule.
+# the `run_key` line shape for these two run ids only (one regex, no stopword),
+# not the directory, the file or the rule. gitleaks 8.21.2 (pinned in CI) cannot
+# AND a path with a regex: `[[allowlists]]` is ignored there, so the line shape
+# is the narrowest form that passes.
 title = "shipwright-webui gitleaks config"
 
 [extend]
@@ -52,8 +55,7 @@ regexes = [
   '''cafebabe:deadbeef''',
   '''trg-e2emsngmaykjb2h''',
   '''trg-e2emsnhw2r2hy88''',
-  '''iterate-2026-12-02-6-approval-route''',
-  '''iterate-2026-12-05-5-go-executes''',
+  '''run_key": "iterate-2026-12-(02-6-approval-route|05-5-go-executes)"''',
 ]
 # Belt-and-suspenders: any finding whose secret contains these known
 # non-secret placeholders/fixture IDs is treated as a non-secret regardless
@@ -63,6 +65,4 @@ stopwords = [
   "deadbeef",
   "trg-e2emsngmaykjb2h",
   "trg-e2emsnhw2r2hy88",
-  "iterate-2026-12-02-6-approval-route",
-  "iterate-2026-12-05-5-go-executes",
 ]

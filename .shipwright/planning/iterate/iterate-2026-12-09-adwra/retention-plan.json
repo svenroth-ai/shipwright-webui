@@ -1,0 +1,169 @@
+{
+  "stubs": [
+    {
+      "entry": "ADR-131",
+      "class": "split",
+      "evidence": "Decision: 'See ADR-102. Split into NewIssueModal/ directory'; both baseline entries removed; Details link kept."
+    },
+    {
+      "entry": "ADR-133",
+      "class": "split",
+      "evidence": "Decision: 'Split into a 222-LOC composition-root shell plus 5 named sub-components'; baseline entry removed."
+    },
+    {
+      "entry": "ADR-268",
+      "class": "split",
+      "evidence": "Decision: 'Extracted the up-band-guard test into 90c-...spec.ts' and dropped a hanging selector from one test; 'no bloat-baseline entry needed'."
+    },
+    {
+      "entry": "ADR-368",
+      "class": "split",
+      "evidence": "Decision: 'Move the static lane metadata ... to boardColumnStyles.ts' and splitter handlers to useSplitterKeydown.ts; 'Behavior unchanged'."
+    },
+    {
+      "entry": "ADR-419",
+      "class": "split",
+      "evidence": "Decision: 'Condense the re-export comment from three lines to two; no code change' to stay at 300 lines."
+    },
+    {
+      "entry": "ADR-191",
+      "class": "baseline",
+      "evidence": "Decision: 'Lower the routes.ts baseline entry current from 620 to 509'; 'Metadata-only edit'."
+    },
+    {
+      "entry": "ADR-146",
+      "class": "wrap-up",
+      "evidence": "Decision: 'Reframe C1 as a Verification Iterate ... No edit to CLAUDE.md itself'; campaign sub-iterate outcome record."
+    },
+    {
+      "entry": "ADR-223",
+      "class": "wrap-up",
+      "evidence": "Decision: 'Add client/e2e/flows/project-delete-cascade.spec.ts'; Consequences: 'Test-only - no product behavior change'."
+    },
+    {
+      "entry": "ADR-215",
+      "class": "wrap-up",
+      "evidence": "Decision: 'Extend 95-compliance-grade.spec.ts'; 'Test-only; no production change'."
+    },
+    {
+      "entry": "ADR-238",
+      "class": "wrap-up",
+      "evidence": "Decision: 'Added ...99-single-session-cross-surface-capstone.spec.ts'; 'No product code changed'; campaign W4 capstone."
+    },
+    {
+      "entry": "ADR-267",
+      "class": "wrap-up",
+      "evidence": "Decision: 'Fix the test, not the component'; assertion changed to ProjectContextStrip; test-only."
+    },
+    {
+      "entry": "ADR-128",
+      "class": "upkeep",
+      "evidence": "Decision: 'Backfill one work_completed event per missing commit via record_event.py'; historical event log fix."
+    },
+    {
+      "entry": "ADR-172",
+      "class": "upkeep",
+      "evidence": "Decision: 'Collapse both Updates lists to one de-duplicated ADR-anchored line per change'; doc condensing."
+    },
+    {
+      "entry": "ADR-176",
+      "class": "upkeep",
+      "evidence": "Decision: g2_stoplist append, grandfather 2 files, tighten 3 baseline values; 'no runtime/UI/API behavior change'."
+    },
+    {
+      "entry": "ADR-177",
+      "class": "upkeep",
+      "evidence": "Decision: 'F5 is a stale-local-main FALSE POSITIVE ... backfilled PR #124's event ... added scopes to g2_stoplist'; reconcile."
+    },
+    {
+      "entry": "ADR-178",
+      "class": "upkeep",
+      "evidence": "Decision: 'Add one bullet naming the run under conventions.md Convention Updates'; 'No code'."
+    },
+    {
+      "entry": "ADR-181",
+      "class": "upkeep",
+      "evidence": "Decision: 'Audited guide.md ... fixed drift ... bumped package.json version 0.1.0 -> 0.18.0'; 'cosmetic alignment'."
+    },
+    {
+      "entry": "ADR-184",
+      "class": "upkeep",
+      "evidence": "Decision: g2_stoplist append, amend two events, grandfather EmbeddedTerminal.tsx; 'No product code or runtime behaviour changed'."
+    },
+    {
+      "entry": "ADR-210",
+      "class": "upkeep",
+      "evidence": "Decision: 'Classify all 245 work events ... No webui code/tests changed'; compliance backfill, grade B to A."
+    },
+    {
+      "entry": "ADR-211",
+      "class": "upkeep",
+      "evidence": "Decision: 'Regenerate all compliance docs with the current plugin; reconcile the 12 unreconciled FRs'; compliance upkeep."
+    },
+    {
+      "entry": "ADR-213",
+      "class": "upkeep",
+      "evidence": "Decision: 'Ingest the fresh scan via refresh_ci_security into ci-security.json + regenerate the dashboard'; data refresh."
+    },
+    {
+      "entry": "ADR-232",
+      "class": "upkeep",
+      "evidence": "Decision: 'Data-only reconciliation. Backfill 3 events ... append scopes ... tighten 3 current LOC'."
+    },
+    {
+      "entry": "ADR-292",
+      "class": "upkeep",
+      "evidence": "Rationale: 'Reconciliation is mechanical and data-only, no application code changed'; backfill, baseline entries, tightening."
+    },
+    {
+      "entry": "ADR-325",
+      "class": "upkeep",
+      "evidence": "Decision: audit config restated, scopes added, file splits and 10 stale baseline values corrected; findings reconcile."
+    },
+    {
+      "entry": "ADR-335",
+      "class": "upkeep",
+      "evidence": "Decision: 'B7: backfilled an event. G2: added leadwright + a11y to g2_stoplist. I5: normalized every Basis cell'; 'No application code touched'."
+    },
+    {
+      "entry": "ADR-352",
+      "class": "upkeep",
+      "evidence": "Decision: 'Replace webui's AGENTS.md content with the monorepo's current AGENTS.md verbatim'; 'no code or runtime behavior changed'."
+    },
+    {
+      "entry": "ADR-369",
+      "class": "upkeep",
+      "evidence": "Decision: 'Add helpers/board-fixture.ts; spec 55 uses seedTask ... 80/80b seed a board per test'; E2E fixture hygiene."
+    },
+    {
+      "entry": "ADR-358",
+      "class": "upkeep",
+      "evidence": "Decision: 'Wrap 35-no-chat-panel.spec.ts in try/finally + shared cleanupTask helper'; 'No production code changed'."
+    },
+    {
+      "entry": "ADR-371",
+      "class": "upkeep",
+      "evidence": "Decision: 'Add pr-review to g2_stoplist in audit_config.json'; 'No product behavior changed'."
+    },
+    {
+      "entry": "ADR-377",
+      "class": "upkeep",
+      "evidence": "Decision: 'Backfill three work_completed events; extract openTerminalLink ...; regenerate the manifest'; reconcile."
+    },
+    {
+      "entry": "ADR-381",
+      "class": "upkeep",
+      "evidence": "Decision: 'Added the two scopes to g2_stoplist and split the files'; reconcile of audit findings."
+    },
+    {
+      "entry": "ADR-430",
+      "class": "upkeep",
+      "evidence": "Decision: 'Split the Fix-now tests ... tighten the TriagePage baseline to 261 ... staging real executed evidence'; reconcile."
+    },
+    {
+      "entry": "ADR-323",
+      "class": "upkeep",
+      "evidence": "Decision: 'Two comment-only passes' tagging tests with @covers; 'Zero tests deleted/weakened'."
+    }
+  ]
+}
