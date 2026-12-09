@@ -53,6 +53,7 @@ describe("ProjectContextStrip — narrow-modal robustness (v0.3.2)", () => {
     expect(pathEl.getAttribute("title")).toContain("C:");
   });
 
+  // @covers FR-01.38
   it("applies whitespace-nowrap to the 'Creating in' label so it doesn't wrap when the modal narrows", () => {
     render(
       <ProjectContextStrip
