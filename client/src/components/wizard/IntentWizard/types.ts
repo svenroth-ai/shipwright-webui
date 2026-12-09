@@ -59,9 +59,11 @@ export interface ReportModel {
   controls_shipwright_would_light: string[];
   honest_ceiling_note: string;
   static_test_inventory: string;
-  network_enabled: boolean;
-  network_note: string;
-  network_enrichments: string[];
+  // The three network fields are OPTIONAL on the wire: an older report may lack
+  // them, and absent means "the report does not say", never "nothing went out".
+  network_enabled?: boolean;
+  network_note?: string;
+  network_enrichments?: string[];
   /** Wire-shape version. The UI refuses to render an unrecognised MAJOR. */
   schema_version: string;
 }

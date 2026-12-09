@@ -35,7 +35,7 @@ export function RepoPicker({
       <input
         className="wz-input wz-line"
         data-testid="wizard-repo-input"
-        placeholder={grade ? "A folder, or github.com/…" : "C:\\path\\to\\your-repo"}
+        placeholder={grade ? "A folder, or https://github.com/…" : "C:\\path\\to\\your-repo"}
         value={path ?? ""}
         onChange={(e) => dispatch({ t: "setPath", path: e.target.value })}
       />

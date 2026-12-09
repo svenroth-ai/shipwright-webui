@@ -91,6 +91,15 @@ describe("runGrade — the spawn is injection-safe (fixed argv, shell:false)", (
   });
 
   // @covers FR-01.51
+  it("a pasted quoted target is spawned WITHOUT its quotes (what was validated is what runs)", async () => {
+    const spawn = vi.fn<SpawnGradeFn>(async () => ({ code: 0, stdout: JSON.stringify(AUTH_MODEL), stderr: "" }));
+    await runGrade({ target: '  "C:/work/api-server"  ' }, engineDeps(spawn));
+    expect(spawn).toHaveBeenCalledTimes(1);
+    const args = spawn.mock.calls[0][1];
+    expect(args[args.length - 1]).toBe("C:/work/api-server");
+  });
+
+  // @covers FR-01.51
   it("uv missing → engine-unavailable WITHOUT falling back to a bare python", async () => {
     const spawn = spawnReturning({});
     const out = await runGrade({ target: "C:/repo" }, { ...engineDeps(spawn), run: noUv });

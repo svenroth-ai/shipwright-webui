@@ -12,6 +12,7 @@ import path from "node:path";
 
 import {
   looksRemote,
+  normalizeGradeTarget,
   validateGradeTarget,
   resolveGradeScript,
   resolveComplianceRoot,
@@ -58,10 +59,6 @@ describe("validateGradeTarget — honest rejection at the io boundary", () => {
       ok: true,
       kind: "remote",
     });
-    expect(validateGradeTarget("github.com/acme/checkout", no)).toMatchObject({
-      ok: true,
-      kind: "remote",
-    });
     expect(validateGradeTarget("git@github.com:acme/checkout.git", no)).toMatchObject({
       ok: true,
       kind: "remote",
@@ -87,7 +84,7 @@ describe("validateGradeTarget — honest rejection at the io boundary", () => {
   it("SSRF allowlist: ONLY public GitHub/GitLab/Bitbucket hosts pass", () => {
     for (const url of [
       "https://github.com/acme/checkout",
-      "http://gitlab.com/g/r",
+      "https://gitlab.com/g/r",
       "https://bitbucket.org/o/r",
       "https://www.github.com/acme/checkout", // www. normalized
       "https://github.com./acme/checkout", // trailing FQDN dot normalized
@@ -107,7 +104,7 @@ describe("validateGradeTarget — honest rejection at the io boundary", () => {
       "https://10.0.0.5/a/b",
       "https://192.168.1.9/a/b",
       "https://172.16.0.1/a/b",
-      "git://100.64.0.1/a/b", // CGNAT
+      "git://100.64.0.1/a/b", // CGNAT (also a scheme the plugin refuses)
       "ssh://git@internal-host:22/a/b", // a private DNS name — NOT on the allowlist
       "http://2130706433/a/b", // integer-encoded 127.0.0.1
       "http://127.1/a/b", // short-form loopback
@@ -129,6 +126,49 @@ describe("validateGradeTarget — honest rejection at the io boundary", () => {
     expect(r.reason).toMatch(/credential/i);
     // The legitimate git@ SSH form (no scheme) is untouched.
     expect(validateGradeTarget("git@github.com:acme/checkout.git", no).ok).toBe(true);
+  });
+
+  // @covers FR-01.51
+  it("accepts exactly the written-out forms the plugin fetches: https://, ssh://git@, git@host:", () => {
+    for (const url of [
+      "https://github.com/acme/checkout",
+      "ssh://git@github.com/acme/checkout",
+      "git@github.com:acme/checkout.git",
+    ]) {
+      expect(validateGradeTarget(url, no)).toMatchObject({ ok: true, kind: "remote" });
+    }
+  });
+
+  // @covers FR-01.51
+  it("rejects the scheme-less host shorthand with an error that names the full form", () => {
+    for (const url of ["github.com/acme/checkout", "www.github.com/acme/checkout", "gitlab.com/g/r"]) {
+      const r = validateGradeTarget(url, yes); // even if a same-named folder existed, it is a remote shape
+      expect(r.ok, url).toBe(false);
+      expect(r.reason, url).toMatch(/https:\/\/github\.com\/owner\/repo/);
+      expect(r.reason, url).toMatch(/written in full/i);
+    }
+  });
+
+  // @covers FR-01.51
+  it("rejects ssh:// without the git@ user (the plugin only fetches ssh://git@host/...)", () => {
+    for (const url of [
+      "ssh://github.com/acme/checkout",
+      "ssh://alice@github.com/acme/checkout",
+      "ssh://git@evil.com@github.com/acme/checkout", // a second @ in the authority: the plugin refuses it
+    ]) {
+      const r = validateGradeTarget(url, no);
+      expect(r.ok, url).toBe(false);
+      expect(r.reason, url).toMatch(/ssh:\/\/git@/);
+    }
+  });
+
+  // @covers FR-01.51
+  it("rejects http:// and git:// on an allowed host (the plugin only fetches https and ssh)", () => {
+    for (const url of ["http://github.com/acme/checkout", "git://github.com/acme/checkout"]) {
+      const r = validateGradeTarget(url, no);
+      expect(r.ok, url).toBe(false);
+      expect(r.reason, url).toMatch(/https:\/\//);
+    }
   });
 
   // @covers FR-01.51
@@ -187,5 +227,39 @@ describe("resolveGradeScript / resolveComplianceRoot — versioned cache layout"
   // @covers FR-01.51
   it("exports the env var grade.py's engine_bridge reads", () => {
     expect(ENV_COMPLIANCE_ROOT).toBe("SHIPWRIGHT_GRADE_COMPLIANCE_ROOT");
+  });
+});
+
+describe("quoted targets — one matching pair of surrounding quotes is stripped", () => {
+  // @covers FR-01.51
+  it("normalizeGradeTarget strips whitespace and exactly one matching pair", () => {
+    expect(normalizeGradeTarget('"C:\\x\\y"')).toBe("C:\\x\\y");
+    expect(normalizeGradeTarget("'C:\\x\\y'")).toBe("C:\\x\\y");
+    expect(normalizeGradeTarget('  "  C:\\x\\y  "  ')).toBe("C:\\x\\y");
+    expect(normalizeGradeTarget('"https://github.com/acme/checkout"')).toBe("https://github.com/acme/checkout");
+    // An apostrophe inside a double-quoted path is part of the path.
+    expect(normalizeGradeTarget('"C:\\it\'s here"')).toBe("C:\\it's here");
+  });
+
+  // @covers FR-01.51
+  it("a quoted local path and a quoted address are accepted as the same target", () => {
+    const seen: string[] = [];
+    const stat = (p: string) => (seen.push(p), true);
+    expect(validateGradeTarget('"C:\\x\\y"', stat)).toMatchObject({ ok: true, kind: "local" });
+    expect(validateGradeTarget("'C:\\x\\y'", stat)).toMatchObject({ ok: true, kind: "local" });
+    expect(seen).toEqual(["C:\\x\\y", "C:\\x\\y"]);
+    expect(validateGradeTarget('"https://github.com/acme/checkout"', no)).toMatchObject({ ok: true, kind: "remote" });
+    expect(validateGradeTarget("  'git@github.com:acme/checkout.git' ", no)).toMatchObject({ ok: true, kind: "remote" });
+  });
+
+  // @covers FR-01.51
+  it("unmatched, mixed, doubled or embedded quotes are left in place and stay rejected", () => {
+    for (const t of ['"C:\\x\\y', 'C:\\x\\y"', `"C:\\x\\y'`, '""C:\\x\\y""', `"'C:\\x\\y'"`, 'C:\\x"y\\z', '"C:\\x"y"']) {
+      expect(normalizeGradeTarget(t), t).toBe(t.trim());
+      expect(validateGradeTarget(t, (p) => !/["']/.test(p)).ok, t).toBe(false);
+    }
+    expect(validateGradeTarget('"https://github.com/acme/checkout', no).ok).toBe(false);
+    // An empty quoted pair is "no repo", not a folder named "".
+    expect(validateGradeTarget('""', yes).ok).toBe(false);
   });
 });
