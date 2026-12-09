@@ -69,21 +69,6 @@
 .aw-fs select {
   min-height: 36px;
 }
-.aw-seg {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  background: var(--card);
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-}
-.aw-seg.on {
-  border-color: var(--accent);
-  box-shadow: var(--focus);
-  font-weight: 600;
-}
 .aw-small {
   min-height: 72px;
 }
@@ -114,3 +99,17 @@
   font-size: 12px;
   color: var(--muted);
 }
+
+/* Inside the Org panel (FR-01.38): the question card is a light card, the
+   shared wizard shell keeps its rail beside it. */
+.assistant-wizard-page .wz { gap: 12px; }
+/* The flight plan is a light card on the panel, not glass on glass (three classes: beats `.on-photo .flightplan`). */
+.assistant-wizard-page .wz .flightplan:not(.fp-sheet) { border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.assistant-wizard-page .wz .fp-chip { margin-top: 0; background: #fff; border-color: #d6d3d1; -webkit-backdrop-filter: none; backdrop-filter: none; --ink: #1c1917; --muted: #57534e; --faint: #6f6862; --line-strong: #d6d3d1; }
+.assistant-wizard-page .wz-foot :is(button, .btn-primary):not(.aw-link) { min-height: 36px; border-radius: 8px !important; }
+.assistant-wizard-page .wz-left.wz-block { padding: 24px; overflow: visible; }
+html[data-width="compact"] .assistant-wizard-page .wz-left.wz-block { padding: 16px; }
+html[data-input="touch"] .assistant-wizard-page .wz-foot button,
+html[data-input="touch"] .assistant-wizard-page .wz-foot .btn-primary,
+html[data-input="touch"] .assistant-wizard-page .aw-link { min-height: 44px; }
+html[data-input="touch"] .assistant-wizard-page :is(.aw-row select, .aw-fs select) { min-height: 44px; font-size: 16px; }

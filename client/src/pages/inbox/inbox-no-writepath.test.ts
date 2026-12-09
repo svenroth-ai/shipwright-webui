@@ -66,6 +66,10 @@ function inboxSourceFiles(): string[] {
   };
   walk(path.join(SRC, "pages", "inbox"));
   out.push(INBOX_PAGE);
+  // The row and the details moved out of this tree (the assistant page uses them too); the fence follows them.
+  out.push(path.join(SRC, "components", "assistant-items", "AssistantItemRow.tsx"));
+  out.push(path.join(SRC, "components", "assistant-items", "AssistantItemDialog.tsx"));
+  out.push(path.join(SRC, "components", "common", "DetailParts.tsx"));
   return out;
 }
 

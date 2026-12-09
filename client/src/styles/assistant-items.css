@@ -7,8 +7,8 @@
  *   - The purple pill on the dark row (.inbox-chip) and on light surfaces
  *     (.inbox-dchip): the --assistant tokens (weather-deck.css), both rungs in
  *     tokens.contrast.test.ts.
- *   - The light secondary button (.ax-btn2) of the detail sheet and the
- *     assistant page.
+ *   - The light secondary button (.ax-btn2) of the detail sheet and the Org
+ *     pages.
  */
 
 .inbox-chip.is-assistant {
@@ -48,14 +48,6 @@
 }
 html[data-width="compact"] .ax-pair .rowc-in {
   padding-left: 36px;
-}
-
-/* Assistant page: the actions sit under the title of their entry. */
-.ships-log .logentry.ax-wait {
-  flex-wrap: wrap;
-}
-.ships-log .logentry.ax-wait .ax-actions-wrap {
-  flex-basis: 100%;
 }
 
 /* Light secondary button (detail sheet, assistant page, the Decline popover). */

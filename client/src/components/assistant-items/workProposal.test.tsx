@@ -8,8 +8,8 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
-import { AssistantItemRow } from "../../pages/inbox/AssistantItems";
-import { AssistantItemDialog } from "../../pages/inbox/AssistantItemDialog";
+import { AssistantItemRow } from "./AssistantItemRow";
+import { AssistantItemDialog } from "./AssistantItemDialog";
 import { AssistantWaiting } from "../org/assistant/AssistantSections";
 import type { AssistantItemView } from "../../lib/itemsApi";
 import { approveLabel, canApprove, itemSentence } from "./assistantItemModel";

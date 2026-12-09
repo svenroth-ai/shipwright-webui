@@ -1,5 +1,6 @@
 /*
- * AssistantItemDialog — the details an assistant item's row opens in the Inbox
+ * AssistantItemDialog — the details an assistant item's row opens, in the Inbox
+ * and on the assistant page (second consumer, FR-01.71)
  * (assistant-sessions WU 14D, AS-19; side panel or bottom sheet, FR-01.38): the
  * purple pill and the title, the full reason, and the same three actions as the
  * row (`AssistantItemActions`, light tone). It writes nothing into a session;
@@ -8,16 +9,16 @@
  */
 import { Link } from "react-router-dom";
 
-import { AssistantItemActions } from "../../components/assistant-items/AssistantItemActions";
-import { itemChip, itemSentence, itemTitle, showsReason } from "../../components/assistant-items/assistantItemModel";
-import { ConsentLine } from "../../components/assistant-items/ConsentLine";
-import { WatcherItemLines, watcherQuestionId } from "../../components/assistant-items/WatcherItemLines";
-import { DetailFrame } from "../../components/common/DetailFrame";
+import { AssistantItemActions } from "./AssistantItemActions";
+import { itemChip, itemSentence, itemTitle, showsReason } from "./assistantItemModel";
+import { ConsentLine } from "./ConsentLine";
+import { WatcherItemLines, watcherQuestionId } from "./WatcherItemLines";
+import { DetailFrame } from "../common/DetailFrame";
 import { useInputMode } from "../../hooks/useWidthClass";
 import { formatRelativeTime } from "../../lib/formatTime";
 import type { AssistantItemView } from "../../lib/itemsApi";
 import { useForgetDraftsWith } from "../../lib/useDraft";
-import { capitalised, DetailFact, DetailHero } from "./DetailParts";
+import { capitalised, DetailFact, DetailHero } from "../common/DetailParts";
 
 export function AssistantItemDialog({ item, onClose }: { item: AssistantItemView; onClose: () => void }) {
   const key = item.itemId;

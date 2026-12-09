@@ -21,6 +21,7 @@ import { useNavigate } from "react-router-dom";
 
 import type { AssistantPageView, AssistantWakeView } from "../../../lib/assistantApi";
 import { editErrorText, isConflict } from "../../../lib/assistantEditApi";
+import { SegmentedControl } from "../../common/SegmentedControl";
 import { EditButton, Sheet } from "./assistantBits";
 import { AssistantApprovedRun } from "./AssistantApprovedRun";
 import { AssistantTrust } from "./AssistantTrust";
@@ -49,9 +50,9 @@ const STAGES = ["watches", "proposes", "acts"] as const;
 
 function Row({ label, value, edit, onEdit, muted = false }: { label: string; value: ReactNode; edit?: string; onEdit?: () => void; muted?: boolean }) {
   return (
-    <div className="logentry" data-testid="assistant-setting" data-setting={label}>
-      <span className="w-[96px] shrink-0 text-[12px] text-[var(--muted)]">{label}</span>
-      <span className={`min-w-0 flex-1 break-words text-[13px] ${muted ? "text-[var(--muted)]" : "text-[var(--ink)]"}`}>{value}</span>
+    <div className="assistant-setting" data-testid="assistant-setting" data-setting={label}>
+      <span className="assistant-setting-label">{label}</span>
+      <div className={`assistant-setting-value${muted ? " org-muted" : ""}`}>{value}</div>
       {edit !== undefined && onEdit !== undefined && <EditButton ariaLabel={`Edit ${edit}`} testId={`assistant-edit-${edit.replace(/\s+/g, "-")}`} onClick={onEdit} />}
     </div>
   );
@@ -82,48 +83,38 @@ function StageSwitch({ view }: { view: AssistantPageView }) {
     send(stage);
   };
   return (
-    <span className="inline-flex flex-col gap-1">
-      <span role="radiogroup" aria-label="Stage" aria-busy={save.isPending || undefined} className="inline-flex gap-1" data-testid="assistant-stage">
-        {STAGES.map((stage) => {
-          const on = stage === view.stage;
-          return (
-            <button
-              type="button"
-              role="radio"
-              key={stage}
-              aria-checked={on}
-              aria-current={on ? "true" : undefined}
-              disabled={save.isPending}
-              data-testid={`assistant-stage-${stage}`}
-              onClick={() => pick(stage)}
-              className={`rounded-full px-2 py-0.5 text-[12px] pointer-coarse:min-h-[44px] ${on ? "bg-[var(--accent)] text-white" : "text-[var(--muted)] hover:bg-[var(--inset)]"}`}
-            >
-              {pending === stage ? `${stage}…` : stage}
-            </button>
-          );
-        })}
+    <span className="inline-flex flex-col items-start gap-2">
+      <span aria-busy={save.isPending || undefined}>
+        {/* Manual activation: an arrow key moves the focus only, a choice is a click or Enter, because it writes. */}
+        <SegmentedControl
+          label="Stage"
+          testId="assistant-stage"
+          manual
+          disabled={save.isPending}
+          value={view.stage}
+          onChange={pick}
+          options={STAGES.map((stage) => ({ value: stage, label: pending === stage ? `${stage}…` : stage, testId: `assistant-stage-${stage}` }))}
+        />
       </span>
       {confirming !== null ? (
-        <span className="inline-flex flex-wrap items-center gap-2 text-[12px]" data-testid="assistant-stage-confirm">
-          <span>{RAISE_TEXT[confirming]}</span>
-          <button type="button" data-testid="assistant-stage-confirm-yes" onClick={() => send(confirming)} className="rounded-[var(--radius-button,8px)] bg-[var(--accent)] px-2 py-0.5 text-white pointer-coarse:min-h-[44px]">
+        <span className="inline-flex flex-wrap items-center gap-2" data-testid="assistant-stage-confirm">
+          <span className="org-meta">{RAISE_TEXT[confirming]}</span>
+          <button type="button" data-testid="assistant-stage-confirm-yes" onClick={() => send(confirming)} className="ax-btn2 ax-btn2-strong">
             Switch to {confirming}
           </button>
-          <button type="button" data-testid="assistant-stage-confirm-no" onClick={() => setConfirming(null)} className="rounded-[var(--radius-button,8px)] border border-[var(--line)] px-2 py-0.5 pointer-coarse:min-h-[44px]">
+          <button type="button" data-testid="assistant-stage-confirm-no" onClick={() => setConfirming(null)} className="ax-btn2">
             Keep {view.stage}
           </button>
         </span>
       ) : null}
       {save.isError ? (
-        <span role="alert" className="text-[12px]" data-testid="assistant-stage-error">
+        <span role="alert" className="org-meta" data-testid="assistant-stage-error">
           {isConflict(save.error) ? "412: this assistant changed since the page was read (by you or someone else). Nothing was switched; the page shows the new state, try again." : editErrorText(save.error)}
         </span>
       ) : null}
     </span>
   );
 }
-
-const ROW_BUTTON = "rounded-[var(--radius-button,8px)] border border-[var(--line)] px-2 py-0.5 text-[12px] text-[var(--ink)] hover:bg-[var(--inset)] disabled:opacity-60 pointer-coarse:min-h-[44px]";
 
 /** Status (mockup 07 marker 3): Make inactive / Make active and Archive…, each one `state update --group status` with If-Match. */
 function StatusActions({ view }: { view: AssistantPageView }) {
@@ -137,16 +128,16 @@ function StatusActions({ view }: { view: AssistantPageView }) {
     <span className="inline-flex flex-col gap-1">
       <span className="inline-flex flex-wrap items-center gap-2">
         <span>{active ? "Active" : "Inactive: no wakes, grey on the chart"}</span>
-        <button type="button" className={ROW_BUTTON} disabled={save.isPending} data-testid={active ? "assistant-status-deactivate" : "assistant-status-activate"} onClick={() => send(active ? "inactive" : "active")}>
+        <button type="button" className="ax-btn2" disabled={save.isPending} data-testid={active ? "assistant-status-deactivate" : "assistant-status-activate"} onClick={() => send(active ? "inactive" : "active")}>
           {active ? "Make inactive" : "Make active"}
         </button>
-        <button type="button" className={ROW_BUTTON} disabled={save.isPending} data-testid="assistant-status-archive" onClick={() => setArchiving(true)}>
+        <button type="button" className="ax-btn2" disabled={save.isPending} data-testid="assistant-status-archive" onClick={() => setArchiving(true)}>
           Archive…
         </button>
       </span>
       {archiving ? (
-        <span className="inline-flex flex-wrap items-center gap-2 text-[12px]" data-testid="assistant-status-archive-confirm">
-          <span>It leaves the org chart; its history stays and Restore is on the Org page.</span>
+        <span className="inline-flex flex-wrap items-center gap-2" data-testid="assistant-status-archive-confirm">
+          <span className="org-meta">It leaves the org chart; its history stays and Restore is on the Org page.</span>
           <button
             type="button"
             data-testid="assistant-status-archive-yes"
@@ -155,22 +146,22 @@ function StatusActions({ view }: { view: AssistantPageView }) {
               setArchiving(false);
               send("archived");
             }}
-            className="rounded-[var(--radius-button,8px)] bg-[var(--accent)] px-2 py-0.5 text-white pointer-coarse:min-h-[44px]"
+            className="ax-btn2 ax-btn2-strong"
           >
             Archive it
           </button>
-          <button type="button" data-testid="assistant-status-archive-no" onClick={() => setArchiving(false)} className={ROW_BUTTON}>
+          <button type="button" data-testid="assistant-status-archive-no" onClick={() => setArchiving(false)} className="ax-btn2">
             Keep it
           </button>
         </span>
       ) : null}
       {save.isPending ? (
-        <span role="status" className="text-[12px] text-[var(--muted)]" data-testid="assistant-status-pending">
+        <span role="status" className="org-meta" data-testid="assistant-status-pending">
           Saving…
         </span>
       ) : null}
       {save.isError ? (
-        <span role="alert" className="text-[12px]" data-testid="assistant-status-error">
+        <span role="alert" className="org-meta" data-testid="assistant-status-error">
           {isConflict(save.error) ? "412: this assistant changed since the page was read (by you or someone else). Nothing was changed; the page shows the new state, try again." : editErrorText(save.error)}
         </span>
       ) : null}
@@ -183,7 +174,7 @@ export function AssistantSettings({ view }: { view: AssistantPageView }) {
   const watches = view.stage === "watches";
   const open = (group: SettingsGroup) => () => setEditing(group);
   return (
-    <Sheet title="Settings" caption="each Edit opens that wizard step" testId="assistant-settings">
+    <Sheet title="Settings" caption="each Edit opens that wizard step" testId="assistant-settings" rows="settings-rows">
       <Row label="Wakes" value={wakeText(view.wake)} edit="wakes" onEdit={open("wake-output")} />
       <Row label="Hands on" value={<b>{view.output}</b>} edit="hands on" onEdit={open("wake-output")} />
       <Row

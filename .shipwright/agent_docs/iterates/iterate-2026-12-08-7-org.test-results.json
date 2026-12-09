@@ -1,0 +1,105 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-08-7-org",
+    "date": "2026-12-09",
+    "unit": {
+      "status": "passed",
+      "passed": 12633,
+      "skipped": 53,
+      "total": 12686
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 176,
+      "skipped": 3,
+      "total": 179
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/119-org-devices flows/114-org flows/org-chart-archived flows/org-page flows/assistant- flows/105-org flows/106-new flows/111-wake flows/112-touch flows/113-mobile flows/118-inbox flows/lead-inventory flows/approvals-trust flows/delivery-performance flows/fold-learnings flows/leadwright-gate --reporter=list,json",
+      "exit_code": 0,
+      "tests_run": 172,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--7\\.shipwright\\runs\\iterate-2026-12-08-7-org\\surface_verification.log",
+      "timestamp": "2026-12-09T01:07:38.808Z",
+      "attempts": 1
+    },
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Org page: dark panels of equal width with light cards inside, no card directly on the photo",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-org-devices.spec.ts four-size fit tests and the 1440 equal-panel test PASSED",
+          "category": "integration"
+        },
+        {
+          "behavior": "Wide screen: assistant cards two to a row, equally high in a row",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-org-devices.spec.ts 1440 equal-height cards test PASSED"
+        },
+        {
+          "behavior": "Assistant page: panels, one row per setting with Edit, segmented stage switch; arrow keys send nothing",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-org-devices.spec.ts phone settings test PASSED; client/src/components/common/SegmentedControl.test.tsx manual/disabled PASSED"
+        },
+        {
+          "behavior": "Waiting item is the Inbox row with the same actions and details",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/assistant-item-actions.spec.ts PASSED; client AssistantWaiting.test.tsx PASSED",
+          "category": "integration"
+        },
+        {
+          "behavior": "Phone: one column, back in the title bar, documents and edit forms as sheets, typed input kept on turning",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-org-devices.spec.ts phone back arrows/sheets/rotation test PASSED"
+        },
+        {
+          "behavior": "Back from an assistant steps back in the history",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-org-devices.spec.ts 'phone: Back from an assistant returns to Org in the history' PASSED"
+        },
+        {
+          "behavior": "A page state is a panel on the photo; settings rows use the Settings page's row class",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-org-devices.spec.ts 1440 page-state and settings-rows test PASSED"
+        },
+        {
+          "behavior": "Tap targets and text size on touch sizes",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-org-devices.spec.ts four-size touch measures PASSED"
+        },
+        {
+          "behavior": "Side panel for a waiting item on wide screens, focus returns",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-org-devices.spec.ts panel details test PASSED"
+        },
+        {
+          "behavior": "Phone: an assistant name has its own row; a swipe on a waiting item sends nothing",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/119-org-devices.spec.ts name-row and swipe tests PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 10,
+        "tested": 10,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 5,
+        "covered_acs": 5
+      }
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-08-7-org",
+    "commit": "3bed791600813f7623120d565245b30148b06b68",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

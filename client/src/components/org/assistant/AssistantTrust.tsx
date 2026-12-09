@@ -60,7 +60,7 @@ export function AssistantTrust({ view }: { view: AssistantPageView }) {
           aria-busy={trust.isPending || undefined}
           disabled={trust.isPending}
           onClick={() => trust.mutate({ approverId: approver.id, trusted: !on })}
-          className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-2.5 py-0.5 text-[12px] pointer-coarse:min-h-[44px]"
+          className="ax-btn2"
           data-testid="assistant-trust-switch"
         >
           <span
@@ -69,7 +69,7 @@ export function AssistantTrust({ view }: { view: AssistantPageView }) {
           />
           <span>{trust.isPending ? (on ? "Switching off…" : "Switching on…") : label}</span>
         </button>
-        <span className="text-[12px] text-[var(--muted)]">{on ? "While it acts, its approvals count without your confirm." : "Its approvals wait for your confirm."}</span>
+        <span className="org-meta">{on ? "While it acts, its approvals count without your confirm." : "Its approvals wait for your confirm."}</span>
       </div>
       {trust.isError && (
         <p className="m-0 mt-1 text-[12px]" role="alert" data-testid="assistant-trust-error">

@@ -46,7 +46,7 @@ import { ReminderBanners } from "./inbox/ReminderBanners";
 import { MailFailedBanner } from "./inbox/MailFailedBanner";
 import { FoldReminders, useFoldReminders } from "./inbox/FoldReminders";
 import { AssistantItems, useAssistantItems } from "./inbox/AssistantItems";
-import { AssistantItemDialog } from "./inbox/AssistantItemDialog";
+import { AssistantItemDialog } from "../components/assistant-items/AssistantItemDialog";
 import { inboxListed, isWatcherItem, placeWatcherItems, rowIdentity, watchersShownUnder, withWatcherCounts } from "./inbox/watcherPlacement";
 import { itemKeys, type AssistantItemView } from "../lib/itemsApi";
 import { ReminderStartDialog } from "./inbox/ReminderStartDialog";

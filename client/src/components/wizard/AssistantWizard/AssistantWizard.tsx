@@ -36,7 +36,7 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
   if (create.isSuccess) {
     return (
       <div className="wz" data-testid="lead-setup-wizard">
-        <div className="wz-left wz-block" data-testid="assistant-wizard-created" role="status">
+        <div className="wz-left wz-block org-card" data-testid="assistant-wizard-created" role="status">
           <h1 className="wz-q">{create.data.name} is set up</h1>
           <div className="wz-hint">
             It starts in {create.data.stage}. A running Leadwright daemon picks it up within about a minute.
