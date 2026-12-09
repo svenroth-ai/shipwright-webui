@@ -1,0 +1,6 @@
+{
+ "stage": "spec-compliance",
+ "verdict": "PASS",
+ "spec_citations": [],
+ "summary": "Final state b9cc74df: every row and criterion has a verdict, every rewrite and removal names evidence (13 sources spot-checked), unsure and skipped items unchanged, intent and product code untouched."
+}

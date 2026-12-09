@@ -1,0 +1,38 @@
+{
+ "section": "U9c-requirements-up-to-date",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": ".shipwright/triage.jsonl",
+   "line": 842,
+   "finding": "A swept outbox line titles an already dismissed card [running].",
+   "suggestion": "Not changed: worktree setup sweeps pending outbox records into the iterate branch by design; cosmetic title only."
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": ".shipwright/planning/01-adopted/spec.md",
+   "line": 803,
+   "finding": "FR-01.33 note stated a disputed draft-visibility behaviour.",
+   "suggestion": "Fixed: clause removed, item stays open."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": ".shipwright/planning/01-adopted/spec.md",
+   "line": 610,
+   "finding": "FR-01.29 note omitted the secure-page condition.",
+   "suggestion": "Fixed."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": ".shipwright/planning/01-adopted/spec.md",
+   "line": 184,
+   "finding": "FR-01.16 criterion still speaks of an override deferring to bundled actions.",
+   "suggestion": "Open: listed in the audit."
+  }
+ ],
+ "notes": "No weakened safety, permission or user-facing promise found outside the open items."
+}
