@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-08-14-shared-elements",
-  "date": "2026-12-09T00:22:24.691762Z",
+  "date": "2026-12-09T00:32:49.114556Z",
   "event_at": "2026-12-08T23:24:24.599702+00:00",
   "type": "change",
   "complexity": "medium",
@@ -83,15 +83,19 @@
     "surface": "web",
     "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/119-shared e2e/flows/113-mobile e2e/flows/90-phone e2e/flows/90b- e2e/flows/A20- e2e/flows/tablet-mobile-polish e2e/flows/118- e2e/flows/118b- e2e/flows/116- e2e/flows/116b- e2e/flows/117- e2e/flows/117b- e2e/flows/41-delete e2e/flows/90-all-projects e2e/flows/inbox-triage-look e2e/flows/mobile-triage-spacing --reporter=line,json",
     "exit_code": 0,
-    "tests_run": 150,
+    "tests_run": 143,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--14\\.shipwright\\runs\\iterate-2026-12-08-14-shared-elements\\surface_verification.log",
-    "timestamp": "2026-12-09T00:22:07.113Z",
+    "timestamp": "2026-12-09T00:32:46.269Z",
     "attempts": 1
   },
   "declared_removals": [
     {
       "path": ".shipwright/planning/iterate/external_code_review_state.json",
       "reason": "Single-run review marker that every iterate overwrites; the replaced run keeps its own copy in its run folder."
+    },
+    {
+      "path": "client/src/components/common/ConfirmDialog.tsx",
+      "reason": "Intentional rework of the shared question from unit 4 (its carried items): test ids overridable, question linked as description, sheet or dialog fixed at open. Nothing of it is dropped."
     }
   ],
   "exemptions": {
