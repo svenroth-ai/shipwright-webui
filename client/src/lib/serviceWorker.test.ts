@@ -4,11 +4,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getToasts, dismissToast } from "./undoToast";
 import { registerServiceWorker, UPDATE_CHECK_MS, UPDATE_NOTICE, WORKER_URL } from "./serviceWorker";
 
+const flush = () => act(async () => void (await Promise.resolve()));
+
 afterEach(() => {
   for (const t of getToasts()) dismissToast(t.id);
 });
 
-function setup(controller: object | null) {
+function setup(controller: object | null, isBuildWorker: (c: ServiceWorker | null) => Promise<boolean> = () => Promise.resolve(true)) {
   const handlers: Record<string, () => void> = {};
   const update = vi.fn().mockResolvedValue(undefined);
   const register = vi.fn().mockResolvedValue({ update });
@@ -25,7 +27,7 @@ function setup(controller: object | null) {
   };
   const reload = vi.fn();
   let clock = 0;
-  registerServiceWorker({ container, document: doc, window: { addEventListener: vi.fn(), location: { reload } } as never, now: () => clock });
+  registerServiceWorker({ container, document: doc, window: { addEventListener: vi.fn(), location: { reload } } as never, now: () => clock, isBuildWorker });
   return { handlers, docHandlers, register, update, reload, doc, advance: (ms: number) => void (clock += ms) };
 }
 
@@ -37,19 +39,29 @@ describe("service worker registration", () => {
     expect(s.register).toHaveBeenCalledWith(WORKER_URL, { scope: "/" });
   });
 
-  it("does not call a first install an update", () => {
+  it("does not call a first install an update", async () => {
     const s = setup(null);
     s.handlers.controllerchange!();
+    await flush();
     expect(getToasts()).toHaveLength(0);
     // ...but the next change is one
     s.handlers.controllerchange!();
+    await flush();
     expect(getToasts().map((t) => t.message)).toEqual([UPDATE_NOTICE]);
   });
 
-  it("tells a tab that had a worker once, with a Reload button that reloads", () => {
+  it("does not tell the tab when the kill switch's worker takes over", async () => {
+    const s = setup({}, () => Promise.resolve(false));
+    s.handlers.controllerchange!();
+    await flush();
+    expect(getToasts()).toHaveLength(0);
+  });
+
+  it("tells a tab that had a worker once, with a Reload button that reloads", async () => {
     const s = setup({});
     s.handlers.controllerchange!();
     s.handlers.controllerchange!();
+    await flush();
     expect(getToasts()).toHaveLength(1);
     const toast = getToasts()[0]!;
     expect(toast.onUndo).toBeUndefined();

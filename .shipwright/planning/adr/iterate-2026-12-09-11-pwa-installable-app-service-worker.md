@@ -77,6 +77,20 @@ External (glm, openai): approve. Internal architecture reviewer: revise (not rej
 
 | Objection | Disposition |
 |---|---|
-| Medium: a build with no worker answered /sw.js with the HTML shell, so an installed worker could never be dropped after a revert or on a stale dist | accepted-and-fixed: /sw.js without a file is a 404 (browsers drop a registration whose script is gone); unit test added. A rollback should still keep SHIPWRIGHT_SW_KILL available while old browsers remain |
+| Medium: a build with no worker answered /sw.js with the HTML shell, so an installed worker could never be dropped after a revert or on a stale dist | accepted-and-fixed: /sw.js without a file is a 404, and (round 1) the worker removes itself: on activation and, at most every ten minutes, on a visit it fetches /sw.js uncached and, when that is 404, 410 or a page instead of a script, deletes its caches and unregisters (an unreachable server is no reason). The rollback procedure is in docs/guide.md. A rollback should still keep SHIPWRIGHT_SW_KILL available while old browsers remain |
 | Low: a hard-reloaded tab (no controller) gets no update notice; a second deploy into one long-lived tab is silent | accepted: a missed notice, not a broken tab; lazyPage covers a gone file |
 | Low: a failed install left a half-filled cache | accepted-and-fixed: the install deletes its own cache before failing |
+
+## Round 1 after the campaign review
+
+| Finding | Disposition |
+|---|---|
+| Install steps were a full-height side panel on tablet | fixed: the shared form dialog (bottom sheet on a phone, centred dialog of about 560 px elsewhere), "Got it" right-aligned on a tablet |
+| Offline banner broke into a narrow column on the phone; the Inbox said Loading, an error card and "(0 open)" at once | fixed: one text flow that wraps; the Inbox shows one calm line and no count, no loading, no retry card |
+| The banner followed the browser's online flag only | fixed: the worker marks the stored shell it serves because the server could not be reached; the banner then says the server cannot be reached and offers Reload (end-to-end test with a 502 while the browser is online) |
+| A retry fetched twice and could drop a real 5xx | fixed: one fetch per request, a real answer is never replaced |
+| The kill switch's worker showed "new version ready" | fixed: the page asks the controlling worker which build it is; only a build worker answers |
+| The cache name changed only with the precache files | fixed: the version also hashes the worker's own code, so a failed install never deletes the active worker's cache |
+| Quarantine and other Playwright configs did not block workers | fixed: every config blocks them, a meta-test keeps it so |
+| Stored responses kept content-encoding and content-length (breaks Safari offline) | fixed: stored without transfer headers; unit tested (not run on WebKit here) |
+| Unhashed files fetched with cache reload | fixed: revalidated with no-cache instead |

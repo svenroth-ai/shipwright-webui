@@ -43,6 +43,8 @@ import { InboxEmptyState } from "./inbox/InboxEmptyState";
 import { countByFilter, filterGroups, type InboxFilter } from "./inbox/inboxRowModel";
 import { NewReminderDialog } from "../components/reminders/NewReminderDialog";
 import { ReminderBanners } from "./inbox/ReminderBanners";
+import { InboxOfflineNote } from "./inbox/InboxOfflineNote";
+import { useConnection } from "../hooks/useOnline";
 import { MailFailedBanner } from "./inbox/MailFailedBanner";
 import { FoldReminders, useFoldReminders } from "./inbox/FoldReminders";
 import { AssistantItems, useAssistantItems } from "./inbox/AssistantItems";
@@ -93,7 +95,8 @@ export default function InboxPage() {
   // Watchers are placed (and counted) once the task list is known: an unknown task would put them in Unassigned for one read.
   const placeable = useMemo(() => (tasksLoading || watchers.length === 0 ? NO_WATCHERS : watchers), [tasksLoading, watchers]);
   const openCount = sessionCount + reminders.entries.length + folds.reminders.length + otherItems.length + placeable.length;
-  const isLoading = sessionsLoading || reminders.isLoading;
+  const away = useConnection() !== "online"; // no server: no loading, no counts, no retry card
+  const isLoading = !away && (sessionsLoading || reminders.isLoading);
   const nameOf = (id: string): string => projectsById.get(id)?.name ?? id;
   const { ui: reminderUi, startModal } = useReminderActions();
   const [newOpen, setNewOpen] = useState(false);
@@ -183,7 +186,7 @@ export default function InboxPage() {
           its load-bearing testid and its real data source (openCount). */}
       <PageHead
         title="Inbox"
-        small={<span data-testid="inbox-header-count">({openCount} open)</span>}
+        small={away ? undefined : <span data-testid="inbox-header-count">({openCount} open)</span>}
         testId="inbox-header"
         actions={
           <>
@@ -231,7 +234,8 @@ export default function InboxPage() {
               )}
 
               {/* What is wrong with the reminder answer, never as "nothing due" (mockup page 06). */}
-              <ReminderBanners problems={reminders.problems} nameOf={nameOf} onRetry={reminders.refetch} />
+              {away && <InboxOfflineNote />}
+              {!away && <ReminderBanners problems={reminders.problems} nameOf={nameOf} onRetry={reminders.refetch} />}
               <MailFailedBanner />
               <FoldReminders reminders={folds.reminders} error={folds.error} />
               {created && (
@@ -257,7 +261,7 @@ export default function InboxPage() {
                 onToggle={() => view.toggleCollapsed(ASSISTANTS_GROUP)}
               />
 
-              {!isLoading && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && otherItems.length === 0 && (
+              {!away && !isLoading && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && otherItems.length === 0 && (
                 <InboxEmptyState />
               )}
 

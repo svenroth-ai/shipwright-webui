@@ -115,6 +115,11 @@ test.describe("worker on the desktop", { tag: ["@FR-01.38"] }, () => {
       await expect(page.getByTestId("main-scroll-container")).toBeVisible();
       const text = await page.locator("body").innerText();
       expect(text).not.toContain("120-pwa");
+      // the Inbox says one calm thing: no loading, no invented count, no error card
+      await expect(page.getByTestId("inbox-offline-note")).toBeVisible();
+      await expect(page.getByText("Loading…")).toHaveCount(0);
+      await expect(page.getByTestId("inbox-header-count")).toHaveCount(0);
+      await expect(page.getByTestId("inbox-reminders-unavailable")).toHaveCount(0);
       // a screen that was never opened before works from the stored files, too
       await page.goto("/settings");
       await expect(page.getByTestId("settings-page")).toBeVisible();
@@ -211,12 +216,36 @@ test.describe("worker on the desktop", { tag: ["@FR-01.38"] }, () => {
     test("the kill switch: the next visit removes the worker and its caches", async ({ page }) => {
       await controlled(page, `${proxy.url}/`);
       expect(await cacheKeys(page)).toHaveLength(1);
+      // the kill switch's own script, read from the server source (a package of its own, so never imported)
       const server = fs.readFileSync(path.resolve(process.cwd(), "../server/src/core/sw-kill.ts"), "utf8");
-      const source = /KILL_WORKER_SOURCE = `([\s\S]*?)`;/.exec(server)![1]!.replace("${JSON.stringify(CACHE_PREFIX)}", '"shipwright-precache-"');
+      const found = /KILL_WORKER_SOURCE = `([\s\S]*?)`;/.exec(server);
+      expect(found, "KILL_WORKER_SOURCE is in server/src/core/sw-kill.ts").not.toBeNull();
+      const source = found![1]!.replace("${JSON.stringify(CACHE_PREFIX)}", '"shipwright-precache-"');
+      expect(source).toContain("registration.unregister()");
+      expect(source).toContain("caches.delete(name)");
       proxy.override("/sw.js", () => ({ headers: { "content-type": "text/javascript", "cache-control": "no-cache" }, body: source }));
       await reg(page);
       await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration()) === undefined), { timeout: 60_000 }).toBe(true);
       expect(await cacheKeys(page)).toEqual([]);
+      // removing the worker is not "a new version is ready"
+      await page.waitForTimeout(2500);
+      await expect(page.getByTestId("undo-toast")).toHaveCount(0);
+    });
+
+    test("online, but the server answers 502: the stored shell opens and says the server cannot be reached", async ({ page }) => {
+      await controlled(page, `${proxy.url}/`);
+      proxy.override("/inbox", () => ({ status: 502, headers: { "content-type": "text/plain", "cache-control": "no-store" }, body: "bad gateway" }));
+      await page.goto(`${proxy.url}/inbox`);
+      const banner = page.getByTestId("offline-banner");
+      await expect(banner).toContainText("The server cannot be reached.");
+      expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+      await expect(page.getByTestId("inbox-offline-note")).toBeVisible();
+      await expect(page.getByTestId("inbox-header-count")).toHaveCount(0);
+      // the server is back: Reload returns to the normal page
+      proxy.override("/inbox", undefined);
+      await banner.getByRole("button", { name: "Reload" }).click();
+      await expect(page.getByTestId("inbox-header-count")).toBeVisible();
+      await expect(banner).toHaveCount(0);
     });
   });
 });
@@ -237,6 +266,19 @@ test.describe("install entry", { tag: ["@FR-01.38"] }, () => {
         await expect(sheet).toBeVisible();
         await expect(sheet.getByTestId("install-steps").getByRole("listitem")).toHaveCount(3);
         await expect(sheet).toContainText("Add to Home Screen");
+        // a bottom sheet on the phone; the centred dialog every other form uses on a tablet, sized to its content
+        const box = (await sheet.boundingBox())!;
+        const done = (await sheet.getByRole("button", { name: "Got it" }).boundingBox())!;
+        if (size === PHONE) {
+          expect(box.width).toBeGreaterThan(size.width - 2);
+          expect(done.width).toBeGreaterThan(size.width * 0.7);
+        } else {
+          expect(box.width).toBeLessThanOrEqual(561);
+          expect(Math.abs(box.x + box.width / 2 - size.width / 2)).toBeLessThan(2);
+          expect(box.height).toBeLessThan(size.height * 0.7);
+          expect(done.width).toBeLessThan(220);
+          expect(box.x + box.width - (done.x + done.width)).toBeLessThan(40);
+        }
         expect(await measure(page, "smallText(12)")).toEqual([]);
         expect(await measure(page, "smallTargets(44)")).toEqual([]);
         await sheet.getByRole("button", { name: "Got it" }).click();

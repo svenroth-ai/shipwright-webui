@@ -24,6 +24,11 @@ const CACHE = CACHE_PREFIX + VERSION;
 const SHELL = "/";
 /** A proxy in front of a stopped server answers these; for the app that is the same as being offline. */
 const UNREACHABLE = new Set([502, 503, 504]);
+/** The stored shell carries this marker when it was served because the server could not be reached (OfflineBanner reads it). */
+const OFFLINE_MARK = '<meta name="shipwright-offline" content="1">';
+/** At most this often a visit asks whether `/sw.js` is still served (see removeIfRetired). */
+const CHECK_MS = 10 * 60 * 1000;
+let checkedAt = 0;
 
 const precached = new Set(PRECACHE.map((entry) => entry.url));
 
@@ -32,47 +37,85 @@ function isExcluded(path) {
   return path === "/api" || path.startsWith("/api/") || path === "/sw.js";
 }
 
+/** A stored copy without the transfer headers of the network answer: the body is already decoded, and a stale content-encoding breaks Safari. */
+async function plain(response) {
+  const headers = new Headers();
+  const type = response.headers.get("content-type");
+  if (type) headers.set("content-type", type);
+  return new Response(await response.arrayBuffer(), { status: response.status, statusText: response.statusText, headers });
+}
+
 async function precache() {
   const cache = await caches.open(CACHE);
   try {
     await Promise.all(
       PRECACHE.map(async ({ url, revalidate }) => {
-        const response = await fetch(url, revalidate ? { cache: "reload" } : undefined);
+        const response = await fetch(url, revalidate ? { cache: "no-cache" } : undefined);
         if (!response.ok || response.redirected) throw new Error("precache: " + url + " answered " + response.status);
-        await cache.put(url, response);
+        await cache.put(url, await plain(response));
       }),
     );
   } catch (error) {
-    await caches.delete(CACHE); // a half-filled cache must not stay behind
+    await caches.delete(CACHE); // a half-filled cache must not stay behind (the version changes with any byte of this file, so it is never the active worker's)
     throw error;
   }
 }
 
-async function dropOldCaches() {
+async function dropCaches(keep) {
   for (const name of await caches.keys()) {
-    if (name.startsWith(CACHE_PREFIX) && name !== CACHE) await caches.delete(name);
+    if (name.startsWith(CACHE_PREFIX) && name !== keep) await caches.delete(name);
   }
 }
 
-async function answerPage(request) {
+/**
+ * Removes this worker by itself when the server no longer serves it: `/sw.js` gone (404, 410) or answered with a page
+ * instead of a script (a rollback to a server without the worker). An unreachable server is not a reason.
+ */
+async function removeIfRetired(force) {
+  if (!force && Date.now() - checkedAt < CHECK_MS) return;
+  checkedAt = Date.now();
+  let response;
   try {
-    const response = await fetch(request);
-    if (!UNREACHABLE.has(response.status)) return response;
+    response = await fetch("/sw.js", { cache: "no-store" });
   } catch {
-    /* server not reachable: fall through to the stored shell */
+    return;
   }
-  return (await caches.match(SHELL, { cacheName: CACHE })) || Response.error();
+  const retired = response.status === 404 || response.status === 410 || (response.ok && !/javascript/i.test(response.headers.get("content-type") || ""));
+  if (!retired) return;
+  await dropCaches("");
+  await self.registration.unregister();
 }
 
-/** Same rule as a page: the network first (a hashed file is mostly answered by the HTTP cache), the stored copy only when the server cannot be reached. */
+async function storedShell() {
+  const hit = await caches.match(SHELL, { cacheName: CACHE });
+  if (!hit) return undefined;
+  const html = await hit.text();
+  return new Response(html.replace("</head>", OFFLINE_MARK + "</head>"), { status: 200, headers: { "content-type": "text/html; charset=UTF-8" } });
+}
+
+/** The network first; the stored shell only when the server cannot be reached. A real answer, even an error, is never replaced. */
+async function answerPage(event) {
+  if (event.waitUntil) event.waitUntil(removeIfRetired(false));
+  let response;
+  try {
+    response = await fetch(event.request);
+  } catch {
+    response = undefined; // not reachable
+  }
+  if (response && !UNREACHABLE.has(response.status)) return response;
+  return (await storedShell()) || response || Response.error();
+}
+
+/** Same rule for a precached file (a hashed one is mostly answered by the HTTP cache): the stored copy only when the server cannot be reached. */
 async function answerFile(request, path) {
+  let response;
   try {
-    const response = await fetch(request);
-    if (!UNREACHABLE.has(response.status)) return response;
+    response = await fetch(request);
   } catch {
-    /* server not reachable: fall through to the stored copy */
+    response = undefined;
   }
-  return (await caches.match(path, { cacheName: CACHE })) || fetch(request);
+  if (response && !UNREACHABLE.has(response.status)) return response;
+  return (await caches.match(path, { cacheName: CACHE })) || response || Response.error();
 }
 
 self.addEventListener("install", (event) => {
@@ -80,7 +123,16 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(dropOldCaches().then(() => self.clients.claim()));
+  event.waitUntil(
+    dropCaches(CACHE)
+      .then(() => self.clients.claim())
+      .then(() => removeIfRetired(true)),
+  );
+});
+
+/** The page asks which build answers it (it tells a tab about a new version, never about the kill switch's worker). */
+self.addEventListener("message", (event) => {
+  if (event.data === "shipwright-sw-ping" && event.ports && event.ports[0]) event.ports[0].postMessage(VERSION);
 });
 
 self.addEventListener("fetch", (event) => {
@@ -89,7 +141,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || isExcluded(url.pathname)) return;
   if (request.mode === "navigate") {
-    if (!url.pathname.startsWith("/assets/")) event.respondWith(answerPage(request));
+    if (!url.pathname.startsWith("/assets/")) event.respondWith(answerPage(event));
     return;
   }
   if (url.search === "" && precached.has(url.pathname)) event.respondWith(answerFile(request, url.pathname));

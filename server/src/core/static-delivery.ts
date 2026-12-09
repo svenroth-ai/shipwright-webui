@@ -132,7 +132,8 @@ export function createStaticDelivery(root: string, killed: () => boolean = () =>
       ensureVaryOnResponse(res);
       return res;
     }
-    // A build without a worker answers 404 (never the shell as HTML): browsers drop a registration whose script is gone.
+    // A build without a worker answers 404, never the shell as HTML. A browser alone does not drop an installed worker for
+    // that; the worker checks `/sw.js` itself (client/build/sw-template.js removeIfRetired) and removes itself.
     if (isAssetPath(c.req.path) || c.req.path === "/sw.js") return notFound(c);
     return next();
   };

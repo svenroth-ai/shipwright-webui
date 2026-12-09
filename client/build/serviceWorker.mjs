@@ -32,8 +32,9 @@ export async function listPrecache(distDir) {
   return entries.sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0));
 }
 
-export function versionOf(entries) {
+export function versionOf(entries, template = '') {
   const h = createHash('sha256');
+  h.update(`${template}\0`); // any byte of the worker's own code gives a new cache name too
   for (const e of entries) h.update(`${e.url}\0${e.hash}\0`);
   return h.digest('hex').slice(0, 16);
 }
@@ -41,14 +42,15 @@ export function versionOf(entries) {
 export function renderServiceWorker(template, entries) {
   const list = entries.map(({ url, revalidate }) => ({ url, revalidate }));
   return template
-    .replace('__VERSION__', () => versionOf(entries))
+    .replace('__VERSION__', () => versionOf(entries, template))
     .replace('__PRECACHE__', () => JSON.stringify(list, null, 1));
 }
 
 export async function writeServiceWorker(distDir) {
   const entries = await listPrecache(distDir);
   if (!entries.some((e) => e.url === '/')) throw new Error(`service worker: ${path.join(distDir, 'index.html')} not found`);
-  const source = renderServiceWorker(await fsp.readFile(TEMPLATE, 'utf8'), entries);
+  const template = await fsp.readFile(TEMPLATE, 'utf8');
+  const source = renderServiceWorker(template, entries);
   await fsp.writeFile(path.join(distDir, SW_NAME), source);
-  return { version: versionOf(entries), entries };
+  return { version: versionOf(entries, template), entries };
 }

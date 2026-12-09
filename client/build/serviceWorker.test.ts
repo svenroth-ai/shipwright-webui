@@ -14,7 +14,7 @@ const put = (rel: string, data: string) => {
 };
 beforeEach(() => {
   dist = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-build-'));
-  put('index.html', '<html>shell</html>');
+  put('index.html', SHELL_HTML);
   put('assets/index-AAAAAAAA.js', 'a');
   put('assets/Lazy-BBBBBBBB.js', 'b');
   put('assets/index-AAAAAAAA.js.br', 'x');
@@ -27,8 +27,10 @@ beforeEach(() => {
 });
 afterEach(() => fs.rmSync(dist, { recursive: true, force: true }));
 
+const SHELL_HTML = '<html><head></head>shell</html>';
+const MARK = '<meta name="shipwright-offline" content="1">';
 type Entry = { url: string; revalidate: boolean };
-type FetchEvent = { request: { method: string; url: string; mode: string }; respondWith?: (p: Promise<Response> | Response) => void };
+type FetchEvent = { request: { method: string; url: string; mode: string }; respondWith?: (p: Promise<Response> | Response) => void; waitUntil?: (p: Promise<unknown>) => void };
 
 /** Runs the written worker in a fake worker scope with a fake network and Cache Storage. */
 async function boot(version = 'v') {
@@ -47,9 +49,10 @@ async function boot(version = 'v') {
     delete: async (n: string) => stores.delete(n),
     match: async (url: string, opts: { cacheName: string }) => stores.get(opts.cacheName)?.get(url)?.clone(),
   };
-  const calls = { skip: 0, claim: 0 };
+  const calls = { skip: 0, claim: 0, unregister: 0 };
   const scope = {
     location: { origin: 'https://app.test' },
+    registration: { unregister: async () => void calls.unregister++ },
     addEventListener: (t: string, fn: (e: any) => void) => void (listeners[t] = fn),
     skipWaiting: () => void calls.skip++,
     clients: { claim: async () => void calls.claim++ },
@@ -62,20 +65,34 @@ async function boot(version = 'v') {
     if (r === 'fail') throw new TypeError('offline');
     return r ? r.clone() : new Response('net:' + key, { status: 200 });
   };
-  vm.runInNewContext(source, { self: scope, caches: cacheApi, fetch: fetchFn, Response, URL });
+  network.set('/', new Response(SHELL_HTML, { headers: { 'content-type': 'text/html' } }));
+  network.set('/sw.js', new Response('//', { headers: { 'content-type': 'text/javascript' } }));
+  vm.runInNewContext(source, { self: scope, caches: cacheApi, fetch: fetchFn, Response, URL, Headers, Date });
   const run = async (name: string, e: any) => {
     let p: unknown = Promise.resolve();
     e.waitUntil = (x: unknown) => void (p = x);
     listeners[name]!(e);
     await p;
   };
+  const pending: Array<Promise<unknown>> = [];
+  const replies: unknown[] = [];
   const request = async (url: string, mode = 'cors', method = 'GET') => {
     let answered: Promise<Response> | Response | undefined;
-    const e: FetchEvent = { request: { method, url: 'https://app.test' + url, mode }, respondWith: (x) => void (answered = x) };
+    const e: FetchEvent = {
+      request: { method, url: 'https://app.test' + url, mode },
+      respondWith: (x) => void (answered = x),
+      waitUntil: (x) => void pending.push(x),
+    };
     listeners.fetch!(e);
-    return answered ? await answered : undefined;
+    const res = answered ? await answered : undefined;
+    await Promise.all(pending.splice(0));
+    return res;
   };
-  return { run, request, stores, network, fetched, calls, source, version };
+  const message = (data: unknown) => {
+    const port = { postMessage: (v: unknown) => void replies.push(v) };
+    listeners.message!({ data, ports: [port] });
+  };
+  return { message, replies, run, request, stores, network, fetched, calls, source, version };
 }
 
 describe('listPrecache / writeServiceWorker', () => {
@@ -96,6 +113,9 @@ describe('listPrecache / writeServiceWorker', () => {
     put('assets/Lazy-BBBBBBBB.js', 'changed');
     expect((await writeServiceWorker(dist)).version).not.toBe(a.version);
     expect(versionOf(await listPrecache(dist))).toMatch(/^[0-9a-f]{16}$/);
+    // any byte of the worker's own code gives a new cache name too, so a failed install never touches the active cache
+    const entries = await listPrecache(dist);
+    expect(versionOf(entries, 'code A')).not.toBe(versionOf(entries, 'code B'));
   });
 
   // @covers FR-01.38
@@ -119,7 +139,7 @@ describe('the worker', () => {
     expect([...store.keys()].sort()).toEqual(['/', '/assets/Lazy-BBBBBBBB.js', '/assets/index-AAAAAAAA.js', '/icon-192.png', '/manifest.json']);
     expect(w.calls.skip).toBe(1);
     // unhashed files and the shell skip the HTTP cache, hashed ones do not
-    expect(w.fetched.find((f) => f.url === '/')!.init).toEqual({ cache: 'reload' });
+    expect(w.fetched.find((f) => f.url === '/')!.init).toEqual({ cache: 'no-cache' });
     expect(w.fetched.find((f) => f.url === '/assets/Lazy-BBBBBBBB.js')!.init).toBeUndefined();
   });
 
@@ -195,9 +215,94 @@ describe('the worker', () => {
     const w = await boot();
     await w.run('install', {});
     w.network.set('/tasks/123', 'fail');
-    expect(await (await w.request('/tasks/123', 'navigate'))!.text()).toBe('net:/');
+    const offline = await (await w.request('/tasks/123', 'navigate'))!.text();
+    expect(offline).toBe(SHELL_HTML.replace('</head>', MARK + '</head>')); // marked, so the page can say the server is not reachable
     w.network.set('/tasks/123', new Response('bad gateway', { status: 502 }));
-    expect(await (await w.request('/tasks/123', 'navigate'))!.text()).toBe('net:/');
+    expect(await (await w.request('/tasks/123', 'navigate'))!.text()).toBe(offline);
+  });
+
+  // @covers FR-01.38
+  it('asks the network once per page, keeps a real 5xx when no shell is stored, and marks nothing when online', async () => {
+    const w = await boot();
+    w.network.set('/inbox', new Response('<html><head></head>fresh</html>', { status: 200 }));
+    w.fetched.length = 0;
+    expect(await (await w.request('/inbox', 'navigate'))!.text()).not.toContain('shipwright-offline');
+    expect(w.fetched.filter((f) => f.url === '/inbox')).toHaveLength(1);
+    // nothing stored (not installed): the 502 itself is handed on, not replaced by an error
+    w.network.set('/inbox', new Response('gateway', { status: 502 }));
+    const res = (await w.request('/inbox', 'navigate'))!;
+    expect(res.status).toBe(502);
+    await w.run('install', {});
+    w.network.set('/assets/index-AAAAAAAA.js', new Response('boom', { status: 500 }));
+    expect((await w.request('/assets/index-AAAAAAAA.js'))!.status).toBe(500); // a real error of a running server is shown
+  });
+
+  // @covers FR-01.38
+  it('stores answers without their transfer headers, so Safari can serve them offline', async () => {
+    const w = await boot();
+    w.network.set('/assets/index-AAAAAAAA.js', new Response('a', { headers: { 'content-type': 'text/javascript', 'content-encoding': 'br', 'content-length': '99' } }));
+    await w.run('install', {});
+    const stored = [...w.stores.values()][0]!.get('/assets/index-AAAAAAAA.js')!;
+    expect(stored.headers.get('content-encoding')).toBeNull();
+    expect(stored.headers.get('content-length')).toBeNull();
+    expect(stored.headers.get('content-type')).toBe('text/javascript');
+  });
+
+  // @covers FR-01.38
+  it('answers the page that asks which build it is, so the kill switch is never called a new version', async () => {
+    const w = await boot();
+    w.message('shipwright-sw-ping');
+    expect(w.replies).toHaveLength(1);
+    expect(String(w.replies[0])).toMatch(/^[0-9a-f]{16}$/);
+    w.message('something else');
+    expect(w.replies).toHaveLength(1);
+  });
+
+  describe('removing itself when the server no longer serves it', () => {
+    const goneCases: Array<[string, Response]> = [
+      ['a 404', new Response('Not found', { status: 404 })],
+      ['a 410', new Response('gone', { status: 410 })],
+      ['the page instead of a script (a server without the worker)', new Response('<html></html>', { headers: { 'content-type': 'text/html' } })],
+    ];
+    for (const [name, answer] of goneCases) {
+      // @covers FR-01.38
+      it(`deletes its caches and unregisters on activation when /sw.js is ${name}`, async () => {
+        const w = await boot();
+        await w.run('install', {});
+        w.stores.set('unrelated', new Map());
+        w.network.set('/sw.js', answer);
+        await w.run('activate', {});
+        expect(w.calls.unregister).toBe(1);
+        expect([...w.stores.keys()]).toEqual(['unrelated']);
+        expect(w.fetched.filter((f) => f.url === '/sw.js').every((f) => (f.init as RequestInit).cache === 'no-store')).toBe(true);
+      });
+    }
+
+    // @covers FR-01.38
+    it('stays when the script is served, or the server cannot be reached', async () => {
+      for (const answer of [new Response('//', { headers: { 'content-type': 'application/javascript' } }), new Response('bad gateway', { status: 502 }), 'fail' as const]) {
+        const w = await boot();
+        await w.run('install', {});
+        w.network.set('/sw.js', answer);
+        await w.run('activate', {});
+        expect(w.calls.unregister).toBe(0);
+        expect(w.stores.size).toBe(1);
+      }
+    });
+
+    // @covers FR-01.38
+    it('also checks on a visit, at most every ten minutes', async () => {
+      const w = await boot();
+      await w.run('install', {});
+      w.network.set('/sw.js', new Response('Not found', { status: 404 }));
+      w.fetched.length = 0;
+      await w.request('/inbox', 'navigate');
+      expect(w.calls.unregister).toBe(1);
+      w.calls.unregister = 0;
+      await w.request('/inbox', 'navigate');
+      expect(w.fetched.filter((f) => f.url === '/sw.js')).toHaveLength(1);
+      expect(w.calls.unregister).toBe(0);
+    });
   });
 
   // @covers FR-01.38

@@ -23,6 +23,25 @@ export interface WorkerHost {
   document: Pick<Document, "addEventListener" | "visibilityState" | "readyState">;
   window: Pick<Window, "addEventListener" | "location">;
   now: () => number;
+  /** Whether this controller is a worker of the build (it answers the ping), not the kill switch's worker. */
+  isBuildWorker: (controller: ServiceWorker | null) => Promise<boolean>;
+}
+
+/** The worker of the build answers this message with its version; the kill switch's worker does not. */
+export const PING = "shipwright-sw-ping";
+const PING_TIMEOUT_MS = 2000;
+
+function askWorker(controller: ServiceWorker | null): Promise<boolean> {
+  if (!controller || typeof MessageChannel === "undefined") return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => resolve(false), PING_TIMEOUT_MS);
+    channel.port1.onmessage = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    controller.postMessage(PING, [channel.port2]);
+  });
 }
 
 export function registerServiceWorker(host?: Partial<WorkerHost>): void {
@@ -31,6 +50,7 @@ export function registerServiceWorker(host?: Partial<WorkerHost>): void {
   const doc = host?.document ?? document;
   const win = host?.window ?? window;
   const now = host?.now ?? Date.now;
+  const isBuildWorker = host?.isBuildWorker ?? askWorker;
 
   let hadController = Boolean(container.controller);
   let told = false;
@@ -40,10 +60,14 @@ export function registerServiceWorker(host?: Partial<WorkerHost>): void {
       return;
     }
     if (told) return;
-    told = true;
-    showNotice(UPDATE_NOTICE, {
-      duration: UPDATE_NOTICE_MS,
-      action: { label: "Reload", run: () => win.location.reload() },
+    // the kill switch's worker also takes over a tab; that is a removal, not a new version
+    void isBuildWorker(container.controller).then((isBuild) => {
+      if (!isBuild || told) return;
+      told = true;
+      showNotice(UPDATE_NOTICE, {
+        duration: UPDATE_NOTICE_MS,
+        action: { label: "Reload", run: () => win.location.reload() },
+      });
     });
   });
 

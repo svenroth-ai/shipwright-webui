@@ -5,7 +5,7 @@
 import { Check, Plus, Share } from "lucide-react";
 
 const STEPS = [
-  { icon: Share, title: "Open the Share menu", text: "In Safari, tap the Share button in the toolbar." },
+  { icon: Share, title: "Open the Share menu", text: "Tap the Share button in the browser toolbar." },
   { icon: Plus, title: "Choose Add to Home Screen", text: "Scroll the list of actions if you do not see it at first." },
   { icon: Check, title: "Tap Add", text: "Shipwright now opens full screen, like a native app." },
 ] as const;
