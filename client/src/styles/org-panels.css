@@ -64,7 +64,11 @@ html[data-input="touch"] :is(.org-card, .org-panel) .btn-primary { min-height: 4
 
 /* A dialog body that is not a form, inside the shared sheet (phone). */
 .form-sheet > .org-sheet-body { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
-.form-sheet > .org-sheet-body > :first-child { flex: 1 1 0; min-height: 0; }
+/* The sheet scrolls as one: a filter bar taller than the screen must not cut off what follows it. */
+.form-sheet > .org-sheet-body > :first-child { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.form-sheet > .org-sheet-body > :first-child > * { flex: none; }
+html[data-input="touch"] .org-sheet-body :is(button, input:not([type="checkbox"]):not([type="radio"])) { min-height: 44px; }
+html[data-input="touch"] .org-sheet-body label:has(> input[type="checkbox"]) { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
 .form-sheet .org-restore-body { margin: 0; padding: 0 20px; font-size: 16px; line-height: 22px; }
 .form-sheet .org-restore-foot { margin: 0; padding: 12px 20px; }
 .form-sheet .org-restore-foot > button { flex: 1; }
