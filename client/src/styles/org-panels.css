@@ -59,7 +59,7 @@ html[data-input="touch"] .org-card { font-size: 16px; line-height: 22px; }
 html[data-input="touch"] .org-meta { font-size: 13px; line-height: 18px; }
 
 /* ── the shared small button, with its icon ──────────────────────────────── */
-html[data-input="touch"] .org-card .ax-btn2 { min-height: 44px; font-size: 14px; }
+html[data-input="touch"] .org-card .ax-btn2 { min-height: 44px; }
 html[data-input="touch"] :is(.org-card, .org-panel) .btn-primary { min-height: 44px; }
 
 /* A dialog body that is not a form, inside the shared sheet (phone). */

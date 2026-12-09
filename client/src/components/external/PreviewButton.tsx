@@ -66,11 +66,19 @@ function openInNewTab(url: string) {
 
 const DEFAULT_READY_TIMEOUT_S = 120;
 
-const starting = new Set<string>();
+// One token per start: the safety timer and the request's own finally may only
+// clear the flag of the start they belong to, never a later one.
+const starting = new Map<string, symbol>();
 const startingListeners = new Set<() => void>();
-function setStarting(projectId: string, on: boolean) {
-  if (on) starting.add(projectId);
-  else starting.delete(projectId);
+function beginStarting(projectId: string): symbol {
+  const token = Symbol(projectId);
+  starting.set(projectId, token);
+  startingListeners.forEach((l) => l());
+  return token;
+}
+function endStarting(projectId: string, token: symbol) {
+  if (starting.get(projectId) !== token) return;
+  starting.delete(projectId);
   startingListeners.forEach((l) => l());
 }
 
@@ -92,10 +100,10 @@ export async function runPreview(
   onOpenUrl: NonNullable<PreviewButtonProps["onOpenUrl"]> = openInNewTab,
 ): Promise<void> {
   if (starting.has(projectId)) return;
-  setStarting(projectId, true);
+  const token = beginStarting(projectId);
   // A request that never answers must not leave the entry "starting" for good.
   const seconds = readyTimeoutSeconds ?? DEFAULT_READY_TIMEOUT_S;
-  const stuck = setTimeout(() => setStarting(projectId, false), (seconds + 5) * 1000);
+  const stuck = setTimeout(() => endStarting(projectId, token), (seconds + 5) * 1000);
   try {
     const { url } = await startPreview(projectId);
     onOpenUrl(url);
@@ -103,7 +111,7 @@ export async function runPreview(
     onToast(previewErrorToToast(err, { readyTimeoutSeconds }), "error");
   } finally {
     clearTimeout(stuck);
-    setStarting(projectId, false);
+    endStarting(projectId, token);
   }
 }
 

@@ -245,7 +245,7 @@ export function PhoneCreateSheet(props: Props) {
         disabled={props.isLoading}
         onClick={() => toggle(true)}
       >
-        {props.isLoading ? <Loader2 size={22} className="animate-spin" /> : <Plus size={22} />}
+        {props.isLoading || starting ? <Loader2 size={22} className="animate-spin" /> : <Plus size={22} />}
       </button>
       <Sheet open={open} onOpenChange={toggle} onCloseAutoFocus={handoff.onCloseAutoFocus} title="Create" initialDetent="full" testId={all ? "create-menu-cascade-content" : "create-menu-dropdown"}>
         <div className="sw-actions">{content()}</div>

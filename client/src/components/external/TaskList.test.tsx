@@ -194,3 +194,12 @@ describe("TaskList — title-column truncation (no right-cutoff regression)", ()
     expect(title.className).toContain("truncate");
   });
 });
+
+describe("TaskList — state word (FR-01.38)", () => {
+  // @covers FR-01.38
+  it("shows the state word unchanged inside the word span the touch capital letter hooks onto", () => {
+    renderList([baseTask({ taskId: "t-st", state: "awaiting_external_start" })]);
+    const pill = document.querySelector('[data-state="awaiting_external_start"]');
+    expect(pill?.querySelector(".sw-session-word")?.textContent).toBe("awaiting_external_start");
+  });
+});

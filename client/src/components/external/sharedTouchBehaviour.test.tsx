@@ -110,6 +110,25 @@ describe("preview start", () => {
   });
 
   // @covers FR-01.38
+  it("lets the first start's late end leave a second start's flag alone", async () => {
+    vi.useFakeTimers();
+    let finishFirst: (v: { url: string }) => void = () => {};
+    startPreview.mockReturnValueOnce(new Promise((r) => { finishFirst = r; }));
+    startPreview.mockReturnValueOnce(new Promise(() => {}));
+    vi.spyOn(window, "open").mockReturnValue({ opener: null } as unknown as Window);
+    render(<PreviewButton projectId="p-token" enabled readyTimeoutSeconds={10} />);
+    const button = screen.getByTestId("preview-button") as HTMLButtonElement;
+    act(() => { fireEvent.click(button); });
+    act(() => { vi.advanceTimersByTime(16_000); });
+    expect(button.disabled).toBe(false);
+    act(() => { fireEvent.click(button); });
+    expect(button.disabled).toBe(true);
+    await act(async () => { finishFirst({ url: "http://127.0.0.1:1/" }); });
+    expect(button.disabled).toBe(true);
+    vi.useRealTimers();
+  });
+
+  // @covers FR-01.38
   it("says why a start failed and can be tried again", async () => {
     startPreview.mockRejectedValue(new Error("no dev server"));
     const alert = vi.spyOn(window, "alert").mockImplementation(() => {});

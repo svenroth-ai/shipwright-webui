@@ -451,7 +451,7 @@ function StatePill({ state }: { state: ExternalTaskState }) {
       className="sw-session-state inline-flex items-center gap-1 rounded-[10px] px-2 py-[2px] text-[12px] font-semibold"
       style={{ background: tone.bg, color: tone.fg }}
     >
-      {state}
+      <span className="sw-session-word">{state}</span>
     </span>
   );
 }
