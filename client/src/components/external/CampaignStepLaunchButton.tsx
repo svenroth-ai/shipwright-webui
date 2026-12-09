@@ -16,11 +16,12 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Play } from "lucide-react";
+import { Play, SquareArrowOutUpRight } from "lucide-react";
 
 import type { Campaign } from "../../lib/campaignsApi";
 import type { Project } from "../../types";
 import { useLaunchCampaignStep } from "../../hooks/useLaunchCampaignStep";
+import { useCampaignStepSessions } from "../../hooks/useCampaignStepSession";
 import { campaignStepKey, clearStepFailure, shareStepLaunch, useStepFailure, useStepLaunching } from "../../hooks/campaignStepLaunches";
 import { launchResultFailure } from "../../lib/launchFailure";
 import { useCampaignRuntime } from "../../hooks/useCampaignRuntime";
@@ -75,6 +76,12 @@ export function CampaignStepLaunchButton({
   const attached = Boolean(campaign.attachedRun);
   const launchable = Boolean(next && next.specPath) && Boolean(project) && !attached;
 
+  const sessionOf = useCampaignStepSessions(project?.id, slug);
+  // one session per step: a live one is opened, and a step reported running
+  // without one is not offered again until its session was closed
+  const session = next ? sessionOf(next.id) : { openTaskId: null, closed: false };
+  const stepStatus = campaign.steps.find((s) => s.id === next?.id)?.status;
+  const running = stepStatus === "in_progress" && !session.closed;
   const keyOf = (id?: string) => campaignStepKey(project?.id ?? "", slug, id ?? "");
   const target = (open ? pinned : null) ?? next;
   const submitting = useStepLaunching(keyOf(target?.id));
@@ -86,7 +93,7 @@ export function CampaignStepLaunchButton({
   const projectName = project?.name ?? project?.id ?? "—";
 
   const doLaunch = async () => {
-    if (submitting || !project || !target || attached || blocked) return;
+    if (submitting || !project || !target || attached || blocked || running || sessionOf(target.id).openTaskId) return;
     const result = await shareStepLaunch(keyOf(target.id), () =>
       launchStep({ project: { id: project.id, path: project.path }, slug, stepId: target.id, runtime: campaignRuntime.effective }),
     );
@@ -109,14 +116,29 @@ export function CampaignStepLaunchButton({
 
   const copyCommand = () => void navigator.clipboard?.writeText(command);
 
+  const look = strip ? "lane-strip-btn lane-strip-btn--primary" : compact ? "lane-body-btn lane-body-btn--row lane-body-btn--primary" : "lane-body-btn";
+  const testId = (verb: string) => (strip ? "strip-" : "") + `campaign-step-${verb}-${slug}` + (stepId ? `-${stepId}` : "");
+
   return (
     <>
+      {session.openTaskId && next ? (
+        <button
+          type="button"
+          onClick={() => navigate(`/tasks/${session.openTaskId}`)}
+          data-testid={testId("open")}
+          className={look}
+          title="This step already has a session. Close or finish its task to launch the step again."
+        >
+          <SquareArrowOutUpRight size={12} />
+          {compact ? "Open" : `Open ${next.id}`}
+        </button>
+      ) : running && !attached ? null : (
       <button
         type="button"
         onClick={() => launchable && onOpenChange(true)}
         disabled={!launchable || submitting}
-        data-testid={(strip ? "strip-" : "") + (stepId ? `campaign-step-launch-${slug}-${stepId}` : `campaign-step-launch-${slug}`)}
-        className={strip ? "lane-strip-btn lane-strip-btn--primary" : compact ? "lane-body-btn lane-body-btn--row lane-body-btn--primary" : "lane-body-btn"}
+        data-testid={testId("launch")}
+        className={look}
         title={
           attached
             ? "A run is already attached to this campaign — launching again would spawn a second orchestrator."
@@ -128,6 +150,7 @@ export function CampaignStepLaunchButton({
         <Play size={12} />
         {attached ? "Run attached" : submitting ? "Launching…" : compact || !next ? "Launch" : strip ? `Launch ${next.id}` : `Launch (${next.id})`}
       </button>
+      )}
 
       <CampaignLaunchDialog
         open={open}

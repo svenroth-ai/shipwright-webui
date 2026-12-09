@@ -12,6 +12,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CampaignStrip } from "./CampaignStrip";
 import { MasterRunLaunchButton } from "./MasterRunLaunchButton";
 import { PipelineStripAction } from "./PipelineStripAction";
+import { useContinuePipeline } from "../../hooks/useContinuePipeline";
+import type { Project } from "../../types";
 import type { Campaign } from "../../lib/campaignsApi";
 import type { PhaseTask, RunConfigV2 } from "../../lib/run-config-v2";
 
@@ -145,5 +147,21 @@ describe("closed pipeline line of a single-session run", () => {
     fireEvent.click(screen.getByTestId("master-run-launch-run-s"));
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a named phase while an unnamed continuation is running", async () => {
+    const project = { id: "p3", name: "p", path: "/p" } as Project;
+    let next!: ReturnType<typeof useContinuePipeline>;
+    const Probe = () => {
+      next = useContinuePipeline();
+      return null;
+    };
+    inApp(<Probe />);
+    void next({ project });
+    await expect(next({ project, phaseTaskId: "pt-1" })).resolves.toMatchObject({
+      ok: false,
+      detail: "another phase of this project is being launched",
+    });
+    await waitFor(() => expect(proceed).toHaveBeenCalledTimes(1));
   });
 });

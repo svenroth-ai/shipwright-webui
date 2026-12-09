@@ -22,16 +22,15 @@ import { AlertTriangle } from "lucide-react";
 
 import type { Project } from "../../types";
 import {
-  formatRunLabel,
   isTerminalRunStatus,
   type RunConfigDiagnostics,
   type RunConfigV2,
   type RunStatus,
 } from "../../lib/run-config-v2";
-import { derivePhaseProgress } from "../../lib/pipelineProgress";
 import { useDesignGate } from "../../hooks/useDesignGate";
 import { MasterRunLaunchButton } from "./MasterRunLaunchButton";
 import { DesignGatePanel } from "./DesignGatePanel";
+import { PipelineCardHeader } from "./PipelineCardHeader";
 import { PhaseName, PhaseStateIcon, PhaseWord } from "./PhaseRowState";
 
 const RUN_STATUS_PALETTE: Record<RunStatus, { bg: string; fg: string }> = {
@@ -63,10 +62,10 @@ export function SingleSessionRunCard({
   config: RunConfigV2;
   diagnostics: RunConfigDiagnostics;
 }) {
-  const progress = derivePhaseProgress(config);
-
   // Design gate — only poll while the run is live (never for a terminal run).
   const designGate = useDesignGate(project?.id, !isTerminalRunStatus(config.status));
+
+  const atGate = !isTerminalRunStatus(config.status) && Boolean(designGate.data?.active);
 
   return (
     <div
@@ -74,19 +73,11 @@ export function SingleSessionRunCard({
       data-run-status={config.status}
       className="flex flex-col gap-2 rounded-[var(--radius-card,12px)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3"
     >
-      {/* Header — run label + status badge + N/total phases. */}
-      <div className="flex items-center gap-2">
-        <span className="truncate font-semibold text-[13px] text-[var(--color-text,#111827)]">
-          {formatRunLabel(config.runId)}
-        </span>
-        <RunStatusBadge status={config.status} testId={`single-session-run-status-${config.status}`} />
-        <span
-          className="ml-auto shrink-0 text-[12px] font-semibold text-[var(--color-muted)]"
-          data-testid={`single-session-progress-${config.runId}`}
-        >
-          {progress.donePhases} of {progress.totalPhases} phases done
-        </span>
-      </div>
+      <PipelineCardHeader
+        config={config}
+        progressTestId={`single-session-progress-${config.runId}`}
+        pill={<RunStatusBadge status={config.status} testId={`single-session-run-status-${config.status}`} />}
+      />
 
       {/* Diagnostics banner — parity with MasterTaskCard. */}
       {diagnostics.droppedPhaseTaskIds.length > 0 && (
@@ -132,7 +123,7 @@ export function SingleSessionRunCard({
       )}
 
       {/* Single Launch / Resume CTA (hidden when the run is terminal). */}
-      <MasterRunLaunchButton project={project} config={config} />
+      <MasterRunLaunchButton project={project} config={config} label={atGate ? "Review mockups" : undefined} />
     </div>
   );
 }

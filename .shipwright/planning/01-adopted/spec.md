@@ -909,6 +909,7 @@ Added by `iterate-2026-06-02-campaigns-board-lane` (read path). As of
 ONE campaign-state write — the Triage "Start Campaign" `draft → active` flip;
 `campaign_init.py` / `campaign_progress.py` still own every other campaign
 write (creation, sub-iterate/step status, `active → complete`).
+- (E) **(iterate-2026-12-08-2-board-desk)** Given a campaign step that already has a live task, when the Campaigns lane is shown, then the button in its place opens that task instead of launching the step again, and closing or finishing the task makes the launch available again.
 
 ### FR-01.35 In-app Markdown editing in the SmartViewer (rich editor → Markdown save)
 

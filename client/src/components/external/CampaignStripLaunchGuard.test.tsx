@@ -5,7 +5,7 @@
  * dialog keeps its step.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,6 +22,10 @@ vi.mock("../../lib/campaignReadinessApi", async (orig) => ({
 }));
 const launchStep = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/useLaunchCampaignStep", () => ({ useLaunchCampaignStep: () => launchStep }));
+const tasks = vi.hoisted(() => ({ value: [] as Array<Record<string, unknown>> }));
+vi.mock("../../hooks/useExternalTasks", () => ({ useExternalTasks: () => ({ data: tasks.value }) }));
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock("react-router-dom", async (orig) => ({ ...(await orig<Record<string, unknown>>()), useNavigate: () => navigate }));
 
 const PROJECT = { id: "p1", name: "p", path: "/p" } as never;
 const step = (id: string, status: string, dependsOn: string[] = []) => ({
@@ -53,6 +57,8 @@ const escape = () => fireEvent.keyDown(screen.getByTestId("campaign-step-dialog-
 beforeEach(() => {
   localStorage.clear();
   resetStepLaunches();
+  tasks.value = [];
+  navigate.mockReset();
   readiness.mockReset();
   readiness.mockResolvedValue({ status: "no-loop" });
   launchStep.mockReset();
@@ -133,5 +139,58 @@ describe("the closed line and the scheduler", () => {
     expect(screen.getByTestId("campaign-step-dialog-alpha")).toHaveTextContent("spec/B2.md");
     confirm();
     expect(launchStep).toHaveBeenCalledWith(expect.objectContaining({ stepId: "B2" }));
+  });
+});
+
+// @covers FR-01.38
+describe("a step with a session is opened, not launched again", () => {
+  const session = (state: string, over: Record<string, unknown> = {}) => ({
+    taskId: "t-7", projectId: "p1", title: "alpha · B2", state, ...over,
+  });
+  const view = (c = campaign()) => render(wrap(new QueryClient(), <CampaignStrip campaign={c} project={PROJECT} />));
+  const openStrip = () => fireEvent.click(screen.getByTestId("campaign-strip-alpha-toggle"));
+
+  it("the closed line and the row offer Open while the step's task is live", () => {
+    tasks.value = [session("active")];
+    view();
+    const line = screen.getByTestId("strip-campaign-step-open-alpha");
+    expect(line).toHaveTextContent("Open B2");
+    expect(screen.queryByTestId("strip-campaign-step-launch-alpha")).toBeNull();
+    fireEvent.click(line);
+    expect(navigate).toHaveBeenCalledWith("/tasks/t-7");
+    openStrip();
+    const row = within(screen.getByTestId("campaign-step-B2")).getByTestId("campaign-step-open-alpha");
+    expect(row).toHaveTextContent("Open");
+    expect(screen.queryByTestId("campaign-step-launch-alpha")).toBeNull();
+    expect(launchStep).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["closed", session("done")],
+    ["moved to Done", session("idle", { boardColumn: "done" })],
+    ["never started", session("draft")],
+    ["of another project", session("active", { projectId: "p9" })],
+  ])("offers Launch when the task is %s", (_name, task) => {
+    tasks.value = [task];
+    view();
+    expect(screen.getByTestId("strip-campaign-step-launch-alpha")).toHaveTextContent("Launch B2");
+    openStrip();
+    expect(screen.getByTestId("campaign-step-launch-alpha")).toBeEnabled();
+  });
+
+  it("offers neither on line nor row for a running step without a task", () => {
+    const running = campaign({ steps: [step("B1", "complete"), step("B2", "in_progress"), step("B3", "pending")] });
+    view(running);
+    expect(screen.queryByTestId("strip-campaign-step-launch-alpha")).toBeNull();
+    openStrip();
+    expect(screen.queryByTestId("campaign-step-launch-alpha")).toBeNull();
+    expect(screen.queryByTestId("campaign-step-open-alpha")).toBeNull();
+  });
+
+  it("opens the live task from the line when the scheduler offers no step", async () => {
+    tasks.value = [session("idle")];
+    readiness.mockResolvedValue(report("none"));
+    view(campaign({ steps: [step("B1", "complete"), step("B2", "in_progress", ["B1"]), step("B3", "pending", ["B2"])] }));
+    expect(await screen.findByTestId("strip-campaign-step-open-alpha-B2")).toHaveTextContent("Open B2");
   });
 });

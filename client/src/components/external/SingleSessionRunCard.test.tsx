@@ -15,7 +15,7 @@ import type {
 // Stub the CTA so the card is tested in isolation (its own deps are covered by
 // MasterRunLaunchButton.test.tsx).
 vi.mock("./MasterRunLaunchButton", () => ({
-  MasterRunLaunchButton: () => <div data-testid="stub-cta" />,
+  MasterRunLaunchButton: ({ label }: { label?: string }) => <div data-testid="stub-cta">{label}</div>,
 }));
 // Stub the design-gate panel + hook — the card only decides WHEN to render it;
 // the panel/overlay are covered by their own tests + E2E flow 100. Mocking the
@@ -158,6 +158,15 @@ describe("SingleSessionRunCard", () => {
   it("a complete run shows 7/7 and 100% progress", () => {
     renderCard(makeConfig({ status: "complete", phase_tasks: [pt("project", "done")] }));
     expect(screen.getByTestId(`single-session-progress-${RUN_ID}`)).toHaveTextContent("7 of 7 phases done");
+  });
+
+  // @covers FR-01.38
+  it("names the button below a waiting design gate like the closed line", () => {
+    mockUseDesignGate.mockReturnValue({
+      data: { active: true, phaseTaskId: "ptk-x", phase: "design" },
+    } as ReturnType<typeof useDesignGate>);
+    renderCard(makeConfig({ phase_tasks: [pt("design", "in_progress")] }));
+    expect(screen.getByTestId("stub-cta")).toHaveTextContent("Review mockups");
   });
 
   // @covers FR-01.45

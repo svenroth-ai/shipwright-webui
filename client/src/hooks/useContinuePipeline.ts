@@ -169,7 +169,8 @@ export async function continuePipeline(
 
 // One continuation per project at a time: the closed line, the card and the menu
 // may all be pressed before the first answer arrives. A call without a phase id
-// means "whatever is next", so it joins; another explicit phase is refused.
+// means "whatever is next", so it joins; a call naming a phase joins only the
+// launch of that same phase and is refused otherwise.
 const continuing = new Map<string, { phaseTaskId?: string; result: Promise<ContinuePipelineResult> }>();
 
 /** React hook — preferred form. Imperative wrapper above is for tests. */
@@ -181,7 +182,7 @@ export function useContinuePipeline() {
     const key = args.project.id;
     const current = continuing.get(key);
     if (current) {
-      const other = args.phaseTaskId && current.phaseTaskId && args.phaseTaskId !== current.phaseTaskId;
+      const other = args.phaseTaskId !== undefined && args.phaseTaskId !== current.phaseTaskId;
       return other
         ? Promise.resolve({ ok: false, reason: "launch_failed", detail: "another phase of this project is being launched" })
         : current.result;

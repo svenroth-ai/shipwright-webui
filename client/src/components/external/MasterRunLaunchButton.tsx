@@ -45,11 +45,14 @@ export function MasterRunLaunchButton({
   project,
   config,
   strip = false,
+  label: override,
 }: {
   project: Project | null | undefined;
   config: RunConfigV2;
   /** The button on the closed pipeline line instead of the one in the card. */
   strip?: boolean;
+  /** What the press is for right now (a waiting design gate: the review). */
+  label?: string;
 }) {
   const navigate = useNavigate();
   const launchMasterRun = useLaunchMasterRun();
@@ -111,7 +114,7 @@ export function MasterRunLaunchButton({
         }
       >
         <Play size={12} />
-        {submitting ? "Launching…" : label}
+        {submitting ? "Launching…" : (override ?? label)}
       </button>
   );
   const failed = error && (

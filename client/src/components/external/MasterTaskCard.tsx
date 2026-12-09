@@ -25,7 +25,6 @@ import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 
 import type { Project } from "../../types";
 import {
-  formatRunLabel,
   isTerminalPhaseTaskStatus,
   type PhaseTask,
   type RunConfigDiagnostics,
@@ -38,6 +37,7 @@ import type { ExternalTask } from "../../lib/externalApi";
 import { CopySnippet } from "./CopySnippet";
 import { launchPhaseLabel, PhaseName, PhaseStateIcon, PhaseWord } from "./PhaseRowState";
 import { RunStatusBadge } from "./SingleSessionRunCard";
+import { PipelineCardHeader } from "./PipelineCardHeader";
 
 const STALE_IN_PROGRESS_MS = 60 * 60 * 1000; // 1 hour
 
@@ -151,98 +151,96 @@ export function MasterTaskCard({
       className="rounded-[var(--radius-card,12px)] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#fff)] shadow-[var(--shadow-card,0_2px_6px_rgba(0,0,0,0.06))]"
       style={{ overflow: "hidden" }}
     >
-      {/* Header */}
-      <div className="flex items-center gap-3 border-b border-[var(--color-border,#e0dbd4)] px-4 py-3">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="font-semibold text-[14px] text-[var(--color-text,#1a1a1a)]">
-            {formatRunLabel(config.runId)}
-          </span>
-          <RunStatusBadge status={config.status} testId={`master-card-run-status-${config.status}`} />
-          {config.runConditions.splitMode && (
-            <Chip data-testid={`master-card-chip-split-${config.runId}`}>
-              {config.runConditions.splitMode === "per_split"
-                ? `${config.splits_frozen.length} split${
-                    config.splits_frozen.length === 1 ? "" : "s"
-                  }`
-                : "single pass"}
-            </Chip>
-          )}
-          {config.runConditions.securityEnabled && (
-            <Chip data-testid={`master-card-chip-security-${config.runId}`}>security</Chip>
-          )}
-          {/*
-            iterate-2026-05-14 lead-foundation-task-schema — leadwright
-            badges. Sourced from the master-shadow ExternalTask (matched
-            by runId + parentRunMaster===true). All three are display-only.
-            Free-text fields render via React text-node interpolation —
-            no dangerouslySetInnerHTML anywhere (external review MED-5).
-          */}
-          {blockedSummary && (
-            <span
-              data-testid={`master-card-blocked-${config.runId}`}
-              data-state={blockedSummary.state}
-              className={
-                "inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide " +
-                (blockedSummary.state === "done"
-                  ? "bg-ok-tint text-ok"
-                  : blockedSummary.state === "failed"
-                    ? "bg-err-tint text-err"
-                    : "bg-warn-tint text-warn")
-              }
-              title={
-                blockedSummary.state === "done"
-                  ? `${blockedSummary.total} blocker${blockedSummary.total === 1 ? "" : "s"} all done`
-                  : blockedSummary.state === "failed"
-                    ? `${blockedSummary.failed} blocker${blockedSummary.failed === 1 ? "" : "s"} failed`
-                    : `${blockedSummary.pending} blocker${blockedSummary.pending === 1 ? "" : "s"} pending`
-              }
-            >
-              {blockedSummary.state === "done" ? (
-                <>
-                  <CheckCircle2 size={11} aria-hidden="true" />
-                  blocked
-                </>
-              ) : blockedSummary.state === "failed" ? (
-                <>
-                  <XCircle size={11} aria-hidden="true" />
-                  blocked
-                </>
-              ) : (
-                <>
-                  <AlertTriangle size={11} aria-hidden="true" />
-                  blocked {blockedSummary.pending}
-                </>
-              )}
-            </span>
-          )}
-          {masterShadow?.priority && (
-            <span
-              data-testid={`master-card-priority-${config.runId}`}
-              data-severity={masterShadow.priority}
-              className={
-                "inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide " +
-                (masterShadow.priority === "P0"
+      <PipelineCardHeader
+        config={config}
+        className="px-3 pb-1 pt-3"
+        progressTestId={`master-card-progress-${config.runId}`}
+        pill={<RunStatusBadge status={config.status} testId={`master-card-run-status-${config.status}`} />}
+      >
+        {config.runConditions.splitMode && (
+          <Chip data-testid={`master-card-chip-split-${config.runId}`}>
+            {config.runConditions.splitMode === "per_split"
+              ? `${config.splits_frozen.length} split${
+                  config.splits_frozen.length === 1 ? "" : "s"
+                }`
+              : "single pass"}
+          </Chip>
+        )}
+        {config.runConditions.securityEnabled && (
+          <Chip data-testid={`master-card-chip-security-${config.runId}`}>security</Chip>
+        )}
+        {/*
+          iterate-2026-05-14 lead-foundation-task-schema — leadwright
+          badges. Sourced from the master-shadow ExternalTask (matched
+          by runId + parentRunMaster===true). All three are display-only.
+          Free-text fields render via React text-node interpolation —
+          no dangerouslySetInnerHTML anywhere (external review MED-5).
+        */}
+        {blockedSummary && (
+          <span
+            data-testid={`master-card-blocked-${config.runId}`}
+            data-state={blockedSummary.state}
+            className={
+              "inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide " +
+              (blockedSummary.state === "done"
+                ? "bg-ok-tint text-ok"
+                : blockedSummary.state === "failed"
                   ? "bg-err-tint text-err"
-                  : masterShadow.priority === "P1"
+                  : "bg-warn-tint text-warn")
+            }
+            title={
+              blockedSummary.state === "done"
+                ? `${blockedSummary.total} blocker${blockedSummary.total === 1 ? "" : "s"} all done`
+                : blockedSummary.state === "failed"
+                  ? `${blockedSummary.failed} blocker${blockedSummary.failed === 1 ? "" : "s"} failed`
+                  : `${blockedSummary.pending} blocker${blockedSummary.pending === 1 ? "" : "s"} pending`
+            }
+          >
+            {blockedSummary.state === "done" ? (
+              <>
+                <CheckCircle2 size={11} aria-hidden="true" />
+                blocked
+              </>
+            ) : blockedSummary.state === "failed" ? (
+              <>
+                <XCircle size={11} aria-hidden="true" />
+                blocked
+              </>
+            ) : (
+              <>
+                <AlertTriangle size={11} aria-hidden="true" />
+                blocked {blockedSummary.pending}
+              </>
+            )}
+          </span>
+        )}
+        {masterShadow?.priority && (
+          <span
+            data-testid={`master-card-priority-${config.runId}`}
+            data-severity={masterShadow.priority}
+            className={
+              "inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide " +
+              (masterShadow.priority === "P0"
+                ? "bg-err-tint text-err"
+                : masterShadow.priority === "P1"
+                  ? "bg-warn-tint text-warn"
+                  : masterShadow.priority === "P2"
                     ? "bg-warn-tint text-warn"
-                    : masterShadow.priority === "P2"
-                      ? "bg-warn-tint text-warn"
-                      : "bg-inset text-[var(--color-text)]")
-              }
-            >
-              {masterShadow.priority}
-            </span>
-          )}
-          {typeof masterShadow?.domain === "string" && masterShadow.domain.length > 0 && (
-            <span
-              data-testid={`master-card-domain-${config.runId}`}
-              className="inline-flex items-center rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--color-muted,#6b7280)]"
-            >
-              {masterShadow.domain}
-            </span>
-          )}
-        </div>
-      </div>
+                    : "bg-inset text-[var(--color-text)]")
+            }
+          >
+            {masterShadow.priority}
+          </span>
+        )}
+        {typeof masterShadow?.domain === "string" && masterShadow.domain.length > 0 && (
+          <span
+            data-testid={`master-card-domain-${config.runId}`}
+            className="inline-flex items-center rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--color-muted,#6b7280)]"
+          >
+            {masterShadow.domain}
+          </span>
+        )}
+      </PipelineCardHeader>
 
       {diagnostics.droppedPhaseTaskIds.length > 0 && (
         <div

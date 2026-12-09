@@ -8,6 +8,7 @@
 import { useState } from "react";
 
 import { useCampaignLaunchState } from "../../hooks/useCampaignLaunchState";
+import { useCampaignStepSessions } from "../../hooks/useCampaignStepSession";
 import { unitFor } from "../../lib/campaignReadinessApi";
 import { campaignLifecycleLabel, type Campaign } from "../../lib/campaignsApi";
 import type { Project } from "../../types";
@@ -20,6 +21,7 @@ function StripLaunch({ campaign, project }: { campaign: Campaign; project?: Proj
   // a closed line asks rarely; the dialog asks like the open card does
   const state = useCampaignLaunchState(campaign, project?.id, hasEdges || confirming !== null, { idle: confirming === null });
 
+  const sessionOf = useCampaignStepSessions(project?.id, campaign.slug);
   let target: { stepId?: string } | null = null;
   if (state.useNext || campaign.attachedRun) target = campaign.nextPending?.specPath ? {} : null;
   else if (state.readiness?.status === "report") {
@@ -27,8 +29,10 @@ function StripLaunch({ campaign, project }: { campaign: Campaign; project?: Proj
     const ready = campaign.steps.find((s) => unitFor(report, s.id)?.ready);
     target = ready ? { stepId: ready.id } : null;
   }
+  // nothing to launch but a step with a live session: the line opens that one
+  const live = campaign.steps.find((s) => s.status !== "complete" && sessionOf(s.id).openTaskId);
   // the button stays while its dialog is open, whatever a later answer says
-  const shown = confirming ?? target;
+  const shown = confirming ?? target ?? (live ? { stepId: live.id } : null);
   if (!shown) return null;
   const report = state.readiness?.status === "report" ? state.readiness.report : null;
   const unit = report?.supported && !report.finalized && confirming?.pinned ? unitFor(report, confirming.pinned) : undefined;

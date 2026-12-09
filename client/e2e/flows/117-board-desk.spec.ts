@@ -284,6 +284,7 @@ for (const [name, viewport, touch] of [["390", PHONE, true], ["1180", TABLET_WID
       const next = page.getByTestId(/^master-card-continue-/);
       await expect(next).toBeVisible();
       await expect(next).toHaveText("Launch design");
+      await expect(page.getByTestId(`master-card-progress-${RUN_ID}`)).toContainText("phases done");
       await expect(page.getByTestId(`strip-continue-${RUN_ID}`)).toBeHidden();
       await expect(page.getByTestId(`master-card-children-${RUN_ID}`).locator("li.lane-step").first()).toHaveCSS("border-top-width", "1px");
       expect(await next.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);

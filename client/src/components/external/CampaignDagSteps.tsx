@@ -22,6 +22,7 @@ import type { Campaign, CampaignStep } from "../../lib/campaignsApi";
 import { blockerSentence } from "../../lib/campaignReadinessCopy";
 import { unitFor, type CampaignReadiness, type UnitReadiness } from "../../lib/campaignReadinessApi";
 import type { Project } from "../../types";
+import { useCampaignStepSessions } from "../../hooks/useCampaignStepSession";
 import { CampaignStepLaunchButton } from "./CampaignStepLaunchButton";
 
 /** Loop-state statuses where an orchestrator/runner currently owns the unit. */
@@ -88,6 +89,7 @@ export function CampaignDagSteps({
   const nextId = campaign.nextPending?.id;
   // Campaign-level gates (finalized / unsupported strategy) have no blocking unit:
   // they're stated once in the banner, not repeated on every row.
+  const sessionOf = useCampaignStepSessions(project?.id, campaign.slug);
   const rowBlockers = (u: UnitReadiness) => u.blocked_by.filter((b) => b.id !== null);
 
   return (
@@ -134,7 +136,7 @@ export function CampaignDagSteps({
                 after <span className="font-mono">{deps.join(", ")}</span>
               </span>
             )}
-            {(launchHere || kind === "ready") && (
+            {(launchHere || kind === "ready" || (kind !== "complete" && sessionOf(s.id).openTaskId)) && (
               <span className="ml-auto flex flex-col items-end">
                 {launchHere ? (
                   <CampaignStepLaunchButton campaign={campaign} project={project} compact notice={nextLaunch.notice} />
