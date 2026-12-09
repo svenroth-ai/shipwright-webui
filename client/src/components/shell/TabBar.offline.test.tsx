@@ -27,14 +27,15 @@ const bars = [
   ["the sidebar", () => wrap(<SidebarNav inboxCount={3} inboxProblem triageCount={0} />)],
 ] as const;
 
-// @covers FR-01.38
 describe.each(bars)("Inbox badge on %s", (_name, renderBar) => {
+  // @covers FR-01.38
   it("shows the count and the problem mark while online", () => {
     vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(true);
     renderBar();
     expect(screen.getByTestId("inbox-badge-problem")).toHaveTextContent("3");
   });
 
+  // @covers FR-01.38
   it("shows neither when the browser is offline", () => {
     vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
     renderBar();
@@ -42,6 +43,7 @@ describe.each(bars)("Inbox badge on %s", (_name, renderBar) => {
     expect(screen.queryByText("3")).toBeNull();
   });
 
+  // @covers FR-01.38
   it("shows neither when the server cannot be reached (stored shell)", () => {
     vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(true);
     const m = document.createElement("meta");
