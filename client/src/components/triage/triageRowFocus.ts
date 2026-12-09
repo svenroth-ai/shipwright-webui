@@ -12,9 +12,10 @@ export function rowOrder(): string[] {
   );
 }
 
-export function focusBackToRow(itemId: string, order: readonly string[]): void {
+/** Returns the cancel: the page may be gone before the focus moves. */
+export function focusBackToRow(itemId: string, order: readonly string[]): () => void {
   // After the dialog's own focus handling.
-  setTimeout(() => {
+  const timer = setTimeout(() => {
     // Something else holds the focus (the details sheet): leave it there.
     if (document.activeElement && document.activeElement !== document.body) return;
     const at = order.indexOf(itemId);
@@ -27,4 +28,5 @@ export function focusBackToRow(itemId: string, order: readonly string[]): void {
       }
     }
   }, 50);
+  return () => clearTimeout(timer);
 }

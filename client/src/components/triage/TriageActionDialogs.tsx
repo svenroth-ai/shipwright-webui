@@ -53,7 +53,7 @@ export function TriageActionDialogs({ children }: { children: ReactNode }) {
     if (state || !last.current) return;
     const { itemId, order } = last.current;
     last.current = null;
-    focusBackToRow(itemId, order);
+    return focusBackToRow(itemId, order);
   }, [state]);
   const props = request ? { request, onClose: close } : null;
 

@@ -32,4 +32,10 @@ describe("focusBackToRow", () => {
     vi.runAllTimers();
     expect(focused()).toBe("triage-row-c-more");
   });
+
+  it("does nothing once cancelled (the page is gone)", () => {
+    focusBackToRow("b", rowOrder())();
+    vi.runAllTimers();
+    expect(document.activeElement).toBe(document.body);
+  });
 });
